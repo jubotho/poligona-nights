@@ -1,0 +1,6 @@
+{
+  "_doc": "The real-world area the game is played in. Read by the game (src/world/GeoProjection.ts) and by the bake scripts (fetch-map, fetch-imagery). `center` is the world origin: keep it fixed when the area grows, so every baked coordinate and calibration stays where it is. After changing `bbox`, run npm run fetch-map and npm run fetch-imagery.",
+  "name": "Poligona, Sofia",
+  "center": { "lat": 42.66365, "lon": 23.38331 },
+  "bbox": { "south": 42.6595, "west": 23.376, "north": 42.6685, "east": 23.3905 }
+}

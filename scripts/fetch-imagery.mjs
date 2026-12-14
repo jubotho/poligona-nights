@@ -15,9 +15,9 @@
 // keep the attribution, and do not redistribute the tiles (public/imagery is git-ignored).
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const BBOX = { south: 42.6595, west: 23.376, north: 42.6685, east: 23.3905 };
 /** Extra ground around the playable rectangle, in metres (the camera sees past the border). */
 const MARGIN_M = 230;
 const ZOOMS = [15, 16, 17, 18, 19];
@@ -37,6 +37,8 @@ const MIN_BYTES = 3600;
 const BALANCE_FROM_ZOOM = 17;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+/** The area to bake: src/data/mapArea.json, shared with the game. */
+const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
 const OUT = resolve(HERE, '../public/imagery');
 /** Untouched downloads. */
 const RAW = resolve(HERE, '.cache/imagery');

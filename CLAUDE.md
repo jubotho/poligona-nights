@@ -1,7 +1,7 @@
 # Poligona Nights — project rules
 
 Open-world crime/action browser game on the real street and building layout of
-Poligona, Sofia (bbox `42.6595,23.3760` → `42.6685,23.3905`), with a tilted 3D view
+Poligona, Sofia (area in `src/data/mapArea.json`), with a tilted 3D view
 (Three.js, default) and a top-down 2D view (Canvas 2D) of the same simulation.
 Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
 missions and art. Do not copy names, characters, art or text from existing games.
@@ -86,6 +86,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
 | the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
+| the real-world area that is played (bbox, world origin) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery` |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / none) | `snap()` in `src/world/WorldMap.ts` |

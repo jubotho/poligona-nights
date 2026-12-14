@@ -1,9 +1,12 @@
 import type { AABB, Vec2 } from '../core/math';
+import MAP_AREA from '../data/mapArea.json';
 
 /** Equirectangular projection of Poligona, Sofia onto the game canvas. */
 export const PX_PER_METER = 14;
-export const MAP_CENTER = { lat: 42.66365, lon: 23.38331 };
-export const MAP_BBOX = { south: 42.6595, west: 23.376, north: 42.6685, east: 23.3905 };
+/** World origin (see src/data/mapArea.json). */
+export const MAP_CENTER = MAP_AREA.center;
+/** The playable area: the bake scripts fetch exactly this. */
+export const MAP_BBOX = MAP_AREA.bbox;
 
 const EARTH_RADIUS = 6378137;
 const DEG = Math.PI / 180;

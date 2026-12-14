@@ -3,15 +3,17 @@
 // Run once during setup (`npm run fetch-map`); the game only reads the baked file.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const BBOX = { south: 42.6595, west: 23.376, north: 42.6685, east: 23.3905 };
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
 const HERE = dirname(fileURLToPath(import.meta.url));
+/** The area to bake: src/data/mapArea.json, shared with the game. */
+const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
 const OUT = resolve(HERE, '../public/poligona_map.json');
 const RAW_CACHE = resolve(HERE, '.cache/overpass_raw.json');
 
