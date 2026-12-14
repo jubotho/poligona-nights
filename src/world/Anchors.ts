@@ -1,0 +1,145 @@
+import { bboxOf, clamp, hashStr, M } from '../core/math';
+import type { Vec2 } from '../core/math';
+import type { NavEdge } from './NavGraph';
+import type { AnchorSpec, ResolvedAnchor, WorldMap } from './WorldMap';
+
+/**
+ * Turns anchors — places described by what they are (a landmark, a street, a
+ * junction, a point near another anchor) — into positions on this map, snapped to
+ * the carriageway, the pavement, a kerbside parking place or a yard. Results are
+ * cached: an anchor always resolves to the same spot.
+ */
+export class Anchors {
+  private cache = new Map<string, ResolvedAnchor>();
+
+  constructor(private readonly w: WorldMap) {}
+
+  resolve(spec: AnchorSpec): ResolvedAnchor {
+    const key = JSON.stringify(spec);
+    const cached = this.cache.get(key);
+    if (cached) return cached;
+    const raw = this.locate(spec);
+    let res: ResolvedAnchor;
+    if (!raw) {
+      res = spec.fallback ? this.resolve(spec.fallback) : this.snap({ x: 0, y: 0 }, spec.snap ?? 'road', '');
+    } else {
+      res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
+    }
+    this.cache.set(key, res);
+    return res;
+  }
+
+  /** Raw position of an anchor before snapping; null when its named place is not on this map. */
+  locate(spec: AnchorSpec): { p: Vec2; label: string } | null {
+    switch (spec.kind) {
+      case 'landmark': {
+        const lm = this.w.findLandmark(spec.name);
+        return lm ? { p: { x: lm.x, y: lm.y }, label: lm.name } : null;
+      }
+      case 'road': {
+        const q = spec.name.toLowerCase();
+        const pts: Vec2[] = [];
+        let label = '';
+        for (const r of this.w.roads) {
+          if (!r.drivable || !r.name.toLowerCase().includes(q)) continue;
+          label = r.name;
+          for (let i = 0; i + 1 < r.pts.length; i++) {
+            const m = { x: (r.pts[i]!.x + r.pts[i + 1]!.x) / 2, y: (r.pts[i]!.y + r.pts[i + 1]!.y) / 2 };
+            if (this.w.inBounds(m.x, m.y, 12 * M)) pts.push(m);
+          }
+        }
+        if (pts.length === 0) return null;
+        const bb = bboxOf(pts);
+        const alongX = bb.maxX - bb.minX >= bb.maxY - bb.minY;
+        pts.sort((a, b) => (alongX ? a.x - b.x : a.y - b.y));
+        return { p: pts[Math.round(clamp(spec.t ?? 0.5, 0, 1) * (pts.length - 1))]!, label };
+      }
+      case 'junction': {
+        const qa = spec.a.toLowerCase(),
+          qb = spec.b.toLowerCase();
+        const ids = new Map<number, Vec2>();
+        for (const r of this.w.roads) {
+          if (r.drivable && r.name.toLowerCase().includes(qa)) r.nodeIds.forEach((id, i) => ids.set(id, r.pts[i]!));
+        }
+        let best: Vec2 | null = null,
+          label = '';
+        for (const r of this.w.roads) {
+          if (!r.drivable || !r.name.toLowerCase().includes(qb)) continue;
+          for (const id of r.nodeIds) {
+            const p = ids.get(id);
+            if (p && this.w.inBounds(p.x, p.y) && (!best || Math.hypot(p.x, p.y) < Math.hypot(best.x, best.y))) {
+              best = p;
+              label = r.name;
+            }
+          }
+        }
+        return best ? { p: best, label } : null;
+      }
+      case 'rel': {
+        const b = this.w.bounds;
+        return { p: { x: b.minX + (b.maxX - b.minX) * spec.u, y: b.minY + (b.maxY - b.minY) * spec.v }, label: '' };
+      }
+      case 'near': {
+        const base = this.resolve(spec.of);
+        // deterministic bearing when none is given, so the place is stable between sessions
+        const bearing = spec.bearing !== undefined ? (spec.bearing * Math.PI) / 180 : ((hashStr(JSON.stringify(spec.of)) % 360) * Math.PI) / 180;
+        return { p: { x: base.x + Math.sin(bearing) * spec.dist * M, y: base.y - Math.cos(bearing) * spec.dist * M }, label: base.label };
+      }
+    }
+  }
+
+  snap(p: Vec2, mode: NonNullable<AnchorSpec['snap']>, label: string): ResolvedAnchor {
+    const name = (x: number, y: number): string => label || this.w.streetNameAt(x, y) || 'Poligona';
+    if (mode === 'none') {
+      const q = this.w.pushOutOfBuildings(p.x, p.y, 1.2 * M);
+      return { x: q.x, y: q.y, angle: 0, label: name(q.x, q.y) };
+    }
+    const inPlay = (e: NavEdge): boolean => this.w.inBounds((e.from.x + e.to.x) / 2, (e.from.y + e.to.y) / 2, 6 * M);
+    let hit =
+      mode === 'yard'
+        ? this.w.nav.nearestEdge(p.x, p.y, 260 * M, (e) => inPlay(e) && e.road.cls === 'service' && e.from.core && e.to.core)
+        : null;
+    if (!hit) {
+      hit = this.w.nav.nearestEdge(p.x, p.y, 2000 * M, (e) =>
+        inPlay(e) && e.from.core && e.to.core && (mode === 'yard' || (e.road.cls !== 'trunk' && e.road.cls !== 'link' && e.road.cls !== 'track')));
+    }
+    if (!hit) hit = this.w.nav.nearestEdge(p.x, p.y, 4000 * M);
+    if (!hit) return { x: p.x, y: p.y, angle: 0, label: name(p.x, p.y) };
+    const e = hit.edge;
+    const angle = Math.atan2(e.dirY, e.dirX);
+    const rx = -e.dirY,
+      ry = e.dirX;
+    if (mode === 'curb') {
+      // stand on the pavement, on the side the requested point is on
+      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= 0 ? 1 : -1;
+      for (const s of [side, -side]) {
+        const off = e.road.width / 2 + 1.5 * M;
+        const cx = hit.x + rx * off * s,
+          cy = hit.y + ry * off * s;
+        if (!this.w.isInsideBuilding(cx, cy) && this.w.roadClearance(cx, cy, 10 * M, (r) => r.drivable) > 0.3 * M) {
+          return { x: cx, y: cy, angle: Math.atan2(-ry * s, -rx * s), label: name(cx, cy) };
+        }
+      }
+    }
+    if (mode === 'park') {
+      // pulled off the tarmac the way people park on streets without marked bays: on the side
+      // the requested point is on, facing the way traffic on that side drives
+      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= 0 ? 1 : -1;
+      for (const s of [side, -side]) {
+        const off = e.road.width / 2 + 1.25 * M;
+        const cx = hit.x + rx * off * s,
+          cy = hit.y + ry * off * s;
+        // both ends of the car clear of walls and of every other carriageway
+        const clear = [-2.3 * M, 0, 2.3 * M].every((along) => {
+          const x = cx + e.dirX * along,
+            y = cy + e.dirY * along;
+          return !this.w.circleVsBuildings(x, y, 1.3 * M, { nx: 0, ny: 0, depth: 0, building: null }) && this.w.roadClearance(x, y, 10 * M, (r) => r.drivable) > 0.95 * M;
+        });
+        if (clear) return { x: cx, y: cy, angle: s > 0 ? angle : angle + Math.PI, label: name(cx, cy) };
+      }
+    }
+    // on the carriageway: right-hand lane for two-way streets
+    const off = e.road.oneway || e.road.cls === 'service' ? 0 : e.road.laneWidth * 0.5;
+    return { x: hit.x + rx * off, y: hit.y + ry * off, angle, label: name(hit.x, hit.y) };
+  }
+}
