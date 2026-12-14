@@ -45,6 +45,9 @@ page.on('request', (r) => {
 
 const game = (fn, arg) => page.evaluate(fn, arg);
 const steps = (n) => game((k) => { for (let i = 0; i < k; i++) window.__game.step(1 / 60); }, n);
+// keys are read by the game's own frames, which a software GPU can make slow: wait for the
+// outcome (up to a limit) instead of a fixed time, and let the check report what happened
+const until = (fn, ms = 10000) => page.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
 const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
 try {
@@ -58,10 +61,12 @@ try {
 
   // ---- new game: in front of бл. 55, family car by the kerb
   await page.keyboard.press('n');
-  await page.waitForTimeout(1500);
+  await until(() => window.__game.state === 'playing');
+  await page.waitForTimeout(500);
   const start = await game(() => {
     const g = window.__game;
-    const b = g.world.buildings.find((o) => o.houseNumber === 'бл. 55');
+    // block numbers repeat across Sofia: Poligona's бл. 55 is the one nearest the origin
+    const b = g.world.buildings.filter((o) => o.houseNumber === 'бл. 55').sort((p, q) => Math.hypot(p.center.x, p.center.y) - Math.hypot(q.center.x, q.center.y))[0];
     const car = g.vehicleUse.homeCar;
     return {
       state: g.state,
@@ -83,16 +88,19 @@ try {
   check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
   await shot('1-start-3d');
 
-  // ---- walk to the car and drive it (real keys)
+  // ---- walk to the car and drive it (real keys), on a street cleared of random traffic
+  // so a chance collision cannot raise the heat and derail the steps after it
   await game(() => {
     const g = window.__game, v = g.vehicleUse.homeCar;
+    for (const o of g.vehicles) if (o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 90 * 14) o.alive = false;
+    for (const n of g.npcs) if (!n.tag && Math.hypot(n.x - v.x, n.y - v.y) < 90 * 14) n.alive = false;
     g.player.place(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), 0);
   });
   await steps(3);
   const prompt = await game(() => window.__game.interaction.prompt);
   check('[F] prompt for the car', /X-Trail/.test(prompt), prompt);
   await page.keyboard.press('f');
-  await page.waitForTimeout(200);
+  await until(() => !!window.__game.player.vehicle);
   // hold the key, but advance the simulation directly: headless frames are slow
   await page.keyboard.down('w');
   await page.waitForTimeout(100);
@@ -103,25 +111,28 @@ try {
   // (traffic is random: bumping a pedestrian may still raise the wanted level)
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   await shot('2-driving');
-  // brake to a stop with the real key, then step out
+  // brake to a stop with the real key (held only until the car stands: held longer it reverses), then step out
   await page.keyboard.down('s');
   await page.waitForTimeout(100);
-  await steps(120);
+  await game(() => {
+    const g = window.__game;
+    for (let i = 0; i < 240 && Math.abs(g.player.vehicle?.speed ?? 0) > 0.5 * 14; i++) g.step(1 / 60);
+  });
   await page.keyboard.up('s');
   await page.waitForTimeout(100);
   const stopped = await game(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) / 14);
   await page.keyboard.press('f');
-  await page.waitForTimeout(300);
+  await until(() => !window.__game.player.vehicle);
   check('gets out of the car', await game(() => !window.__game.player.vehicle), `at ${stopped.toFixed(1)} m/s`);
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, ph = g.payphones.find((p) => p.ringing); g.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);
   await page.keyboard.press('f');
-  await page.waitForTimeout(300);
+  await until(() => window.__game.dialog.active);
   check('payphone opens a dialog', await game(() => window.__game.dialog.active));
   await shot('3-dialog');
-  for (let i = 0; i < 16 && (await game(() => window.__game.dialog.active)); i++) {
+  for (let i = 0; i < 40 && (await game(() => window.__game.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
     await page.keyboard.press('1');
@@ -154,23 +165,24 @@ try {
 
   // ---- both views, map, pause
   await page.keyboard.press('v');
-  await page.waitForTimeout(800);
+  await until(() => window.__renderer.mode === '2d');
+  await page.waitForTimeout(300);
   check('V switches the view', (await game(() => window.__renderer.mode)) === '2d');
   await shot('4-top-down');
   await page.keyboard.press('v');
-  await page.waitForTimeout(500);
+  await until(() => window.__renderer.mode === '3d');
   await page.keyboard.press('Tab');
-  await page.waitForTimeout(400);
+  await until(() => window.__game.mapOpen);
   check('Tab opens the map', await game(() => window.__game.mapOpen));
   await shot('5-map');
   await page.keyboard.press('Tab');
-  await page.waitForTimeout(300);
+  await until(() => !window.__game.mapOpen);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(200);
+  await until(() => window.__game.state === 'paused' && window.__game.session.hasSave);
   const pause = await game(() => ({ state: window.__game.state, saved: window.__game.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
+  await until(() => window.__game.state === 'playing');
 
   // ---- a minute of simulation with the street running
   const soak = await game(() => {
@@ -180,6 +192,32 @@ try {
     return { ms: performance.now() - t0, vehicles: g.vehicles.length, npcs: g.npcs.length };
   });
   check('60 s of simulation', soak.vehicles > 5 && soak.npcs > 5, `${(soak.ms / 3600).toFixed(2)} ms/step, ${soak.vehicles} cars, ${soak.npcs} people`);
+
+  // ---- the 3D world streams in cells: far from Poligona the buildings there are built
+  // and Poligona's are taken down, with life spawning around the player
+  if ((await game(() => window.__renderer.mode)) !== '3d') await page.keyboard.press('v');
+  const streamed = (u, v) => game(([u, v]) => {
+    const g = window.__game;
+    const b = g.world.bounds;
+    const hit = g.world.nav.nearestEdge(b.minX + (b.maxX - b.minX) * u, b.minY + (b.maxY - b.minY) * v, 6000);
+    const p = g.player;
+    if (p.vehicle) p.vehicle = null;
+    p.x = p.px = hit.x;
+    p.y = p.py = hit.y;
+    for (let i = 0; i < 600; i++) g.step(1 / 60);
+    return { x: Math.round(p.x / 14), y: Math.round(p.y / 14) };
+  }, [u, v]);
+  const far = await streamed(0.12, 0.82);
+  await page.waitForTimeout(1500);
+  const city = await game(() => {
+    const c = window.__renderer.scene3d.city;
+    const g = window.__game;
+    const near = g.world.buildings.filter((b) => Math.hypot(b.center.x - g.player.x, b.center.y - g.player.y) < 120 * 14).length;
+    return { built: c.builtBuildings, drawn: c.drawnBuildings, near, cars: g.vehicles.length, people: g.npcs.length, total: g.world.buildings.length };
+  });
+  await shot('6-far-edge');
+  check('streams the far edge of the map', city.drawn > 0 && city.built < city.total / 2 && city.cars > 3 && city.people > 3,
+    `at ${far.x},${far.y} m: ${city.built}/${city.total} buildings built, ${city.drawn} near, ${city.cars} cars, ${city.people} people`);
   await page.waitForTimeout(500);
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (err) {

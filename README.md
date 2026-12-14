@@ -1,7 +1,9 @@
 # Poligona Nights
 
 An open-world crime/action game that runs in the browser, set on the **real street
-and building layout of Poligona, Sofia** (`42.6595, 23.3760` → `42.6685, 23.3905`).
+and building layout of Poligona, Sofia** and a kilometre around it on every side
+(about 3.2 × 3 km, including parts of Mladost, Druzhba and Slatina; the area is
+`src/data/mapArea.json`). The 3D world streams in 200 m cells around the camera.
 Steal cars on Tsarigradsko Shose, answer ringing payphones, outrun the police
 through the panel-block yards and work your way through four missions.
 

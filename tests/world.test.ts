@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
 import { BUILDING_STYLES, HOME } from '../src/data/buildings';
-import { MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
+import { HOME_AREA, MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
 import { ImageryGrid, tileLat, tileLon } from '../src/world/Imagery';
 import type { ImageryManifest } from '../src/world/Imagery';
 import { buildingMatches } from '../src/world/MapLoader';
@@ -43,12 +43,17 @@ describe('GeoProjection', () => {
     }
   });
 
-  it('projects the Poligona bbox to roughly 1.19 km × 1.0 km', () => {
-    const b = projectBBox(MAP_BBOX);
+  it('projects the home district (Poligona) to roughly 1.19 km × 1.0 km, inside the played area', () => {
+    const b = HOME_AREA;
     expect((b.maxX - b.minX) / M).toBeGreaterThan(1150);
     expect((b.maxX - b.minX) / M).toBeLessThan(1230);
     expect((b.maxY - b.minY) / M).toBeGreaterThan(980);
     expect((b.maxY - b.minY) / M).toBeLessThan(1020);
+    const all = projectBBox(MAP_BBOX);
+    expect(all.minX).toBeLessThanOrEqual(b.minX);
+    expect(all.minY).toBeLessThanOrEqual(b.minY);
+    expect(all.maxX).toBeGreaterThanOrEqual(b.maxX);
+    expect(all.maxY).toBeGreaterThanOrEqual(b.maxY);
   });
 });
 
@@ -246,7 +251,7 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
   // the tile ranges `npm run fetch-imagery` bakes for zoom 17 and 19
   const manifest: ImageryManifest = {
     version: 1, source: 'test', attribution: 'test imagery', tileSize: 256,
-    levels: { '17': { x0: 74045, x1: 74053, y0: 48325, y1: 48332 }, '19': { x0: 296183, x1: 296212, y0: 193303, y1: 193329 } },
+    levels: { '17': { x0: 74041, x1: 74057, y0: 48321, y1: 48336 }, '19': { x0: 296165, x1: 296230, y0: 193285, y1: 193347 } },
     offset: [0, 0], lean: [-0.05, -0.29],
   };
 
