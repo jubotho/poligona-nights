@@ -31,7 +31,11 @@ colours in `src/data/buildings.ts`) over invented detail.
    `npm run fetch-imagery` (raw downloads are kept in `scripts/.cache/imagery`; use
    `--offline` to rebuild without the network). The game only loads local files.
    Live Overpass and the procedural generator are fallbacks used only when the map
-   file is missing; the game never fetches imagery from the network. Never fetch
+   file is missing; the game never fetches imagery from the network, with one exception: Google's
+   Photorealistic 3D Tiles (`render/three/GoogleTiles3D.ts`), streamed live only when the
+   page is opened with `?imagery=google3d` and `VITE_GOOGLE_TILES_KEY` is set in
+   `.env.local` (git-ignored, never commit the key). Google's terms: never cache, store,
+   trace or reuse the tiles, always show the attribution; the game still plays on OSM. Never fetch
    either from module top-level, HMR handlers or tests.
 4. **Data-driven content.** Adding a weapon, vehicle, NPC type, character, dialog or
    quest must only require a new entry in `src/data/`. Engine code (`core/`,

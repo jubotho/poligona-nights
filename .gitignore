@@ -7,3 +7,7 @@ scripts/.cache
 # third-party aerial imagery (personal use only, never redistribute)
 public/imagery
 .smoke
+
+# local secrets (API keys): never commit
+.env.local
+.env.*.local
