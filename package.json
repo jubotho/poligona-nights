@@ -15,7 +15,8 @@
     "verify": "npm run check && npm run smoke",
     "prepare": "git config core.hooksPath .githooks || true",
     "fetch-map": "node scripts/fetch-map.mjs",
-    "fetch-imagery": "node scripts/fetch-imagery.mjs"
+    "fetch-imagery": "node scripts/fetch-imagery.mjs",
+    "showroom": "node scripts/showroom.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

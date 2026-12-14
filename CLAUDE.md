@@ -79,7 +79,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
-| a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) | `style.shape` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` |
+| a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` and `render/three/carFace.ts` |
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
@@ -150,5 +150,6 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 | `npm run test` | Vitest unit tests (data, world, quest logic, file-size caps) |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
+| `npm run showroom -- octavia,golf` | photograph vehicles side by side (3D and 2D) in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

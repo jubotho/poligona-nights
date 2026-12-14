@@ -25,17 +25,18 @@ export interface ProfileFit {
   tailX: (y: number) => number;
 }
 
-const BODY_BEVEL = 0.05;
-const GLASS_BEVEL = 0.03;
+/** Rounding of the edges: across the flanks (shoulders) and around the outline. */
+const BODY_BEVEL = { across: 0.14, around: 0.06 };
+const GLASS_BEVEL = { across: 0.05, around: 0.025 };
 const geometries = new Map<string, THREE.BufferGeometry>();
 
-function extruded(key: string, pts: ProfilePoint[], L: number, width: number, bevel: number): THREE.BufferGeometry {
+function extruded(key: string, pts: ProfilePoint[], L: number, width: number, bevel: { across: number; around: number } | null): THREE.BufferGeometry {
   let g = geometries.get(key);
   if (g) return g;
   const shape = new THREE.Shape(pts.map(([f, y]) => new THREE.Vector2((f - 0.5) * L, y)));
-  const depth = Math.max(0.005, width - 2 * bevel);
+  const depth = Math.max(0.005, width - 2 * (bevel?.across ?? 0));
   g = new THREE.ExtrudeGeometry(shape, {
-    depth, curveSegments: 1, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 2,
+    depth, curveSegments: 1, bevelEnabled: bevel !== null, bevelThickness: bevel?.across ?? 0, bevelSize: bevel?.around ?? 0, bevelSegments: 3,
   });
   g.translate(0, 0, -depth / 2);
   g.computeVertexNormals();
@@ -130,19 +131,19 @@ export function buildProfiledBody(
   add(extruded(`${def.id}:roof`, p.roof, L, gw + 0.02, GLASS_BEVEL), roofMat);
   p.sides.forEach((s, i) => {
     const m = s.color === 'body' ? bodyMat : mat(s.color === 'trim' ? def.style.trim : s.color);
-    const g = extruded(`${def.id}:side${i}`, s.pts, L, 0.02, 0);
+    const g = extruded(`${def.id}:side${i}`, s.pts, L, 0.02, null);
     for (const side of [-1, 1]) add(g, m, side * (gw / 2 + 0.012), false);
   });
 
   const roofXs = p.roof.map(([f]) => (f - 0.5) * L);
   const cowlX = Math.max(...p.glass.map(([f]) => (f - 0.5) * L));
   return {
-    roofY: Math.max(...p.roof.map(([, y]) => y)) + GLASS_BEVEL,
+    roofY: Math.max(...p.roof.map(([, y]) => y)) + GLASS_BEVEL.around,
     roof0: Math.min(...roofXs),
     roof1: Math.max(...roofXs),
     cowlX,
     beltY: topAtX(p.body, L, cowlX - 0.02),
-    noseX: (y) => Math.max(-L / 2, ...crossingsAtY(p.body, L, y)) + BODY_BEVEL * 0.8,
-    tailX: (y) => Math.min(L / 2, ...crossingsAtY(p.body, L, y)) - BODY_BEVEL * 0.8,
+    noseX: (y) => Math.max(-L / 2, ...crossingsAtY(p.body, L, y)) + BODY_BEVEL.around,
+    tailX: (y) => Math.min(L / 2, ...crossingsAtY(p.body, L, y)) - BODY_BEVEL.around,
   };
 }

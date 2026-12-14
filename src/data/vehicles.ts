@@ -52,6 +52,8 @@ export interface VehicleDef {
     wheelbase?: number;
     /** The real body shape; without one the 3D body is built from boxes. */
     shape?: BodyShape;
+    /** What the front and back look like: grille, intake, lamps (how a make is recognised). */
+    face?: CarFace;
   };
   features: string[];
 }
@@ -62,6 +64,36 @@ export interface VehicleDef {
  * wheel arches, and the top-down windscreen, roof and rear window. Overall height is
  * `style.height`, the wheelbase `style.wheelbase`.
  */
+/**
+ * A car's face, the way people tell makes apart: the grille between the head lamps,
+ * the intake below it, the lamps and their daytime running lights, the tail lamps.
+ * Widths are fractions of the car's width, heights in metres. No badges: the shapes
+ * alone should say what the car is. Drawn by render/three/carFace.ts and the sprite.
+ */
+export interface CarFace {
+  grille: {
+    width: number;
+    height: number;
+    /** How far the grille's centre sits below the head-lamp line (m, default 0.08). */
+    drop?: number;
+    /** Colour of the grille mesh, and of its frame (no frame when omitted). */
+    mesh: string;
+    frame?: string;
+    /** Chrome slats across the mesh, how many, and which way. */
+    bars?: { dir: 'horizontal' | 'vertical'; count: number; color: string };
+    /** Twin grilles with a gap between them (fraction of the grille width). */
+    split?: number;
+    /** Narrower at the bottom (trapezoid / hexagon look): bottom width as a fraction of the top. */
+    taper?: number;
+  };
+  /** Air intake in the lower bumper. */
+  intake?: { width: number; height: number; color: string };
+  /** Head lamps: size, and the daytime running light inside them. */
+  lamps: { width: number; height: number; drl?: 'line' | 'c' | 'l' | 'none' };
+  /** Tail lamps: size, and a light strip joining them across the back. */
+  tails: { width: number; height: number; bar?: boolean };
+}
+
 export interface BodyShape {
   /**
    * Rear end: hatch (short raked tailgate), estate (long roof, upright tailgate),
@@ -97,7 +129,8 @@ export interface BodyShape {
   lamps: { front: number; rear: number };
 }
 
-export const VEHICLES: VehicleDef[] = [
+/** The game's own vehicles: the family car, taxis, services, response units. */
+const BASE: VehicleDef[] = [
   {
     id: 'taxi', name: 'Sofia Yellow Taxi',
     length: 4.5, width: 1.82, mass: 1250, maxSpeed: 34, reverseSpeed: 9, accel: 8.4, brake: 17,
@@ -190,6 +223,8 @@ export const VEHICLES: VehicleDef[] = [
     features: ['chromeBumpers'],
   },
 ];
+
+export const VEHICLES: VehicleDef[] = BASE;
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

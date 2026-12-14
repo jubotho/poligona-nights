@@ -117,15 +117,29 @@ export function paintVehicle(def: VehicleDef, color: string, wreck: boolean): HT
     c.fillStyle = shade(color, -0.25);
     c.fillRect(d.c1 - cabL * 0.12, -d.hw - 2, 2.4, 2.4);
     c.fillRect(d.c1 - cabL * 0.12, d.hw - 0.4, 2.4, 2.4);
-    // lamps
+    // lamps (sized by the car's face when it has one) and the top of the grille
+    const face = def.style.face;
+    const lw = W * (face?.lamps.width ?? 0.2),
+      tw = W * (face?.tails.width ?? 0.22);
     c.fillStyle = '#fff5cf';
-    rr(c, d.hl - 2.4, -d.hw + def.style.taper * W + 1.2, 2, W * 0.2, 0.8);
+    rr(c, d.hl - 2.4, -d.hw + def.style.taper * W + 1.2, 2, lw, 0.8);
     c.fill();
-    rr(c, d.hl - 2.4, d.hw - def.style.taper * W - 1.2 - W * 0.2, 2, W * 0.2, 0.8);
+    rr(c, d.hl - 2.4, d.hw - def.style.taper * W - 1.2 - lw, 2, lw, 0.8);
     c.fill();
     c.fillStyle = '#8e1a17';
-    c.fillRect(-d.hl + 0.3, -d.hw + 1.4, 1.6, W * 0.22);
-    c.fillRect(-d.hl + 0.3, d.hw - 1.4 - W * 0.22, 1.6, W * 0.22);
+    c.fillRect(-d.hl + 0.3, -d.hw + 1.4, 1.6, tw);
+    c.fillRect(-d.hl + 0.3, d.hw - 1.4 - tw, 1.6, tw);
+    if (face?.tails.bar) c.fillRect(-d.hl + 0.3, -d.hw + 1.4 + tw, 0.8, W - 2.8 - tw * 2);
+    if (face) {
+      const gw = W * face.grille.width;
+      const split = face.grille.split ?? 0;
+      c.fillStyle = face.grille.frame ?? face.grille.mesh;
+      if (split > 0) {
+        const w = (gw * (1 - split)) / 2;
+        c.fillRect(d.hl - 1.1, -gw / 2, 1.1, w);
+        c.fillRect(d.hl - 1.1, gw / 2 - w, 1.1, w);
+      } else c.fillRect(d.hl - 1.1, -gw / 2, 1.1, gw);
+    }
     for (const f of def.features) if (VEHICLE_FEATURES[f]?.layer === 'over') VEHICLE_FEATURES[f]!.paint(c, def, d, color);
   } else {
     // burnt patches and exposed metal

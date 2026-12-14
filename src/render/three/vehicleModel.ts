@@ -3,6 +3,7 @@ import type { VehicleDef } from '../../data/vehicles';
 import type { Vehicle } from '../../entities/Vehicle';
 import { sideProfile } from '../vehicleShape';
 import { buildProfiledBody } from './bodyProfile';
+import { buildFace } from './carFace';
 import { BOX, box, mat, WHEEL } from './parts';
 import { parseColor } from './util';
 
@@ -163,7 +164,7 @@ export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
 
 export interface VehicleView {
   group: THREE.Group;
-  bodyMat: THREE.MeshLambertMaterial;
+  bodyMat: THREE.MeshPhongMaterial;
   steer: THREE.Object3D[];
   heads: THREE.Mesh[];
   tails: THREE.Mesh[];
@@ -171,6 +172,14 @@ export interface VehicleView {
   barBlue: THREE.Mesh | null;
   wreck: boolean;
   color: string;
+}
+
+const glassMats = new Map<string, THREE.MeshPhongMaterial>();
+/** Shared glossy glass that catches the sky. */
+function glassMat(color: string): THREE.MeshPhongMaterial {
+  let m = glassMats.get(color);
+  if (!m) glassMats.set(color, (m = new THREE.MeshPhongMaterial({ color: parseColor(color), shininess: 150, specular: '#39414a' })));
+  return m;
 }
 
 export const HEAD_OFF = new THREE.MeshLambertMaterial({ color: '#d9d6c8' });
@@ -185,10 +194,11 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const L = def.length,
     W = def.width;
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: parseColor(v.color) });
+  // glossy paint: the sun's highlight on bonnet and roof is what makes a body read as a car
+  const bodyMat = new THREE.MeshPhongMaterial({ color: parseColor(v.color), shininess: 60, specular: '#4d4d4d' });
   const view: VehicleView = { group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color };
   const st = def.style;
-  const glass = mat(st.glass);
+  const glass = glassMat(st.glass);
   const roofMat = st.roof === 'body' ? bodyMat : mat(st.roof);
   const xs = -L / 2 + st.cabinStart * L,
     xe = -L / 2 + st.cabinEnd * L;
@@ -253,11 +263,19 @@ export function buildVehicle(v: Vehicle): VehicleView {
       if (fx > 0) view.steer.push(pivot);
     }
   }
+  // lamps: sized by the car's face when it has one; their lit states are switched per frame
+  const face = st.face;
+  const hw = W * (face?.lamps.width ?? 0.24),
+    tw = W * (face?.tails.width ?? 0.24);
   for (const side of [-1, 1]) {
-    view.heads.push(box(group, HEAD_OFF, 0.06, 0.14, W * 0.24, fit.noseX(fit.frontY) + 0.01, fit.frontY, side * W * 0.32));
-    view.tails.push(box(group, TAIL_OFF, 0.06, 0.13, W * 0.24, fit.tailX(fit.rearY) - 0.01, fit.rearY, side * W * 0.32));
+    const hz = face ? side * (W / 2 - hw / 2 - 0.05) : side * W * 0.32;
+    const tz = face ? side * (W / 2 - tw / 2 - 0.04) : side * W * 0.32;
+    view.heads.push(box(group, HEAD_OFF, 0.06, face?.lamps.height ?? 0.14, hw, fit.noseX(fit.frontY) + 0.01, fit.frontY, hz));
+    view.tails.push(box(group, TAIL_OFF, 0.06, face?.tails.height ?? 0.13, tw, fit.tailX(fit.rearY) - 0.01, fit.rearY, tz));
   }
+  if (face?.tails.bar) view.tails.push(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.1, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0));
   const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
+  if (face) buildFace(ctx, face);
   for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);
   return view;
 }
