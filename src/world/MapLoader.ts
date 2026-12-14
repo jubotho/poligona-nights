@@ -1,7 +1,8 @@
 import { BUILDING_STYLES, HOME } from '../data/buildings';
 import { MAP_BBOX, project } from './GeoProjection';
 import type { CanopyData, ImageryManifest } from './Imagery';
-import { parseOsm, storeyHeight } from './OsmParser';
+import { parseOsm } from './OsmParser';
+import { storeyHeight } from './osmTags';
 import type { OsmData, ParsedMap } from './OsmParser';
 import { generateProceduralOsm } from './ProceduralMap';
 import { WorldMap } from './WorldMap';

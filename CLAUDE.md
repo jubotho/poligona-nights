@@ -77,6 +77,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
 | the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
+| how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / none) | `snap()` in `src/world/WorldMap.ts` |
 
 `tests/quest.test.ts` validates the data: every referenced id exists, every dialog
