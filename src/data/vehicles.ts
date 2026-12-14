@@ -137,8 +137,17 @@ export const VEHICLES: VehicleDef[] = [
     colors: ['#d8601c'],
     trafficWeight: 0, parkedWeight: 0, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 58, range: 150, rough: 0.3 },
-    style: { cabinStart: 0.04, cabinEnd: 0.7, corner: 0.3, taper: 0.08, roof: 'body', glass: '#131b24', trim: '#17181b', height: 1.72 },
-    features: ['cladding', 'grille', 'roofRails'],
+    // T32 facelift, Tekna: 4690 × 1820 × 1710 mm (roof rails on top), wheelbase 2705 mm
+    style: {
+      cabinStart: 0.04, cabinEnd: 0.7, corner: 0.3, taper: 0.08, roof: 'body', glass: '#131b24', trim: '#17181b', height: 1.7,
+      wheelbase: 2.705,
+      shape: {
+        kind: 'suv', ground: 0.3, nose: 0.86, belt: 1.0, beltRise: 0.07, bonnet: 1.12, windscreen: 0.8, rearWindow: 0.24, deck: 0,
+        tumblehome: 0.84, pillars: { b: '#141619', c: 'body', cWidth: 0.3, quarter: '#141619' }, chrome: true,
+        lamps: { front: 0.8, rear: 1.0 },
+      },
+    },
+    features: ['cladding', 'grille', 'roofRails', 'panoramicRoof', 'mirrors', 'skidPlate', 'alloys'],
   },
   {
     id: 'van', name: 'Delivery Van',

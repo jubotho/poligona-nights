@@ -6,6 +6,10 @@ import { sideProfile } from '../src/render/vehicleShape';
 describe('vehicle body shapes', () => {
   const shaped = VEHICLES.filter((v) => v.style.shape);
 
+  it('the family car has a real body shape', () => {
+    expect(shaped.map((v) => v.id)).toContain('xtrail');
+  });
+
   it.each(shaped.map((v) => [v.id, v] as const))('%s: silhouette fits the real size and reads front to back', (_id, def) => {
     const p = sideProfile(def)!;
     const H = def.style.height ?? 1.45;
