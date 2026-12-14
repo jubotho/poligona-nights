@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VehicleDef } from '../../data/vehicles';
 import type { ProfilePoint, SideProfile } from '../vehicleShape';
-import { mat } from './parts';
+import { trimMaterial } from './carLook';
 
 /**
  * Bodies built from a real side view (`style.shape`, see vehicleShape.ts): the painted body, the
@@ -108,6 +109,77 @@ function topAtX(pts: ProfilePoint[], L: number, x: number): number {
   return top;
 }
 
+/**
+ * Shapes the extruded slabs into a car seen from above: corners rounded with radius
+ * `rc` at both ends, and (for the body) flanks that bulge at door height and curve in
+ * toward the sill and the window line. Works on positions in model metres.
+ */
+export class BodyForm {
+  readonly xEnd: number;
+  constructor(
+    readonly L: number,
+    readonly W: number,
+    readonly rc: number,
+  ) {
+    this.xEnd = L / 2 + BODY_BEVEL.around;
+  }
+
+  /**
+   * Fraction of the full half-width left at x: the ends curve in gently over their
+   * last 0.7 m (no car is a box from above) and the corners round off with radius rc.
+   */
+  plan(x: number): number {
+    const ax = Math.abs(x);
+    const sweep = Math.max(0, (ax - (this.xEnd - 0.7)) / 0.7);
+    const ends = 1 - 0.05 * sweep * sweep;
+    const x0 = this.xEnd - this.rc;
+    if (ax <= x0) return ends;
+    const t = Math.min(1, (ax - x0) / this.rc);
+    return ends * ((this.W / 2 - this.rc + this.rc * Math.sqrt(1 - t * t)) / (this.W / 2));
+  }
+
+  /** Fraction of the half-width left at height y by the curved flanks. */
+  bulge(y: number): number {
+    const k = (y - 0.62) / 0.42;
+    return Math.max(0.94, 1 - 0.03 * k * k);
+  }
+
+  /** Half-width of the body surface at (x, y). */
+  halfAt(x: number, y: number): number {
+    return (this.W / 2) * this.plan(x) * this.bulge(y);
+  }
+
+  /** Where a part `half` wide sits on the rounded nose or tail: x inset and turn (radians). */
+  corner(z: number): { inset: number; turn: number } {
+    const d = Math.abs(z) - (this.W / 2 - this.rc);
+    if (d <= 0) return { inset: 0, turn: 0 };
+    const dd = Math.min(d, this.rc * 0.98);
+    return { inset: this.rc - Math.sqrt(this.rc * this.rc - dd * dd), turn: Math.asin(dd / this.rc) };
+  }
+
+  /** Bends a slab into this form and gives it smooth normals, so the panels shade like pressed metal. */
+  apply(geometry: THREE.BufferGeometry, flanks: boolean): THREE.BufferGeometry {
+    geometry.deleteAttribute('normal');
+    geometry.deleteAttribute('uv');
+    const g = mergeVertices(geometry, 1e-4);
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        y = pos.getY(i);
+      pos.setZ(i, pos.getZ(i) * this.plan(x) * (flanks ? this.bulge(y) : 1));
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+/** Where the parts of a profiled body ended up, plus its form for placing lamps. */
+export interface ProfiledBody extends ProfileFit {
+  form: BodyForm;
+}
+
 export function buildProfiledBody(
   group: THREE.Group,
   def: VehicleDef,
@@ -116,28 +188,42 @@ export function buildProfiledBody(
   bodyMat: THREE.Material,
   glassMat: THREE.Material,
   roofMat: THREE.Material,
-): ProfileFit {
+): ProfiledBody {
   const L = def.length,
     W = def.width;
   const gw = W * p.glassWidth;
-  const add = (g: THREE.BufferGeometry, m: THREE.Material, z = 0, shadow = true): void => {
+  const form = new BodyForm(L, W, p.corner);
+  const add = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true): void => {
     const mesh = new THREE.Mesh(g, m);
-    mesh.position.z = z;
     mesh.castShadow = shadow;
     group.add(mesh);
   };
-  add(extruded(`${def.id}:body`, cutArches(p.body, L, arches), L, W, BODY_BEVEL), bodyMat);
-  add(extruded(`${def.id}:glass`, p.glass, L, gw, GLASS_BEVEL), glassMat);
-  add(extruded(`${def.id}:roof`, p.roof, L, gw + 0.02, GLASS_BEVEL), roofMat);
+  const formed = (key: string, make: () => THREE.BufferGeometry, flanks: boolean): THREE.BufferGeometry => {
+    const k = `${key}:formed`;
+    let g = geometries.get(k);
+    if (!g) {
+      g = form.apply(make().clone(), flanks);
+      geometries.set(k, g);
+    }
+    return g;
+  };
+  add(formed(`${def.id}:body`, () => extruded(`${def.id}:body`, cutArches(p.body, L, arches), L, W, BODY_BEVEL), true), bodyMat);
+  add(formed(`${def.id}:glass`, () => extruded(`${def.id}:glass`, p.glass, L, gw, GLASS_BEVEL), false), glassMat);
+  add(formed(`${def.id}:roof`, () => extruded(`${def.id}:roof`, p.roof, L, gw + 0.02, GLASS_BEVEL), false), roofMat);
   p.sides.forEach((s, i) => {
-    const m = s.color === 'body' ? bodyMat : mat(s.color === 'trim' ? def.style.trim : s.color);
-    const g = extruded(`${def.id}:side${i}`, s.pts, L, 0.02, null);
-    for (const side of [-1, 1]) add(g, m, side * (gw / 2 + 0.012), false);
+    const m = s.color === 'body' ? bodyMat : trimMaterial(s.color === 'trim' ? def.style.trim : s.color);
+    const onBody = s.on === 'body';
+    for (const side of [-1, 1]) {
+      const z = side * (onBody ? W / 2 + 0.004 : gw / 2 + 0.012);
+      const g = formed(`${def.id}:side${i}:${side}`, () => extruded(`${def.id}:side${i}`, s.pts, L, 0.02, null).clone().translate(0, 0, z), onBody);
+      add(g, m, false);
+    }
   });
 
   const roofXs = p.roof.map(([f]) => (f - 0.5) * L);
   const cowlX = Math.max(...p.glass.map(([f]) => (f - 0.5) * L));
   return {
+    form,
     roofY: Math.max(...p.roof.map(([, y]) => y)) + GLASS_BEVEL.around,
     roof0: Math.min(...roofXs),
     roof1: Math.max(...roofXs),

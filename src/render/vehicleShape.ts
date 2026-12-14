@@ -13,8 +13,10 @@ export interface SideProfile {
   roof: ProfilePoint[];
   /** Glasshouse width as a fraction of the body width. */
   glassWidth: number;
-  /** Thin parts on both flanks of the glasshouse: pillars, window chrome. */
-  sides: { pts: ProfilePoint[]; color: string }[];
+  /** Thin parts on both flanks: pillars and window chrome on the glasshouse, door seams and handles on the body. */
+  sides: { pts: ProfilePoint[]; color: string; on?: 'glass' | 'body' }[];
+  /** Radius of the body's corners seen from above (m). */
+  corner: number;
   lamps: { front: number; rear: number };
   /** Along the body (fractions): foot of the rear window, roof panel, foot of the windscreen. */
   marks: { glassRear: number; roofRear: number; roofFront: number; cowl: number };
@@ -25,11 +27,16 @@ const cache = new WeakMap<VehicleDef, SideProfile | null>();
 /** The side silhouette of a vehicle with a `style.shape`, or null for box-built ones. */
 export function sideProfile(def: VehicleDef): SideProfile | null {
   let p = cache.get(def);
-  if (p === undefined) cache.set(def, (p = def.style.shape ? build(def.style.shape, def.length, def.style.height ?? 1.45) : null));
+  if (p === undefined) cache.set(def, (p = def.style.shape ? build(def.style.shape, def.length, def.style.height ?? 1.45, def.style.wheelbase ?? def.length * 0.6) : null));
   return p;
 }
 
-function build(s: BodyShape, L: number, H: number): SideProfile {
+/** Wheel radius (m): bigger under taller bodies. */
+export function wheelRadius(def: VehicleDef): number {
+  return 0.34 * Math.sqrt((def.style.height ?? 1.4) / 1.4);
+}
+
+function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
   const f = (x: number, y: number): ProfilePoint => [x / L, y];
   const { ground: g, nose: n, belt: b } = s;
   const cowl = L - s.bonnet;
@@ -85,6 +92,24 @@ function build(s: BodyShape, L: number, H: number): SideProfile {
     const xq = glassFoot + cw + Math.min(0.22, (xB - glassFoot - cw) * 0.3);
     pillar(xq, xq + 0.05, xq + 0.01, xq + 0.06, s.pillars.quarter);
   }
+  // door seams and handles: front door from the A-pillar to the B-pillar, rear door to above the rear arch
+  const r = 0.34 * Math.sqrt(H / 1.4);
+  const frontArchRear = (L + wb) / 2 - r - 0.05;
+  const rearAxle = (L - wb) / 2;
+  const seam = '#0b0c0e';
+  const line = (x: number, y0: number, y1: number): void => {
+    sides.push({ pts: [f(x - 0.007, y0), f(x + 0.007, y0), f(x + 0.007, y1), f(x - 0.007, y1)], color: seam, on: 'body' });
+  };
+  const xf = Math.min(cowl - 0.03, frontArchRear - 0.06);
+  const xr = Math.max(glassFoot + cw * 0.6, rearAxle + 0.12);
+  line(xf, g + 0.07, beltAt(xf) - 0.03);
+  line(xB, g + 0.07, beltAt(xB) - 0.03);
+  line(xr, 2 * r + 0.1, beltAt(xr) - 0.03);
+  const handle = s.chrome ? '#c9ccd0' : '#2c2e32';
+  for (const x of [xB + 0.08, xr + 0.08]) {
+    const y = beltAt(x) - 0.11;
+    sides.push({ pts: [f(x, y), f(x + 0.19, y), f(x + 0.19, y + 0.035), f(x, y + 0.035)], color: handle, on: 'body' });
+  }
   if (s.chrome) {
     sides.push({ pts: [f(glassFoot + 0.02, rearBelt - 0.005), f(cowl - 0.08, b - 0.005), f(cowl - 0.08, b + 0.018), f(glassFoot + 0.02, rearBelt + 0.018)], color: '#c9ccd0' });
     const x0 = roofRear + 0.05,
@@ -92,7 +117,7 @@ function build(s: BodyShape, L: number, H: number): SideProfile {
     sides.push({ pts: [f(x0, rearTop - 0.075), f(x1, top - 0.075), f(x1, top - 0.055), f(x0, rearTop - 0.055)], color: '#c9ccd0' });
   }
   return {
-    body, glass, roof, sides, glassWidth: s.tumblehome, lamps: s.lamps,
+    body, glass, roof, sides, glassWidth: s.tumblehome, lamps: s.lamps, corner: s.corner ?? 0.38,
     marks: { glassRear: glassFoot / L, roofRear: roofRear / L, roofFront: aTop / L, cowl: cowl / L },
   };
 }

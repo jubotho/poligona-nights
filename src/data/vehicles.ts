@@ -125,8 +125,10 @@ export interface BodyShape {
    * a small rear quarter window.
    */
   pillars: { b: string; c: string; cWidth: number; quarter?: string };
-  /** Chrome strips along the window line and above the side windows. */
+  /** Chrome strips along the window line and above the side windows (and chrome door handles). */
   chrome?: boolean;
+  /** Radius of the body's corners seen from above (default 0.38). */
+  corner?: number;
   /** Heights of the head lamps and the tail lamps. */
   lamps: { front: number; rear: number };
 }

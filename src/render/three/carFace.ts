@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarFace } from '../../data/vehicles';
+import { trimMaterial } from './carLook';
 import { box, mat } from './parts';
 import type { FeatureCtx } from './vehicleModel';
 
@@ -46,13 +47,13 @@ export function buildFace(c: FeatureCtx, face: CarFace): void {
   const taper = gr.taper ?? 1;
   const w = split > 0 ? (total * (1 - split)) / 2 : total;
   const centres = split > 0 ? [-(w + total * split) / 2, (w + total * split) / 2] : [0];
-  const mesh = mat(gr.mesh);
+  const mesh = trimMaterial(gr.mesh);
   for (const z of centres) {
-    if (gr.frame) addPanel(c, panel(w + 0.05, gr.height + 0.05, taper), mat(gr.frame), x, y, z);
+    if (gr.frame) addPanel(c, panel(w + 0.05, gr.height + 0.05, taper), trimMaterial(gr.frame), x, y, z);
     addPanel(c, panel(w, gr.height, taper), mesh, x + 0.012, y, z);
     const bars = gr.bars;
     if (!bars) continue;
-    const bm = mat(bars.color);
+    const bm = trimMaterial(bars.color);
     for (let i = 0; i < bars.count; i++) {
       const t = (i + 1) / (bars.count + 1);
       if (bars.dir === 'horizontal') {
@@ -66,7 +67,7 @@ export function buildFace(c: FeatureCtx, face: CarFace): void {
   }
   if (face.intake) {
     const iy = 0.42;
-    box(c.group, mat(face.intake.color), 0.04, face.intake.height, c.W * face.intake.width, c.noseX(iy) + 0.01, iy, 0);
+    box(c.group, trimMaterial(face.intake.color), 0.04, face.intake.height, c.W * face.intake.width, c.noseX(iy) + 0.01, iy, 0);
   }
   const drl = face.lamps.drl ?? 'none';
   if (drl !== 'none') {

@@ -3,7 +3,7 @@ import { parseColor } from './util';
 
 /** Shared unit geometry and a cache of flat-colour materials for the procedural models. */
 export const BOX = new THREE.BoxGeometry(1, 1, 1);
-export const WHEEL = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12).rotateX(Math.PI / 2);
+export const WHEEL = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 24).rotateX(Math.PI / 2);
 
 export const mats = new Map<string, THREE.MeshLambertMaterial>();
 /** Shared flat-colour material (optionally self-lit). */

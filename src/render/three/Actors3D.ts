@@ -9,7 +9,8 @@ import { BOX } from './parts';
 import { buildPerson, posePerson } from './personModel';
 import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
-import { parseColor, S } from './util';
+import { S } from './util';
+import { burnPaint } from './carLook';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
@@ -127,7 +128,7 @@ export class Actors3D {
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
         view3.wreck = v.wreck;
         view3.color = v.color;
-        view3.bodyMat.color.copy(parseColor(v.wreck ? '#1c1a19' : v.color));
+        burnPaint(view3.bodyMat, v.wreck, v.color);
       }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
       for (const h of view3.heads) h.material = lit ? HEAD_ON : HEAD_OFF;

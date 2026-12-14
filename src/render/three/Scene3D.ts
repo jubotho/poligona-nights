@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { carEnvironment } from './carLook';
 import type { Game } from '../../Game';
 import type { CameraProjector } from '../../core/Camera';
 import { M, mixHex } from '../../core/math';
@@ -68,6 +69,8 @@ export class Scene3D {
     this.scene.add(this.ground.group, this.city.group, this.actors.group, this.fx.group);
     this.stats.roads = world.roads.filter((r) => r.drivable).length;
 
+    // what car paint and glass reflect (only PBR materials, i.e. vehicles, use it)
+    this.scene.environment = carEnvironment(this.renderer);
     this.scene.add(this.hemi);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -141,6 +144,7 @@ export class Scene3D {
     const len = p.shadowLen / M;
     this.sunDir.set(-p.shadowDir[0] * len, 1, -p.shadowDir[1] * len).normalize();
     this.renderer.setClearColor(this.lightsOn ? '#0a0b12' : '#23262b');
+    this.scene.environmentIntensity = this.lightsOn ? 0.15 + 0.6 * k : 1;
     this.city.applyTime(p);
   }
 
