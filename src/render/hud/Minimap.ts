@@ -136,14 +136,15 @@ export class Minimap {
     c.stroke();
     this.k.text(c, 'N', cx, y0 + 15, `700 ${11 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'center');
 
-    // street name plate: the real Poligona street you are on
+    // street name plate: the real street you are on and its neighbourhood
     const py = y0 + S + 8;
     this.k.panel(c, x0, py, S, 40 * u, 'rgba(255,255,255,0.12)', 7);
     c.save();
     rr(c, x0, py, S, 40 * u, 7);
     c.clip();
-    this.k.text(c, (g.gps.streetName || 'Poligona').toUpperCase(), x0 + 10, py + 17 * u, `700 ${12.5 * u}px ${UI}`, '#ffffff');
-    this.k.text(c, WORLD_CONFIG.district, x0 + 10, py + 32 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.55)');
+    const district = g.world.districtAt(f.x, f.y) ?? WORLD_CONFIG.district;
+    this.k.text(c, (g.gps.streetName || district).toUpperCase(), x0 + 10, py + 17 * u, `700 ${12.5 * u}px ${UI}`, '#ffffff');
+    this.k.text(c, `${district} · ${WORLD_CONFIG.city}`, x0 + 10, py + 32 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.55)');
     c.restore();
   }
 }

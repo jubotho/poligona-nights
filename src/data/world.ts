@@ -38,7 +38,9 @@ const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'curb'): AnchorSpe
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 export const WORLD_CONFIG = {
   title: 'POLIGONA NIGHTS',
-  district: 'кв. Полигона · София',
+  /** The home district's name; elsewhere the HUD names the nearest mapped neighbourhood. */
+  district: 'кв. Полигона',
+  city: 'София',
   /**
    * A new game starts on ул. „Иван Абаджиев“ in front of бл. 55, a few steps past its
    * corner: the camera looks north, so from there the block stands in view, not in the way.

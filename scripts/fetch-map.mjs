@@ -18,7 +18,7 @@ const OUT = resolve(HERE, '../public/poligona_map.json');
 const RAW_CACHE = resolve(HERE, '.cache/overpass_raw.json');
 
 const QUERY = `
-[out:json][timeout:90][bbox:${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}];
+[out:json][timeout:180][bbox:${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}];
 (
   way["highway"];
   way["building"];
@@ -46,7 +46,7 @@ const KEEP_TAGS = new Set([
   'access', 'indoor', 'level', 'covered', 'location',
   'building', 'building:levels', 'height', 'building:colour', 'roof:colour', 'roof:shape',
   'addr:housenumber', 'addr:street', 'amenity', 'shop', 'landuse', 'leisure', 'natural',
-  'parking', 'cuisine', 'brand', 'operator', 'office', 'tourism', 'public_transport', 'sport',
+  'parking', 'cuisine', 'brand', 'operator', 'office', 'tourism', 'public_transport', 'sport', 'place',
 ]);
 
 function slimTags(tags) {

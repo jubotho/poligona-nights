@@ -178,7 +178,7 @@ function buildRoads(el: OsmElement, extent: AABB, roads: Road[]): void {
   }
 }
 
-const POI_KEYS = ['amenity', 'shop', 'office', 'tourism', 'leisure'] as const;
+const POI_KEYS = ['amenity', 'shop', 'office', 'tourism', 'leisure', 'place'] as const;
 
 /** Convert Overpass JSON (`out geom`) into typed, projected game geometry. */
 export function parseOsm(data: OsmData): ParsedMap {
