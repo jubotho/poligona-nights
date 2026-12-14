@@ -61,25 +61,25 @@ try {
   const boot = await game(() => ({ state: window.__game.state, view: window.__game.views.current.id }));
   check('boots to the menu, in first person', boot.state === 'menu' && boot.view === 'eye', `view ${boot.view}`);
 
-  // ---- new game: in front of бл. 55, family car by the kerb
+  // ---- new game: in Sofia Tech Park, across from the John Atanasoff Forum, your car by the kerb
   await page.keyboard.press('n');
   await until(() => window.__game.state === 'playing');
   await page.waitForTimeout(500);
   const start = await game(() => {
     const g = window.__game;
-    // block numbers repeat across Sofia: Poligona's бл. 55 is the one nearest the origin
-    const b = g.world.buildings.filter((o) => o.houseNumber === 'бл. 55').sort((p, q) => Math.hypot(p.center.x, p.center.y) - Math.hypot(q.center.x, q.center.y))[0];
+    const b = g.world.buildings.find((o) => o.name === 'Форум „Джон Атанасов“');
     const car = g.vehicleUse.homeCar;
     return {
       state: g.state,
       fromBlock: b ? Math.hypot(g.player.x - b.center.x, g.player.y - b.center.y) / 14 : -1,
       car: car?.def.id,
+      carName: car?.def.name,
       toCar: car ? Math.hypot(g.player.x - car.x, g.player.y - car.y) / 14 : -1,
     };
   });
   check('new game starts playing', start.state === 'playing');
-  check('starts beside бл. 55', start.fromBlock > 0 && start.fromBlock < 40, `${start.fromBlock.toFixed(1)} m`);
-  check('family car waits nearby', start.car === 'xtrail' && start.toCar < 12, `${start.car} at ${start.toCar.toFixed(1)} m`);
+  check('starts by the John Atanasoff Forum', start.fromBlock > 0 && start.fromBlock < 60, `${start.fromBlock.toFixed(1)} m`);
+  check('your car waits nearby', !!start.car && start.toCar < 12, `${start.car} at ${start.toCar.toFixed(1)} m`);
   // the menu's background traffic is replaced on a new game: none of it may linger in 3D
   const ghosts = await game(() => {
     const a = window.__renderer.scene.actors;
@@ -99,7 +99,7 @@ try {
   });
   await steps(3);
   const prompt = await game(() => window.__game.interaction.prompt);
-  check('[F] prompt for the car', /X-Trail/.test(prompt), prompt);
+  check('[F] prompt for the car', prompt.includes(start.carName), prompt);
   await page.keyboard.press('f');
   await until(() => !!window.__game.player.vehicle);
   // hold the key, but advance the simulation directly: headless frames are slow
@@ -108,7 +108,7 @@ try {
   await steps(90);
   await page.keyboard.up('w');
   const drive = await game(() => ({ inCar: window.__game.player.vehicle?.def.id, km: window.__game.stats.distanceDriven, stolen: window.__game.stats.vehiclesStolen, wanted: window.__game.wanted.level }));
-  check('drives the family car', drive.inCar === 'xtrail' && drive.km > 2, `${drive.km.toFixed(1)} m`);
+  check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
   // (traffic is random: bumping a pedestrian may still raise the wanted level)
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   await shot('2-driving');

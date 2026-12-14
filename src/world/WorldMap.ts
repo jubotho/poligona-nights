@@ -31,6 +31,8 @@ export type AnchorSpec = (
    * and parallel to it, yard = hidden service road, none = as is.
    */
   snap?: 'road' | 'curb' | 'park' | 'yard' | 'none';
+  /** Turn to look at another place (a person standing here, a start); otherwise the snap decides. */
+  face?: AnchorSpec;
   fallback?: AnchorSpec;
 };
 

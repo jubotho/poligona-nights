@@ -25,13 +25,15 @@ const C = {
 const CHROME = '#c9ccd0';
 const MESH = '#16181b';
 
-type Size = 'small' | 'mid' | 'premium' | 'suv';
+type Size = 'small' | 'mid' | 'premium' | 'suv' | 'sport';
 /** How each size of car drives and sounds. */
 const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health' | 'engine'>> = {
   small: { mass: 1100, maxSpeed: 33, reverseSpeed: 8, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { idle: 60, range: 150, rough: 0.4 } },
   mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 9, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { idle: 56, range: 150, rough: 0.3 } },
   premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
   suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
+  /** The fastest in the game: pulls away from everything, brakes and holds the road best. */
+  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 70, range: 260, rough: 0.12 } },
 };
 
 function car(o: {
@@ -61,6 +63,14 @@ function car(o: {
 }
 
 const B = (c = 'body', cWidth = 0.25, quarter?: string): BodyShape['pillars'] => ({ b: C.black, c, cWidth, quarter });
+/** The 5 Series body and face, shared by the everyday car and the M5. */
+const BMW5_SHAPE: BodyShape = { kind: 'sedan', ground: 0.3, nose: 0.72, belt: 0.97, beltRise: 0.05, bonnet: 1.38, windscreen: 0.9, rearWindow: 0.75, deck: 0.82, tumblehome: 0.82, pillars: B('body', 0.28), chrome: true, lamps: { front: 0.72, rear: 0.92 } };
+const BMW5_FACE: CarFace = {
+  grille: { width: 0.32, height: 0.15, drop: 0.03, mesh: '#141518', frame: CHROME, bars: { dir: 'vertical', count: 5, color: CHROME }, split: 0.12 },
+  intake: { width: 0.64, height: 0.1, color: MESH },
+  lamps: { width: 0.25, height: 0.12, drl: 'c' },
+  tails: { width: 0.24, height: 0.12 },
+};
 
 export const SOFIA_CARS: VehicleDef[] = [
   car({
@@ -189,13 +199,17 @@ export const SOFIA_CARS: VehicleDef[] = [
   car({
     id: 'bmw5', name: 'BMW 5 Series', size: 'premium', dims: [4.899, 1.86, 1.464, 2.968], weight: 3,
     colors: [C.black, C.black, C.black, C.grey, C.white, C.navy, C.silver],
-    shape: { kind: 'sedan', ground: 0.3, nose: 0.72, belt: 0.97, beltRise: 0.05, bonnet: 1.38, windscreen: 0.9, rearWindow: 0.75, deck: 0.82, tumblehome: 0.82, pillars: B('body', 0.28), chrome: true, lamps: { front: 0.72, rear: 0.92 } },
-    face: {
-      grille: { width: 0.32, height: 0.15, drop: 0.03, mesh: '#141518', frame: CHROME, bars: { dir: 'vertical', count: 5, color: CHROME }, split: 0.12 },
-      intake: { width: 0.64, height: 0.1, color: MESH },
-      lamps: { width: 0.25, height: 0.12, drl: 'c' },
-      tails: { width: 0.24, height: 0.12 },
-    },
+    shape: BMW5_SHAPE,
+    face: BMW5_FACE,
+  }),
+  car({
+    // The player's car where a new game starts (WORLD_CONFIG.starterVehicle): one of a kind,
+    // never in traffic. F90: 4966 × 1903 × 1469 mm, wheelbase 2982 mm; Marina Bay blue.
+    id: 'm5', name: 'BMW M5', size: 'sport', dims: [4.966, 1.903, 1.469, 2.982], weight: 0,
+    colors: ['#1d4f93'],
+    shape: { ...BMW5_SHAPE, ground: 0.26, chrome: false, pillars: B(C.black, 0.28) },
+    face: { ...BMW5_FACE, grille: { ...BMW5_FACE.grille, frame: C.black, bars: { dir: 'vertical', count: 5, color: '#2a2c30' } }, intake: { width: 0.72, height: 0.13, color: MESH } },
+    features: ['alloys'],
   }),
   car({
     id: 'sportage', name: 'Kia Sportage', size: 'suv', dims: [4.48, 1.855, 1.635, 2.67], weight: 4,

@@ -26,6 +26,10 @@ export class Anchors {
     } else {
       res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
     }
+    if (spec.face) {
+      const t = this.resolve(spec.face);
+      res = { ...res, angle: Math.atan2(t.y - res.y, t.x - res.x) };
+    }
     this.cache.set(key, res);
     return res;
   }

@@ -1,4 +1,3 @@
-import { inHomeArea } from '../src/world/GeoProjection';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -10,7 +9,7 @@ import type { DialogEffect, DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
 import type { QuestAction, QuestDef } from '../src/data/quests';
-import { VEHICLE_BY_ID } from '../src/data/vehicles';
+import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { WEAPON_BY_ID } from '../src/data/weapons';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import type { Npc } from '../src/entities/Npc';
@@ -489,19 +488,20 @@ describe('Mission content', () => {
     }
   });
 
-  it('starts in front of бл. 55 with the family car parked by the kerb', () => {
+  it('starts in Sofia Tech Park, looking at the John Atanasoff Forum, with the M5 parked by the kerb', () => {
     const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
-    // block numbers repeat across Sofia: the game means Poligona's бл. 55
-    const block = world.buildings.find((b) => b.houseNumber === 'бл. 55' && inHomeArea(b.center.x, b.center.y))!;
+    const forum = world.buildings.find((b) => b.name === 'Форум „Джон Атанасов“')!;
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
     const def = VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]!;
-    // a few steps from the block, and beside it as the north-looking camera sees it: a start
-    // straight behind the block would open on a see-through building
-    expect(Math.hypot(start.x - block.center.x, start.y - block.center.y) / M).toBeLessThan(40);
-    expect(start.x < block.bbox.minX || start.x > block.bbox.maxX).toBe(true);
+    // across the street from it, out of every wall, and the camera turned to it
+    expect(Math.hypot(start.x - forum.center.x, start.y - forum.center.y) / M).toBeLessThan(60);
     expect(world.isInsideBuilding(start.x, start.y)).toBe(false);
+    const toForum = Math.atan2(forum.center.y - start.y, forum.center.x - start.x);
+    expect(Math.cos(toForum - start.angle)).toBeGreaterThan(0.99);
+    // the fastest car in the game
+    expect(def.maxSpeed).toBe(Math.max(...VEHICLES.map((v) => v.maxSpeed)));
     // the car is yours alone, stands within a few steps, and is off the tarmac along its whole length
     expect(def.trafficWeight + def.parkedWeight).toBe(0);
     expect(def.colors).toHaveLength(1);

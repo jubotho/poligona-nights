@@ -35,6 +35,9 @@ export const weaponPickup = (weaponId: string): PickupDef | undefined =>
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'curb'): AnchorSpec => ({ kind: 'rel', u, v, snap });
 
+/** Sofia Tech Park's John Atanasoff Forum, where a new game starts. */
+const TECH_PARK: AnchorSpec = { kind: 'landmark', name: 'Форум „Джон Атанасов“|John Atanasoff Forum', snap: 'none', fallback: rel(0.26, 0.42, 'none') };
+
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 export const WORLD_CONFIG = {
   title: 'POLIGONA NIGHTS',
@@ -42,13 +45,10 @@ export const WORLD_CONFIG = {
   district: 'кв. Полигона',
   city: 'София',
   /**
-   * A new game starts on ул. „Иван Абаджиев“ in front of бл. 55, a few steps past its
-   * corner: the camera looks north, so from there the block stands in view, not in the way.
+   * A new game starts in Sofia Tech Park, on the pavement across the street from the
+   * John Atanasoff Forum, looking at it.
    */
-  playerStart: {
-    kind: 'near', dist: 36, bearing: 69, snap: 'curb',
-    of: { kind: 'landmark', name: 'бл. 55', snap: 'none', fallback: { kind: 'road', name: 'Иван Абаджиев', t: 0.55, snap: 'curb', fallback: rel(0.5, 0.5) } },
-  } as AnchorSpec,
+  playerStart: { kind: 'near', dist: 50, bearing: 135, snap: 'curb', of: TECH_PARK, face: TECH_PARK } as AnchorSpec,
   /** Where you wake up after dying / being arrested (real hospital and square). */
   hospital: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'curb', fallback: rel(0.3, 0.62) } as AnchorSpec,
   policeStation: { kind: 'landmark', name: 'пл. Тракия', snap: 'curb', fallback: rel(0.1, 0.65) } as AnchorSpec,
@@ -59,15 +59,13 @@ export const WORLD_CONFIG = {
     { weapon: 'pistol', ammo: 40 },
   ],
   /**
-   * The family car, parked by the kerb where the game starts. It is yours (driving off in it
-   * is no theft), it is never cleared away, and a new one is waiting here after a wreck.
+   * Your car, parked by the kerb right beside you where the game starts: the BMW M5, the
+   * fastest in the game. It is yours (driving off in it is no theft), it is never cleared
+   * away, and a new one is waiting here after a wreck.
    */
   starterVehicle: {
-    vehicle: 'xtrail',
-    at: {
-      kind: 'near', dist: 32, bearing: 62, snap: 'park',
-      of: { kind: 'landmark', name: 'бл. 55', snap: 'none', fallback: { kind: 'road', name: 'Иван Абаджиев', t: 0.55, snap: 'park', fallback: rel(0.5, 0.5) } },
-    } as AnchorSpec,
+    vehicle: 'm5',
+    at: { kind: 'near', dist: 48, bearing: 141, snap: 'park', of: TECH_PARK } as AnchorSpec,
   },
   /** Pickup dropped by people who are carrying cash. */
   lootPickup: 'cash',

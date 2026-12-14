@@ -68,7 +68,7 @@ they live on in git tag `v1.2.0`. Do not bring them back unless asked.
    on `main` unless it is risky. `npm run check` (typecheck + unit tests + build) runs
    in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
-   `npm run smoke`: it plays the core loop in headless Chromium (start, family car,
+   `npm run smoke`: it plays the core loop in headless Chromium (start, your car,
    payphone → mission, death, first and third person, map, pause, a minute of traffic) and fails on
    any console error. Add a smoke step when you add a feature the player must be able
    to do.
@@ -105,9 +105,9 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
 | where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
-| where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
+| where a new game starts and the car waiting there (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
-| a way to place an anchor (`snap`: road / curb / park / yard / none) | `snap()` in `src/world/WorldMap.ts` |
+| a way to place an anchor (`snap`: road / curb / park / yard / none; `face`: turned toward another anchor) | `snap()` in `src/world/WorldMap.ts` |
 
 `tests/quest.test.ts` validates the data: every referenced id exists, every dialog
 branch leads somewhere, and every mission / pickup anchor resolves **by its real
