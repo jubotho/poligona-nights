@@ -76,7 +76,8 @@ export class Scene3D {
       // Google's photographed 3D city replaces our ground and buildings on screen; the game still plays on OSM
       this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
-      this.ground.group.visible = false;
+      // our OSM ground stays, a little lower: it shows only where the tiles are cut away round the player
+      this.ground.group.position.y = -0.4;
       this.city.group.visible = false;
     }
     this.stats.roads = world.roads.filter((r) => r.drivable).length;
