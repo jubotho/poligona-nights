@@ -20,6 +20,14 @@ const DEG = Math.PI / 180;
 const FIRST_SHIFT = 40;
 /** How far one reading may move from the last before it needs confirming, metres. */
 const STEP_SHIFT = 12;
+/** Where the ground is probed round the player (metres): the centre and two rings. */
+const PROBES: [number, number][] = [[0, 0]];
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2,
+    r = i % 2 ? 12 : 6;
+  PROBES.push([Math.cos(a) * r, Math.sin(a) * r]);
+}
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** The key, when this build has one. */
 export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
@@ -34,6 +42,7 @@ export class GoogleTiles3D {
   readonly group = new THREE.Group();
   private tiles: TilesRenderer;
   private ray = new THREE.Raycaster();
+  private from = new THREE.Vector3();
   private lastCheck = 0;
   /** Height of the photographed ground under the player, in the tiles' unshifted frame. */
   private target: number | null = null;
@@ -102,12 +111,21 @@ export class GoogleTiles3D {
    */
   private measure(x: number, z: number): void {
     this.group.updateMatrixWorld(true);
-    this.ray.set(new THREE.Vector3(x, 3000, z), new THREE.Vector3(0, -1, 0));
-    const hits = this.ray.intersectObject(this.tiles.group, true);
-    if (!hits.length) return;
-    const ground = hits[hits.length - 1]!.point.y - this.group.position.y;
+    // under a crown the photographed city has no ground, only the crown: probe a ring round
+    // the player and take the second lowest surface (the lowest may be a hole or a cellar ramp)
+    const lows: number[] = [];
+    for (const [dx, dz] of PROBES) {
+      this.ray.set(this.from.set(x + dx, 3000, z + dz), DOWN);
+      const hits = this.ray.intersectObject(this.tiles.group, true);
+      if (hits.length) lows.push(hits[hits.length - 1]!.point.y - this.group.position.y);
+    }
+    if (lows.length < 3) return;
+    lows.sort((a, b) => a - b);
+    const ground = lows[1]!;
     const near = this.target === null ? Math.abs(ground) < FIRST_SHIFT : Math.abs(ground - this.target) < STEP_SHIFT;
-    if (near || (this.pending !== null && Math.abs(ground - this.pending) < 1.5 && ++this.agree >= 3)) {
+    // a first reading far off is a coarse tile still loading: never confirm it by repetition
+    const confirmed = this.target !== null && this.pending !== null && Math.abs(ground - this.pending) < 1.5 && ++this.agree >= 3;
+    if (near || confirmed) {
       if (this.target === null) this.group.position.y = -ground;
       this.target = ground;
       this.pending = null;
