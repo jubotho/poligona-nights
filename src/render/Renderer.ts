@@ -9,8 +9,9 @@ import { EntityRenderer } from './EntityRenderer';
 import { FxRenderer } from './FxRenderer';
 import { HudRenderer } from './HudRenderer';
 import { ImageryLayer } from './ImageryLayer';
-import { MapRenderer, heightFactor } from './MapRenderer';
-import { TextureCache, makeCanvas } from './TextureCache';
+import { heightFactor, MapRenderer } from './MapRenderer';
+import { makeCanvas, TextureCache } from './TextureCache';
+import { ObjectRenderer } from './sprites/ObjectRenderer';
 import { Scene3D } from './three/Scene3D';
 
 export type ViewMode = '2d' | '3d';
@@ -33,6 +34,7 @@ export class Renderer {
   readonly tex: TextureCache;
   readonly map: MapRenderer;
   readonly ents: EntityRenderer;
+  readonly objs: ObjectRenderer;
   readonly fxr: FxRenderer;
   readonly hud: HudRenderer;
   /** Aerial photos of the district (null when they have not been baked). */
@@ -61,6 +63,7 @@ export class Renderer {
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
     this.map = new MapRenderer(world, this.tex, this.imagery);
     this.ents = new EntityRenderer();
+    this.objs = new ObjectRenderer();
     this.fxr = new FxRenderer(this.tex);
     this.hud = new HudRenderer(this.map, world);
     this.light = makeCanvas(8, 8);
@@ -180,10 +183,10 @@ export class Renderer {
     if (!p.vehicle && !p.dead) this.ents.personShadow(ctx, fx, fy, p.radius, sdx, sdy);
 
     // ---- things on the ground
-    for (const ph of g.payphones) if (vis(ph.x, ph.y)) this.ents.payphone(ctx, ph.x, ph.y, ph.angle, ph.ringing, time);
-    for (const pk of g.pickups) if (pk.active && vis(pk.x, pk.y)) this.ents.pickup(ctx, pk.def, pk.x, pk.y, time);
+    for (const ph of g.payphones) if (vis(ph.x, ph.y)) this.objs.payphone(ctx, ph.x, ph.y, ph.angle, ph.ringing, time);
+    for (const pk of g.pickups) if (pk.active && vis(pk.x, pk.y)) this.objs.pickup(ctx, pk.def, pk.x, pk.y, time);
     const marker = g.state === 'playing' ? g.gps.target() : null;
-    if (marker && marker.kind === 'place') this.ents.beacon(ctx, marker, cam.rx, cam.ry, time, marker.label === 'WAYPOINT' ? '#28e0ff' : PINK);
+    if (marker && marker.kind === 'place') this.objs.beacon(ctx, marker, cam.rx, cam.ry, time, marker.label === 'WAYPOINT' ? '#28e0ff' : PINK);
 
     // ---- people and vehicles
     for (const n of g.npcs) if (n.alive && n.dead && vis(n.x, n.y)) this.ents.npc(ctx, n, alpha);
@@ -214,7 +217,7 @@ export class Renderer {
         flash: p.hurtFlash, lying: p.dead, fade: blink ? 0.45 : 1, rolling: p.dashTime,
       });
     }
-    this.ents.projectiles(ctx, g, alpha);
+    this.objs.projectiles(ctx, g, alpha);
     this.fxr.particles(ctx, g.fx, view, 'low');
 
     // ---- the city rising above the street
@@ -222,7 +225,7 @@ export class Renderer {
     this.map.drawLamps(ctx, view, cam.rx, cam.ry, preset.lights > 0);
     this.map.drawBuildings(ctx, view, cam.rx, cam.ry, g.timeIndex, fx, fy);
     this.fxr.particles(ctx, g.fx, view, 'high');
-    if (marker && marker.kind !== 'place') this.ents.beacon(ctx, marker, cam.rx, cam.ry, time, PINK);
+    if (marker && marker.kind !== 'place') this.objs.beacon(ctx, marker, cam.rx, cam.ry, time, PINK);
     this.edgeOfDistrict(ctx, view);
 
     // ---- night
@@ -235,7 +238,7 @@ export class Renderer {
       world();
       this.map.drawLitWindows(ctx);
       this.glows(g, alpha, view, time);
-      this.ents.projectiles(ctx, g, alpha);
+      this.objs.projectiles(ctx, g, alpha);
       this.fxr.particles(ctx, g.fx, view, 'glow');
     }
 
