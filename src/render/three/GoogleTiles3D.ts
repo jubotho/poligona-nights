@@ -35,8 +35,6 @@ export class GoogleTiles3D {
   private tiles: TilesRenderer;
   private ray = new THREE.Raycaster();
   private lastCheck = 0;
-  /** Shared by every tile's shader: where the player is and where the camera looks from. */
-  private cut = { uCutFocus: { value: new THREE.Vector3() }, uCutCam: { value: new THREE.Vector3() } };
   /** Height of the photographed ground under the player, in the tiles' unshifted frame. */
   private target: number | null = null;
   private pending: number | null = null;
@@ -60,15 +58,13 @@ export class GoogleTiles3D {
     turn.rotation.y = Math.PI;
     turn.add(tiles.group);
     this.group.add(turn);
-    // the tiles are photographs: lit by nothing, shadowing nothing of ours, cut away round the player
+    // the tiles are photographs: lit by nothing, shadowing nothing of ours
     tiles.addEventListener('load-model', (e: { scene: THREE.Object3D }) => {
       e.scene.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
         m.castShadow = false;
         m.receiveShadow = false;
-        m.renderOrder = -30;
-        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) addCutaway(mat, this.cut);
       });
     });
 
@@ -88,8 +84,6 @@ export class GoogleTiles3D {
   update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, now: number, x: number, z: number): void {
     this.tiles.setResolutionFromRenderer(camera, renderer);
     this.tiles.update();
-    this.cut.uCutFocus.value.set(x, 0, z);
-    this.cut.uCutCam.value.copy((camera as THREE.PerspectiveCamera).position);
     if (now - this.lastCheck > 250) {
       this.lastCheck = now;
       this.measure(x, z);
@@ -133,39 +127,3 @@ export class GoogleTiles3D {
   }
 }
 
-/**
- * The photographed city is one surface: crowns and walls cannot be faded one by one, and
- * there is nothing under them. So everything more than `CUT_HEIGHT` above the street is
- * cut away (dithered at the edge) within `CUT_RADIUS` of the player and along the line of
- * sight from the camera; our own OSM ground, drawn under the tiles, shows through.
- */
-const CUT_HEIGHT = 2.2;
-const CUT_RADIUS = 22;
-const CUT_SIGHT = 9;
-const CUT_EDGE = 7;
-
-function addCutaway(mat: THREE.Material, uniforms: Record<string, { value: unknown }>): void {
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'varying vec3 vCutWorld;\nvoid main() {')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace(
-      'void main() {',
-      `varying vec3 vCutWorld;
-uniform vec3 uCutFocus;
-uniform vec3 uCutCam;
-void main() {
-  if (vCutWorld.y > ${CUT_HEIGHT.toFixed(1)}) {
-    float ring = length(vCutWorld.xz - uCutFocus.xz) - ${CUT_RADIUS.toFixed(1)};
-    vec3 ab = uCutFocus - uCutCam;
-    float t = clamp(dot(vCutWorld - uCutCam, ab) / dot(ab, ab), 0.0, 1.0);
-    float sight = length(vCutWorld - (uCutCam + ab * t)) - ${CUT_SIGHT.toFixed(1)};
-    float cut = 1.0 - smoothstep(0.0, ${CUT_EDGE.toFixed(1)}, min(ring, sight));
-    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (noise < cut) discard;
-  }`,
-    );
-  };
-  mat.needsUpdate = true;
-}

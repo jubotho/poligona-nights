@@ -65,6 +65,14 @@ export class Actors3D {
   private olive = new THREE.Color('#5a6148');
   stats = { vehicles: 0, npcs: 0 };
 
+  /** Draw the player's ring over everything (used where buildings cannot be faded). */
+  showThrough(on: boolean): void {
+    const m = this.playerRing.material as THREE.MeshBasicMaterial;
+    m.depthTest = !on;
+    m.opacity = on ? 0.9 : 0.7;
+    this.playerRing.renderOrder = on ? 59 : 11;
+  }
+
   constructor() {
     this.player = buildPerson(WORLD_CONFIG.playerLook);
     this.group.add(this.player.group);
