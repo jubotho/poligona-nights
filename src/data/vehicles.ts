@@ -48,8 +48,53 @@ export interface VehicleDef {
     trim: string;
     /** Roof height in metres for anything taller than a saloon (1.4 when omitted). */
     height?: number;
+    /** Distance between the axles in metres (60 % of the length when omitted). */
+    wheelbase?: number;
+    /** The real body shape; without one the 3D body is built from boxes. */
+    shape?: BodyShape;
   };
   features: string[];
+}
+
+/**
+ * The real shape of a car, from its spec sheet and a side photo, in metres. Both views
+ * derive the body from it (render/vehicleShape.ts): the 3D side silhouette with cut
+ * wheel arches, and the top-down windscreen, roof and rear window. Overall height is
+ * `style.height`, the wheelbase `style.wheelbase`.
+ */
+export interface BodyShape {
+  /**
+   * Rear end: hatch (short raked tailgate), estate (long roof, upright tailgate),
+   * liftback (long sloping rear window over a short deck), sedan (separate boot),
+   * suv (tall, upright tailgate).
+   */
+  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv';
+  /** Bottom of the body sides above the road. */
+  ground: number;
+  /** Top of the nose, where the bonnet starts. */
+  nose: number;
+  /** Window line at the foot of the windscreen, and how much it rises toward the rear. */
+  belt: number;
+  beltRise: number;
+  /** Bonnet length: nose to the foot of the windscreen. */
+  bonnet: number;
+  /** Horizontal run of the windscreen and of the rear window. */
+  windscreen: number;
+  rearWindow: number;
+  /** Boot deck behind the rear window (sedan, liftback); 0 for hatches and SUVs. */
+  deck: number;
+  /** Glasshouse width as a fraction of the body width (how far the sides lean in). */
+  tumblehome: number;
+  /**
+   * Pillar colours ('body', 'trim' or a colour): B between the doors, C the rearmost
+   * (`cWidth` metres wide at the window line), and an optional quarter pillar ahead of
+   * a small rear quarter window.
+   */
+  pillars: { b: string; c: string; cWidth: number; quarter?: string };
+  /** Chrome strips along the window line and above the side windows. */
+  chrome?: boolean;
+  /** Heights of the head lamps and the tail lamps. */
+  lamps: { front: number; rear: number };
 }
 
 export const VEHICLES: VehicleDef[] = [

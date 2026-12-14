@@ -1,6 +1,7 @@
 import { M, shade, TAU } from '../../core/math';
 import type { VehicleDef } from '../../data/vehicles';
 import { makeCanvas } from '../three/util';
+import { sideProfile } from '../vehicleShape';
 import { rr, VEHICLE_FEATURES } from './vehicleFeatures';
 import type { Dims } from './vehicleFeatures';
 
@@ -33,7 +34,13 @@ function bodyPath(c: CanvasRenderingContext2D, def: VehicleDef, d: Dims, grow = 
 export function paintVehicle(def: VehicleDef, color: string, wreck: boolean): HTMLCanvasElement {
   const L = def.length * M,
     W = def.width * M;
-  const d: Dims = { L, W, hl: L / 2, hw: W / 2, c0: -L / 2 + def.style.cabinStart * L, c1: -L / 2 + def.style.cabinEnd * L };
+  // a real body shape places the windscreen, roof and rear window where they are on the car
+  const marks = sideProfile(def)?.marks;
+  const d: Dims = {
+    L, W, hl: L / 2, hw: W / 2,
+    c0: -L / 2 + (marks?.glassRear ?? def.style.cabinStart) * L,
+    c1: -L / 2 + (marks?.cowl ?? def.style.cabinEnd) * L,
+  };
   const cv = makeCanvas(Math.ceil((L + PAD * 2) * RES), Math.ceil((W + PAD * 2) * RES));
   const c = cv.getContext('2d')!;
   c.scale(RES, RES);
@@ -82,7 +89,9 @@ export function paintVehicle(def: VehicleDef, color: string, wreck: boolean): HT
   const cabL = d.c1 - d.c0;
   const roofColor = wreck ? '#262220' : def.style.roof === 'body' ? shade(color, 0.07) : def.style.roof;
   c.fillStyle = roofColor;
-  rr(c, d.c0 + cabL * 0.17, -d.hw + inset + 1.5, cabL * 0.56, W - inset * 2 - 3, W * 0.1);
+  const r0 = marks ? -L / 2 + marks.roofRear * L : d.c0 + cabL * 0.17,
+    r1 = marks ? -L / 2 + marks.roofFront * L : d.c0 + cabL * 0.73;
+  rr(c, r0, -d.hw + inset + 1.5, r1 - r0, W - inset * 2 - 3, W * 0.1);
   c.fill();
   if (!wreck) {
     // windscreen glare + pillars
@@ -98,9 +107,9 @@ export function paintVehicle(def: VehicleDef, color: string, wreck: boolean): HT
     c.lineWidth = 0.9;
     c.beginPath();
     for (const sy of [-1, 1]) {
-      c.moveTo(d.c0 + cabL * 0.17, sy * (d.hw - inset - 1.5));
+      c.moveTo(r0, sy * (d.hw - inset - 1.5));
       c.lineTo(d.c0 + 1, sy * (d.hw - inset - 0.3));
-      c.moveTo(d.c0 + cabL * 0.73, sy * (d.hw - inset - 1.5));
+      c.moveTo(r1, sy * (d.hw - inset - 1.5));
       c.lineTo(d.c1 - 1, sy * (d.hw - inset - 0.3));
     }
     c.stroke();

@@ -1,0 +1,98 @@
+import type { BodyShape, VehicleDef } from '../data/vehicles';
+
+/** A point of a side silhouette: [fraction of the length from the rear bumper (0) to the front (1), metres above the road]. */
+export type ProfilePoint = [number, number];
+
+/** The side view of a body, worked out from its `BodyShape`. */
+export interface SideProfile {
+  /** Painted body up to the window line, closed outline with a flat bottom (wheel arches are cut from it). */
+  body: ProfilePoint[];
+  /** Windows: from the window line up to the roof, closed outline. */
+  glass: ProfilePoint[];
+  /** Roof panel on top of the glass, closed outline. */
+  roof: ProfilePoint[];
+  /** Glasshouse width as a fraction of the body width. */
+  glassWidth: number;
+  /** Thin parts on both flanks of the glasshouse: pillars, window chrome. */
+  sides: { pts: ProfilePoint[]; color: string }[];
+  lamps: { front: number; rear: number };
+  /** Along the body (fractions): foot of the rear window, roof panel, foot of the windscreen. */
+  marks: { glassRear: number; roofRear: number; roofFront: number; cowl: number };
+}
+
+const cache = new WeakMap<VehicleDef, SideProfile | null>();
+
+/** The side silhouette of a vehicle with a `style.shape`, or null for box-built ones. */
+export function sideProfile(def: VehicleDef): SideProfile | null {
+  let p = cache.get(def);
+  if (p === undefined) cache.set(def, (p = def.style.shape ? build(def.style.shape, def.length, def.style.height ?? 1.45) : null));
+  return p;
+}
+
+function build(s: BodyShape, L: number, H: number): SideProfile {
+  const f = (x: number, y: number): ProfilePoint => [x / L, y];
+  const { ground: g, nose: n, belt: b } = s;
+  const cowl = L - s.bonnet;
+  const aTop = cowl - s.windscreen;
+  const rearBelt = b + s.beltRise;
+  const glassFoot = s.deck > 0 ? s.deck : s.kind === 'estate' || s.kind === 'suv' ? 0.06 : 0.09;
+  const roofRear = glassFoot + s.rearWindow;
+  // the roof drops a little toward the back, more on saloons
+  const drop = s.kind === 'sedan' || s.kind === 'liftback' ? 0.09 : s.kind === 'hatch' ? 0.05 : 0.03;
+  const top = H - 0.045;
+  const rearTop = top - drop;
+  const beltAt = (x: number): number => b + (s.beltRise * (cowl - x)) / (cowl - glassFoot);
+
+  const tail =
+    s.deck > 0
+      ? [f(0.05, rearBelt - 0.03), f(0.0, rearBelt - 0.2)] // boot lid falling to the bumper
+      : [f(0.035, rearBelt + 0.01), f(0.0, rearBelt - 0.22)];
+  const body = [
+    f(0.06, g),
+    f(L - 0.08, g),
+    f(L - 0.01, g + 0.12),
+    f(L, (g + n) / 2),
+    f(L - 0.015, n - 0.07),
+    f(L - 0.09, n),
+    f(L - 0.45 * s.bonnet, n + (b - n) * 0.72),
+    f(cowl, b),
+    f(glassFoot, rearBelt),
+    ...tail,
+    f(0.0, g + 0.18),
+  ];
+  const glass = [f(glassFoot, rearBelt), f(cowl, b), f(aTop, top - 0.02), f(roofRear, rearTop - 0.02)];
+  const roof = [
+    f(roofRear - 0.02, rearTop - 0.05),
+    f(aTop + 0.02, top - 0.05),
+    f(aTop + 0.1, top),
+    f(roofRear + 0.08, rearTop),
+  ];
+
+  const sides: SideProfile['sides'] = [];
+  const pillar = (x0: number, x1: number, xt0: number, xt1: number, color: string): void => {
+    const yt = (x: number): number => rearTop - 0.03 + ((top - rearTop) * (x - roofRear)) / (aTop - roofRear);
+    sides.push({ pts: [f(x0, beltAt(x0)), f(x1, beltAt(x1)), f(xt1, yt(xt1)), f(xt0, yt(xt0))], color });
+  };
+  // A-pillar along the windscreen edge
+  pillar(cowl - 0.1, cowl, aTop - 0.03, aTop + 0.04, 'body');
+  // B-pillar between the doors
+  const xB = aTop - (aTop - roofRear) * 0.44;
+  pillar(xB - 0.04, xB + 0.04, xB - 0.05, xB + 0.03, s.pillars.b);
+  // C-pillar at the back, slanting with the rear window
+  const cw = s.pillars.cWidth;
+  pillar(glassFoot, glassFoot + cw, roofRear, roofRear + Math.max(0.06, cw * 0.55), s.pillars.c);
+  if (s.pillars.quarter) {
+    const xq = glassFoot + cw + Math.min(0.22, (xB - glassFoot - cw) * 0.3);
+    pillar(xq, xq + 0.05, xq + 0.01, xq + 0.06, s.pillars.quarter);
+  }
+  if (s.chrome) {
+    sides.push({ pts: [f(glassFoot + 0.02, rearBelt - 0.005), f(cowl - 0.08, b - 0.005), f(cowl - 0.08, b + 0.018), f(glassFoot + 0.02, rearBelt + 0.018)], color: '#c9ccd0' });
+    const x0 = roofRear + 0.05,
+      x1 = aTop + 0.03;
+    sides.push({ pts: [f(x0, rearTop - 0.075), f(x1, top - 0.075), f(x1, top - 0.055), f(x0, rearTop - 0.055)], color: '#c9ccd0' });
+  }
+  return {
+    body, glass, roof, sides, glassWidth: s.tumblehome, lamps: s.lamps,
+    marks: { glassRear: glassFoot / L, roofRear: roofRear / L, roofFront: aTop / L, cowl: cowl / L },
+  };
+}

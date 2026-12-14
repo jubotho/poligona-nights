@@ -79,6 +79,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
+| a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) | `style.shape` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` |
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |

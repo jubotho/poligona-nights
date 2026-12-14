@@ -1,5 +1,6 @@
 import { shade } from '../../core/math';
 import type { VehicleDef } from '../../data/vehicles';
+import { sideProfile } from '../vehicleShape';
 
 /** Measurements of a vehicle body on its sprite, in world px (local x forward). */
 export interface Dims {
@@ -86,6 +87,36 @@ export const VEHICLE_FEATURES: Record<string, { layer: 'under' | 'over'; paint: 
       const cab = d.c1 - d.c0;
       c.fillStyle = '#c9ccd0';
       for (const side of [-1, 1]) c.fillRect(d.c0 + cab * 0.19, side * (d.hw - d.W * 0.1 - 2.3) - 0.45, cab * 0.52, 0.9);
+    },
+  },
+  /** Tinted glass over most of the roof panel. */
+  panoramicRoof: {
+    layer: 'over',
+    paint(c, def, d) {
+      const m = sideProfile(def)?.marks;
+      const r0 = m ? -d.hl + m.roofRear * d.L : d.c0 + (d.c1 - d.c0) * 0.17,
+        r1 = m ? -d.hl + m.roofFront * d.L : d.c0 + (d.c1 - d.c0) * 0.73;
+      const span = r1 - r0;
+      c.fillStyle = '#15171a';
+      rr(c, r0 + span * 0.18, -d.W * 0.31, span * 0.74, d.W * 0.62, 1.2);
+      c.fill();
+      const g = c.createLinearGradient(r0, 0, r1, 0);
+      g.addColorStop(0, '#0b1016');
+      g.addColorStop(0.6, '#1d2a37');
+      g.addColorStop(1, '#0d131a');
+      c.fillStyle = g;
+      rr(c, r0 + span * 0.2, -d.W * 0.28, span * 0.7, d.W * 0.56, 1);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.12)';
+      c.fillRect(r0 + span * 0.3, -d.W * 0.22, span * 0.4, d.W * 0.08);
+    },
+  },
+  /** Silver skid plate peeking out under the front bumper. */
+  skidPlate: {
+    layer: 'over',
+    paint(c, _def, d) {
+      c.fillStyle = '#c3c7cc';
+      c.fillRect(d.hl - 0.9, -d.W * 0.3, 0.9, d.W * 0.6);
     },
   },
   hoodVents: {
