@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { M } from '../../core/math';
 import type { AABB } from '../../core/math';
-import type { AreaKind } from '../../world/OsmParser';
 import type { WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
+import { BASE_GROUND } from '../map2d/style';
+import { Areas3D } from './Areas3D';
 import { Roads3D } from './Roads3D';
-import { earthTexture } from './textures';
-import { FlatMesh, S, flatMaterial, makeCanvas } from './util';
+import { SURFACE_TILE_M, surfaceTexture } from './textures';
+import { S, makeCanvas } from './util';
 
 interface Chunk {
   rect: AABB;
@@ -32,11 +33,6 @@ const FAR = 400;
 const LOAD = 180;
 const UNLOAD = 380;
 
-const AREA_COLORS: Record<AreaKind, string> = {
-  grass: '#5f7d46', park: '#4f7a3f', scrub: '#6b7350', parking: '#74757a', residential: '#7d7b68', commercial: '#8c8981',
-  industrial: '#86837c', military: '#7d7b68', construction: '#96825f', playground: '#c0703a', pitch: '#4f8a45',
-  water: '#2f6f8f', plaza: '#9c978c',
-};
 
 /**
  * Everything flat: the aerial photos as ground, streamed in chunks (built only near
@@ -45,6 +41,7 @@ const AREA_COLORS: Record<AreaKind, string> = {
 export class Ground3D {
   readonly group = new THREE.Group();
   readonly roads: Roads3D;
+  private areas: Areas3D | null = null;
   private chunks: Chunk[] = [];
   private cursor = 0;
   private tick = 0;
@@ -117,42 +114,23 @@ export class Ground3D {
     return this.imagery!.settled(r, sx);
   }
 
+  /** Without photos: the yard texture everywhere, land use on top (Areas3D, streamed). */
   private buildPlainGround(): void {
     const e = this.world.extent;
     const pad = 300 * M;
     const w = (e.maxX - e.minX + pad * 2) * S,
       h = (e.maxY - e.minY + pad * 2) * S;
-    const tex = earthTexture('#716c5f', 11, this.anisotropy);
-    tex.repeat.set(w / 12, h / 12);
+    const tex = surfaceTexture(BASE_GROUND, this.anisotropy).clone();
+    tex.repeat.set(w / SURFACE_TILE_M, h / SURFACE_TILE_M);
+    tex.needsUpdate = true;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex }));
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(((e.minX + e.maxX) / 2) * S, 0, ((e.minY + e.maxY) / 2) * S);
     mesh.receiveShadow = true;
+    mesh.renderOrder = -20;
     this.group.add(mesh);
-
-    // land use as flat coloured patches
-    const byColor = new Map<string, FlatMesh>();
-    for (const a of this.world.areas) {
-      const color = AREA_COLORS[a.kind];
-      let fm = byColor.get(color);
-      if (!fm) byColor.set(color, (fm = new FlatMesh()));
-      const contour = a.pts.map((p) => new THREE.Vector2(p.x, p.y));
-      for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-        const p = [a.pts[i!]!, a.pts[j!]!, a.pts[k!]!];
-        for (const q of p) {
-          fm.pos.push(q.x * S, 0.012, q.y * S);
-          fm.uv.push(0, 0);
-        }
-      }
-    }
-    let layer = 0;
-    for (const [color, fm] of byColor) {
-      if (fm.empty) continue;
-      const mesh2 = new THREE.Mesh(fm.geometry(), flatMaterial({ color }, 0));
-      mesh2.receiveShadow = true;
-      mesh2.renderOrder = ++layer * 0.001;
-      this.group.add(mesh2);
-    }
+    this.areas = new Areas3D(this.world, this.anisotropy);
+    this.group.add(this.areas.group);
   }
 
   // ------------------------------------------------------------------ update
@@ -163,6 +141,7 @@ export class Ground3D {
    */
   update(tx: number, tz: number, view: AABB): void {
     this.roads.update(view);
+    this.areas?.update(view);
     if (!this.imagery || this.chunks.length === 0) return;
     this.tick++;
     const gap = (c: Chunk): number => {

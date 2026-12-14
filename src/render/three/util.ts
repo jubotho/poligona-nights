@@ -31,7 +31,7 @@ export class FlatMesh {
   pos: number[] = [];
   uv: number[] = [];
 
-  private v(x: number, y: number, z: number, u: number, v: number): void {
+  v(x: number, y: number, z: number, u: number, v: number): void {
     this.pos.push(x, y, z);
     this.uv.push(u, v);
   }

@@ -78,6 +78,8 @@ async function fetchJson<T>(path: string): Promise<T | null> {
  * the tree crowns detected in the photos. Both only make sense on the real map.
  */
 async function loadImageryExtras(): Promise<WorldExtras> {
+  // `?imagery=off` plays without the photos even when they are baked: how a public build looks
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'off') return {};
   const [manifest, canopy, surfaces] = await Promise.all([
     fetchJson<ImageryManifest>('imagery/manifest.json'),
     fetchJson<CanopyData>('imagery/canopy.json'),

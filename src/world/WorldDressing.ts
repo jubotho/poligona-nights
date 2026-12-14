@@ -245,6 +245,42 @@ export function buildTrees(w: WorldMap, osmTrees: Vec2[], canopy?: { x: number; 
       if (pointInPolygon(x, y, area.pts) && add(x, y, rng, area.kind === 'scrub' ? 0.72 : 1)) placed++;
     }
   }
+  // yard trees: panel blocks stand in planted yards. Random spots in a belt 4-22 m off
+  // the walls (where a path, road or other block is, add() says no)
+  for (const b of w.buildings) {
+    if (b.kind !== 'residential' || b.area < 250 || b.canopy) continue;
+    const rng = new Rng(hash32(b.osmId * 31 + 5));
+    const n = b.pts.length;
+    let perimeter = 0;
+    for (let i = 0; i < n; i++) perimeter += dist(b.pts[i]!.x, b.pts[i]!.y, b.pts[(i + 1) % n]!.x, b.pts[(i + 1) % n]!.y);
+    const tries = Math.round(perimeter / (5 * M));
+    for (let k = 0; k < tries; k++) {
+      const i = rng.int(0, n - 1);
+      const a = b.pts[i]!,
+        c = b.pts[(i + 1) % n]!;
+      const l = dist(a.x, a.y, c.x, c.y);
+      if (l < 4 * M) continue;
+      // footprints run clockwise on screen: (dy, -dx) points out of the block
+      const nx = (c.y - a.y) / l,
+        ny = -(c.x - a.x) / l;
+      const d = rng.range(0, l),
+        off = rng.range(4, 22) * M;
+      add(a.x + ((c.x - a.x) / l) * d + nx * off, a.y + ((c.y - a.y) / l) * d + ny * off, rng, rng.range(0.85, 1.25));
+    }
+  }
+  // trees lining the footpaths through the yards
+  for (const r of w.roads) {
+    if (!r.foot || r.length < 12 * M) continue;
+    const rng = new Rng(hash32(r.osmId + 3301));
+    for (let d = rng.range(4, 12) * M; d < r.length; d += rng.range(10, 18) * M) {
+      if (!rng.chance(0.45)) continue;
+      const p = pointAlong(w, r.pts, d),
+        q = pointAlong(w, r.pts, Math.min(r.length, d + 1 * M));
+      const l = dist(p.x, p.y, q.x, q.y) || 1;
+      const off = (r.width / 2 + rng.range(2.2, 3.5) * M) * (rng.chance(0.5) ? 1 : -1);
+      add(p.x - ((q.y - p.y) / l) * off, p.y + ((q.x - p.x) / l) * off, rng, rng.range(0.8, 1.1));
+    }
+  }
   // street trees behind the pavement of quieter streets
   for (const r of w.roads) {
     if (!r.drivable || r.construction || (r.cls !== 'residential' && r.cls !== 'tertiary' && r.cls !== 'secondary')) continue;

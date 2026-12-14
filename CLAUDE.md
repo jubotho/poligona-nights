@@ -83,6 +83,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` and `render/three/carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
+| how a kind of ground looks (grass, car park, paving, yard…) | `AREA_STYLE` / `BASE_GROUND` in `src/render/map2d/style.ts` and the painters in `src/render/TextureCache.ts`; both views use the same canvases (`textureCanvas`, 3D via `surfaceTexture`) |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
 | the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
@@ -118,7 +119,9 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds` and never do its own
   zoom maths, or aiming and spawn culling break in perspective.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
-  baked, and both views must still work (procedural ground and roofs).
+  baked or the page is opened with `?imagery=off`, and both views must still work
+  (OSM land use, paths and procedural trees). A public build ships without the photos,
+  so this look is the one most players see.
 - The daytime sun (`TIME_PRESETS`, `day`) points where it did when the photos were
   taken, so drawn shadows agree with photographed ones. `manifest.json` `lean` /
   `offset` calibrate the photos against the street data; `fetch-imagery` keeps them.

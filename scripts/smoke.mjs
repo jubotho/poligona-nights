@@ -218,6 +218,16 @@ try {
   await shot('6-far-edge');
   check('streams the far edge of the map', city.drawn > 0 && city.built < city.total / 2 && city.cars > 3 && city.people > 3,
     `at ${far.x},${far.y} m: ${city.built}/${city.total} buildings built, ${city.drawn} near, ${city.cars} cars, ${city.people} people`);
+
+  // ---- without the aerial photos (how a public build looks): OSM ground, land use, trees
+  await page.goto(`${url}?imagery=off`);
+  await until(() => window.__game && window.__renderer, 60000);
+  await page.keyboard.press('n');
+  await until(() => window.__game.state === 'playing');
+  await page.waitForTimeout(2500);
+  const plain = await game(() => ({ imagery: window.__game.world.imagery, trees: window.__game.world.trees.length, state: window.__game.state }));
+  await shot('7-no-imagery');
+  check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.trees > 1000, `${plain.trees} trees`);
   await page.waitForTimeout(500);
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (err) {

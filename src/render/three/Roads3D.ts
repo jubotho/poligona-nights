@@ -4,7 +4,7 @@ import type { AABB, Vec2 } from '../../core/math';
 import type { Crosswalk, StopLine, WorldMap } from '../../world/WorldMap';
 import { roadPaint } from '../roadPaint';
 import { bucketByCell, CellStreamer, splitByCell } from './CellStreamer';
-import { asphaltTexture, earthTexture, textTexture } from './textures';
+import { asphaltTexture, SURFACE_TILE_M, surfaceTexture, textTexture } from './textures';
 import { FlatMesh, S, flatMaterial } from './util';
 
 /** Surfaces drawn on the ground, bottom to top. */
@@ -52,9 +52,10 @@ export class Roads3D {
   ) {
     const a = anisotropy;
     this.mats = {
-      walk: flatMaterial({ map: earthTexture('#a7a297', 5, a) }, ORDER.walk),
-      foot: flatMaterial({ map: earthTexture('#9d988c', 6, a) }, ORDER.foot),
-      dirt: flatMaterial({ map: earthTexture('#96825f', 7, a) }, ORDER.dirt),
+      // the same pavement, paving and dirt the 2D view draws
+      walk: flatMaterial({ map: surfaceTexture('sidewalk', a) }, ORDER.walk),
+      foot: flatMaterial({ map: surfaceTexture('paving', a) }, ORDER.foot),
+      dirt: flatMaterial({ map: surfaceTexture('dirt', a) }, ORDER.dirt),
       kerb: flatMaterial({ color: '#c9c4b6' }, ORDER.kerb),
       light: flatMaterial({ map: asphaltTexture(96, 21, a) }, ORDER.light),
       mid: flatMaterial({ map: asphaltTexture(78, 22, a) }, ORDER.mid),
@@ -75,7 +76,7 @@ export class Roads3D {
   /** Every road as ribbons, cut at cell borders. */
   private cut(photo: boolean): void {
     const add = (s: Omit<Strip, 'pts'>, pts: readonly Vec2[]): void => splitByCell(pts, (k, piece) => this.cell(k).strips.push({ ...s, pts: piece }));
-    const uv = 1 / 9;
+    const uv = 1 / SURFACE_TILE_M;
     for (const r of this.world.roads) {
       const half = r.width / 2;
       if (r.foot) {

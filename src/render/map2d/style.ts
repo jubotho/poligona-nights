@@ -43,6 +43,12 @@ export const SIDEWALK = 2.7 * M;
 export const CANOPY_FASCIA = ['#d9342b', '#e0b81e', '#2f6fbd', '#d9342b', '#3a8f4c'];
 export const MARK = 'rgba(238,234,222,0.8)';
 
+/**
+ * The ground where nothing is mapped: in a panel-block district that is the yard
+ * between the blocks (trodden grass and earth), not bare dirt. Both views use it.
+ */
+export const BASE_GROUND: TextureName = 'yard';
+
 export const AREA_STYLE: Record<AreaKind, { tex: TextureName; edge: string }> = {
   grass: { tex: 'grass', edge: 'rgba(24,44,18,0.4)' },
   park: { tex: 'park', edge: 'rgba(24,44,18,0.45)' },

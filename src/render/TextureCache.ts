@@ -268,6 +268,24 @@ const PAINTERS: Record<TextureName, Painter> = {
   },
 };
 
+const canvases = new Map<TextureName, HTMLCanvasElement>();
+/** World px one texture tile covers (2 texture px per world px). */
+export const TEXTURE_TILE_PX = SIZE / 2;
+
+/**
+ * The tileable canvas behind a ground or roof texture, painted once and shared by
+ * both views: the 2D view makes a pattern of it, the 3D view a texture.
+ */
+export function textureCanvas(name: TextureName): HTMLCanvasElement {
+  let cv = canvases.get(name);
+  if (!cv) {
+    cv = makeCanvas(SIZE, SIZE);
+    PAINTERS[name](cv.getContext('2d')!, new Rng(name.length * 7919 + name.charCodeAt(0) * 131 + name.charCodeAt(name.length - 1)));
+    canvases.set(name, cv);
+  }
+  return cv;
+}
+
 /**
  * Procedural texture + sprite factory. Everything is drawn once into offscreen
  * canvases; there are no image files anywhere in the game.
@@ -285,10 +303,7 @@ export class TextureCache {
   pattern(name: TextureName, rotation?: number): CanvasPattern {
     let p = this.patterns.get(name);
     if (!p) {
-      const cv = makeCanvas(SIZE, SIZE);
-      const c = cv.getContext('2d')!;
-      PAINTERS[name](c, new Rng(name.length * 7919 + name.charCodeAt(0) * 131 + name.charCodeAt(name.length - 1)));
-      p = this.ctx.createPattern(cv, 'repeat')!;
+      p = this.ctx.createPattern(textureCanvas(name), 'repeat')!;
       p.setTransform(new DOMMatrix().scale(0.5));
       this.patterns.set(name, p);
     }

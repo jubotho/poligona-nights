@@ -2,7 +2,7 @@ import { M } from '../../core/math';
 import type { AABB } from '../../core/math';
 import type { LandArea, Road } from '../../world/OsmParser';
 import type { MapContext } from './MapContext';
-import { AREA_STYLE, MARK, SIDEWALK } from './style';
+import { AREA_STYLE, BASE_GROUND, MARK, SIDEWALK } from './style';
 /** The ground: land use or aerial photo, kerbed roads with lane paint, crosswalks, street names. */
 export class GroundLayer {
   private tmpRoads: Road[] = [];
@@ -17,7 +17,7 @@ export class GroundLayer {
     if (this.m.imagery) return this.drawPhotoGround(ctx, view, scale);
     const tex = this.m.tex;
     const world = this.m.world;
-    ctx.fillStyle = tex.pattern('ground');
+    ctx.fillStyle = tex.pattern(BASE_GROUND);
     ctx.fillRect(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY);
 
     const areas = world.areaGrid.query(view.minX, view.minY, view.maxX, view.maxY, (this.tmpAreas.length = 0, this.tmpAreas));

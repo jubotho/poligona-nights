@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Rng, hashStr, mixHex, shade } from '../../core/math';
+import { TEXTURE_TILE_PX, textureCanvas } from '../TextureCache';
+import type { TextureName } from '../TextureCache';
+import { M, Rng, hashStr, mixHex, shade } from '../../core/math';
 import { makeCanvas } from './util';
 
 /** How one kind of building is glazed. Sizes in metres; a facade texture holds GRID × GRID cells. */
@@ -47,6 +49,17 @@ function finish(tex: THREE.CanvasTexture, anisotropy: number, repeat = true): TH
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.needsUpdate = true;
   return tex;
+}
+
+const surfaces = new Map<TextureName, THREE.CanvasTexture>();
+/** Metres one shared ground texture tile covers: the UV scale for it is 1 / this. */
+export const SURFACE_TILE_M = TEXTURE_TILE_PX / M;
+
+/** A ground texture the 2D view uses too (grass, paving, parking lot...), as a repeating 3D texture. */
+export function surfaceTexture(name: TextureName, anisotropy: number): THREE.CanvasTexture {
+  let t = surfaces.get(name);
+  if (!t) surfaces.set(name, (t = finish(new THREE.CanvasTexture(textureCanvas(name)), anisotropy)));
+  return t;
 }
 
 const facades = new Map<string, Facade>();
