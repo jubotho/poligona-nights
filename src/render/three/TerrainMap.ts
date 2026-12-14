@@ -49,6 +49,8 @@ export class TerrainMap {
   private lastNow = 0;
   private tmpB: Building[] = [];
   private tmpC: Crown[] = [];
+  /** Told of every new ground map: heights (rows from the south edge) round (cx, cz). */
+  onMap: ((h: Float32Array, cx: number, cz: number, world: WorldMap) => void) | null = null;
 
   constructor(
     tiles: TilesRenderer,
@@ -78,6 +80,11 @@ export class TerrainMap {
     if (!cur) return 0;
     const now = this.sample(cur, x, z);
     return this.mix >= 1 ? now : this.sample(this.prev, x, z) * (1 - this.mix) + now * this.mix;
+  }
+
+  /** Ground height in the newest map, without the blend from the one before. */
+  latest(x: number, z: number): number {
+    return this.sample(this.cur, x, z);
   }
 
   private sample(s: Snapshot | null, x: number, z: number): number {
@@ -148,6 +155,7 @@ export class TerrainMap {
     this.prev = this.cur && this.mix < 1 ? this.freeze() : this.cur;
     this.cur = { h, cx, cz };
     this.mix = this.prev ? 0 : 1;
+    this.onMap?.(h, cx, cz, world);
   }
 
   /** The blended ground as it stands now, laid out on the current image's grid. */

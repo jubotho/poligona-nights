@@ -48,6 +48,8 @@ export class GoogleTiles3D {
   readonly terrain: TerrainMap;
   private tiles: TilesRenderer;
   private lastCheck = 0;
+  /** Called with every material of every tile as it comes in, before it is first drawn. */
+  onTileMaterial: ((m: THREE.Material) => void) | null = null;
   private attribution: HTMLDivElement;
   private attrText = '';
 
@@ -80,6 +82,7 @@ export class GoogleTiles3D {
         if (!m.isMesh) return;
         m.castShadow = false;
         m.receiveShadow = false;
+        if (this.onTileMaterial) for (const mat of ([] as THREE.Material[]).concat(m.material)) this.onTileMaterial(mat);
       });
     });
 
