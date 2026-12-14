@@ -92,6 +92,12 @@ export const WORLD_CONFIG = {
     traffic: 8,
     parked: 10,
     pedestrians: 12,
+    /**
+     * Where the aerial photos show parked cars (`public/imagery/cars.json`), every one of
+     * them within this many metres gets a car, nearest first, up to `photoParkedMax`.
+     */
+    photoParkedRadius: 75,
+    photoParkedMax: 45,
   },
   /** Fraction of cash lost when wiped out / arrested. */
   deathCashLoss: 0.1,

@@ -8,6 +8,7 @@ import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
 import { SpatialHashGrid } from './SpatialHashGrid';
 import { buildCrossings, buildJunctions, buildLamps, buildParking, buildStreetLabels, buildTrees, stitchRoadIslands } from './WorldDressing';
+import { buildPhotoParking } from './PhotoParking';
 
 /** OSM `place` values that name a part of town. */
 const DISTRICT_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
@@ -59,7 +60,8 @@ export interface Crosswalk { x: number; y: number; angle: number; width: number;
 export interface StopLine { x: number; y: number; angle: number; width: number; offset: number }
 export interface Lamp { x: number; y: number; hx: number; hy: number; seed: number }
 export interface Tree { x: number; y: number; r: number; variant: number; height: number }
-export interface ParkingSpot { x: number; y: number; angle: number; area: number; used: boolean }
+/** Where a car may be parked. `photo`: a real car stands there in the aerial photos. */
+export interface ParkingSpot { x: number; y: number; angle: number; area: number; used: boolean; photo?: boolean }
 export interface Junction { x: number; y: number; radius: number }
 
 export type GroundKind = 'road' | 'ground' | AreaKind;
@@ -75,6 +77,8 @@ export interface WorldExtras {
   canopy?: { x: number; y: number; r: number }[];
   /** OSM ids of streets the imagery shows to be dirt tracks. */
   unpaved?: number[];
+  /** Parked cars detected in the imagery: where the game parks its own (either way round). */
+  photoCars?: { x: number; y: number; angle: number }[];
   /** The place the player calls home, shown on the maps. */
   home?: { x: number; y: number; label: string } | null;
 }
@@ -165,7 +169,8 @@ export class WorldMap {
 
     buildJunctions(this);
     buildCrossings(this, parsed);
-    buildParking(this);
+    if (extras.photoCars?.length) buildPhotoParking(this, extras.photoCars);
+    else buildParking(this);
     buildLamps(this);
     buildTrees(this, parsed.trees, extras.canopy);
     buildStreetLabels(this);

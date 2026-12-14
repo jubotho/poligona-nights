@@ -1,6 +1,6 @@
 import { BUILDING_STYLES, HOME } from '../data/buildings';
 import { MAP_BBOX, preferHome, project } from './GeoProjection';
-import type { CanopyData, ImageryManifest } from './Imagery';
+import type { CanopyData, ImageryManifest, PhotoCarsData } from './Imagery';
 import { parseOsm } from './OsmParser';
 import { storeyHeight } from './osmTags';
 import type { OsmData, ParsedMap } from './OsmParser';
@@ -80,16 +80,19 @@ async function fetchJson<T>(path: string): Promise<T | null> {
 async function loadImageryExtras(): Promise<WorldExtras> {
   // `?imagery=off` plays without the photos even when they are baked: how a public build looks
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'off') return {};
-  const [manifest, canopy, surfaces] = await Promise.all([
+  const [manifest, canopy, surfaces, cars] = await Promise.all([
     fetchJson<ImageryManifest>('imagery/manifest.json'),
     fetchJson<CanopyData>('imagery/canopy.json'),
     fetchJson<{ unpaved?: number[] }>('imagery/surfaces.json'),
+    fetchJson<PhotoCarsData>('imagery/cars.json'),
   ]);
   if (!manifest || !manifest.levels || Object.keys(manifest.levels).length === 0) return {};
   return {
     imagery: manifest,
     canopy: canopy?.trees?.map(([lat, lon, r]) => ({ ...project(lat, lon), r })),
     unpaved: surfaces?.unpaved,
+    // heading clockwise from north → angle from east, y south
+    photoCars: cars?.cars?.map(([lat, lon, h]) => ({ ...project(lat, lon), angle: ((h - 90) * Math.PI) / 180 })),
   };
 }
 

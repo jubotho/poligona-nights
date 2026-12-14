@@ -28,6 +28,11 @@ export interface CanopyData {
   trees: [number, number, number][];
 }
 
+/** `public/imagery/cars.json`: parked cars found in the imagery, as [lat, lon, heading° clockwise from north]. */
+export interface PhotoCarsData {
+  cars: [number, number, number][];
+}
+
 const DEG = Math.PI / 180;
 /** Web-Mercator tile edge → degrees. */
 export const tileLon = (x: number, z: number): number => (x / 2 ** z) * 360 - 180;

@@ -23,6 +23,9 @@ export class TrafficSystem {
   private trafficEdges: NearPicker<NavEdge>;
   private parking: NearPicker<ParkingSpot>;
   private spots = new Map<Vehicle, ParkingSpot>();
+  /** The parking spots are where the aerial photos show real cars. */
+  private readonly photoSpots: boolean;
+  private nearSpots: ParkingSpot[] = [];
   private timer = 0;
   /** Response units with the siren on (civilians give way to them). */
   sirens: Vehicle[] = [];
@@ -35,12 +38,14 @@ export class TrafficSystem {
       50 * M,
     );
     this.parking = new NearPicker(g.world.parkingSpots, (p) => p, 50 * M);
+    this.photoSpots = g.world.parkingSpots.some((p) => p.photo);
   }
 
   /** Populate the streets around a point without caring about the camera (game start). */
   prefill(): void {
     for (let i = 0; i < 80; i++) this.trySpawnTraffic(true);
-    for (let i = 0; i < 60; i++) this.trySpawnParked(true);
+    if (this.photoSpots) this.fillPhotoParking(0, true);
+    else for (let i = 0; i < 60; i++) this.trySpawnParked(true);
   }
 
   update(dt: number): void {
@@ -87,7 +92,9 @@ export class TrafficSystem {
       } else if (!v.brain) {
         // parked or abandoned
         const recentlyUsed = g.time - v.lastUsed < 90;
-        if (d > DESPAWN + 30 * M && hidden && !recentlyUsed) {
+        // photo parking keeps cars only round the player, so the nearest spots always have theirs
+        const far = this.photoSpots && v.parked ? (WORLD_CONFIG.ambient.photoParkedRadius + 30) * M : DESPAWN + 30 * M;
+        if (d > far && hidden && !recentlyUsed) {
           this.remove(v);
           continue;
         }
@@ -96,7 +103,8 @@ export class TrafficSystem {
     }
     const cfg = WORLD_CONFIG.ambient;
     if (moving < cfg.traffic) this.trySpawnTraffic(false);
-    if (parked < cfg.parked) this.trySpawnParked(false);
+    if (this.photoSpots) this.fillPhotoParking(parked, false);
+    else if (parked < cfg.parked) this.trySpawnParked(false);
   }
 
   private remove(v: Vehicle): void {
@@ -144,6 +152,35 @@ export class TrafficSystem {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Parking from the aerial photos: every spot near the player where a real car stands
+   * gets one, nearest first. New ones only appear out of sight (or at the start).
+   */
+  private fillPhotoParking(parked: number, initial: boolean): void {
+    const g = this.g;
+    const cfg = WORLD_CONFIG.ambient;
+    const f = g.focus();
+    const reach = cfg.photoParkedRadius * M;
+    const near = this.parking.within(f.x, f.y, reach, (this.nearSpots.length = 0, this.nearSpots));
+    near.sort((a, b) => dist(a.x, a.y, f.x, f.y) - dist(b.x, b.y, f.x, f.y));
+    let budget = initial ? cfg.photoParkedMax : 3;
+    for (const spot of near) {
+      if (parked >= cfg.photoParkedMax || budget <= 0) return;
+      if (dist(spot.x, spot.y, f.x, f.y) > reach) return;
+      if (spot.used) continue;
+      if (!initial && g.camera.isVisible(spot.x, spot.y, 4 * M)) continue;
+      if (!this.clearAt(spot.x, spot.y, 2.0 * M)) continue;
+      const def = weightedPick(VEHICLES, (v) => v.parkedWeight);
+      if (!def) return;
+      const v = g.spawnVehicle(def.id, spot.x, spot.y, spot.angle + rnd(-0.03, 0.03));
+      v.parked = true;
+      spot.used = true;
+      this.spots.set(v, spot);
+      parked++;
+      budget--;
+    }
   }
 
   private trySpawnParked(initial: boolean): boolean {

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Bakes aerial imagery of Poligona, Sofia into public/imagery/ (tiles + manifest),
-// and derives two things from it: where the trees stand (public/imagery/canopy.json)
-// and which streets are really dirt tracks (public/imagery/surfaces.json).
+// and derives three things from it: where the trees stand (public/imagery/canopy.json),
+// which streets are really dirt tracks (public/imagery/surfaces.json) and where cars
+// are parked (public/imagery/cars.json, scripts/imagery/detectCars.mjs).
 //
 // Run once during setup (`npm run fetch-imagery`). The game only reads the baked files.
 // Downloads are kept in scripts/.cache/imagery and never requested again, so re-running
@@ -17,12 +18,15 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { detectCars } from './imagery/detectCars.mjs';
 
 /** Extra ground around the playable rectangle, in metres (the camera sees past the border). */
 const MARGIN_M = 230;
 const ZOOMS = [15, 16, 17, 18, 19];
 /** Zoom used for tree detection (0.44 m per pixel at this latitude). */
 const CANOPY_ZOOM = 18;
+/** Zoom used for parked cars (0.22 m per pixel: a car is about 20 × 8 pixels). */
+const CARS_ZOOM = 19;
 const TILE = 256;
 const SOURCE = {
   name: 'Esri World Imagery',
@@ -599,6 +603,18 @@ async function main() {
   const unpaved = await detectUnpaved(levels);
   await writeFile(resolve(OUT, 'surfaces.json'), JSON.stringify({ version: 1, source: SOURCE.name, unpaved }));
   console.log(`surfaces: ${unpaved.length} streets look unpaved in the photos`);
+  if (levels[CARS_ZOOM]) {
+    try {
+      const map = JSON.parse(await readFile(resolve(HERE, '../public/poligona_map.json'), 'utf8'));
+      const { center } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
+      const debug = DEBUG ? { debugAt: [center.lat, center.lon], debugOut: resolve(HERE, '.cache/cars_preview.jpg') } : {};
+      const cars = await detectCars(levels[CARS_ZOOM], CARS_ZOOM, tilePath, map, debug);
+      await writeFile(resolve(OUT, 'cars.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CARS_ZOOM, cars }));
+      console.log(`cars: ${cars.length} parked cars`);
+    } catch (err) {
+      console.warn(`cars: skipped (${err.message})`);
+    }
+  }
   console.log(`Done → ${OUT}`);
 }
 

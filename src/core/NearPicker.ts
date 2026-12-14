@@ -33,6 +33,18 @@ export class NearPicker<T> {
     return this.cells.size === 0;
   }
 
+  /** Every item in the cells within `radius` of (x, y) (some may be a little further), into `out`. */
+  within(x: number, y: number, radius: number, out: T[]): T[] {
+    const c = this.cell;
+    for (let cx = Math.floor((x - radius) / c); cx <= Math.floor((x + radius) / c); cx++) {
+      for (let cy = Math.floor((y - radius) / c); cy <= Math.floor((y + radius) / c); cy++) {
+        const list = this.cells.get(this.key(cx, cy));
+        if (list) for (const t of list) out.push(t);
+      }
+    }
+    return out;
+  }
+
   /** A random item from the cells within `radius` of (x, y), every item equally likely; null when there are none. */
   pick(x: number, y: number, radius: number, r: () => number = Math.random): T | null {
     const c = this.cell;

@@ -93,6 +93,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors, `buildings.ts`, HOME) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | a 3D layer of the world (anything built from map data) | build it per cell with `CellStreamer` (`render/three/CellStreamer.ts`: `bucketByCell` / `splitByCell` the data once, build a cell on demand, free it when far). Never build the whole map at once |
+| where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
