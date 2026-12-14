@@ -1,5 +1,8 @@
 import type { Game } from '../Game';
-import { M, clamp, rnd } from '../core/math';
+import { M, clamp } from '../core/math';
+
+/** A car slower than this (px/s) is solid to people; a faster one passes through them. */
+const SOLID_BELOW = 2 * M;
 import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
@@ -16,7 +19,7 @@ interface Manifold {
  *  - circle vs building polygons (closest-point, sliding) for people,
  *  - three circles per car vs building polygons with rigid-body impulses,
  *  - OBB vs OBB (separating axis theorem) for car-vs-car impulses,
- *  - car vs pedestrian knock-back and run-overs.
+ *  - people out of standing cars (moving cars pass through them: nobody gets hurt).
  */
 export class PhysicsSystem {
   private contact: Contact = { nx: 0, ny: 0, depth: 0, building: null };
@@ -338,20 +341,27 @@ export class PhysicsSystem {
     }
   }
 
+  /**
+   * People and cars never hurt each other. The car you drive passes through people like
+   * through ghosts, and so does any car on the move; a standing or creeping car is solid,
+   * so nobody stands inside a parked one.
+   */
   private vehiclesVsPeople(): void {
     const g = this.g;
     const p = g.player;
     for (const v of g.vehicles) {
-      if (!v.alive) continue;
-      this.nearN.length = 0;
-      g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
-      for (const n of this.nearN) if (n.active) this.vehicleVsPerson(v, n, null);
-      if (!p.vehicle && !p.dead) this.vehicleVsPerson(v, null, p);
+      if (!v.alive || Math.hypot(v.vx, v.vy) > SOLID_BELOW) continue;
+      if (v.driver !== 'player') {
+        this.nearN.length = 0;
+        g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
+        for (const n of this.nearN) if (n.active) this.pushOut(v, n);
+      }
+      if (!p.vehicle && !p.dead) this.pushOut(v, p);
     }
   }
 
-  private vehicleVsPerson(v: Vehicle, n: Npc | null, player: Game['player'] | null): void {
-    const e = (n ?? player)!;
+  /** Move a person out of a car's body, no harm done. */
+  private pushOut(v: Vehicle, e: Npc | Game['player']): void {
     const cos = Math.cos(v.angle),
       sin = Math.sin(v.angle);
     const dx = e.x - v.x,
@@ -362,7 +372,7 @@ export class PhysicsSystem {
       qy = clamp(ly, -v.halfW, v.halfW);
     let ex = lx - qx,
       ey = ly - qy;
-    let d = Math.hypot(ex, ey);
+    const d = Math.hypot(ex, ey);
     let pen: number;
     if (d < 0.001) {
       // centre is inside the body: leave through the nearest side
@@ -377,47 +387,13 @@ export class PhysicsSystem {
         ey = ly < 0 ? -1 : 1;
         pen = py + e.radius;
       }
-      d = 1;
     } else {
       if (d >= e.radius) return;
       pen = e.radius - d;
       ex /= d;
       ey /= d;
     }
-    const nx = ex * cos - ey * sin,
-      ny = ex * sin + ey * cos;
-    const rx = e.x - v.x,
-      ry = e.y - v.y;
-    // how fast the bodywork is closing on the person
-    const closing = (v.vx - v.omega * ry - e.vx) * nx + (v.vy + v.omega * rx - e.vy) * ny;
-    e.x += nx * pen;
-    e.y += ny * pen;
-    const ms = closing / M;
-    if (ms < 3.2) return;
-    const g = this.g;
-    const heavy = clamp(v.mass / 1300, 0.8, 1.8);
-    const byPlayer = v.driver === 'player';
-    const kx = nx * closing * 0.8 + v.vx * 0.5,
-      ky = ny * closing * 0.8 + v.vy * 0.5;
-    if (n) {
-      if (n.hitCooldown > 0) return;
-      n.hitCooldown = 0.5;
-      n.knockDown(kx, ky, rnd(1.6, 3));
-      n.damage(g, (ms - 2.2) * 12 * heavy, { byPlayer, kx: 0, ky: 0, cause: 'vehicle' });
-      if (byPlayer) {
-        g.reportCrime('hit_and_run', n.x, n.y);
-        g.camera.addTrauma(0.2);
-      }
-      v.vx *= 0.97;
-      v.vy *= 0.97;
-      g.audio.hit(n.x, n.y);
-    } else if (player) {
-      if (player.invuln > 0) return;
-      player.invuln = 0.4;
-      player.knockX = kx * 0.6;
-      player.knockY = ky * 0.6;
-      g.life.damage((ms - 2.5) * 6.5 * heavy, 'vehicle');
-      g.audio.hit(player.x, player.y);
-    }
+    e.x += (ex * cos - ey * sin) * pen;
+    e.y += (ex * sin + ey * cos) * pen;
   }
 }

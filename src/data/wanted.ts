@@ -15,7 +15,6 @@ export const CRIMES: Record<string, CrimeDef> = {
   assault: { heat: 6, needsWitness: true, cooldown: 0.8 },
   vehicle_theft: { heat: 9, needsWitness: true, cooldown: 2 },
   carjack: { heat: 14, needsWitness: true, cooldown: 2 },
-  hit_and_run: { heat: 10, needsWitness: true, cooldown: 1 },
   murder: { heat: 24, needsWitness: true, cooldown: 0 },
   vehicle_destroyed: { heat: 16, needsWitness: false, cooldown: 0.5 },
   explosion: { heat: 30, needsWitness: false, cooldown: 0.5 },

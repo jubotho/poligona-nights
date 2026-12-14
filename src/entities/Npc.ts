@@ -75,8 +75,6 @@ export class Npc extends Entity {
   character = '';
   knockX = 0;
   knockY = 0;
-  /** Seconds before a vehicle may hurt this NPC again. */
-  hitCooldown = 0;
   /** Leaves the world as soon as nobody is looking. */
   fading = false;
 
@@ -162,7 +160,6 @@ export class Npc extends Entity {
     this.hitFlash = Math.max(0, this.hitFlash - dt * 4);
     this.recoilAnim = Math.max(0, this.recoilAnim - dt * 9);
     this.punchAnim = Math.max(0, this.punchAnim - dt * 5);
-    this.hitCooldown = Math.max(0, this.hitCooldown - dt);
     if (this.state === 'dead') {
       this.deadTime += dt;
       this.vx = damp(this.vx, 0, 7, dt) + this.knockX;
