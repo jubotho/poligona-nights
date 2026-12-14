@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { M, clamp, clamp01, dist, lerp, rnd } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
@@ -79,7 +80,7 @@ export class VehicleUse {
     const v = p.vehicle;
     if (!v) return false;
     if (!force && Math.abs(v.speed) > 9 * M) {
-      g.messages.notify('Too fast to bail out', '#ffc233');
+      g.messages.notify(TEXT.notice.tooFast, '#ffc233');
       return false;
     }
     const side = v.halfW + p.radius + 0.25 * M;
@@ -119,7 +120,7 @@ export class VehicleUse {
     // no single crash writes off the car you are driving
     if (v.driver === 'player' && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
     const caught = v.damage(amount, byPlayer);
-    if (caught && v.driver === 'player') this.g.messages.notify(`ENGINE ON FIRE — ${this.g.input.touch ? 'GET OUT!' : 'BAIL OUT! [F]'}`, '#ff4d5e');
+    if (caught && v.driver === 'player') this.g.messages.notify(TEXT.notice.fire(this.g.input.touch), '#ff4d5e');
   }
 
   explode(v: Vehicle): void {

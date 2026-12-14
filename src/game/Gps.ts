@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { Game } from '../Game';
@@ -27,11 +28,11 @@ export class Gps {
   target(): (QuestMarker & { label: string }) | null {
     const g = this.g;
     const m = g.quests.marker();
-    if (m) return { ...m, label: 'OBJECTIVE' };
-    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: 'WAYPOINT' };
+    if (m) return { ...m, label: TEXT.gps.objective };
+    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint };
     if (!g.quests.active) {
       const ph = g.payphones.find((q) => q.ringing);
-      if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: 'PAYPHONE' };
+      if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone };
     }
     return null;
   }
@@ -54,7 +55,7 @@ export class Gps {
     }
     if (this.waypoint && dist(f.x, f.y, this.waypoint.x, this.waypoint.y) < 12 * M) {
       this.waypoint = null;
-      g.messages.notify('Waypoint reached', '#28e0ff');
+      g.messages.notify(TEXT.gps.reached, '#28e0ff');
     }
     if (this.routeTimer > 0) return;
     this.routeTimer = 0.7;

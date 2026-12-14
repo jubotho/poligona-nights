@@ -41,16 +41,16 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   // ---- driving: steer with the left thumb, gas and brake with the right
   { id: 'steer_left', action: 'left', hold: true, modes: ['car'], label: '', icon: 'left', from: 'bl', x: 0.17, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
   { id: 'steer_right', action: 'right', hold: true, modes: ['car'], label: '', icon: 'right', from: 'bl', x: 0.47, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
-  { id: 'gas', action: 'up', hold: true, modes: ['car'], label: 'GAS', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
-  { id: 'brake', action: 'down', hold: true, modes: ['car'], label: 'BRAKE', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
-  { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'DRIFT', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
-  { id: 'horn', action: 'horn', modes: ['car'], label: 'HORN', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
+  { id: 'gas', action: 'up', hold: true, modes: ['car'], label: 'ГАЗ', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
+  { id: 'brake', action: 'down', hold: true, modes: ['car'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
+  { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
+  { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // getting out has to be obvious: big, filled, with a door, away from the pedals
-  { id: 'get_out', action: 'interact', modes: ['car'], label: 'GET OUT', icon: 'door', from: 'tr', x: 0.24, y: 0.42, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
+  { id: 'get_out', action: 'interact', modes: ['car'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.42, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
-  { id: 'roll', action: 'action', modes: ['foot'], label: 'ROLL', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
+  { id: 'roll', action: 'action', modes: ['foot'], label: 'КЪЛБО', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
 
   // ---- everywhere in play; the minimap opens the map
   { id: 'pause', action: 'pause', modes: ['car', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
@@ -84,16 +84,16 @@ export const TOUCH = {
 };
 
 /** Shown on the title screen of an iPhone playing in a Safari tab (core/Device.ts `IOS_TAB`). */
-export const IOS_HOME_SCREEN_HINT = 'iPhone: Share → Add to Home Screen. The whole screen, and the city stays saved for 30 days.';
+export const IOS_HOME_SCREEN_HINT = 'iPhone: Сподели → Добави към началния екран. На цял екран, а градът остава запазен 30 дни.';
 
 /** The controls, as the menus explain them on a phone. */
 export const TOUCH_HELP: [string, string][] = [
-  ['◀ ▶', 'Steer'],
-  ['GAS · BRAKE', 'Drive · brake, then reverse'],
-  ['DRIFT · HORN', 'Handbrake · say hello'],
-  ['GET OUT', 'The orange button on the right'],
-  ['Left thumb', 'Walk (on foot)'],
-  ['Drag', 'Look around'],
-  ['Minimap', 'Tap: the map (drag, pinch, tap = waypoint)'],
-  ['❚❚', 'Pause'],
+  ['◀ ▶', 'Волан'],
+  ['ГАЗ · СПРИ', 'Карай · спри, после назад'],
+  ['ДРИФТ · БИБИТКА', 'Ръчна спирачка · поздрави'],
+  ['СЛЕЗ', 'Оранжевият бутон вдясно'],
+  ['Ляв палец', 'Ходене (пеша)'],
+  ['Влачене', 'Оглеждане'],
+  ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
+  ['❚❚', 'Пауза'],
 ];

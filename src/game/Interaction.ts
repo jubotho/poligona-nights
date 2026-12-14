@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { M, dist, rnd } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
@@ -59,20 +60,20 @@ export class Interaction {
     if (ph) {
       const q = g.quests.byId(ph.questId);
       const text = g.quests.active
-        ? 'Line busy — finish the current job'
+        ? TEXT.prompt.lineBusy
         : q && g.quests.isAvailable(q.id)
-          ? `Answer payphone${g.quests.completed.has(q.id) ? ' (replay)' : ''}`
-          : 'Dead line — earlier jobs first';
+          ? TEXT.prompt.answer + (g.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
+          : TEXT.prompt.deadLine;
       this.setPrompt(text, ph.x, ph.y);
       return;
     }
     const talker = this.nearestTalker(TALK_REACH);
     if (talker) {
-      this.setPrompt(`Talk to ${talker.character ? getCharacter(talker.character).name : talker.type.name}`, talker.x, talker.y);
+      this.setPrompt(TEXT.prompt.talk(talker.character ? getCharacter(talker.character).name : talker.type.name), talker.x, talker.y);
       return;
     }
     const v = g.vehicleUse.nearest(CAR_REACH);
-    if (v) this.setPrompt(`${v.driver === 'ai' ? 'Hijack' : 'Enter'} ${v.def.name}`, v.x, v.y);
+    if (v) this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : TEXT.prompt.enter)(v.def.name), v.x, v.y);
   }
 
   /** The interact key was pressed. */

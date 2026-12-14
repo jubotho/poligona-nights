@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { SaveSystem, emptyStats } from '../core/SaveSystem';
 import { TIME_PRESETS } from '../data/timeOfDay';
 import type { Game } from '../Game';
@@ -23,11 +24,9 @@ export class Session {
     g.time = 0;
     g.resetWorld();
     this.begin();
-    g.messages.page('player', 'New in Poligona. Somewhere a payphone is ringing — follow the pink GPS arrow and answer it.');
+    g.messages.page('player', TEXT.notice.welcome);
     g.messages.notify(
-      g.input.touch
-        ? '◀ ▶ steer · GAS / BRAKE · orange button: get out · tap the minimap: map'
-        : 'WASD drive · Mouse looks · F in / out of cars · H horn · Tab map · V view',
+      g.input.touch ? TEXT.notice.helpTouch : TEXT.notice.helpKeys,
       '#28e0ff',
     );
   }
@@ -49,7 +48,7 @@ export class Session {
     g.timeIndex = Math.max(0, TIME_PRESETS.findIndex((t) => t.id === save.timeOfDay));
     g.audio.setMuted(save.muted);
     this.begin();
-    g.messages.notify('Progress restored', '#7ee081');
+    g.messages.notify(TEXT.notice.restored, '#7ee081');
   }
 
   save(): void {

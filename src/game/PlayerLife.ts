@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { clamp } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Game } from '../Game';
@@ -74,7 +75,7 @@ export class PlayerLife {
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
     if (loss > 0) g.addCash(-loss);
-    g.messages.notify(kind === 'busted' ? `Released at ${spot.label} — bail cost $${loss}` : `Patched up near ${spot.label} — bill $${loss}`, '#ffc233');
+    g.messages.notify(kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : TEXT.notice.patched(spot.label, loss), '#ffc233');
     g.bus.emit('PLAYER_RESPAWNED', {});
     g.session.save();
   }

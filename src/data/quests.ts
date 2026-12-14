@@ -77,7 +77,7 @@ const MALL_LOT: AnchorSpec = { kind: 'landmark', name: 'Electrip - The Mall outd
 const VASKO_YARD: AnchorSpec = { kind: 'road', name: 'Иван Абаджиев', t: 0.22, snap: 'yard', fallback: rel(0.45, 0.45, 'yard') };
 const GABCO: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'road', fallback: rel(0.3, 0.3) };
 const GABCO_CURB: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb', fallback: rel(0.3, 0.3, 'curb') };
-const LIGURIA: AnchorSpec = { kind: 'landmark', name: 'Liguria', snap: 'road', fallback: rel(0.08, 0.8) };
+const LIGURIA: AnchorSpec = { kind: 'landmark', name: 'Liguria', label: '„Лигурия“', snap: 'road', fallback: rel(0.08, 0.8) };
 const CAB_SPOT: AnchorSpec = { kind: 'landmark', name: 'McDonald', snap: 'yard', fallback: rel(0.25, 0.72, 'yard') };
 const KIRO_YARD: AnchorSpec = { kind: 'road', name: 'Петър Протич', t: 0.72, snap: 'yard', fallback: rel(0.55, 0.52, 'yard') };
 const KIRO_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 7, bearing: 40, snap: 'none' };
@@ -91,8 +91,8 @@ const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джейм
 export const QUESTS: QuestDef[] = [
   {
     id: 'tsarigradsko_boost',
-    title: 'Tsarigradsko Boost',
-    tagline: 'A hot coupe, a loud alarm and four lanes of boulevard.',
+    title: 'Купето от Мола',
+    tagline: 'Горещо купе, гръмка аларма и четири ленти булевард.',
     giver: 'vasko',
     // on the pavement of Petar Protich across the street from the Shell station (not under
     // its canopy, which Google's city shows as a solid block)
@@ -106,26 +106,26 @@ export const QUESTS: QuestDef[] = [
     steps: [
       {
         type: 'STEAL_VEHICLE', tag: 'boost_coupe', at: MALL_LOT,
-        text: 'Steal the Sports Coupe in The Mall lot by Tsarigradsko Shose',
+        text: 'Отмъкни спортното купе от паркинга на Мола до Цариградско шосе',
         onStart: [{ do: 'spawnVehicle', tag: 'boost_coupe', vehicle: 'coupe', at: MALL_LOT, color: '#d92b3a' }],
         onDone: [
           { do: 'setWanted', level: 2, mode: 'atLeast', hold: 6 },
-          { do: 'message', from: 'vasko', text: 'That alarm is singing to every patrol on the boulevard. Lose them before you come near my gate.' },
+          { do: 'message', from: 'vasko', text: 'Тая аларма пее на всяка патрулка по булеварда. Отърви се от тях, преди да наближиш портата ми.' },
         ],
       },
-      { type: 'LOSE_WANTED_LEVEL', text: 'Shake the police — break line of sight until the stars fade', protect: ['boost_coupe'] },
+      { type: 'LOSE_WANTED_LEVEL', text: 'Избягай от полицията — скрий се от погледа им, докато звездите изгаснат', protect: ['boost_coupe'] },
       {
         type: 'DELIVER_VEHICLE', tag: 'boost_coupe', at: VASKO_YARD, radius: 7, maxWanted: 0, protect: ['boost_coupe'],
-        text: 'Deliver the coupe to Vasko’s courtyard off {place}',
+        text: 'Закарай купето в двора на Васко до ул. {place}',
       },
     ],
-    completeText: 'Not a scratch I can’t buff out. Here’s your cut — and the gate stays open for you.',
-    failText: 'The coupe is scrap. Vasko is not picking up.',
+    completeText: 'Драскотините ще ги излъскам. Ето ти дела — и портата ми винаги е отворена за теб.',
+    failText: 'Купето е за скрап. Васко не си вдига телефона.',
   },
   {
     id: 'yellow_cab_hustle',
-    title: 'Yellow Cab Hustle',
-    tagline: 'Nobody looks twice at a yellow cab. Somebody follows the fare.',
+    title: 'Жълтото такси',
+    tagline: 'Никой не поглежда жълто такси два пъти. Но някой следи пътника.',
     giver: 'rumi',
     payphone: { kind: 'landmark', name: 'Аптека Зора|Зора', snap: 'curb', fallback: rel(0.3, 0.6, 'curb') },
     requires: ['tsarigradsko_boost'],
@@ -134,39 +134,39 @@ export const QUESTS: QuestDef[] = [
     steps: [
       {
         type: 'STEAL_VEHICLE', tag: 'cab', vehicleType: 'taxi', at: CAB_SPOT,
-        text: 'Hijack a Sofia Yellow Taxi — one idles near McDonald’s',
+        text: 'Отмъкни жълто такси — едно чака на запален мотор до Макдоналдс',
         onStart: [{ do: 'spawnVehicle', tag: 'cab_spare', vehicle: 'taxi', at: CAB_SPOT }],
       },
       {
         type: 'GO_TO_LOCATION', at: GABCO, radius: 9, inVehicle: 'cab', protect: ['cab'],
-        text: 'Pick up Doncho the courier at the {place} post office',
+        text: 'Вземи куриера Дончо от пощата на {place}',
         onStart: [{ do: 'spawnNpc', tag: 'courier', npc: 'courier', at: GABCO_CURB, character: 'doncho' }],
         onDone: [
           { do: 'follow', tag: 'courier' },
-          { do: 'message', from: 'doncho', text: 'You the cab? Drive. And don’t let the black saloons box us in.' },
+          { do: 'message', from: 'doncho', text: 'Ти ли си таксито? Карай. И не давай на черните коли да ни притиснат.' },
         ],
       },
       {
         type: 'SURVIVE_TIMER', seconds: 40, protect: ['cab'],
-        text: 'Kiro’s saloons are on your tail! Keep moving — {time}',
+        text: 'Колите на Киро са по петите ти! Не спирай — {time}',
         onStart: [
           { do: 'chase', tag: 'tail', vehicle: 'gangcar', count: 2 },
-          { do: 'message', from: 'rumi', text: 'Two saloons just pulled out behind you. They want to box you in and take the parcel. Keep moving, moeto momche!' },
+          { do: 'message', from: 'rumi', text: 'Две коли току-що излязоха зад теб. Искат да те притиснат и да вземат пратката. Не спирай, моето момче!' },
         ],
       },
       {
         type: 'DELIVER_VEHICLE', tag: 'cab', withNpc: 'courier', at: LIGURIA, radius: 8, protect: ['cab'],
-        text: 'Drop Doncho at {place}, across the boulevard',
+        text: 'Остави Дончо при {place}, от другата страна на булеварда',
         onDone: [{ do: 'dismiss', tag: 'courier' }],
       },
     ],
-    completeText: 'Fare delivered, meter paid. You drive like my late husband — fast and toward trouble.',
-    failText: 'The fare never arrived. Radio 91 has gone quiet.',
+    completeText: 'Пътникът е доставен, апаратът — платен. Караш като покойния ми мъж — бързо и право към белята.',
+    failText: 'Пътникът така и не пристигна. Радио 91 замлъкна.',
   },
   {
     id: 'panelka_shakedown',
-    title: 'The Block Fund',
-    tagline: 'The block fund is missing. Kiro “Kyufteto” is sitting on it.',
+    title: 'Касата на блока',
+    tagline: 'Касата на блока изчезна. Киро „Кюфтето“ си седи върху нея.',
     giver: 'stoyan',
     payphone: { kind: 'landmark', name: 'кв. Полигона', snap: 'curb', fallback: rel(0.3, 0.45, 'curb') },
     requires: ['yellow_cab_hustle'],
@@ -175,7 +175,7 @@ export const QUESTS: QuestDef[] = [
     steps: [
       {
         type: 'GO_TO_LOCATION', at: KIRO_YARD, radius: 16,
-        text: 'Find Kiro’s crew in the yards off {place}',
+        text: 'Намери тайфата на Киро в дворовете до ул. {place}',
         onStart: [
           { do: 'spawnNpc', tag: 'kiro', npc: 'boss', at: KIRO_SPOT, character: 'kiro' },
           { do: 'spawnNpc', tag: 'kiro_crew', npc: 'crew', at: KIRO_SPOT, count: 3 },
@@ -183,25 +183,25 @@ export const QUESTS: QuestDef[] = [
       },
       {
         type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'shakedown_confront',
-        text: 'Talk Kiro “Kyufteto” into giving the money back',
+        text: 'Убеди Киро „Кюфтето“ да върне парите',
       },
       {
         type: 'GO_TO_LOCATION', at: STASH_SPOT, radius: 2.4, tag: 'stash',
-        text: 'Pick up the block-fund stash by the garages',
+        text: 'Вземи торбата с парите на блока до гаражите',
         onStart: [
           { do: 'spawnPickup', tag: 'stash', pickup: 'stash', at: STASH_SPOT },
           { do: 'dismiss', tag: 'kiro_crew' },
         ],
       },
-      { type: 'GO_TO_LOCATION', at: STOYAN_GARAGE, radius: 6, text: 'Bring the stash to Bai Stoyan on {place}' },
+      { type: 'GO_TO_LOCATION', at: STOYAN_GARAGE, radius: 6, text: 'Занеси торбата на бай Стоян на ул. {place}' },
     ],
-    completeText: 'Every lev accounted for. The elevator still won’t work, but the block sleeps better. Come for coffee, any time.',
-    failText: 'Kiro keeps the stash. Bai Stoyan closes his curtains.',
+    completeText: 'Всичко е тук, до стотинка. Асансьорът пак не работи, ама блокът спи по-спокойно. Ела на кафе, когато искаш.',
+    failText: 'Торбата остава у Киро. Бай Стоян дръпва пердетата.',
   },
   {
     id: 'midnight_escape',
-    title: 'Midnight Escape',
-    tagline: 'Touch the print works and every siren in Sofia wakes up.',
+    title: 'Среднощно бягство',
+    tagline: 'Пипнеш ли печатницата, всяка сирена в София се събужда.',
     giver: 'mira',
     payphone: { kind: 'landmark', name: 'Бизнес Център Евротур', snap: 'curb', fallback: rel(0.8, 0.7, 'curb') },
     requires: ['panelka_shakedown'],
@@ -210,33 +210,33 @@ export const QUESTS: QuestDef[] = [
     steps: [
       {
         type: 'GO_TO_LOCATION', at: PRINT_WORKS, radius: 7,
-        text: 'Trip the back dock of the BNB print works',
+        text: 'Пипни задната рампа на печатницата на БНБ',
         onStart: [
           { do: 'setTime', preset: 'night' },
           { do: 'spawnVehicle', tag: 'getaway_van', vehicle: 'van', at: CASH_CENTRE, color: '#4a4f55' },
         ],
         onDone: [
           { do: 'setWanted', level: 3, mode: 'atLeast', hold: 45 },
-          { do: 'message', from: 'dispatch', text: 'All units: silent alarm, BNB print works. Suspect on foot. Every free car to the print works.' },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: тиха аларма в печатницата на БНБ. Заподозреният е пеша. Всички свободни коли — към печатницата.' },
         ],
       },
-      { type: 'STEAL_VEHICLE', tag: 'getaway_van', at: CASH_CENTRE, text: 'Grab the grey getaway van by the cash centre', protect: ['getaway_van'] },
+      { type: 'STEAL_VEHICLE', tag: 'getaway_van', at: CASH_CENTRE, text: 'Скочи в сивия бус за бягство до касовия център', protect: ['getaway_van'] },
       {
         type: 'SURVIVE_TIMER', seconds: 45, orWantedCleared: true, protect: ['getaway_van'],
-        text: 'Stay free until Mira’s jammer kicks in — {time}',
+        text: 'Не им се давай, докато заглушителят на Мира не заработи — {time}',
         onDone: [
           { do: 'setWanted', level: 1, mode: 'atMost' },
-          { do: 'message', from: 'mira', text: 'Jammer is live. Dispatch is blind — lose the last of them and come home.' },
+          { do: 'message', from: 'mira', text: 'Заглушителят работи. Диспечерът е сляп — изгуби последните и се прибирай.' },
         ],
       },
-      { type: 'LOSE_WANTED_LEVEL', text: 'Lose the last patrols', protect: ['getaway_van'] },
+      { type: 'LOSE_WANTED_LEVEL', text: 'Изгуби последните патрулки', protect: ['getaway_van'] },
       {
         type: 'DELIVER_VEHICLE', tag: 'getaway_van', at: SAFEHOUSE, radius: 7, maxWanted: 0, protect: ['getaway_van'],
-        text: 'Park the van at the safehouse off {place}',
+        text: 'Паркирай буса в скривалището до ул. {place}',
       },
     ],
-    completeText: 'Forty-five seconds, three stars, zero arrests. Poligona is yours tonight. Don’t call this number again.',
-    failText: 'The van never made it. Mira’s number is already disconnected.',
+    completeText: 'Четирийсет и пет секунди, три звезди, нула арести. Тая нощ Полигона е твоя. Не звъни повече на този номер.',
+    failText: 'Бусът така и не стигна. Номерът на Мира вече е изключен.',
   },
 ];
 

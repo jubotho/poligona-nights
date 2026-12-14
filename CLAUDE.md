@@ -21,6 +21,10 @@ car you drive (or any moving car) passes through people like ghosts. Only you ca
 up in hospital, by staying in a burning car. The armed game lives on in git tag
 `v1.3.0`. Do not bring weapons or violence back unless asked.
 
+**In Bulgarian (owner, 2026-12-15).** Only Bulgarians play it: every word the player
+reads is Bulgarian (`src/data/text.ts`, the story in `src/data/`). Code, comments and
+docs stay in English; credits for map data and imagery stay as their owners write them.
+
 ## Non-negotiable rules
 
 1. **Fixed 60 Hz simulation.** All gameplay runs in `Game.step(dt)` with `dt = 1/60`,
@@ -99,6 +103,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | To add… | Edit |
 | --- | --- |
 | vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
+| a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |

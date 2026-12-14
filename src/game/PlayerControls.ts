@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import type { Game } from '../Game';
@@ -25,7 +26,7 @@ export class PlayerControls {
 
     if (inp.pressed('mute')) {
       g.audio.setMuted(!g.audio.muted);
-      g.messages.notify(g.audio.muted ? 'Audio muted' : 'Audio on', '#28e0ff');
+      g.messages.notify(g.audio.muted ? TEXT.notice.audioOff : TEXT.notice.audioOn, '#28e0ff');
     }
 
     if (g.state === 'menu') {

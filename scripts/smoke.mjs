@@ -193,7 +193,7 @@ try {
   }
   const quest = await game(() => ({ id: window.__game.quests.active?.def.id ?? '', gps: window.__game.gps.target()?.label ?? '' }));
   check('mission starts', quest.id !== '', quest.id);
-  check('GPS points at the objective', quest.gps === 'OBJECTIVE');
+  check('GPS points at the objective', quest.gps === 'ЦЕЛ');
 
   // ---- the projection: screen ↔ world
   const aim = await game(() => {
@@ -216,7 +216,7 @@ try {
     return { down, after: g.life.downKind, hp: g.player.health, quest: g.quests.active?.def.id ?? '', banner: g.messages.banner?.title ?? '' };
   });
   check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
-  check('hospital fails the mission', death.quest === '' && death.banner === 'MISSION FAILED');
+  check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
 
   // ---- the views, map, pause. V: first person ⇄ third person
   await page.keyboard.press('v');
@@ -359,12 +359,12 @@ async function phoneChecks() {
   await wait(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
   await finger('touchEnd', []);
   const out = await button('get_out');
-  check('phone: a GET OUT button while driving', out?.label === 'GET OUT');
+  check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);
   await wait(() => !window.__game.player.vehicle);
   await wait(() => window.__game.ui.touch?.buttons.some((b) => b.def.id === 'act'), 3000);
   const act = await button('act');
-  check('phone: GET OUT leaves the car, the action button offers it back', !(await pg(() => !!window.__game.player.vehicle)) && /ENTER/.test(act?.label ?? ''), act?.label);
+  check('phone: GET OUT leaves the car, the action button offers it back', !(await pg(() => !!window.__game.player.vehicle)) && /ВЛЕЗ/.test(act?.label ?? ''), act?.label);
   await tap(act, 6);
   await wait(() => !!window.__game.player.vehicle);
   check('phone: the action button gets back in', await pg(() => !!window.__game.player.vehicle));

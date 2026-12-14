@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Game } from '../../Game';
@@ -41,7 +42,7 @@ export class DialogBox {
     // pager chrome
     c.fillStyle = ch.color;
     c.fillRect(x + 14, y, 46 * u, 3);
-    this.k.text(c, 'PAGER · LINE 1', x + pw - pad, y + 20 * u, `700 ${9.5 * u}px ${MONO}`, 'rgba(255,255,255,0.35)', 'right', false);
+    this.k.text(c, TEXT.hud.pager, x + pw - pad, y + 20 * u, `700 ${9.5 * u}px ${MONO}`, 'rgba(255,255,255,0.35)', 'right', false);
 
     const talking = d.typing ? 0.5 + 0.5 * Math.sin(this.k.t * 24) : 0;
     drawPortrait(c, ch, x + pad, y + pad, portrait, this.k.t, talking);
@@ -82,7 +83,7 @@ export class DialogBox {
         c.globalAlpha = 1;
       });
     } else if (!d.typing && Math.floor(this.k.t * 2.5) % 2 === 0) {
-      this.k.text(c, this.k.touch ? 'TAP ▸' : 'SPACE ▸', x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, ch.color, 'right', false);
+      this.k.text(c, this.k.touch ? TEXT.hud.dialogNextTouch : TEXT.hud.dialogNextKey, x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, ch.color, 'right', false);
     }
   }
 }

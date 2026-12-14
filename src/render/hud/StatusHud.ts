@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import { M, TAU, clamp, clamp01, dist } from '../../core/math';
 import { getCharacter } from '../../data/characters';
 import { MAX_STARS } from '../../data/wanted';
@@ -93,7 +94,7 @@ export class StatusHud {
       this.k.text(c, label, right - bw - 8, by + bh - 0.5, `700 ${10 * u}px ${UI}`, 'rgba(255,255,255,0.75)', 'right');
       by += bh + 6 * u;
     };
-    bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, 'HEALTH');
+    bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, TEXT.hud.health);
     this.k.text(c, g.timePreset.name.toUpperCase(), right, by + 11 * u, `700 ${10 * u}px ${UI}`, g.timePreset.accent, 'right');
     if (g.wanted.bustProgress > 0.02) {
       const bx = w / 2 - 110,
@@ -115,7 +116,7 @@ export class StatusHud {
       const ph = next ? g.payphones.find((p) => p.questId === next.id) : null;
       if (!ph || g.dialog.active) return;
       c.font = `600 ${13 * u}px ${UI}`;
-      const label = `A payphone is ringing near ${ph.label}`;
+      const label = TEXT.hud.ringing(ph.label);
       const tw = c.measureText(label).width + 44;
       this.k.panel(c, w / 2 - tw / 2, 16, tw, 30 * u, 'rgba(255,46,136,0.5)', 15 * u);
       c.fillStyle = PINK;
@@ -175,7 +176,7 @@ export class StatusHud {
     const kmh = Math.round((Math.abs(v.speed) / M) * 3.6);
     this.k.text(c, v.def.name.toUpperCase(), x + 12, y + 19 * u, `700 ${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.75)', 'left', false);
     this.k.text(c, String(kmh), x + pw - 58 * u, y + 70 * u, `${46 * u}px ${DISPLAY}`, v.speed < -5 ? AMBER : '#ffffff', 'right', false);
-    this.k.text(c, v.speed < -5 ? 'REV' : 'KM/H', x + pw - 14, y + 70 * u, `700 ${11 * u}px ${UI}`, CYAN, 'right', false);
+    this.k.text(c, v.speed < -5 ? TEXT.hud.reverse : TEXT.hud.kmh, x + pw - 14, y + 70 * u, `700 ${11 * u}px ${UI}`, CYAN, 'right', false);
     // body condition
     const f = v.healthFrac;
     rr(c, x + 12, y + ph - 18 * u, pw - 24, 7 * u, 3.5 * u);
@@ -184,7 +185,7 @@ export class StatusHud {
     rr(c, x + 12, y + ph - 18 * u, Math.max(7 * u, (pw - 24) * f), 7 * u, 3.5 * u);
     c.fillStyle = v.onFire ? (Math.floor(this.k.t * 8) % 2 ? '#ff3b4e' : AMBER) : f > 0.5 ? GREEN : f > 0.25 ? AMBER : '#ff3b4e';
     c.fill();
-    if (v.input.handbrake) this.k.text(c, 'DRIFT', x + 12, y + 68 * u, `700 ${11 * u}px ${UI}`, PINK, 'left', false);
+    if (v.input.handbrake) this.k.text(c, TEXT.hud.drift, x + 12, y + 68 * u, `700 ${11 * u}px ${UI}`, PINK, 'left', false);
   }
 
   /** On a phone: just the speed and the car's condition, low in the middle between the thumbs. */
@@ -197,7 +198,7 @@ export class StatusHud {
     this.k.panel(c, x, y, pw, ph, 'rgba(40,224,255,0.4)');
     const kmh = Math.round((Math.abs(v.speed) / M) * 3.6);
     this.k.text(c, String(kmh), x + pw * 0.62, y + 32 * u, `${30 * u}px ${DISPLAY}`, v.speed < -5 ? AMBER : '#ffffff', 'right', false);
-    this.k.text(c, v.speed < -5 ? 'REV' : 'KM/H', x + pw * 0.66, y + 32 * u, `700 ${10 * u}px ${UI}`, CYAN, 'left', false);
+    this.k.text(c, v.speed < -5 ? TEXT.hud.reverse : TEXT.hud.kmh, x + pw * 0.66, y + 32 * u, `700 ${10 * u}px ${UI}`, CYAN, 'left', false);
     const f = v.healthFrac;
     rr(c, x + 10, y + ph - 11 * u, pw - 20, 5 * u, 2.5 * u);
     c.fillStyle = 'rgba(255,255,255,0.12)';
@@ -329,14 +330,14 @@ export class StatusHud {
     c.fillStyle = dead ? `rgba(240,244,250,${0.55 * a})` : `rgba(8,18,70,${0.55 * a})`;
     c.fillRect(0, 0, w, h);
     c.globalAlpha = a;
-    const title = dead ? 'KNOCKED OUT' : 'ARRESTED';
+    const title = dead ? TEXT.hud.hospital : TEXT.hud.arrested;
     c.font = `${96 * u}px ${DISPLAY}`;
     c.textAlign = 'center';
     c.fillStyle = dead ? CYAN : PINK;
     c.fillText(title, w / 2 - 4, h / 2 + 3);
     c.fillStyle = dead ? '#3a7bd5' : '#6f9bff';
     c.fillText(title, w / 2, h / 2);
-    this.k.text(c, dead ? 'Nothing the paramedics can’t fix.' : 'The desk sergeant keeps your bail money.', w / 2, h / 2 + 40 * u, `600 ${17 * u}px ${UI}`, '#ffffff', 'center');
+    this.k.text(c, dead ? TEXT.hud.hospitalSub : TEXT.hud.arrestedSub, w / 2, h / 2 + 40 * u, `600 ${17 * u}px ${UI}`, '#ffffff', 'center');
     c.globalAlpha = 1;
   }
 }

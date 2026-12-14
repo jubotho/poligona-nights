@@ -1,7 +1,8 @@
 {
-  "name": "Poligona Nights",
-  "short_name": "Poligona",
-  "description": "A peaceful open-world driving game on the real streets of Poligona, Sofia.",
+  "name": "Нощи в Полигона",
+  "short_name": "Полигона",
+  "description": "Спокойна игра с коли по истинските улици на Полигона, София.",
+  "lang": "bg",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

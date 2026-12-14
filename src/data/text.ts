@@ -1,0 +1,146 @@
+/**
+ * Every word the player reads outside the story (menus, HUD, map, phone buttons,
+ * prompts, notices), in one place. The game is played in Bulgarian (owner, 2026-12-15):
+ * write new text here in Bulgarian, never as a literal in engine code. The story
+ * itself (missions, dialogs, characters) lives in `quests.ts`, `dialogs.ts` and
+ * `characters.ts`; names of things (cars, people, times of day) in their own registries.
+ * Credits for map data and imagery stay as their owners write them.
+ */
+export const TEXT = {
+  title: 'НОЩИ В ПОЛИГОНА',
+  tagline: 'История по истинските улици на Полигона',
+  place: 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E',
+
+  loading: {
+    streets: 'Зареждам улиците на Полигона…',
+    imagery: 'Зареждам снимките от въздуха…',
+    overpass: 'Няма запазена карта — питам Overpass веднъж…',
+    offline: 'Няма интернет — строя измислен квартал…',
+    failed: 'Играта не можа да тръгне: ',
+  },
+
+  menu: {
+    start: 'ЗАПОЧНИ',
+    continue: 'ПРОДЪЛЖИ',
+    newGame: 'НОВА ИГРА',
+    newGameKey: 'НОВА ИГРА  [N]',
+    pressEnter: 'НАТИСНИ ENTER',
+    worldStats: (roads: number | string, buildings: number | string, junctions: number | string, baked: boolean): string =>
+      `${roads} улици · ${buildings} сгради · ${junctions} кръстовища — ${baked ? 'запазена карта от OpenStreetMap' : 'карта на живо'}`,
+  },
+
+  pause: {
+    title: 'ПАУЗА',
+    controls: 'УПРАВЛЕНИЕ',
+    record: 'ДОСИЕ',
+    resume: 'ПРОДЪЛЖИ',
+    audioOn: 'ЗВУК: ДА',
+    audioOff: 'ЗВУК: НЕ',
+    newGame: 'НОВА ИГРА',
+    saved: 'Играта се записва сама (пари, мисии, статистика).',
+    stats: {
+      missions: 'Изпълнени мисии',
+      cash: 'Изкарани пари',
+      cars: 'Взети коли',
+      distance: 'Изминат път',
+      down: 'Болница / арест',
+      time: 'Време на улицата',
+    },
+    km: 'км',
+    min: 'мин',
+  },
+
+  /** The controls as the menus explain them on a computer (a phone: `TOUCH_HELP` in `phone.ts`). */
+  keys: [
+    ['W A S D / стрелки', 'Ходене · каране (газ, спирачка / назад, волан)'],
+    ['Интервал', 'Кълбо пеша · ръчна спирачка в колата'],
+    ['Мишка', 'Оглеждане'],
+    ['F или E', 'Влез / слез от кола · вдигни телефона · говори'],
+    ['Tab', 'Карта (влачи, скролвай, клик = точка)'],
+    ['T / V', 'Час от деня · първо / трето лице'],
+    ['H', 'Клаксон'],
+    ['M / Esc', 'Без звук · пауза'],
+  ] as [string, string][],
+
+  hud: {
+    health: 'ЗДРАВЕ',
+    kmh: 'КМ/Ч',
+    reverse: 'НАЗАД',
+    north: 'С',
+    ringing: (place: string): string => `Звъни телефон до ${place}`,
+    hospital: 'В БОЛНИЦАТА',
+    hospitalSub: 'Нищо, което лекарите да не могат да оправят.',
+    arrested: 'АРЕСТУВАН',
+    arrestedSub: 'Дежурният задържа парите за гаранцията.',
+    rotate: 'Завърти телефона хоризонтално',
+    dialogNextTouch: 'ДОКОСНИ ▸',
+    dialogNextKey: 'ИНТЕРВАЛ ▸',
+    pager: 'ПЕЙДЖЪР · ЛИНИЯ 1',
+    drift: 'ДРИФТ',
+    wanted: 'ГОНЯТ ТЕ ',
+    heatLost: 'ИЗПЛЪЗНА ИМ',
+  },
+
+  map: {
+    heading: 'ПОЛИГОНА',
+    subheading: 'КАРТА · СОФИЯ',
+    helpTouch: 'Влачи · щипни за мащаб · докосни = точка / махни я',
+    helpKeys: 'Влачи · скрол = мащаб · клик = точка / махни я · Tab затваря',
+    jobs: 'МИСИИ',
+    locked: '— заключена —',
+    active: 'в момента',
+    passed: 'изпълнена · телефонът я повтаря',
+    giver: (name: string): string => `телефон · ${name}`,
+    previous: 'първо предишната',
+    you: 'ТИ',
+  },
+
+  gps: {
+    objective: 'ЦЕЛ',
+    waypoint: 'ТОЧКА',
+    payphone: 'ТЕЛЕФОН',
+    reached: 'Стигна до точката',
+  },
+
+  prompt: {
+    lineBusy: 'Линията е заета — първо довърши мисията',
+    answer: 'Вдигни телефона',
+    replay: ' (отново)',
+    deadLine: 'Няма сигнал — първо предишните мисии',
+    talk: (name: string): string => `Говори с ${name}`,
+    enter: (car: string): string => `Влез в ${car}`,
+    take: (car: string): string => `Вземи ${car}`,
+  },
+
+  notice: {
+    welcome: 'Нов си в Полигона. Някъде звъни телефон — следвай розовата стрелка и вдигни.',
+    helpTouch: '◀ ▶ волан · ГАЗ / СПРИ · оранжевият бутон: слез · докосни малката карта: карта',
+    helpKeys: 'WASD кара · мишката оглежда · F влиза / слиза · H клаксон · Tab карта · V изглед',
+    restored: 'Играта е заредена',
+    audioOn: 'Звукът е пуснат',
+    audioOff: 'Без звук',
+    view: (label: string): string => `${label} · V сменя`,
+    tooFast: 'Караш твърде бързо, за да слезеш',
+    fire: (touch: boolean): string => `МОТОРЪТ ГОРИ — ${touch ? 'СЛЕЗ!' : 'СЛЕЗ! [F]'}`,
+    bail: (place: string, cost: number): string => `Пуснаха те при ${place} — гаранцията струва $${cost}`,
+    patched: (place: string, cost: number): string => `Превързаха те при ${place} — сметката е $${cost}`,
+    payout: (pct: number): string => `Наградата +${pct}%`,
+    mapUpdated: (label: string): string => `Нов знак на картата: ${label}`,
+  },
+
+  mission: {
+    passed: 'МИСИЯТА Е ИЗПЪЛНЕНА',
+    failed: 'МИСИЯТА СЕ ПРОВАЛИ',
+    allDone: 'Всички телефони в Полигона замлъкнаха. Кварталът е твой — всеки телефон ще ти даде мисията си отново.',
+    hospital: 'Озова се в болницата',
+    arrested: 'Арестуваха те',
+    carLost: 'Колата изгоря',
+    hints: {
+      rightCar: 'Докарай точната кола',
+      loseCops: 'Първо се отърви от полицията',
+      bringCar: 'Докарай колата',
+      passenger: 'Пътникът ти не е в колата',
+      stop: 'Спри колата',
+    },
+  },
+};

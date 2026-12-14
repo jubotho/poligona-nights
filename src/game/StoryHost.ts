@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { hashStr } from '../core/math';
 import { getCharacter } from '../data/characters';
@@ -71,15 +72,15 @@ export class StoryHost implements QuestHost, DialogHost {
     if (result === 'completed') {
       g.stats.missionsCompleted++;
       g.addCash(reward);
-      msg.showBanner('MISSION PASSED', `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
+      msg.showBanner(TEXT.mission.passed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       g.audio.chime();
       msg.page(def.giver, def.completeText);
       if (g.quests.completed.size >= QUESTS.length && !g.flags.finished) {
         g.flags.finished = true;
-        msg.page('player', 'Every phone in Poligona has gone quiet. The district is yours — any payphone will replay its job.');
+        msg.page('player', TEXT.mission.allDone);
       }
     } else {
-      msg.showBanner('MISSION FAILED', reason, '#ff4d5e', 4.5);
+      msg.showBanner(TEXT.mission.failed, reason, '#ff4d5e', 4.5);
       msg.page(getCharacter(def.giver).id, def.failText);
     }
     g.session.save();
@@ -117,12 +118,12 @@ export class StoryHost implements QuestHost, DialogHost {
         break;
       case 'bonus':
         g.quests.setBonus(fx.quest, fx.mult);
-        g.messages.notify(`Payout +${Math.round((fx.mult - 1) * 100)}%`, '#7ee081');
+        g.messages.notify(TEXT.notice.payout(Math.round((fx.mult - 1) * 100)), '#7ee081');
         break;
       case 'intel': {
         const a = g.world.resolveAnchor(fx.at);
         g.intel.push({ x: a.x, y: a.y, label: fx.label });
-        g.messages.notify(`Map updated: ${fx.label}`, '#28e0ff');
+        g.messages.notify(TEXT.notice.mapUpdated(fx.label), '#28e0ff');
         break;
       }
       case 'cash':

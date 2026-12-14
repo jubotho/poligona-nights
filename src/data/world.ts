@@ -15,10 +15,10 @@ export interface PickupDef {
 }
 
 export const PICKUPS: PickupDef[] = [
-  { id: 'medkit', label: 'First aid', color: '#ff4d5e', glyph: 'cross', effect: { type: 'health', amount: 60 }, respawn: 75 },
-  { id: 'cash', label: 'Cash', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 20, max: 120 }, respawn: 0 },
-  { id: 'cash_big', label: 'Cash roll', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 300, max: 600 }, respawn: 180 },
-  { id: 'stash', label: 'Block-fund stash', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
+  { id: 'medkit', label: 'Аптечка', color: '#ff4d5e', glyph: 'cross', effect: { type: 'health', amount: 60 }, respawn: 75 },
+  { id: 'cash', label: 'Пари', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 20, max: 120 }, respawn: 0 },
+  { id: 'cash_big', label: 'Пачка пари', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 300, max: 600 }, respawn: 180 },
+  { id: 'stash', label: 'Касата на блока', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
 ];
 /** A road that is never empty (`WORLD_CONFIG.ambient.busyRoads`). */
 export interface BusyRoad {
@@ -44,7 +44,6 @@ const START: AnchorSpec = {
 
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 export const WORLD_CONFIG = {
-  title: 'POLIGONA NIGHTS',
   /** The home district's name; elsewhere the HUD names the nearest mapped neighbourhood. */
   district: 'кв. Полигона',
   city: 'София',

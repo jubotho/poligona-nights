@@ -37,7 +37,7 @@ const HAIRS = ['#1c1611', '#3a2a1c', '#5a4632', '#8a7a66', '#0d0d0f', '#b9b2a6',
 
 export const NPC_TYPES: NpcTypeDef[] = [
   {
-    id: 'civilian', name: 'Pedestrian', brain: 'civilian', faction: 'civ',
+    id: 'civilian', name: 'Минувач', brain: 'civilian', faction: 'civ',
     walk: 1.5, run: 5.6, sightRange: 22, ambientWeight: 10,
     look: {
       shirts: ['#c8473b', '#3f6fa8', '#e3ddcf', '#4c8a5a', '#d6a13a', '#7d5ea8', '#2e3440', '#d97a9b', '#58a6b3', '#8c8f96'],
@@ -46,7 +46,7 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
-    id: 'pensioner', name: 'Pensioner', brain: 'civilian', faction: 'civ',
+    id: 'pensioner', name: 'Пенсионер', brain: 'civilian', faction: 'civ',
     walk: 0.95, run: 3.2, sightRange: 18, ambientWeight: 2.5,
     look: {
       shirts: ['#7b6d5c', '#5d6b5a', '#8a8578', '#6a5a66'], pants: ['#3d3a36', '#4a4640'],
@@ -54,7 +54,7 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
-    id: 'cabbie', name: 'Cab Driver', brain: 'civilian', faction: 'civ',
+    id: 'cabbie', name: 'Таксиджия', brain: 'civilian', faction: 'civ',
     walk: 1.5, run: 5.2, sightRange: 20, ambientWeight: 0,
     look: {
       shirts: ['#d9c9a0', '#8b7d62', '#3f4a59'], pants: ['#2a2d33', '#3d3a36'],
@@ -62,7 +62,7 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
-    id: 'tracksuit', name: 'Block Regular', brain: 'civilian', faction: 'civ',
+    id: 'tracksuit', name: 'Батко от блока', brain: 'civilian', faction: 'civ',
     walk: 1.6, run: 5.9, sightRange: 22, ambientWeight: 2,
     look: {
       shirts: ['#15171c', '#1d2f57', '#5c1f1f', '#2f2f35'], pants: ['#14161a', '#1b2742'],
@@ -70,21 +70,21 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
-    id: 'cop', name: 'Police Officer', brain: 'police', faction: 'police',
+    id: 'cop', name: 'Полицай', brain: 'police', faction: 'police',
     walk: 1.8, run: 6.3, sightRange: 46, ambientWeight: 0,
     look: {
       shirts: ['#22325e'], pants: ['#141d38'], skins: SKINS, hairs: HAIRS, hat: 'cap', hatColor: '#101831', build: 1.08,
     },
   },
   {
-    id: 'boss', name: 'Crew Boss', brain: 'contact', faction: 'gang',
+    id: 'boss', name: 'Шефът на бандата', brain: 'contact', faction: 'gang',
     walk: 1.5, run: 5.4, sightRange: 32, ambientWeight: 0,
     look: {
       shirts: ['#7a1f2b'], pants: ['#111114'], skins: ['#e2b48c'], hairs: ['#0d0d0f'], hat: 'none', hatColor: '#000000', build: 1.3,
     },
   },
   {
-    id: 'crew', name: 'Crew Lad', brain: 'contact', faction: 'gang',
+    id: 'crew', name: 'Момче от бандата', brain: 'contact', faction: 'gang',
     walk: 1.6, run: 5.8, sightRange: 30, ambientWeight: 0,
     look: {
       shirts: ['#15171c', '#3b1d1d', '#27303d', '#4a1620'], pants: ['#14161a', '#2a2420'],
@@ -92,14 +92,14 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
-    id: 'courier', name: 'Courier', brain: 'follower', faction: 'civ',
+    id: 'courier', name: 'Куриер', brain: 'follower', faction: 'civ',
     walk: 1.7, run: 6.2, sightRange: 30, ambientWeight: 0,
     look: {
       shirts: ['#e56b1f'], pants: ['#1e2530'], skins: ['#f0c9a4'], hairs: ['#3a2a1c'], hat: 'cap', hatColor: '#e56b1f', build: 1,
     },
   },
   {
-    id: 'contact', name: 'Contact', brain: 'contact', faction: 'civ',
+    id: 'contact', name: 'Познат', brain: 'contact', faction: 'civ',
     walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
     look: {
       shirts: ['#3d3528'], pants: ['#22242a'], skins: ['#e2b48c'], hairs: ['#b9b2a6'], hat: 'cap', hatColor: '#2f2a22', build: 1.1,

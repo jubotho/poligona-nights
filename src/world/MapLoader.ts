@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import { HOME } from '../data/buildings';
 import { MAP_BBOX, preferHome, project } from './GeoProjection';
 import type { CanopyData, ImageryManifest, PhotoCarsData } from './Imagery';
@@ -83,12 +84,12 @@ async function loadImageryExtras(): Promise<WorldExtras> {
  */
 export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): Promise<WorldMap> {
   try {
-    onStatus('Loading Poligona street data…');
+    onStatus(TEXT.loading.streets);
     const res = await fetch(`${import.meta.env.BASE_URL}poligona_map.json`);
     if (res.ok) {
       const json: unknown = await res.json();
       if (looksValid(json)) {
-        onStatus('Loading aerial imagery…');
+        onStatus(TEXT.loading.imagery);
         const parsed = parseOsm(json);
         return new WorldMap(parsed, 'baked', { ...(await loadImageryExtras()), home: findHome(parsed) });
       }
@@ -97,12 +98,12 @@ export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): 
     console.warn('[map] baked map unavailable:', err);
   }
   try {
-    onStatus('Baked map missing — asking Overpass once…');
+    onStatus(TEXT.loading.overpass);
     const parsed = parseOsm(await fetchLiveOverpass());
     return new WorldMap(parsed, 'overpass', { home: findHome(parsed) });
   } catch (err) {
     console.warn('[map] live Overpass failed, generating a procedural district:', err);
   }
-  onStatus('Offline — generating a procedural district…');
+  onStatus(TEXT.loading.offline);
   return new WorldMap(parseOsm(generateProceduralOsm()), 'procedural');
 }

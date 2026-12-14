@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import { TAU } from '../../core/math';
 import { TOUCH } from '../../data/phone';
 import type { AABB } from '../../core/math';
@@ -136,7 +137,7 @@ export class Minimap {
     c.strokeStyle = hot ? (Math.floor(this.k.t * 3.5) % 2 === 0 ? '#ff3b4e' : '#4d8dff') : 'rgba(255,255,255,0.22)';
     c.lineWidth = hot ? 3 : 2;
     c.stroke();
-    this.k.text(c, 'N', cx, y0 + 15, `700 ${11 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'center');
+    this.k.text(c, TEXT.hud.north, cx, y0 + 15, `700 ${11 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'center');
 
     // street name plate: the real street you are on and its neighbourhood
     const py = y0 + S + 8;

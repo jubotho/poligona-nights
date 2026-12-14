@@ -134,7 +134,7 @@ export interface BodyShape {
 /** The game's own vehicles: the family car, taxis, services, response units. */
 const BASE: VehicleDef[] = [
   {
-    id: 'taxi', name: 'Sofia Yellow Taxi',
+    id: 'taxi', name: 'Жълто такси',
     length: 4.5, width: 1.82, mass: 1250, maxSpeed: 34, reverseSpeed: 9, accel: 8.4, brake: 17,
     grip: 25, driftGrip: 7, steer: 0.58, health: 110,
     colors: ['#f2c21a', '#f5c800', '#eab308'],
@@ -144,7 +144,7 @@ const BASE: VehicleDef[] = [
     features: ['taxiSign', 'checker'],
   },
   {
-    id: 'sedan', name: 'Eastern Sedan',
+    id: 'sedan', name: 'Стар седан',
     length: 4.3, width: 1.74, mass: 1100, maxSpeed: 31, reverseSpeed: 8, accel: 7.2, brake: 16,
     grip: 23, driftGrip: 6.5, steer: 0.58, health: 100,
     colors: ['#8a2f2a', '#2f4f7a', '#d8d4c8', '#3c5a45', '#6d6f76', '#b98b4a', '#1f2a3a', '#7a8fa3', '#5e3a2c'],
@@ -154,7 +154,7 @@ const BASE: VehicleDef[] = [
     features: ['chromeBumpers'],
   },
   {
-    id: 'coupe', name: 'Sports Coupe',
+    id: 'coupe', name: 'Спортно купе',
     length: 4.4, width: 1.86, mass: 1280, maxSpeed: 47, reverseSpeed: 10, accel: 13, brake: 22,
     grip: 30, driftGrip: 7.5, steer: 0.6, health: 95,
     colors: ['#d92b3a', '#0e8fd6', '#18a374', '#16171c', '#e8e8ee', '#7a2bd6'],
@@ -185,7 +185,7 @@ const BASE: VehicleDef[] = [
     features: ['cladding', 'grille', 'roofRails', 'panoramicRoof', 'mirrors', 'skidPlate', 'alloys'],
   },
   {
-    id: 'van', name: 'Delivery Van',
+    id: 'van', name: 'Бус за доставки',
     length: 5.4, width: 2.05, mass: 2200, maxSpeed: 27, reverseSpeed: 7, accel: 5.8, brake: 14,
     grip: 20, driftGrip: 6, steer: 0.5, health: 190,
     colors: ['#e9e6dc', '#c7ccd1', '#3d5f8a', '#8e2f2f', '#4a4f55'],
@@ -195,7 +195,7 @@ const BASE: VehicleDef[] = [
     features: ['cargo', 'roofRibs'],
   },
   {
-    id: 'police', name: 'Police Cruiser',
+    id: 'police', name: 'Полицейска кола',
     length: 4.6, width: 1.88, mass: 1550, maxSpeed: 41, reverseSpeed: 10, accel: 11, brake: 21,
     grip: 29, driftGrip: 7.5, steer: 0.6, health: 170,
     colors: ['#f1f3f6'],
@@ -205,7 +205,7 @@ const BASE: VehicleDef[] = [
     features: ['policeLivery', 'lightbar', 'bullbar'],
   },
   {
-    id: 'gangcar', name: 'Tinted Saloon',
+    id: 'gangcar', name: 'Кола с тъмни стъкла',
     length: 4.7, width: 1.86, mass: 1500, maxSpeed: 38, reverseSpeed: 9, accel: 10, brake: 19,
     grip: 27, driftGrip: 7, steer: 0.58, health: 150,
     colors: ['#121317', '#1a1420', '#231a14'],

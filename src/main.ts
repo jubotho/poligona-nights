@@ -1,3 +1,4 @@
+import { TEXT } from './data/text';
 import { Game } from './Game';
 import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
@@ -35,7 +36,7 @@ async function boot(): Promise<void> {
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    game.messages.notify(`${game.views.next().label} · V to switch`, '#28e0ff');
+    game.messages.notify(TEXT.notice.view(game.views.next().label), '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
     if (game.state !== 'menu') game.session.save();
@@ -80,6 +81,6 @@ boot().catch((err: unknown) => {
   if (bootEl && statusEl) {
     bootEl.classList.remove('hidden');
     bootEl.classList.add('error');
-    statusEl.textContent = 'Failed to start: ' + (err instanceof Error ? err.message : String(err));
+    statusEl.textContent = TEXT.loading.failed + (err instanceof Error ? err.message : String(err));
   }
 });

@@ -26,6 +26,7 @@ export class Anchors {
     } else {
       res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
     }
+    if (spec.label) res = { ...res, label: spec.label };
     this.cache.set(key, res);
     return res;
   }

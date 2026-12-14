@@ -1,7 +1,7 @@
+import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
 import { QUESTS } from '../../data/quests';
-import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
 import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
@@ -33,16 +33,7 @@ export class Menus {
 
   private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
     const u = this.k.u;
-    const rows: [string, string][] = this.k.touch ? TOUCH_HELP : [
-      ['W A S D / Arrows', 'Move · drive (throttle, brake / reverse, steer)'],
-      ['Space', 'Dash-roll on foot · handbrake drift in a car'],
-      ['Mouse', 'Look around'],
-      ['F or E', 'Get in / out of a car · answer payphone · talk'],
-      ['Tab', 'Tactical map (drag, scroll, click = waypoint)'],
-      ['T / V', 'Time of day · first / third person'],
-      ['H', 'Horn'],
-      ['M / Esc', 'Mute audio · pause'],
-    ];
+    const rows = this.k.touch ? TOUCH_HELP : TEXT.keys;
     rows.forEach(([k, v], i) => {
       const ry = y + i * 25 * u;
       c.font = `700 ${11.5 * u}px ${MONO}`;
@@ -75,7 +66,7 @@ export class Menus {
     const size = Math.min(150 * u, w * 0.115);
     c.font = `${size}px ${DISPLAY}`;
     c.textAlign = 'center';
-    const title = WORLD_CONFIG.title;
+    const title = TEXT.title;
     const jitter = Math.sin(this.k.t * 1.7) * 2;
     c.fillStyle = CYAN;
     c.fillText(title, w / 2 - 5 - jitter, ty + 3);
@@ -83,22 +74,22 @@ export class Menus {
     c.fillText(title, w / 2 + 5 + jitter, ty - 3);
     c.fillStyle = '#fff6e8';
     c.fillText(title, w / 2, ty);
-    this.k.text(c, 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E', w / 2, ty + 34 * u, `700 ${15 * u}px ${MONO}`, AMBER, 'center');
-    this.k.text(c, 'A story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
+    this.k.text(c, TEXT.place, w / 2, ty + 34 * u, `700 ${15 * u}px ${MONO}`, AMBER, 'center');
+    this.k.text(c, TEXT.tagline, w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
 
     const bw = 250 * u,
       bh = 52 * u;
     let by = ty + 92 * u;
     if (g.session.hasSave) {
-      this.button(c, g, 'continue', 'CONTINUE', w / 2 - bw / 2, by, bw, bh, true);
+      this.button(c, g, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
-      this.button(c, g, 'new', this.k.touch ? 'NEW GAME' : 'NEW GAME  [N]', w / 2 - bw / 2, by, bw, bh, false);
+      this.button(c, g, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
     } else {
-      this.button(c, g, 'new', 'START', w / 2 - bw / 2, by, bw, bh, true);
+      this.button(c, g, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
     }
     by += bh + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
-    else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
+    else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
     const cw = Math.min(620 * u, w - 40);
     const cx = w / 2 - cw / 2,
@@ -109,7 +100,7 @@ export class Menus {
     }
     const st = this.world.stats;
     this.k.text(
-      c, `${st.roads} roads · ${st.buildings} buildings · ${st.navNodes} junction nodes — ${st.source === 'baked' ? 'baked OpenStreetMap data' : st.source + ' map'}  ·  Map data © OpenStreetMap contributors${this.map.imagery ? '  ·  ' + this.map.imagery.grid.attribution : ''}`,
+      c, `${TEXT.menu.worldStats(st.roads, st.buildings, st.navNodes, st.source === 'baked')}  ·  Map data © OpenStreetMap contributors${this.map.imagery ? '  ·  ' + this.map.imagery.grid.attribution : ''}`,
       w / 2, h - 14, `${11 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'center',
     );
   }
@@ -124,25 +115,25 @@ export class Menus {
     c.font = `${72 * u}px ${DISPLAY}`;
     c.textAlign = 'left';
     c.fillStyle = CYAN;
-    c.fillText('PAUSED', x - 3, y + 62 * u + 2);
+    c.fillText(TEXT.pause.title, x - 3, y + 62 * u + 2);
     c.fillStyle = PINK;
-    c.fillText('PAUSED', x + 3, y + 62 * u - 2);
+    c.fillText(TEXT.pause.title, x + 3, y + 62 * u - 2);
     c.fillStyle = '#ffffff';
-    c.fillText('PAUSED', x, y + 62 * u);
-    this.k.text(c, 'CONTROLS', x, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    c.fillText(TEXT.pause.title, x, y + 62 * u);
+    this.k.text(c, TEXT.pause.controls, x, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
     this.controlsList(c, x, y + 136 * u, 170 * u);
 
     const sx = x + pw - 250 * u;
-    this.k.text(c, 'RAP SHEET', sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    this.k.text(c, TEXT.pause.record, sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
     const s = g.stats;
     const mins = Math.floor(s.playTime / 60);
     const rows: [string, string][] = [
-      ['Missions passed', `${g.quests.completed.size} / ${QUESTS.length}`],
-      ['Cash earned', '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
-      ['Vehicles stolen', String(s.vehiclesStolen)],
-      ['Distance driven', `${(s.distanceDriven / 1000).toFixed(1)} km`],
-      ['In hospital / arrested', `${s.timesWipedOut} / ${s.timesArrested}`],
-      ['Time on the street', `${mins} min`],
+      [TEXT.pause.stats.missions, `${g.quests.completed.size} / ${QUESTS.length}`],
+      [TEXT.pause.stats.cash, '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
+      [TEXT.pause.stats.cars, String(s.vehiclesStolen)],
+      [TEXT.pause.stats.distance, `${(s.distanceDriven / 1000).toFixed(1)} ${TEXT.pause.km}`],
+      [TEXT.pause.stats.down, `${s.timesWipedOut} / ${s.timesArrested}`],
+      [TEXT.pause.stats.time, `${mins} ${TEXT.pause.min}`],
     ];
     rows.forEach(([k, v], i) => {
       const ry = y + 136 * u + i * 25 * u;
@@ -153,10 +144,10 @@ export class Menus {
     const by = y + 136 * u + 8 * 25 * u + 22 * u;
     const bw = (pw - 36 * u) / 4,
       bh = 48 * u;
-    this.button(c, g, 'resume', 'RESUME', x, by, bw, bh, true);
-    this.button(c, g, 'time', g.timePreset.id.toUpperCase(), x + (bw + 12 * u), by, bw, bh, false);
-    this.button(c, g, 'mute', g.audio.muted ? 'AUDIO OFF' : 'AUDIO ON', x + (bw + 12 * u) * 2, by, bw, bh, false);
-    this.button(c, g, 'new', 'NEW GAME', x + (bw + 12 * u) * 3, by, bw, bh, false);
-    this.k.text(c, 'Progress is saved automatically (cash, missions, stats).', x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    this.button(c, g, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
+    this.button(c, g, 'time', g.timePreset.short, x + (bw + 12 * u), by, bw, bh, false);
+    this.button(c, g, 'mute', g.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
+    this.button(c, g, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
+    this.k.text(c, TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }

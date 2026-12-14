@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import type { Game } from '../../Game';
 import type { TouchButton, TouchLayout } from '../../game/types';
 import { UI, rr } from './kit';
@@ -131,7 +132,7 @@ export class TouchPad {
     c.lineWidth = 4;
     c.stroke();
     c.restore();
-    this.k.text(c, 'Turn your phone sideways', w / 2, h * 0.42 + s * 0.9, `700 ${Math.max(18, w * 0.05)}px ${UI}`, '#ffffff', 'center');
+    this.k.text(c, TEXT.hud.rotate, w / 2, h * 0.42 + s * 0.9, `700 ${Math.max(18, w * 0.05)}px ${UI}`, '#ffffff', 'center');
   }
 }
 

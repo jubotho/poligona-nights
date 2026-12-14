@@ -33,6 +33,8 @@ export type AnchorSpec = (
    */
   snap?: 'road' | 'curb' | 'park' | 'yard' | 'lane' | 'none';
   fallback?: AnchorSpec;
+  /** What the player reads for this place (`{place}`, the HUD), when not its name on the map. */
+  label?: string;
 };
 
 export interface ResolvedAnchor {

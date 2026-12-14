@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { QUESTS } from '../data/quests';
 import type { QuestAction, QuestDef, QuestStepDef, QuestStepType } from '../data/quests';
@@ -91,11 +92,11 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       const a = host.resolveAnchor(step.at);
       if (!near(ctx, a.x, a.y, step.radius ?? 6)) return false;
       if (step.inVehicle && host.questPlayer().vehicleTag !== step.inVehicle) {
-        ctx.q.hint = 'Bring the right vehicle';
+        ctx.q.hint = TEXT.mission.hints.rightCar;
         return false;
       }
       if (tooHot(ctx)) {
-        ctx.q.hint = 'Lose the cops first';
+        ctx.q.hint = TEXT.mission.hints.loseCops;
         return false;
       }
       return true;
@@ -173,19 +174,19 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       const a = host.resolveAnchor(step.at);
       if (!near(ctx, a.x, a.y, step.radius ?? 7)) return false;
       if (step.tag && p.vehicleTag !== step.tag) {
-        ctx.q.hint = 'Bring the vehicle';
+        ctx.q.hint = TEXT.mission.hints.bringCar;
         return false;
       }
       if (step.withNpc && !host.passengerTags().includes(step.withNpc)) {
-        ctx.q.hint = 'Your passenger is not on board';
+        ctx.q.hint = TEXT.mission.hints.passenger;
         return false;
       }
       if (tooHot(ctx)) {
-        ctx.q.hint = 'Lose the cops first';
+        ctx.q.hint = TEXT.mission.hints.loseCops;
         return false;
       }
       if (p.speed > 4 * PX_PER_M) {
-        ctx.q.hint = 'Stop the vehicle';
+        ctx.q.hint = TEXT.mission.hints.stop;
         return false;
       }
       return true;
@@ -236,11 +237,11 @@ export class QuestSystem {
       );
     }
     // failure conditions
-    this.unsub.push(bus.on('PLAYER_DIED', () => this.fail('You ended up in hospital')));
-    this.unsub.push(bus.on('PLAYER_BUSTED', () => this.fail('You were arrested')));
+    this.unsub.push(bus.on('PLAYER_DIED', () => this.fail(TEXT.mission.hospital)));
+    this.unsub.push(bus.on('PLAYER_BUSTED', () => this.fail(TEXT.mission.arrested)));
     this.unsub.push(
       bus.on('VEHICLE_DESTROYED', (e) => {
-        if (e.vehicle.tag && this.protects(e.vehicle.tag)) this.fail('The vehicle was destroyed');
+        if (e.vehicle.tag && this.protects(e.vehicle.tag)) this.fail(TEXT.mission.carLost);
       }),
     );
   }

@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import { M, TAU, dist } from '../../core/math';
 import type { AABB } from '../../core/math';
 import { getCharacter } from '../../data/characters';
@@ -147,7 +148,7 @@ export class TacticalMap {
       c.lineTo(x - 8, y);
       c.closePath();
       c.fill();
-      this.label(c, 'OBJECTIVE', x, y - 16, `800 ${12 * u}px ${UI}`, PINK, true);
+      this.label(c, TEXT.gps.objective, x, y - 16, `800 ${12 * u}px ${UI}`, PINK, true);
     }
     if (g.gps.waypoint) {
       const x = sx(g.gps.waypoint.x),
@@ -165,7 +166,7 @@ export class TacticalMap {
       c.lineTo(x, y - 10);
       c.closePath();
       c.fill();
-      this.label(c, 'WAYPOINT', x, y + 16, `800 ${11 * u}px ${UI}`, CYAN, true);
+      this.label(c, TEXT.gps.waypoint, x, y + 16, `800 ${11 * u}px ${UI}`, CYAN, true);
     }
     if (world.home) {
       const x = sx(world.home.x),
@@ -183,7 +184,7 @@ export class TacticalMap {
       const done = g.quests.completed.has(q.id);
       const unlocked = q.requires.every((r) => g.quests.completed.has(r));
       this.k.phoneIcon(c, { x, y, in: true }, ph.ringing, unlocked, 1.4);
-      const name = unlocked ? q.title + (done ? ' ✓' : '') : '— locked —';
+      const name = unlocked ? q.title + (done ? ' ✓' : '') : TEXT.map.locked;
       this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, ph.ringing ? PINK : done ? GREEN : unlocked ? CYAN : '#8088a0', true);
     }
     for (const m of g.intel) {
@@ -240,7 +241,7 @@ export class TacticalMap {
     c.stroke();
     c.fill();
     c.restore();
-    this.label(c, 'YOU', sx(f.x), sy(f.y) + 24, `800 ${11 * u}px ${UI}`, '#ffffff', true);
+    this.label(c, TEXT.map.you, sx(f.x), sy(f.y) + 24, `800 ${11 * u}px ${UI}`, '#ffffff', true);
 
     // ---- street names along the roads
     for (const s of this.streetLabels) {
@@ -296,15 +297,15 @@ export class TacticalMap {
     const left = 24 + this.k.inset.l;
     const close = g.ui.touch?.buttons.find((b) => b.def.icon === 'close');
     const right = close ? close.rect.x - 12 : w - 24 - this.k.inset.r;
-    this.k.text(c, 'POLIGONA', left, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
+    this.k.text(c, TEXT.map.heading, left, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
     c.font = `${38 * u}px ${DISPLAY}`;
-    const tw = c.measureText('POLIGONA').width;
-    this.k.text(c, 'TACTICAL MAP · SOFIA', left + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
+    const tw = c.measureText(TEXT.map.heading).width;
+    this.k.text(c, TEXT.map.subheading, left + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
     const mw = unproject(ui.mapCx + (g.input.mouse.x - w / 2) / z, ui.mapCy + (g.input.mouse.y - h / 2) / z);
     this.k.text(c, `${mw.lat.toFixed(5)}° N   ${mw.lon.toFixed(5)}° E`, right, 30 * u, `700 ${12 * u}px ${MONO}`, AMBER, 'right');
     const help = this.k.touch
-      ? 'Drag to pan · Pinch to zoom · Tap to set / clear a waypoint'
-      : 'Drag to pan · Scroll to zoom · Click to set / clear a waypoint · Tab to close';
+      ? TEXT.map.helpTouch
+      : TEXT.map.helpKeys;
     this.k.text(c, help, right, 50 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'right');
 
     // mission list
@@ -313,7 +314,7 @@ export class TacticalMap {
     const lx = 20 + this.k.inset.l,
       ly = h - lh - 20 - this.k.inset.b;
     this.k.panel(c, lx, ly, lw, lh, 'rgba(255,255,255,0.14)');
-    this.k.text(c, 'JOBS', lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
+    this.k.text(c, TEXT.map.jobs, lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
     QUESTS.forEach((q, i) => {
       const y = ly + 34 * u + i * 40 * u;
       const done = g.quests.completed.has(q.id);
@@ -324,8 +325,8 @@ export class TacticalMap {
       c.beginPath();
       c.arc(lx + 22, y + 13 * u, 5, 0, TAU);
       c.fill();
-      this.k.text(c, unlocked ? q.title : '— locked —', lx + 38, y + 14 * u, `700 ${13 * u}px ${UI}`, col, 'left', false);
-      const sub = active ? 'in progress' : done ? 'passed · payphone replays it' : unlocked ? `payphone · ${getCharacter(q.giver).name}` : 'finish the previous job';
+      this.k.text(c, unlocked ? q.title : TEXT.map.locked, lx + 38, y + 14 * u, `700 ${13 * u}px ${UI}`, col, 'left', false);
+      const sub = active ? TEXT.map.active : done ? TEXT.map.passed : unlocked ? TEXT.map.giver(getCharacter(q.giver).name) : TEXT.map.previous;
       this.k.text(c, sub, lx + 38, y + 30 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
     });
 

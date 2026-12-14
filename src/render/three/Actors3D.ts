@@ -1,3 +1,4 @@
+import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Game } from '../../Game';
 import { WORLD_CONFIG } from '../../data/world';
@@ -206,7 +207,7 @@ export class Actors3D {
     const marker = playing ? g.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
     if (marker) {
-      const color = marker.label === 'WAYPOINT' ? CYAN : PINK;
+      const color = marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
       const mx = marker.x * S,
         mz = marker.y * S;

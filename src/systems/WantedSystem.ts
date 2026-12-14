@@ -1,3 +1,4 @@
+import { TEXT } from '../data/text';
 import type { Game } from '../Game';
 import { M, clamp, clamp01, dist, rnd, weightedPick } from '../core/math';
 import { makeBrain } from '../entities/Vehicle';
@@ -91,7 +92,7 @@ export class WantedSystem {
       this.grace = 0;
       this.spawnTimer = Math.min(this.spawnTimer, 1.2);
       const p = g.playerTarget();
-      g.fx.popup('WANTED ' + '★'.repeat(lvl), p.x, p.y - 26, '#ffc233', 16, 1.6);
+      g.fx.popup(TEXT.hud.wanted + '★'.repeat(lvl), p.x, p.y - 26, '#ffc233', 16, 1.6);
       g.audio.wantedUp();
       if (previous === 0) {
         this.lastKnownX = p.x;
@@ -102,7 +103,7 @@ export class WantedSystem {
       this.bustProgress = 0;
       g.audio.wantedClear();
       const p = g.playerTarget();
-      g.fx.popup('HEAT LOST', p.x, p.y - 26, '#7ee081', 15, 1.6);
+      g.fx.popup(TEXT.hud.heatLost, p.x, p.y - 26, '#7ee081', 15, 1.6);
     }
     g.bus.emit('WANTED_CHANGED', { level: lvl, previous });
   }

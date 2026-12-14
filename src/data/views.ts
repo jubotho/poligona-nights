@@ -30,17 +30,17 @@ export interface ViewDef {
 
 export const VIEWS: ViewDef[] = [
   {
-    id: 'eye', label: 'First person', rig: 'eye', fov: 72, drawDistance: 420, devices: ['computer'],
+    id: 'eye', label: 'Първо лице', rig: 'eye', fov: 72, drawDistance: 420, devices: ['computer'],
     // on foot: eye height; in a car: just above the bonnet, by the windscreen
     foot: { back: 0, up: 1.62, side: 0 }, car: { back: -0.6, up: 0.15, side: 0 },
   },
   {
-    id: 'shoulder', label: 'Third person', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
+    id: 'shoulder', label: 'Трето лице', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
     foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 },
   },
   {
     // a phone's small screen: a little further back and wider, the hero in the middle
-    id: 'phone', label: 'Third person', rig: 'shoulder', fov: 68, drawDistance: 380, devices: ['touch'],
+    id: 'phone', label: 'Трето лице', rig: 'shoulder', fov: 68, drawDistance: 380, devices: ['touch'],
     foot: { back: 4.4, up: 2.3, side: 0 }, car: { back: 8.2, up: 3.1, side: 0 },
   },
 ];

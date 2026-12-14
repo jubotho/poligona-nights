@@ -1,3 +1,4 @@
+import { TEXT } from '../src/data/text';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -120,11 +121,11 @@ describe('QuestSystem state machine', () => {
     host.moveTo(2, 0);
     tick(qs);
     expect(qs.active!.index).toBe(1);
-    expect(qs.active!.hint).toBe('Bring the right vehicle');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.rightCar);
     host.player.vehicleTag = 'cab';
     host.wanted = 2;
     tick(qs);
-    expect(qs.active!.hint).toBe('Lose the cops first');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.loseCops);
     host.wanted = 0;
     tick(qs);
     expect(qs.active).toBeNull();
@@ -216,19 +217,19 @@ describe('QuestSystem state machine', () => {
     expect(qs.marker()).toEqual({ x: 10, y: 20, radius: 0, kind: 'vehicle' }); // on foot: go back to the car
     host.moveTo(3, 0);
     tick(qs);
-    expect(qs.active!.hint).toBe('Bring the vehicle');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.bringCar);
     host.player.vehicleTag = 'cab';
     expect(qs.marker()).toEqual({ x: 3000, y: 0, radius: 8 * M, kind: 'place' });
     tick(qs);
-    expect(qs.active!.hint).toBe('Your passenger is not on board');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.passenger);
     host.passengers = ['courier'];
     host.wanted = 1;
     tick(qs);
-    expect(qs.active!.hint).toBe('Lose the cops first');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.loseCops);
     host.wanted = 0;
     host.player.speed = 12 * M;
     tick(qs);
-    expect(qs.active!.hint).toBe('Stop the vehicle');
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.stop);
     host.player.speed = 1 * M;
     tick(qs);
     expect(qs.active).toBeNull();
@@ -295,8 +296,8 @@ describe('QuestSystem state machine', () => {
       expect(qs.completed.size).toBe(0);
       return h;
     };
-    expect(run((h) => h.bus.emit('PLAYER_DIED', { cause: 'explosion' })).ended[0]).toMatchObject({ result: 'failed', reason: 'You ended up in hospital' });
-    expect(run((h) => h.bus.emit('PLAYER_BUSTED', {})).ended[0]!.reason).toBe('You were arrested');
+    expect(run((h) => h.bus.emit('PLAYER_DIED', { cause: 'explosion' })).ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.hospital });
+    expect(run((h) => h.bus.emit('PLAYER_BUSTED', {})).ended[0]!.reason).toBe(TEXT.mission.arrested);
     expect(run((h) => h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('van', 'van'), byPlayer: false })).events).toEqual(['QUEST_STARTED', 'QUEST_FAILED']);
 
     // unrelated losses do not fail the mission
@@ -402,7 +403,7 @@ describe('DialogSystem', () => {
 
 describe('Mission content', () => {
   it('ships four chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Tsarigradsko Boost', 'Yellow Cab Hustle', 'The Block Fund', 'Midnight Escape']);
+    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
       expect(q.requires).toEqual(i === 0 ? [] : [QUESTS[i - 1]!.id]);
