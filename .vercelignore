@@ -1,0 +1,12 @@
+# Never upload these, even from a local `vercel` deploy:
+# third-party aerial imagery (personal use only, never published or redistributed)
+public/imagery
+scripts/.cache
+# local secrets: the Google key is set in Vercel's project settings instead
+.env.local
+.env.*.local
+# local tooling
+.smoke
+.playwright-mcp
+node_modules
+dist

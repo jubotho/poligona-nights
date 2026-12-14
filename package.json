@@ -2,7 +2,7 @@
   "name": "poligona-nights",
   "private": true,
   "version": "1.0.0",
-  "description": "Top-down 2D open-world crime/action game on the real street layout of Poligona, Sofia.",
+  "description": "A peaceful open-world driving game on the real streets of Poligona, Sofia, inside Google's photographed 3D city.",
   "type": "module",
   "scripts": {
     "dev": "vite",

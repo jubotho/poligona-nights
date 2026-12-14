@@ -69,6 +69,33 @@ to pull each roof back over its footprint).
 
 Without `public/imagery/` the game still runs, with procedural ground and roofs.
 
+### Google's 3D city
+
+The city on screen is Google's Photorealistic 3D Tiles, streamed live with the
+owner's Map Tiles API key. Put it in `.env.local` (git-ignored, never commit it):
+
+```bash
+VITE_GOOGLE_TILES_KEY=...
+```
+
+Each page load opens one billed session. Without the key (or with `?google=off`)
+the game plays on a plain ground. The player's browser keeps downloaded tiles for
+30 days (`public/google-tiles-sw.js`); that needs HTTPS (or localhost).
+
+### Deploying (Vercel)
+
+Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
+`dist/`). Then:
+
+- set `VITE_GOOGLE_TILES_KEY` under *Settings → Environment Variables* and
+  redeploy. A `VITE_` variable is built into the page, so anyone can read the key:
+  in Google Cloud Console restrict it to the **Map Tiles API** and to your site's
+  addresses (*HTTP referrers*, e.g. `https://your-project.vercel.app/*`), and set
+  a daily quota or budget alert, since every visit opens a billed session;
+- the aerial photos are never deployed (`public/imagery/` is git-ignored and in
+  `.vercelignore`): online, the minimap and the Tab map draw the OpenStreetMap
+  streets, and parked cars stand in OSM car parks.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
