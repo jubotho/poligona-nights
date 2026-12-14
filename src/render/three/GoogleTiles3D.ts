@@ -16,6 +16,8 @@ import { MAP_CENTER } from '../../world/GeoProjection';
 
 const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
 const DEG = Math.PI / 180;
+/** The most the photographed ground may differ from `groundHeight`, metres. */
+const MAX_SHIFT = 40;
 
 /** The key, when this build has one. */
 export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
@@ -30,7 +32,6 @@ export class GoogleTiles3D {
   readonly group = new THREE.Group();
   private tiles: TilesRenderer;
   private ray = new THREE.Raycaster();
-  private calibrated = 0;
   private lastCheck = 0;
   private attribution: HTMLDivElement;
   private attrText = '';
@@ -87,16 +88,19 @@ export class GoogleTiles3D {
     }
   }
 
-  /** Put the photographed street level at y = 0: measured where the game starts, re-measured as detail loads. */
+  /**
+   * Put the photographed street level at y = 0, measured where the game starts. The
+   * placement from `groundHeight` is already within metres; coarse tiles that load first
+   * can sit far above or below the street, so a reading that is far off is ignored, and
+   * the lowest surface under the probe (the ground, not a roof or a tree) is taken.
+   */
   private calibrate(): void {
-    if (this.calibrated > 8) return;
     this.group.updateMatrixWorld(true);
     const { x, z } = this.groundProbe;
-    this.ray.set(new THREE.Vector3(x, this.group.position.y + 5000, z), new THREE.Vector3(0, -1, 0));
-    const hit = this.ray.intersectObject(this.tiles.group, true)[0];
-    if (!hit) return;
-    this.group.position.y -= hit.point.y;
-    this.calibrated++;
+    this.ray.set(new THREE.Vector3(x, 2000, z), new THREE.Vector3(0, -1, 0));
+    const hits = this.ray.intersectObject(this.tiles.group, true);
+    const ground = hits.length ? hits[hits.length - 1]!.point.y - this.group.position.y : NaN;
+    if (Math.abs(ground) < MAX_SHIFT) this.group.position.y = -ground;
   }
 
   private updateAttribution(): void {
