@@ -8,12 +8,11 @@ interface Chunk {
 }
 
 /**
- * One value for every spot of the whole district (the ground's height, or whether a
- * photographed tree stands there), filled in as it is measured and then kept: a cell is
- * only rewritten by a measurement clearly better than the one it holds (from finer
- * tiles), never by a coarser one, so once a place has been seen sharply it stays put.
- * Pure data, no rendering; cell (i, j) spans x ∈ [i, i + 1) × cell metres, z (south)
- * likewise.
+ * The ground of the whole district, filled in as it is measured and then kept: a cell
+ * is only rewritten by a measurement clearly better than the one it holds (from finer
+ * tiles), never by a coarser one, so once a place has been seen sharply its ground
+ * stays put. Pure data, no rendering; cell (i, j) spans x ∈ [i, i + 1) × cell metres,
+ * z (south) likewise.
  */
 export class GroundGrid {
   private chunks = new Map<number, Chunk>();

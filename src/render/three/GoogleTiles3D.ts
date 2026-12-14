@@ -46,8 +46,6 @@ export class GoogleTiles3D {
   readonly group = new THREE.Group();
   /** The real ground: everything of ours stands on it. */
   readonly terrain: TerrainMap;
-  /** Called with every material of every tile as it comes in, before it is first drawn. */
-  onTileMaterial: ((m: THREE.Material) => void) | null = null;
   private tiles: TilesRenderer;
   private lastCheck = 0;
   private attribution: HTMLDivElement;
@@ -84,7 +82,6 @@ export class GoogleTiles3D {
         m.castShadow = false;
         m.receiveShadow = false;
         this.terrain.tag(m, error);
-        if (this.onTileMaterial) for (const mat of ([] as THREE.Material[]).concat(m.material)) this.onTileMaterial(mat);
       });
     });
 
