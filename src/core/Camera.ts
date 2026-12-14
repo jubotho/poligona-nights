@@ -12,6 +12,8 @@ export interface CameraProjector {
   toWorld(sx: number, sy: number): Vec2;
   /** World rectangle that contains everything on screen, grown by `margin` world px. */
   bounds(margin: number): AABB;
+  /** Could the player see this ground point? (A camera at eye level sees a cone, not a rectangle.) */
+  isVisible?(x: number, y: number, margin: number): boolean;
 }
 
 /**
@@ -135,6 +137,7 @@ export class Camera {
     return { minX: this.rx - hw, minY: this.ry - hh, maxX: this.rx + hw, maxY: this.ry + hh };
   }
   isVisible(x: number, y: number, margin = 0): boolean {
+    if (this.projector?.isVisible) return this.projector.isVisible(x, y, margin);
     if (this.projector) {
       const b = this.projector.bounds(margin);
       return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;

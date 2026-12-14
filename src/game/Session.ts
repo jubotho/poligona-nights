@@ -27,7 +27,8 @@ export class Session {
     g.resetWorld();
     this.begin();
     g.messages.page('player', 'New in Poligona. Somewhere a payphone is ringing — follow the pink GPS arrow and press F to answer.');
-    g.messages.notify('WASD move · Mouse aim · Click fire · F enter cars · Tab map', '#28e0ff');
+    const look = g.views.current.mouseLook;
+    g.messages.notify(`WASD move · ${look ? 'Click, then mouse looks' : 'Mouse aim'} · Click fire · F enter cars · Tab map · V view`, '#28e0ff');
   }
 
   continueGame(): void {

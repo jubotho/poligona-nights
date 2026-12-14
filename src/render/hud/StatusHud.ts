@@ -232,8 +232,10 @@ export class StatusHud {
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
     const u = this.k.u;
-    const s = g.camera.worldToScreen(f.x, f.y);
-    const ang = Math.atan2(t.y - f.y, t.x - f.x);
+    // looking around with the mouse: the arrow circles the crosshair, "up" is straight ahead
+    const look = g.views.current.mouseLook;
+    const s = look ? { x: w / 2, y: h / 2 } : g.camera.worldToScreen(f.x, f.y);
+    const ang = Math.atan2(t.y - f.y, t.x - f.x) - (look ? g.player.lookYaw + Math.PI / 2 : 0);
     const R = Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3;
     const ax = s.x + Math.cos(ang) * R,
       ay = s.y + Math.sin(ang) * R;
@@ -299,7 +301,9 @@ export class StatusHud {
     const spread = w.kind === 'melee' ? 0 : (w.spread + p.bloom) * 190;
     const r = 7 + spread;
     c.save();
-    c.translate(m.x, m.y);
+    // mouse-look views aim through the centre of the screen
+    if (g.views.current.mouseLook) c.translate(g.camera.viewW / 2, g.camera.viewH / 2);
+    else c.translate(m.x, m.y);
     c.strokeStyle = 'rgba(0,0,0,0.6)';
     c.lineWidth = 3.4;
     const strokeAll = (): void => {

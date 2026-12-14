@@ -163,14 +163,38 @@ try {
   check('death → respawn', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('death fails the mission', death.quest === '' && death.banner === 'MISSION FAILED');
 
-  // ---- both views, map, pause
+  // ---- the views, map, pause. V: tilted 3D → behind the hero → first person → top-down → tilted 3D
+  const view = () => game(() => window.__game.views.current.id);
+  await page.keyboard.press('v');
+  await until(() => window.__game.views.current.id === 'shoulder');
+  // the mouse turns the view; W walks where you look (yaw set directly: no pointer lock headless)
+  const walk = await game(() => {
+    const g = window.__game, p = g.player;
+    p.lookYaw = p.angle + 1.1;
+    p.lookPitch = 0;
+    return { x: p.x, y: p.y, yaw: p.lookYaw };
+  });
+  await page.keyboard.down('w');
+  await page.waitForTimeout(100);
+  await steps(45);
+  await page.keyboard.up('w');
+  await page.waitForTimeout(400);
+  const walked = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
+  const off = Math.abs(Math.atan2(Math.sin(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw), Math.cos(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw)));
+  const metres = Math.hypot(walked.x - walk.x, walked.y - walk.y) / 14;
+  check('behind the hero: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
+  await shot('4-behind-the-hero');
+  await page.keyboard.press('v');
+  await until(() => window.__game.views.current.id === 'eye');
+  await page.waitForTimeout(600);
+  await shot('4-first-person');
   await page.keyboard.press('v');
   await until(() => window.__renderer.mode === '2d');
   await page.waitForTimeout(300);
-  check('V switches the view', (await game(() => window.__renderer.mode)) === '2d');
+  check('V steps through every view', (await view()) === '2d' && (await game(() => window.__renderer.mode)) === '2d');
   await shot('4-top-down');
   await page.keyboard.press('v');
-  await until(() => window.__renderer.mode === '3d');
+  await until(() => window.__renderer.mode === '3d' && window.__game.views.current.id === 'top3d');
   await page.keyboard.press('Tab');
   await until(() => window.__game.mapOpen);
   check('Tab opens the map', await game(() => window.__game.mapOpen));
@@ -195,7 +219,7 @@ try {
 
   // ---- the 3D world streams in cells: far from Poligona the buildings there are built
   // and Poligona's are taken down, with life spawning around the player
-  if ((await game(() => window.__renderer.mode)) !== '3d') await page.keyboard.press('v');
+  await game(() => window.__game.views.next('top3d'));
   const streamed = (u, v) => game(([u, v]) => {
     const g = window.__game;
     const b = g.world.bounds;

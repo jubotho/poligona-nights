@@ -13,10 +13,10 @@ import { Fx3D } from './Fx3D';
 import { Ground3D } from './Ground3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { S, parseColor } from './util';
+import { CAMERA_RIGS } from './CameraRigs';
+import type { RigFrame } from './CameraRigs';
+import type { ViewDef } from '../../data/views';
 
-/** Vertical field of view (degrees) and how steeply the camera looks down (radians from the horizon). */
-const FOV = 36;
-const PITCH = 0.98;
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
 const AIM_HEIGHT = 1.1;
 const HEADLIGHTS = 4;
@@ -31,7 +31,12 @@ export class Scene3D {
   readonly canvas: HTMLCanvasElement;
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 1600);
+  readonly camera = new THREE.PerspectiveCamera(36, 16 / 9, 1, 1600);
+  /** The view the camera was last set up for, and what its rig reported. */
+  private viewDef: ViewDef | null = null;
+  private rig: RigFrame = { centreX: 0, centreZ: 0, eyeLevel: false, body: true, markers: true };
+  /** Sky (and fog) colour of the current time of day. */
+  private sky = new THREE.Color('#a9c3dd');
   /** Google's Photorealistic 3D Tiles, when the page asked for them (`?imagery=google3d`). */
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
@@ -106,6 +111,7 @@ export class Scene3D {
         const b = this.groundBounds;
         return { minX: b.minX - margin, minY: b.minY - margin, maxX: b.maxX + margin, maxY: b.maxY + margin };
       },
+      isVisible: (x, y, margin) => this.sees(x, y, margin),
     };
   }
 
@@ -127,6 +133,8 @@ export class Scene3D {
   /** World px (+ height in metres) → CSS pixels on screen. */
   toScreen(wx: number, wy: number, height = 0): Vec2 {
     const v = this.v3.set(wx * S, height, wy * S).project(this.camera);
+    // behind the camera (eye-level views): nowhere on screen
+    if (v.z > 1) return { x: -1e5, y: -1e5 };
     return { x: (v.x * 0.5 + 0.5) * this.viewW, y: (-v.y * 0.5 + 0.5) * this.viewH };
   }
 
@@ -159,36 +167,96 @@ export class Scene3D {
     const len = p.shadowLen / M;
     this.sunDir.set(-p.shadowDir[0] * len, 1, -p.shadowDir[1] * len).normalize();
     this.renderer.setClearColor(this.lightsOn ? '#0a0b12' : '#23262b');
+    // sky and haze for the eye-level views: hazy blue by day, tinted by the preset at dusk / night
+    this.sky.set(this.lightsOn ? '#0c0f1a' : '#b4c8dc').lerp(new THREE.Color(p.accent), this.lightsOn ? 0.12 : 0.1);
+    this.applySky();
     this.scene.environmentIntensity = this.lightsOn ? 0.15 + 0.6 * k : 1;
     this.city.applyTime(p);
   }
 
+  // ------------------------------------------------------------------- views
+  /** Lens, clipping, sky and fog for a view: eye-level views see the horizon. */
+  private setView(view: ViewDef): void {
+    this.viewDef = view;
+    const c = this.camera;
+    const eye = view.rig !== 'top';
+    c.fov = view.fov;
+    c.near = eye ? 0.12 : 1;
+    c.far = eye ? view.drawDistance * 1.6 : 1600;
+    c.updateProjectionMatrix();
+    this.applySky();
+  }
+
+  private applySky(): void {
+    const eye = this.viewDef !== null && this.viewDef.rig !== 'top';
+    if (eye && this.viewDef) {
+      const d = this.viewDef.drawDistance;
+      this.scene.background = this.sky;
+      this.scene.fog = new THREE.Fog(this.sky, d * 0.3, d);
+    } else {
+      this.scene.background = null;
+      this.scene.fog = null;
+    }
+  }
+
+  /**
+   * Could the player see this ground point? From above: inside the ground footprint. At
+   * eye level: within the draw distance and inside the camera's horizontal view cone
+   * (grown by `margin`), or right beside the camera.
+   */
+  private sees(x: number, y: number, margin: number): boolean {
+    const b = this.groundBounds;
+    if (!this.rig.eyeLevel) return x >= b.minX - margin && x <= b.maxX + margin && y >= b.minY - margin && y <= b.maxY + margin;
+    const c = this.camera;
+    const dx = x * S - c.position.x,
+      dz = y * S - c.position.z;
+    const d = Math.hypot(dx, dz);
+    const m = margin * S;
+    if (d > (this.viewDef?.drawDistance ?? 400) + m) return false;
+    if (d <= m + 3) return true;
+    const f = c.getWorldDirection(this.v3);
+    const fl = Math.hypot(f.x, f.z) || 1;
+    const cos = (dx * f.x + dz * f.z) / (d * fl);
+    const halfH = Math.atan(Math.tan((c.fov * Math.PI) / 360) * c.aspect);
+    return Math.acos(Math.max(-1, Math.min(1, cos))) <= halfH + Math.asin(Math.min(1, m / d)) + 0.05;
+  }
+
   // ------------------------------------------------------------------ render
   render(g: Game, alpha: number): void {
-    const cam = g.camera;
     const preset = g.timePreset;
     if (preset.id !== this.presetId) this.applyTime(preset);
+    const view = g.views.current;
+    if (view !== this.viewDef) this.setView(view);
 
-    // ---- camera: the 2D camera's centre and zoom, seen from the south at a tilt
-    const half = cam.viewH / (2 * cam.rzoom * M); // metres from the centre to the top edge in the flat view
-    const dist = (half / Math.tan((FOV * Math.PI) / 360)) * 1.12;
-    const tx = cam.rx * S,
-      tz = cam.ry * S;
+    // ---- camera: the view's rig places it
     const c = this.camera;
-    c.position.set(tx, dist * Math.sin(PITCH), tz + dist * Math.cos(PITCH));
-    c.lookAt(tx, 0, tz);
+    const rig = this.rig;
+    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c }, rig);
     c.updateMatrixWorld();
+    const tx = rig.centreX,
+      tz = rig.centreZ;
+    this.actors.showPlayer(rig.body, rig.markers);
 
-    // ground footprint of the view, for spawn culling in the simulation
-    const corners = [this.toWorld(0, 0), this.toWorld(this.viewW, 0), this.toWorld(0, this.viewH), this.toWorld(this.viewW, this.viewH)];
+    // what is on screen, for streaming and for spawn culling in the simulation
     const b = this.groundBounds;
-    b.minX = Math.min(...corners.map((p) => p.x));
-    b.maxX = Math.max(...corners.map((p) => p.x));
-    b.minY = Math.min(...corners.map((p) => p.y));
-    b.maxY = Math.max(...corners.map((p) => p.y));
+    if (rig.eyeLevel) {
+      // the horizon is in view: everything within the draw distance, all round (you can turn)
+      const r = view.drawDistance * M;
+      b.minX = c.position.x * M - r;
+      b.maxX = c.position.x * M + r;
+      b.minY = c.position.z * M - r;
+      b.maxY = c.position.z * M + r;
+    } else {
+      const corners = [this.toWorld(0, 0), this.toWorld(this.viewW, 0), this.toWorld(0, this.viewH), this.toWorld(this.viewW, this.viewH)];
+      b.minX = Math.min(...corners.map((p) => p.x));
+      b.maxX = Math.max(...corners.map((p) => p.x));
+      b.minY = Math.min(...corners.map((p) => p.y));
+      b.maxY = Math.max(...corners.map((p) => p.y));
+    }
 
-    // ---- sun and its shadow box follow the view
-    const reach = Math.min(220, Math.max(70, dist * 1.25));
+    // ---- sun and its shadow box follow the view (at eye level: the street ahead of you)
+    const dist = c.position.distanceTo(this.v3.set(tx, 0, tz));
+    const reach = rig.eyeLevel ? 90 : Math.min(220, Math.max(70, dist * 1.25));
     const sc = this.sun.shadow.camera;
     if (Math.abs(sc.right - reach) > 6) {
       sc.left = -reach;
@@ -201,21 +269,23 @@ export class Scene3D {
     }
     // step the shadow box in whole texels so shadow edges do not crawl as the camera moves
     const texel = (reach * 2) / 2048;
-    const sx = Math.round(tx / texel) * texel,
-      sz = Math.round((tz - half * 0.35) / texel) * texel;
+    const ahead = c.getWorldDirection(this.v3);
+    const lead = rig.eyeLevel ? reach * 0.6 : 0;
+    const sx = Math.round((tx + ahead.x * lead) / texel) * texel,
+      sz = Math.round((tz + (rig.eyeLevel ? ahead.z * lead : -(dist * 0.25))) / texel) * texel;
     this.sun.target.position.set(sx, 0, sz);
     this.sun.position.set(sx + this.sunDir.x * 420, this.sunDir.y * 420, sz + this.sunDir.z * 420);
 
     const p = g.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    const view = this.viewM;
-    view.minX = b.minX * S;
-    view.minY = b.minY * S;
-    view.maxX = b.maxX * S;
-    view.maxY = b.maxY * S;
-    this.ground.update(tx, tz, view);
-    this.city.update(tx, tz, view, c.position.x, c.position.y, c.position.z, fx * S, fy * S);
+    const vm = this.viewM;
+    vm.minX = b.minX * S;
+    vm.minY = b.minY * S;
+    vm.maxX = b.maxX * S;
+    vm.maxY = b.maxY * S;
+    this.ground.update(tx, tz, vm);
+    this.city.update(tx, tz, vm, c.position.x, c.position.y, c.position.z, fx * S, fy * S);
     this.actors.sync(g, alpha, g.uiTime, this.lightsOn);
     this.fx.sync(g.fx);
 
@@ -236,7 +306,7 @@ export class Scene3D {
       s.intensity = 620;
     }
 
-    this.google?.update(c, this.renderer, performance.now(), tx, tz);
+    this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S);
     this.renderer.render(this.scene, c);
     this.stats.buildings = this.city.drawnBuildings;
     this.stats.vehicles = this.actors.stats.vehicles;

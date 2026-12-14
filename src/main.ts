@@ -31,11 +31,11 @@ async function boot(): Promise<void> {
   window.__game = game;
   window.__renderer = renderer;
   window.addEventListener('resize', () => renderer.resize());
-  // V flips between the tilted 3D view and the classic top-down one
+  // V steps through the views: tilted 3D, behind the hero, first person, top-down (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    const mode = renderer.toggleMode();
-    game.messages.notify(mode === '3d' ? '3D view · V for top-down' : 'Top-down view · V for 3D', '#28e0ff');
+    const view = game.views.next();
+    game.messages.notify(`${view.label} · ${view.mouseLook ? 'click to look around, ' : ''}V for the next view`, '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
     if (game.state !== 'menu') game.session.save();

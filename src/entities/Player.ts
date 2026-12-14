@@ -34,6 +34,12 @@ export class Player extends Entity {
   moveY = 0;
   aimX = 0;
   aimY = 0;
+  /**
+   * Where the player looks in the mouse-look views (radians): yaw like `angle`, pitch
+   * up positive. W walks along the yaw there; the aim point is derived from both.
+   */
+  lookYaw = 0;
+  lookPitch = 0;
   wantFire = false;
   firePressed = false;
   wantDash = false;

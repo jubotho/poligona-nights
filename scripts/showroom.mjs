@@ -57,10 +57,10 @@ for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/show-${name}-3d.png` });
 }
-await page.keyboard.press('v'); await page.waitForTimeout(300);
+await page.evaluate(() => window.__game.views.next('2d')); await page.waitForTimeout(300);
 await setup(-0.6); await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/show-2d.png` });
-await page.keyboard.press('v');
+await page.evaluate(() => window.__game.views.next('top3d'));
 console.log(errors.length ? `errors: ${errors.join(' | ')}` : `ok, screenshots in ${out}`);
 process.exitCode = errors.length ? 1 : 0;
 await browser.close(); await server.close();

@@ -28,6 +28,7 @@ import { Session } from './game/Session';
 import { StoryHost } from './game/StoryHost';
 import type { GameState, PlayerTarget, UiState } from './game/types';
 import { VehicleUse } from './game/VehicleUse';
+import { Views } from './game/Views';
 import { DialogSystem } from './systems/DialogSystem';
 import { FxSystem } from './systems/FxSystem';
 import { PedestrianSystem } from './systems/PedestrianSystem';
@@ -83,6 +84,8 @@ export class Game {
   readonly gps: Gps;
   readonly messages: Messages;
   readonly session: Session;
+  /** The view the player picked (V): 2D, tilted 3D, behind the hero, first person. */
+  readonly views = new Views();
   private readonly presentation: Presentation;
 
   state: GameState = 'menu';

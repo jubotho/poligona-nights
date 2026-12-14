@@ -15,14 +15,14 @@ import { ObjectRenderer } from './sprites/ObjectRenderer';
 import { Scene3D } from './three/Scene3D';
 
 export type ViewMode = '2d' | '3d';
-const VIEW_KEY = 'poligona-nights-view';
 
 const PINK = '#ff2e88';
 
 /**
- * Two ways to look at the same simulation: the tilted 3D view (default) and the
- * original top-down 2D view; `toggleMode` switches between them. The HUD is
- * always drawn on the 2D canvas, which sits on top of the WebGL one.
+ * Two ways to draw the same simulation: the 3D scene (tilted, behind the hero or
+ * first person: see `src/data/views.ts`) and the original top-down 2D view. The
+ * game's current view picks one each frame. The HUD is always drawn on the 2D
+ * canvas, which sits on top of the WebGL one.
  *
  * 2D pipeline, back to front:
  *   ground → decals → shadows → props → people + cars → trees/lamps →
@@ -69,13 +69,6 @@ export class Renderer {
     this.light = makeCanvas(8, 8);
     this.lctx = this.light.getContext('2d')!;
     this.resize();
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(VIEW_KEY);
-    } catch {
-      /* private mode */
-    }
-    this.setMode(saved === '2d' ? '2d' : '3d');
   }
 
   /** Switch view. Falls back to 2D when WebGL is not available. */
@@ -91,16 +84,7 @@ export class Renderer {
     }
     this.mode = mode === '3d' && this.scene3d ? '3d' : '2d';
     this.scene3d?.setVisible(this.mode === '3d');
-    try {
-      localStorage.setItem(VIEW_KEY, this.mode);
-    } catch {
-      /* private mode */
-    }
     return this.mode;
-  }
-
-  toggleMode(): ViewMode {
-    return this.setMode(this.mode === '3d' ? '2d' : '3d');
   }
 
   resize(): void {
@@ -149,6 +133,8 @@ export class Renderer {
     const cam = g.camera;
     cam.resize(this.w, this.h);
     cam.interpolate(alpha);
+    const want = g.views.current.renderer;
+    if (want !== this.mode && this.setMode(want) !== want) g.views.forceFlat();
     this.imagery?.beginFrame();
     if (this.mode === '3d' && this.scene3d) return this.render3D(g, alpha, fps);
     cam.projector = null;

@@ -65,6 +65,14 @@ export class Actors3D {
   private olive = new THREE.Color('#5a6148');
   stats = { vehicles: 0, npcs: 0 };
 
+  /** What of the hero the current camera shows: the body (not from the eyes) and the ring / pointer. */
+  private showBody = true;
+  private showMarkers = true;
+  showPlayer(body: boolean, markers: boolean): void {
+    this.showBody = body;
+    this.showMarkers = markers;
+  }
+
   /** Draw the player's ring over everything (used where buildings cannot be faded). */
   showThrough(on: boolean): void {
     const m = this.playerRing.material as THREE.MeshBasicMaterial;
@@ -197,16 +205,16 @@ export class Actors3D {
     const playing = g.state === 'playing';
     if (!car) {
       const blink = p.invuln > 0 && p.dashTime <= 0 && Math.floor(time * 14) % 2 === 0;
-      this.player.group.visible = !blink;
+      this.player.group.visible = !blink && this.showBody;
       posePerson(this.player, fx, fy, p.rangle(alpha), {
         walkPhase: p.walkPhase, moving: p.moving, weapon: p.current.def, punch: p.punchAnim, recoil: p.recoilAnim,
         lying: p.dead, fade: 1, rolling: p.dashTime,
       });
     }
-    this.playerRing.visible = playing && !p.dead;
+    this.playerRing.visible = playing && !p.dead && this.showMarkers;
     this.playerRing.position.set(fx * S, 0.1, fy * S);
     this.playerRing.scale.setScalar(car ? Math.max(car.def.length, car.def.width) * 0.78 : 1);
-    this.pointer.visible = playing && !p.dead;
+    this.pointer.visible = playing && !p.dead && this.showMarkers;
     this.pointer.position.set(fx * S, (car ? 3.3 : 3.0) + Math.sin(time * 5) * 0.12, fy * S);
     this.pointer.rotation.y = time * 2;
 

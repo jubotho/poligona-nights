@@ -1,4 +1,5 @@
-import { M, clamp } from '../core/math';
+import { M, angleLerp, clamp } from '../core/math';
+import { LOOK_PITCH_LIMIT, LOOK_SENSITIVITY } from '../data/views';
 import type { Game } from '../Game';
 import { hitRect } from './types';
 
@@ -10,6 +11,9 @@ import { hitRect } from './types';
  * slot in later.
  */
 export class PlayerControls {
+  /** Seconds since the mouse last turned the view (a car's camera swings back behind it). */
+  private idleLook = 99;
+
   constructor(private readonly g: Game) {}
 
   frame(dtReal: number): void {
@@ -42,6 +46,7 @@ export class PlayerControls {
       }
       g.audio.uiMove();
     }
+    this.pointer();
     if (g.state === 'paused') {
       let choice = this.clickedButton();
       if (inp.pressed('confirm')) choice = 'resume';
@@ -86,11 +91,66 @@ export class PlayerControls {
       g.audio.horn();
       g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
     }
+    if (g.views.current.mouseLook) {
+      if (!inp.pointerLocked && m.pressed) {
+        // the first click captures the mouse; it does not fire
+        inp.lockPointer();
+        inp.consumeClick();
+      }
+      this.look(dtReal);
+    } else {
+      const w = g.camera.screenToWorld(m.x, m.y);
+      p.aimX = w.x;
+      p.aimY = w.y;
+      // keep the look in step, so a switch to a mouse-look view starts where the hero faces
+      p.lookYaw = p.vehicle ? p.vehicle.angle : p.angle;
+      p.lookPitch = 0;
+    }
     if (m.pressed) p.firePressed = true;
     p.wantFire = m.down;
-    const w = g.camera.screenToWorld(m.x, m.y);
-    p.aimX = w.x;
-    p.aimY = w.y;
+  }
+
+  /** Mouse-look views: capture the mouse while playing; losing it (Esc) pauses. */
+  private pointer(): void {
+    const g = this.g;
+    const inp = g.input;
+    const look = g.views.current.mouseLook;
+    const free = g.state === 'playing' && !g.mapOpen && !g.dialog.active;
+    if (!look || !free) inp.unlockPointer();
+    if (look && free && inp.lockLost && !g.player.dead) {
+      g.state = 'paused';
+      g.audio.quiet();
+      g.session.save();
+    }
+  }
+
+  /** The mouse turns the view; the aim point is where the crosshair (screen centre) points. */
+  private look(dtReal: number): void {
+    const g = this.g;
+    const inp = g.input;
+    const m = inp.mouse;
+    const p = g.player;
+    if (inp.pointerLocked && (m.dx !== 0 || m.dy !== 0)) {
+      p.lookYaw += m.dx * LOOK_SENSITIVITY;
+      p.lookPitch = clamp(p.lookPitch - m.dy * LOOK_SENSITIVITY, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+      this.idleLook = 0;
+    } else this.idleLook += dtReal;
+    const v = p.vehicle;
+    if (v && this.idleLook > 0.8) {
+      // driving: the camera settles back behind the car (at once from the driver's eyes)
+      const k = 1 - Math.exp(-(g.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
+      p.lookYaw = angleLerp(p.lookYaw, v.angle, k);
+      p.lookPitch += (-0.06 - p.lookPitch) * k;
+    }
+    const f = g.focus();
+    const fx = Math.cos(p.lookYaw),
+      fy = Math.sin(p.lookYaw);
+    const c = g.camera.screenToWorld(g.camera.viewW / 2, g.camera.viewH / 2);
+    const along = (c.x - f.x) * fx + (c.y - f.y) * fy;
+    // looking at your feet or the sky: aim straight ahead instead
+    const ok = along > 3 * M && along < 90 * M;
+    p.aimX = ok ? c.x : f.x + fx * 30 * M;
+    p.aimY = ok ? c.y : f.y + fy * 30 * M;
   }
 
   /** Inside the fixed step: held direction keys move the player or drive the car. */
@@ -108,6 +168,12 @@ export class PlayerControls {
       v.input.brake = 0;
       v.input.handbrake = !locked && inp.isDown('action');
       p.moveX = p.moveY = 0;
+    } else if (g.views.current.mouseLook) {
+      // W walks where you look, A / D step sideways
+      const fx = Math.cos(p.lookYaw),
+        fy = Math.sin(p.lookYaw);
+      p.moveX = fx * -y - fy * x;
+      p.moveY = fy * -y + fx * x;
     } else {
       p.moveX = x;
       p.moveY = y;

@@ -26,7 +26,9 @@ const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'A
  * "pressed" edges are consumed once per rendered frame (see Game.frameInput).
  */
 export class InputManager {
-  readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false };
+  readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false, dx: 0, dy: 0 };
+  /** The pointer was locked and got released (Esc, alt-tab): once, until `endFrame`. */
+  lockLost = false;
   private held = new Set<string>();
   private edges = new Set<string>();
   private gestureCbs: (() => void)[] = [];
@@ -41,6 +43,27 @@ export class InputManager {
     window.addEventListener('mouseup', this.onMouseUp);
     target.addEventListener('wheel', this.onWheel, { passive: false });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => {
+      if (!this.pointerLocked) this.lockLost = true;
+    });
+  }
+
+  /** The mouse is captured: it turns the view instead of moving a cursor. */
+  get pointerLocked(): boolean {
+    return typeof document !== 'undefined' && document.pointerLockElement === this.target;
+  }
+  lockPointer(): void {
+    if (this.pointerLocked || !this.target.requestPointerLock) return;
+    try {
+      // a promise in newer browsers: a refusal (no user gesture, headless) is not an error here
+      const r = this.target.requestPointerLock() as unknown;
+      if (r instanceof Promise) r.catch(() => {});
+    } catch {
+      /* not allowed right now */
+    }
+  }
+  unlockPointer(): void {
+    if (this.pointerLocked) document.exitPointerLock();
   }
 
   /** Runs once, on the first key press or click (used to unlock Web Audio). */
@@ -76,11 +99,14 @@ export class InputManager {
     this.mouse.y = e.clientY - r.top;
   }
   private onMouseMove = (e: MouseEvent): void => {
-    this.updateMouse(e);
+    if (this.pointerLocked) {
+      this.mouse.dx += e.movementX;
+      this.mouse.dy += e.movementY;
+    } else this.updateMouse(e);
     this.mouse.moved = true;
   };
   private onMouseDown = (e: MouseEvent): void => {
-    this.updateMouse(e);
+    if (!this.pointerLocked) this.updateMouse(e);
     this.gesture();
     if (e.button === 0) {
       this.mouse.down = true;
@@ -129,5 +155,8 @@ export class InputManager {
     this.mouse.released = false;
     this.mouse.wheel = 0;
     this.mouse.moved = false;
+    this.mouse.dx = 0;
+    this.mouse.dy = 0;
+    this.lockLost = false;
   }
 }

@@ -87,6 +87,8 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` and `render/three/carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
+| a way to look at the game (V cycles: tilted 3D, behind the hero, first person, top-down) | one entry in `src/data/views.ts` (renderer, camera rig, field of view, draw distance, mouse look) |
+| a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | how a kind of ground looks (grass, car park, paving, yard…) | `AREA_STYLE` / `BASE_GROUND` in `src/render/map2d/style.ts` and the painters in `src/render/TextureCache.ts`; both views use the same canvases (`textureCanvas`, 3D via `surfaceTexture`) |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
@@ -122,7 +124,12 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   Y up, Z south.
 - The 3D view installs `camera.projector`. Gameplay code must go through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds` and never do its own
-  zoom maths, or aiming and spawn culling break in perspective.
+  zoom maths, or aiming and spawn culling break in perspective. At eye level
+  (`mouseLook` views) `isVisible` is a view cone out to the draw distance, not a
+  rectangle, and `viewBounds` is the whole square around the camera: use `isVisible`
+  to ask "can the player see this", never the bounds.
+- Mouse-look views: the mouse writes only `player.lookYaw / lookPitch` (intent, in
+  `PlayerControls`); the aim point is derived from them. W walks along the yaw.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
   baked or the page is opened with `?imagery=off`, and both views must still work
   (OSM land use, paths and procedural trees). A public build ships without the photos,
