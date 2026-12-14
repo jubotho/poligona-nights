@@ -1,4 +1,4 @@
-import { Game } from '../../Game';
+import type { Game } from '../../Game';
 import { M, TAU } from '../../core/math';
 import type { PickupDef } from '../../data/world';
 import type { QuestMarker } from '../../systems/QuestSystem';

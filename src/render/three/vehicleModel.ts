@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { VehicleDef } from '../../data/vehicles';
-import { Vehicle } from '../../entities/Vehicle';
+import type { Vehicle } from '../../entities/Vehicle';
 import { box, mat, WHEEL } from './parts';
 import { parseColor } from './util';
 
