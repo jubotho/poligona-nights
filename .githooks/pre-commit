@@ -1,0 +1,7 @@
+#!/bin/sh
+# Every commit must leave the game typechecking, tested and buildable.
+# Skip only in an emergency: git commit --no-verify
+npm run --silent check || {
+  echo "pre-commit: npm run check failed — commit aborted" >&2
+  exit 1
+}

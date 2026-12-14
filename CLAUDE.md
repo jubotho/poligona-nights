@@ -44,8 +44,14 @@ colours in `src/data/buildings.ts`) over invented detail.
    file grows into a monolith (split anything past ~500 lines into focused modules by
    responsibility). When you add or move an extension point, update the table below in
    the same change: this file is the map of *what goes where and how*.
-6. **Verify after structural changes:** `npm run typecheck && npm run build`.
-   Run `npm run test` when touching `world/`, `systems/QuestSystem.ts` or `data/`.
+6. **Iterate safely, in small commits.** The project is a git repo. One change per commit,
+   on `main` unless it is risky. `npm run check` (typecheck + unit tests + build) runs
+   in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
+   Before committing anything that touches gameplay, rendering or `src/data/`, also run
+   `npm run smoke`: it plays the core loop in headless Chromium (start, family car,
+   payphone → mission, death, both views, map, pause, a minute of traffic) and fails on
+   any console error. Add a smoke step when you add a feature the player must be able
+   to do.
 
 ## Planned (design for it, don't build it until asked)
 
@@ -126,5 +132,8 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 | `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
 | `npm run fetch-imagery` | Bake aerial tiles, tree crowns and dirt tracks into `public/imagery/` (`-- --offline` to rebuild from cache) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run test` | Vitest unit tests |
+| `npm run test` | Vitest unit tests (data, world, quest logic, file-size caps) |
+| `npm run check` | typecheck + tests + build (the pre-commit hook) |
+| `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
+| `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

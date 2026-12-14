@@ -6,3 +6,4 @@ scripts/.cache
 
 # third-party aerial imagery (personal use only, never redistribute)
 public/imagery
+.smoke
