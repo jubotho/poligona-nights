@@ -94,7 +94,12 @@ export const QUESTS: QuestDef[] = [
     title: 'Tsarigradsko Boost',
     tagline: 'A hot coupe, a loud alarm and four lanes of boulevard.',
     giver: 'vasko',
-    payphone: { kind: 'landmark', name: 'Shell', snap: 'curb', fallback: rel(0.22, 0.7, 'curb') },
+    // on the pavement of Petar Protich across the street from the Shell station (not under
+    // its canopy, which Google's city shows as a solid block)
+    payphone: {
+      kind: 'near', of: { kind: 'landmark', name: 'Shell', snap: 'none' }, dist: 40, bearing: 262, snap: 'curb',
+      fallback: rel(0.22, 0.7, 'curb'),
+    },
     requires: [],
     reward: 1500,
     offer: 'offer_boost',
