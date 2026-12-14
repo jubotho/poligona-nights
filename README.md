@@ -131,19 +131,29 @@ src/
                             (new / continue / save), Presentation (camera, audio mix),
                             StoryHost (bridge to quests / dialogs), QuestActions (QUEST_ACTIONS)
   core/                     EventBus, InputManager, Camera, AudioSynth, SaveSystem, math
-  world/                    GeoProjection, OsmParser, NavGraph (A*), SpatialHashGrid,
-                            WorldMap (collision, anchors, street labels), MapLoader,
-                            ProceduralMap, Imagery (where each photo tile sits in the world)
+  world/                    GeoProjection, OsmParser (+ osmTags: tag → road class / building
+                            kind / land use, osmGeometry), NavGraph (A*), SpatialHashGrid,
+                            WorldMap (collision, rays, roads), Anchors (anchor → position),
+                            WorldDressing (junctions, crossings, parking, lamps, trees,
+                            street labels), MapLoader, ProceduralMap, Imagery
   entities/                 Player, Vehicle (arcade physics), Npc (AI brains), Projectile
   systems/                  Physics, VehicleAI, Traffic, Pedestrian, Wanted, Weapon, Fx,
                             Quest (step-type registry), Dialog
   data/                     ← all content lives here
-  render/                   Renderer (picks the view), HudRenderer, PortraitRenderer,
-                            ImageryLayer (streams photo tiles), roadPaint (lane paint rules),
-                            and the 2D view: TextureCache, MapRenderer, EntityRenderer, FxRenderer
+  render/                   Renderer (picks the view), PortraitRenderer, ImageryLayer
+                            (streams photo tiles), roadPaint (lane paint rules), and the 2D
+                            view: TextureCache, MapRenderer, EntityRenderer, FxRenderer
+  render/hud/               HudRenderer's widgets, one per file, sharing HudKit (kit.ts)
+  render/map2d/             2D map layers: Ground, Shadow, Props, Building, Tactical over
+                            MapGeometry (paths precomputed once)
+  render/sprites/           2D vehicle sprites + VEHICLE_FEATURES, ObjectRenderer (pickups,
+                            payphones, projectiles, beacons)
   render/three/             The 3D view: Scene3D (camera, sun, projection hooks), Ground3D
-                            (photos, tarmac, paint), City3D (buildings, trees, lamps),
-                            Actors3D (vehicles, people, pickups, beacon), Fx3D, textures
+                            (photos, tarmac, paint), City3D (buildings), StreetFurniture3D
+                            (trees, lamps, HOME sign), Actors3D (sync with entities) over
+                            vehicleModel (+ VEHICLE_FEATURES_3D), personModel, propModels,
+                            Fx3D, textures
+scripts/                    fetch-map, fetch-imagery, smoke (browser test of the core loop)
 tests/                      Vitest suites
 ```
 
