@@ -6,6 +6,7 @@ import { M, mixHex } from '../../core/math';
 import type { Vec2 } from '../../core/math';
 import type { TimePreset } from '../../data/timeOfDay';
 import type { ViewDef } from '../../data/views';
+import type { ImageryLayer } from '../ImageryLayer';
 import { Actors3D } from './Actors3D';
 import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
@@ -52,6 +53,8 @@ export class Scene3D {
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
     hudCanvas: HTMLCanvasElement,
+    /** The aerial photos, for the ground under the trees we cut out (null when not baked). */
+    imagery: ImageryLayer | null,
   ) {
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
@@ -62,7 +65,7 @@ export class Scene3D {
       this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
       const trees = treeMode();
-      if (trees !== 'google') this.scene.add(new OwnTrees(this.google, trees === 'ours').group);
+      if (trees !== 'google') this.scene.add(new OwnTrees(this.google, imagery, trees === 'ours').group);
     } else {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7266' }));
       ground.position.y = -0.02;

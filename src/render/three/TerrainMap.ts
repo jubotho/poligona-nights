@@ -15,6 +15,24 @@ const HEIGHT_MATERIAL = new THREE.ShaderMaterial({
   fragmentShader: 'uniform float uErr; varying float vY; void main() { gl_FragColor = vec4(vY, 1.0, uErr, 1.0); }',
 });
 
+/** One height image of the city round (cx, cz), as handed to `TerrainMap.onMap`. */
+export interface HeightImage {
+  /** Its centre (scene metres), texels across and their size (metres). */
+  cx: number;
+  cz: number;
+  n: number;
+  cell: number;
+  /** The ground-grid cell of its north-west corner. */
+  i0: number;
+  j0: number;
+  /** Rows from the south edge: the ground as just measured, not yet smoothed (closest to the photographed street). */
+  ground: Float32Array;
+  /** Rows from the south edge: the top of whatever stands there, NaN where nothing was seen. */
+  top: Float32Array;
+  /** How far off each texel may be (sharper tiles less), rows from north to south as GroundGrid takes them. */
+  err: Float32Array;
+}
+
 /**
  * The real ground, which climbs and falls (the game itself is flat): what everything we
  * draw stands on. Measured from Google's city and then kept (GroundGrid), so the same
@@ -41,11 +59,8 @@ export class TerrainMap {
   private last = -1e9;
   private tmpB: Building[] = [];
   private tmpC: Crown[] = [];
-  /**
-   * Told of every new height image round (cx, cz): the ground as just measured, not yet
-   * smoothed (closest to the photographed street), rows from the south edge.
-   */
-  onMap: ((h: Float32Array, cx: number, cz: number, world: WorldMap) => void) | null = null;
+  /** Told of every new height image. */
+  onMap: ((img: HeightImage, world: WorldMap) => void) | null = null;
 
   constructor(
     tiles: TilesRenderer,
@@ -129,12 +144,15 @@ export class TerrainMap {
     const off = this.offGround(cx, cz, world);
     const h = new Float32Array(n * n);
     const e = new Float32Array(n * n);
+    const top = new Float32Array(n * n);
     const known = new Uint8Array(n * n);
     let count = 0;
     for (let k = 0; k < n * n; k++) {
       h[k] = px[k * 4]!;
       e[k] = px[k * 4 + 2]!;
-      if (px[k * 4 + 1]! > 0.5 && off[k * 4 + 3] === 0) {
+      const seen = px[k * 4 + 1]! > 0.5;
+      top[k] = seen ? h[k]! : NaN;
+      if (seen && off[k * 4 + 3] === 0) {
         known[k] = 1;
         count++;
       }
@@ -163,7 +181,7 @@ export class TerrainMap {
       j0 = Math.round((cz - size / 2) / cell);
     this.grid.merge(i0, j0, n, gh, ge);
     if (this.grid.fallback === 0) this.grid.fallback = this.grid.heightAt(cx, cz);
-    if (local) this.onMap!(local, cx, cz, world);
+    if (local) this.onMap!({ cx, cz, n, cell, i0, j0, ground: local, top, err: ge }, world);
   }
 
   /** Texels that are not ground: building footprints and tree crowns, with a margin. */

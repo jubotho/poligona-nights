@@ -33,7 +33,7 @@ export class Renderer {
     this.ctx = ctx;
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
     this.hud = new HudRenderer(new MapLayer(world, this.imagery), world);
-    this.scene = new Scene3D(canvas);
+    this.scene = new Scene3D(canvas, this.imagery);
     this.resize();
   }
 

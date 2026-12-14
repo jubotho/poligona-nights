@@ -2,10 +2,14 @@ import * as THREE from 'three';
 import { M } from '../../core/math';
 import { GOOGLE_3D } from '../../data/google3d';
 import { OWN_TREES } from '../../data/trees';
-import type { Building, Road } from '../../world/OsmParser';
+import type { Building } from '../../world/OsmParser';
 import type { Crown, WorldMap } from '../../world/WorldMap';
+import type { ImageryLayer } from '../ImageryLayer';
 import type { GoogleTiles3D } from './GoogleTiles3D';
-import type { TerrainMap } from './TerrainMap';
+import { GroundGrid } from './GroundGrid';
+import { GroundPhoto } from './GroundPhoto';
+import type { HeightImage, TerrainMap } from './TerrainMap';
+import { growTrees } from './treeCut';
 import { buildTreeMeshes } from './treeModels';
 import { makeCanvas } from './util';
 
@@ -19,55 +23,59 @@ export function treeMode(): TreeMode {
   return v === 'google' || v === 'none' ? v : 'ours';
 }
 
-/** Texels across the cut-out mask (it spans GOOGLE_3D.terrain.size metres). */
-const MASK = 1024;
-/** Metres the player moves before the trees round them are picked again. */
-const MOVE = 30;
+/** Texels across the height image (TerrainMap), and across the walls map and the ground photo: all span GOOGLE_3D.terrain.size metres. */
+const N = GOOGLE_3D.terrain.texels;
+const FINE = 1024;
 /** Metres our ground reaches past the cut. */
 const PATCH_REACH = 1.5;
+/** Milliseconds between tries to paint the ground photo while its tiles come in. */
+const REPAINT = 1000;
 
-/** Added to the tiles' shaders: inside a cut-out crown, nothing above the ground is drawn. */
+/**
+ * Added to the tiles' shaders: where a photographed tree stands, and not by a wall, nothing
+ * above the ground is drawn. All maps share the height image's square round uTreeC.
+ */
 const CLIP_PARS = /* glsl */ `
-uniform sampler2D uTreeMask;
+uniform sampler2D uTreeCut;
+uniform sampler2D uTreeKeep;
 uniform sampler2D uTreeGround;
-uniform vec2 uTreeMaskC;
-uniform vec2 uTreeGroundC;
+uniform vec2 uTreeC;
 uniform float uTreeSize;
+uniform float uTreeAbove;
 varying vec3 vTreeWorld;
 `;
 const CLIP = /* glsl */ `
   {
-    vec2 mu = vec2(vTreeWorld.x - uTreeMaskC.x, uTreeMaskC.y - vTreeWorld.z) / uTreeSize + 0.5;
-    if (mu.x > 0.0 && mu.y > 0.0 && mu.x < 1.0 && mu.y < 1.0 && texture2D(uTreeMask, mu).a > 0.5) {
-      vec2 gu = vec2(vTreeWorld.x - uTreeGroundC.x, uTreeGroundC.y - vTreeWorld.z) / uTreeSize + 0.5;
-      if (vTreeWorld.y > texture2D(uTreeGround, gu).r + ${OWN_TREES.cutAbove.toFixed(2)}) discard;
-    }
+    vec2 tu = vec2(vTreeWorld.x - uTreeC.x, uTreeC.y - vTreeWorld.z) / uTreeSize + 0.5;
+    if (tu.x > 0.0 && tu.y > 0.0 && tu.x < 1.0 && tu.y < 1.0 && texture2D(uTreeCut, tu).r > 0.5 && texture2D(uTreeKeep, tu).a < 0.5
+        && vTreeWorld.y > texture2D(uTreeGround, tu).r + uTreeAbove) discard;
   }
 `;
 
-/** The ground laid where a photographed tree was cut out: the mask's colour on the real ground. */
+/** The ground laid where a photographed tree was cut out. */
 const PATCH_VERT = /* glsl */ `
 uniform sampler2D uTreeGround;
-uniform vec2 uTreeGroundC;
-uniform vec2 uTreeMaskC;
+uniform vec2 uTreeC;
 uniform float uTreeSize;
-varying vec2 vMaskUv;
+varying vec2 vUv;
 varying vec2 vWorldXZ;
 #include <fog_pars_vertex>
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorldXZ = w.xz;
+  vUv = vec2(w.x - uTreeC.x, uTreeC.y - w.z) / uTreeSize + 0.5;
   // just under the photographed ground: it only shows where the photographed tree left a hole
-  w.y = texture2D(uTreeGround, vec2(w.x - uTreeGroundC.x, uTreeGroundC.y - w.z) / uTreeSize + 0.5).r - 0.12;
-  vMaskUv = vec2(w.x - uTreeMaskC.x, uTreeMaskC.y - w.z) / uTreeSize + 0.5;
+  w.y = texture2D(uTreeGround, vUv).r - 0.12;
   vec4 mvPosition = viewMatrix * w;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const PATCH_FRAG = /* glsl */ `
-uniform sampler2D uTreeMask;
+uniform sampler2D uTreeCut;
+uniform sampler2D uTreeColor;
+uniform float uTreeNoise;
 uniform float uTreeSize;
-varying vec2 vMaskUv;
+varying vec2 vUv;
 varying vec2 vWorldXZ;
 #include <fog_pars_fragment>
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -79,43 +87,55 @@ float noise(vec2 p) {
 void main() {
   // a little wider than the cut: seen low across the edge, the real ground may stand higher than ours
   float d = ${PATCH_REACH.toFixed(1)} / uTreeSize;
-  vec4 c = texture2D(uTreeMask, vMaskUv);
-  vec4 s = c * c.a;
-  for (int i = 0; i < 4; i++) {
-    vec2 o = vec2(i == 0 ? d : i == 1 ? -d : 0.0, i == 2 ? d : i == 3 ? -d : 0.0);
-    vec4 e = texture2D(uTreeMask, vMaskUv + o);
-    s += e * e.a;
-  }
-  if (s.a < 0.5) discard;
-  c.rgb = s.rgb / s.a;
+  float c = max(texture2D(uTreeCut, vUv).r,
+    max(max(texture2D(uTreeCut, vUv + vec2(d, 0.0)).r, texture2D(uTreeCut, vUv - vec2(d, 0.0)).r),
+        max(texture2D(uTreeCut, vUv + vec2(0.0, d)).r, texture2D(uTreeCut, vUv - vec2(0.0, d)).r)));
+  if (c < 0.5) discard;
   // trodden earth and grass, not a flat colour
   float n = noise(vWorldXZ * 0.35) * 0.55 + noise(vWorldXZ * 1.7) * 0.3 + noise(vWorldXZ * 6.0) * 0.15;
-  gl_FragColor = vec4(c.rgb * (0.78 + 0.42 * n), 1.0);
+  gl_FragColor = vec4(texture2D(uTreeColor, vUv).rgb * mix(1.0, 0.78 + 0.42 * n, uTreeNoise), 1.0);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
 /**
- * Round the player, every crown found in the aerial photos is cut out of Google's city
- * (walls are never cut), the ground under it is laid again (earth, or street where an
- * OSM road runs), and a tree of ours stands there: trunk and leafy crown, the size of
- * the real one. Farther away the photographed trees stay. Looks: src/data/trees.ts.
+ * Round the player, Google's photographed trees are cut out of the city and drawn again
+ * as ours (or not at all). Where a tree stands is found in the height image of the city
+ * seen from above (TerrainMap), grown from the crowns found in the aerial photos over
+ * whatever stands tall there (treeCut.ts), and kept once seen like the ground. Walls are
+ * never cut: Google's buildings are hollow, and a cut balcony would show through the
+ * whole block. The ground under a cut tree is the aerial photo round it (GroundPhoto),
+ * laid on the real ground. Farther away the photographed trees stay. Looks:
+ * src/data/trees.ts.
  */
 export class OwnTrees {
   readonly group = new THREE.Group();
   private readonly size = GOOGLE_3D.terrain.size;
-  private readonly mask: CanvasRenderingContext2D;
-  private readonly maskTex: THREE.CanvasTexture;
+  private readonly terrain: TerrainMap;
+  /** Alpha where walls stand (with OWN_TREES.wallGap round them): never cut. */
+  private readonly keep: CanvasRenderingContext2D;
+  private readonly keepTex: THREE.CanvasTexture;
+  private readonly photo: GroundPhoto;
+  private readonly photoTex: THREE.CanvasTexture;
   private readonly groundTex: THREE.DataTexture;
+  private readonly cutTex: THREE.DataTexture;
+  /** Where photographed trees stand (1), kept once measured like the ground. */
+  private readonly cuts: GroundGrid;
   private readonly uniforms: Record<string, THREE.IUniform>;
   private readonly trunks: THREE.InstancedMesh;
   private readonly crowns: THREE.InstancedMesh;
-  private readonly patch: THREE.Mesh;
   private picked: Crown[] = [];
   private at: { x: number; z: number } | null = null;
+  /** Per height-image texel: a wall stands there / a photo crown covers it. */
+  private readonly blocked = new Uint8Array(N * N);
+  private readonly seeds = new Uint8Array(N * N);
+  private readonly above = new Float32Array(N * N);
+  private readonly flags = new Float32Array(N * N);
+  private readonly flagErr = new Float32Array(N * N);
+  private readonly win = new Float32Array(N * N);
+  private photoDue = Infinity;
   private tmpC: Crown[] = [];
   private tmpB: Building[] = [];
-  private tmpR: Road[] = [];
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v3 = new THREE.Vector3();
@@ -123,34 +143,46 @@ export class OwnTrees {
   private up = new THREE.Vector3(0, 1, 0);
   private colors = OWN_TREES.leaves.map((c) => new THREE.Color(c));
 
-  private readonly terrain: TerrainMap;
-
   constructor(
     google: GoogleTiles3D,
+    imagery: ImageryLayer | null,
     /** Draw our trees where Google's are cut out (`none`: leave the ground bare). */
     private readonly draw: boolean,
   ) {
     this.terrain = google.terrain;
-    const cv = makeCanvas(MASK, MASK);
-    this.mask = cv.getContext('2d')!;
-    this.maskTex = new THREE.CanvasTexture(cv);
-    this.maskTex.flipY = false;
-    this.maskTex.colorSpace = THREE.SRGBColorSpace;
-    const n = GOOGLE_3D.terrain.texels;
+    const n = N;
+    this.cuts = new GroundGrid(this.size / n);
+    this.keep = makeCanvas(FINE, FINE).getContext('2d', { willReadFrequently: true })!;
+    this.keepTex = new THREE.CanvasTexture(this.keep.canvas);
+    this.keepTex.generateMipmaps = false;
+    this.keepTex.minFilter = THREE.LinearFilter;
+    this.photo = new GroundPhoto(imagery, FINE);
+    this.photoTex = new THREE.CanvasTexture(this.photo.canvas);
+    this.photoTex.colorSpace = THREE.SRGBColorSpace;
     this.groundTex = new THREE.DataTexture(new Uint16Array(n * n), n, n, THREE.RedFormat, THREE.HalfFloatType);
-    this.groundTex.minFilter = this.groundTex.magFilter = THREE.LinearFilter;
+    this.cutTex = new THREE.DataTexture(new Uint8Array(n * n), n, n, THREE.RedFormat, THREE.UnsignedByteType);
+    for (const t of [this.keepTex, this.photoTex, this.groundTex, this.cutTex]) {
+      t.flipY = false;
+      t.magFilter = THREE.LinearFilter;
+    }
+    this.groundTex.minFilter = this.cutTex.minFilter = THREE.LinearFilter;
     this.uniforms = {
-      uTreeMask: { value: this.maskTex },
+      uTreeCut: { value: this.cutTex },
+      uTreeKeep: { value: this.keepTex },
       uTreeGround: { value: this.groundTex },
-      uTreeMaskC: { value: new THREE.Vector2(0, -1e6) },
-      uTreeGroundC: { value: new THREE.Vector2() },
+      uTreeColor: { value: this.photoTex },
+      // the photo, filled in under the crowns, is smooth there: a little grain keeps it from looking like plastic
+      uTreeNoise: { value: this.photo.photo ? 0.35 : 1 },
+      uTreeAbove: { value: this.photo.photo ? OWN_TREES.cutAbove.photo : OWN_TREES.cutAbove.plain },
+      // nothing is cut until the first height image
+      uTreeC: { value: new THREE.Vector2(0, -1e6) },
       uTreeSize: { value: this.size },
     };
     google.onTileMaterial = (m) => this.clip(m);
-    this.terrain.onMap = (h, cx, cz, world) => this.onMap(h, cx, cz, world);
+    this.terrain.onMap = (img, world) => this.onMap(img, world);
 
     ({ trunks: this.trunks, crowns: this.crowns } = buildTreeMeshes(OWN_TREES.max));
-    this.patch = new THREE.Mesh(
+    const patch = new THREE.Mesh(
       new THREE.PlaneGeometry(this.size, this.size, 160, 160).rotateX(-Math.PI / 2),
       new THREE.ShaderMaterial({
         uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...this.uniforms },
@@ -159,13 +191,18 @@ export class OwnTrees {
         fog: true,
       }),
     );
-    for (const m of [this.trunks, this.crowns, this.patch]) m.frustumCulled = false;
-    this.group.add(this.patch);
+    for (const m of [this.trunks, this.crowns, patch]) m.frustumCulled = false;
+    this.group.add(patch);
     if (draw) this.group.add(this.trunks, this.crowns);
   }
 
-  /** Every material of Google's city learns to leave out the cut-out crowns. */
+  /**
+   * Every material of Google's city learns to leave out the cut-out trees. Its buildings
+   * are hollow shells: where a tree grew into a wall, the cut opens it, and the inside
+   * of the far walls is drawn too so the block never shows through.
+   */
   private clip(m: THREE.Material): void {
+    m.side = THREE.DoubleSide;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = s.vertexShader
@@ -176,18 +213,25 @@ export class OwnTrees {
     m.customProgramCacheKey = () => 'own-trees';
   }
 
-  /** A new ground map: lay it out for the shaders, and pick the trees again when the player has moved. */
-  private onMap(h: Float32Array, cx: number, cz: number, world: WorldMap): void {
-    const d = this.groundTex.image.data as Uint16Array;
-    for (let k = 0; k < h.length; k++) d[k] = THREE.DataUtils.toHalfFloat(h[k]!);
-    this.groundTex.needsUpdate = true;
-    (this.uniforms.uTreeGroundC!.value as THREE.Vector2).set(cx, cz);
-    if (!this.at || Math.hypot(cx - this.at.x, cz - this.at.z) > MOVE) {
+  /** A new height image: the ground and the trees in it; walls, crowns and the ground photo when it has moved. */
+  private onMap(img: HeightImage, world: WorldMap): void {
+    const { cx, cz } = img;
+    if (!this.at || this.at.x !== cx || this.at.z !== cz) {
       this.at = { x: cx, z: cz };
       this.pick(cx, cz, world);
-      this.drawMask(cx, cz, world);
-      (this.uniforms.uTreeMaskC!.value as THREE.Vector2).set(cx, cz);
-      this.patch.position.set(cx, 0, cz);
+      this.drawWalls(cx, cz, world, img.n);
+      this.seed(cx, cz, img.n);
+      this.photoDue = 0;
+      (this.uniforms.uTreeC!.value as THREE.Vector2).set(cx, cz);
+    }
+    const d = this.groundTex.image.data as Uint16Array;
+    for (let k = 0; k < img.ground.length; k++) d[k] = THREE.DataUtils.toHalfFloat(img.ground[k]!);
+    this.groundTex.needsUpdate = true;
+    this.findTrees(img);
+    const now = performance.now();
+    if (now >= this.photoDue) {
+      this.photoDue = this.photo.paint(world, this.picked, cx, cz, this.size) ? Infinity : now + REPAINT;
+      this.photoTex.needsUpdate = true;
     }
     if (this.draw) this.place();
   }
@@ -203,46 +247,71 @@ export class OwnTrees {
       .slice(0, OWN_TREES.max);
   }
 
-  /** What is cut out: the picked crowns, with streets painted where they run, minus the walls. */
-  private drawMask(cx: number, cz: number, world: WorldMap): void {
-    const c = this.mask;
+  /** Walls and the gap round them, sharp for the shaders and at the height image's texels for finding trees. */
+  private drawWalls(cx: number, cz: number, world: WorldMap, n: number): void {
+    const c = this.keep;
     const size = this.size;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'source-over';
-    c.clearRect(0, 0, MASK, MASK);
-    // world px → texel (column, row); rows run from the south edge, like the ground map
-    const k = MASK / (size * M);
-    c.setTransform(k, 0, 0, -k, -(cx - size / 2) * (MASK / size), (cz + size / 2) * (MASK / size));
-    c.fillStyle = OWN_TREES.ground.soil;
-    c.beginPath();
-    for (const t of this.picked) {
-      const r = (t.r + OWN_TREES.cutMargin) * M;
-      c.moveTo(t.x + r, t.y);
-      c.arc(t.x, t.y, r, 0, Math.PI * 2);
-    }
-    c.fill();
-    const half = (size / 2) * M;
-    const [x0, y0, x1, y1] = [cx * M - half, cz * M - half, cx * M + half, cz * M + half];
-    c.globalCompositeOperation = 'source-atop';
-    c.strokeStyle = OWN_TREES.ground.street;
-    c.lineCap = c.lineJoin = 'round';
-    for (const r of world.roadGrid.query(x0, y0, x1, y1, (this.tmpR.length = 0, this.tmpR))) {
-      c.lineWidth = r.width;
-      c.beginPath();
-      r.pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
-      c.stroke();
-    }
-    c.globalCompositeOperation = 'destination-out';
+    c.clearRect(0, 0, FINE, FINE);
+    // world px → texel (column, row); rows run from the south edge, like the height image
+    const k = FINE / (size * M);
+    c.setTransform(k, 0, 0, -k, -(cx - size / 2) * (FINE / size), (cz + size / 2) * (FINE / size));
+    c.fillStyle = c.strokeStyle = '#000';
     c.lineWidth = OWN_TREES.wallGap * 2 * M;
-    for (const b of world.buildingGrid.query(x0, y0, x1, y1, (this.tmpB.length = 0, this.tmpB))) {
+    c.lineJoin = 'round';
+    const half = (size / 2) * M;
+    for (const b of world.buildingGrid.query(cx * M - half, cz * M - half, cx * M + half, cz * M + half, (this.tmpB.length = 0, this.tmpB))) {
       c.beginPath();
       b.pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
       c.closePath();
       c.fill();
       c.stroke();
     }
-    c.globalCompositeOperation = 'source-over';
-    this.maskTex.needsUpdate = true;
+    this.keepTex.needsUpdate = true;
+    const px = c.getImageData(0, 0, FINE, FINE).data;
+    for (let j = 0; j < n; j++) {
+      const y = Math.floor(((j + 0.5) * FINE) / n);
+      for (let i = 0; i < n; i++) this.blocked[j * n + i] = px[(y * FINE + Math.floor(((i + 0.5) * FINE) / n)) * 4 + 3]! > 127 ? 1 : 0;
+    }
+  }
+
+  /** The height image's texels the picked crowns cover. */
+  private seed(cx: number, cz: number, n: number): void {
+    const cell = this.size / n;
+    const s = this.seeds.fill(0);
+    const x0 = cx - this.size / 2,
+      zS = cz + this.size / 2;
+    for (const t of this.picked) {
+      const fi = (t.x / M - x0) / cell,
+        fj = (zS - t.y / M) / cell,
+        r = t.r / cell + 0.5;
+      for (let j = Math.max(0, Math.floor(fj - r)); j <= Math.min(n - 1, Math.ceil(fj + r)); j++) {
+        for (let i = Math.max(0, Math.floor(fi - r)); i <= Math.min(n - 1, Math.ceil(fi + r)); i++) {
+          if ((i + 0.5 - fi) ** 2 + (j + 0.5 - fj) ** 2 <= r * r) s[j * n + i] = 1;
+        }
+      }
+    }
+  }
+
+  /** Where photographed trees stand in this image, kept with what was seen before; then laid out for the shaders. */
+  private findTrees(img: HeightImage): void {
+    const { n, top, ground, err } = img;
+    for (let k = 0; k < n * n; k++) this.above[k] = top[k]! - ground[k]!;
+    const tree = growTrees(this.above, this.seeds, this.blocked, n, OWN_TREES.find);
+    // the kept grid takes rows from north to south, and only what was seen
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const s = j * n + i,
+          k = (n - 1 - j) * n + i;
+        this.flags[k] = tree[s]!;
+        this.flagErr[k] = top[s] === top[s] ? err[k]! : Infinity;
+      }
+    }
+    this.cuts.merge(img.i0, img.j0, n, this.flags, this.flagErr);
+    const w = this.cuts.window(img.i0, img.j0 + n - 1, n, this.win);
+    const out = this.cutTex.image.data as Uint8Array;
+    for (let k = 0; k < n * n; k++) out[k] = w[k]! > 0.5 ? 255 : 0;
+    this.cutTex.needsUpdate = true;
   }
 
   /** Every picked tree on the latest ground. */
