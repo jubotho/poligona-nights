@@ -12,7 +12,6 @@ import { City3D } from './City3D';
 import { Fx3D } from './Fx3D';
 import { Ground3D } from './Ground3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
-import { WORLD_CONFIG } from '../../data/world';
 import { S, parseColor } from './util';
 
 /** Vertical field of view (degrees) and how steeply the camera looks down (radians from the horizon). */
@@ -75,8 +74,7 @@ export class Scene3D {
     this.scene.add(this.ground.group, this.city.group, this.actors.group, this.fx.group);
     if (wantsGoogleTiles()) {
       // Google's photographed 3D city replaces our ground and buildings on screen; the game still plays on OSM
-      const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
-      this.google = new GoogleTiles3D(this.camera, this.renderer, { x: start.x * S, z: start.y * S });
+      this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
       this.ground.group.visible = false;
       this.city.group.visible = false;
@@ -236,7 +234,7 @@ export class Scene3D {
       s.intensity = 620;
     }
 
-    this.google?.update(c, this.renderer, performance.now());
+    this.google?.update(c, this.renderer, performance.now(), tx, tz);
     this.renderer.render(this.scene, c);
     this.stats.buildings = this.city.drawnBuildings;
     this.stats.vehicles = this.actors.stats.vehicles;

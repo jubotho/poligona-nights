@@ -16,8 +16,10 @@ import { MAP_CENTER } from '../../world/GeoProjection';
 
 const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
 const DEG = Math.PI / 180;
-/** The most the photographed ground may differ from `groundHeight`, metres. */
-const MAX_SHIFT = 40;
+/** How far the photographed ground may be from `groundHeight` at the first reading, metres. */
+const FIRST_SHIFT = 40;
+/** How far one reading may move from the last before it needs confirming, metres. */
+const STEP_SHIFT = 12;
 
 /** The key, when this build has one. */
 export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
@@ -33,14 +35,16 @@ export class GoogleTiles3D {
   private tiles: TilesRenderer;
   private ray = new THREE.Raycaster();
   private lastCheck = 0;
+  /** Height of the photographed ground under the player, in the tiles' unshifted frame. */
+  private target: number | null = null;
+  private pending: number | null = null;
+  private agree = 0;
   private attribution: HTMLDivElement;
   private attrText = '';
 
   constructor(
     camera: THREE.Camera,
     renderer: THREE.WebGLRenderer,
-    /** A point on the street (metres, scene frame) to measure the ground height at. */
-    private readonly groundProbe: { x: number; z: number },
   ) {
     const tiles = (this.tiles = new TilesRenderer(ROOT));
     tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true }));
@@ -77,30 +81,42 @@ export class GoogleTiles3D {
     this.attribution.style.display = on ? 'block' : 'none';
   }
 
-  /** Per frame, after the camera has moved. */
-  update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, now: number): void {
+  /** Per frame, after the camera has moved; (x, z) is where the camera looks, near the player. */
+  update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, now: number, x: number, z: number): void {
     this.tiles.setResolutionFromRenderer(camera, renderer);
     this.tiles.update();
-    if (now - this.lastCheck > 1000) {
+    if (now - this.lastCheck > 250) {
       this.lastCheck = now;
-      this.calibrate();
+      this.measure(x, z);
       this.updateAttribution();
     }
+    // glide to the measured ground so the city never jumps
+    if (this.target !== null) this.group.position.y += (-this.target - this.group.position.y) * 0.08;
   }
 
   /**
-   * Put the photographed street level at y = 0, measured where the game starts. The
-   * placement from `groundHeight` is already within metres; coarse tiles that load first
-   * can sit far above or below the street, so a reading that is far off is ignored, and
-   * the lowest surface under the probe (the ground, not a roof or a tree) is taken.
+   * The game is flat but the real ground climbs and falls, so the photographed street is
+   * kept at y = 0 where the player is: measured under the camera's centre, taking the
+   * lowest surface (the ground, not a roof, tree or car). Coarse tiles that load first can
+   * sit far off: the first reading must be near `groundHeight`, later ones near the last
+   * (the ground changes slowly), unless three readings in a row agree (a respawn, a jump).
    */
-  private calibrate(): void {
+  private measure(x: number, z: number): void {
     this.group.updateMatrixWorld(true);
-    const { x, z } = this.groundProbe;
-    this.ray.set(new THREE.Vector3(x, 2000, z), new THREE.Vector3(0, -1, 0));
+    this.ray.set(new THREE.Vector3(x, 3000, z), new THREE.Vector3(0, -1, 0));
     const hits = this.ray.intersectObject(this.tiles.group, true);
-    const ground = hits.length ? hits[hits.length - 1]!.point.y - this.group.position.y : NaN;
-    if (Math.abs(ground) < MAX_SHIFT) this.group.position.y = -ground;
+    if (!hits.length) return;
+    const ground = hits[hits.length - 1]!.point.y - this.group.position.y;
+    const near = this.target === null ? Math.abs(ground) < FIRST_SHIFT : Math.abs(ground - this.target) < STEP_SHIFT;
+    if (near || (this.pending !== null && Math.abs(ground - this.pending) < 1.5 && ++this.agree >= 3)) {
+      if (this.target === null) this.group.position.y = -ground;
+      this.target = ground;
+      this.pending = null;
+      this.agree = 0;
+    } else if (this.pending === null || Math.abs(ground - this.pending) >= 1.5) {
+      this.pending = ground;
+      this.agree = 1;
+    }
   }
 
   private updateAttribution(): void {
