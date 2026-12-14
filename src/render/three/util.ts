@@ -30,7 +30,6 @@ export function parseColor(s: string): THREE.Color {
 export class FlatMesh {
   pos: number[] = [];
   uv: number[] = [];
-  col: number[] = [];
 
   private v(x: number, y: number, z: number, u: number, v: number): void {
     this.pos.push(x, y, z);
@@ -133,6 +132,7 @@ export class FlatMesh {
   }
 
   geometry(): THREE.BufferGeometry {
+    this.faceUp();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
@@ -141,6 +141,28 @@ export class FlatMesh {
     g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     g.computeBoundingSphere();
     return g;
+  }
+
+  /**
+   * Winds every triangle so its front faces the sky. Builders add triangles in
+   * whatever order is convenient (caps, quads "in any order", triangulated areas);
+   * a triangle seen from behind gets its normal flipped by a double-sided material
+   * and renders dark, which showed as dark discs wherever two road pieces met.
+   */
+  private faceUp(): void {
+    const p = this.pos,
+      uv = this.uv;
+    for (let t = 0; t + 8 < p.length; t += 9) {
+      const ux = p[t + 3]! - p[t]!,
+        uz = p[t + 5]! - p[t + 2]!,
+        vx = p[t + 6]! - p[t]!,
+        vz = p[t + 8]! - p[t + 2]!;
+      if (uz * vx - ux * vz >= 0) continue;
+      // swap the 2nd and 3rd vertex (position and uv)
+      for (let k = 0; k < 3; k++) [p[t + 3 + k], p[t + 6 + k]] = [p[t + 6 + k]!, p[t + 3 + k]!];
+      const u = (t / 3) * 2;
+      for (let k = 0; k < 2; k++) [uv[u + 2 + k], uv[u + 4 + k]] = [uv[u + 4 + k]!, uv[u + 2 + k]!];
+    }
   }
 }
 
