@@ -21,6 +21,19 @@ const CYAN = '#28e0ff';
 const MAX_SHOTS = 128;
 
 /**
+ * Drops the views of entities the simulation no longer lists. An entity can leave
+ * without being marked dead: a new game, a loaded save (and later a network
+ * snapshot) replaces the whole list, so "not listed" is what counts as gone.
+ */
+function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void): void {
+  for (const [k, view] of views) {
+    if (listed.has(k)) continue;
+    drop(view);
+    views.delete(k);
+  }
+}
+
+/**
  * Everything that moves: vehicles, people, the player, pickups, payphones,
  * bullets and rockets, and the mission beacon. Views are created when an entity
  * first shows up and dropped when it is gone.
@@ -31,6 +44,8 @@ export class Actors3D {
   private people = new Map<Npc, PersonView>();
   private pickups = new Map<Pickup, THREE.Group>();
   private phones = new Map<Payphone, ReturnType<typeof buildPayphone>>();
+  /** Entities seen this frame, reused to sweep stale views. */
+  private listed = new Set<object>();
   private player: PersonView;
   private playerRing: THREE.Mesh;
   private pointer: THREE.Mesh;
@@ -123,12 +138,12 @@ export class Actors3D {
         (view3.barBlue.material as THREE.MeshLambertMaterial).emissiveIntensity = phase === 1 ? 4 : 0.15;
       }
     }
-    for (const [v, view3] of this.vehicles) {
-      if (v.alive) continue;
+    this.listed.clear();
+    for (const v of g.vehicles) if (v.alive) this.listed.add(v);
+    sweep(this.vehicles, this.listed, (view3) => {
       this.group.remove(view3.group);
       view3.bodyMat.dispose();
-      this.vehicles.delete(v);
-    }
+    });
 
     // ---- people
     let nn = 0;
@@ -156,11 +171,9 @@ export class Actors3D {
         fade: n.dead ? clamp01(1 - (n.deadTime - 18) / 6) : 1, rolling: 0,
       });
     }
-    for (const [n, pv] of this.people) {
-      if (n.alive) continue;
-      this.group.remove(pv.group);
-      this.people.delete(n);
-    }
+    this.listed.clear();
+    for (const n of g.npcs) if (n.alive) this.listed.add(n);
+    sweep(this.people, this.listed, (pv) => this.group.remove(pv.group));
     this.stats.vehicles = nv;
     this.stats.npcs = nn;
 
@@ -200,14 +213,9 @@ export class Actors3D {
       spin.position.y = 0.95 + Math.sin(time * 3 + pk.x * 0.01) * 0.14;
       spin.rotation.y = time * 2 + pk.x;
     }
-    if (this.pickups.size > g.pickups.length + 24) {
-      const live = new Set(g.pickups);
-      for (const [pk, pg] of this.pickups) {
-        if (live.has(pk)) continue;
-        this.group.remove(pg);
-        this.pickups.delete(pk);
-      }
-    }
+    this.listed.clear();
+    for (const pk of g.pickups) this.listed.add(pk);
+    sweep(this.pickups, this.listed, (pg) => this.group.remove(pg));
 
     // ---- payphones
     for (const ph of g.payphones) {
@@ -224,6 +232,9 @@ export class Actors3D {
       pv.halo.visible = ph.ringing;
       pv.halo.scale.setScalar(4 + pulse * 3);
     }
+    this.listed.clear();
+    for (const ph of g.payphones) this.listed.add(ph);
+    sweep(this.phones, this.listed, (pv) => this.group.remove(pv.group));
 
     // ---- bullets and rockets
     let ns = 0;

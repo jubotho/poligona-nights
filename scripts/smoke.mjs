@@ -73,6 +73,14 @@ try {
   check('new game starts playing', start.state === 'playing');
   check('starts beside бл. 55', start.fromBlock > 0 && start.fromBlock < 40, `${start.fromBlock.toFixed(1)} m`);
   check('family car waits nearby', start.car === 'xtrail' && start.toCar < 12, `${start.car} at ${start.toCar.toFixed(1)} m`);
+  // the menu's background traffic is replaced on a new game: none of it may linger in 3D
+  const ghosts = await game(() => {
+    const a = window.__renderer.scene3d?.actors;
+    if (!a) return -1;
+    const live = new Set([...window.__game.vehicles, ...window.__game.npcs]);
+    return [...a.vehicles.keys(), ...a.people.keys()].filter((e) => !live.has(e)).length;
+  });
+  check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
   await shot('1-start-3d');
 
   // ---- walk to the car and drive it (real keys)
