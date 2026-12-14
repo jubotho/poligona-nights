@@ -1,5 +1,5 @@
 /**
- * Our own trees in place of the photographed ones (experiment, `?trees=ours`).
+ * Our own trees in place of the photographed ones (`?trees=google` shows Google's).
  *
  * Google's photographed trees are solid from the crown down to the ground (the camera
  * plane only saw them from above). With this switch, every crown found in the aerial

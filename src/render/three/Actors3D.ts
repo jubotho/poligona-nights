@@ -10,7 +10,6 @@ import { buildPerson, posePerson } from './personModel';
 import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
 import { S } from './util';
-import type { Ground } from './util';
 import { burnPaint } from './carLook';
 import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
@@ -91,8 +90,8 @@ export class Actors3D {
     this.beaconMats = [this.beaconColumn, this.beaconRing, this.beaconCone].map((m) => m.material as THREE.MeshBasicMaterial);
   }
 
-  /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`. */
-  sync(g: Game, alpha: number, time: number, lights: boolean, ground: Ground): void {
+  /** `lights` = headlights and tail lights are on (dusk and night). */
+  sync(g: Game, alpha: number, time: number, lights: boolean): void {
     const view = g.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
 
@@ -103,8 +102,6 @@ export class Actors3D {
       let view3 = this.vehicles.get(v);
       if (!view3) {
         this.vehicles.set(v, (view3 = buildVehicle(v)));
-        // heading, then nose up / down, then leaning to a side
-        view3.group.rotation.order = 'YZX';
         this.group.add(view3.group);
       }
       const x = v.rx(alpha),
@@ -113,7 +110,8 @@ export class Actors3D {
       view3.group.visible = on;
       if (!on) continue;
       nv++;
-      this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
+      view3.group.position.set(x * S, 0, y * S);
+      view3.group.rotation.y = -v.rangle(alpha);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
         view3.wreck = v.wreck;
@@ -162,7 +160,6 @@ export class Actors3D {
         punch: n.punchAnim, recoil: n.recoilAnim, lying: n.dead || n.state === 'down',
         fade: n.dead ? clamp01(1 - (n.deadTime - 18) / 6) : 1, rolling: 0,
       });
-      pv.group.position.y = ground(x * S, y * S);
     }
     this.listed.clear();
     for (const n of g.npcs) if (n.alive) this.listed.add(n);
@@ -184,7 +181,6 @@ export class Actors3D {
         walkPhase: p.walkPhase, moving: p.moving, weapon: p.current.def, punch: p.punchAnim, recoil: p.recoilAnim,
         lying: p.dead, fade: 1, rolling: p.dashTime,
       });
-      this.player.group.position.y = ground(fx * S, fy * S);
     }
 
     // ---- pickups
@@ -196,7 +192,7 @@ export class Actors3D {
       }
       pg.visible = pk.active && vis(pk.x, pk.y);
       if (!pg.visible) continue;
-      pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
+      pg.position.set(pk.x * S, 0, pk.y * S);
       const spin = pg.children[0]!;
       spin.position.y = 0.95 + Math.sin(time * 3 + pk.x * 0.01) * 0.14;
       spin.rotation.y = time * 2 + pk.x;
@@ -210,10 +206,10 @@ export class Actors3D {
       let pv = this.phones.get(ph);
       if (!pv) {
         this.phones.set(ph, (pv = buildPayphone()));
+        pv.group.position.set(ph.x * S, 0, ph.y * S);
         pv.group.rotation.y = -ph.angle;
         this.group.add(pv.group);
       }
-      pv.group.position.set(ph.x * S, ground(ph.x * S, ph.y * S), ph.y * S);
       const pulse = 0.5 + 0.5 * Math.sin(time * 9);
       pv.lampMat.emissive.set(ph.ringing ? PINK : '#6fa8ff');
       pv.lampMat.emissiveIntensity = ph.ringing ? 1.5 + pulse * 3 : lights ? 1.2 : 0.3;
@@ -234,7 +230,7 @@ export class Actors3D {
       this.q.setFromAxisAngle(this.up, -Math.atan2(pr.vy, pr.vx));
       if (pr.isRocket) this.s3.set(0.9, 0.18, 0.18);
       else this.s3.set(clamp(pr.age * sp * S, 0.3, pr.weapon.projectile === 'pellet' ? 0.8 : 1.5), 0.05, 0.05);
-      this.m4.compose(this.v3.set(x * S, ground(x * S, y * S) + 1.25, y * S), this.q, this.s3);
+      this.m4.compose(this.v3.set(x * S, 1.25, y * S), this.q, this.s3);
       this.shots.setMatrixAt(ns, this.m4);
       this.shots.setColorAt(ns, pr.isRocket ? this.olive : this.white);
       ns++;
@@ -253,39 +249,23 @@ export class Actors3D {
       for (const m of this.beaconMats) m.color.set(color);
       const mx = marker.x * S,
         mz = marker.y * S;
-      const my = ground(mx, mz);
       const pulse = (time * 0.8) % 1;
       if (marker.kind === 'place') {
         const r = Math.max(marker.radius * S, 1.6);
         this.beaconColumn.visible = this.beaconRing.visible = true;
         const cr = Math.min(r, 2.6) * (0.55 + 0.08 * Math.sin(time * 4));
-        this.beaconColumn.position.set(mx, my, mz);
+        this.beaconColumn.position.set(mx, 0, mz);
         this.beaconColumn.scale.set(cr, 34, cr);
-        this.beaconRing.position.set(mx, my + 0.14, mz);
+        this.beaconRing.position.set(mx, 0.14, mz);
         this.beaconRing.scale.setScalar(r * (0.55 + pulse * 0.45));
       } else {
         const tall = marker.kind === 'vehicle' ? 3.4 : 3.1;
         this.beaconCone.visible = this.beaconRing.visible = true;
-        this.beaconCone.position.set(mx, my + tall + Math.sin(time * 6) * 0.2, mz);
+        this.beaconCone.position.set(mx, tall + Math.sin(time * 6) * 0.2, mz);
         this.beaconCone.rotation.y = time * 3;
-        this.beaconRing.position.set(mx, my + 0.14, mz);
+        this.beaconRing.position.set(mx, 0.14, mz);
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
       }
     }
-  }
-
-  /** A car on the real ground: at the mean height under its corners, tilted along the slope. */
-  private standOnSlope(o: THREE.Object3D, x: number, z: number, angle: number, length: number, width: number, ground: Ground): void {
-    const fx = Math.cos(angle) * (length / 2),
-      fz = Math.sin(angle) * (length / 2);
-    // to the right of the heading (z is south)
-    const rx = -Math.sin(angle) * (width / 2),
-      rz = Math.cos(angle) * (width / 2);
-    const front = ground(x + fx, z + fz),
-      back = ground(x - fx, z - fz),
-      right = ground(x + rx, z + rz),
-      left = ground(x - rx, z - rz);
-    o.position.set(x, (front + back + right + left) / 4, z);
-    o.rotation.set(Math.atan2(left - right, width), -angle, Math.atan2(front - back, length));
   }
 }

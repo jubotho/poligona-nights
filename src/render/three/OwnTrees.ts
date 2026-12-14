@@ -9,15 +9,17 @@ import type { TerrainMap } from './TerrainMap';
 import { buildTreeMeshes } from './treeModels';
 import { makeCanvas } from './util';
 
-/** Experiment: `?trees=ours` swaps Google's photographed trees for ours. */
+/** Our trees in place of Google's photographed ones, unless the page says `?trees=google`. */
 export function wantsOwnTrees(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('trees') === 'ours';
+  return typeof location === 'undefined' || new URLSearchParams(location.search).get('trees') !== 'google';
 }
 
 /** Texels across the cut-out mask (it spans GOOGLE_3D.terrain.size metres). */
 const MASK = 1024;
 /** Metres the player moves before the trees round them are picked again. */
 const MOVE = 30;
+/** Metres the ground under a tree must change by before the tree moves (finer tiles coming in). */
+const HOLD = 0.35;
 /** Metres our ground reaches past the cut. */
 const PATCH_REACH = 1.5;
 
@@ -28,6 +30,7 @@ uniform sampler2D uTreeGround;
 uniform vec2 uTreeMaskC;
 uniform vec2 uTreeGroundC;
 uniform float uTreeSize;
+uniform float uTreeShift;
 varying vec3 vTreeWorld;
 `;
 const CLIP = /* glsl */ `
@@ -35,7 +38,7 @@ const CLIP = /* glsl */ `
     vec2 mu = vec2(vTreeWorld.x - uTreeMaskC.x, uTreeMaskC.y - vTreeWorld.z) / uTreeSize + 0.5;
     if (mu.x > 0.0 && mu.y > 0.0 && mu.x < 1.0 && mu.y < 1.0 && texture2D(uTreeMask, mu).a > 0.5) {
       vec2 gu = vec2(vTreeWorld.x - uTreeGroundC.x, uTreeGroundC.y - vTreeWorld.z) / uTreeSize + 0.5;
-      if (vTreeWorld.y > texture2D(uTreeGround, gu).r - 1.0) discard;
+      if (vTreeWorld.y - uTreeShift > texture2D(uTreeGround, gu).r - 1.0) discard;
     }
   }
 `;
@@ -52,7 +55,8 @@ varying vec2 vWorldXZ;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorldXZ = w.xz;
-  w.y = texture2D(uTreeGround, vec2(w.x - uTreeGroundC.x, uTreeGroundC.y - w.z) / uTreeSize + 0.5).r + 0.08;
+  // the ground map is in the city's frame; the city (and this group with it) is shifted by modelMatrix[3].y
+  w.y = texture2D(uTreeGround, vec2(w.x - uTreeGroundC.x, uTreeGroundC.y - w.z) / uTreeSize + 0.5).r + modelMatrix[3].y + 0.08;
   vMaskUv = vec2(w.x - uTreeMaskC.x, uTreeMaskC.y - w.z) / uTreeSize + 0.5;
   vec4 mvPosition = viewMatrix * w;
   gl_Position = projectionMatrix * mvPosition;
@@ -106,6 +110,8 @@ export class OwnTrees {
   private readonly crowns: THREE.InstancedMesh;
   private readonly patch: THREE.Mesh;
   private picked: Crown[] = [];
+  /** Where each picked tree stands (city frame): it only moves when the ground really changed. */
+  private heights = new Map<Crown, number>();
   private at: { x: number; z: number } | null = null;
   private tmpC: Crown[] = [];
   private tmpB: Building[] = [];
@@ -117,10 +123,10 @@ export class OwnTrees {
   private up = new THREE.Vector3(0, 1, 0);
   private colors = OWN_TREES.leaves.map((c) => new THREE.Color(c));
 
-  constructor(
-    google: GoogleTiles3D,
-    private readonly terrain: TerrainMap,
-  ) {
+  private readonly terrain: TerrainMap;
+
+  constructor(private readonly google: GoogleTiles3D) {
+    this.terrain = google.terrain;
     const cv = makeCanvas(MASK, MASK);
     this.mask = cv.getContext('2d')!;
     this.maskTex = new THREE.CanvasTexture(cv);
@@ -135,9 +141,10 @@ export class OwnTrees {
       uTreeMaskC: { value: new THREE.Vector2(0, -1e6) },
       uTreeGroundC: { value: new THREE.Vector2() },
       uTreeSize: { value: this.size },
+      uTreeShift: { value: 0 },
     };
     google.onTileMaterial = (m) => this.clip(m);
-    terrain.onMap = (h, cx, cz, world) => this.onMap(h, cx, cz, world);
+    this.terrain.onMap = (h, cx, cz, world) => this.onMap(h, cx, cz, world);
 
     ({ trunks: this.trunks, crowns: this.crowns } = buildTreeMeshes(OWN_TREES.max));
     this.patch = new THREE.Mesh(
@@ -151,6 +158,13 @@ export class OwnTrees {
     );
     for (const m of [this.trunks, this.crowns, this.patch]) m.frustumCulled = false;
     this.group.add(this.patch, this.trunks, this.crowns);
+  }
+
+  /** Per frame: the trees go up and down with the city, which is shifted to keep the street at y = 0. */
+  sync(): void {
+    const shift = this.google.group.position.y;
+    this.group.position.y = shift;
+    this.uniforms.uTreeShift!.value = shift;
   }
 
   /** Every material of Google's city learns to leave out the cut-out crowns. */
@@ -190,6 +204,12 @@ export class OwnTrees {
       .filter((t) => Math.abs(t.x - cx * M) < half && Math.abs(t.y - cz * M) < half && !world.isInsideBuilding(t.x, t.y))
       .sort((a, b) => d2(a) - d2(b))
       .slice(0, OWN_TREES.max);
+    const kept = new Map<Crown, number>();
+    for (const t of this.picked) {
+      const h = this.heights.get(t);
+      if (h !== undefined) kept.set(t, h);
+    }
+    this.heights = kept;
   }
 
   /** What is cut out: the picked crowns, with streets painted where they run, minus the walls. */
@@ -246,13 +266,16 @@ export class OwnTrees {
       const h1 = fract(Math.sin(t.x * 12.9898 + t.y * 78.233) * 43758.5453),
         h2 = fract(h1 * 91.7),
         h3 = fract(h1 * 317.3);
-      const gy = this.terrain.latest(x, z);
+      const now = this.terrain.heightAt(x, z);
+      let gy = this.heights.get(t);
+      if (gy === undefined || Math.abs(now - gy) > HOLD) this.heights.set(t, (gy = now));
       const r = t.r;
       const trunkH = tr.base + tr.perRadius * r,
         tw = tr.width + tr.widthPerRadius * r;
       const tall = lo + (hi - lo) * h2;
       this.q.setFromAxisAngle(this.up, h1 * Math.PI * 2);
-      this.m4.compose(this.v3.set(x, gy - 0.2, z), this.q, this.s3.set(tw, trunkH + 0.2 + r * tall * 0.6, tw));
+      // the trunk reaches a little into the ground, which may settle a few centimetres
+      this.m4.compose(this.v3.set(x, gy - 0.5, z), this.q, this.s3.set(tw, trunkH + 0.5 + r * tall * 0.6, tw));
       this.trunks.setMatrixAt(i, this.m4);
       this.m4.compose(this.v3.set(x, gy + trunkH + r * tall, z), this.q, this.s3.set(r, r * tall, r));
       this.crowns.setMatrixAt(i, this.m4);

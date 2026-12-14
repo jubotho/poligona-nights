@@ -3,7 +3,6 @@ import type { Game } from '../../Game';
 import { M } from '../../core/math';
 import type { RigKind, ViewDef } from '../../data/views';
 import { S } from './util';
-import type { Ground } from './util';
 
 /** What a rig needs to place the camera for one frame. */
 export interface RigContext {
@@ -11,8 +10,6 @@ export interface RigContext {
   alpha: number;
   view: ViewDef;
   camera: THREE.PerspectiveCamera;
-  /** The real ground: heights in the rig's placement are above it. */
-  ground: Ground;
 }
 
 /** What the scene needs back from the rig. */
@@ -32,7 +29,7 @@ const WALL_GAP = 0.45;
  * name in `RigKind` (src/data/views.ts).
  */
 export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
-  shoulder({ g, alpha, view, camera, ground }, out) {
+  shoulder({ g, alpha, view, camera }, out) {
     const p = g.player;
     const car = p.vehicle;
     const place = car ? view.car : view.foot;
@@ -45,7 +42,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     // the point the camera orbits: over the right shoulder, or above the car
     const ox = px - fz * place.side,
       oz = pz + fx * place.side;
-    const oy = ground(px, pz) + place.up;
+    const oy = place.up;
     const dx = Math.cos(pitch) * fx,
       dy = Math.sin(pitch),
       dz = Math.cos(pitch) * fz;
@@ -53,15 +50,13 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     let back = place.back;
     const hit = g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
     if (hit) back = Math.max(0.3, back * hit.t - WALL_GAP);
-    const cx = ox - dx * back,
-      cz = oz - dz * back;
-    camera.position.set(cx, Math.max(ground(cx, cz) + 0.35, oy - dy * back), cz);
+    camera.position.set(ox - dx * back, Math.max(0.35, oy - dy * back), oz - dz * back);
     camera.lookAt(ox + dx * 20, oy + dy * 20, oz + dz * 20);
     // back to a wall the camera ends up in the hero's head: look from the eyes instead
     out.body = car !== null || back > 1.1;
   },
 
-  eye({ g, alpha, view, camera, ground }, out) {
+  eye({ g, alpha, view, camera }, out) {
     const p = g.player;
     const car = p.vehicle;
     const yaw = p.lookYaw + g.camera.shakeYaw,
@@ -72,12 +67,12 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       const a = car.rangle(alpha);
       x = car.rx(alpha) * S - Math.cos(a) * view.car.back;
       z = car.ry(alpha) * S - Math.sin(a) * view.car.back;
-      y = ground(x, z) + (car.def.style.height ?? 1.5) + view.car.up;
+      y = (car.def.style.height ?? 1.5) + view.car.up;
     } else {
       x = p.rx(alpha) * S;
       z = p.ry(alpha) * S;
       // a little bob in the step
-      y = ground(x, z) + (p.dead ? 0.35 : view.foot.up + (p.moving ? Math.sin(p.walkPhase * 2) * 0.035 : 0));
+      y = p.dead ? 0.35 : view.foot.up + (p.moving ? Math.sin(p.walkPhase * 2) * 0.035 : 0);
     }
     camera.position.set(x, y, z);
     camera.lookAt(x + Math.cos(pitch) * Math.cos(yaw) * 10, y + Math.sin(pitch) * 10, z + Math.cos(pitch) * Math.sin(yaw) * 10);

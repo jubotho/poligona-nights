@@ -20,6 +20,18 @@ import { TerrainMap } from './TerrainMap';
 
 const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
 const DEG = Math.PI / 180;
+/** How far the photographed ground may be from `groundHeight` at the first reading, metres. */
+const FIRST_SHIFT = 40;
+/** How far one reading may move from the last before it needs confirming, metres. */
+const STEP_SHIFT = 12;
+/** Where the ground is probed round the player (metres): the centre and two rings. */
+const PROBES: [number, number][] = [[0, 0]];
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2,
+    r = i % 2 ? 12 : 6;
+  PROBES.push([Math.cos(a) * r, Math.sin(a) * r]);
+}
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** The key, when this build has one. */
 export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
@@ -42,14 +54,20 @@ function keepTilesInBrowser(): void {
 }
 
 export class GoogleTiles3D {
-  /** In the scene's frame: X east, Y up, Z south, metres; the street at the map centre near y = 0. */
+  /** In the scene's frame: X east, Y up, Z south, metres, ground at y = 0 once calibrated. */
   readonly group = new THREE.Group();
-  /** The real ground, which climbs and falls: everything of ours stands on it. */
+  /** The real ground round the player, in the group's frame (our trees stand on it). */
   readonly terrain: TerrainMap;
-  private tiles: TilesRenderer;
-  private lastCheck = 0;
   /** Called with every material of every tile as it comes in, before it is first drawn. */
   onTileMaterial: ((m: THREE.Material) => void) | null = null;
+  private tiles: TilesRenderer;
+  private ray = new THREE.Raycaster();
+  private from = new THREE.Vector3();
+  private lastCheck = 0;
+  /** Height of the photographed ground under the player, in the tiles' unshifted frame. */
+  private target: number | null = null;
+  private pending: number | null = null;
+  private agree = 0;
   private attribution: HTMLDivElement;
   private attrText = '';
 
@@ -93,7 +111,7 @@ export class GoogleTiles3D {
     document.body.appendChild(a);
   }
 
-  /** Per frame, after the camera has moved; (x, z) is the player, metres. */
+  /** Per frame, after the camera has moved; (x, z) is where the camera looks, near the player. */
   update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, now: number, x: number, z: number, world: WorldMap): void {
     this.terrain.follow(x, z);
     this.tiles.setResolutionFromRenderer(camera, renderer);
@@ -101,7 +119,44 @@ export class GoogleTiles3D {
     this.terrain.update(renderer, now, world);
     if (now - this.lastCheck > 250) {
       this.lastCheck = now;
+      this.measure(x, z);
       this.updateAttribution();
+    }
+    // glide to the measured ground so the city never jumps
+    if (this.target !== null) this.group.position.y += (-this.target - this.group.position.y) * 0.08;
+  }
+
+  /**
+   * The game is flat but the real ground climbs and falls, so the photographed street is
+   * kept at y = 0 where the player is: measured under the camera's centre, taking the
+   * lowest surface (the ground, not a roof, tree or car). Coarse tiles that load first can
+   * sit far off: the first reading must be near `groundHeight`, later ones near the last
+   * (the ground changes slowly), unless three readings in a row agree (a respawn, a jump).
+   */
+  private measure(x: number, z: number): void {
+    this.group.updateMatrixWorld(true);
+    // under a crown the photographed city has no ground, only the crown: probe a ring round
+    // the player and take the second lowest surface (the lowest may be a hole or a cellar ramp)
+    const lows: number[] = [];
+    for (const [dx, dz] of PROBES) {
+      this.ray.set(this.from.set(x + dx, 3000, z + dz), DOWN);
+      const hits = this.ray.intersectObject(this.tiles.group, true);
+      if (hits.length) lows.push(hits[hits.length - 1]!.point.y - this.group.position.y);
+    }
+    if (lows.length < 3) return;
+    lows.sort((a, b) => a - b);
+    const ground = lows[1]!;
+    const near = this.target === null ? Math.abs(ground) < FIRST_SHIFT : Math.abs(ground - this.target) < STEP_SHIFT;
+    // a first reading far off is a coarse tile still loading: never confirm it by repetition
+    const confirmed = this.target !== null && this.pending !== null && Math.abs(ground - this.pending) < 1.5 && ++this.agree >= 3;
+    if (near || confirmed) {
+      if (this.target === null) this.group.position.y = -ground;
+      this.target = ground;
+      this.pending = null;
+      this.agree = 0;
+    } else if (this.pending === null || Math.abs(ground - this.pending) >= 1.5) {
+      this.pending = ground;
+      this.agree = 1;
     }
   }
 

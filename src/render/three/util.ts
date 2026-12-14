@@ -4,9 +4,6 @@ import { M } from '../../core/math';
 /** World pixels → scene metres. The 3D scene is in metres: X east, Y up, Z south. */
 export const S = 1 / M;
 
-/** Height of the real ground (metres) at a scene point: x east, z south. */
-export type Ground = (x: number, z: number) => number;
-
 export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
