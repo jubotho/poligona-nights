@@ -89,9 +89,9 @@ export const WORLD_CONFIG = {
   ] as { pickup: string; at: AnchorSpec }[],
   ambient: {
     /** Moving cars / parked cars / pedestrians kept alive around the player. */
-    traffic: 15,
-    parked: 22,
-    pedestrians: 26,
+    traffic: 8,
+    parked: 10,
+    pedestrians: 12,
   },
   /** Fraction of cash lost when wiped out / arrested. */
   deathCashLoss: 0.1,
