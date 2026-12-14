@@ -80,8 +80,8 @@ export class Game {
   readonly gps: Gps;
   readonly messages: Messages;
   readonly session: Session;
-  /** The view the player picked (V): first or third person. */
-  readonly views = new Views();
+  /** The view the player picked (V): first or third person; the views offered depend on the device. */
+  readonly views: Views;
   private readonly presentation: Presentation;
 
   state: GameState = 'menu';
@@ -105,6 +105,7 @@ export class Game {
     readonly input: InputManager,
     readonly audio: AudioSynth,
   ) {
+    this.views = new Views(input.touch ? 'touch' : 'computer');
     this.messages = new Messages(this);
     this.gps = new Gps(this);
     this.life = new PlayerLife(this);

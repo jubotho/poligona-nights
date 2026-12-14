@@ -1,14 +1,14 @@
 import { M, angleLerp, clamp } from '../core/math';
-import { LOOK_PITCH_LIMIT, LOOK_SENSITIVITY } from '../data/views';
+import { LOOK_PITCH_LIMIT } from '../data/views';
 import type { Game } from '../Game';
 import { hitRect } from './types';
 
 /**
- * Keyboard and mouse → what the player wants. `frame()` runs once per rendered
- * frame (menus, dialog, map, edge-triggered actions); `drive()` runs inside the
- * fixed step and turns held keys into movement. Keep device handling here and
- * game rules elsewhere, so other sources of intent (a pad, a network peer) can
- * slot in later.
+ * The player's commands (`InputManager`: held actions, presses, the stick, turning,
+ * zooming, whatever device gave them) → what the player wants. `frame()` runs once
+ * per rendered frame (menus, dialog, map, edge-triggered actions); `drive()` runs
+ * inside the fixed step and turns held commands into movement. Keep device handling
+ * out of here and game rules elsewhere.
  */
 export class PlayerControls {
   /** Seconds since the mouse last turned the view (a car's camera swings back behind it). */
@@ -114,15 +114,14 @@ export class PlayerControls {
     }
   }
 
-  /** The mouse turns the view; the player faces the point at the screen centre. */
+  /** Turning (the mouse, a finger) turns the view; the player faces the point at the screen centre. */
   private look(dtReal: number): void {
     const g = this.g;
-    const inp = g.input;
-    const m = inp.mouse;
+    const t = g.input.turn;
     const p = g.player;
-    if (inp.pointerLocked && (m.dx !== 0 || m.dy !== 0)) {
-      p.lookYaw += m.dx * LOOK_SENSITIVITY;
-      p.lookPitch = clamp(p.lookPitch - m.dy * LOOK_SENSITIVITY, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+    if (t.yaw !== 0 || t.pitch !== 0) {
+      p.lookYaw += t.yaw;
+      p.lookPitch = clamp(p.lookPitch + t.pitch, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
       this.idleLook = 0;
     } else this.idleLook += dtReal;
     const v = p.vehicle;
@@ -149,8 +148,9 @@ export class PlayerControls {
     const inp = g.input;
     const p = g.player;
     const locked = g.dialog.active || p.dead;
-    const x = locked ? 0 : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
-    const y = locked ? 0 : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
+    const stick = !p.vehicle && (inp.stick.x !== 0 || inp.stick.y !== 0);
+    const x = locked ? 0 : stick ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
+    const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
     const v = p.vehicle;
     if (v) {
       v.input.throttle = -y;
@@ -196,7 +196,7 @@ export class PlayerControls {
     const g = this.g;
     const m = g.input.mouse,
       ui = g.ui;
-    if (m.wheel !== 0) ui.mapZoom = clamp(ui.mapZoom * (m.wheel < 0 ? 1.2 : 1 / 1.2), 0.03, 0.42);
+    if (g.input.zoom !== 1) ui.mapZoom = clamp(ui.mapZoom * g.input.zoom, 0.03, 0.42);
     if (m.pressed) ui.mapDrag = { x: m.x, y: m.y, moved: 0 };
     if (ui.mapDrag && m.down) {
       const dx = m.x - ui.mapDrag.x,

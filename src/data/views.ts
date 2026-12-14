@@ -1,8 +1,11 @@
+import type { DeviceKind } from '../core/Device';
+
 /**
- * The ways to look at the game. V switches between them in this order; the choice is
- * remembered. Each view names a camera rig: a behaviour registered in `CAMERA_RIGS`
- * (render/three/CameraRigs.ts). A new view of an existing kind is a new entry here.
- * The mouse always turns the view (pointer lock) and W walks where you look.
+ * The ways to look at the game. V switches between the views of the device in this
+ * order; the choice is remembered. Each view names a camera rig: a behaviour
+ * registered in `CAMERA_RIGS` (render/three/CameraRigs.ts). A new view of an
+ * existing kind is a new entry here. The mouse (or a finger) turns the view and
+ * W (or the stick) walks where you look.
  */
 
 /** Camera behaviours the 3D renderer knows. */
@@ -21,16 +24,18 @@ export interface ViewDef {
   /** Rig placement on foot / in a car (metres): behind, above the ground, to the right. */
   foot: { back: number; up: number; side: number };
   car: { back: number; up: number; side: number };
+  /** Offered only on these devices (src/core/Device.ts); all when left out. */
+  devices?: DeviceKind[];
 }
 
 export const VIEWS: ViewDef[] = [
   {
-    id: 'eye', label: 'First person', rig: 'eye', fov: 72, drawDistance: 420,
+    id: 'eye', label: 'First person', rig: 'eye', fov: 72, drawDistance: 420, devices: ['computer'],
     // on foot: eye height; in a car: just above the bonnet, by the windscreen
     foot: { back: 0, up: 1.62, side: 0 }, car: { back: -0.6, up: 0.15, side: 0 },
   },
   {
-    id: 'shoulder', label: 'Third person', rig: 'shoulder', fov: 62, drawDistance: 420,
+    id: 'shoulder', label: 'Third person', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
     foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 },
   },
 ];

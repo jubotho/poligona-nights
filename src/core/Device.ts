@@ -1,0 +1,42 @@
+/**
+ * What the game runs on, decided once per page load: a phone or tablet (a finger is the
+ * main pointer) or a computer. `?touch=1` / `?touch=0` overrides it, e.g. to try the
+ * phone layout on a computer. The views offered (`src/data/views.ts`), the on-screen
+ * controls and the lighter city on a phone all follow it.
+ */
+export type DeviceKind = 'computer' | 'touch';
+
+function detect(): DeviceKind {
+  if (typeof window === 'undefined' || typeof location === 'undefined') return 'computer';
+  const q = new URLSearchParams(location.search).get('touch');
+  if (q === '1') return 'touch';
+  if (q === '0') return 'computer';
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  return coarse && navigator.maxTouchPoints > 0 ? 'touch' : 'computer';
+}
+
+export const DEVICE: DeviceKind = detect();
+export const TOUCH_FIRST = DEVICE === 'touch';
+
+/** The edges of the screen a notch or the home bar cover, in CSS pixels. */
+export interface Insets {
+  l: number;
+  r: number;
+  t: number;
+  b: number;
+}
+
+let probe: HTMLDivElement | null = null;
+/** Read from CSS `env(safe-area-inset-*)` (needs `viewport-fit=cover`); zero elsewhere. */
+export function safeArea(): Insets {
+  if (typeof document === 'undefined') return { l: 0, r: 0, t: 0, b: 0 };
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;' +
+      'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.appendChild(probe);
+  }
+  const s = getComputedStyle(probe);
+  return { l: parseFloat(s.paddingLeft) || 0, r: parseFloat(s.paddingRight) || 0, t: parseFloat(s.paddingTop) || 0, b: parseFloat(s.paddingBottom) || 0 };
+}

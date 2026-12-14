@@ -104,7 +104,8 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts`, `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
-| a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement) |
+| a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement, the devices it is offered on) |
+| a new source of input (on-screen controls, a pad, later a network peer) | feed the commands of `InputManager` (`hold` / `tap` / `stick` / `turn` / `zoom`); `PlayerControls` reads only commands and never asks which device gave them. Phone or computer is decided once in `core/Device.ts` (`?touch=1` to try the phone on a computer) |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | the place the player calls home | `HOME` in `src/data/buildings.ts` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
@@ -144,8 +145,9 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
   cone out to the draw distance, not a rectangle, and `viewBounds` is the whole square
   around the camera: use `isVisible` to ask "can the player see this", never the bounds.
-- The mouse writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`); the
-  point looked at is derived from them. W walks along the yaw. Crashes and blasts shake
+- Turning the view (the captured mouse, a finger's drag) arrives as `input.turn` and
+  writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`); the point
+  looked at is derived from them. W walks along the yaw. Crashes and blasts shake
   the view through `camera.addTrauma`, applied by the rigs.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
   baked or the page is opened with `?imagery=off`; the minimap and the Tab map then

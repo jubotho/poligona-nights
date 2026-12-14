@@ -1,3 +1,6 @@
+import { LOOK_SENSITIVITY } from '../data/views';
+import { TOUCH_FIRST } from './Device';
+
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact'
   | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn';
@@ -21,15 +24,29 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
 const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape']);
 
 /**
- * Keyboard + mouse state. "Held" state is read by the fixed-step simulation;
- * "pressed" edges are consumed once per rendered frame (see Game.frameInput).
+ * The player's commands, from whatever device gives them. The keyboard and the mouse
+ * are read here; other sources (the on-screen controls of a phone, later a pad or a
+ * network peer) feed the same commands through `hold`, `tap`, `stick`, `turn` and
+ * `zoom`, so the game never asks which device it was. "Held" state is read by the
+ * fixed-step simulation; "pressed" edges and the per-frame amounts (`turn`, `zoom`)
+ * are consumed once per rendered frame and cleared by `endFrame`.
  */
 export class InputManager {
-  readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false, dx: 0, dy: 0 };
+  readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false };
+  /** A finger is the main pointer (src/core/Device.ts): on-screen controls, the phone view. */
+  readonly touch = TOUCH_FIRST;
+  /** Walking from a stick, -1..1 (x to the right, y towards the player); zero when unused. */
+  readonly stick = { x: 0, y: 0 };
+  /** How far the view was turned this frame, radians (the captured mouse, a finger's drag). */
+  readonly turn = { yaw: 0, pitch: 0 };
+  /** The map was zoomed by this factor this frame (the wheel, a pinch); 1 = not at all. */
+  zoom = 1;
   /** The pointer was locked and got released (Esc, alt-tab): once, until `endFrame`. */
   lockLost = false;
   private held = new Set<string>();
   private edges = new Set<string>();
+  private virtualHeld = new Set<Action>();
+  private virtualEdges = new Set<Action>();
   private gestureCbs: (() => void)[] = [];
   private gestured = false;
 
@@ -99,8 +116,8 @@ export class InputManager {
   }
   private onMouseMove = (e: MouseEvent): void => {
     if (this.pointerLocked) {
-      this.mouse.dx += e.movementX;
-      this.mouse.dy += e.movementY;
+      this.turn.yaw += e.movementX * LOOK_SENSITIVITY;
+      this.turn.pitch -= e.movementY * LOOK_SENSITIVITY;
     } else this.updateMouse(e);
     this.mouse.moved = true;
   };
@@ -121,14 +138,31 @@ export class InputManager {
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     this.mouse.wheel += Math.sign(e.deltaY);
+    this.zoom = e.deltaY < 0 ? 1.2 : 1 / 1.2;
   };
 
+  /** Another source holds an action down (or lets it go), like a key. */
+  hold(action: Action, on = true): void {
+    if (on) this.virtualHeld.add(action);
+    else this.virtualHeld.delete(action);
+  }
+  /** Another source presses an action once, like a key press. */
+  tap(action: Action): void {
+    this.virtualEdges.add(action);
+  }
+  /** Let go of everything other sources hold (they hold again what is still pressed). */
+  releaseHeld(): void {
+    this.virtualHeld.clear();
+  }
+
   isDown(action: Action): boolean {
+    if (this.virtualHeld.has(action)) return true;
     for (const code of KEY_BINDINGS[action]) if (this.held.has(code)) return true;
     return false;
   }
   /** True once per key press (until `endFrame`). */
   pressed(action: Action): boolean {
+    if (this.virtualEdges.has(action)) return true;
     for (const code of KEY_BINDINGS[action]) if (this.edges.has(code)) return true;
     return false;
   }
@@ -141,7 +175,7 @@ export class InputManager {
     return 0;
   }
   anyPressed(): boolean {
-    return this.edges.size > 0 || this.mouse.pressed;
+    return this.edges.size > 0 || this.virtualEdges.size > 0 || this.mouse.pressed;
   }
   /** A UI element handled the click: do not let the game see it too. */
   consumeClick(): void {
@@ -150,12 +184,13 @@ export class InputManager {
   }
   endFrame(): void {
     this.edges.clear();
+    this.virtualEdges.clear();
+    this.turn.yaw = this.turn.pitch = 0;
+    this.zoom = 1;
     this.mouse.pressed = false;
     this.mouse.released = false;
     this.mouse.wheel = 0;
     this.mouse.moved = false;
-    this.mouse.dx = 0;
-    this.mouse.dy = 0;
     this.lockLost = false;
   }
 }

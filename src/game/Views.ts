@@ -1,3 +1,4 @@
+import type { DeviceKind } from '../core/Device';
 import { VIEWS } from '../data/views';
 import type { ViewDef } from '../data/views';
 
@@ -5,22 +6,26 @@ const KEY = 'poligona-nights-view';
 
 /** Which view the player picked (V switches, the choice is remembered). The renderer reads it. */
 export class Views {
+  /** The views this device offers, in V order. */
+  readonly list: ViewDef[];
   current: ViewDef;
 
-  constructor() {
+  constructor(device: DeviceKind = 'computer') {
+    const list = VIEWS.filter((v) => !v.devices || v.devices.includes(device));
+    this.list = list.length ? list : VIEWS;
     let saved: string | null = null;
     try {
       saved = localStorage.getItem(KEY);
     } catch {
       /* private mode / no storage (tests) */
     }
-    this.current = VIEWS.find((v) => v.id === saved) ?? VIEWS[0]!;
+    this.current = this.list.find((v) => v.id === saved) ?? this.list[0]!;
   }
 
   /** Step to the next view (or a given one) and remember it. */
   next(id?: string): ViewDef {
-    const i = VIEWS.indexOf(this.current);
-    this.current = (id ? VIEWS.find((v) => v.id === id) : undefined) ?? VIEWS[(i + 1) % VIEWS.length]!;
+    const i = this.list.indexOf(this.current);
+    this.current = (id ? this.list.find((v) => v.id === id) : undefined) ?? this.list[(i + 1) % this.list.length]!;
     try {
       localStorage.setItem(KEY, this.current.id);
     } catch {
