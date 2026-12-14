@@ -178,6 +178,7 @@ export class Game {
     this.rebuildGrids();
     this.peds.prefill();
     this.vehicleUse.parkHomeCar();
+    if (WORLD_CONFIG.starterVehicle.startInside && this.vehicleUse.homeCar) this.vehicleUse.enter(this.vehicleUse.homeCar);
   }
 
   // ============================================================== simulation

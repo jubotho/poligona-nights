@@ -61,25 +61,24 @@ try {
   const boot = await game(() => ({ state: window.__game.state, view: window.__game.views.current.id }));
   check('boots to the menu, in first person', boot.state === 'menu' && boot.view === 'eye', `view ${boot.view}`);
 
-  // ---- new game: in Sofia Tech Park, across from the John Atanasoff Forum, your car by the kerb
+  // ---- new game: behind the wheel of your car on Tsarigradsko shose
   await page.keyboard.press('n');
   await until(() => window.__game.state === 'playing');
   await page.waitForTimeout(500);
   const start = await game(() => {
     const g = window.__game;
-    const b = g.world.buildings.find((o) => o.name === 'Форум „Джон Атанасов“');
     const car = g.vehicleUse.homeCar;
     return {
       state: g.state,
-      fromBlock: b ? Math.hypot(g.player.x - b.center.x, g.player.y - b.center.y) / 14 : -1,
+      inCar: g.player.vehicle === car,
+      street: g.world.streetNameAt(g.player.x, g.player.y),
       car: car?.def.id,
       carName: car?.def.name,
       toCar: car ? Math.hypot(g.player.x - car.x, g.player.y - car.y) / 14 : -1,
     };
   });
   check('new game starts playing', start.state === 'playing');
-  check('starts by the John Atanasoff Forum', start.fromBlock > 0 && start.fromBlock < 60, `${start.fromBlock.toFixed(1)} m`);
-  check('your car waits nearby', !!start.car && start.toCar < 12, `${start.car} at ${start.toCar.toFixed(1)} m`);
+  check('starts behind the wheel on Tsarigradsko shose', start.inCar && /Цариградско/.test(start.street ?? ''), `${start.car} on ${start.street}`);
   // the menu's background traffic is replaced on a new game: none of it may linger in 3D
   const ghosts = await game(() => {
     const a = window.__renderer.scene.actors;
@@ -88,6 +87,11 @@ try {
   });
   check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
   await shot('1-start');
+
+  // ---- step out of it (real key)
+  await page.keyboard.press('f');
+  await until(() => !window.__game.player.vehicle);
+  check('steps out of the car', true);
 
   // ---- walk to the car and drive it (real keys), on a street cleared of random traffic
   // so a chance collision cannot raise the heat and derail the steps after it

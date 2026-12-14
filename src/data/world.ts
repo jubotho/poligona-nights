@@ -35,8 +35,14 @@ export const weaponPickup = (weaponId: string): PickupDef | undefined =>
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'curb'): AnchorSpec => ({ kind: 'rel', u, v, snap });
 
-/** Sofia Tech Park's John Atanasoff Forum, where a new game starts. */
-const TECH_PARK: AnchorSpec = { kind: 'landmark', name: 'Форум „Джон Атанасов“|John Atanasoff Forum', snap: 'none', fallback: rel(0.26, 0.42, 'none') };
+/**
+ * Where a new game starts: behind the wheel on бул. „Цариградско шосе“, in the lanes out
+ * towards Mladost, 160 m before the Shell (the first payphone), McDonald's ahead on the left.
+ */
+const START: AnchorSpec = {
+  kind: 'near', dist: 160, bearing: 272, snap: 'lane',
+  of: { kind: 'landmark', name: 'Shell', snap: 'none', fallback: rel(0.22, 0.7, 'none') },
+};
 
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 export const WORLD_CONFIG = {
@@ -44,11 +50,8 @@ export const WORLD_CONFIG = {
   /** The home district's name; elsewhere the HUD names the nearest mapped neighbourhood. */
   district: 'кв. Полигона',
   city: 'София',
-  /**
-   * A new game starts in Sofia Tech Park, on the pavement across the street from the
-   * John Atanasoff Forum, looking at it.
-   */
-  playerStart: { kind: 'near', dist: 50, bearing: 135, snap: 'curb', of: TECH_PARK, face: TECH_PARK } as AnchorSpec,
+  /** A new game starts in your car (`starterVehicle.startInside`), here. */
+  playerStart: START,
   /** Where you wake up after dying / being arrested (real hospital and square). */
   hospital: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'curb', fallback: rel(0.3, 0.62) } as AnchorSpec,
   policeStation: { kind: 'landmark', name: 'пл. Тракия', snap: 'curb', fallback: rel(0.1, 0.65) } as AnchorSpec,
@@ -59,14 +62,11 @@ export const WORLD_CONFIG = {
     { weapon: 'pistol', ammo: 40 },
   ],
   /**
-   * Your car, parked by the kerb right beside you where the game starts: the BMW M5, the
-   * fastest in the game. It is yours (driving off in it is no theft), it is never cleared
-   * away, and a new one is waiting here after a wreck.
+   * Your car: the BMW M5, the fastest in the game. A new game starts behind its wheel
+   * (`startInside`). It is yours (driving off in it is no theft), it is never cleared away,
+   * and a new one is waiting at `at` after a wreck.
    */
-  starterVehicle: {
-    vehicle: 'm5',
-    at: { kind: 'near', dist: 48, bearing: 141, snap: 'park', of: TECH_PARK } as AnchorSpec,
-  },
+  starterVehicle: { vehicle: 'm5', at: START, startInside: true },
   /** Pickup dropped by people who are carrying cash. */
   lootPickup: 'cash',
   playerLook: { shirt: '#c8473b', pants: '#27303d', skin: '#e2b48c', hair: '#2a2018', hat: 'none', hatColor: '#000000', build: 1.08 },

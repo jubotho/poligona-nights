@@ -26,10 +26,6 @@ export class Anchors {
     } else {
       res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
     }
-    if (spec.face) {
-      const t = this.resolve(spec.face);
-      res = { ...res, angle: Math.atan2(t.y - res.y, t.x - res.x) };
-    }
     this.cache.set(key, res);
     return res;
   }
@@ -107,6 +103,7 @@ export class Anchors {
       mode === 'yard'
         ? this.w.nav.nearestEdge(p.x, p.y, 260 * M, (e) => inPlay(e) && e.road.cls === 'service' && e.from.core && e.to.core)
         : null;
+    if (!hit && mode === 'lane') hit = this.w.nav.nearestEdge(p.x, p.y, 200 * M, (e) => inPlay(e) && e.from.core && e.to.core);
     if (!hit) {
       hit = this.w.nav.nearestEdge(p.x, p.y, 2000 * M, (e) =>
         inPlay(e) && e.from.core && e.to.core && (mode === 'yard' || (e.road.cls !== 'trunk' && e.road.cls !== 'link' && e.road.cls !== 'track')));
@@ -146,8 +143,9 @@ export class Anchors {
         if (clear) return { x: cx, y: cy, angle: s > 0 ? angle : angle + Math.PI, label: name(cx, cy) };
       }
     }
-    // on the carriageway: right-hand lane for two-way streets
-    const off = e.road.oneway || e.road.cls === 'service' ? 0 : e.road.laneWidth * 0.5;
+    // on the carriageway: right-hand lane for two-way streets (and for a lane anchor, of a one-way carriageway too)
+    const off =
+      mode === 'lane' && e.road.oneway ? Math.max(0, e.road.width / 2 - e.road.laneWidth * 0.5) : e.road.oneway || e.road.cls === 'service' ? 0 : e.road.laneWidth * 0.5;
     return { x: hit.x + rx * off, y: hit.y + ry * off, angle, label: name(hit.x, hit.y) };
   }
 }

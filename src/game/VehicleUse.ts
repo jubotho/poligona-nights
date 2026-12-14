@@ -5,7 +5,7 @@ import type { Game } from '../Game';
 
 /**
  * The player and cars: getting in and out, damage, fire and wrecks, tyre marks,
- * and the family car that waits by the kerb (`WORLD_CONFIG.starterVehicle`).
+ * and the player's own car (`WORLD_CONFIG.starterVehicle`).
  */
 export class VehicleUse {
   /** The player's own car. */

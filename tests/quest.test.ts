@@ -488,35 +488,26 @@ describe('Mission content', () => {
     }
   });
 
-  it('starts in Sofia Tech Park, looking at the John Atanasoff Forum, with the M5 parked by the kerb', () => {
+  it('starts behind the wheel of the M5 on Tsarigradsko shose, heading out towards Mladost', () => {
     const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
-    const forum = world.buildings.find((b) => b.name === 'Форум „Джон Атанасов“')!;
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
     const def = VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]!;
-    // across the street from it, out of every wall, and the camera turned to it
-    expect(Math.hypot(start.x - forum.center.x, start.y - forum.center.y) / M).toBeLessThan(60);
-    expect(world.isInsideBuilding(start.x, start.y)).toBe(false);
-    const toForum = Math.atan2(forum.center.y - start.y, forum.center.x - start.x);
-    expect(Math.cos(toForum - start.angle)).toBeGreaterThan(0.99);
-    // the fastest car in the game
+    expect(WORLD_CONFIG.starterVehicle.startInside).toBe(true);
+    expect(Math.hypot(car.x - start.x, car.y - start.y)).toBeLessThan(1);
+    // in a lane of the boulevard, facing the way it drives (south-east), the Shell payphone ahead
+    const lane = world.nav.nearestEdge(car.x, car.y, 10 * M)!.edge;
+    expect(lane.road.name).toContain('Цариградско');
+    expect(Math.cos(car.angle) * lane.dirX + Math.sin(car.angle) * lane.dirY).toBeGreaterThan(0.99);
+    expect(Math.cos(car.angle)).toBeGreaterThan(0.5);
+    expect(Math.sin(car.angle)).toBeGreaterThan(0.5);
+    const shell = world.resolveAnchor({ kind: 'landmark', name: 'Shell', snap: 'none' });
+    expect(Math.hypot(shell.x - car.x, shell.y - car.y) / M).toBeLessThan(200);
+    // the fastest car in the game, and yours alone
     expect(def.maxSpeed).toBe(Math.max(...VEHICLES.map((v) => v.maxSpeed)));
-    // the car is yours alone, stands within a few steps, and is off the tarmac along its whole length
     expect(def.trafficWeight + def.parkedWeight).toBe(0);
     expect(def.colors).toHaveLength(1);
-    const gap = Math.hypot(car.x - start.x, car.y - start.y) / M;
-    expect(gap).toBeGreaterThan(def.length / 2 + 1);
-    expect(gap).toBeLessThan(12);
-    for (const along of [-def.length / 2, 0, def.length / 2]) {
-      const x = car.x + Math.cos(car.angle) * along * M,
-        y = car.y + Math.sin(car.angle) * along * M;
-      expect(world.isInsideBuilding(x, y)).toBe(false);
-      expect(world.roadClearance(x, y, 12 * M, (r) => r.drivable)).toBeGreaterThan((def.width / 2) * M);
-    }
-    // parallel to the street it is parked on
-    const street = world.nav.nearestEdge(car.x, car.y, 12 * M)!.edge;
-    expect(Math.abs(Math.cos(car.angle) * street.dirX + Math.sin(car.angle) * street.dirY)).toBeGreaterThan(0.99);
   });
 
   it('anchors every objective to the real Poligona map: on the map, out of walls, reachable by road', () => {

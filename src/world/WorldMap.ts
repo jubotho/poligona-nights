@@ -28,11 +28,10 @@ export type AnchorSpec = (
 ) & {
   /**
    * road = on the carriageway, curb = on the pavement, park = parked beside the carriageway
-   * and parallel to it, yard = hidden service road, none = as is.
+   * and parallel to it, yard = hidden service road, lane = in the lane of the nearest
+   * carriageway whatever its class (a boulevard too), facing the way it drives, none = as is.
    */
-  snap?: 'road' | 'curb' | 'park' | 'yard' | 'none';
-  /** Turn to look at another place (a person standing here, a start); otherwise the snap decides. */
-  face?: AnchorSpec;
+  snap?: 'road' | 'curb' | 'park' | 'yard' | 'lane' | 'none';
   fallback?: AnchorSpec;
 };
 
