@@ -1,5 +1,5 @@
 import { BUILDING_STYLES, HOME } from '../data/buildings';
-import { MAP_BBOX, project } from './GeoProjection';
+import { MAP_BBOX, preferHome, project } from './GeoProjection';
 import type { CanopyData, ImageryManifest } from './Imagery';
 import { parseOsm } from './OsmParser';
 import { storeyHeight } from './osmTags';
@@ -42,8 +42,9 @@ export function buildingMatches(b: { osmId: number; name: string; houseNumber: s
 /** Give the buildings listed in `src/data/buildings.ts` their real colours and heights. */
 function applyBuildingStyles(map: ParsedMap): ParsedMap {
   for (const style of BUILDING_STYLES) {
-    for (const b of map.buildings) {
-      if (!buildingMatches(b, style.match)) continue;
+    // block numbers repeat across Sofia: the home district's block is the one meant
+    const hits = preferHome(map.buildings.filter((b) => buildingMatches(b, style.match)), (b) => b.center);
+    for (const b of hits) {
       if (style.wall) b.wallColor = style.wall;
       if (style.trim) b.trimColor = style.trim;
       if (style.label) b.label = style.label;
@@ -57,7 +58,7 @@ function applyBuildingStyles(map: ParsedMap): ParsedMap {
 }
 
 function findHome(map: ParsedMap): WorldExtras['home'] {
-  const b = map.buildings.find((o) => buildingMatches(o, HOME.match));
+  const b = preferHome(map.buildings.filter((o) => buildingMatches(o, HOME.match)), (o) => o.center)[0];
   return b ? { x: b.center.x, y: b.center.y, label: HOME.label } : null;
 }
 

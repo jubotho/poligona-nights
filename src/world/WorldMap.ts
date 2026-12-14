@@ -1,3 +1,4 @@
+import { inHomeArea } from './GeoProjection';
 import { clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/math';
 import type { AABB, Vec2 } from '../core/math';
 import { Anchors } from './Anchors';
@@ -7,6 +8,9 @@ import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
 import { SpatialHashGrid } from './SpatialHashGrid';
 import { buildCrossings, buildJunctions, buildLamps, buildParking, buildStreetLabels, buildTrees, stitchRoadIslands } from './WorldDressing';
+
+/** OSM `place` values that name a part of town. */
+const DISTRICT_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
 
 export type MapSource = 'baked' | 'overpass' | 'procedural';
 
@@ -346,6 +350,26 @@ export class WorldMap {
    * Find a named place. `name` may list alternatives separated by `|` (OSM names
    * get edited; the first alternative that exists wins).
    */
+  /**
+   * The neighbourhood a point lies in, as a local would name it: null inside the home
+   * district (its name is the game's own), else the nearest mapped suburb or quarter.
+   */
+  districtAt(x: number, y: number): string | null {
+    if (inHomeArea(x, y)) return null;
+    this.districts ??= this.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind));
+    let best: Landmark | null = null,
+      bestD = Infinity;
+    for (const l of this.districts) {
+      const d = (l.x - x) ** 2 + (l.y - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = l;
+      }
+    }
+    return best?.name ?? null;
+  }
+  private districts: Landmark[] | undefined;
+
   findLandmark(name: string): Landmark | null {
     for (const alt of name.split('|')) {
       const q = alt.trim().toLowerCase();
@@ -355,8 +379,9 @@ export class WorldMap {
       for (const lm of this.landmarks) {
         const n = lm.name.toLowerCase();
         if (!n.includes(q)) continue;
-        // prefer exact, outdoor, in-bounds matches
-        const score = (n === q ? 4 : 0) + (lm.indoor ? 0 : 2) + (this.inBounds(lm.x, lm.y) ? 1 : 0) + (lm.kind === 'building' ? 0.5 : 0);
+        // prefer exact matches in the home district (block numbers repeat across Sofia), outdoor, in bounds
+        const score =
+          (n === q ? 4 : 0) + (inHomeArea(lm.x, lm.y) ? 3 : 0) + (lm.indoor ? 0 : 2) + (this.inBounds(lm.x, lm.y) ? 1 : 0) + (lm.kind === 'building' ? 0.5 : 0);
         if (score > bestScore) {
           best = lm;
           bestScore = score;

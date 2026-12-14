@@ -1,3 +1,4 @@
+import { inHomeArea } from '../src/world/GeoProjection';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -491,7 +492,8 @@ describe('Mission content', () => {
   it('starts in front of бл. 55 with the family car parked by the kerb', () => {
     const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
-    const block = world.buildings.find((b) => b.houseNumber === 'бл. 55')!;
+    // block numbers repeat across Sofia: the game means Poligona's бл. 55
+    const block = world.buildings.find((b) => b.houseNumber === 'бл. 55' && inHomeArea(b.center.x, b.center.y))!;
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
     const def = VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]!;

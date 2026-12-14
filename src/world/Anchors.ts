@@ -1,3 +1,4 @@
+import { inHomeArea } from './GeoProjection';
 import { bboxOf, clamp, hashStr, M } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { NavEdge } from './NavGraph';
@@ -49,6 +50,9 @@ export class Anchors {
           }
         }
         if (pts.length === 0) return null;
+        // a street that runs on past the home district is meant where it crosses it
+        const inHome = pts.filter((m) => inHomeArea(m.x, m.y));
+        if (inHome.length > 1) pts.splice(0, pts.length, ...inHome);
         const bb = bboxOf(pts);
         const alongX = bb.maxX - bb.minX >= bb.maxY - bb.minY;
         pts.sort((a, b) => (alongX ? a.x - b.x : a.y - b.y));

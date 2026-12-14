@@ -41,3 +41,18 @@ export function projectBBox(b: { south: number; west: number; north: number; eas
   const se = project(b.south, b.east);
   return { minX: nw.x, minY: nw.y, maxX: se.x, maxY: se.y };
 }
+
+/** The home district (Poligona) in world px: repeated names and block numbers resolve here first. */
+export const HOME_AREA: AABB = projectBBox(MAP_AREA.home);
+
+export const inHomeArea = (x: number, y: number): boolean =>
+  x >= HOME_AREA.minX && x <= HOME_AREA.maxX && y >= HOME_AREA.minY && y <= HOME_AREA.maxY;
+
+/** Of several places answering to one name, the ones in the home district (all of them when none is). */
+export function preferHome<T>(items: T[], at: (t: T) => Vec2): T[] {
+  const home = items.filter((t) => {
+    const p = at(t);
+    return inHomeArea(p.x, p.y);
+  });
+  return home.length > 0 ? home : items;
+}
