@@ -1,6 +1,6 @@
 import { HOME } from '../data/buildings';
 import { MAP_BBOX, preferHome, project } from './GeoProjection';
-import type { ImageryManifest, PhotoCarsData } from './Imagery';
+import type { CanopyData, ImageryManifest, PhotoCarsData } from './Imagery';
 import { parseOsm } from './OsmParser';
 import type { OsmData, ParsedMap } from './OsmParser';
 import { generateProceduralOsm } from './ProceduralMap';
@@ -57,21 +57,23 @@ async function fetchJson<T>(path: string): Promise<T | null> {
 
 /**
  * Optional aerial imagery baked by `npm run fetch-imagery`: the tile manifest (the
- * minimap and the Tab map) and the parked cars detected in the photos. Both only make
- * sense on the real map.
+ * minimap and the Tab map), the parked cars and the tree crowns detected in the photos.
+ * They only make sense on the real map.
  */
 async function loadImageryExtras(): Promise<WorldExtras> {
   // `?imagery=off` plays without the photos even when they are baked: how a public build looks
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'off') return {};
-  const [manifest, cars] = await Promise.all([
+  const [manifest, cars, canopy] = await Promise.all([
     fetchJson<ImageryManifest>('imagery/manifest.json'),
     fetchJson<PhotoCarsData>('imagery/cars.json'),
+    fetchJson<CanopyData>('imagery/canopy.json'),
   ]);
   if (!manifest || !manifest.levels || Object.keys(manifest.levels).length === 0) return {};
   return {
     imagery: manifest,
     // heading clockwise from north → angle from east, y south
     photoCars: cars?.cars?.map(([lat, lon, h]) => ({ ...project(lat, lon), angle: ((h - 90) * Math.PI) / 180 })),
+    crowns: canopy?.trees?.map(([lat, lon, r]) => ({ ...project(lat, lon), r })),
   };
 }
 

@@ -56,6 +56,9 @@ export interface RayHit {
   building: Building;
 }
 
+/** A tree crown seen in the aerial photos: world px, radius in metres. */
+export interface Crown { x: number; y: number; r: number }
+
 /** Where a car may be parked. `photo`: a real car stands there in the aerial photos. */
 export interface ParkingSpot { x: number; y: number; angle: number; area: number; used: boolean; photo?: boolean }
 
@@ -69,6 +72,8 @@ export interface WorldExtras {
   photoCars?: { x: number; y: number; angle: number }[];
   /** The place the player calls home, shown on the maps. */
   home?: { x: number; y: number; label: string } | null;
+  /** Tree crowns detected in the imagery. */
+  crowns?: Crown[];
 }
 
 const BUILDING_CELL = 30 * M;
@@ -86,6 +91,9 @@ export class WorldMap {
   readonly buildingGrid = new SpatialHashGrid<Building>(BUILDING_CELL);
   readonly roadGrid = new SpatialHashGrid<Road>(BUILDING_CELL);
   readonly areaGrid = new SpatialHashGrid<LandArea>(BUILDING_CELL * 2);
+  /** Tree crowns from the aerial photos (none without them): the 3D view keeps them off the ground. */
+  readonly crowns: Crown[];
+  readonly crownGrid = new SpatialHashGrid<Crown>(BUILDING_CELL);
 
   /** Drivable graph (traffic, police, GPS). */
   readonly nav: NavGraph;
@@ -96,7 +104,6 @@ export class WorldMap {
   /** Aerial imagery of this map, when it has been baked. */
   readonly imagery: ImageryManifest | null;
   readonly home: { x: number; y: number; label: string } | null;
-  /** Road nodes where three or more street ends meet (lane paint stops there). */
 
   /** Every road touching each OSM node, with the index of the node along it. */
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
@@ -107,6 +114,8 @@ export class WorldMap {
   constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}) {
     this.imagery = extras.imagery ?? null;
     this.home = extras.home ?? null;
+    this.crowns = extras.crowns ?? [];
+    for (const c of this.crowns) this.crownGrid.insert(c, c.x - c.r * M, c.y - c.r * M, c.x + c.r * M, c.y + c.r * M);
     this.bounds = parsed.bounds;
     this.extent = parsed.extent;
     this.roads = parsed.roads;

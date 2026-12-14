@@ -14,4 +14,22 @@ export const GOOGLE_3D = {
    * (owner's decision, 2026-12-14). Only in the browser's cache, never on our server.
    */
   cacheDays: 30,
+  /**
+   * The ground everything of ours stands on (render/three/TerrainMap.ts): the city seen
+   * from straight above, `size` metres square round the player, in `texels`² heights,
+   * taken every `every` seconds and blended in over `blend` seconds. Tiles round the
+   * player are kept loaded as sharp as `detail` pixels across `size` would need.
+   */
+  terrain: {
+    size: 640,
+    texels: 320,
+    detail: 640,
+    every: 0.5,
+    blend: 0.4,
+    /** Bumps narrower than 2 × bump + 1 texels are planed off (parked cars, lamp posts). */
+    bump: 4,
+    /** Metres round building footprints and tree crowns that are never taken for ground. */
+    wallMargin: 1.5,
+    crownMargin: 1,
+  },
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bakes aerial imagery of Poligona, Sofia into public/imagery/ (tiles + manifest) for
-// the minimap and the Tab map, and finds where cars are parked in it
-// (public/imagery/cars.json, scripts/imagery/detectCars.mjs).
+// the minimap and the Tab map, and finds where trees stand and cars are parked in it
+// (public/imagery/canopy.json and cars.json, scripts/imagery/detect*.mjs).
 //
 // Run once during setup (`npm run fetch-imagery`). The game only reads the baked files.
 // Downloads are kept in scripts/.cache/imagery and never requested again, so re-running
@@ -17,11 +17,14 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { detectCanopy } from './imagery/detectCanopy.mjs';
 import { detectCars } from './imagery/detectCars.mjs';
 
 /** Extra ground around the playable rectangle, in metres (the camera sees past the border). */
 const MARGIN_M = 230;
 const ZOOMS = [15, 16, 17, 18, 19];
+/** Zoom used for tree crowns (0.44 m per pixel at this latitude). */
+const CANOPY_ZOOM = 18;
 /** Zoom used for parked cars (0.22 m per pixel: a car is about 20 × 8 pixels). */
 const CARS_ZOOM = 19;
 const TILE = 256;
@@ -183,6 +186,11 @@ async function main() {
   await writeFile(resolve(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(`manifest: levels ${zooms.join(', ')}`);
 
+  if (levels[CANOPY_ZOOM]) {
+    const trees = await detectCanopy(levels[CANOPY_ZOOM], CANOPY_ZOOM, tilePath, BBOX);
+    await writeFile(resolve(OUT, 'canopy.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CANOPY_ZOOM, trees }));
+    console.log(`canopy: ${trees.length} tree crowns`);
+  }
   if (levels[CARS_ZOOM]) {
     try {
       const map = JSON.parse(await readFile(resolve(HERE, '../public/poligona_map.json'), 'utf8'));

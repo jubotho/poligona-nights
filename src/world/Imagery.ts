@@ -23,6 +23,11 @@ export interface ImageryManifest {
   lean?: [number, number];
 }
 
+/** `public/imagery/canopy.json`: tree crowns found in the imagery, as [lat, lon, radius m]. */
+export interface CanopyData {
+  trees: [number, number, number][];
+}
+
 /** `public/imagery/cars.json`: parked cars found in the imagery, as [lat, lon, heading° clockwise from north]. */
 export interface PhotoCarsData {
   cars: [number, number, number][];

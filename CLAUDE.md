@@ -101,7 +101,8 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | the place the player calls home | `HOME` in `src/data/buildings.ts` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors, `buildings.ts`, HOME) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
-| something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects); the city itself is Google's, never ours |
+| something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
+| how what we draw finds the real ground (it climbs and falls; the game is flat) | `render/three/TerrainMap.ts` (Google's city seen from above, roofs and crowns cut out), tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
 | where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
@@ -125,6 +126,9 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   city plus our actors and effects; `CameraRigs`: first / third person); `src/render/hud/`
   is the HUD drawn on the 2D canvas over it. `V` switches the view, saved in
   localStorage. The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
+- The simulation is flat, the real district is not: everything drawn in 3D (and the
+  camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap` (flat
+  without Google's tiles). Never place anything at a fixed y.
 - The 3D view installs `camera.projector`. Gameplay code must go through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
   cone out to the draw distance, not a rectangle, and `viewBounds` is the whole square
@@ -164,7 +168,7 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 | --- | --- |
 | `npm run dev` | Vite dev server (http://localhost:5173) |
 | `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
-| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map) and parked cars into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map), parked cars and tree crowns into `public/imagery/` (`-- --offline` to rebuild from cache) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest unit tests (data, world, quest logic, file-size caps) |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
