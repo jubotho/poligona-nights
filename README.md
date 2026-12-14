@@ -137,7 +137,8 @@ third person only and draws its own controls; hold the phone sideways.
 | Minimap | Tap: the map (drag, pinch to zoom, tap = waypoint, `✕` closes) |
 | `❚❚` | Pause |
 
-On Android the game fills the screen when play starts. On an iPhone, *Share → Add
+While you play, the screen does not dim (in menus and paused it may again). On
+Android the game fills the screen when play starts. On an iPhone, *Share → Add
 to Home Screen* gives it the whole screen and keeps the 30-day tile cache (in a
 Safari tab, Safari clears it after 7 days without a visit). A phone draws the city a
 little less sharp and holds fewer tiles in memory (`GOOGLE_3D.phone`), so the

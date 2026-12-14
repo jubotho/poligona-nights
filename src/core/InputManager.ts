@@ -1,5 +1,5 @@
 import { LOOK_SENSITIVITY } from '../data/views';
-import { TOUCH_FIRST, enterFullscreen } from './Device';
+import { TOUCH_FIRST, enterFullscreen, screenOn } from './Device';
 import { TouchInput } from './TouchInput';
 
 export type Action =
@@ -54,11 +54,14 @@ export class InputManager {
   private gestured = false;
   /** Go full screen at the next lifted finger (browsers allow it only right after a gesture). */
   private fullscreenNext = false;
+  /** Playing on a phone: the screen must not dim (taken at the next lifted finger). */
+  private awake = false;
 
   constructor(private readonly target: HTMLCanvasElement) {
     this.touches = this.touch
       ? new TouchInput(target, () => {
           this.gesture();
+          if (this.awake) screenOn(true);
           if (this.fullscreenNext) {
             this.fullscreenNext = false;
             enterFullscreen();
@@ -96,6 +99,12 @@ export class InputManager {
     } catch {
       /* not allowed right now */
     }
+  }
+  /** While playing on a phone the screen stays on; in menus and paused it may dim again. */
+  keepAwake(on: boolean): void {
+    if (on === this.awake) return;
+    this.awake = on;
+    if (!on) screenOn(false);
   }
   unlockPointer(): void {
     if (this.pointerLocked) document.exitPointerLock();

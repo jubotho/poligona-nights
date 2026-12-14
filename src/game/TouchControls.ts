@@ -41,6 +41,8 @@ export class TouchControls {
       g.session.save();
     }
     L.mode = this.mode();
+    // playing: the screen must not dim under a thumb that holds the gas
+    inp.keepAwake(g.state === 'playing');
     this.place(w, h);
     g.ui.touch = L;
 

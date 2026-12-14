@@ -45,6 +45,37 @@ export function enterFullscreen(): void {
     });
 }
 
+let wake: WakeLockSentinel | null = null;
+let waking = false;
+let wanted = false;
+/**
+ * Keep the screen from dimming (Screen Wake Lock: Android Chrome, iPhone Safari 16.4+),
+ * or let it dim again. Ask from a gesture: some browsers refuse otherwise. The browser
+ * lets go by itself when the page is hidden; the next ask takes it again.
+ */
+export function screenOn(on: boolean): void {
+  if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+  wanted = on;
+  if (!on) {
+    if (wake && !wake.released) void wake.release().catch(() => {});
+    wake = null;
+    return;
+  }
+  if ((wake && !wake.released) || waking || document.visibilityState !== 'visible') return;
+  waking = true;
+  navigator.wakeLock
+    .request('screen')
+    .then((s) => {
+      // paused while the browser was answering: let go at once
+      if (wanted) wake = s;
+      else void s.release().catch(() => {});
+    })
+    .catch(() => {
+      /* not allowed here: the screen may dim */
+    })
+    .finally(() => (waking = false));
+}
+
 /** The edges of the screen a notch or the home bar cover, in CSS pixels. */
 export interface Insets {
   l: number;
