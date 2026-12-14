@@ -64,7 +64,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | --- | --- |
 | weapon / vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
-| a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/Game.ts` |
+| a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/EntityRenderer.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/Actors3D.ts` |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
@@ -78,6 +78,11 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 
 ## Conventions
 
+- **Where code goes.** `src/Game.ts` is only the root: entities, systems, step order,
+  spawning. World behaviour lives in `src/systems/`; the player's side in `src/game/`, one
+  concern per file (controls, vehicle use, interaction, life, GPS, messages, session,
+  presentation, the story host for quests / dialogs). A new concern gets a new module
+  owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
 - **One simulation, two views.** `src/render/` is the 2D view plus everything shared
   (HUD, imagery streaming, lane-paint rules); `src/render/three/` is the 3D view.
   `Renderer` picks one (`V` toggles, saved in localStorage). Anything a player needs

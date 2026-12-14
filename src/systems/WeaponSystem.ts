@@ -99,7 +99,7 @@ export class WeaponSystem {
       if (this.hintTimer <= 0) {
         this.hintTimer = 2.5;
         const usable = WEAPONS.filter((x) => x.driveBy).map((x) => x.name).join(' / ');
-        g.notify(usable ? `Only the ${usable} fires from the driver’s seat` : 'You cannot shoot while driving', '#ffc233');
+        g.messages.notify(usable ? `Only the ${usable} fires from the driver’s seat` : 'You cannot shoot while driving', '#ffc233');
       }
       return;
     }
@@ -174,7 +174,7 @@ export class WeaponSystem {
       const a = Math.atan2(p.y - n.y, p.x - n.x);
       p.knockX += Math.cos(a) * w.knockback * M * 0.5;
       p.knockY += Math.sin(a) * w.knockback * M * 0.5;
-      g.damagePlayer(w.damage * 0.45, 'melee');
+      g.life.damage(w.damage * 0.45, 'melee');
       g.audio.punch(p.x, p.y);
     }
   }
@@ -200,7 +200,7 @@ export class WeaponSystem {
     for (const v of this.tmpV) {
       if (segmentVsObb(p.x, p.y, p.x + Math.cos(angle) * w.range * M, p.y + Math.sin(angle) * w.range * M, v) >= 0) {
         hit = true;
-        g.damageVehicle(v, 2, byPlayer, 'melee');
+        g.vehicleUse.damage(v, 2, byPlayer, 'melee');
       }
     }
     if (hit) {
@@ -320,8 +320,8 @@ export class WeaponSystem {
         g.audio.hit(hx, hy);
         // the car you are driving shrugs off small-arms fire better than a parked one
         const armour = hitV.driver === 'player' && !pr.byPlayer ? 0.36 : 0.55;
-        g.damageVehicle(hitV, pr.damage * armour, pr.byPlayer, w.id);
-        if (hitV.driver === 'player' && !pr.byPlayer && chance(0.22)) g.damagePlayer(pr.damage * 0.25, w.id);
+        g.vehicleUse.damage(hitV, pr.damage * armour, pr.byPlayer, w.id);
+        if (hitV.driver === 'player' && !pr.byPlayer && chance(0.22)) g.life.damage(pr.damage * 0.25, w.id);
         if (pr.byPlayer) {
           if (hitV.brain?.faction === 'police') g.reportCrime('cop_assault', hx, hy);
           else if (hitV.brain?.kind === 'traffic') hitV.brain.panic = rnd(5, 9);
@@ -336,7 +336,7 @@ export class WeaponSystem {
         p.knockX += Math.cos(dir) * w.knockback * M * 0.3;
         p.knockY += Math.sin(dir) * w.knockback * M * 0.3;
         g.fx.blood(hx, hy, dir, 4);
-        g.damagePlayer(pr.damage * 0.33, w.id);
+        g.life.damage(pr.damage * 0.33, w.id);
         g.audio.hit(hx, hy);
       }
     }
@@ -379,7 +379,7 @@ export class WeaponSystem {
       v.vx += Math.cos(a) * k;
       v.vy += Math.sin(a) * k;
       v.spin += rnd(-3, 3) * f;
-      g.damageVehicle(v, damage * f * 0.9, byPlayer, 'explosion');
+      g.vehicleUse.damage(v, damage * f * 0.9, byPlayer, 'explosion');
       // a destroyed car goes up moments later: chain explosions
       if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = rnd(0.2, 0.55);
     }
@@ -391,7 +391,7 @@ export class WeaponSystem {
         const a = Math.atan2(p.y - y, p.x - x);
         p.knockX += Math.cos(a) * 14 * M * f;
         p.knockY += Math.sin(a) * 14 * M * f;
-        g.damagePlayer(damage * f * 0.55, 'explosion');
+        g.life.damage(damage * f * 0.55, 'explosion');
       }
     }
     g.bus.emit('EXPLOSION', { x, y, radius, byPlayer });

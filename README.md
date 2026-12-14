@@ -124,8 +124,12 @@ public/poligona_map.json    Baked OSM data
 public/imagery/             Baked aerial photos (git-ignored, personal use only)
 src/
   main.ts                   Bootstrap + fixed-timestep loop (60 Hz step, interpolated render)
-  Game.ts                   Simulation root: step order, interaction, respawn, saving,
-                            quest-action registry (QUEST_ACTIONS)
+  Game.ts                   Simulation root: live entities, systems, step order, spawning
+  game/                     The player's side, one concern per file: PlayerControls (input →
+                            intent), VehicleUse (cars, wrecks, family car), Interaction ([F],
+                            pickups), PlayerLife (damage, respawn), Gps, Messages, Session
+                            (new / continue / save), Presentation (camera, audio mix),
+                            StoryHost (bridge to quests / dialogs), QuestActions (QUEST_ACTIONS)
   core/                     EventBus, InputManager, Camera, AudioSynth, SaveSystem, math
   world/                    GeoProjection, OsmParser, NavGraph (A*), SpatialHashGrid,
                             WorldMap (collision, anchors, street labels), MapLoader,
@@ -304,7 +308,7 @@ opens on a see-through building.
 New *behaviours* are engine work, each with a small registry:
 
 - a new objective kind → `STEP_HANDLERS` in `src/systems/QuestSystem.ts`
-- a new quest / dialog verb → `QUEST_ACTIONS` in `src/Game.ts`
+- a new quest / dialog verb → `QUEST_ACTIONS` in `src/game/QuestActions.ts`
 - a new AI behaviour → `BRAINS` in `src/entities/Npc.ts`
 - a new vehicle part → `VEHICLE_FEATURES` in `src/render/EntityRenderer.ts` (2D sprite)
   and `VEHICLE_FEATURES_3D` in `src/render/three/Actors3D.ts` (3D model)

@@ -182,7 +182,7 @@ export class Renderer {
     // ---- things on the ground
     for (const ph of g.payphones) if (vis(ph.x, ph.y)) this.ents.payphone(ctx, ph.x, ph.y, ph.angle, ph.ringing, time);
     for (const pk of g.pickups) if (pk.active && vis(pk.x, pk.y)) this.ents.pickup(ctx, pk.def, pk.x, pk.y, time);
-    const marker = g.state === 'playing' ? g.gpsTarget() : null;
+    const marker = g.state === 'playing' ? g.gps.target() : null;
     if (marker && marker.kind === 'place') this.ents.beacon(ctx, marker, cam.rx, cam.ry, time, marker.label === 'WAYPOINT' ? '#28e0ff' : PINK);
 
     // ---- people and vehicles
@@ -339,7 +339,7 @@ export class Renderer {
     for (const ph of g.payphones) glow(ph.x, ph.y, (ph.ringing ? 7 + Math.sin(time * 8) : 4.5) * M, ph.ringing ? '255,70,160' : '110,170,255', 0.8);
     for (const pk of g.pickups) if (pk.active) glow(pk.x, pk.y, 3 * M, this.rgb(pk.def.color), 0.7);
     for (const f of g.fx.lights) glow(f.x, f.y, f.r, f.color, Math.min(1, (f.life / f.max) * 1.2));
-    const m = g.state === 'playing' ? g.gpsTarget() : null;
+    const m = g.state === 'playing' ? g.gps.target() : null;
     if (m) glow(m.x, m.y, 7 * M, '255,70,160', 0.6);
     l.globalAlpha = 1;
   }

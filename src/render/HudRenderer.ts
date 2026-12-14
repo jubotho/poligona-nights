@@ -1,4 +1,5 @@
-import type { Game, Rect } from '../Game';
+import type { Game } from '../Game';
+import type { Rect } from '../game/types';
 import { M, TAU, clamp, clamp01, dist } from '../core/math';
 import type { AABB } from '../core/math';
 import { getCharacter } from '../data/characters';
@@ -157,8 +158,8 @@ export class HudRenderer {
       this.vehiclePanel(c, g, w, h);
     }
     this.banner(c, g, w, h);
-    if (!g.dialog.active && g.state === 'playing' && !g.downKind) this.crosshair(c, g);
-    if (g.downKind) this.down(c, g, w, h);
+    if (!g.dialog.active && g.state === 'playing' && !g.life.downKind) this.crosshair(c, g);
+    if (g.life.downKind) this.down(c, g, w, h);
     if (g.state === 'paused') this.pause(c, g, w, h);
     c.globalAlpha = 0.4;
     this.text(c, `${fps.toFixed(0)} fps`, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);
@@ -212,15 +213,15 @@ export class HudRenderer {
     c.scale(ms, ms);
     c.translate(-f.x, -f.y);
     this.map.drawTactical(c, view, ms, false);
-    if (g.gpsPath.length > 1) {
+    if (g.gps.path.length > 1) {
       c.strokeStyle = PINK;
       c.lineWidth = 3.2 / ms;
       c.lineJoin = 'round';
       c.lineCap = 'round';
       c.globalAlpha = 0.9;
       c.beginPath();
-      c.moveTo(g.gpsPath[0]!.x, g.gpsPath[0]!.y);
-      for (let i = 1; i < g.gpsPath.length; i++) c.lineTo(g.gpsPath[i]!.x, g.gpsPath[i]!.y);
+      c.moveTo(g.gps.path[0]!.x, g.gps.path[0]!.y);
+      for (let i = 1; i < g.gps.path.length; i++) c.lineTo(g.gps.path[i]!.x, g.gps.path[i]!.y);
       c.stroke();
       c.globalAlpha = 1;
     }
@@ -270,7 +271,7 @@ export class HudRenderer {
     }
     for (const n of g.npcs) if (n.active && n.hostile && n.type.faction === 'gang') dot(n.x, n.y, 2.6, '#ff4d5e');
     for (const v of g.vehicles) if (v.brain?.faction === 'gang' && !v.wreck) dot(v.x, v.y, 3.2, '#ff4d5e');
-    if (g.waypoint) dot(g.waypoint.x, g.waypoint.y, 4, CYAN, true);
+    if (g.gps.waypoint) dot(g.gps.waypoint.x, g.gps.waypoint.y, 4, CYAN, true);
     const target = g.quests.marker();
     if (target) {
       const p = at(target.x, target.y, true);
@@ -320,7 +321,7 @@ export class HudRenderer {
     c.save();
     rr(c, x0, py, S, 40 * u, 7);
     c.clip();
-    this.text(c, (g.streetName || 'Poligona').toUpperCase(), x0 + 10, py + 17 * u, `700 ${12.5 * u}px ${UI}`, '#ffffff');
+    this.text(c, (g.gps.streetName || 'Poligona').toUpperCase(), x0 + 10, py + 17 * u, `700 ${12.5 * u}px ${UI}`, '#ffffff');
     this.text(c, WORLD_CONFIG.district, x0 + 10, py + 32 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.55)');
     c.restore();
   }
@@ -485,7 +486,7 @@ export class HudRenderer {
   private toasts(c: CanvasRenderingContext2D, g: Game, w: number): void {
     const u = this.u;
     let y = 128 * u + (g.quests.active ? 30 * u : 0);
-    for (const t of g.toasts) {
+    for (const t of g.messages.toasts) {
       const age = this.t - t.born;
       if (age > 4) continue;
       const a = clamp01(age / 0.2) * clamp01((4 - age) / 0.6);
@@ -627,7 +628,7 @@ export class HudRenderer {
   }
 
   private pager(c: CanvasRenderingContext2D, g: Game, h: number): void {
-    const m = g.pager;
+    const m = g.messages.pager;
     if (!m) return;
     const u = this.u;
     const ch = getCharacter(m.from);
@@ -728,11 +729,11 @@ export class HudRenderer {
   }
 
   private prompt(c: CanvasRenderingContext2D, g: Game, w: number): void {
-    if (!g.prompt || g.dialog.active) return;
+    if (!g.interaction.prompt || g.dialog.active) return;
     const u = this.u;
-    const s = g.camera.worldToScreen(g.promptX, g.promptY);
+    const s = g.camera.worldToScreen(g.interaction.promptX, g.interaction.promptY);
     c.font = `700 ${13 * u}px ${UI}`;
-    const tw = c.measureText(g.prompt).width + 24;
+    const tw = c.measureText(g.interaction.prompt).width + 24;
     const x = clamp(s.x - tw / 2, 8, w - tw - 8),
       y = s.y - 58 * u;
     rr(c, x, y, tw, 26 * u, 13 * u);
@@ -741,12 +742,12 @@ export class HudRenderer {
     c.strokeStyle = CYAN;
     c.lineWidth = 1.4;
     c.stroke();
-    this.text(c, g.prompt, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
+    this.text(c, g.interaction.prompt, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
   }
 
   /** Directional arrow orbiting the player, pointing at the active objective. */
   private gpsArrow(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const t = g.gpsTarget();
+    const t = g.gps.target();
     if (!t || g.dialog.active || g.player.dead) return;
     const f = g.focus();
     const metres = dist(f.x, f.y, t.x, t.y) / M;
@@ -778,11 +779,11 @@ export class HudRenderer {
   }
 
   private banner(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const b = g.banner;
+    const b = g.messages.banner;
     if (!b) return;
     const age = this.t - b.born;
     if (age > b.life) {
-      g.banner = null;
+      g.messages.banner = null;
       return;
     }
     const u = this.u;
@@ -849,8 +850,8 @@ export class HudRenderer {
 
   private down(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
     const u = this.u;
-    const dead = g.downKind === 'dead';
-    const a = clamp01((3.6 - g.respawnTimer) / 0.6);
+    const dead = g.life.downKind === 'dead';
+    const a = clamp01((3.6 - g.life.respawnTimer) / 0.6);
     c.fillStyle = dead ? `rgba(90,0,18,${0.5 * a})` : `rgba(8,18,70,${0.55 * a})`;
     c.fillRect(0, 0, w, h);
     c.globalAlpha = a;
@@ -939,7 +940,7 @@ export class HudRenderer {
     const bw = 250 * u,
       bh = 52 * u;
     let by = ty + 92 * u;
-    if (g.hasSave) {
+    if (g.session.hasSave) {
       this.button(c, g, 'continue', 'CONTINUE', w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
       this.button(c, g, 'new', 'NEW GAME  [N]', w / 2 - bw / 2, by, bw, bh, false);
@@ -1063,7 +1064,7 @@ export class HudRenderer {
     c.setLineDash([14 / z, 9 / z]);
     c.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
     c.setLineDash([]);
-    if (g.gpsPath.length > 1) {
+    if (g.gps.path.length > 1) {
       c.strokeStyle = PINK;
       c.lineWidth = 4 / z;
       c.lineCap = 'round';
@@ -1071,8 +1072,8 @@ export class HudRenderer {
       c.setLineDash([10 / z, 8 / z]);
       c.lineDashOffset = (-this.t * 30) / z;
       c.beginPath();
-      c.moveTo(g.gpsPath[0]!.x, g.gpsPath[0]!.y);
-      for (let i = 1; i < g.gpsPath.length; i++) c.lineTo(g.gpsPath[i]!.x, g.gpsPath[i]!.y);
+      c.moveTo(g.gps.path[0]!.x, g.gps.path[0]!.y);
+      for (let i = 1; i < g.gps.path.length; i++) c.lineTo(g.gps.path[i]!.x, g.gps.path[i]!.y);
       c.stroke();
       c.setLineDash([]);
       c.lineDashOffset = 0;
@@ -1105,9 +1106,9 @@ export class HudRenderer {
       c.fill();
       this.label(c, 'OBJECTIVE', x, y - 16, `800 ${12 * u}px ${UI}`, PINK, true);
     }
-    if (g.waypoint) {
-      const x = sx(g.waypoint.x),
-        y = sy(g.waypoint.y);
+    if (g.gps.waypoint) {
+      const x = sx(g.gps.waypoint.x),
+        y = sy(g.gps.waypoint.y);
       c.strokeStyle = CYAN;
       c.lineWidth = 2.5;
       c.beginPath();

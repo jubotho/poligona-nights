@@ -225,7 +225,7 @@ export class WantedSystem {
     this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / 1.6 : -dt * 1.5));
     if (this.bustProgress >= 1) {
       this.bustProgress = 0;
-      g.playerBusted();
+      g.life.busted();
     }
 
     // ---- siren + flashing light bars

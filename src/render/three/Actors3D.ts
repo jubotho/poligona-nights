@@ -580,7 +580,7 @@ export class Actors3D {
     }
 
     // ---- mission beacon
-    const marker = playing ? g.gpsTarget() : null;
+    const marker = playing ? g.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
     if (marker) {
       const color = marker.label === 'WAYPOINT' ? CYAN : PINK;

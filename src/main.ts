@@ -35,10 +35,10 @@ async function boot(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const mode = renderer.toggleMode();
-    game.notify(mode === '3d' ? '3D view · V for top-down' : 'Top-down view · V for 3D', '#28e0ff');
+    game.messages.notify(mode === '3d' ? '3D view · V for top-down' : 'Top-down view · V for 3D', '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
-    if (game.state !== 'menu') game.save();
+    if (game.state !== 'menu') game.session.save();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.quiet();
@@ -55,7 +55,7 @@ async function boot(): Promise<void> {
     last = now;
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
-    game.frameInput(real);
+    game.controls.frame(real);
     input.endFrame();
     acc += real;
     let steps = 0;

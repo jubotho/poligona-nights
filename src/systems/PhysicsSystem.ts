@@ -158,7 +158,7 @@ export class PhysicsSystem {
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M) g.damageVehicle(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, false, 'crash');
+        if (-vn > 4 * M) g.vehicleUse.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, false, 'crash');
       }
       if (!any) break;
     }
@@ -291,8 +291,8 @@ export class PhysicsSystem {
     if (impact > 3.5 * M) {
       const base = (impact / M - 3.5) * 1.3 + 1;
       const playerInvolved = a.driver === 'player' || b.driver === 'player';
-      g.damageVehicle(a, (base * mb) / total * 2, playerInvolved && b.driver === 'player', 'crash');
-      g.damageVehicle(b, (base * ma) / total * 2, playerInvolved && a.driver === 'player', 'crash');
+      g.vehicleUse.damage(a, (base * mb) / total * 2, playerInvolved && b.driver === 'player', 'crash');
+      g.vehicleUse.damage(b, (base * ma) / total * 2, playerInvolved && a.driver === 'player', 'crash');
       if (playerInvolved) {
         const other = a.driver === 'player' ? b : a;
         if (other.brain?.faction === 'police') g.reportCrime('ram_police', cx, cy);
@@ -416,7 +416,7 @@ export class PhysicsSystem {
       player.invuln = 0.4;
       player.knockX = kx * 0.6;
       player.knockY = ky * 0.6;
-      g.damagePlayer((ms - 2.5) * 6.5 * heavy, 'vehicle');
+      g.life.damage((ms - 2.5) * 6.5 * heavy, 'vehicle');
       g.audio.hit(player.x, player.y);
     }
   }
