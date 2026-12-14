@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
-import { M, dist, pick, rnd, weightedPick } from '../core/math';
+import { M, dist, rnd, weightedPick } from '../core/math';
+import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
@@ -19,14 +20,21 @@ const DESPAWN = 175 * M;
  * parking bays with parked cars, and runs every AI driver's brain.
  */
 export class TrafficSystem {
-  private trafficEdges: NavEdge[] = [];
+  private trafficEdges: NearPicker<NavEdge>;
+  private parking: NearPicker<ParkingSpot>;
   private spots = new Map<Vehicle, ParkingSpot>();
   private timer = 0;
   /** Response units with the siren on (civilians give way to them). */
   sirens: Vehicle[] = [];
 
   constructor(private readonly g: Game) {
-    this.trafficEdges = g.world.nav.edges.filter((e) => e.traffic);
+    // spawn places are looked up around the player, so the size of the map does not matter
+    this.trafficEdges = new NearPicker(
+      g.world.nav.edges.filter((e) => e.traffic),
+      (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }),
+      50 * M,
+    );
+    this.parking = new NearPicker(g.world.parkingSpots, (p) => p, 50 * M);
   }
 
   /** Populate the streets around a point without caring about the camera (game start). */
@@ -107,10 +115,11 @@ export class TrafficSystem {
 
   private trySpawnTraffic(initial: boolean): boolean {
     const g = this.g;
-    if (this.trafficEdges.length === 0) return false;
+    if (this.trafficEdges.empty) return false;
     const f = g.focus();
     for (let tries = 0; tries < 14; tries++) {
-      const e = pick(this.trafficEdges);
+      const e = this.trafficEdges.pick(f.x, f.y, SPAWN_MAX);
+      if (!e) return false;
       const t = Math.random();
       const lane = Math.floor(Math.random() * e.lanes);
       const off = laneOffset(e, lane);
@@ -139,11 +148,11 @@ export class TrafficSystem {
 
   private trySpawnParked(initial: boolean): boolean {
     const g = this.g;
-    const spots = g.world.parkingSpots;
-    if (spots.length === 0) return false;
+    if (this.parking.empty) return false;
     const f = g.focus();
     for (let tries = 0; tries < 16; tries++) {
-      const spot = pick(spots);
+      const spot = this.parking.pick(f.x, f.y, 150 * M);
+      if (!spot) return false;
       if (spot.used) continue;
       const d = dist(spot.x, spot.y, f.x, f.y);
       if (d > 150 * M || (!initial && d < 45 * M)) continue;

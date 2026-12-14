@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
-import { M, dist, pick, rnd, weightedPick } from '../core/math';
+import { M, dist, rnd, weightedPick } from '../core/math';
+import { NearPicker } from '../core/NearPicker';
 import { NPC_TYPES } from '../data/npcs';
 import { WORLD_CONFIG } from '../data/world';
 import type { NavEdge } from '../world/NavGraph';
@@ -13,11 +14,16 @@ const DESPAWN = 120 * M;
  * player, removes them when far away, and spreads panic when shots are fired.
  */
 export class PedestrianSystem {
-  private edges: NavEdge[] = [];
+  private edges: NearPicker<NavEdge>;
   private timer = 0;
 
   constructor(private readonly g: Game) {
-    this.edges = g.world.pedNav.edges.filter((e) => g.world.inBounds((e.from.x + e.to.x) / 2, (e.from.y + e.to.y) / 2));
+    const mid = (e: NavEdge): { x: number; y: number } => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 });
+    this.edges = new NearPicker(
+      g.world.pedNav.edges.filter((e) => g.world.inBounds(mid(e).x, mid(e).y)),
+      mid,
+      40 * M,
+    );
     g.bus.on('WEAPON_FIRED', (e) => {
       if (e.loudness > 0) this.panic(e.x, e.y, (10 + e.loudness * 26) * M);
     });
@@ -72,10 +78,11 @@ export class PedestrianSystem {
 
   private trySpawn(initial: boolean): boolean {
     const g = this.g;
-    if (this.edges.length === 0) return false;
+    if (this.edges.empty) return false;
     const f = g.focus();
     for (let tries = 0; tries < 14; tries++) {
-      const e = pick(this.edges);
+      const e = this.edges.pick(f.x, f.y, SPAWN_MAX);
+      if (!e) return false;
       const t = Math.random();
       const side = Math.random() < 0.5 ? 1 : -1;
       const off = side * (e.road.cls === 'foot' ? rnd(0.2, 0.9) * M : e.road.width / 2 + rnd(0.8, 1.6) * M);
