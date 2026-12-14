@@ -138,7 +138,10 @@ third person only and draws its own controls; hold the phone sideways.
 | `❚❚` | Pause |
 
 On Android the game fills the screen when play starts. On an iPhone, *Share → Add
-to Home Screen* gives it the whole screen.
+to Home Screen* gives it the whole screen and keeps the 30-day tile cache (in a
+Safari tab, Safari clears it after 7 days without a visit). A phone draws the city a
+little less sharp and holds fewer tiles in memory (`GOOGLE_3D.phone`), so the
+browser does not close the page; the cache itself is the same 30 days.
 
 ## How it plays
 

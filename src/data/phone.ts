@@ -79,7 +79,12 @@ export const TOUCH = {
   hud: { refHeight: 480, min: 0.7, max: 1.2 },
   /** The minimap on a phone, as a part of its size on a computer. */
   minimap: 0.72,
+  /** The sharpest the screen is drawn (device pixels per CSS pixel; a computer allows 2). */
+  pixelRatio: 1.5,
 };
+
+/** Shown on the title screen of an iPhone playing in a Safari tab (core/Device.ts `IOS_TAB`). */
+export const IOS_HOME_SCREEN_HINT = 'iPhone: Share → Add to Home Screen. The whole screen, and the city stays saved for 30 days.';
 
 /** The controls, as the menus explain them on a phone. */
 export const TOUCH_HELP: [string, string][] = [

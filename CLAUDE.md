@@ -47,7 +47,10 @@ up in hospital, by staying in a burning car. The armed game lives on in git tag
    the key). Each page load is one billed session: automated runs (`smoke`, `showroom`)
    open the page with `?google=off` and get a plain ground instead. The player's browser
    keeps downloaded tiles for `cacheDays` (30) days and then fetches them again
-   (`public/google-tiles-sw.js`, owner's decision 2026-12-14). Never serve the tiles
+   (`public/google-tiles-sw.js`, owner's decision 2026-12-14), on phones too: the owner
+   calls it fundamental (2026-12-15). A phone only holds fewer tiles in memory
+   (`GOOGLE_3D.phone`), never a shorter cache; it needs HTTPS, and on an iPhone the Home
+   Screen (Safari clears a tab's data after 7 days without a visit). Never serve the tiles
    from our own server or store them anywhere else, never trace or reuse them, always
    show the attribution; the game still plays on OSM. How sharp they are:
    `src/data/google3d.ts`. Never fetch

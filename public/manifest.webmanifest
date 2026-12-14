@@ -1,0 +1,12 @@
+{
+  "name": "Poligona Nights",
+  "short_name": "Poligona",
+  "description": "A peaceful open-world driving game on the real streets of Poligona, Sofia.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07060f",
+  "theme_color": "#07060f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

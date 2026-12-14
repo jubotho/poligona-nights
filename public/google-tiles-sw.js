@@ -40,8 +40,9 @@ async function serve(e, req, url) {
   const hit = await cache.match(key);
   if (hit && fresh(hit)) return hit;
   const res = await fetch(req);
-  if (res.ok) e.waitUntil(store(cache, key, res.clone()));
-  e.waitUntil(sweepDaily(cache));
+  // a full disk (a phone) only means this tile is not kept: the game goes on
+  if (res.ok) e.waitUntil(store(cache, key, res.clone()).catch(() => {}));
+  e.waitUntil(sweepDaily(cache).catch(() => {}));
   return res;
 }
 

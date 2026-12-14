@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GLTFExtensionsPlugin, GoogleCloudAuthPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { TOUCH_FIRST } from '../../core/Device';
 import { GOOGLE_3D } from '../../data/google3d';
 import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
@@ -39,6 +40,9 @@ function keepTilesInBrowser(): void {
   navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}`, { scope: base }).catch((err: unknown) => {
     console.warn('[google] tile cache unavailable:', err);
   });
+  // ask the browser not to clear the cache when space runs low (granted at its discretion,
+  // e.g. to a game added to the Home Screen); refused or not, the 30 days still apply
+  void navigator.storage?.persist?.().catch(() => false);
 }
 
 export class GoogleTiles3D {
@@ -58,8 +62,9 @@ export class GoogleTiles3D {
     const tiles = (this.tiles = new TilesRenderer(ROOT));
     tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true, useRecommendedSettings: false }));
     // sharper than Google's default: the city is seen from the street, not from the air
-    tiles.errorTarget = GOOGLE_3D.errorTarget;
-    const mem = GOOGLE_3D.memory;
+    const profile = TOUCH_FIRST ? GOOGLE_3D.phone : GOOGLE_3D;
+    tiles.errorTarget = profile.errorTarget;
+    const mem = profile.memory;
     Object.assign(tiles.lruCache, { minSize: mem.minTiles, maxSize: mem.maxTiles, minBytesSize: mem.minBytes, maxBytesSize: mem.maxBytes });
     keepTilesInBrowser();
     const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
@@ -85,10 +90,13 @@ export class GoogleTiles3D {
       });
     });
 
+    // always on screen; on a phone low in the middle, between the thumbs' controls
     const a = (this.attribution = document.createElement('div'));
     a.style.cssText =
-      'position:fixed;right:10px;bottom:30px;z-index:5;pointer-events:none;font:600 11px/1.3 Arial,sans-serif;' +
-      'color:#fff;text-shadow:0 1px 2px #000;text-align:right;max-width:46vw';
+      (TOUCH_FIRST
+        ? 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));text-align:center;max-width:40vw;font:600 9px/1.2 Arial,sans-serif;'
+        : 'position:fixed;right:10px;bottom:30px;text-align:right;max-width:46vw;font:600 11px/1.3 Arial,sans-serif;') +
+      'z-index:5;pointer-events:none;color:#fff;text-shadow:0 1px 2px #000';
     document.body.appendChild(a);
   }
 

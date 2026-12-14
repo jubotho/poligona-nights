@@ -1,3 +1,5 @@
+import { TOUCH_FIRST } from '../core/Device';
+import { TOUCH } from '../data/phone';
 import type { Game } from '../Game';
 import type { WorldMap } from '../world/WorldMap';
 import { HudRenderer } from './HudRenderer';
@@ -38,7 +40,8 @@ export class Renderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // a phone's screen has more pixels than its GPU can fill every frame
+    this.dpr = Math.min(window.devicePixelRatio || 1, TOUCH_FIRST ? TOUCH.pixelRatio : 2);
     this.w = Math.max(320, window.innerWidth);
     this.h = Math.max(240, window.innerHeight);
     this.canvas.width = Math.round(this.w * this.dpr);

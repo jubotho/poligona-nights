@@ -18,6 +18,21 @@ function detect(): DeviceKind {
 export const DEVICE: DeviceKind = detect();
 export const TOUCH_FIRST = DEVICE === 'touch';
 
+/**
+ * An iPhone or iPad playing in a Safari tab, not from the Home Screen: Safari clears a
+ * site's stored data (the 30-day tile cache too) after 7 days without a visit, and
+ * gives the game only part of the screen. Added to the Home Screen it keeps both.
+ */
+export const IOS_TAB = ((): boolean => {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches;
+  return ios && !installed;
+})();
+
 /** Fill the screen, lying sideways, where the browser allows it (Android; an iPhone needs the Home Screen). */
 export function enterFullscreen(): void {
   if (typeof document === 'undefined' || document.fullscreenElement) return;

@@ -10,8 +10,18 @@ export const GOOGLE_3D = {
   /** Tiles kept in memory before the least recently seen are dropped. */
   memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.6e9, maxBytes: 0.9e9 },
   /**
+   * On a phone or tablet (src/core/Device.ts): a little less sharp and far less memory,
+   * or the browser closes the page (an iPhone allows a tab well under a gigabyte). Only
+   * what is held in memory shrinks: the browser's tile cache (`cacheDays`) is the same.
+   */
+  phone: {
+    errorTarget: 10,
+    memory: { minTiles: 2500, maxTiles: 4000, minBytes: 0.2e9, maxBytes: 0.3e9 },
+  },
+  /**
    * Days the player's browser keeps a downloaded tile before fetching it again
-   * (owner's decision, 2026-12-14). Only in the browser's cache, never on our server.
+   * (owner's decision, 2026-12-14; on phones too, "fundamental", 2026-12-15). Only in
+   * the browser's cache, never on our server. Needs HTTPS (or localhost).
    */
   cacheDays: 30,
   /**

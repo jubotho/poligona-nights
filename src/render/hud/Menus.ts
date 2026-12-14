@@ -1,4 +1,5 @@
-import { TOUCH_HELP } from '../../data/phone';
+import { IOS_TAB } from '../../core/Device';
+import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
 import { QUESTS } from '../../data/quests';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
@@ -96,7 +97,8 @@ export class Menus {
       this.button(c, g, 'new', 'START', w / 2 - bw / 2, by, bw, bh, true);
     }
     by += bh + 16 * u;
-    if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
+    if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
+    else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
     const cw = Math.min(620 * u, w - 40);
     const cx = w / 2 - cw / 2,
