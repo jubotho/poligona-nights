@@ -44,7 +44,14 @@ colours in `src/data/buildings.ts`) over invented detail.
    file grows into a monolith (split anything past ~500 lines into focused modules by
    responsibility). When you add or move an extension point, update the table below in
    the same change: this file is the map of *what goes where and how*.
-6. **Iterate safely, in small commits.** The project is a git repo. One change per commit,
+6. **Think about architecture before every task (owner, 2026-12-14).** Before writing
+   a feature, ask: does it fit an existing extension point (table below), or does the
+   engine need a new one first (a registry, step kind, brain, action, data field, a new
+   module instead of a bigger one)? Does it bring the *Planned* features closer or make
+   them harder? If a change is needed, make it first as its own verified commit, then
+   build the feature on top, and tell the owner in one or two sentences what changed
+   architecturally and why.
+7. **Iterate safely, in small commits.** The project is a git repo. One change per commit,
    on `main` unless it is risky. `npm run check` (typecheck + unit tests + build) runs
    in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
