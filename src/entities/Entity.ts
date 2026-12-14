@@ -1,0 +1,82 @@
+import { angleLerp, lerp } from '../core/math';
+import type { PickupDef } from '../data/world';
+
+let nextId = 1;
+export type EntityKind = 'player' | 'vehicle' | 'npc' | 'projectile';
+
+/**
+ * Base transform shared by everything that moves. `px/py/pangle` hold the state
+ * at the start of the current fixed step so the renderer can interpolate.
+ */
+export abstract class Entity {
+  readonly id = nextId++;
+  abstract readonly kind: EntityKind;
+  x = 0;
+  y = 0;
+  angle = 0;
+  px = 0;
+  py = 0;
+  pangle = 0;
+  vx = 0;
+  vy = 0;
+  radius = 0;
+  /** False once the entity should be removed from the world. */
+  alive = true;
+  /** Quest / script handle. */
+  tag = '';
+
+  place(x: number, y: number, angle = this.angle): void {
+    this.x = this.px = x;
+    this.y = this.py = y;
+    this.angle = this.pangle = angle;
+  }
+  beginStep(): void {
+    this.px = this.x;
+    this.py = this.y;
+    this.pangle = this.angle;
+  }
+  rx(alpha: number): number {
+    return lerp(this.px, this.x, alpha);
+  }
+  ry(alpha: number): number {
+    return lerp(this.py, this.y, alpha);
+  }
+  rangle(alpha: number): number {
+    return angleLerp(this.pangle, this.angle, alpha);
+  }
+}
+
+/** Something lying on the ground that the player can walk over. */
+export interface Pickup {
+  id: number;
+  def: PickupDef;
+  x: number;
+  y: number;
+  tag: string;
+  active: boolean;
+  /** Sim time at which an inactive pickup returns (Infinity = never). */
+  respawnAt: number;
+  /** Sim time at which a dropped pickup disappears (Infinity = permanent). */
+  expiresAt: number;
+  /** Overrides the registry amount (cash dropped by NPCs). */
+  amount: number;
+  born: number;
+}
+
+/** A mission payphone placed at a quest's anchor. */
+export interface Payphone {
+  id: string;
+  questId: string;
+  x: number;
+  y: number;
+  angle: number;
+  label: string;
+  ringing: boolean;
+}
+
+/** Marker revealed by dialog intel. */
+export interface IntelMarker {
+  x: number;
+  y: number;
+  label: string;
+}

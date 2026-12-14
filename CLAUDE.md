@@ -1,0 +1,125 @@
+# Poligona Nights — project rules
+
+Open-world crime/action browser game on the real street and building layout of
+Poligona, Sofia (bbox `42.6595,23.3760` → `42.6685,23.3905`), with a tilted 3D view
+(Three.js, default) and a top-down 2D view (Canvas 2D) of the same simulation.
+Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
+missions and art. Do not copy names, characters, art or text from existing games.
+
+**What matters most to the owner (2026-12-14): the district must look real enough
+that people who live there, their kids first of all, recognise it.** Prefer
+real-world data (footprints, aerial photos, block numbers, street names, true facade
+colours in `src/data/buildings.ts`) over invented detail.
+
+## Non-negotiable rules
+
+1. **Fixed 60 Hz simulation.** All gameplay runs in `Game.step(dt)` with `dt = 1/60`,
+   driven by the accumulator in `src/main.ts`. Rendering interpolates between the
+   previous and current transform (`px/py/pangle` → `x/y/angle`) with the accumulator
+   alpha. Never put gameplay logic in a render path, never use a variable timestep.
+2. **Real-world imagery is allowed; everything else stays procedural.** The owner
+   lifted the old "no image files" rule on 2026-12-14: aerial photos baked by
+   `npm run fetch-imagery` into `public/imagery/` are the ground, the rooftops and the
+   map. That imagery is third-party and for personal use only: `public/imagery` is
+   git-ignored, never commit, publish or redistribute it, and keep the attribution on
+   the menu and the map. Characters, vehicles, effects and UI are still drawn in code,
+   and all sound is Web Audio synthesis (`src/core/AudioSynth.ts`): no `<audio>`, no
+   sprite sheets.
+3. **Never hammer the Overpass API or the imagery server.** The real OSM geometry is
+   baked once into `public/poligona_map.json` by `npm run fetch-map`
+   (`scripts/fetch-map.mjs`), the aerial tiles once into `public/imagery/` by
+   `npm run fetch-imagery` (raw downloads are kept in `scripts/.cache/imagery`; use
+   `--offline` to rebuild without the network). The game only loads local files.
+   Live Overpass and the procedural generator are fallbacks used only when the map
+   file is missing; the game never fetches imagery from the network. Never fetch
+   either from module top-level, HMR handlers or tests.
+4. **Data-driven content.** Adding a weapon, vehicle, NPC type, character, dialog or
+   quest must only require a new entry in `src/data/`. Engine code (`core/`,
+   `world/`, `entities/`, `systems/`, `render/`) reads the registries generically and
+   must not `switch` on a specific content id. New *behaviours* (a new quest step
+   type, a new AI brain) are engine work; new *content* is data.
+5. **Highly configurable, easy to extend (owner, 2026-12-14: "architecturally
+   fundamental").** Many changes are coming, so every change must keep the next one
+   cheap: tunables and content live in `src/data/`, engine code stays generic, and no
+   file grows into a monolith (split anything past ~500 lines into focused modules by
+   responsibility). When you add or move an extension point, update the table below in
+   the same change: this file is the map of *what goes where and how*.
+6. **Verify after structural changes:** `npm run typecheck && npm run build`.
+   Run `npm run test` when touching `world/`, `systems/QuestSystem.ts` or `data/`.
+
+## Planned (design for it, don't build it until asked)
+
+The owner announced these on 2026-12-14. Module boundaries must leave room for them:
+many more quests and missions · items, inventory and weapons (weapons become one kind
+of item) · more conversations · entering buildings such as shops (interiors as separate
+spaces behind doors, defined in data) · a **peaceful mode** without weapons, e.g.
+walking your child to buy a pram (game modes as data; companions as an AI brain) ·
+world events (data: trigger → actions, reusing quest actions) · **multiplayer** (keep
+simulation apart from rendering, input as commands, room for several players,
+serialisable state, seeded randomness) · construction (runtime-mutable, saveable world).
+
+## Extension points (engine registries)
+
+| To add… | Edit |
+| --- | --- |
+| weapon / vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
+| a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
+| a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/Game.ts` |
+| an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
+| a vehicle part | `VEHICLE_FEATURES` in `src/render/EntityRenderer.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/Actors3D.ts` |
+| a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
+| how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
+| where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
+| a way to place an anchor (`snap`: road / curb / park / yard / none) | `snap()` in `src/world/WorldMap.ts` |
+
+`tests/quest.test.ts` validates the data: every referenced id exists, every dialog
+branch leads somewhere, and every mission / pickup anchor resolves **by its real
+name** on the baked map, in bounds, outside walls and reachable by road.
+
+## Conventions
+
+- **One simulation, two views.** `src/render/` is the 2D view plus everything shared
+  (HUD, imagery streaming, lane-paint rules); `src/render/three/` is the 3D view.
+  `Renderer` picks one (`V` toggles, saved in localStorage). Anything a player needs
+  to see must exist in both views. The 3D scene is in metres (`S = 1 / M`): X east,
+  Y up, Z south.
+- The 3D view installs `camera.projector`. Gameplay code must go through
+  `camera.screenToWorld / worldToScreen / isVisible / viewBounds` and never do its own
+  zoom maths, or aiming and spawn culling break in perspective.
+- Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
+  baked, and both views must still work (procedural ground and roofs).
+- The daytime sun (`TIME_PRESETS`, `day`) points where it did when the photos were
+  taken, so drawn shadows agree with photographed ones. `manifest.json` `lean` /
+  `offset` calibrate the photos against the street data; `fetch-imagery` keeps them.
+
+- World units are pixels at `PX_PER_METER = 14`; write gameplay constants in metres
+  times `M` (`import { M } from './core/math'`). Y grows south (canvas), north is up.
+- Quest and payphone locations are **anchors** resolved by `WorldMap.resolveAnchor`
+  (road names, landmark names, relative map positions snapped to the road graph).
+  Never hardcode raw world coordinates in `src/data/`.
+- Named anchors may list alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names
+  get edited; always give them a `rel` fallback for the procedural map.
+- Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
+  (`nearestCore`, `node.core`): the strongly connected heart of the network. One-way
+  stubs at the map edge are not core. OSM over/underpasses are turned into real
+  junctions by `linkCrossings`, and road islands are bridged in `WorldMap`.
+- Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`),
+  never the true one, unless an officer currently has line of sight.
+- Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
+  observe events and the `QuestHost` interface, never other systems' internals.
+- `QuestSystem` and `DialogSystem` must stay free of DOM / Game imports so they
+  remain unit-testable against a fake host.
+- `window.__game` / `window.__renderer` expose the running game for debugging and
+  browser automation. Calling `__game.step(1 / 60)` in a loop fast-forwards the
+  simulation deterministically (useful for scripted mission checks).
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Vite dev server (http://localhost:5173) |
+| `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
+| `npm run fetch-imagery` | Bake aerial tiles, tree crowns and dirt tracks into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run test` | Vitest unit tests |
+| `npm run build` | Typecheck + production build into `dist/` |

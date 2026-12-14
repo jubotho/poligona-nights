@@ -1,0 +1,118 @@
+import { M } from '../core/math';
+import type { AABB } from '../core/math';
+import { MAP_CENTER, project } from './GeoProjection';
+
+/** Inclusive range of slippy-map tiles baked for one zoom level. */
+export interface TileRange {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** `public/imagery/manifest.json`, written by `npm run fetch-imagery`. */
+export interface ImageryManifest {
+  version: number;
+  source: string;
+  attribution: string;
+  tileSize: number;
+  levels: Record<string, TileRange>;
+  /** Metres to shift the imagery east / south so it lines up with the street data. */
+  offset?: [number, number];
+  /** Metres a rooftop appears displaced east / south per metre of building height. */
+  lean?: [number, number];
+}
+
+/** `public/imagery/canopy.json`: tree crowns found in the imagery, as [lat, lon, radius m]. */
+export interface CanopyData {
+  trees: [number, number, number][];
+}
+
+const DEG = Math.PI / 180;
+/** Web-Mercator tile edge → degrees. */
+export const tileLon = (x: number, z: number): number => (x / 2 ** z) * 360 - 180;
+export const tileLat = (y: number, z: number): number => Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) / DEG;
+
+export interface ImageryLevel {
+  z: number;
+  range: TileRange;
+  cols: number;
+  rows: number;
+  /** World x of every tile column edge (cols + 1 entries) and world y of every row edge. */
+  colX: Float64Array;
+  rowY: Float64Array;
+  /** World pixels covered by one imagery texel. */
+  texel: number;
+}
+
+/**
+ * Where every baked imagery tile sits in world space. Pure maths, no DOM: the
+ * renderers ask it which tiles cover a view and at which level of detail.
+ */
+export class ImageryGrid {
+  readonly levels: ImageryLevel[] = [];
+  readonly attribution: string;
+  readonly tileSize: number;
+  /** World pixels a rooftop is displaced in the imagery per metre of height. */
+  readonly leanX: number;
+  readonly leanY: number;
+
+  constructor(manifest: ImageryManifest) {
+    this.attribution = manifest.attribution;
+    this.tileSize = manifest.tileSize;
+    const ox = (manifest.offset?.[0] ?? 0) * M,
+      oy = (manifest.offset?.[1] ?? 0) * M;
+    this.leanX = (manifest.lean?.[0] ?? 0) * M;
+    this.leanY = (manifest.lean?.[1] ?? 0) * M;
+    for (const key of Object.keys(manifest.levels)) {
+      const z = Number(key);
+      const range = manifest.levels[key]!;
+      const cols = range.x1 - range.x0 + 1,
+        rows = range.y1 - range.y0 + 1;
+      const colX = new Float64Array(cols + 1),
+        rowY = new Float64Array(rows + 1);
+      for (let i = 0; i <= cols; i++) colX[i] = project(MAP_CENTER.lat, tileLon(range.x0 + i, z)).x + ox;
+      for (let j = 0; j <= rows; j++) rowY[j] = project(tileLat(range.y0 + j, z), MAP_CENTER.lon).y + oy;
+      this.levels.push({ z, range, cols, rows, colX, rowY, texel: (colX[cols]! - colX[0]!) / (cols * manifest.tileSize) });
+    }
+    this.levels.sort((a, b) => a.z - b.z);
+  }
+
+  get coarsest(): ImageryLevel {
+    return this.levels[0]!;
+  }
+  get finest(): ImageryLevel {
+    return this.levels[this.levels.length - 1]!;
+  }
+
+  level(z: number): ImageryLevel | null {
+    for (const l of this.levels) if (l.z === z) return l;
+    return null;
+  }
+
+  /** Coarsest level that still gives about one texel per screen pixel at this scale. */
+  pickLevel(screenPxPerWorldPx: number): ImageryLevel {
+    for (const l of this.levels) if (l.texel * screenPxPerWorldPx <= 1.5) return l;
+    return this.finest;
+  }
+
+  /** Tile index range (level-local, inclusive) overlapping a world rectangle; null when outside. */
+  cover(level: ImageryLevel, view: AABB): { c0: number; c1: number; r0: number; r1: number } | null {
+    const { colX, rowY, cols, rows } = level;
+    if (view.maxX <= colX[0]! || view.minX >= colX[cols]! || view.maxY <= rowY[0]! || view.minY >= rowY[rows]!) return null;
+    const w = (colX[cols]! - colX[0]!) / cols,
+      h = (rowY[rows]! - rowY[0]!) / rows;
+    // rows are very slightly uneven (Mercator), so widen by one and let the caller test edges
+    const c0 = Math.max(0, Math.floor((view.minX - colX[0]!) / w)),
+      c1 = Math.min(cols - 1, Math.floor((view.maxX - colX[0]!) / w)),
+      r0 = Math.max(0, Math.floor((view.minY - rowY[0]!) / h) - 1),
+      r1 = Math.min(rows - 1, Math.floor((view.maxY - rowY[0]!) / h) + 1);
+    return { c0, c1, r0, r1 };
+  }
+
+  /** Full world rectangle covered by the imagery. */
+  get bounds(): AABB {
+    const l = this.finest;
+    return { minX: l.colX[0]!, minY: l.rowY[0]!, maxX: l.colX[l.cols]!, maxY: l.rowY[l.rows]! };
+  }
+}

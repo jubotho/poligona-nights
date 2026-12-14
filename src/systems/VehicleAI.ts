@@ -1,0 +1,420 @@
+import type { Game } from '../Game';
+import { M, angleDiff, clamp, clamp01, dist, lerp, rnd } from '../core/math';
+import type { Npc } from '../entities/Npc';
+import type { Vehicle } from '../entities/Vehicle';
+import { getNpcType } from '../data/npcs';
+import { getWeapon } from '../data/weapons';
+import type { WeaponDef } from '../data/weapons';
+import { laneOffset } from '../world/NavGraph';
+import type { NavEdge } from '../world/NavGraph';
+
+const tmpV: Vehicle[] = [];
+const tmpN: Npc[] = [];
+
+/** Pure-pursuit steering toward a world point. Returns the heading error (rad). */
+function steerTo(v: Vehicle, tx: number, ty: number): number {
+  const err = angleDiff(v.angle, Math.atan2(ty - v.y, tx - v.x));
+  v.input.steer = clamp(err * 2.6, -1, 1);
+  return err;
+}
+
+/** Throttle / brake to hold a forward speed (px/s). */
+function holdSpeed(v: Vehicle, target: number): void {
+  const inp = v.input;
+  const diff = target - v.speed;
+  inp.handbrake = false;
+  if (target <= 0.2 * M) {
+    inp.throttle = 0;
+    inp.brake = v.speed > 0.2 * M ? 1 : 0.4;
+  } else if (diff > 0) {
+    inp.throttle = clamp(diff / (2.5 * M), 0.15, 1);
+    inp.brake = 0;
+  } else {
+    inp.throttle = 0;
+    inp.brake = diff < -1.2 * M ? clamp(-diff / (5 * M), 0.2, 1) : 0;
+  }
+}
+
+/**
+ * Looks down the lane for cars and people. Returns the fastest speed that still
+ * keeps a safe gap; `blocker` is 1 for a vehicle, 2 for a person.
+ */
+interface Scan {
+  /** 0 nothing, 1 vehicle, 2 person. */
+  blocker: number;
+  /** Sideways offset of the blocker (+ = to our right). */
+  side: number;
+  isPlayer: boolean;
+  id: number;
+  /** |cos| of the heading difference: 1 = same axis (a queue), 0 = crossing. */
+  aligned: number;
+  /** Nobody is driving it: it will never move on its own. */
+  inert: boolean;
+}
+
+function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
+  const fx = Math.cos(v.angle),
+    fy = Math.sin(v.angle);
+  let allowed = Infinity;
+  out.blocker = 0;
+  out.side = 0;
+  out.isPlayer = false;
+  out.id = -1;
+  out.aligned = 1;
+  out.inert = false;
+  tmpV.length = 0;
+  g.vehicleGrid.queryRadius(v.x + fx * look * 0.5, v.y + fy * look * 0.5, look * 0.5 + 5 * M, tmpV);
+  const safe = 2.4 * M + Math.max(0, v.speed) * 0.45;
+  for (const o of tmpV) {
+    if (o === v || !o.alive) continue;
+    const dx = o.x - v.x,
+      dy = o.y - v.y;
+    const ahead = dx * fx + dy * fy;
+    if (ahead <= 0) continue;
+    const side = -dx * fy + dy * fx;
+    const align = Math.abs(Math.cos(o.angle) * fx + Math.sin(o.angle) * fy);
+    const oHalfW = lerp(o.halfL, o.halfW, align),
+      oHalfL = lerp(o.halfW, o.halfL, align);
+    if (Math.abs(side) > v.halfW + oHalfW + 0.3 * M) continue;
+    const gap = ahead - v.halfL - oHalfL;
+    if (gap > look) continue;
+    const along = o.vx * fx + o.vy * fy;
+    // oncoming traffic that is merely passing in the other lane is not an obstacle
+    if (along < -1.5 * M && Math.abs(side) > v.halfW * 0.9) continue;
+    const a = Math.max(0, along) + (gap - safe) * 1.3;
+    if (a < allowed) {
+      allowed = a;
+      out.blocker = 1;
+      out.side = side;
+      out.isPlayer = o.driver === 'player';
+      out.id = o.id;
+      out.aligned = Math.cos(o.angle) * fx + Math.sin(o.angle) * fy;
+      out.inert = !o.occupied || o.wreck;
+    }
+  }
+  const person = (px: number, py: number, r: number): void => {
+    const dx = px - v.x,
+      dy = py - v.y;
+    const ahead = dx * fx + dy * fy;
+    if (ahead <= 0 || ahead > look * 0.8 + v.halfL) return;
+    if (Math.abs(-dx * fy + dy * fx) > v.halfW + r + 0.45 * M) return;
+    const a = (ahead - v.halfL - 2.2 * M) * 1.3;
+    if (a < allowed) {
+      allowed = a;
+      out.blocker = 2;
+      out.side = -dx * fy + dy * fx;
+      out.isPlayer = false;
+    }
+  };
+  tmpN.length = 0;
+  g.npcGrid.queryRadius(v.x + fx * look * 0.4, v.y + fy * look * 0.4, look * 0.5 + 3 * M, tmpN);
+  for (const n of tmpN) if (n.active && n.state !== 'down') person(n.x, n.y, n.radius);
+  const p = g.player;
+  if (!p.vehicle && !p.dead) person(p.x, p.y, p.radius);
+  return Math.max(0, allowed);
+}
+
+/** Shared recovery when the car is pressed against something. True while reversing. */
+function unstick(v: Vehicle, dt: number, wantsToMove: boolean): boolean {
+  const b = v.brain!;
+  if (b.reversing > 0) {
+    b.reversing -= dt;
+    v.input.throttle = -1;
+    v.input.brake = 0;
+    v.input.steer = -v.input.steer;
+    return true;
+  }
+  if (wantsToMove && Math.abs(v.speed) < 0.5 * M) b.stuck += dt;
+  else b.stuck = Math.max(0, b.stuck - dt * 2);
+  if (b.stuck > 1.6) {
+    b.stuck = 0;
+    b.reversing = rnd(0.9, 1.5);
+  }
+  return false;
+}
+
+const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false };
+
+/** Ambient traffic: follow lanes of the road graph, keep gaps, yield at junctions. */
+export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
+  const b = v.brain!;
+  const nav = g.world.nav;
+  if (b.panic > 0) b.panic -= dt;
+  if (!b.edge) {
+    const hit = nav.nearestEdge(v.x, v.y, 60 * M, (e) => e.traffic);
+    if (!hit) {
+      holdSpeed(v, 0);
+      return;
+    }
+    b.edge = hit.edge;
+    b.lane = Math.min(b.lane, b.edge.lanes - 1);
+  }
+  let e: NavEdge = b.edge;
+  if (!b.next) b.next = nav.nextEdge(e, Math.random(), (o) => o.traffic);
+  let s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
+  let remaining = e.length - s;
+
+  // hand over to the next edge once we are at (or cutting) the corner
+  const n = b.next;
+  const intoNext = n ? (v.x - n.from.x) * n.dirX + (v.y - n.from.y) * n.dirY : -1;
+  if (remaining < 1.2 * M || (n && remaining < 9 * M && intoNext > 0.6 * M)) {
+    if (!n || e.to.exit) {
+      // leaving the district: carry straight on, the traffic system removes us out of sight
+      b.state = 'leaving';
+    } else {
+      b.edge = e = n;
+      b.lane = e.lanes > 1 && Math.random() < 0.25 ? Math.floor(Math.random() * e.lanes) : Math.min(b.lane, e.lanes - 1);
+      b.next = nav.nextEdge(e, Math.random(), (o) => o.traffic);
+      s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
+      remaining = e.length - s;
+    }
+  }
+
+  // look-ahead point on the lane centre line (spilling onto the next edge near corners)
+  const look = clamp(Math.abs(v.speed) * 0.55, 5.5 * M, 15 * M);
+  const off = laneOffset(e, b.lane);
+  let tx: number, ty: number;
+  const nx = b.next;
+  if (s + look <= e.length || !nx || b.state === 'leaving') {
+    const d = s + look;
+    tx = e.from.x + e.dirX * d - e.dirY * off;
+    ty = e.from.y + e.dirY * d + e.dirX * off;
+  } else {
+    const d = s + look - e.length;
+    const off2 = laneOffset(nx, Math.min(b.lane, nx.lanes - 1));
+    tx = nx.from.x + nx.dirX * d - nx.dirY * off2;
+    ty = nx.from.y + nx.dirY * d + nx.dirX * off2;
+  }
+  const err = steerTo(v, tx, ty);
+
+  let target = e.road.speed * b.cruise * (b.panic > 0 ? 1.7 : 1);
+  // pull over and crawl while a siren is close
+  let yieldToSiren = false;
+  if (b.faction === 'civ') {
+    for (const sv of g.traffic.sirens) {
+      if (sv !== v && dist(sv.x, sv.y, v.x, v.y) < 30 * M) {
+        yieldToSiren = true;
+        break;
+      }
+    }
+  }
+  if (yieldToSiren) target *= 0.3;
+  if (nx) {
+    const turn = Math.acos(clamp(e.dirX * nx.dirX + e.dirY * nx.dirY, -1, 1));
+    if (turn > 0.25) {
+      const corner = lerp(target, 3.4 * M, clamp01(turn / 1.25));
+      target = Math.min(target, Math.sqrt(corner * corner + 2 * 4.2 * M * Math.max(0, remaining - 3 * M)));
+    }
+  }
+  target *= clamp(1 - Math.abs(err) * 0.75, 0.35, 1);
+
+  // gaps to whatever is in the lane ahead
+  let allowed = scanAhead(v, g, 7 * M + Math.max(0, v.speed) * 1.15, scan);
+
+  // give way at junctions to whoever gets there first
+  if (b.waiting < 4 && e.to.edges.length >= 3 && remaining < 15 * M && remaining > 3.5 * M) {
+    tmpV.length = 0;
+    g.vehicleGrid.queryRadius(e.to.x, e.to.y, 12 * M, tmpV);
+    for (const o of tmpV) {
+      if (o === v || !o.occupied || Math.abs(o.speed) < 0.8 * M) continue;
+      const od = dist(o.x, o.y, e.to.x, e.to.y);
+      const cross = Math.abs(Math.cos(o.angle) * e.dirX + Math.sin(o.angle) * e.dirY) < 0.75;
+      if (cross && (od < remaining - 1 * M || (od < 6 * M && remaining > 6 * M))) {
+        allowed = Math.min(allowed, Math.max(0, (remaining - 6.5 * M) * 1.1));
+        if (scan.blocker === 0) scan.blocker = 1;
+      }
+    }
+  }
+
+  const blocked = allowed < 0.6 * M && Math.abs(v.speed) < 0.6 * M;
+  b.waiting = blocked ? b.waiting + dt : Math.max(0, b.waiting - dt * 3);
+  if (blocked && b.waiting > 2.5) {
+    b.honk -= dt;
+    if (b.honk <= 0) {
+      b.honk = rnd(2.5, 5);
+      v.hornTimer = 0.35;
+      g.audio.horn(v.x, v.y);
+    }
+  }
+  // Break stand-offs instead of gridlocking: drive around something that will never
+  // move, let the lower id go first when two drivers face each other across a
+  // junction, and squeeze past anything after a long wait.
+  let squeezing = false;
+  if (blocked && scan.blocker === 1 && !scan.isPlayer && b.waiting > 1.8) {
+    const standoff = scan.aligned < 0.75 && v.id < scan.id;
+    if (scan.inert || standoff || b.waiting > 10) squeezing = true;
+  } else if (blocked && scan.blocker === 2 && b.waiting > 7) squeezing = true;
+  if (squeezing) {
+    const dodge = scan.side >= 0 ? -1 : 1;
+    v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
+    allowed = Math.max(allowed, 2.3 * M);
+  }
+  target = Math.min(target, allowed);
+  holdSpeed(v, target);
+  if (!blocked || squeezing) unstick(v, dt, target > 1 * M);
+}
+
+const driveByCache = new Map<string, WeaponDef | null>();
+/** The drive-by capable weapon carried by somebody in this vehicle's crew, if any. */
+function driveByWeapon(v: Vehicle): WeaponDef | null {
+  let w = driveByCache.get(v.def.id);
+  if (w === undefined) {
+    w = null;
+    for (const id of [...v.def.crew, v.def.driver]) {
+      const weapon = getNpcType(id).weapon;
+      if (weapon && getWeapon(weapon).driveBy) {
+        w = getWeapon(weapon);
+        break;
+      }
+    }
+    driveByCache.set(v.def.id, w);
+  }
+  return w;
+}
+
+function deploy(v: Vehicle, g: Game): void {
+  const b = v.brain!;
+  const crew = v.def.crew;
+  const hostile = b.faction === 'gang';
+  for (let i = 0; i < b.crewLeft; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const along = (i < 2 ? 0.25 : -0.5) * v.halfL;
+    const p = v.localToWorld(along, side * (v.halfW + 0.7 * M));
+    const spot = g.world.isInsideBuilding(p.x, p.y) ? v.localToWorld(-v.halfL - 0.8 * M, 0) : p;
+    const npc = g.spawnNpc(crew[i % crew.length] ?? v.def.driver, spot.x, spot.y, { angle: v.angle });
+    npc.homeVehicle = v;
+    npc.hostile = hostile;
+    npc.tag = v.tag;
+    b.crewOut.push(npc);
+  }
+  b.crewLeft = 0;
+  b.state = 'deployed';
+  b.deployTimer = 0;
+  v.driver = 'none';
+  g.audio.door(v.x, v.y);
+}
+
+/**
+ * Pursuit units (police and hostile crews): route along the road graph with A*,
+ * switch to direct interception when the target is in sight, and drop the crew
+ * off when the suspect is on foot or stopped.
+ */
+export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
+  const b = v.brain!;
+  const t = g.playerTarget();
+  const d = dist(v.x, v.y, t.x, t.y);
+
+  if (b.state === 'deployed') {
+    v.input.throttle = 0;
+    v.input.brake = 1;
+    v.input.steer = 0;
+    b.deployTimer += dt;
+    b.crewOut = b.crewOut.filter((c) => c.alive && !c.dead);
+    if (b.crewLeft > 0) {
+      // somebody climbed back in
+      v.driver = 'ai';
+      const everyoneBack = b.crewOut.length === 0;
+      if (everyoneBack || b.deployTimer > 30) b.state = b.faction === 'police' && g.wanted.level === 0 ? 'leaving' : 'drive';
+    } else if (b.crewOut.length === 0 && b.deployTimer > 1) {
+      // crew wiped out: an empty car anyone can take
+      v.brain = null;
+      v.driver = 'none';
+      v.sirenOn = false;
+    }
+    return;
+  }
+  if (b.state === 'leaving') {
+    v.sirenOn = false;
+    b.kind = 'traffic';
+    b.edge = null;
+    return;
+  }
+
+  b.repath -= dt;
+  const targetSpeed = Math.hypot(t.vx, t.vy);
+  const sees = d < 34 * M && g.world.lineOfSight(v.x, v.y, t.x, t.y);
+  // Police only know where the suspect was last seen (radioed by whoever has eyes
+  // on them). Out of sight, they converge on that spot and then prowl the area —
+  // which is what makes breaking line of sight a real way to escape.
+  const police = b.faction === 'police';
+  const aware = sees || !police || g.wanted.seen;
+  const goalX = aware ? t.x : g.wanted.lastKnownX,
+    goalY = aware ? t.y : g.wanted.lastKnownY;
+  if (!aware && dist(v.x, v.y, goalX, goalY) < 26 * M) {
+    b.cruise = 0.9;
+    driveTraffic(v, g, dt);
+    b.path.length = 0;
+    return;
+  }
+
+  // suspect on foot or stationary close by: stop and send the crew out
+  if (sees && d < 15 * M && (!t.inVehicle || targetSpeed < 2.2 * M) && b.crewLeft > 0) {
+    holdSpeed(v, 0);
+    v.input.steer = 0;
+    if (Math.abs(v.speed) < 2.5 * M) deploy(v, g);
+    return;
+  }
+
+  const top = v.def.maxSpeed * M;
+  let want: number;
+  if (sees) {
+    // intercept: aim ahead of the target
+    const lead = clamp(d / (32 * M), 0, 0.85);
+    const err = steerTo(v, t.x + t.vx * lead, t.y + t.vy * lead);
+    want = top * clamp(1 - Math.abs(err) * 0.55, 0.4, 1);
+    // ease off when closing on someone who is not going anywhere: box in, do not T-bone
+    if (!t.inVehicle || targetSpeed < 4 * M) want = Math.min(want, 4 * M + d * 0.9);
+    b.path.length = 0;
+  } else {
+    if (b.repath <= 0 || b.pathI >= b.path.length) {
+      b.repath = 1.3 + rnd(0, 0.5);
+      const nav = g.world.nav;
+      const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
+      const lead = aware ? 1.2 : 0;
+      const to = nav.nearestCore(goalX + t.vx * lead, goalY + t.vy * lead, 120 * M);
+      b.path = from && to ? (nav.findPath(from, to) ?? []) : [];
+      b.pathI = b.path.length > 1 ? 1 : 0;
+    }
+    let node = b.path[b.pathI];
+    while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
+    if (!node) {
+      const err = steerTo(v, goalX, goalY);
+      want = top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);
+    } else {
+      // keep to the right of the centre line while following the route
+      const prev = b.path[b.pathI - 1] ?? node;
+      const sl = dist(prev.x, prev.y, node.x, node.y) || 1;
+      const ox = (-(node.y - prev.y) / sl) * 1.5 * M,
+        oy = ((node.x - prev.x) / sl) * 1.5 * M;
+      const err = steerTo(v, node.x + ox, node.y + oy);
+      want = top * 0.82 * clamp(1 - Math.abs(err) * 0.6, 0.35, 1);
+      const after = b.path[b.pathI + 1];
+      if (after) {
+        const turn = Math.abs(angleDiff(Math.atan2(node.y - v.y, node.x - v.x), Math.atan2(after.y - node.y, after.x - node.x)));
+        const corner = lerp(want, 6.5 * M, clamp01(turn / 1.3));
+        want = Math.min(want, Math.sqrt(corner * corner + 2 * 7 * M * dist(v.x, v.y, node.x, node.y)));
+      }
+    }
+  }
+  // weave around whatever is in the way (but never dodge the target itself)
+  const allowed = scanAhead(v, g, 6 * M + Math.max(0, v.speed) * 0.6, scan);
+  if (scan.blocker !== 0 && !scan.isPlayer && allowed < want) {
+    const dodge = scan.side >= 0 ? -1 : 1;
+    v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
+    want = Math.max(Math.min(want, allowed + 9 * M), scan.blocker === 2 ? 3 * M : 6 * M);
+  }
+  holdSpeed(v, want);
+  v.input.handbrake = Math.abs(v.input.steer) > 0.95 && v.speed > 16 * M;
+  unstick(v, dt, want > 1 * M);
+
+  // hostile crews spray from the windows
+  if (b.faction === 'gang' && sees && d < 22 * M) {
+    b.shootTimer -= dt;
+    if (b.shootTimer <= 0) {
+      // short bursts with pauses to reload and duck
+      b.shootTimer = rnd(0.16, 0.26) + (Math.random() < 0.3 ? rnd(1.0, 2.0) : 0);
+      const w = driveByWeapon(v);
+      if (w) g.weapons.fireFromVehicle(v, w, Math.atan2(t.y - v.y, t.x - v.x) + rnd(-0.2, 0.2), b.faction);
+    }
+  }
+}

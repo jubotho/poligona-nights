@@ -1,0 +1,85 @@
+import { Game } from './Game';
+import { AudioSynth } from './core/AudioSynth';
+import { InputManager } from './core/InputManager';
+import { Renderer } from './render/Renderer';
+import { loadWorldMap } from './world/MapLoader';
+
+/** Simulation always advances in exactly these steps (60 Hz). */
+const STEP = 1 / 60;
+/** Never try to catch up more than this many steps in one frame (tab was hidden, etc.). */
+const MAX_STEPS = 5;
+
+declare global {
+  interface Window {
+    /** The running game, exposed for debugging and browser automation. */
+    __game?: Game;
+    __renderer?: Renderer;
+  }
+}
+
+async function boot(): Promise<void> {
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const bootEl = document.getElementById('boot')!;
+  const statusEl = document.getElementById('boot-status')!;
+  const world = await loadWorldMap((msg) => (statusEl.textContent = msg));
+
+  const input = new InputManager(canvas);
+  const audio = new AudioSynth();
+  input.onFirstGesture(() => audio.unlock());
+  const renderer = new Renderer(canvas, world);
+  const game = new Game(world, input, audio);
+  window.__game = game;
+  window.__renderer = renderer;
+  window.addEventListener('resize', () => renderer.resize());
+  // V flips between the tilted 3D view and the classic top-down one
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const mode = renderer.toggleMode();
+    game.notify(mode === '3d' ? '3D view · V for top-down' : 'Top-down view · V for 3D', '#28e0ff');
+  });
+  window.addEventListener('beforeunload', () => {
+    if (game.state !== 'menu') game.save();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) audio.quiet();
+  });
+  bootEl.classList.add('hidden');
+  canvas.focus();
+
+  // ---- fixed-timestep loop: accumulate real time, step at 60 Hz, render interpolated
+  let last = performance.now();
+  let acc = 0;
+  let fps = 60;
+  const frame = (now: number): void => {
+    const real = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    if (real > 0) fps += (1 / real - fps) * 0.05;
+
+    game.frameInput(real);
+    input.endFrame();
+    acc += real;
+    let steps = 0;
+    while (acc >= STEP && steps < MAX_STEPS) {
+      game.step(STEP);
+      acc -= STEP;
+      steps++;
+    }
+    if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
+    audio.update(real);
+    canvas.style.cursor = game.state === 'playing' && !game.mapOpen && !game.dialog.active ? 'none' : 'default';
+    renderer.render(game, acc / STEP, fps);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+boot().catch((err: unknown) => {
+  console.error(err);
+  const bootEl = document.getElementById('boot');
+  const statusEl = document.getElementById('boot-status');
+  if (bootEl && statusEl) {
+    bootEl.classList.remove('hidden');
+    bootEl.classList.add('error');
+    statusEl.textContent = 'Failed to start: ' + (err instanceof Error ? err.message : String(err));
+  }
+});

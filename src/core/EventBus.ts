@@ -1,0 +1,66 @@
+import type { Npc } from '../entities/Npc';
+import type { Vehicle } from '../entities/Vehicle';
+
+/** Every event the game emits, with its payload. Add new events here. */
+export interface GameEvents {
+  VEHICLE_ENTERED: { vehicle: Vehicle; stolen: boolean };
+  VEHICLE_STOLEN: { vehicle: Vehicle; hijacked: boolean };
+  VEHICLE_EXITED: { vehicle: Vehicle };
+  VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean };
+  NPC_KILLED: { npc: Npc; byPlayer: boolean; headshot: boolean; cause: string };
+  NPC_TALKED: { npc: Npc };
+  CRIME_COMMITTED: { crime: string; x: number; y: number };
+  WANTED_CHANGED: { level: number; previous: number };
+  WEAPON_FIRED: { weapon: string; x: number; y: number; loudness: number; byPlayer: boolean };
+  EXPLOSION: { x: number; y: number; radius: number; byPlayer: boolean };
+  PLAYER_DIED: { cause: string };
+  PLAYER_BUSTED: Record<string, never>;
+  PLAYER_RESPAWNED: Record<string, never>;
+  PICKUP_COLLECTED: { kind: string; id: string; tag: string };
+  PAYPHONE_ANSWERED: { phoneId: string };
+  DIALOG_STARTED: { dialog: string };
+  DIALOG_ENDED: { dialog: string; outcome: string };
+  QUEST_STARTED: { quest: string };
+  QUEST_STEP_DONE: { quest: string; step: number };
+  QUEST_COMPLETED: { quest: string; reward: number };
+  QUEST_FAILED: { quest: string; reason: string };
+  CASH_CHANGED: { cash: number; delta: number };
+  TIME_OF_DAY_CHANGED: { preset: string };
+}
+
+type Handler<T> = (payload: T) => void;
+
+/** Strongly-typed publish/subscribe hub. */
+export class EventBus<E extends object = GameEvents> {
+  private handlers = new Map<keyof E, Set<Handler<never>>>();
+
+  on<K extends keyof E>(type: K, fn: Handler<E[K]>): () => void {
+    let set = this.handlers.get(type);
+    if (!set) this.handlers.set(type, (set = new Set()));
+    set.add(fn as Handler<never>);
+    return () => this.off(type, fn);
+  }
+
+  once<K extends keyof E>(type: K, fn: Handler<E[K]>): () => void {
+    const off = this.on(type, (p) => {
+      off();
+      fn(p);
+    });
+    return off;
+  }
+
+  off<K extends keyof E>(type: K, fn: Handler<E[K]>): void {
+    this.handlers.get(type)?.delete(fn as Handler<never>);
+  }
+
+  emit<K extends keyof E>(type: K, payload: E[K]): void {
+    const set = this.handlers.get(type);
+    if (!set) return;
+    // copy: handlers may subscribe / unsubscribe while we iterate
+    for (const fn of [...set]) (fn as Handler<E[K]>)(payload);
+  }
+
+  clear(): void {
+    this.handlers.clear();
+  }
+}

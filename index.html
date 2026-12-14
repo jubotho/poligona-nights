@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Poligona Nights — a top-down open-world crime game on the real streets of Poligona, Sofia." />
+    <title>Poligona Nights</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312061a'/%3E%3Cpath d='M9 25V7h8a6 6 0 0 1 0 12h-4v6z' fill='%23ff2e88'/%3E%3Cpath d='M13 11v4h4a2 2 0 0 0 0-4z' fill='%2312061a'/%3E%3C/svg%3E" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #07060f; overflow: hidden; }
+      canvas { display: block; position: fixed; inset: 0; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+      #boot {
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+        color: #f4f1ea; font: 600 15px "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.04em;
+        background: radial-gradient(ellipse at 50% 40%, #1c0a30 0%, #07060f 70%); transition: opacity 0.4s;
+      }
+      #boot b { font: 64px Impact, "Arial Narrow Bold", sans-serif; letter-spacing: 0.02em; color: #fff6e8; text-shadow: 4px -2px 0 #ff2e88, -4px 2px 0 #28e0ff; }
+      #boot.hidden { opacity: 0; pointer-events: none; }
+      #boot.error span { color: #ff6b7d; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" tabindex="0"></canvas>
+    <div id="boot"><b>POLIGONA NIGHTS</b><span id="boot-status">Loading…</span></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

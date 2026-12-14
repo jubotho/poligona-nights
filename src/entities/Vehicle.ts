@@ -1,0 +1,259 @@
+import { M, approach, clamp, clamp01, damp } from '../core/math';
+import type { Vec2 } from '../core/math';
+import type { VehicleDef } from '../data/vehicles';
+import type { NavEdge, NavNode } from '../world/NavGraph';
+import { Entity } from './Entity';
+import type { Npc } from './Npc';
+
+export interface DriveInput {
+  /** -1 (reverse / brake when rolling forward) … 1 (accelerate). */
+  throttle: number;
+  /** 0..1 pure braking, never reverses (used by AI drivers). */
+  brake: number;
+  /** -1 (left) … 1 (right). */
+  steer: number;
+  handbrake: boolean;
+}
+
+/** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
+export interface VehicleBrain {
+  kind: 'traffic' | 'pursuit';
+  /** Who a pursuit unit works for. */
+  faction: 'civ' | 'police' | 'gang';
+  // lane following
+  edge: NavEdge | null;
+  next: NavEdge | null;
+  lane: number;
+  cruise: number;
+  // pursuit
+  path: NavNode[];
+  pathI: number;
+  repath: number;
+  state: 'drive' | 'deployed' | 'leaving';
+  crewOut: Npc[];
+  crewLeft: number;
+  deployTimer: number;
+  shootTimer: number;
+  // shared
+  stuck: number;
+  reversing: number;
+  waiting: number;
+  honk: number;
+  panic: number;
+  blockedBy: number;
+}
+
+export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
+  return {
+    kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
+    crewOut: [], crewLeft: 0, deployTimer: 0, shootTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, blockedBy: 0,
+  };
+}
+
+/**
+ * Arcade 2D car: throttle / brake along the heading, limited lateral grip (so it
+ * slides and drifts when asked for more than the tyres give), bicycle-model
+ * steering, plus a free "spin" term fed by collision impulses.
+ */
+export class Vehicle extends Entity {
+  readonly kind = 'vehicle' as const;
+  readonly def: VehicleDef;
+  color: string;
+  readonly halfL: number;
+  readonly halfW: number;
+  readonly mass: number;
+  readonly inertia: number;
+
+  input: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+  /** Current front-wheel angle (radians), used by physics and the sprite. */
+  steerAngle = 0;
+  /** Angular velocity from impacts (rad/s); decays. */
+  spin = 0;
+  /** Total angular velocity last step. */
+  omega = 0;
+  /** Signed forward speed and sideways slip (px/s). */
+  speed = 0;
+  slip = 0;
+  /** 0..1 tyre slide intensity (skid marks + screech). */
+  skid = 0;
+  braking = false;
+  reversing = false;
+  rpm = 0;
+
+  health: number;
+  onFire = false;
+  fireTimer = 0;
+  /** Burnt-out shell: a static obstacle. */
+  wreck = false;
+  wreckTime = 0;
+  /** Set when an explosion should set this vehicle off shortly (chain reactions). */
+  chainTimer = -1;
+  lastHitByPlayer = false;
+
+  /** 'player', 'ai' (see brain) or empty. */
+  driver: 'none' | 'player' | 'ai' = 'none';
+  brain: VehicleBrain | null = null;
+  /** NPC type that climbs out when the AI driver bails or is pulled out. */
+  driverType = '';
+  /** Quest followers riding along. */
+  passengers: Npc[] = [];
+  sirenOn = false;
+  hornTimer = 0;
+  /** Player has driven it at least once (no longer "stolen" on entry). */
+  playerOwned = false;
+  parked = false;
+  /** Never despawned by the ambient systems (quest vehicles). */
+  persistent = false;
+  /** Sim time the player last touched it. */
+  lastUsed = -999;
+  /** Surface modifier set by the physics system: 1 = tarmac. */
+  surface = 1;
+  /** Previous rear-wheel positions for skid mark segments. */
+  skidPrev: (Vec2 | null)[] = [null, null];
+  smokeTimer = 0;
+  impactCooldown = 0;
+
+  constructor(def: VehicleDef, color: string) {
+    super();
+    this.def = def;
+    this.color = color;
+    this.halfL = (def.length * M) / 2;
+    this.halfW = (def.width * M) / 2;
+    this.radius = Math.hypot(this.halfL, this.halfW);
+    this.mass = def.mass;
+    this.inertia = (def.mass * (def.length * def.length + def.width * def.width) * M * M) / 12 * 1.3;
+    this.health = def.health;
+  }
+
+  get occupied(): boolean {
+    return this.driver !== 'none';
+  }
+  get healthFrac(): number {
+    return clamp01(this.health / this.def.health);
+  }
+
+  /** Corners in world space: front-right, front-left, rear-left, rear-right. */
+  corners(out: Vec2[]): Vec2[] {
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle);
+    const hl = this.halfL,
+      hw = this.halfW;
+    const set = (i: number, lx: number, ly: number): void => {
+      const p = out[i] ?? (out[i] = { x: 0, y: 0 });
+      p.x = this.x + lx * c - ly * s;
+      p.y = this.y + lx * s + ly * c;
+    };
+    set(0, hl, hw);
+    set(1, hl, -hw);
+    set(2, -hl, -hw);
+    set(3, -hl, hw);
+    return out;
+  }
+
+  /** World position of a point given in the car's local frame (x forward, y right). */
+  localToWorld(lx: number, ly: number): Vec2 {
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle);
+    return { x: this.x + lx * c - ly * s, y: this.y + lx * s + ly * c };
+  }
+
+  /** @returns true when this hit destroyed the vehicle's engine (it catches fire). */
+  damage(amount: number, byPlayer: boolean): boolean {
+    if (this.wreck || amount <= 0) return false;
+    this.health = Math.max(0, this.health - amount);
+    if (byPlayer) this.lastHitByPlayer = true;
+    if (this.health <= 0 && !this.onFire) {
+      this.health = 0;
+      this.onFire = true;
+      this.fireTimer = 2.6 + Math.random() * 1.2;
+      return true;
+    }
+    return false;
+  }
+
+  /** Integrate one fixed step. */
+  update(dt: number): void {
+    const d = this.def;
+    const cos = Math.cos(this.angle),
+      sin = Math.sin(this.angle);
+    let vf = this.vx * cos + this.vy * sin;
+    let vl = -this.vx * sin + this.vy * cos;
+    const inp = this.input;
+    const dead = this.wreck || this.onFire;
+    const engineHealth = this.healthFrac < 0.3 ? 0.78 : 1;
+    const maxV = d.maxSpeed * M * engineHealth * (this.surface < 1 ? 0.72 : 1);
+    const accel = d.accel * M * engineHealth;
+    const throttle = dead ? 0 : clamp(inp.throttle, -1, 1);
+    const parkedBrake = this.driver === 'none';
+
+    this.braking = false;
+    this.reversing = false;
+    if (throttle > 0) {
+      if (vf < -0.4 * M) {
+        vf = approach(vf, 0, d.brake * M * dt);
+        this.braking = true;
+      } else if (vf < maxV) {
+        const r = clamp01(vf / maxV);
+        vf += accel * throttle * (1 - r * r * r) * dt;
+      }
+    } else if (throttle < 0) {
+      if (vf > 0.5 * M) {
+        vf = approach(vf, 0, d.brake * M * -throttle * dt);
+        this.braking = true;
+      } else {
+        this.reversing = true;
+        if (vf > -d.reverseSpeed * M) vf += accel * 0.65 * throttle * dt;
+      }
+    }
+    if (inp.brake > 0 && !dead) {
+      vf = approach(vf, 0, d.brake * M * inp.brake * dt);
+      this.braking = Math.abs(vf) > 0.3 * M || inp.brake > 0.5;
+    }
+    // rolling resistance, engine braking and rough ground
+    const coast = (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
+    vf = approach(vf, 0, coast * M * dt);
+    vf -= vf * 0.05 * dt;
+    if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
+
+    const handbrake = inp.handbrake && !parkedBrake;
+    if (handbrake) vf = approach(vf, 0, 5.5 * M * dt);
+
+    // lateral grip is finite: ask for more and the tyres let go
+    this.slip = vl;
+    const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1);
+    vl = approach(vl, 0, grip * dt);
+
+    const absVf = Math.abs(vf);
+    const slideMs = Math.abs(this.slip) / M;
+    let skid = clamp01((slideMs - 1.7) / 4.5);
+    if (handbrake && absVf > 3.5 * M) skid = Math.max(skid, 0.75);
+    if (this.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
+    this.skid = this.surface < 1 ? skid * 0.5 : skid;
+
+    // steering: lock shrinks with speed
+    const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
+    this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
+    const wheelbase = d.length * M * 0.6;
+    let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
+    if (handbrake) steerOmega *= 1.3;
+    this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
+    this.omega = steerOmega + this.spin;
+
+    this.vx = cos * vf - sin * vl;
+    this.vy = sin * vf + cos * vl;
+    this.angle += this.omega * dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.speed = vf;
+
+    // pseudo gearbox for the engine note
+    const r = clamp01(absVf / (d.maxSpeed * M));
+    const gears = 4;
+    const g = Math.min(gears - 1, Math.floor(r * gears));
+    const inGear = r * gears - g;
+    this.rpm = damp(this.rpm, dead ? 0 : 0.18 + inGear * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, 9, dt);
+
+    if (this.hornTimer > 0) this.hornTimer -= dt;
+    if (this.impactCooldown > 0) this.impactCooldown -= dt;
+  }
+}

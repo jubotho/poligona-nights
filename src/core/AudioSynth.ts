@@ -1,0 +1,372 @@
+import { clamp, clamp01, lerp } from './math';
+import type { ShotSound } from '../data/weapons';
+
+/**
+ * Fully procedural sound: every effect is synthesised with the Web Audio API,
+ * there are no audio files. `unlock()` must be called from a user gesture.
+ */
+export class AudioSynth {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private sfx!: GainNode;
+  private noiseBuf!: AudioBuffer;
+  muted = false;
+
+  // continuous voices
+  private engOsc1!: OscillatorNode;
+  private engOsc2!: OscillatorNode;
+  private engFilter!: BiquadFilterNode;
+  private engGain!: GainNode;
+  private skidGain!: GainNode;
+  private skidFilter!: BiquadFilterNode;
+  private sirenOsc!: OscillatorNode;
+  private sirenGain!: GainNode;
+  private sirenPhase = 0;
+  private sirenLevel = 0;
+  private ringTimer = 0;
+  private ringLevel = 0;
+  /** Listener position (the camera target) for distance attenuation and panning. */
+  private lx = 0;
+  private ly = 0;
+
+  get ready(): boolean {
+    return this.ctx !== null;
+  }
+
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const AC: typeof AudioContext | undefined =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = (this.ctx = new AC());
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 6;
+    comp.connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.8;
+    this.master.connect(comp);
+    this.sfx = ctx.createGain();
+    this.sfx.connect(this.master);
+
+    // two seconds of white noise, shared by every noise-based sound
+    this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    // engine: detuned saw + square sub through a low-pass that opens with RPM
+    this.engFilter = ctx.createBiquadFilter();
+    this.engFilter.type = 'lowpass';
+    this.engFilter.frequency.value = 300;
+    this.engFilter.Q.value = 2;
+    this.engGain = ctx.createGain();
+    this.engGain.gain.value = 0;
+    this.engOsc1 = ctx.createOscillator();
+    this.engOsc1.type = 'sawtooth';
+    this.engOsc2 = ctx.createOscillator();
+    this.engOsc2.type = 'square';
+    const sub = ctx.createGain();
+    sub.gain.value = 0.5;
+    this.engOsc1.connect(this.engFilter);
+    this.engOsc2.connect(sub).connect(this.engFilter);
+    this.engFilter.connect(this.engGain).connect(this.master);
+    this.engOsc1.start();
+    this.engOsc2.start();
+
+    // tyre screech: band-passed noise loop
+    const skidSrc = ctx.createBufferSource();
+    skidSrc.buffer = this.noiseBuf;
+    skidSrc.loop = true;
+    this.skidFilter = ctx.createBiquadFilter();
+    this.skidFilter.type = 'bandpass';
+    this.skidFilter.frequency.value = 1900;
+    this.skidFilter.Q.value = 5;
+    this.skidGain = ctx.createGain();
+    this.skidGain.gain.value = 0;
+    skidSrc.connect(this.skidFilter).connect(this.skidGain).connect(this.master);
+    skidSrc.start();
+
+    // European two-tone siren
+    this.sirenOsc = ctx.createOscillator();
+    this.sirenOsc.type = 'square';
+    const sirenFilter = ctx.createBiquadFilter();
+    sirenFilter.type = 'bandpass';
+    sirenFilter.frequency.value = 900;
+    sirenFilter.Q.value = 0.9;
+    this.sirenGain = ctx.createGain();
+    this.sirenGain.gain.value = 0;
+    this.sirenOsc.connect(sirenFilter).connect(this.sirenGain).connect(this.master);
+    this.sirenOsc.start();
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.03);
+  }
+
+  setListener(x: number, y: number): void {
+    this.lx = x;
+    this.ly = y;
+  }
+
+  /** Volume (0..1) and stereo pan (-1..1) of a world position. */
+  private spatial(x?: number, y?: number, range = 1100): { vol: number; pan: number } {
+    if (x === undefined || y === undefined) return { vol: 1, pan: 0 };
+    const dx = x - this.lx,
+      dy = y - this.ly;
+    const d = Math.hypot(dx, dy);
+    const vol = clamp01(1 - d / range);
+    return { vol: vol * vol, pan: clamp(dx / 600, -0.8, 0.8) };
+  }
+
+  private out(pan: number): AudioNode {
+    const ctx = this.ctx!;
+    if (pan === 0 || typeof ctx.createStereoPanner !== 'function') return this.sfx;
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    p.connect(this.sfx);
+    return p;
+  }
+
+  private noise(dur: number, freq: number, gain: number, dest: AudioNode, type: BiquadFilterType = 'lowpass', q = 0.8, at = 0): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + at;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.25), t + dur);
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g).connect(dest);
+    src.start(t, Math.random() * 1.5, dur + 0.05);
+  }
+
+  private tone(type: OscillatorType, f0: number, f1: number, dur: number, gain: number, dest: AudioNode, at = 0, attack = 0.004): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + at;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  // -------------------------------------------------------------- one-shots
+  /** Gunshot shaped by the weapon's own `sound` spec. */
+  shot(s: ShotSound, x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 1500);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    const g = s.gain * sp.vol;
+    this.noise(s.noise, s.filter, g * 0.9, dest);
+    this.tone('triangle', s.tone, s.toneEnd, s.noise * 0.9, g * 0.7, dest);
+    this.noise(0.02, 9000, g * 0.5, dest, 'highpass'); // crack
+  }
+
+  explosion(x?: number, y?: number, size = 1): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 2600);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    const g = sp.vol * size;
+    this.noise(1.1, 900, g * 1.1, dest);
+    this.tone('sine', 110, 28, 0.9, g * 1.2, dest);
+    this.noise(0.12, 5000, g * 0.7, dest, 'highpass');
+    this.noise(1.6, 240, g * 0.5, dest, 'lowpass', 0.8, 0.08); // rolling rumble
+  }
+
+  crash(intensity: number, x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 1100);
+    const g = sp.vol * clamp(intensity, 0.1, 1);
+    if (g < 0.02) return;
+    const dest = this.out(sp.pan);
+    this.noise(0.18 + intensity * 0.2, 2400, g * 0.8, dest, 'bandpass', 0.7);
+    this.tone('square', 140, 50, 0.14, g * 0.45, dest);
+    this.noise(0.06, 6500, g * 0.4, dest, 'highpass');
+  }
+
+  hit(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 800);
+    if (sp.vol < 0.03) return;
+    const dest = this.out(sp.pan);
+    this.noise(0.05, 1400, sp.vol * 0.4, dest, 'bandpass', 2);
+    this.tone('sine', 220, 90, 0.07, sp.vol * 0.3, dest);
+  }
+
+  ricochet(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 800);
+    if (sp.vol < 0.03) return;
+    this.tone('sine', 2400 + Math.random() * 1400, 700, 0.12, sp.vol * 0.12, this.out(sp.pan));
+  }
+
+  reload(): void {
+    if (!this.ctx) return;
+    this.noise(0.03, 3000, 0.25, this.sfx, 'bandpass', 3);
+    this.noise(0.04, 1800, 0.3, this.sfx, 'bandpass', 3, 0.16);
+    this.tone('square', 900, 500, 0.03, 0.08, this.sfx, 0.17);
+  }
+  dryFire(): void {
+    if (this.ctx) this.tone('square', 1300, 900, 0.025, 0.08, this.sfx);
+  }
+  door(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 700);
+    const dest = this.out(sp.pan);
+    this.noise(0.07, 700, sp.vol * 0.5, dest);
+    this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
+  }
+  horn(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 1100);
+    if (sp.vol < 0.03) return;
+    const dest = this.out(sp.pan);
+    this.tone('square', 392, 388, 0.32, sp.vol * 0.09, dest, 0, 0.02);
+    this.tone('square', 494, 490, 0.32, sp.vol * 0.09, dest, 0, 0.02);
+  }
+  pickup(): void {
+    if (!this.ctx) return;
+    this.tone('square', 660, 660, 0.07, 0.1, this.sfx);
+    this.tone('square', 990, 990, 0.1, 0.1, this.sfx, 0.07);
+  }
+  cash(): void {
+    if (!this.ctx) return;
+    this.tone('triangle', 1320, 1320, 0.05, 0.14, this.sfx);
+    this.tone('triangle', 1760, 1760, 0.12, 0.14, this.sfx, 0.05);
+  }
+  /** Typewriter tick; pitch varies per speaker so voices feel different. */
+  blip(pitch = 1): void {
+    if (this.ctx) this.tone('square', 520 * pitch + Math.random() * 60, 480 * pitch, 0.03, 0.045, this.sfx);
+  }
+  uiMove(): void {
+    if (this.ctx) this.tone('square', 740, 740, 0.04, 0.06, this.sfx);
+  }
+  uiSelect(): void {
+    if (!this.ctx) return;
+    this.tone('square', 520, 520, 0.05, 0.08, this.sfx);
+    this.tone('square', 780, 780, 0.08, 0.08, this.sfx, 0.05);
+  }
+  pager(): void {
+    if (!this.ctx) return;
+    for (let i = 0; i < 3; i++) this.tone('square', 1480, 1480, 0.06, 0.07, this.sfx, i * 0.11);
+  }
+  wantedUp(): void {
+    if (!this.ctx) return;
+    this.tone('sawtooth', 300, 620, 0.16, 0.1, this.sfx);
+    this.tone('sawtooth', 450, 930, 0.2, 0.08, this.sfx, 0.1);
+  }
+  wantedClear(): void {
+    if (!this.ctx) return;
+    this.tone('triangle', 880, 440, 0.3, 0.12, this.sfx);
+  }
+  missionStart(): void {
+    if (!this.ctx) return;
+    [392, 494, 587].forEach((f, i) => this.tone('square', f, f, 0.12, 0.08, this.sfx, i * 0.09));
+  }
+  /** Mission-complete chime: rising major arpeggio with a shimmer. */
+  chime(): void {
+    if (!this.ctx) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this.tone('triangle', f, f, 0.5, 0.14, this.sfx, i * 0.1, 0.01);
+      this.tone('sine', f * 2, f * 2, 0.4, 0.05, this.sfx, i * 0.1 + 0.02, 0.01);
+    });
+  }
+  fail(): void {
+    if (!this.ctx) return;
+    [392, 330, 262, 196].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.32, 0.09, this.sfx, i * 0.2, 0.02));
+  }
+  punch(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 600);
+    const dest = this.out(sp.pan);
+    this.noise(0.06, 500, sp.vol * 0.6, dest);
+    this.tone('sine', 150, 55, 0.09, sp.vol * 0.6, dest);
+  }
+  whoosh(): void {
+    if (this.ctx) this.noise(0.16, 1200, 0.16, this.sfx, 'bandpass', 1.2);
+  }
+
+  // ------------------------------------------------------------- continuous
+  /** RPM-modulated engine hum. `rpm` 0..1, `load` 0..1 (throttle). */
+  setEngine(on: boolean, rpm = 0, load = 0, voice = { idle: 60, range: 150, rough: 0.4 }): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (!on) {
+      this.engGain.gain.setTargetAtTime(0, t, 0.08);
+      return;
+    }
+    const f = voice.idle + voice.range * clamp01(rpm);
+    this.engOsc1.frequency.setTargetAtTime(f, t, 0.04);
+    this.engOsc2.frequency.setTargetAtTime(f * 0.5 * (1 + voice.rough * 0.012), t, 0.04);
+    this.engFilter.frequency.setTargetAtTime(lerp(260, 1500, clamp01(rpm * 0.7 + load * 0.3)) * (0.8 + voice.rough * 0.5), t, 0.05);
+    this.engGain.gain.setTargetAtTime(0.055 + 0.05 * load + 0.03 * rpm, t, 0.05);
+  }
+
+  /** Filtered-noise tyre screech while drifting. */
+  setSkid(intensity: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.skidGain.gain.setTargetAtTime(clamp01(intensity) * 0.2, t, 0.05);
+    this.skidFilter.frequency.setTargetAtTime(1500 + intensity * 900, t, 0.08);
+  }
+
+  /** Siren loudness 0..1 (proximity of the nearest police unit while wanted). */
+  setSiren(level: number): void {
+    this.sirenLevel = clamp01(level);
+  }
+  /** Payphone ring loudness 0..1 (proximity). */
+  setPhoneRing(level: number): void {
+    this.ringLevel = clamp01(level);
+  }
+
+  /** Per-frame scheduler for the patterned sounds (siren tones, phone bell). */
+  update(dt: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sirenGain.gain.setTargetAtTime(this.sirenLevel * 0.055, t, 0.12);
+    if (this.sirenLevel > 0.01) {
+      this.sirenPhase += dt;
+      const hi = this.sirenPhase % 1.1 < 0.55;
+      this.sirenOsc.frequency.setTargetAtTime(hi ? 585 : 435, t, 0.012);
+    }
+    if (this.ringLevel > 0.02) {
+      this.ringTimer -= dt;
+      if (this.ringTimer <= 0) {
+        this.ringTimer = 2.4;
+        // retro bell: two bursts of a 20 Hz-trilled dual tone
+        for (let burst = 0; burst < 2; burst++) {
+          for (let i = 0; i < 8; i++) {
+            const at = burst * 0.55 + i * 0.05;
+            this.tone('sine', 1480, 1480, 0.04, this.ringLevel * 0.1, this.sfx, at, 0.003);
+            this.tone('sine', 1220, 1220, 0.04, this.ringLevel * 0.08, this.sfx, at + 0.025, 0.003);
+          }
+        }
+      }
+    } else this.ringTimer = Math.min(this.ringTimer, 0.3);
+  }
+
+  /** Silence the looping voices (pause / menu). */
+  quiet(): void {
+    this.setEngine(false);
+    this.setSkid(0);
+    this.sirenLevel = 0;
+    this.ringLevel = 0;
+    if (this.ctx) this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+  }
+}

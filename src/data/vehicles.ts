@@ -1,0 +1,141 @@
+/**
+ * VEHICLE REGISTRY — add an entry here to add a vehicle. Physics, AI, audio and the
+ * procedural sprite are all generated from this data. `features` name optional
+ * parts understood by the renderers (`VEHICLE_FEATURES` in EntityRenderer for the
+ * top-down view, `VEHICLE_FEATURES_3D` in Actors3D for the 3D view).
+ */
+export interface VehicleDef {
+  id: string;
+  name: string;
+  /** Metres. */
+  length: number;
+  width: number;
+  /** Kilograms — heavier vehicles win collisions. */
+  mass: number;
+  /** m/s and m/s². */
+  maxSpeed: number;
+  reverseSpeed: number;
+  accel: number;
+  brake: number;
+  /** Lateral grip (m/s²): normal and with the handbrake pulled. */
+  grip: number;
+  driftGrip: number;
+  /** Maximum steering lock in radians. */
+  steer: number;
+  health: number;
+  colors: string[];
+  /** Relative odds of appearing in ambient traffic / parked. 0 = never. */
+  trafficWeight: number;
+  parkedWeight: number;
+  /**
+   * NPC type id (see npcs.ts) behind the wheel, and of each crew member for response
+   * units. Crew members carrying a drive-by weapon shoot from the windows.
+   */
+  driver: string;
+  crew: string[];
+  siren: boolean;
+  /** Engine voice: idle pitch (Hz), pitch gained at the redline, and harshness 0..1. */
+  engine: { idle: number; range: number; rough: number };
+  style: {
+    /** Cabin position along the body, 0 = rear bumper, 1 = front bumper. */
+    cabinStart: number;
+    cabinEnd: number;
+    /** Corner radius and nose taper as fractions of the width. */
+    corner: number;
+    taper: number;
+    roof: string | 'body';
+    glass: string;
+    trim: string;
+    /** Roof height in metres for anything taller than a saloon (1.4 when omitted). */
+    height?: number;
+  };
+  features: string[];
+}
+
+export const VEHICLES: VehicleDef[] = [
+  {
+    id: 'taxi', name: 'Sofia Yellow Taxi',
+    length: 4.5, width: 1.82, mass: 1250, maxSpeed: 34, reverseSpeed: 9, accel: 8.4, brake: 17,
+    grip: 25, driftGrip: 7, steer: 0.58, health: 110,
+    colors: ['#f2c21a', '#f5c800', '#eab308'],
+    trafficWeight: 3, parkedWeight: 0.6, driver: 'cabbie', crew: [], siren: false,
+    engine: { idle: 62, range: 150, rough: 0.35 },
+    style: { cabinStart: 0.2, cabinEnd: 0.68, corner: 0.34, taper: 0.1, roof: 'body', glass: '#1c2733', trim: '#2a2a2a' },
+    features: ['taxiSign', 'checker'],
+  },
+  {
+    id: 'sedan', name: 'Eastern Sedan',
+    length: 4.3, width: 1.74, mass: 1100, maxSpeed: 31, reverseSpeed: 8, accel: 7.2, brake: 16,
+    grip: 23, driftGrip: 6.5, steer: 0.58, health: 100,
+    colors: ['#8a2f2a', '#2f4f7a', '#d8d4c8', '#3c5a45', '#6d6f76', '#b98b4a', '#1f2a3a', '#7a8fa3', '#5e3a2c'],
+    trafficWeight: 7, parkedWeight: 7, driver: 'civilian', crew: [], siren: false,
+    engine: { idle: 55, range: 135, rough: 0.5 },
+    style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.26, taper: 0.06, roof: 'body', glass: '#1a232d', trim: '#c9c9c9' },
+    features: ['chromeBumpers'],
+  },
+  {
+    id: 'coupe', name: 'Sports Coupe',
+    length: 4.4, width: 1.86, mass: 1280, maxSpeed: 47, reverseSpeed: 10, accel: 13, brake: 22,
+    grip: 30, driftGrip: 7.5, steer: 0.6, health: 95,
+    colors: ['#d92b3a', '#0e8fd6', '#18a374', '#16171c', '#e8e8ee', '#7a2bd6'],
+    trafficWeight: 1, parkedWeight: 1.2, driver: 'civilian', crew: [], siren: false,
+    engine: { idle: 78, range: 240, rough: 0.2 },
+    style: { cabinStart: 0.24, cabinEnd: 0.6, corner: 0.44, taper: 0.2, roof: '#15161a', glass: '#10161d', trim: '#111111' },
+    features: ['spoiler', 'stripe', 'hoodVents'],
+  },
+  {
+    // The family car (WORLD_CONFIG.starterVehicle): one of a kind, so it never shows up in traffic
+    // and no other vehicle is painted orange.
+    id: 'xtrail', name: 'X-Trail 2019',
+    length: 4.69, width: 1.82, mass: 1620, maxSpeed: 37, reverseSpeed: 9, accel: 9, brake: 19,
+    grip: 26, driftGrip: 7, steer: 0.58, health: 160,
+    colors: ['#d8601c'],
+    trafficWeight: 0, parkedWeight: 0, driver: 'civilian', crew: [], siren: false,
+    engine: { idle: 58, range: 150, rough: 0.3 },
+    style: { cabinStart: 0.04, cabinEnd: 0.7, corner: 0.3, taper: 0.08, roof: 'body', glass: '#131b24', trim: '#17181b', height: 1.72 },
+    features: ['cladding', 'grille', 'roofRails'],
+  },
+  {
+    id: 'van', name: 'Delivery Van',
+    length: 5.4, width: 2.05, mass: 2200, maxSpeed: 27, reverseSpeed: 7, accel: 5.8, brake: 14,
+    grip: 20, driftGrip: 6, steer: 0.5, health: 190,
+    colors: ['#e9e6dc', '#c7ccd1', '#3d5f8a', '#8e2f2f', '#4a4f55'],
+    trafficWeight: 2.2, parkedWeight: 2, driver: 'civilian', crew: [], siren: false,
+    engine: { idle: 46, range: 105, rough: 0.7 },
+    style: { cabinStart: 0.72, cabinEnd: 0.9, corner: 0.2, taper: 0.05, roof: 'body', glass: '#1b242e', trim: '#2a2a2a' },
+    features: ['cargo', 'roofRibs'],
+  },
+  {
+    id: 'police', name: 'Police Cruiser',
+    length: 4.6, width: 1.88, mass: 1550, maxSpeed: 41, reverseSpeed: 10, accel: 11, brake: 21,
+    grip: 29, driftGrip: 7.5, steer: 0.6, health: 170,
+    colors: ['#f1f3f6'],
+    trafficWeight: 0, parkedWeight: 0, driver: 'cop', crew: ['cop', 'cop'], siren: true,
+    engine: { idle: 68, range: 190, rough: 0.3 },
+    style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.08, roof: '#f1f3f6', glass: '#16202b', trim: '#1c3f8f' },
+    features: ['policeLivery', 'lightbar', 'bullbar'],
+  },
+  {
+    id: 'swat', name: 'SWAT Van',
+    length: 6.0, width: 2.3, mass: 4200, maxSpeed: 31, reverseSpeed: 7, accel: 6.8, brake: 15,
+    grip: 22, driftGrip: 7, steer: 0.48, health: 420,
+    colors: ['#1d2430'],
+    trafficWeight: 0, parkedWeight: 0, driver: 'swat', crew: ['swat', 'swat', 'swat'], siren: true,
+    engine: { idle: 40, range: 95, rough: 0.8 },
+    style: { cabinStart: 0.74, cabinEnd: 0.9, corner: 0.16, taper: 0.04, roof: 'body', glass: '#0d1218', trim: '#0e1117' },
+    features: ['cargo', 'lightbar', 'bullbar', 'swatLivery'],
+  },
+  {
+    id: 'gangcar', name: 'Tinted Saloon',
+    length: 4.7, width: 1.86, mass: 1500, maxSpeed: 38, reverseSpeed: 9, accel: 10, brake: 19,
+    grip: 27, driftGrip: 7, steer: 0.58, health: 150,
+    colors: ['#121317', '#1a1420', '#231a14'],
+    trafficWeight: 0, parkedWeight: 0, driver: 'thug', crew: ['thug_smg', 'thug'], siren: false,
+    engine: { idle: 60, range: 170, rough: 0.45 },
+    style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.1, roof: 'body', glass: '#05070a', trim: '#b8962e' },
+    features: ['chromeBumpers'],
+  },
+];
+
+export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
+export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

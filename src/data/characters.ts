@@ -1,0 +1,92 @@
+/**
+ * CHARACTER REGISTRY — the Sofia contacts who speak in dialogs. Portraits are drawn
+ * procedurally from `portrait` (see render/PortraitRenderer.ts); no image files.
+ */
+export interface PortraitSpec {
+  skin: string;
+  hair: string;
+  hairStyle: 'short' | 'slick' | 'bald' | 'long' | 'bun' | 'buzz' | 'curly';
+  beard: 'none' | 'stubble' | 'full' | 'mustache' | 'goatee';
+  glasses: 'none' | 'shades' | 'round' | 'square';
+  hat: 'none' | 'cap' | 'beanie' | 'flatcap' | 'headset';
+  hatColor: string;
+  jacket: string;
+  shirt: string;
+  /** Face proportions: 0.85 (narrow) – 1.2 (wide), and age 0 (young) – 1 (old). */
+  jaw: number;
+  age: number;
+  extras: ('scar' | 'cigarette' | 'earring' | 'chain' | 'mole' | 'toothpick')[];
+  /** Backdrop gradient behind the bust. */
+  bg: [string, string];
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  role: string;
+  /** Faction accent colour used for the pager frame and map blips. */
+  color: string;
+  portrait: PortraitSpec;
+}
+
+export const CHARACTERS: CharacterDef[] = [
+  {
+    id: 'player', name: 'You', role: 'Poligona local', color: '#28e0ff',
+    portrait: {
+      skin: '#e2b48c', hair: '#2a2018', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#27303d', shirt: '#c8473b', jaw: 1, age: 0.25, extras: [], bg: ['#12324a', '#0a1420'],
+    },
+  },
+  {
+    id: 'vasko', name: 'Vasko “The Wrench”', role: 'Chop-shop owner · Tsarigradsko', color: '#ffb02e',
+    portrait: {
+      skin: '#d9a57a', hair: '#1c1611', hairStyle: 'buzz', beard: 'full', glasses: 'none', hat: 'cap', hatColor: '#b3261e',
+      jacket: '#33475b', shirt: '#1d2733', jaw: 1.18, age: 0.5, extras: ['scar', 'toothpick'], bg: ['#5a3410', '#1a0f08'],
+    },
+  },
+  {
+    id: 'rumi', name: 'Lelya Rumi', role: 'Taxi dispatcher · Radio 91', color: '#ffe14a',
+    portrait: {
+      skin: '#f0c9a4', hair: '#8a2f2a', hairStyle: 'bun', beard: 'none', glasses: 'round', hat: 'headset', hatColor: '#222222',
+      jacket: '#6b4a7a', shirt: '#e6dccb', jaw: 0.95, age: 0.7, extras: ['cigarette', 'earring'], bg: ['#5c5210', '#1a1808'],
+    },
+  },
+  {
+    id: 'stoyan', name: 'Bai Stoyan', role: 'Block elder · Entrance B', color: '#7ee081',
+    portrait: {
+      skin: '#e2b48c', hair: '#d8d4cc', hairStyle: 'bald', beard: 'mustache', glasses: 'square', hat: 'flatcap', hatColor: '#4b4436',
+      jacket: '#4d5a45', shirt: '#b8b09a', jaw: 1.08, age: 0.95, extras: ['mole'], bg: ['#1f4a2a', '#0a160d'],
+    },
+  },
+  {
+    id: 'kiro', name: 'Kiro “Kyufteto”', role: 'Rival crew boss', color: '#ff4d5e',
+    portrait: {
+      skin: '#e2b48c', hair: '#0d0d0f', hairStyle: 'slick', beard: 'goatee', glasses: 'shades', hat: 'none', hatColor: '#000000',
+      jacket: '#7a1f2b', shirt: '#111114', jaw: 1.22, age: 0.4, extras: ['chain', 'scar'], bg: ['#5a1020', '#17060a'],
+    },
+  },
+  {
+    id: 'mira', name: 'Mira “Signal”', role: 'Planner · never seen twice', color: '#c36bff',
+    portrait: {
+      skin: '#f5d6ba', hair: '#3a1c5a', hairStyle: 'long', beard: 'none', glasses: 'none', hat: 'beanie', hatColor: '#15171c',
+      jacket: '#1b1d26', shirt: '#28e0ff', jaw: 0.88, age: 0.15, extras: ['earring'], bg: ['#3a1466', '#0d0618'],
+    },
+  },
+  {
+    id: 'doncho', name: 'Doncho', role: 'Courier · asks no questions', color: '#ff8a3d',
+    portrait: {
+      skin: '#f0c9a4', hair: '#3a2a1c', hairStyle: 'curly', beard: 'stubble', glasses: 'none', hat: 'cap', hatColor: '#e56b1f',
+      jacket: '#e56b1f', shirt: '#2a2d33', jaw: 0.92, age: 0.2, extras: [], bg: ['#5a2c10', '#170c05'],
+    },
+  },
+  {
+    id: 'dispatch', name: 'Police Dispatch', role: 'SDVR · channel 4', color: '#4d8dff',
+    portrait: {
+      skin: '#e2b48c', hair: '#1c1611', hairStyle: 'short', beard: 'none', glasses: 'shades', hat: 'cap', hatColor: '#101831',
+      jacket: '#22325e', shirt: '#dfe6f5', jaw: 1.05, age: 0.45, extras: [], bg: ['#10285a', '#050a17'],
+    },
+  },
+];
+
+export const CHARACTER_BY_ID: Record<string, CharacterDef> = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
+export const getCharacter = (id: string): CharacterDef => CHARACTER_BY_ID[id] ?? CHARACTERS[0]!;

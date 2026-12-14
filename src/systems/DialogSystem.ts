@@ -1,0 +1,127 @@
+import { DIALOG_BY_ID } from '../data/dialogs';
+import type { DialogChoice, DialogEffect, DialogNode, DialogTree } from '../data/dialogs';
+
+/** What the dialog runner needs from the game (kept tiny so it is testable). */
+export interface DialogHost {
+  applyDialogEffect(effect: DialogEffect): void;
+  getFlag(flag: string): unknown;
+  /** Typewriter tick for the given speaker. */
+  dialogBlip(speaker: string): void;
+  dialogStarted(id: string): void;
+  dialogEnded(id: string, outcome: string): void;
+}
+
+const CHARS_PER_SECOND = 58;
+
+/**
+ * Runs a branching dialog tree: typewriter reveal, node effects, player choices
+ * ([1][2][3][4] or click), and an outcome reported when the conversation ends.
+ */
+export class DialogSystem {
+  tree: DialogTree | null = null;
+  nodeId = '';
+  node: DialogNode | null = null;
+  /** Characters revealed so far. */
+  shown = 0;
+  /** Choices currently offered (after `hideIfFlag` filtering). */
+  choices: DialogChoice[] = [];
+  hover = -1;
+  outcome = '';
+  private blipAt = 0;
+
+  constructor(
+    private readonly host: DialogHost,
+    private readonly trees: Record<string, DialogTree> = DIALOG_BY_ID,
+  ) {}
+
+  get active(): boolean {
+    return this.node !== null;
+  }
+  get typing(): boolean {
+    return this.node !== null && this.shown < this.node.text.length;
+  }
+  get visibleText(): string {
+    return this.node ? this.node.text.slice(0, Math.floor(this.shown)) : '';
+  }
+  /** Choices are only clickable once the line has finished typing. */
+  get awaitingChoice(): boolean {
+    return this.active && !this.typing && this.choices.length > 0;
+  }
+
+  start(id: string): boolean {
+    const tree = this.trees[id];
+    if (!tree || this.active) return false;
+    this.tree = tree;
+    this.outcome = '';
+    this.host.dialogStarted(id);
+    this.enter(tree.start);
+    return true;
+  }
+
+  private enter(nodeId: string): void {
+    const node = this.tree?.nodes[nodeId];
+    if (!node) {
+      this.end();
+      return;
+    }
+    this.nodeId = nodeId;
+    this.node = node;
+    this.shown = 0;
+    this.blipAt = 0;
+    this.hover = -1;
+    for (const fx of node.effects ?? []) this.apply(fx);
+    this.choices = (node.choices ?? []).filter((c) => !c.hideIfFlag || !this.host.getFlag(c.hideIfFlag));
+  }
+
+  private apply(fx: DialogEffect): void {
+    if (fx.type === 'outcome') this.outcome = fx.value;
+    else this.host.applyDialogEffect(fx);
+  }
+
+  update(dt: number): void {
+    const node = this.node;
+    if (!node || this.shown >= node.text.length) return;
+    this.shown = Math.min(node.text.length, this.shown + CHARS_PER_SECOND * dt);
+    if (this.shown >= this.blipAt) {
+      this.blipAt = this.shown + 2.6;
+      const ch = node.text[Math.floor(this.shown) - 1];
+      if (ch && ch !== ' ') this.host.dialogBlip(node.speaker);
+    }
+  }
+
+  /** Space / Enter / click on the text: finish typing, or move on. */
+  advance(): void {
+    const node = this.node;
+    if (!node) return;
+    if (this.typing) {
+      this.shown = node.text.length;
+      return;
+    }
+    if (this.choices.length > 0) return; // must pick an answer
+    if (node.next) this.enter(node.next);
+    else this.end();
+  }
+
+  /** Pick answer `index` (0-based). Returns false when it cannot be chosen yet. */
+  choose(index: number): boolean {
+    if (!this.awaitingChoice) {
+      if (this.typing) this.advance();
+      return false;
+    }
+    const c = this.choices[index];
+    if (!c) return false;
+    for (const fx of c.effects ?? []) this.apply(fx);
+    if (c.next) this.enter(c.next);
+    else this.end();
+    return true;
+  }
+
+  end(): void {
+    const tree = this.tree;
+    this.tree = null;
+    this.node = null;
+    this.nodeId = '';
+    this.choices = [];
+    if (tree) this.host.dialogEnded(tree.id, this.outcome);
+  }
+}

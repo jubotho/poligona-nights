@@ -1,0 +1,8 @@
+node_modules
+dist
+scripts/.cache
+.DS_Store
+.playwright-mcp
+
+# third-party aerial imagery (personal use only, never redistribute)
+public/imagery
