@@ -3,6 +3,7 @@ import { clamp01 } from '../../core/math';
 import { SKID_LIFE } from '../../systems/FxSystem';
 import type { FxSystem } from '../../systems/FxSystem';
 import { S, parseColor } from './util';
+import type { Ground } from './util';
 
 const MAX_SPRITES = 1100;
 const MAX_SKIDS = 1500;
@@ -151,7 +152,8 @@ export class Fx3D {
     }
   }
 
-  sync(fx: FxSystem): void {
+  /** Effects stand on the real ground: their heights are above `ground`. */
+  sync(fx: FxSystem, ground: Ground): void {
     this.frame++;
     const now = fx.time;
     const soft = this.soft,
@@ -165,9 +167,9 @@ export class Fx3D {
       if (fade <= 0) continue;
       const c = d.kind === 'blood' ? BLOOD : d.kind === 'scorch' ? SOOT : OIL;
       const a = (d.kind === 'blood' ? 0.8 : d.kind === 'scorch' ? 0.85 : 0.6) * fade;
-      soft.add(d.x * S, 0.1, d.y * S, d.r * S * (d.kind === 'scorch' ? 1.15 : 0.95), c, a, 2, d.rot);
+      soft.add(d.x * S, ground(d.x * S, d.y * S) + 0.1, d.y * S, d.r * S * (d.kind === 'scorch' ? 1.15 : 0.95), c, a, 2, d.rot);
     }
-    for (const c of fx.casings) soft.add(c.x * S, 0.06 + c.z * S * 0.4, c.y * S, 0.05, BRASS, 1, 3, c.rot);
+    for (const c of fx.casings) soft.add(c.x * S, ground(c.x * S, c.y * S) + 0.06 + c.z * S * 0.4, c.y * S, 0.05, BRASS, 1, 3, c.rot);
 
     // ---- particles: the simulation is flat, so height comes from each particle's age
     for (const p of fx.particles) {
@@ -175,32 +177,33 @@ export class Fx3D {
       const age = p.max - p.life;
       const x = p.x * S,
         z = p.y * S;
+      const gy = ground(x, z);
       const size = p.size * S;
       switch (p.kind) {
         case 'smoke':
         case 'dust': {
           const a = (p.kind === 'dust' ? 0.3 : 0.44) * Math.min(1, t * 1.6) * Math.min(1, (1 - t) * 6 + 0.25);
-          soft.add(x, (p.kind === 'dust' ? 0.3 : 0.9) + age * (p.kind === 'dust' ? 0.7 : 2.6), z, size * 1.15, parseColor(p.color), a, 0);
+          soft.add(x, gy + (p.kind === 'dust' ? 0.3 : 0.9) + age * (p.kind === 'dust' ? 0.7 : 2.6), z, size * 1.15, parseColor(p.color), a, 0);
           break;
         }
         case 'fire':
-          glow.add(x, 0.7 + age * 2.2, z, size * 2.1, parseColor(p.color), t * 0.9, 0);
+          glow.add(x, gy + 0.7 + age * 2.2, z, size * 2.1, parseColor(p.color), t * 0.9, 0);
           break;
         case 'spark':
-          glow.add(x, 0.9 + Math.sin(t * Math.PI) * 0.8, z, Math.max(0.08, size * 1.4), parseColor(p.color), t, 0);
+          glow.add(x, gy + 0.9 + Math.sin(t * Math.PI) * 0.8, z, Math.max(0.08, size * 1.4), parseColor(p.color), t, 0);
           break;
         case 'flash':
-          glow.add(x, 1.3, z, size * 0.9, parseColor(p.color), 0.95, 0);
+          glow.add(x, gy + 1.3, z, size * 0.9, parseColor(p.color), 0.95, 0);
           break;
         case 'ring':
-          glow.add(x, 0.6, z, size, parseColor(p.color), t * 0.8, 1);
+          glow.add(x, gy + 0.6, z, size, parseColor(p.color), t * 0.8, 1);
           break;
         case 'blood':
-          soft.add(x, 0.2 + Math.sin(t * Math.PI) * 0.9, z, size * 1.1, parseColor(p.color), t, 0);
+          soft.add(x, gy + 0.2 + Math.sin(t * Math.PI) * 0.9, z, size * 1.1, parseColor(p.color), t, 0);
           break;
         default:
           // debris and glass tumble through a short arc
-          soft.add(x, 0.15 + Math.sin(t * Math.PI) * 1.6, z, size * 0.7, parseColor(p.color), Math.min(1, t * 2), 3, p.rot);
+          soft.add(x, gy + 0.15 + Math.sin(t * Math.PI) * 1.6, z, size * 0.7, parseColor(p.color), Math.min(1, t * 2), 3, p.rot);
       }
     }
     soft.end();
@@ -226,9 +229,11 @@ export class Fx3D {
         const o = n * 18;
         const quad = [s.x1 + nx, s.y1 + ny, s.x2 + nx, s.y2 + ny, s.x2 - nx, s.y2 - ny, s.x1 + nx, s.y1 + ny, s.x2 - nx, s.y2 - ny, s.x1 - nx, s.y1 - ny];
         for (let k = 0; k < 6; k++) {
-          pos[o + k * 3] = quad[k * 2]! * S;
-          pos[o + k * 3 + 1] = 0.085;
-          pos[o + k * 3 + 2] = quad[k * 2 + 1]! * S;
+          const qx = quad[k * 2]! * S,
+            qz = quad[k * 2 + 1]! * S;
+          pos[o + k * 3] = qx;
+          pos[o + k * 3 + 1] = ground(qx, qz) + 0.085;
+          pos[o + k * 3 + 2] = qz;
           const co = n * 24 + k * 4;
           col[co] = 0.02;
           col[co + 1] = 0.02;
@@ -252,7 +257,7 @@ export class Fx3D {
         continue;
       }
       const k = clamp01(f.life / f.max);
-      l.position.set(f.x * S, 2.4, f.y * S);
+      l.position.set(f.x * S, ground(f.x * S, f.y * S) + 2.4, f.y * S);
       l.color.copy(parseColor(f.color));
       l.distance = Math.max(8, f.r * S * 1.5);
       l.intensity = k * Math.min(900, 30 + f.r * S * 34);

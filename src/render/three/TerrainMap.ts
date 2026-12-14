@@ -4,49 +4,44 @@ import { M } from '../../core/math';
 import { GOOGLE_3D } from '../../data/google3d';
 import type { Building } from '../../world/OsmParser';
 import type { Crown, WorldMap } from '../../world/WorldMap';
-import { bilinear, fillHoles, planeBumps } from './heightField';
+import { GroundGrid } from './GroundGrid';
+import { fillHoles, planeBumps, smooth } from './heightField';
 
-/** Writes the height of every surface (red) and "something is here" (green). */
+/** Writes the height of every surface (red), "something is here" (green) and how coarse its tile is (blue). */
 const HEIGHT_MATERIAL = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
+  uniforms: { uErr: { value: 0 } },
   vertexShader: 'varying float vY; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vY, 1.0, 0.0, 1.0); }',
+  fragmentShader: 'uniform float uErr; varying float vY; void main() { gl_FragColor = vec4(vY, 1.0, uErr, 1.0); }',
 });
 
-/** One height image: ground heights round (cx, cz), metres in the city group's frame. */
-interface Snapshot {
-  h: Float32Array;
-  cx: number;
-  cz: number;
-}
-
 /**
- * Where the photographed ground is, round the player: what our trees stand on
- * (OwnTrees). People, cars and the camera stay on the flat game level.
+ * The real ground, which climbs and falls (the game itself is flat): what everything we
+ * draw stands on. Measured from Google's city and then kept (GroundGrid), so the same
+ * spot always has the same height; only sharper tiles coming in can still correct it.
  *
- * Every `every` seconds Google's city is drawn from straight above into a height image
- * (an extra camera also keeps the tiles all round the player loaded, not only those in
- * view). Roofs and tree crowns are not ground: buildings are cut out by their
- * OpenStreetMap footprints and crowns by the ones found in the aerial photos, narrow
- * bumps (the photographed parked cars) are planed off, and the holes are filled from the
- * ground round them. The image moves in fixed steps, so the same spot reads the same
- * height every time. Heights are in the city group's frame (it is shifted up and down
- * to keep the street under the player at y = 0). Nothing of it is kept: it lives in
- * memory while the city is on screen.
+ * Every `every` seconds the city round the player is drawn from straight above into a
+ * height image (an extra camera also keeps the tiles all round the player loaded). Roofs
+ * and tree crowns are not ground: buildings are cut out by their OpenStreetMap
+ * footprints and crowns by the ones found in the aerial photos, narrow bumps (the
+ * photographed parked cars) are planed off, the holes are filled from the ground round
+ * them and the photographed ripples smoothed away. The image moves in whole steps, so
+ * every measurement lands on the same cells. Nothing of it is stored: it lives in memory
+ * while the city is on screen.
  */
 export class TerrainMap {
   private readonly cfg = GOOGLE_3D.terrain;
+  private readonly grid: GroundGrid;
   private readonly cam: THREE.OrthographicCamera;
   private readonly scene = new THREE.Scene();
   private readonly target: THREE.WebGLRenderTarget | null = null;
   private readonly pixels: Float32Array;
   private readonly mask: CanvasRenderingContext2D;
-  private cur: Snapshot | null = null;
   private busy = false;
   private last = -1e9;
   private tmpB: Building[] = [];
   private tmpC: Crown[] = [];
-  /** Told of every new ground map: heights (rows from the south edge) round (cx, cz). */
+  /** Told whenever the ground round (cx, cz) changed: its heights, rows from the south edge. */
   onMap: ((h: Float32Array, cx: number, cz: number, world: WorldMap) => void) | null = null;
 
   constructor(
@@ -56,6 +51,7 @@ export class TerrainMap {
     renderer: THREE.WebGLRenderer,
   ) {
     const { size, texels: n, detail } = this.cfg;
+    this.grid = new GroundGrid(size / n);
     this.cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 4000);
     // looking straight down, north at the top of the image
     this.cam.up.set(0, 0, -1);
@@ -68,22 +64,25 @@ export class TerrainMap {
     this.scene.overrideMaterial = HEIGHT_MATERIAL;
     if (renderer.extensions.has('EXT_color_buffer_float')) {
       this.target = new THREE.WebGLRenderTarget(n, n, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    } else console.warn('[terrain] no float render targets: the photographed trees stay');
+    } else console.warn('[terrain] no float render targets: everything stands at street level of the map centre');
   }
 
-  /** Ground height (metres, city group's frame) at a point; 0 until the first image is in. */
+  /** Ground height (metres) at a scene point. */
   heightAt(x: number, z: number): number {
-    const s = this.cur;
-    if (!s) return 0;
-    const { size, texels: n } = this.cfg;
-    const t = size / n;
-    // texel centres: column i at x = cx - size/2 + (i + 0.5) t, row j at z = cz + size/2 - (j + 0.5) t
-    return bilinear(s.h, n, (x - s.cx + size / 2) / t - 0.5, (s.cz + size / 2 - z) / t - 0.5);
+    return this.grid.heightAt(x, z);
   }
 
-  /** Before the tiles update: keep the overhead camera above the player. */
+  /** A tile mesh of Google's city, and how coarse its tile is (metres): sharper tiles win. */
+  tag(mesh: THREE.Mesh, error: number): void {
+    mesh.onBeforeRender = (_r, _s, _c, _g, material) => {
+      if (material !== HEIGHT_MATERIAL) return;
+      HEIGHT_MATERIAL.uniforms.uErr!.value = error;
+      HEIGHT_MATERIAL.uniformsNeedUpdate = true;
+    };
+  }
+
+  /** Before the tiles update: keep the overhead camera above the player, in whole steps. */
   follow(x: number, z: number): void {
-    // in whole steps: the grid (and how holes are filled) never slides under the city
     const t = this.cfg.step;
     x = Math.round(x / t) * t;
     z = Math.round(z / t) * t;
@@ -100,7 +99,6 @@ export class TerrainMap {
     this.busy = true;
     const cx = this.cam.position.x,
       cz = this.cam.position.z;
-    const shift = this.city.position.y;
     // draw the city alone, in heights; then hand it back to the main scene
     const home = this.city.parent;
     this.scene.add(this.city);
@@ -116,31 +114,52 @@ export class TerrainMap {
     const n = this.cfg.texels;
     renderer
       .readRenderTargetPixelsAsync(target, 0, 0, n, n, this.pixels)
-      .then(() => this.build(cx, cz, shift, world))
+      .then(() => this.build(cx, cz, world))
       .catch((err: unknown) => console.warn('[terrain] height read failed:', err))
       .finally(() => (this.busy = false));
   }
 
-  /** Height image → ground heights: drop roofs and crowns, plane bumps, fill holes. */
-  private build(cx: number, cz: number, shift: number, world: WorldMap): void {
-    const n = this.cfg.texels;
+  /** Height image → ground: drop roofs and crowns, plane bumps, fill holes, smooth; keep what is better. */
+  private build(cx: number, cz: number, world: WorldMap): void {
+    const { size, texels: n } = this.cfg;
     const px = this.pixels;
     const off = this.offGround(cx, cz, world);
     const h = new Float32Array(n * n);
+    const e = new Float32Array(n * n);
     const known = new Uint8Array(n * n);
     let count = 0;
     for (let k = 0; k < n * n; k++) {
-      h[k] = px[k * 4]! - shift;
+      h[k] = px[k * 4]!;
+      e[k] = px[k * 4 + 2]!;
       if (px[k * 4 + 1]! > 0.5 && off[k * 4 + 3] === 0) {
         known[k] = 1;
         count++;
       }
     }
-    if (count < n * n * 0.05) return; // the tiles have not come in yet: keep the last map
+    if (count < n * n * 0.05) return; // the tiles have not come in yet
     planeBumps(h, known, n, this.cfg.bump);
     fillHoles(h, known, n);
-    this.cur = { h, cx, cz };
-    this.onMap?.(h, cx, cz, world);
+    fillHoles(e, known, n);
+    smooth(h, n, this.cfg.smooth);
+    // near the image's edge there is less round a cell to go by: worth less than the same cell seen further in
+    const edge = this.cfg.edge;
+    // rows of the image run from the south edge; the grid's from north to south
+    const gh = new Float32Array(n * n),
+      ge = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const d = Math.min(i, j, n - 1 - i, n - 1 - j);
+        const k = (n - 1 - j) * n + i;
+        gh[k] = h[j * n + i]!;
+        ge[k] = e[j * n + i]! + (d < edge ? (edge - d) * 100 : 0);
+      }
+    }
+    const cell = size / n;
+    const i0 = Math.round((cx - size / 2) / cell),
+      j0 = Math.round((cz - size / 2) / cell);
+    const changed = this.grid.merge(i0, j0, n, gh, ge);
+    if (this.grid.fallback === 0) this.grid.fallback = this.grid.heightAt(cx, cz);
+    if (changed && this.onMap) this.onMap(this.grid.window(i0, j0 + n - 1, n, new Float32Array(n * n)), cx, cz, world);
   }
 
   /** Texels that are not ground: building footprints and tree crowns, with a margin. */

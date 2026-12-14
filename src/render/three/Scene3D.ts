@@ -13,6 +13,7 @@ import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { OwnTrees, wantsOwnTrees } from './OwnTrees';
 import { S, parseColor } from './util';
+import type { Ground } from './util';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
 const AIM_HEIGHT = 1.1;
@@ -20,8 +21,9 @@ const AIM_HEIGHT = 1.1;
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
  * what moves (people, cars, pickups, markers, effects) on top of it. The simulation
- * stays flat and unchanged (OpenStreetMap streets and walls). Without the tiles (no
- * key, or `?google=off` in tests) a plain ground stands in for the city.
+ * stays flat and unchanged (OpenStreetMap streets and walls); what we draw stands on
+ * the real ground (`ground`, from the tiles' TerrainMap). Without the tiles (no key, or
+ * `?google=off` in tests) a plain flat ground stands in for the city.
  */
 export class Scene3D {
   readonly canvas: HTMLCanvasElement;
@@ -34,7 +36,6 @@ export class Scene3D {
   /** Sky (and fog) colour of the current time of day. */
   private sky = new THREE.Color('#b4c8dc');
   private google: GoogleTiles3D | null = null;
-  private trees: OwnTrees | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
   private fx = new Fx3D();
@@ -45,6 +46,8 @@ export class Scene3D {
   private viewH = 720;
   private v3 = new THREE.Vector3();
   stats = { vehicles: 0, npcs: 0 };
+  /** The real ground under a point: Google's, or flat without the tiles. */
+  readonly ground: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
 
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
@@ -58,10 +61,7 @@ export class Scene3D {
     if (wantsGoogleTiles()) {
       this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
-      if (wantsOwnTrees()) {
-        this.trees = new OwnTrees(this.google);
-        this.scene.add(this.trees.group);
-      }
+      if (wantsOwnTrees()) this.scene.add(new OwnTrees(this.google).group);
     } else {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7266' }));
       ground.position.y = -0.02;
@@ -95,23 +95,35 @@ export class Scene3D {
   }
 
   // -------------------------------------------------------------- projection
-  /** World px (+ height in metres) → CSS pixels on screen; points behind the camera are nowhere on screen. */
-  toScreen(wx: number, wy: number, height = 0): Vec2 {
-    const v = this.v3.set(wx * S, height, wy * S).project(this.camera);
+  /** World px (+ metres above the ground) → CSS pixels on screen; points behind the camera are nowhere on screen. */
+  toScreen(wx: number, wy: number, above = 0): Vec2 {
+    const v = this.v3.set(wx * S, this.ground(wx * S, wy * S) + above, wy * S).project(this.camera);
     if (v.z > 1) return { x: -1e5, y: -1e5 };
     return { x: (v.x * 0.5 + 0.5) * this.viewW, y: (-v.y * 0.5 + 0.5) * this.viewH };
   }
 
-  /** Screen point → the world px it covers on the horizontal plane at `height` metres. */
-  toWorld(sx: number, sy: number, height = 0): Vec2 {
+  /** Screen point → the world px it covers at `above` metres over the ground. */
+  toWorld(sx: number, sy: number, above = 0): Vec2 {
     const cam = this.camera;
+    const c = cam.position;
     const v = this.v3.set((sx / this.viewW) * 2 - 1, -(sy / this.viewH) * 2 + 1, 0.5).unproject(cam);
-    const dx = v.x - cam.position.x,
-      dy = v.y - cam.position.y,
-      dz = v.z - cam.position.z;
+    const dx = v.x - c.x,
+      dy = v.y - c.y,
+      dz = v.z - c.z;
     // looking at or above the horizon: a point far ahead
-    const t = dy < -1e-5 ? (height - cam.position.y) / dy : 4000 / (Math.hypot(dx, dz) || 1);
-    return { x: (cam.position.x + dx * t) * M, y: (cam.position.z + dz * t) * M };
+    if (dy >= -1e-5) {
+      const t = 4000 / (Math.hypot(dx, dz) || 1);
+      return { x: (c.x + dx * t) * M, y: (c.z + dz * t) * M };
+    }
+    // the plane at the ground under the camera, then twice more at the ground where the ray lands
+    let x = c.x,
+      z = c.z;
+    for (let i = 0; i < 3; i++) {
+      const t = Math.max(0, (this.ground(x, z) + above - c.y) / dy);
+      x = c.x + dx * t;
+      z = c.z + dz * t;
+    }
+    return { x: x * M, y: z * M };
   }
 
   /**
@@ -181,17 +193,16 @@ export class Scene3D {
 
     // the view's rig places the camera
     const c = this.camera;
-    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c }, this.rig);
+    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c, ground: this.ground }, this.rig);
     c.updateMatrixWorld();
     this.actors.showBody = this.rig.body;
 
     const p = g.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(g, alpha, g.uiTime, preset.lights > 0);
-    this.fx.sync(g.fx);
+    this.actors.sync(g, alpha, g.uiTime, preset.lights > 0, this.ground);
+    this.fx.sync(g.fx, this.ground);
     this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
-    this.trees?.sync();
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;

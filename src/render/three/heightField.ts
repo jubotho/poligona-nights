@@ -90,3 +90,26 @@ export function bilinear(h: Float32Array, n: number, fi: number, fj: number): nu
     v = y - j;
   return (h[j * n + i]! * (1 - u) + h[j * n + i1]! * u) * (1 - v) + (h[j1 * n + i]! * (1 - u) + h[j1 * n + i1]! * u) * v;
 }
+
+/** Box blur of radius r, twice (close to a Gaussian), edges clamped: the ground without its photographed ripples. */
+export function smooth(h: Float32Array, n: number, r: number): void {
+  if (r <= 0) return;
+  const tmp = new Float32Array(n * n);
+  for (let round = 0; round < 2; round++) {
+    for (let pass = 0; pass < 2; pass++) {
+      const src = pass === 0 ? h : tmp;
+      const dst = pass === 0 ? tmp : h;
+      for (let a = 0; a < n; a++) {
+        for (let b = 0; b < n; b++) {
+          let sum = 0;
+          for (let d = -r; d <= r; d++) {
+            const c = Math.min(n - 1, Math.max(0, b + d));
+            sum += pass === 0 ? src[a * n + c]! : src[c * n + a]!;
+          }
+          if (pass === 0) dst[a * n + b] = sum / (2 * r + 1);
+          else dst[b * n + a] = sum / (2 * r + 1);
+        }
+      }
+    }
+  }
+}

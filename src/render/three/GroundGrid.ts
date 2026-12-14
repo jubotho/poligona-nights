@@ -1,0 +1,100 @@
+/** Cells per chunk side: the grid is kept in square chunks, made where it is measured. */
+const CHUNK = 64;
+
+interface Chunk {
+  h: Float32Array;
+  /** How far off each height may be (metres); Infinity where nothing is known yet. */
+  e: Float32Array;
+}
+
+/**
+ * The ground of the whole district, filled in as it is measured and then kept: a cell
+ * is only rewritten by a measurement clearly better than the one it holds (from finer
+ * tiles), never by a coarser one, so once a place has been seen sharply its ground
+ * stays put. Pure data, no rendering; cell (i, j) spans x ∈ [i, i + 1) × cell metres,
+ * z (south) likewise.
+ */
+export class GroundGrid {
+  private chunks = new Map<number, Chunk>();
+  /** Where nothing is known yet. */
+  fallback = 0;
+
+  constructor(readonly cell: number) {}
+
+  private chunk(i: number, j: number, make: boolean): Chunk | null {
+    const key = (Math.floor(i / CHUNK) + 32768) * 65536 + (Math.floor(j / CHUNK) + 32768);
+    let c = this.chunks.get(key);
+    if (!c && make) {
+      c = { h: new Float32Array(CHUNK * CHUNK), e: new Float32Array(CHUNK * CHUNK).fill(Infinity) };
+      this.chunks.set(key, c);
+    }
+    return c ?? null;
+  }
+
+  private at(i: number, j: number): number {
+    return (j - Math.floor(j / CHUNK) * CHUNK) * CHUNK + (i - Math.floor(i / CHUNK) * CHUNK);
+  }
+
+  /** Height of a cell, or NaN when it has not been measured. */
+  get(i: number, j: number): number {
+    const c = this.chunk(i, j, false);
+    if (!c) return NaN;
+    const k = this.at(i, j);
+    return c.e[k] === Infinity ? NaN : c.h[k]!;
+  }
+
+  /**
+   * Writes a w × w block of measurements, rows from north to south, whose north-west cell
+   * is (i0, j0). A cell takes the new height only where its error is clearly smaller.
+   * Returns how many cells changed.
+   */
+  merge(i0: number, j0: number, w: number, h: Float32Array, e: Float32Array): number {
+    let changed = 0;
+    for (let r = 0; r < w; r++) {
+      for (let q = 0; q < w; q++) {
+        const err = e[r * w + q]!;
+        const c = this.chunk(i0 + q, j0 + r, true)!;
+        const k = this.at(i0 + q, j0 + r);
+        if (!(err < c.e[k]! * 0.9)) continue;
+        c.e[k] = err;
+        c.h[k] = h[r * w + q]!;
+        changed++;
+      }
+    }
+    return changed;
+  }
+
+  /** Ground height at a point (metres), between the four nearest measured cells. */
+  heightAt(x: number, z: number): number {
+    const fi = x / this.cell - 0.5,
+      fj = z / this.cell - 0.5;
+    const i = Math.floor(fi),
+      j = Math.floor(fj);
+    const u = fi - i,
+      v = fj - j;
+    let sum = 0,
+      wsum = 0;
+    const add = (h: number, w: number): void => {
+      if (h === h && w > 0) {
+        sum += h * w;
+        wsum += w;
+      }
+    };
+    add(this.get(i, j), (1 - u) * (1 - v));
+    add(this.get(i + 1, j), u * (1 - v));
+    add(this.get(i, j + 1), (1 - u) * v);
+    add(this.get(i + 1, j + 1), u * v);
+    return wsum > 1e-6 ? sum / wsum : this.fallback;
+  }
+
+  /** A w × w window of heights, rows from south to north, whose south-west cell is (i0, j0). */
+  window(i0: number, j0: number, w: number, out: Float32Array): Float32Array {
+    for (let r = 0; r < w; r++) {
+      for (let q = 0; q < w; q++) {
+        const h = this.get(i0 + q, j0 - r);
+        out[r * w + q] = h === h ? h : this.fallback;
+      }
+    }
+    return out;
+  }
+}

@@ -15,11 +15,12 @@ export const GOOGLE_3D = {
    */
   cacheDays: 30,
   /**
-   * The real ground our trees stand on (render/three/TerrainMap.ts): the city seen from
-   * straight above, `size` metres square round the player, in `texels`² heights, taken
-   * every `every` seconds. It moves with the player in steps of `step` metres (a whole
-   * number of 2^k texels), so the same spot reads the same height. Tiles round the player
-   * are kept loaded as sharp as `detail` pixels across `size` would need.
+   * The real ground everything we draw stands on (render/three/TerrainMap.ts): the city
+   * seen from straight above, `size` metres square round the player, in `texels`²
+   * heights, taken every `every` seconds and kept. It moves with the player in steps of
+   * `step` metres (a whole number of texels), so every measurement lands on the same
+   * cells. Tiles round the player are kept loaded as sharp as `detail` pixels across
+   * `size` would need.
    */
   terrain: {
     size: 640,
@@ -27,6 +28,10 @@ export const GOOGLE_3D = {
     step: 128,
     detail: 640,
     every: 0.5,
+    /** Texels of smoothing (box radius, applied twice): the photographed ripples go. */
+    smooth: 1,
+    /** Texels at the image's edge that count for less than the same cells seen further in. */
+    edge: 32,
     /** Bumps narrower than 2 × bump + 1 texels are planed off (parked cars, lamp posts). */
     bump: 4,
     /** Metres round building footprints and tree crowns that are never taken for ground. */
