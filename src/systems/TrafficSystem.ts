@@ -5,9 +5,10 @@ import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { WORLD_CONFIG } from '../data/world';
+import type { BusyRoad } from '../data/world';
 import { VEHICLES } from '../data/vehicles';
 import { laneOffset } from '../world/NavGraph';
-import type { NavEdge } from '../world/NavGraph';
+import type { NavEdge, NavRoad } from '../world/NavGraph';
 import type { ParkingSpot } from '../world/WorldMap';
 import { drivePursuit, driveTraffic } from './VehicleAI';
 
@@ -15,12 +16,22 @@ const SPAWN_MIN = 62 * M;
 const SPAWN_MAX = 135 * M;
 const DESPAWN = 175 * M;
 
+/** A road that is never empty, its edges, and how many cars drive on it near the player now. */
+interface Busy {
+  def: BusyRoad;
+  edges: NearPicker<NavEdge>;
+  count: number;
+}
+
 /**
  * Keeps civilian cars flowing along the real road graph around the player, fills
- * parking bays with parked cars, and runs every AI driver's brain.
+ * parking bays with parked cars, and runs every AI driver's brain. Busy roads
+ * (`WORLD_CONFIG.ambient.busyRoads`) get their own quota of cars on top.
  */
 export class TrafficSystem {
   private trafficEdges: NearPicker<NavEdge>;
+  private readonly busy: Busy[];
+  private readonly busyByRoad = new Map<NavRoad, Busy | null>();
   private parking: NearPicker<ParkingSpot>;
   private spots = new Map<Vehicle, ParkingSpot>();
   /** The parking spots are where the aerial photos show real cars. */
@@ -39,11 +50,28 @@ export class TrafficSystem {
     );
     this.parking = new NearPicker(g.world.parkingSpots, (p) => p, 50 * M);
     this.photoSpots = g.world.parkingSpots.some((p) => p.photo);
+    this.busy = WORLD_CONFIG.ambient.busyRoads.map((def) => {
+      const names = def.name.split('|');
+      const edges = g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n)));
+      return { def, edges: new NearPicker(edges, (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }), 50 * M), count: 0 };
+    });
+  }
+
+  /** The busy road an edge belongs to, if any. */
+  private busyOf(e: NavEdge | null | undefined): Busy | null {
+    if (!e || this.busy.length === 0) return null;
+    let b = this.busyByRoad.get(e.road);
+    if (b === undefined) {
+      b = this.busy.find((x) => x.def.name.split('|').some((n) => e.road.name.includes(n))) ?? null;
+      this.busyByRoad.set(e.road, b);
+    }
+    return b;
   }
 
   /** Populate the streets around a point without caring about the camera (game start). */
   prefill(): void {
     for (let i = 0; i < 80; i++) this.trySpawnTraffic(true);
+    for (const b of this.busy) for (let i = 0; i < b.def.cars * 2; i++) this.trySpawnTraffic(true, b);
     if (this.photoSpots) this.fillPhotoParking(0, true);
     else for (let i = 0; i < 60; i++) this.trySpawnParked(true);
   }
@@ -68,6 +96,7 @@ export class TrafficSystem {
     const f = g.focus();
     let moving = 0,
       parked = 0;
+    for (const b of this.busy) b.count = 0;
     for (const v of g.vehicles) {
       if (!v.alive) continue;
       const d = dist(v.x, v.y, f.x, f.y);
@@ -84,7 +113,10 @@ export class TrafficSystem {
           this.remove(v);
           continue;
         }
-        moving++;
+        // a car on a busy road near the player counts for that road, not for the rest
+        const busy = this.busyOf(v.brain!.edge);
+        if (busy && d < busy.def.reach * M) busy.count++;
+        else moving++;
       } else if (ambient && hidden && d > 60 * M) {
         // police / crews that stood down drive off and vanish
         this.remove(v);
@@ -103,6 +135,7 @@ export class TrafficSystem {
     }
     const cfg = WORLD_CONFIG.ambient;
     if (moving < cfg.traffic) this.trySpawnTraffic(false);
+    for (const b of this.busy) if (b.count < b.def.cars) this.trySpawnTraffic(false, b);
     if (this.photoSpots) this.fillPhotoParking(parked, false);
     else if (parked < cfg.parked) this.trySpawnParked(false);
   }
@@ -121,12 +154,15 @@ export class TrafficSystem {
     return true;
   }
 
-  private trySpawnTraffic(initial: boolean): boolean {
+  /** A moving car somewhere near the player (on a busy road when one is given). */
+  private trySpawnTraffic(initial: boolean, busy?: Busy): boolean {
     const g = this.g;
-    if (this.trafficEdges.empty) return false;
+    const picker = busy ? busy.edges : this.trafficEdges;
+    if (picker.empty) return false;
     const f = g.focus();
+    const far = busy ? busy.def.reach * M : SPAWN_MAX;
     for (let tries = 0; tries < 14; tries++) {
-      const e = this.trafficEdges.pick(f.x, f.y, SPAWN_MAX);
+      const e = picker.pick(f.x, f.y, far);
       if (!e) return false;
       const t = Math.random();
       const lane = Math.floor(Math.random() * e.lanes);
@@ -134,8 +170,13 @@ export class TrafficSystem {
       const x = e.from.x + (e.to.x - e.from.x) * t - e.dirY * off,
         y = e.from.y + (e.to.y - e.from.y) * t + e.dirX * off;
       const d = dist(x, y, f.x, f.y);
-      if (d > SPAWN_MAX || d < (initial ? 14 * M : SPAWN_MIN)) continue;
-      if (!initial && g.camera.isVisible(x, y, 8 * M)) continue;
+      if (d > far || d < (initial ? 14 * M : SPAWN_MIN)) continue;
+      if (!initial) {
+        // out of sight (and near enough to be kept), or on a busy road far ahead in the haze
+        if (g.camera.isVisible(x, y, 8 * M)) {
+          if (!busy || d < WORLD_CONFIG.ambient.popInBeyond * M) continue;
+        } else if (d > DESPAWN - 10 * M) continue;
+      }
       if (!this.clearAt(x, y, 5 * M)) continue;
       const def = weightedPick(VEHICLES, (v) => v.trafficWeight);
       if (!def) return false;

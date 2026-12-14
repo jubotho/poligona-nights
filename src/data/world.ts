@@ -20,6 +20,15 @@ export const PICKUPS: PickupDef[] = [
   { id: 'cash_big', label: 'Cash roll', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 300, max: 600 }, respawn: 180 },
   { id: 'stash', label: 'Block-fund stash', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
 ];
+/** A road that is never empty (`WORLD_CONFIG.ambient.busyRoads`). */
+export interface BusyRoad {
+  /** Its real name, as OSM spells it (alternatives with |). */
+  name: string;
+  /** Moving cars kept on it within `reach` metres of the player. */
+  cars: number;
+  reach: number;
+}
+
 export const PICKUP_BY_ID: Record<string, PickupDef> = Object.fromEntries(PICKUPS.map((p) => [p.id, p]));
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'curb'): AnchorSpec => ({ kind: 'rel', u, v, snap });
@@ -71,6 +80,16 @@ export const WORLD_CONFIG = {
      */
     photoParkedRadius: 75,
     photoParkedMax: 45,
+    /**
+     * Roads that are never empty, like the real boulevard: while the player is near one,
+     * its own quota of cars drives on it (on top of `traffic`, which fills the rest).
+     */
+    busyRoads: [{ name: 'Цариградско шосе', cars: 14, reach: 220 }] as BusyRoad[],
+    /**
+     * New cars appear out of sight; on a busy road also in sight, but only this many
+     * metres away or more (small, in the haze), so the oncoming lanes fill up too.
+     */
+    popInBeyond: 170,
   },
   /** Fraction of cash lost when knocked out / arrested. */
   deathCashLoss: 0.1,

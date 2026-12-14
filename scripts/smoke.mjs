@@ -83,6 +83,16 @@ try {
   });
   check('new game starts playing', start.state === 'playing');
   check('starts behind the wheel on Tsarigradsko shose', start.inCar && /Цариградско/.test(start.street ?? ''), `${start.car} on ${start.street}`);
+  // the boulevard is never empty (WORLD_CONFIG.ambient.busyRoads)
+  const boulevard = await game(() => {
+    const g = window.__game;
+    const p = g.player;
+    const on = () => g.vehicles.filter((v) => v.alive && v.brain?.kind === 'traffic' && /Цариградско/.test(v.brain.edge?.road.name ?? '') && Math.hypot(v.x - p.x, v.y - p.y) < 220 * 14).length;
+    const now = on();
+    for (let i = 0; i < 600; i++) g.step(1 / 60);
+    return { now, later: on() };
+  });
+  check('Tsarigradsko is busy', boulevard.now >= 8 && boulevard.later >= 8, `${boulevard.now} cars at the start, ${boulevard.later} ten seconds later`);
   // the menu's background traffic is replaced on a new game: none of it may linger in 3D
   const ghosts = await game(() => {
     const a = window.__renderer.scene.actors;
