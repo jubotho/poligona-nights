@@ -39,9 +39,12 @@ they live on in git tag `v1.2.0`. Do not bring them back unless asked.
    Photorealistic 3D Tiles (`render/three/GoogleTiles3D.ts`), the city on screen, streamed
    live whenever `VITE_GOOGLE_TILES_KEY` is set in `.env.local` (git-ignored, never commit
    the key). Each page load is one billed session: automated runs (`smoke`, `showroom`)
-   open the page with `?google=off` and get a plain ground instead. Google's terms: never
-   cache, store, trace or reuse the tiles, always show the attribution; the game still
-   plays on OSM. Never fetch
+   open the page with `?google=off` and get a plain ground instead. The player's browser
+   keeps downloaded tiles for `cacheDays` (30) days and then fetches them again
+   (`public/google-tiles-sw.js`, owner's decision 2026-12-14). Never serve the tiles
+   from our own server or store them anywhere else, never trace or reuse them, always
+   show the attribution; the game still plays on OSM. How sharp they are:
+   `src/data/google3d.ts`. Never fetch
    either from module top-level, HMR handlers or tests.
 4. **Data-driven content.** Adding a weapon, vehicle, NPC type, character, dialog or
    quest must only require a new entry in `src/data/`. Engine code (`core/`,

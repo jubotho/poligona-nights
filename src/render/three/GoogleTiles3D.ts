@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GLTFExtensionsPlugin, GoogleCloudAuthPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GOOGLE_3D } from '../../data/google3d';
 import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 
@@ -9,9 +10,10 @@ import { MAP_CENTER } from '../../world/GeoProjection';
  * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
  * parked cars, streamed live from the Map Tiles API with the owner's key
  * (`VITE_GOOGLE_TILES_KEY` in `.env.local`, never committed). Only a picture: streets,
- * walls and everything the game plays on stay OpenStreetMap, and nothing from the tiles
- * is stored, traced or reused (Google's terms). Each page load is one billed session;
- * `?google=off` leaves them out (the automated checks do).
+ * walls and everything the game plays on stay OpenStreetMap. Nothing from the tiles is
+ * served from our server, traced or reused; the player's browser keeps downloaded tiles
+ * for `GOOGLE_3D.cacheDays` (public/google-tiles-sw.js). Each page load is one billed
+ * session; `?google=off` leaves them out (the automated checks do).
  */
 
 const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
@@ -40,6 +42,15 @@ export function wantsGoogleTiles(): boolean {
   return false;
 }
 
+/** Let the browser keep downloaded tiles for a while (public/google-tiles-sw.js). */
+function keepTilesInBrowser(): void {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const base = import.meta.env.BASE_URL;
+  navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}`, { scope: base }).catch((err: unknown) => {
+    console.warn('[google] tile cache unavailable:', err);
+  });
+}
+
 export class GoogleTiles3D {
   /** In the scene's frame: X east, Y up, Z south, metres, ground at y = 0 once calibrated. */
   readonly group = new THREE.Group();
@@ -59,7 +70,12 @@ export class GoogleTiles3D {
     renderer: THREE.WebGLRenderer,
   ) {
     const tiles = (this.tiles = new TilesRenderer(ROOT));
-    tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true }));
+    tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true, useRecommendedSettings: false }));
+    // sharper than Google's default: the city is seen from the street, not from the air
+    tiles.errorTarget = GOOGLE_3D.errorTarget;
+    const mem = GOOGLE_3D.memory;
+    Object.assign(tiles.lruCache, { minSize: mem.minTiles, maxSize: mem.maxTiles, minBytesSize: mem.minBytes, maxBytesSize: mem.maxBytes });
+    keepTilesInBrowser();
     const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
     // the tiles' own frame puts X west and Z north at the map centre: turn it to X east, Z south
