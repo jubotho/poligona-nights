@@ -1,3 +1,5 @@
+import { SOFIA_CARS } from './sofiaCars';
+
 /**
  * VEHICLE REGISTRY — add an entry here to add a vehicle. Physics, AI, audio and the
  * procedural sprite are all generated from this data. `features` name optional
@@ -146,7 +148,7 @@ const BASE: VehicleDef[] = [
     length: 4.3, width: 1.74, mass: 1100, maxSpeed: 31, reverseSpeed: 8, accel: 7.2, brake: 16,
     grip: 23, driftGrip: 6.5, steer: 0.58, health: 100,
     colors: ['#8a2f2a', '#2f4f7a', '#d8d4c8', '#3c5a45', '#6d6f76', '#b98b4a', '#1f2a3a', '#7a8fa3', '#5e3a2c'],
-    trafficWeight: 7, parkedWeight: 7, driver: 'civilian', crew: [], siren: false,
+    trafficWeight: 1.5, parkedWeight: 1.5, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 55, range: 135, rough: 0.5 },
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.26, taper: 0.06, roof: 'body', glass: '#1a232d', trim: '#c9c9c9' },
     features: ['chromeBumpers'],
@@ -156,7 +158,7 @@ const BASE: VehicleDef[] = [
     length: 4.4, width: 1.86, mass: 1280, maxSpeed: 47, reverseSpeed: 10, accel: 13, brake: 22,
     grip: 30, driftGrip: 7.5, steer: 0.6, health: 95,
     colors: ['#d92b3a', '#0e8fd6', '#18a374', '#16171c', '#e8e8ee', '#7a2bd6'],
-    trafficWeight: 1, parkedWeight: 1.2, driver: 'civilian', crew: [], siren: false,
+    trafficWeight: 0.4, parkedWeight: 0.5, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 78, range: 240, rough: 0.2 },
     style: { cabinStart: 0.24, cabinEnd: 0.6, corner: 0.44, taper: 0.2, roof: '#15161a', glass: '#10161d', trim: '#111111' },
     features: ['spoiler', 'stripe', 'hoodVents'],
@@ -224,7 +226,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-export const VEHICLES: VehicleDef[] = BASE;
+/** Every vehicle: the game's own plus the real cars Sofia drives (sofiaCars.ts). */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;
