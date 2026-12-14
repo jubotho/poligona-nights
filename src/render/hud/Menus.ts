@@ -32,12 +32,12 @@ export class Menus {
     const rows: [string, string][] = [
       ['W A S D / Arrows', 'Move · drive (throttle, brake / reverse, steer)'],
       ['Space', 'Dash-roll on foot · handbrake drift in a car'],
-      ['Mouse / Left click', 'Aim · fire or punch'],
+      ['Mouse / Left click', 'Look and aim · fire or punch'],
       ['1 – 5 / Scroll', 'Switch weapon'],
       ['R', 'Reload'],
       ['F or E', 'Enter / exit / hijack vehicle · answer payphone · talk'],
       ['Tab', 'Tactical map (drag, scroll, click = waypoint)'],
-      ['T / V', 'Time of day · switch 3D / top-down view'],
+      ['T / V', 'Time of day · view: first person, behind, 3D, top-down'],
       ['H', 'Horn'],
       ['M / Esc', 'Mute audio · pause'],
     ];
@@ -82,7 +82,7 @@ export class Menus {
     c.fillStyle = '#fff6e8';
     c.fillText(title, w / 2, ty);
     this.k.text(c, 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E', w / 2, ty + 34 * u, `700 ${15 * u}px ${MONO}`, AMBER, 'center');
-    this.k.text(c, 'A top-down crime story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
+    this.k.text(c, 'A crime story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
 
     const bw = 250 * u,
       bh = 52 * u;

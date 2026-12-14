@@ -58,6 +58,8 @@ try {
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   const boot = await game(() => ({ state: window.__game.state, mode: window.__renderer.mode }));
   check('boots to the menu', boot.state === 'menu', `view ${boot.mode}`);
+  // the core loop below is played from the tilted top view; the other views are checked after it
+  await game(() => window.__game.views.next('top3d'));
 
   // ---- new game: in front of бл. 55, family car by the kerb
   await page.keyboard.press('n');

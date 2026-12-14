@@ -225,7 +225,7 @@ export class Scene3D {
   render(g: Game, alpha: number): void {
     const preset = g.timePreset;
     if (preset.id !== this.presetId) this.applyTime(preset);
-    const view = g.views.current;
+    const view = g.views.shown(g.state === 'menu');
     if (view !== this.viewDef) this.setView(view);
 
     // ---- camera: the view's rig places it

@@ -1,4 +1,4 @@
-import { VIEWS } from '../data/views';
+import { DEFAULT_VIEW, MENU_VIEW, VIEWS } from '../data/views';
 import type { ViewDef } from '../data/views';
 
 const KEY = 'poligona-nights-view';
@@ -18,9 +18,14 @@ export class Views {
     } catch {
       /* private mode / no storage (tests) */
     }
-    // older builds saved '2d' / '3d'
-    if (saved === '3d') saved = 'top3d';
-    this.current = VIEWS.find((v) => v.id === saved) ?? VIEWS[0]!;
+    // older builds saved '3d' on every start, so it says nothing about what the player chose
+    if (saved === '3d') saved = null;
+    this.current = VIEWS.find((v) => v.id === (saved ?? DEFAULT_VIEW)) ?? VIEWS[0]!;
+  }
+
+  /** What to draw: the menu always flies over the district from above. */
+  shown(inMenu: boolean): ViewDef {
+    return inMenu && this.current.renderer === '3d' ? (VIEWS.find((v) => v.id === MENU_VIEW) ?? this.current) : this.current;
   }
 
   /** Step to the next view (or a given one) and remember it. */

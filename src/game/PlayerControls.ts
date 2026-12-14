@@ -33,12 +33,17 @@ export class PlayerControls {
       if (inp.codePressed('KeyN')) choice = 'new';
       if (choice === 'continue') g.session.continueGame();
       else if (choice === 'new') g.session.newGame();
+      // the click or key that starts play also captures the mouse in the mouse-look views
+      if (choice && g.views.current.mouseLook) inp.lockPointer();
       return;
     }
 
     if (inp.pressed('pause')) {
       if (g.mapOpen) g.mapOpen = false;
-      else if (g.state === 'paused') g.state = 'playing';
+      else if (g.state === 'paused') {
+        g.state = 'playing';
+        if (g.views.current.mouseLook) inp.lockPointer();
+      }
       else if (!g.dialog.active) {
         g.state = 'paused';
         g.audio.quiet();
@@ -52,6 +57,7 @@ export class PlayerControls {
       if (inp.pressed('confirm')) choice = 'resume';
       if (choice === 'resume') g.state = 'playing';
       else if (choice === 'new') g.session.newGame();
+      if ((choice === 'resume' || choice === 'new') && g.views.current.mouseLook) inp.lockPointer();
       else if (choice === 'mute') g.audio.setMuted(!g.audio.muted);
       else if (choice === 'time') g.cycleTime();
       if (choice) g.audio.uiSelect();

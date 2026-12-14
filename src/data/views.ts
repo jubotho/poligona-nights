@@ -49,6 +49,11 @@ export const VIEWS: ViewDef[] = [
   },
 ];
 
+/** The view a new player starts in (V changes it, the choice is remembered). */
+export const DEFAULT_VIEW = 'eye';
+/** The menu always shows the district from above, whatever the view. */
+export const MENU_VIEW = 'top3d';
+
 /** Mouse-look sensitivity: radians per pixel of mouse movement. */
 export const LOOK_SENSITIVITY = 0.0024;
 /** How far up / down you can look, radians. */
