@@ -2,7 +2,7 @@
  * VEHICLE REGISTRY — add an entry here to add a vehicle. Physics, AI, audio and the
  * procedural sprite are all generated from this data. `features` name optional
  * parts understood by the renderers (`VEHICLE_FEATURES` in render/sprites/vehicleFeatures.ts for the
- * top-down view, `VEHICLE_FEATURES_3D` in Actors3D for the 3D view).
+ * top-down view, `VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts for the 3D view).
  */
 export interface VehicleDef {
   id: string;

@@ -311,7 +311,7 @@ New *behaviours* are engine work, each with a small registry:
 - a new quest / dialog verb → `QUEST_ACTIONS` in `src/game/QuestActions.ts`
 - a new AI behaviour → `BRAINS` in `src/entities/Npc.ts`
 - a new vehicle part → `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D sprite)
-  and `VEHICLE_FEATURES_3D` in `src/render/three/Actors3D.ts` (3D model)
+  and `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` (3D model)
 - a new facade type → `FACADE_STYLES` in `src/render/three/textures.ts`
 - a new lighting mood → `TIME_PRESETS` in `src/data/timeOfDay.ts`
 
