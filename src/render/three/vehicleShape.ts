@@ -1,4 +1,4 @@
-import type { BodyShape, VehicleDef } from '../data/vehicles';
+import type { BodyShape, VehicleDef } from '../../data/vehicles';
 
 /** A point of a side silhouette: [fraction of the length from the rear bumper (0) to the front (1), metres above the road]. */
 export type ProfilePoint = [number, number];

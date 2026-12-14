@@ -105,11 +105,6 @@ export function classifyArea(tags: Record<string, string>): { kind: AreaKind; ra
   return null;
 }
 
-/** Storey height used to turn a floor count into metres. */
-export function storeyHeight(kind: BuildingKind): number {
-  return levelHeight(kind);
-}
-
 /** Ways that are not part of the surface world: indoor, underground, platforms, areas. */
 export function skipWay(tags: Record<string, string>): boolean {
   const hw = tags.highway!;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { VehicleDef } from '../../data/vehicles';
-import type { ProfilePoint, SideProfile } from '../vehicleShape';
+import type { ProfilePoint, SideProfile } from './vehicleShape';
 import { trimMaterial } from './carLook';
 
 /**

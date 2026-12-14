@@ -8,7 +8,7 @@ import { Minimap } from './hud/Minimap';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
 import { WeaponBar } from './hud/WeaponBar';
-import type { MapRenderer } from './MapRenderer';
+import type { MapLayer } from './hud/MapLayer';
 
 /**
  * Screen-space UI, drawn on the 2D canvas over either view. This file only decides
@@ -24,7 +24,7 @@ export class HudRenderer {
   private readonly menus: Menus;
   private readonly tactical: TacticalMap;
 
-  constructor(map: MapRenderer, world: WorldMap) {
+  constructor(map: MapLayer, world: WorldMap) {
     this.minimap = new Minimap(this.k, map, world);
     this.status = new StatusHud(this.k);
     this.weapons = new WeaponBar(this.k);

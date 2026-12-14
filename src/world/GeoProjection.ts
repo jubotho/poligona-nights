@@ -32,8 +32,6 @@ export function unproject(x: number, y: number): LatLon {
   };
 }
 
-export const metersToPx = (m: number): number => m * PX_PER_METER;
-export const pxToMeters = (px: number): number => px / PX_PER_METER;
 
 /** World-space rectangle covered by a lat/lon bounding box. */
 export function projectBBox(b: { south: number; west: number; north: number; east: number }): AABB {

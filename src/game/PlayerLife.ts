@@ -74,7 +74,8 @@ export class PlayerLife {
     for (const v of g.vehicles) if (v.brain?.kind === 'pursuit') v.alive = false;
     for (const n of g.npcs) if (n.type.faction !== 'civ' || n.hostile) n.alive = false;
     g.projectiles.length = 0;
-    g.camera.snapTo(p.x, p.y, 1.5);
+    p.lookYaw = spot.angle;
+    p.lookPitch = 0;
     if (loss > 0) g.addCash(-loss);
     g.messages.notify(kind === 'busted' ? `Released at ${spot.label} — bail cost $${loss}` : `Patched up near ${spot.label} — bill $${loss}`, '#ffc233');
     g.bus.emit('PLAYER_RESPAWNED', {});

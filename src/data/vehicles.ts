@@ -2,9 +2,8 @@ import { SOFIA_CARS } from './sofiaCars';
 
 /**
  * VEHICLE REGISTRY — add an entry here to add a vehicle. Physics, AI, audio and the
- * procedural sprite are all generated from this data. `features` name optional
- * parts understood by the renderers (`VEHICLE_FEATURES` in render/sprites/vehicleFeatures.ts for the
- * top-down view, `VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts for the 3D view).
+ * 3D model are all generated from this data. `features` name optional parts
+ * understood by the renderer (`VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts).
  */
 export interface VehicleDef {
   id: string;
@@ -61,10 +60,9 @@ export interface VehicleDef {
 }
 
 /**
- * The real shape of a car, from its spec sheet and a side photo, in metres. Both views
- * derive the body from it (render/vehicleShape.ts): the 3D side silhouette with cut
- * wheel arches, and the top-down windscreen, roof and rear window. Overall height is
- * `style.height`, the wheelbase `style.wheelbase`.
+ * The real shape of a car, from its spec sheet and a side photo, in metres. The 3D
+ * body is derived from it (render/three/vehicleShape.ts): the side silhouette with cut
+ * wheel arches. Overall height is `style.height`, the wheelbase `style.wheelbase`.
  */
 /**
  * A car's face, the way people tell makes apart: the grille between the head lamps,

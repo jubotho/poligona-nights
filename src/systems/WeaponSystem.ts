@@ -141,7 +141,7 @@ export class WeaponSystem {
     const spread = w.spread + p.bloom;
     p.bloom = Math.min(0.13, p.bloom + w.bloom);
     this.emit(w, ox, oy, base, spread, { id: p.id, vehicleId: veh ? veh.id : -1, byPlayer: true, faction: 'player' });
-    g.camera.kick(-Math.cos(base) * w.recoil, -Math.sin(base) * w.recoil);
+    g.camera.kick(w.recoil);
     g.camera.addTrauma(w.shake);
     g.reportCrime('gunfire', ox, oy);
     if (slot.mag <= 0 && slot.reserve > 0) this.startReload(p);

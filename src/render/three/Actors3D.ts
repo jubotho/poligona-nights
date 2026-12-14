@@ -49,8 +49,6 @@ export class Actors3D {
   /** Entities seen this frame, reused to sweep stale views. */
   private listed = new Set<object>();
   private player: PersonView;
-  private playerRing: THREE.Mesh;
-  private pointer: THREE.Mesh;
   private shots: THREE.InstancedMesh;
   private beaconColumn: THREE.Mesh;
   private beaconRing: THREE.Mesh;
@@ -65,39 +63,12 @@ export class Actors3D {
   private olive = new THREE.Color('#5a6148');
   stats = { vehicles: 0, npcs: 0 };
 
-  /** What of the hero the current camera shows: the body (not from the eyes) and the ring / pointer. */
-  private showBody = true;
-  private showMarkers = true;
-  showPlayer(body: boolean, markers: boolean): void {
-    this.showBody = body;
-    this.showMarkers = markers;
-  }
-
-  /** Draw the player's ring over everything (used where buildings cannot be faded). */
-  showThrough(on: boolean): void {
-    const m = this.playerRing.material as THREE.MeshBasicMaterial;
-    m.depthTest = !on;
-    m.opacity = on ? 0.9 : 0.7;
-    this.playerRing.renderOrder = on ? 59 : 11;
-  }
+  /** Draw the hero's body (not when the camera is in the hero's eyes). */
+  showBody = true;
 
   constructor() {
     this.player = buildPerson(WORLD_CONFIG.playerLook);
     this.group.add(this.player.group);
-    // a ring under the feet and a marker that shows through anything, so you never lose yourself
-    this.playerRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.62, 0.74, 28).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -24 }),
-    );
-    this.playerRing.renderOrder = 11;
-    this.group.add(this.playerRing);
-    this.pointer = new THREE.Mesh(
-      new THREE.ConeGeometry(0.34, 0.6, 4).rotateX(Math.PI),
-      new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.85, depthTest: false, depthWrite: false }),
-    );
-    this.pointer.renderOrder = 60;
-    this.group.add(this.pointer);
-
     this.shots = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX_SHOTS);
     this.shots.count = 0;
     this.shots.frustumCulled = false;
@@ -211,12 +182,6 @@ export class Actors3D {
         lying: p.dead, fade: 1, rolling: p.dashTime,
       });
     }
-    this.playerRing.visible = playing && !p.dead && this.showMarkers;
-    this.playerRing.position.set(fx * S, 0.1, fy * S);
-    this.playerRing.scale.setScalar(car ? Math.max(car.def.length, car.def.width) * 0.78 : 1);
-    this.pointer.visible = playing && !p.dead && this.showMarkers;
-    this.pointer.position.set(fx * S, (car ? 3.3 : 3.0) + Math.sin(time * 5) * 0.12, fy * S);
-    this.pointer.rotation.y = time * 2;
 
     // ---- pickups
     for (const pk of g.pickups) {
@@ -302,20 +267,5 @@ export class Actors3D {
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
       }
     }
-  }
-
-  /** Vehicles whose headlights should throw real light, nearest first. */
-  headlightSources(g: Game, alpha: number, fx: number, fy: number, out: { x: number; y: number; angle: number; d: number }[]): void {
-    out.length = 0;
-    for (const v of g.vehicles) {
-      if (!v.alive || v.wreck || v.onFire || !v.occupied) continue;
-      const x = v.rx(alpha),
-        y = v.ry(alpha);
-      const d = Math.hypot(x - fx, y - fy) - (v.driver === 'player' ? 1e6 : 0);
-      if (d > 90 * 14) continue;
-      const a = v.rangle(alpha);
-      out.push({ x: x + Math.cos(a) * v.halfL, y: y + Math.sin(a) * v.halfL, angle: a, d });
-    }
-    out.sort((a, b) => a.d - b.d);
   }
 }

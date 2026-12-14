@@ -75,9 +75,6 @@ export interface Building {
   /** Footprint in m². */
   area: number;
   seed: number;
-  /** Real facade colours, when the building has an entry in `src/data/buildings.ts`. */
-  wallColor?: string;
-  trimColor?: string;
   /** Roof lettering that replaces the mapped house number. */
   label?: string;
 }
@@ -106,12 +103,6 @@ export interface Landmark {
   indoor: boolean;
 }
 
-export interface RoadNodeFeature {
-  id: number;
-  x: number;
-  y: number;
-}
-
 export interface ParsedMap {
   /** Playable rectangle (projected bbox). */
   bounds: AABB;
@@ -121,10 +112,7 @@ export interface ParsedMap {
   buildings: Building[];
   areas: LandArea[];
   landmarks: Landmark[];
-  crossings: RoadNodeFeature[];
-  signals: RoadNodeFeature[];
   busStops: Landmark[];
-  trees: Vec2[];
 }
 
 function buildRoads(el: OsmElement, extent: AABB, roads: Road[]): void {
@@ -192,7 +180,7 @@ export function parseOsm(data: OsmData): ParsedMap {
   const inExtent = (p: Vec2): boolean => p.x >= extent.minX && p.x <= extent.maxX && p.y >= extent.minY && p.y <= extent.maxY;
   const map: ParsedMap = {
     bounds, extent, roads: [], buildings: [], areas: [], landmarks: [],
-    crossings: [], signals: [], busStops: [], trees: [],
+    busStops: [],
   };
 
   for (const el of data.elements) {
@@ -201,10 +189,7 @@ export function parseOsm(data: OsmData): ParsedMap {
     if (el.type === 'node' && el.lat !== undefined && el.lon !== undefined) {
       const p = project(el.lat, el.lon);
       if (!inExtent(p)) continue;
-      if (tags.highway === 'crossing') map.crossings.push({ id: el.id, x: p.x, y: p.y });
-      else if (tags.highway === 'traffic_signals') map.signals.push({ id: el.id, x: p.x, y: p.y });
-      else if (tags.natural === 'tree') map.trees.push(p);
-      else if (tags.highway === 'bus_stop') {
+      if (tags.highway === 'bus_stop') {
         const lm: Landmark = { id: el.id, name: tags.name ?? 'Bus stop', kind: 'bus_stop', x: p.x, y: p.y, indoor: false };
         map.busStops.push(lm);
         if (tags.name) map.landmarks.push(lm);

@@ -28,14 +28,14 @@ async function boot(): Promise<void> {
   input.onFirstGesture(() => audio.unlock());
   const renderer = new Renderer(canvas, world);
   const game = new Game(world, input, audio);
+  game.camera.projector = renderer.scene.projector;
   window.__game = game;
   window.__renderer = renderer;
   window.addEventListener('resize', () => renderer.resize());
-  // V steps through the views: tilted 3D, behind the hero, first person, top-down (src/data/views.ts)
+  // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    const view = game.views.next();
-    game.messages.notify(`${view.label} · ${view.mouseLook ? 'click to look around, ' : ''}V for the next view`, '#28e0ff');
+    game.messages.notify(`${game.views.next().label} · V to switch`, '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
     if (game.state !== 'menu') game.session.save();

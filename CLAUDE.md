@@ -1,15 +1,19 @@
 # Poligona Nights — project rules
 
 Open-world crime/action browser game on the real street and building layout of
-Poligona, Sofia and a kilometre around it (area in `src/data/mapArea.json`), with a tilted 3D view
-(Three.js, default) and a top-down 2D view (Canvas 2D) of the same simulation.
-Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
+Poligona, Sofia and a kilometre around it (area in `src/data/mapArea.json`), played in
+first or third person (Three.js) inside Google's Photorealistic 3D Tiles of the real
+district. Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
 missions and art. Do not copy names, characters, art or text from existing games.
 
 **What matters most to the owner (2026-12-14): the district must look real enough
 that people who live there, their kids first of all, recognise it.** Prefer
-real-world data (footprints, aerial photos, block numbers, street names, true facade
-colours in `src/data/buildings.ts`) over invented detail.
+real-world data (Google's photographed city, OSM streets, block numbers, street names,
+aerial photos) over invented detail.
+
+**Keep the code small (owner, 2026-12-14).** The top-down 2D view, the tilted 3D view
+and our own drawn city (facades, ground, trees, lamps) were removed for that reason;
+they live on in git tag `v1.2.0`. Do not bring them back unless asked.
 
 ## Non-negotiable rules
 
@@ -19,8 +23,8 @@ colours in `src/data/buildings.ts`) over invented detail.
    alpha. Never put gameplay logic in a render path, never use a variable timestep.
 2. **Real-world imagery is allowed; everything else stays procedural.** The owner
    lifted the old "no image files" rule on 2026-12-14: aerial photos baked by
-   `npm run fetch-imagery` into `public/imagery/` are the ground, the rooftops and the
-   map. That imagery is third-party and for personal use only: `public/imagery` is
+   `npm run fetch-imagery` into `public/imagery/` are the minimap and the Tab map, and
+   show where parked cars stand. That imagery is third-party and for personal use only: `public/imagery` is
    git-ignored, never commit, publish or redistribute it, and keep the attribution on
    the menu and the map. Characters, vehicles, effects and UI are still drawn in code,
    and all sound is Web Audio synthesis (`src/core/AudioSynth.ts`): no `<audio>`, no
@@ -32,10 +36,12 @@ colours in `src/data/buildings.ts`) over invented detail.
    `--offline` to rebuild without the network). The game only loads local files.
    Live Overpass and the procedural generator are fallbacks used only when the map
    file is missing; the game never fetches imagery from the network, with one exception: Google's
-   Photorealistic 3D Tiles (`render/three/GoogleTiles3D.ts`), streamed live only when the
-   page is opened with `?imagery=google3d` and `VITE_GOOGLE_TILES_KEY` is set in
-   `.env.local` (git-ignored, never commit the key). Google's terms: never cache, store,
-   trace or reuse the tiles, always show the attribution; the game still plays on OSM. Never fetch
+   Photorealistic 3D Tiles (`render/three/GoogleTiles3D.ts`), the city on screen, streamed
+   live whenever `VITE_GOOGLE_TILES_KEY` is set in `.env.local` (git-ignored, never commit
+   the key). Each page load is one billed session: automated runs (`smoke`, `showroom`)
+   open the page with `?google=off` and get a plain ground instead. Google's terms: never
+   cache, store, trace or reuse the tiles, always show the attribution; the game still
+   plays on OSM. Never fetch
    either from module top-level, HMR handlers or tests.
 4. **Data-driven content.** Adding a weapon, vehicle, NPC type, character, dialog or
    quest must only require a new entry in `src/data/`. Engine code (`core/`,
@@ -60,7 +66,7 @@ colours in `src/data/buildings.ts`) over invented detail.
    in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
    `npm run smoke`: it plays the core loop in headless Chromium (start, family car,
-   payphone → mission, death, both views, map, pause, a minute of traffic) and fails on
+   payphone → mission, death, first and third person, map, pause, a minute of traffic) and fails on
    any console error. Add a smoke step when you add a feature the player must be able
    to do.
 
@@ -84,17 +90,15 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common) | one `car({...})` entry in `src/data/sofiaCars.ts` |
-| a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D and 2D bodies by `src/render/vehicleShape.ts` and `render/three/carFace.ts` |
+| a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts`, `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
-| a vehicle part | `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
-| a way to look at the game (V cycles: tilted 3D, behind the hero, first person, top-down) | one entry in `src/data/views.ts` (renderer, camera rig, field of view, draw distance, mouse look) |
+| a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
+| a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement) |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
-| how a kind of ground looks (grass, car park, paving, yard…) | `AREA_STYLE` / `BASE_GROUND` in `src/render/map2d/style.ts` and the painters in `src/render/TextureCache.ts`; both views use the same canvases (`textureCanvas`, 3D via `surfaceTexture`) |
-| a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
-| how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
-| the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
+| the place the player calls home | `HOME` in `src/data/buildings.ts` |
+| how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors, `buildings.ts`, HOME) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
-| a 3D layer of the world (anything built from map data) | build it per cell with `CellStreamer` (`render/three/CellStreamer.ts`: `bucketByCell` / `splitByCell` the data once, build a cell on demand, free it when far). Never build the whole map at once |
+| something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects); the city itself is Google's, never ours |
 | where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
@@ -112,31 +116,23 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   concern per file (controls, vehicle use, interaction, life, GPS, messages, session,
   presentation, the story host for quests / dialogs). A new concern gets a new module
   owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
-- **The 2D map** is drawn in layers in `src/render/map2d/` (ground, shadows, props,
-  buildings, tactical) over geometry precomputed once in `MapGeometry`; `MapRenderer`
-  only passes calls through.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
   helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them.
-- **One simulation, two views.** `src/render/` is the 2D view plus everything shared
-  (HUD, imagery streaming, lane-paint rules); `src/render/three/` is the 3D view.
-  `Renderer` picks one (`V` toggles, saved in localStorage). Anything a player needs
-  to see must exist in both views. The 3D scene is in metres (`S = 1 / M`): X east,
-  Y up, Z south.
+- **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
+  city plus our actors and effects; `CameraRigs`: first / third person); `src/render/hud/`
+  is the HUD drawn on the 2D canvas over it. `V` switches the view, saved in
+  localStorage. The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
 - The 3D view installs `camera.projector`. Gameplay code must go through
-  `camera.screenToWorld / worldToScreen / isVisible / viewBounds` and never do its own
-  zoom maths, or aiming and spawn culling break in perspective. At eye level
-  (`mouseLook` views) `isVisible` is a view cone out to the draw distance, not a
-  rectangle, and `viewBounds` is the whole square around the camera: use `isVisible`
-  to ask "can the player see this", never the bounds.
-- Mouse-look views: the mouse writes only `player.lookYaw / lookPitch` (intent, in
-  `PlayerControls`); the aim point is derived from them. W walks along the yaw.
+  `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
+  cone out to the draw distance, not a rectangle, and `viewBounds` is the whole square
+  around the camera: use `isVisible` to ask "can the player see this", never the bounds.
+- The mouse writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`); the
+  aim point is derived from them. W walks along the yaw. Hits and recoil shake the view
+  through `camera.addTrauma / kick`, applied by the rigs.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
-  baked or the page is opened with `?imagery=off`, and both views must still work
-  (OSM land use, paths and procedural trees). A public build ships without the photos,
-  so this look is the one most players see.
-- The daytime sun (`TIME_PRESETS`, `day`) points where it did when the photos were
-  taken, so drawn shadows agree with photographed ones. `manifest.json` `lean` /
-  `offset` calibrate the photos against the street data; `fetch-imagery` keeps them.
+  baked or the page is opened with `?imagery=off`; the minimap and the Tab map then
+  draw the OSM vector map. `manifest.json` `offset` calibrates the photos against the
+  street data; `fetch-imagery` keeps it.
 
 - World units are pixels at `PX_PER_METER = 14`; write gameplay constants in metres
   times `M` (`import { M } from './core/math'`). Y grows south (canvas), north is up.
@@ -165,11 +161,11 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 | --- | --- |
 | `npm run dev` | Vite dev server (http://localhost:5173) |
 | `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
-| `npm run fetch-imagery` | Bake aerial tiles, tree crowns and dirt tracks into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map) and parked cars into `public/imagery/` (`-- --offline` to rebuild from cache) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest unit tests (data, world, quest logic, file-size caps) |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
-| `npm run showroom -- octavia,golf` | photograph vehicles side by side (3D and 2D) in `.smoke/showroom/`, for tuning how cars look |
+| `npm run showroom -- octavia,golf` | photograph vehicles side by side from eye height in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

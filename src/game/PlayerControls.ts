@@ -33,8 +33,8 @@ export class PlayerControls {
       if (inp.codePressed('KeyN')) choice = 'new';
       if (choice === 'continue') g.session.continueGame();
       else if (choice === 'new') g.session.newGame();
-      // the click or key that starts play also captures the mouse in the mouse-look views
-      if (choice && g.views.current.mouseLook) inp.lockPointer();
+      // the click or key that starts play also captures the mouse
+      if (choice) inp.lockPointer();
       return;
     }
 
@@ -42,7 +42,7 @@ export class PlayerControls {
       if (g.mapOpen) g.mapOpen = false;
       else if (g.state === 'paused') {
         g.state = 'playing';
-        if (g.views.current.mouseLook) inp.lockPointer();
+        inp.lockPointer();
       }
       else if (!g.dialog.active) {
         g.state = 'paused';
@@ -57,7 +57,7 @@ export class PlayerControls {
       if (inp.pressed('confirm')) choice = 'resume';
       if (choice === 'resume') g.state = 'playing';
       else if (choice === 'new') g.session.newGame();
-      if ((choice === 'resume' || choice === 'new') && g.views.current.mouseLook) inp.lockPointer();
+      if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') g.audio.setMuted(!g.audio.muted);
       else if (choice === 'time') g.cycleTime();
       if (choice) g.audio.uiSelect();
@@ -97,33 +97,23 @@ export class PlayerControls {
       g.audio.horn();
       g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
     }
-    if (g.views.current.mouseLook) {
-      if (!inp.pointerLocked && m.pressed) {
-        // the first click captures the mouse; it does not fire
-        inp.lockPointer();
-        inp.consumeClick();
-      }
-      this.look(dtReal);
-    } else {
-      const w = g.camera.screenToWorld(m.x, m.y);
-      p.aimX = w.x;
-      p.aimY = w.y;
-      // keep the look in step, so a switch to a mouse-look view starts where the hero faces
-      p.lookYaw = p.vehicle ? p.vehicle.angle : p.angle;
-      p.lookPitch = 0;
+    if (!inp.pointerLocked && m.pressed) {
+      // the first click captures the mouse; it does not fire
+      inp.lockPointer();
+      inp.consumeClick();
     }
+    this.look(dtReal);
     if (m.pressed) p.firePressed = true;
     p.wantFire = m.down;
   }
 
-  /** Mouse-look views: capture the mouse while playing; losing it (Esc) pauses. */
+  /** The mouse is captured while playing; losing it (Esc) pauses. */
   private pointer(): void {
     const g = this.g;
     const inp = g.input;
-    const look = g.views.current.mouseLook;
     const free = g.state === 'playing' && !g.mapOpen && !g.dialog.active;
-    if (!look || !free) inp.unlockPointer();
-    if (look && free && inp.lockLost && !g.player.dead) {
+    if (!free) inp.unlockPointer();
+    if (free && inp.lockLost && !g.player.dead) {
       g.state = 'paused';
       g.audio.quiet();
       g.session.save();
@@ -174,15 +164,12 @@ export class PlayerControls {
       v.input.brake = 0;
       v.input.handbrake = !locked && inp.isDown('action');
       p.moveX = p.moveY = 0;
-    } else if (g.views.current.mouseLook) {
+    } else {
       // W walks where you look, A / D step sideways
       const fx = Math.cos(p.lookYaw),
         fy = Math.sin(p.lookYaw);
       p.moveX = fx * -y - fy * x;
       p.moveY = fy * -y + fx * x;
-    } else {
-      p.moveX = x;
-      p.moveY = y;
     }
     if (locked) {
       p.wantFire = false;

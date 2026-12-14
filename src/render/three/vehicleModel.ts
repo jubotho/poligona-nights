@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleDef } from '../../data/vehicles';
 import type { Vehicle } from '../../entities/Vehicle';
-import { sideProfile, wheelRadius } from '../vehicleShape';
+import { sideProfile, wheelRadius } from './vehicleShape';
 import { BodyForm, buildProfiledBody } from './bodyProfile';
 import { contactShadow, glassMaterial, paintMaterial, plateMaterial, RIM, RUBBER, trimMaterial } from './carLook';
 import { buildFace } from './carFace';
@@ -43,8 +43,8 @@ export interface FeatureCtx {
 }
 
 /**
- * 3D VEHICLE PARTS — the counterpart of `VEHICLE_FEATURES` in EntityRenderer.
- * A vehicle's `features` list names entries here; unknown names are ignored.
+ * VEHICLE PARTS — a vehicle's `features` list names entries here; unknown names
+ * are ignored.
  */
 export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   taxiSign: (c) => {

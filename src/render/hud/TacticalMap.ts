@@ -6,7 +6,7 @@ import { unproject } from '../../world/GeoProjection';
 import type { Rect } from '../../game/types';
 import type { Game } from '../../Game';
 import type { WorldMap } from '../../world/WorldMap';
-import type { MapRenderer } from '../MapRenderer';
+import type { MapLayer } from './MapLayer';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN } from './kit';
 import type { HudKit } from './kit';
 
@@ -25,7 +25,7 @@ export class TacticalMap {
 
   constructor(
     private readonly k: HudKit,
-    private readonly map: MapRenderer,
+    private readonly map: MapLayer,
     private readonly world: WorldMap,
   ) {
     // one label per street name, on its longest piece
@@ -100,7 +100,7 @@ export class TacticalMap {
     c.translate(w / 2, h / 2);
     c.scale(z, z);
     c.translate(-ui.mapCx, -ui.mapCy);
-    this.map.drawTactical(c, view, z, true);
+    this.map.draw(c, view, z, true);
     const b = world.bounds;
     c.strokeStyle = 'rgba(40,224,255,0.55)';
     c.lineWidth = 2 / z;

@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import type { PickupDef } from '../../data/world';
 import { box, mat } from './parts';
-import { glowTexture } from './textures';
-import { parseColor } from './util';
+import { makeCanvas, parseColor } from './util';
 
 /** Pickups and payphones. */
 export function buildPickup(def: PickupDef): THREE.Group {
@@ -59,4 +58,22 @@ export function buildPayphone(): { group: THREE.Group; lampMat: THREE.MeshLamber
   halo.renderOrder = 10;
   group.add(halo);
   return { group, lampMat, halo };
+}
+
+let glow: THREE.CanvasTexture | null = null;
+/** A soft white dot, tinted per use: the halo around pickups and ringing payphones. */
+export function glowTexture(): THREE.CanvasTexture {
+  if (glow) return glow;
+  const cv = makeCanvas(128, 128);
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.2, 'rgba(255,255,255,0.55)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.14)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  glow = new THREE.CanvasTexture(cv);
+  glow.colorSpace = THREE.SRGBColorSpace;
+  return glow;
 }

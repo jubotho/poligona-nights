@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Browser smoke test: starts the dev server, opens the game in headless Chromium and
- * plays the core loop with real key presses, in both views. Fails on any console
- * error, page error or broken step. Screenshots go to .smoke/ (git-ignored).
+ * plays the core loop with real key presses, in first and third person. Fails on any
+ * console error, page error or broken step. Screenshots go to .smoke/ (git-ignored).
+ * Runs without Google's city (`?google=off`): no billed session, no outside requests.
  *
  *   npm run smoke            all checks
  *   npm run smoke -- --headed  watch it run
@@ -31,6 +32,7 @@ mkdirSync(outDir, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, strictPort: false } });
 await server.listen();
 const url = server.resolvedUrls.local[0];
+const game0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
@@ -51,15 +53,13 @@ const until = (fn, ms = 10000) => page.waitForFunction(fn, null, { timeout: ms, 
 const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
 try {
-  await page.goto(url);
+  await page.goto(game0);
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   await game(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
-  const boot = await game(() => ({ state: window.__game.state, mode: window.__renderer.mode }));
-  check('boots to the menu', boot.state === 'menu', `view ${boot.mode}`);
-  // the core loop below is played from the tilted top view; the other views are checked after it
-  await game(() => window.__game.views.next('top3d'));
+  const boot = await game(() => ({ state: window.__game.state, view: window.__game.views.current.id }));
+  check('boots to the menu, in first person', boot.state === 'menu' && boot.view === 'eye', `view ${boot.view}`);
 
   // ---- new game: in front of бл. 55, family car by the kerb
   await page.keyboard.press('n');
@@ -82,13 +82,12 @@ try {
   check('family car waits nearby', start.car === 'xtrail' && start.toCar < 12, `${start.car} at ${start.toCar.toFixed(1)} m`);
   // the menu's background traffic is replaced on a new game: none of it may linger in 3D
   const ghosts = await game(() => {
-    const a = window.__renderer.scene3d?.actors;
-    if (!a) return -1;
+    const a = window.__renderer.scene.actors;
     const live = new Set([...window.__game.vehicles, ...window.__game.npcs]);
     return [...a.vehicles.keys(), ...a.people.keys()].filter((e) => !live.has(e)).length;
   });
   check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
-  await shot('1-start-3d');
+  await shot('1-start');
 
   // ---- walk to the car and drive it (real keys), on a street cleared of random traffic
   // so a chance collision cannot raise the heat and derail the steps after it
@@ -147,9 +146,11 @@ try {
   // ---- aim and fire through the projection
   const aim = await game(() => {
     const g = window.__game, p = g.player;
-    const s = g.camera.worldToScreen(p.x + 140, p.y);
+    // a spot 10 m ahead, where the hero looks
+    const tx = p.x + Math.cos(p.lookYaw) * 140, ty = p.y + Math.sin(p.lookYaw) * 140;
+    const s = g.camera.worldToScreen(tx, ty);
     const w = g.camera.screenToWorld(s.x, s.y);
-    return Math.hypot(w.x - p.x - 140, w.y - p.y) / 14;
+    return Math.hypot(w.x - tx, w.y - ty) / 14;
   });
   check('screen ↔ world round trip', aim < 0.2, `${aim.toFixed(3)} m`);
 
@@ -165,8 +166,7 @@ try {
   check('death → respawn', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('death fails the mission', death.quest === '' && death.banner === 'MISSION FAILED');
 
-  // ---- the views, map, pause. V: tilted 3D → behind the hero → first person → top-down → tilted 3D
-  const view = () => game(() => window.__game.views.current.id);
+  // ---- the views, map, pause. V: first person ⇄ third person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'shoulder');
   // the mouse turns the view; W walks where you look (yaw set directly: no pointer lock headless)
@@ -184,19 +184,13 @@ try {
   const walked = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
   const off = Math.abs(Math.atan2(Math.sin(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw), Math.cos(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw)));
   const metres = Math.hypot(walked.x - walk.x, walked.y - walk.y) / 14;
-  check('behind the hero: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
-  await shot('4-behind-the-hero');
+  check('third person: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
+  await shot('4-third-person');
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');
   await page.waitForTimeout(600);
+  check('V switches back to first person', (await game(() => window.__game.views.current.id)) === 'eye');
   await shot('4-first-person');
-  await page.keyboard.press('v');
-  await until(() => window.__renderer.mode === '2d');
-  await page.waitForTimeout(300);
-  check('V steps through every view', (await view()) === '2d' && (await game(() => window.__renderer.mode)) === '2d');
-  await shot('4-top-down');
-  await page.keyboard.press('v');
-  await until(() => window.__renderer.mode === '3d' && window.__game.views.current.id === 'top3d');
   await page.keyboard.press('Tab');
   await until(() => window.__game.mapOpen);
   check('Tab opens the map', await game(() => window.__game.mapOpen));
@@ -219,41 +213,35 @@ try {
   });
   check('60 s of simulation', soak.vehicles > 5 && soak.npcs > 5, `${(soak.ms / 3600).toFixed(2)} ms/step, ${soak.vehicles} cars, ${soak.npcs} people`);
 
-  // ---- the 3D world streams in cells: far from Poligona the buildings there are built
-  // and Poligona's are taken down, with life spawning around the player
-  await game(() => window.__game.views.next('top3d'));
-  const streamed = (u, v) => game(([u, v]) => {
+  // ---- far from Poligona life still spawns round the player
+  const far = await game(() => {
     const g = window.__game;
     const b = g.world.bounds;
-    const hit = g.world.nav.nearestEdge(b.minX + (b.maxX - b.minX) * u, b.minY + (b.maxY - b.minY) * v, 6000);
+    const hit = g.world.nav.nearestEdge(b.minX + (b.maxX - b.minX) * 0.12, b.minY + (b.maxY - b.minY) * 0.82, 6000);
     const p = g.player;
     if (p.vehicle) p.vehicle = null;
     p.x = p.px = hit.x;
     p.y = p.py = hit.y;
     for (let i = 0; i < 600; i++) g.step(1 / 60);
-    return { x: Math.round(p.x / 14), y: Math.round(p.y / 14) };
-  }, [u, v]);
-  const far = await streamed(0.12, 0.82);
-  await page.waitForTimeout(1500);
-  const city = await game(() => {
-    const c = window.__renderer.scene3d.city;
-    const g = window.__game;
-    const near = g.world.buildings.filter((b) => Math.hypot(b.center.x - g.player.x, b.center.y - g.player.y) < 120 * 14).length;
-    return { built: c.builtBuildings, drawn: c.drawnBuildings, near, cars: g.vehicles.length, people: g.npcs.length, total: g.world.buildings.length };
+    const near = (e) => Math.hypot(e.x - p.x, e.y - p.y) < 120 * 14;
+    return { x: Math.round(p.x / 14), y: Math.round(p.y / 14), cars: g.vehicles.filter(near).length, people: g.npcs.filter(near).length };
   });
+  await page.waitForTimeout(800);
   await shot('6-far-edge');
-  check('streams the far edge of the map', city.drawn > 0 && city.built < city.total / 2 && city.cars > 3 && city.people > 3,
-    `at ${far.x},${far.y} m: ${city.built}/${city.total} buildings built, ${city.drawn} near, ${city.cars} cars, ${city.people} people`);
+  check('life at the far edge of the map', far.cars > 2 && far.people > 2, `at ${far.x},${far.y} m: ${far.cars} cars, ${far.people} people`);
 
-  // ---- without the aerial photos (how a public build looks): OSM ground, land use, trees
-  await page.goto(`${url}?imagery=off`);
+  // ---- without the aerial photos (how a public build looks): the maps fall back to OSM
+  await page.goto(`${game0}&imagery=off`);
   await until(() => window.__game && window.__renderer, 60000);
   await page.keyboard.press('n');
   await until(() => window.__game.state === 'playing');
-  await page.waitForTimeout(2500);
-  const plain = await game(() => ({ imagery: window.__game.world.imagery, trees: window.__game.world.trees.length, state: window.__game.state }));
-  await shot('7-no-imagery');
-  check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.trees > 1000, `${plain.trees} trees`);
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Tab');
+  await until(() => window.__game.mapOpen);
+  await page.waitForTimeout(500);
+  const plain = await game(() => ({ imagery: window.__game.world.imagery, state: window.__game.state, map: window.__game.mapOpen }));
+  await shot('7-no-imagery-map');
+  check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
   await page.waitForTimeout(500);
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (err) {

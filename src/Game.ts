@@ -84,7 +84,7 @@ export class Game {
   readonly gps: Gps;
   readonly messages: Messages;
   readonly session: Session;
-  /** The view the player picked (V): 2D, tilted 3D, behind the hero, first person. */
+  /** The view the player picked (V): first or third person. */
   readonly views = new Views();
   private readonly presentation: Presentation;
 
@@ -158,6 +158,8 @@ export class Game {
     const p = (this.player = new Player());
     const start = this.world.resolveAnchor(WORLD_CONFIG.playerStart);
     p.place(start.x, start.y, start.angle);
+    p.lookYaw = start.angle;
+    p.lookPitch = 0;
     p.aimX = start.x + Math.cos(start.angle) * 50;
     p.aimY = start.y + Math.sin(start.angle) * 50;
     p.cash = WORLD_CONFIG.startingCash;
@@ -169,7 +171,6 @@ export class Game {
       const a = this.world.resolveAnchor(pk.at);
       this.spawnPickup(pk.pickup, a.x, a.y, { permanent: true });
     }
-    this.camera.snapTo(p.x, p.y, 0.8);
     this.ui.mapCx = p.x;
     this.ui.mapCy = p.y;
     this.rebuildGrids();

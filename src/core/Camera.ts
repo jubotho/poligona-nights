@@ -1,149 +1,79 @@
-import { clamp, damp, lerp } from './math';
+import { damp } from './math';
 import type { AABB, Vec2 } from './math';
 
-/**
- * How a renderer that is not a flat top-down view maps between the screen and
- * the world. The 3D view installs one; with none, the camera's own 2D maths apply.
- */
+/** How the 3D view maps between the screen and the world. */
 export interface CameraProjector {
-  /** World px → CSS px on screen. */
+  /** World px → CSS px on screen (off screen when behind the camera). */
   toScreen(wx: number, wy: number): Vec2;
   /** CSS px on screen → world px. */
   toWorld(sx: number, sy: number): Vec2;
-  /** World rectangle that contains everything on screen, grown by `margin` world px. */
+  /** World rectangle that contains everything the camera can draw, grown by `margin` world px. */
   bounds(margin: number): AABB;
-  /** Could the player see this ground point? (A camera at eye level sees a cone, not a rectangle.) */
-  isVisible?(x: number, y: number, margin: number): boolean;
+  /** Could the player see this ground point? (A view cone out to the draw distance.) */
+  isVisible(x: number, y: number, margin: number): boolean;
 }
 
+/** Before the 3D view is up nothing is on screen. */
+const NO_VIEW: CameraProjector = {
+  toScreen: () => ({ x: -1e5, y: -1e5 }),
+  toWorld: () => ({ x: 0, y: 0 }),
+  bounds: () => ({ minX: 0, minY: 0, maxX: 0, maxY: 0 }),
+  isVisible: () => false,
+};
+
 /**
- * Spring-damper follow camera with velocity look-ahead, speed-based zoom and
- * trauma screen shake. Simulated at the fixed step, rendered interpolated.
+ * What gameplay knows about the screen: its size and, through the 3D view's projector,
+ * which world point is under a screen point and what the player can see. It also turns
+ * hits, blasts and recoil into camera shake (`addTrauma`, `kick`), stepped at 60 Hz and
+ * applied by the camera rigs as small turns of the view.
  */
 export class Camera {
-  x = 0;
-  y = 0;
-  zoom = 1;
-  private px = 0;
-  private py = 0;
-  private pzoom = 1;
-  private vx = 0;
-  private vy = 0;
-  private trauma = 0;
-  private time = 0;
-  private kickX = 0;
-  private kickY = 0;
-  private pShakeX = 0;
-  private pShakeY = 0;
-  private shakeX = 0;
-  private shakeY = 0;
-
-  /** Interpolated values for the frame being drawn. */
-  rx = 0;
-  ry = 0;
-  rzoom = 1;
   /** Viewport in CSS pixels. */
   viewW = 1280;
   viewH = 720;
-  /** Set by a perspective renderer so aiming, prompts and spawn culling follow what is really on screen. */
-  projector: CameraProjector | null = null;
-  /** Scales every zoom level so bigger windows do not simply show more world. */
-  get baseScale(): number {
-    return clamp(this.viewH / 860, 0.62, 1.7);
-  }
+  /** Installed by the 3D view. */
+  projector: CameraProjector = NO_VIEW;
+  /** Shake of the current step, radians of yaw and pitch (pitch includes the recoil climb). */
+  shakeYaw = 0;
+  shakePitch = 0;
+  private trauma = 0;
+  private climb = 0;
+  private time = 0;
 
   resize(w: number, h: number): void {
     this.viewW = w;
     this.viewH = h;
   }
 
-  snapTo(x: number, y: number, zoom = this.zoom): void {
-    this.x = this.px = this.rx = x;
-    this.y = this.py = this.ry = y;
-    this.zoom = this.pzoom = this.rzoom = zoom;
-    this.vx = this.vy = 0;
-  }
-
   addTrauma(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
   }
-  /** Recoil: an instant nudge (world px) that springs back. */
-  kick(dx: number, dy: number): void {
-    this.kickX += dx;
-    this.kickY += dy;
+  /** Recoil: the view climbs by `amount` (a weapon's `recoil`) and settles back. */
+  kick(amount: number): void {
+    this.climb = Math.min(0.12, this.climb + amount * 0.006);
   }
 
-  /**
-   * @param tx,ty   follow target (world px)
-   * @param tvx,tvy target velocity, used for directional look-ahead
-   * @param lookX,lookY extra offset (e.g. toward the aim point on foot)
-   */
-  update(dt: number, tx: number, ty: number, tvx: number, tvy: number, targetZoom: number, lookX = 0, lookY = 0): void {
-    this.px = this.x;
-    this.py = this.y;
-    this.pzoom = this.zoom;
-    this.pShakeX = this.shakeX;
-    this.pShakeY = this.shakeY;
+  update(dt: number): void {
     this.time += dt;
-
-    const z = this.zoom * this.baseScale;
-    const maxLead = (Math.min(this.viewW, this.viewH) * 0.26) / z;
-    let leadX = tvx * 0.42,
-      leadY = tvy * 0.42;
-    const lead = Math.hypot(leadX, leadY);
-    if (lead > maxLead) {
-      leadX *= maxLead / lead;
-      leadY *= maxLead / lead;
-    }
-    const gx = tx + leadX + lookX,
-      gy = ty + leadY + lookY;
-    // critically damped spring
-    const omega = 6.5;
-    this.vx += (omega * omega * (gx - this.x) - 2 * omega * this.vx) * dt;
-    this.vy += (omega * omega * (gy - this.y) - 2 * omega * this.vy) * dt;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.zoom = damp(this.zoom, targetZoom, 2.4, dt);
-
     this.trauma = Math.max(0, this.trauma - 1.5 * dt);
-    const s = this.trauma * this.trauma * 20;
+    this.climb = damp(this.climb, 0, 10, dt);
+    const s = this.trauma * this.trauma * 0.03;
     const t = this.time * 42;
-    this.kickX = damp(this.kickX, 0, 14, dt);
-    this.kickY = damp(this.kickY, 0, 14, dt);
-    this.shakeX = (Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1.7)) * 0.5 * s + this.kickX;
-    this.shakeY = (Math.sin(t * 1.7 + 4.1) + Math.sin(t * 3.3 + 0.3)) * 0.5 * s + this.kickY;
-  }
-
-  /** Blend previous → current state for rendering between fixed steps. */
-  interpolate(alpha: number): void {
-    this.rx = lerp(this.px, this.x, alpha) + lerp(this.pShakeX, this.shakeX, alpha);
-    this.ry = lerp(this.py, this.y, alpha) + lerp(this.pShakeY, this.shakeY, alpha);
-    this.rzoom = lerp(this.pzoom, this.zoom, alpha) * this.baseScale;
+    this.shakeYaw = (Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1.7)) * 0.5 * s;
+    this.shakePitch = (Math.sin(t * 1.7 + 4.1) + Math.sin(t * 3.3 + 0.3)) * 0.5 * s + this.climb;
   }
 
   worldToScreen(wx: number, wy: number): Vec2 {
-    if (this.projector) return this.projector.toScreen(wx, wy);
-    return { x: (wx - this.rx) * this.rzoom + this.viewW / 2, y: (wy - this.ry) * this.rzoom + this.viewH / 2 };
+    return this.projector.toScreen(wx, wy);
   }
   screenToWorld(sx: number, sy: number): Vec2 {
-    if (this.projector) return this.projector.toWorld(sx, sy);
-    return { x: (sx - this.viewW / 2) / this.rzoom + this.rx, y: (sy - this.viewH / 2) / this.rzoom + this.ry };
+    return this.projector.toWorld(sx, sy);
   }
-  /** Visible world rectangle, grown by `margin` world px. */
+  /** World rectangle around everything the camera can draw, grown by `margin` world px. */
   viewBounds(margin = 0): AABB {
-    if (this.projector) return this.projector.bounds(margin);
-    const hw = this.viewW / 2 / this.rzoom + margin,
-      hh = this.viewH / 2 / this.rzoom + margin;
-    return { minX: this.rx - hw, minY: this.ry - hh, maxX: this.rx + hw, maxY: this.ry + hh };
+    return this.projector.bounds(margin);
   }
   isVisible(x: number, y: number, margin = 0): boolean {
-    if (this.projector?.isVisible) return this.projector.isVisible(x, y, margin);
-    if (this.projector) {
-      const b = this.projector.bounds(margin);
-      return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
-    }
-    const hw = this.viewW / 2 / this.rzoom + margin,
-      hh = this.viewH / 2 / this.rzoom + margin;
-    return Math.abs(x - this.rx) <= hw && Math.abs(y - this.ry) <= hh;
+    return this.projector.isVisible(x, y, margin);
   }
 }

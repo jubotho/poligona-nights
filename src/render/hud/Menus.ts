@@ -2,7 +2,7 @@ import { QUESTS } from '../../data/quests';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
 import type { WorldMap } from '../../world/WorldMap';
-import type { MapRenderer } from '../MapRenderer';
+import type { MapLayer } from './MapLayer';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
 import type { HudKit } from './kit';
 
@@ -10,7 +10,7 @@ import type { HudKit } from './kit';
 export class Menus {
   constructor(
     private readonly k: HudKit,
-    private readonly map: MapRenderer,
+    private readonly map: MapLayer,
     private readonly world: WorldMap,
   ) {}
 
@@ -37,7 +37,7 @@ export class Menus {
       ['R', 'Reload'],
       ['F or E', 'Enter / exit / hijack vehicle · answer payphone · talk'],
       ['Tab', 'Tactical map (drag, scroll, click = waypoint)'],
-      ['T / V', 'Time of day · view: first person, behind, 3D, top-down'],
+      ['T / V', 'Time of day · first / third person'],
       ['H', 'Horn'],
       ['M / Esc', 'Mute audio · pause'],
     ];

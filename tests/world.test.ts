@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
-import { BUILDING_STYLES, HOME } from '../src/data/buildings';
+import { HOME } from '../src/data/buildings';
 import { HOME_AREA, MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
 import { ImageryGrid, tileLat, tileLon } from '../src/world/Imagery';
 import type { ImageryManifest } from '../src/world/Imagery';
@@ -293,36 +293,13 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
     expect(grid.cover(l, { minX: 1e7, minY: 1e7, maxX: 1e7 + 10, maxY: 1e7 + 10 })).toBeNull();
   });
 
-  it('knows apartment blocks by their number and letters street names on straight tarmac', () => {
+  it('knows apartment blocks by their number', () => {
     const parsed = parseOsm(bakedMap());
     const world = new WorldMap(parsed, 'baked');
     const block = world.findLandmark('бл. 55');
     expect(block).not.toBeNull();
     expect(block!.indoor).toBe(false);
     expect(parsed.buildings.filter((b) => b.houseNumber !== '').length).toBeGreaterThan(40);
-    expect(world.streetLabels.length).toBeGreaterThan(15);
-    for (const l of world.streetLabels) {
-      // never upside down, always on a named street inside the district
-      expect(l.angle).toBeGreaterThan(-Math.PI / 2 - 1e-9);
-      expect(l.angle).toBeLessThanOrEqual(Math.PI / 2 + 1e-9);
-      expect(world.inBounds(l.x, l.y)).toBe(true);
-      expect(world.roadClearance(l.x, l.y, 12 * M, (r) => r.name === l.text)).toBeLessThan(0);
-    }
-  });
-
-  it('uses detected tree crowns and dirt tracks when the imagery extras are present', () => {
-    const plain = new WorldMap(parseOsm(bakedMap()), 'baked');
-    const spot = plain.resolveAnchor({ kind: 'rel', u: 0.5, v: 0.5, snap: 'curb' });
-    const road = plain.roads.find((r) => r.drivable && r.rank >= 4 && !r.unpaved)!;
-    const world = new WorldMap(parseOsm(bakedMap()), 'baked', {
-      canopy: [{ x: spot.x, y: spot.y, r: 4 }],
-      unpaved: [road.osmId],
-    });
-    expect(world.roads.filter((r) => r.osmId === road.osmId).every((r) => r.unpaved)).toBe(true);
-    expect(world.streetLabels.some((l) => l.text === road.name && world.roadClearance(l.x, l.y, 6 * M, (r) => r.osmId === road.osmId) < 0)).toBe(false);
-    // crowns come from the list (plus woods), not from the random yard scatter
-    expect(world.trees.length).toBeLessThan(plain.trees.length);
-    for (const t of world.trees) expect(world.isInsideBuilding(t.x, t.y)).toBe(false);
   });
 
   it('parks beside the carriageway, parallel to it, on the side that was asked for', () => {
@@ -343,11 +320,8 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
     expect(parked).toBeGreaterThanOrEqual(4);
   });
 
-  it('matches building styles and the home marker against real buildings', () => {
+  it('finds the home marker on a real building', () => {
     const parsed = parseOsm(bakedMap());
-    for (const style of BUILDING_STYLES) {
-      expect(parsed.buildings.some((b) => buildingMatches(b, style.match)), `style ${style.match}`).toBe(true);
-    }
     expect(parsed.buildings.some((b) => buildingMatches(b, HOME.match))).toBe(true);
     expect(buildingMatches({ osmId: 7, name: 'Офис А', houseNumber: 'бл. 9' }, 'БЛ. 9')).toBe(true);
     expect(buildingMatches({ osmId: 7, name: '', houseNumber: '' }, '')).toBe(false);

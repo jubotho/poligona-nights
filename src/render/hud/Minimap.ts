@@ -3,7 +3,7 @@ import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
 import type { WorldMap } from '../../world/WorldMap';
-import type { MapRenderer } from '../MapRenderer';
+import type { MapLayer } from './MapLayer';
 import { UI, PINK, CYAN, AMBER, rr } from './kit';
 import type { HudKit } from './kit';
 
@@ -11,7 +11,7 @@ import type { HudKit } from './kit';
 export class Minimap {
   constructor(
     private readonly k: HudKit,
-    private readonly map: MapRenderer,
+    private readonly map: MapLayer,
     private readonly world: WorldMap,
   ) {}
 
@@ -33,7 +33,7 @@ export class Minimap {
     c.translate(x0 + S / 2, y0 + S / 2);
     c.scale(ms, ms);
     c.translate(-f.x, -f.y);
-    this.map.drawTactical(c, view, ms, false);
+    this.map.draw(c, view, ms, false);
     if (g.gps.path.length > 1) {
       c.strokeStyle = PINK;
       c.lineWidth = 3.2 / ms;

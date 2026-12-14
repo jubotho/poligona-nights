@@ -21,8 +21,6 @@ export const smoothstep = (t: number): number => {
   return c * c * (3 - 2 * c);
 };
 export const dist = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(bx - ax, by - ay);
-export const dist2 = (ax: number, ay: number, bx: number, by: number): number =>
-  (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
 
 export function wrapAngle(a: number): number {
   a = (a + Math.PI) % TAU;
@@ -86,7 +84,6 @@ export class Rng {
 }
 
 export const rnd = (a = 0, b = 1): number => a + (b - a) * Math.random();
-export const rndInt = (a: number, b: number): number => Math.floor(rnd(a, b + 1));
 export const chance = (p: number): boolean => Math.random() < p;
 export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
 
@@ -116,8 +113,6 @@ export function bboxOf(pts: readonly Vec2[]): AABB {
   }
   return { minX, minY, maxX, maxY };
 }
-export const aabbOverlap = (a: AABB, b: AABB): boolean =>
-  a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 
 /** Shoelace area; positive when the polygon is clockwise on screen (y down). */
 export function signedArea(pts: readonly Vec2[]): number {
@@ -169,10 +164,6 @@ export function closestT(px: number, py: number, ax: number, ay: number, bx: num
   if (l2 < 1e-9) return 0;
   return clamp01(((px - ax) * dx + (py - ay) * dy) / l2);
 }
-export function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const t = closestT(px, py, ax, ay, bx, by);
-  return Math.hypot(px - (ax + (bx - ax) * t), py - (ay + (by - ay) * t));
-}
 /** Intersection parameter along AB (0..1) with segment CD, or -1 when they do not cross. */
 export function segmentIntersectT(
   ax: number, ay: number, bx: number, by: number,
@@ -192,49 +183,6 @@ export function polylineLength(pts: readonly Vec2[]): number {
   let l = 0;
   for (let i = 1; i < pts.length; i++) l += dist(pts[i - 1]!.x, pts[i - 1]!.y, pts[i]!.x, pts[i]!.y);
   return l;
-}
-/** Point + heading at distance `d` along a polyline. */
-export function pointAlong(pts: readonly Vec2[], d: number): { x: number; y: number; angle: number } {
-  let rem = Math.max(0, d);
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]!,
-      b = pts[i]!;
-    const l = dist(a.x, a.y, b.x, b.y);
-    if (rem <= l || i === pts.length - 1) {
-      const t = l > 0 ? clamp01(rem / l) : 0;
-      return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), angle: Math.atan2(b.y - a.y, b.x - a.x) };
-    }
-    rem -= l;
-  }
-  const p = pts[0] ?? { x: 0, y: 0 };
-  return { x: p.x, y: p.y, angle: 0 };
-}
-/** Offset a polyline sideways (positive = right of travel direction, y down). */
-export function offsetPolyline(pts: readonly Vec2[], d: number): Vec2[] {
-  const out: Vec2[] = [];
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const p = pts[i]!;
-    const a = pts[Math.max(0, i - 1)]!,
-      b = pts[Math.min(n - 1, i + 1)]!;
-    let nx = 0,
-      ny = 0;
-    if (i > 0) {
-      const l = dist(a.x, a.y, p.x, p.y) || 1;
-      nx += -(p.y - a.y) / l;
-      ny += (p.x - a.x) / l;
-    }
-    if (i < n - 1) {
-      const l = dist(p.x, p.y, b.x, b.y) || 1;
-      nx += -(b.y - p.y) / l;
-      ny += (b.x - p.x) / l;
-    }
-    const l = Math.hypot(nx, ny) || 1;
-    // miter scale: 1/cos(half angle), limited so sharp corners do not spike
-    const scale = i > 0 && i < n - 1 ? Math.min(2, 2 / Math.max(0.6, l)) : 1;
-    out.push({ x: p.x + (nx / l) * d * scale, y: p.y + (ny / l) * d * scale });
-  }
-  return out;
 }
 
 export function rgba(hex: string, a: number): string {

@@ -34,7 +34,7 @@ export const CASING_LIFE = 14;
 
 /**
  * Simulation state for all the juice: particles, tyre marks, shell casings, decals,
- * transient lights and floating text. Stepped at 60 Hz; drawn by FxRenderer.
+ * transient lights and floating text. Stepped at 60 Hz; drawn by Fx3D (particles) and hud/popups.ts (floating text).
  */
 export class FxSystem {
   particles: Particle[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLES } from '../src/data/vehicles';
 import { cutArches } from '../src/render/three/bodyProfile';
-import { sideProfile } from '../src/render/vehicleShape';
+import { sideProfile } from '../src/render/three/vehicleShape';
 
 describe('vehicle body shapes', () => {
   const shaped = VEHICLES.filter((v) => v.style.shape);

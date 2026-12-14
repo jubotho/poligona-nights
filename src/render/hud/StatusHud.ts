@@ -232,10 +232,9 @@ export class StatusHud {
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
     const u = this.k.u;
-    // looking around with the mouse: the arrow circles the crosshair, "up" is straight ahead
-    const look = g.views.current.mouseLook;
-    const s = look ? { x: w / 2, y: h / 2 } : g.camera.worldToScreen(f.x, f.y);
-    const ang = Math.atan2(t.y - f.y, t.x - f.x) - (look ? g.player.lookYaw + Math.PI / 2 : 0);
+    // the arrow circles the crosshair; "up" is straight ahead, where you look
+    const s = { x: w / 2, y: h / 2 };
+    const ang = Math.atan2(t.y - f.y, t.x - f.x) - g.player.lookYaw - Math.PI / 2;
     const R = Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3;
     const ax = s.x + Math.cos(ang) * R,
       ay = s.y + Math.sin(ang) * R;
@@ -295,15 +294,13 @@ export class StatusHud {
 
   crosshair(c: CanvasRenderingContext2D, g: Game): void {
     const p = g.player;
-    const m = g.input.mouse;
     const w = p.current.def;
     const blocked = p.vehicle !== null && !w.driveBy;
     const spread = w.kind === 'melee' ? 0 : (w.spread + p.bloom) * 190;
     const r = 7 + spread;
     c.save();
-    // mouse-look views aim through the centre of the screen
-    if (g.views.current.mouseLook) c.translate(g.camera.viewW / 2, g.camera.viewH / 2);
-    else c.translate(m.x, m.y);
+    // the mouse turns the view: you aim through the centre of the screen
+    c.translate(g.camera.viewW / 2, g.camera.viewH / 2);
     c.strokeStyle = 'rgba(0,0,0,0.6)';
     c.lineWidth = 3.4;
     const strokeAll = (): void => {

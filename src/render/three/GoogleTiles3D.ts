@@ -6,12 +6,12 @@ import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 
 /**
- * Google's Photorealistic 3D Tiles as the scenery of the 3D view: the real blocks,
- * trees and parked cars of the district, streamed live from the Map Tiles API with
- * the owner's key. Only a picture: streets, walls and everything the game plays on
- * stay OpenStreetMap, and nothing from the tiles is stored, traced or reused (Google's
- * terms). Off unless the page asks for it (`?imagery=google3d`) and a key is set
- * (`VITE_GOOGLE_TILES_KEY` in `.env.local`, never committed).
+ * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
+ * parked cars, streamed live from the Map Tiles API with the owner's key
+ * (`VITE_GOOGLE_TILES_KEY` in `.env.local`, never committed). Only a picture: streets,
+ * walls and everything the game plays on stay OpenStreetMap, and nothing from the tiles
+ * is stored, traced or reused (Google's terms). Each page load is one billed session;
+ * `?google=off` leaves them out (the automated checks do).
  */
 
 const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
@@ -32,9 +32,12 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /** The key, when this build has one. */
 export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
 
-/** Does this page want Google's 3D scenery (and can it have it)? */
+/** Draw Google's city? Whenever this build has a key, unless the page says `?google=off`. */
 export function wantsGoogleTiles(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'google3d' && googleTilesKey() !== '';
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('google') === 'off') return false;
+  if (googleTilesKey() !== '') return true;
+  console.warn('[google] no VITE_GOOGLE_TILES_KEY in .env.local: the city is not drawn');
+  return false;
 }
 
 export class GoogleTiles3D {
@@ -82,11 +85,6 @@ export class GoogleTiles3D {
       'position:fixed;right:10px;bottom:30px;z-index:5;pointer-events:none;font:600 11px/1.3 Arial,sans-serif;' +
       'color:#fff;text-shadow:0 1px 2px #000;text-align:right;max-width:46vw';
     document.body.appendChild(a);
-  }
-
-  setVisible(on: boolean): void {
-    this.group.visible = on;
-    this.attribution.style.display = on ? 'block' : 'none';
   }
 
   /** Per frame, after the camera has moved; (x, z) is where the camera looks, near the player. */

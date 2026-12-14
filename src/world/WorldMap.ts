@@ -7,7 +7,7 @@ import { NavGraph } from './NavGraph';
 import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
 import { SpatialHashGrid } from './SpatialHashGrid';
-import { buildCrossings, buildJunctions, buildLamps, buildParking, buildStreetLabels, buildTrees, stitchRoadIslands } from './WorldDressing';
+import { buildParking, stitchRoadIslands } from './WorldDressing';
 import { buildPhotoParking } from './PhotoParking';
 
 /** OSM `place` values that name a part of town. */
@@ -56,27 +56,15 @@ export interface RayHit {
   building: Building;
 }
 
-export interface Crosswalk { x: number; y: number; angle: number; width: number; depth: number }
-export interface StopLine { x: number; y: number; angle: number; width: number; offset: number }
-export interface Lamp { x: number; y: number; hx: number; hy: number; seed: number }
-export interface Tree { x: number; y: number; r: number; variant: number; height: number }
 /** Where a car may be parked. `photo`: a real car stands there in the aerial photos. */
 export interface ParkingSpot { x: number; y: number; angle: number; area: number; used: boolean; photo?: boolean }
-export interface Junction { x: number; y: number; radius: number }
 
 export type GroundKind = 'road' | 'ground' | AreaKind;
-
-/** A street name painted on the carriageway. `size` is the letter height in world px. */
-export interface StreetLabel { x: number; y: number; angle: number; text: string; size: number }
 
 /** Optional real-world extras baked next to the street data. */
 export interface WorldExtras {
   /** Aerial imagery manifest (the renderers stream the tiles). */
   imagery?: ImageryManifest | null;
-  /** Tree crowns detected in the imagery: world position and crown radius in metres. */
-  canopy?: { x: number; y: number; r: number }[];
-  /** OSM ids of streets the imagery shows to be dirt tracks. */
-  unpaved?: number[];
   /** Parked cars detected in the imagery: where the game parks its own (either way round). */
   photoCars?: { x: number; y: number; angle: number }[];
   /** The place the player calls home, shown on the maps. */
@@ -98,25 +86,17 @@ export class WorldMap {
   readonly buildingGrid = new SpatialHashGrid<Building>(BUILDING_CELL);
   readonly roadGrid = new SpatialHashGrid<Road>(BUILDING_CELL);
   readonly areaGrid = new SpatialHashGrid<LandArea>(BUILDING_CELL * 2);
-  readonly treeGrid = new SpatialHashGrid<Tree>(BUILDING_CELL);
-  readonly lampGrid = new SpatialHashGrid<Lamp>(BUILDING_CELL);
 
   /** Drivable graph (traffic, police, GPS). */
   readonly nav: NavGraph;
   /** Walkable graph (footways + streets with pavements). */
   readonly pedNav: NavGraph;
 
-  readonly crosswalks: Crosswalk[] = [];
-  readonly stopLines: StopLine[] = [];
-  readonly lamps: Lamp[] = [];
-  readonly trees: Tree[] = [];
   readonly parkingSpots: ParkingSpot[] = [];
-  readonly streetLabels: StreetLabel[] = [];
   /** Aerial imagery of this map, when it has been baked. */
   readonly imagery: ImageryManifest | null;
   readonly home: { x: number; y: number; label: string } | null;
   /** Road nodes where three or more street ends meet (lane paint stops there). */
-  readonly junctions = new Map<number, Junction>();
 
   /** Every road touching each OSM node, with the index of the node along it. */
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
@@ -135,10 +115,6 @@ export class WorldMap {
     this.landmarks = parsed.landmarks;
     this.busStops = parsed.busStops;
     this.source = source;
-    if (extras.unpaved && extras.unpaved.length > 0) {
-      const ids = new Set(extras.unpaved);
-      for (const r of this.roads) if (ids.has(r.osmId)) r.unpaved = true;
-    }
 
     for (const b of this.buildings) this.buildingGrid.insert(b, b.bbox.minX, b.bbox.minY, b.bbox.maxX, b.bbox.maxY);
     stitchRoadIslands(this);
@@ -167,13 +143,8 @@ export class WorldMap {
     this.pedNav.removeEdges(blocked);
     this.pedNav.finalize(isExit);
 
-    buildJunctions(this);
-    buildCrossings(this, parsed);
     if (extras.photoCars?.length) buildPhotoParking(this, extras.photoCars);
     else buildParking(this);
-    buildLamps(this);
-    buildTrees(this, parsed.trees, extras.canopy);
-    buildStreetLabels(this);
   }
 
   get stats(): Record<string, number | string> {
@@ -187,8 +158,6 @@ export class WorldMap {
       navNodes: this.nav.nodes.length,
       navEdges: this.nav.edges.length,
       coreNodes: this.nav.nodes.filter((n) => n.core).length,
-      trees: this.trees.length,
-      lamps: this.lamps.length,
       parkingSpots: this.parkingSpots.length,
     };
   }
