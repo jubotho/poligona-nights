@@ -89,6 +89,8 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   concern per file (controls, vehicle use, interaction, life, GPS, messages, session,
   presentation, the story host for quests / dialogs). A new concern gets a new module
   owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
+- **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
+  helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them.
 - **One simulation, two views.** `src/render/` is the 2D view plus everything shared
   (HUD, imagery streaming, lane-paint rules); `src/render/three/` is the 3D view.
   `Renderer` picks one (`V` toggles, saved in localStorage). Anything a player needs

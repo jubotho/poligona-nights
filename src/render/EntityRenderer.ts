@@ -8,7 +8,6 @@ import type { Vehicle } from '../entities/Vehicle';
 import type { QuestMarker } from '../systems/QuestSystem';
 import { heightFactor } from './MapRenderer';
 import { makeCanvas } from './TextureCache';
-import type { TextureCache } from './TextureCache';
 
 const RES = 3; // sprite pixels per world px
 const PAD = 6; // world px of margin around the body (mirrors, spoilers, bars)
@@ -355,7 +354,6 @@ function paintVehicle(def: VehicleDef, color: string, wreck: boolean): HTMLCanva
 export class EntityRenderer {
   private sprites = new Map<string, HTMLCanvasElement>();
 
-  constructor(private readonly tex: TextureCache) {}
 
   private sprite(def: VehicleDef, color: string, wreck: boolean): HTMLCanvasElement {
     const key = `${def.id}|${color}|${wreck ? 1 : 0}`;

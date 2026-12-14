@@ -1,0 +1,138 @@
+import { TAU } from '../../core/math';
+/** Shared look of the HUD: fonts, colours, panels, text and small icons. */
+export const DISPLAY = 'Impact, "Arial Narrow Bold", "Helvetica Neue", sans-serif';
+export const UI = '"Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+export const MONO = '"SF Mono", Menlo, Consolas, "Courier New", monospace';
+export const PINK = '#ff2e88';
+export const CYAN = '#28e0ff';
+export const AMBER = '#ffc233';
+export const GREEN = '#7ee081';
+export const PANEL = 'rgba(10,9,22,0.84)';
+export const TONE: Record<string, string> = { accept: GREEN, push: AMBER, ask: CYAN, decline: '#9aa0b4' };
+
+export function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  const k = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + k, y);
+  c.lineTo(x + w - k, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + k);
+  c.lineTo(x + w, y + h - k);
+  c.quadraticCurveTo(x + w, y + h, x + w - k, y + h);
+  c.lineTo(x + k, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - k);
+  c.lineTo(x, y + k);
+  c.quadraticCurveTo(x, y, x + k, y);
+  c.closePath();
+}
+
+/**
+ * Drawing helpers every HUD widget shares, plus the per-frame clock (`t`) and
+ * UI scale (`u`) set by HudRenderer before anything is drawn.
+ */
+export class HudKit {
+  /** UI seconds (keeps running in menus). */
+  t = 0;
+  /** UI scale for the current window height. */
+  u = 1;
+  private wrapCache = new Map<string, string[]>();
+
+  wrap(c: CanvasRenderingContext2D, text: string, width: number): string[] {
+    const key = `${c.font}|${Math.round(width)}|${text}`;
+    let lines = this.wrapCache.get(key);
+    if (lines) return lines;
+    lines = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const test = line ? line + ' ' + word : word;
+      if (line && c.measureText(test).width > width) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    }
+    if (line) lines.push(line);
+    if (this.wrapCache.size > 300) this.wrapCache.clear();
+    this.wrapCache.set(key, lines);
+    return lines;
+  }
+
+  panel(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, accent = 'rgba(255,255,255,0.14)', r = 8): void {
+    rr(c, x, y, w, h, r);
+    c.fillStyle = PANEL;
+    c.fill();
+    c.strokeStyle = accent;
+    c.lineWidth = 1.5;
+    c.stroke();
+  }
+
+  text(c: CanvasRenderingContext2D, s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left', shadow = true): void {
+    c.font = font;
+    c.textAlign = align;
+    c.textBaseline = 'alphabetic';
+    if (shadow) {
+      c.fillStyle = 'rgba(0,0,0,0.75)';
+      c.fillText(s, x + 1.5, y + 1.5);
+    }
+    c.fillStyle = color;
+    c.fillText(s, x, y);
+  }
+
+  phoneIcon(c: CanvasRenderingContext2D, p: { x: number; y: number; in: boolean }, ringing: boolean, available: boolean, scale: number): void {
+    if (!p.in && !ringing) return;
+    const r = 6.5 * scale;
+    if (ringing) {
+      const t = (this.t * 1.2) % 1;
+      c.strokeStyle = `rgba(255,46,136,${1 - t})`;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(p.x, p.y, r + t * 12 * scale, 0, TAU);
+      c.stroke();
+    }
+    c.fillStyle = ringing ? PINK : available ? '#1f6f8f' : '#3a4056';
+    c.strokeStyle = '#05060c';
+    c.lineWidth = 1.5;
+    rr(c, p.x - r, p.y - r, r * 2, r * 2, 3 * scale);
+    c.fill();
+    c.stroke();
+    // handset glyph
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2 * scale;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(p.x, p.y + r * 0.9, r * 1.05, Math.PI * 1.25, Math.PI * 1.75);
+    c.stroke();
+  }
+
+  /** Little house badge marking home on the maps. */
+  homeIcon(c: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+    const r = 7 * scale;
+    c.fillStyle = '#12301c';
+    c.strokeStyle = '#05060c';
+    c.lineWidth = 1.5;
+    rr(c, x - r, y - r, r * 2, r * 2, 3 * scale);
+    c.fill();
+    c.stroke();
+    c.fillStyle = GREEN;
+    c.beginPath();
+    c.moveTo(x, y - r * 0.72);
+    c.lineTo(x + r * 0.74, y - r * 0.06);
+    c.lineTo(x + r * 0.5, y - r * 0.06);
+    c.lineTo(x + r * 0.5, y + r * 0.62);
+    c.lineTo(x - r * 0.5, y + r * 0.62);
+    c.lineTo(x - r * 0.5, y - r * 0.06);
+    c.lineTo(x - r * 0.74, y - r * 0.06);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#12301c';
+    c.fillRect(x - r * 0.14, y + r * 0.14, r * 0.28, r * 0.48);
+  }
+
+  star(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? r : r * 0.45;
+      c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    c.closePath();
+  }
+}

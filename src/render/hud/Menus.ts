@@ -1,0 +1,160 @@
+import { QUESTS } from '../../data/quests';
+import { WORLD_CONFIG } from '../../data/world';
+import type { Game } from '../../Game';
+import type { WorldMap } from '../../world/WorldMap';
+import type { MapRenderer } from '../MapRenderer';
+import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
+import type { HudKit } from './kit';
+
+/** Title screen and pause screen. */
+export class Menus {
+  constructor(
+    private readonly k: HudKit,
+    private readonly map: MapRenderer,
+    private readonly world: WorldMap,
+  ) {}
+
+  private button(c: CanvasRenderingContext2D, g: Game, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+    const m = g.input.mouse;
+    const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+    rr(c, x, y, w, h, 8);
+    c.fillStyle = primary ? (hover ? '#ff5aa3' : PINK) : hover ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    c.fill();
+    c.strokeStyle = primary ? '#ffd0e4' : 'rgba(255,255,255,0.3)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    this.k.text(c, label, x + w / 2, y + h / 2 + 6 * this.k.u, `700 ${16 * this.k.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
+    g.ui.buttons.push({ id, rect: { x, y, w, h } });
+  }
+
+  private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
+    const u = this.k.u;
+    const rows: [string, string][] = [
+      ['W A S D / Arrows', 'Move · drive (throttle, brake / reverse, steer)'],
+      ['Space', 'Dash-roll on foot · handbrake drift in a car'],
+      ['Mouse / Left click', 'Aim · fire or punch'],
+      ['1 – 5 / Scroll', 'Switch weapon'],
+      ['R', 'Reload'],
+      ['F or E', 'Enter / exit / hijack vehicle · answer payphone · talk'],
+      ['Tab', 'Tactical map (drag, scroll, click = waypoint)'],
+      ['T / V', 'Time of day · switch 3D / top-down view'],
+      ['H', 'Horn'],
+      ['M / Esc', 'Mute audio · pause'],
+    ];
+    rows.forEach(([k, v], i) => {
+      const ry = y + i * 25 * u;
+      c.font = `700 ${11.5 * u}px ${MONO}`;
+      const kw = c.measureText(k).width + 14;
+      rr(c, x, ry - 14 * u, kw, 19 * u, 4);
+      c.fillStyle = 'rgba(255,255,255,0.1)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.25)';
+      c.lineWidth = 1;
+      c.stroke();
+      this.k.text(c, k, x + 7, ry, `700 ${11.5 * u}px ${MONO}`, CYAN, 'left', false);
+      this.k.text(c, v, x + Math.max(colW, kw + 10), ry, `${13 * u}px ${UI}`, '#e6e6f0', 'left', false);
+    });
+    return rows.length * 25 * u;
+  }
+
+  menu(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+    const u = this.k.u;
+    const grad = c.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgba(8,4,22,0.9)');
+    grad.addColorStop(0.45, 'rgba(18,6,34,0.55)');
+    grad.addColorStop(1, 'rgba(6,4,16,0.94)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, w, h);
+    // scanlines
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 1);
+
+    const ty = h * 0.25;
+    const size = Math.min(150 * u, w * 0.115);
+    c.font = `${size}px ${DISPLAY}`;
+    c.textAlign = 'center';
+    const title = WORLD_CONFIG.title;
+    const jitter = Math.sin(this.k.t * 1.7) * 2;
+    c.fillStyle = CYAN;
+    c.fillText(title, w / 2 - 5 - jitter, ty + 3);
+    c.fillStyle = PINK;
+    c.fillText(title, w / 2 + 5 + jitter, ty - 3);
+    c.fillStyle = '#fff6e8';
+    c.fillText(title, w / 2, ty);
+    this.k.text(c, 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E', w / 2, ty + 34 * u, `700 ${15 * u}px ${MONO}`, AMBER, 'center');
+    this.k.text(c, 'A top-down crime story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
+
+    const bw = 250 * u,
+      bh = 52 * u;
+    let by = ty + 92 * u;
+    if (g.session.hasSave) {
+      this.button(c, g, 'continue', 'CONTINUE', w / 2 - bw / 2, by, bw, bh, true);
+      by += bh + 12 * u;
+      this.button(c, g, 'new', 'NEW GAME  [N]', w / 2 - bw / 2, by, bw, bh, false);
+    } else {
+      this.button(c, g, 'new', 'START', w / 2 - bw / 2, by, bw, bh, true);
+    }
+    by += bh + 16 * u;
+    if (Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
+
+    const cw = Math.min(620 * u, w - 40);
+    const cx = w / 2 - cw / 2,
+      cy = by + 30 * u;
+    if (cy + 290 * u < h) {
+      this.k.panel(c, cx, cy, cw, 276 * u, 'rgba(255,255,255,0.12)');
+      this.controlsList(c, cx + 20, cy + 30 * u, 170 * u);
+    }
+    const st = this.world.stats;
+    this.k.text(
+      c, `${st.roads} roads · ${st.buildings} buildings · ${st.navNodes} junction nodes — ${st.source === 'baked' ? 'baked OpenStreetMap data' : st.source + ' map'}  ·  Map data © OpenStreetMap contributors${this.map.imagery ? '  ·  ' + this.map.imagery.grid.attribution : ''}`,
+      w / 2, h - 14, `${11 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'center',
+    );
+  }
+
+  pause(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+    const u = this.k.u;
+    c.fillStyle = 'rgba(6,5,16,0.82)';
+    c.fillRect(0, 0, w, h);
+    const pw = Math.min(900 * u, w - 40);
+    const x = w / 2 - pw / 2,
+      y = Math.max(20, h / 2 - 300 * u);
+    c.font = `${72 * u}px ${DISPLAY}`;
+    c.textAlign = 'left';
+    c.fillStyle = CYAN;
+    c.fillText('PAUSED', x - 3, y + 62 * u + 2);
+    c.fillStyle = PINK;
+    c.fillText('PAUSED', x + 3, y + 62 * u - 2);
+    c.fillStyle = '#ffffff';
+    c.fillText('PAUSED', x, y + 62 * u);
+    this.k.text(c, 'CONTROLS', x, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    this.controlsList(c, x, y + 136 * u, 170 * u);
+
+    const sx = x + pw - 250 * u;
+    this.k.text(c, 'RAP SHEET', sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    const s = g.stats;
+    const mins = Math.floor(s.playTime / 60);
+    const rows: [string, string][] = [
+      ['Missions passed', `${g.quests.completed.size} / ${QUESTS.length}`],
+      ['Cash earned', '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
+      ['Takedowns', String(s.kills)],
+      ['Vehicles stolen', String(s.vehiclesStolen)],
+      ['Distance driven', `${(s.distanceDriven / 1000).toFixed(1)} km`],
+      ['Wiped out / arrested', `${s.timesWipedOut} / ${s.timesArrested}`],
+      ['Time on the street', `${mins} min`],
+    ];
+    rows.forEach(([k, v], i) => {
+      const ry = y + 136 * u + i * 25 * u;
+      this.k.text(c, k, sx, ry, `${13 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'left', false);
+      this.k.text(c, v, x + pw, ry, `700 ${13 * u}px ${MONO}`, '#ffffff', 'right', false);
+    });
+
+    const by = y + 136 * u + 10 * 25 * u + 22 * u;
+    const bw = (pw - 36 * u) / 4,
+      bh = 48 * u;
+    this.button(c, g, 'resume', 'RESUME', x, by, bw, bh, true);
+    this.button(c, g, 'time', g.timePreset.id.toUpperCase(), x + (bw + 12 * u), by, bw, bh, false);
+    this.button(c, g, 'mute', g.audio.muted ? 'AUDIO OFF' : 'AUDIO ON', x + (bw + 12 * u) * 2, by, bw, bh, false);
+    this.button(c, g, 'new', 'NEW GAME', x + (bw + 12 * u) * 3, by, bw, bh, false);
+    this.k.text(c, 'Progress is saved automatically (cash, weapons, missions, stats).', x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+  }
+}

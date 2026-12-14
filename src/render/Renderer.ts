@@ -60,7 +60,7 @@ export class Renderer {
     this.tex = new TextureCache(ctx);
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
     this.map = new MapRenderer(world, this.tex, this.imagery);
-    this.ents = new EntityRenderer(this.tex);
+    this.ents = new EntityRenderer();
     this.fxr = new FxRenderer(this.tex);
     this.hud = new HudRenderer(this.map, world);
     this.light = makeCanvas(8, 8);

@@ -49,7 +49,7 @@ export class Scene3D {
   stats = { roads: 0, buildings: 0, vehicles: 0, npcs: 0 };
 
   constructor(
-    private readonly world: WorldMap,
+    world: WorldMap,
     imagery: ImageryLayer | null,
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
     hudCanvas: HTMLCanvasElement,

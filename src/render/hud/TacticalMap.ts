@@ -1,0 +1,341 @@
+import { M, TAU, dist } from '../../core/math';
+import type { AABB } from '../../core/math';
+import { getCharacter } from '../../data/characters';
+import { QUESTS } from '../../data/quests';
+import { unproject } from '../../world/GeoProjection';
+import type { Rect } from '../../game/types';
+import type { Game } from '../../Game';
+import type { WorldMap } from '../../world/WorldMap';
+import type { MapRenderer } from '../MapRenderer';
+import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN } from './kit';
+import type { HudKit } from './kit';
+
+interface StreetLabel {
+  name: string;
+  x: number;
+  y: number;
+  angle: number;
+  rank: number;
+}
+
+/** The full-screen tactical map (Tab): satellite photo, labels, blips, waypoint. */
+export class TacticalMap {
+  private placed: Rect[] = [];
+  private streetLabels: StreetLabel[] = [];
+
+  constructor(
+    private readonly k: HudKit,
+    private readonly map: MapRenderer,
+    private readonly world: WorldMap,
+  ) {
+    // one label per street name, on its longest piece
+    const best = new Map<string, { len: number; label: StreetLabel }>();
+    for (const r of world.roads) {
+      if (!r.name || r.foot || r.length < 30 * M) continue;
+      let acc = 0,
+        mid: StreetLabel | null = null;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const a = r.pts[i]!,
+          b = r.pts[i + 1]!;
+        const l = dist(a.x, a.y, b.x, b.y);
+        if (acc + l >= r.length / 2) {
+          const t = l > 0 ? (r.length / 2 - acc) / l : 0;
+          let ang = Math.atan2(b.y - a.y, b.x - a.x);
+          if (ang > Math.PI / 2) ang -= Math.PI;
+          if (ang < -Math.PI / 2) ang += Math.PI;
+          mid = { name: r.name, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle: ang, rank: r.rank };
+          break;
+        }
+        acc += l;
+      }
+      if (!mid || !world.inBounds(mid.x, mid.y)) continue;
+      const prev = best.get(r.name);
+      if (!prev || r.length > prev.len) best.set(r.name, { len: r.length, label: mid });
+    }
+    this.streetLabels = [...best.values()].map((b) => b.label).sort((a, b) => b.rank - a.rank);
+  }
+
+  private label(c: CanvasRenderingContext2D, s: string, x: number, y: number, font: string, color: string, force = false): boolean {
+    c.font = font;
+    const tw = c.measureText(s).width;
+    const r: Rect = { x: x - tw / 2 - 3, y: y - 12, w: tw + 6, h: 16 };
+    if (!force) for (const p of this.placed) if (r.x < p.x + p.w && r.x + r.w > p.x && r.y < p.y + p.h && r.y + r.h > p.y) return false;
+    this.placed.push(r);
+    c.textAlign = 'center';
+    c.lineWidth = 3;
+    c.strokeStyle = 'rgba(5,8,18,0.9)';
+    c.strokeText(s, x, y);
+    c.fillStyle = color;
+    c.fillText(s, x, y);
+    return true;
+  }
+
+  tactical(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+    const u = this.k.u;
+    const ui = g.ui;
+    const z = ui.mapZoom;
+    const world = this.world;
+    c.fillStyle = '#070b16';
+    c.fillRect(0, 0, w, h);
+    const view: AABB = { minX: ui.mapCx - w / 2 / z, minY: ui.mapCy - h / 2 / z, maxX: ui.mapCx + w / 2 / z, maxY: ui.mapCy + h / 2 / z };
+    const sx = (wx: number): number => (wx - ui.mapCx) * z + w / 2;
+    const sy = (wy: number): number => (wy - ui.mapCy) * z + h / 2;
+
+    // 100 m survey grid
+    c.strokeStyle = 'rgba(80,120,200,0.09)';
+    c.lineWidth = 1;
+    c.beginPath();
+    const step = 100 * M;
+    for (let gx = Math.floor(view.minX / step) * step; gx < view.maxX; gx += step) {
+      c.moveTo(sx(gx), 0);
+      c.lineTo(sx(gx), h);
+    }
+    for (let gy = Math.floor(view.minY / step) * step; gy < view.maxY; gy += step) {
+      c.moveTo(0, sy(gy));
+      c.lineTo(w, sy(gy));
+    }
+    c.stroke();
+
+    c.save();
+    c.translate(w / 2, h / 2);
+    c.scale(z, z);
+    c.translate(-ui.mapCx, -ui.mapCy);
+    this.map.drawTactical(c, view, z, true);
+    const b = world.bounds;
+    c.strokeStyle = 'rgba(40,224,255,0.55)';
+    c.lineWidth = 2 / z;
+    c.setLineDash([14 / z, 9 / z]);
+    c.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+    c.setLineDash([]);
+    if (g.gps.path.length > 1) {
+      c.strokeStyle = PINK;
+      c.lineWidth = 4 / z;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.setLineDash([10 / z, 8 / z]);
+      c.lineDashOffset = (-this.k.t * 30) / z;
+      c.beginPath();
+      c.moveTo(g.gps.path[0]!.x, g.gps.path[0]!.y);
+      for (let i = 1; i < g.gps.path.length; i++) c.lineTo(g.gps.path[i]!.x, g.gps.path[i]!.y);
+      c.stroke();
+      c.setLineDash([]);
+      c.lineDashOffset = 0;
+    }
+    c.restore();
+
+    this.placed.length = 0;
+    const on = (x: number, y: number): boolean => x > -40 && x < w + 40 && y > -20 && y < h + 20;
+
+    // ---- high-priority markers first so their labels win
+    const f = g.focus();
+    const heading = g.player.vehicle ? g.player.vehicle.angle : g.player.angle;
+    const target = g.quests.marker();
+    if (target) {
+      const x = sx(target.x),
+        y = sy(target.y);
+      const t = (this.k.t * 1.1) % 1;
+      c.strokeStyle = `rgba(255,46,136,${1 - t})`;
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(x, y, 8 + t * 26, 0, TAU);
+      c.stroke();
+      c.fillStyle = PINK;
+      c.beginPath();
+      c.moveTo(x, y - 10);
+      c.lineTo(x + 8, y);
+      c.lineTo(x, y + 10);
+      c.lineTo(x - 8, y);
+      c.closePath();
+      c.fill();
+      this.label(c, 'OBJECTIVE', x, y - 16, `800 ${12 * u}px ${UI}`, PINK, true);
+    }
+    if (g.gps.waypoint) {
+      const x = sx(g.gps.waypoint.x),
+        y = sy(g.gps.waypoint.y);
+      c.strokeStyle = CYAN;
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x, y - 20);
+      c.stroke();
+      c.fillStyle = CYAN;
+      c.beginPath();
+      c.moveTo(x, y - 20);
+      c.lineTo(x + 13, y - 15);
+      c.lineTo(x, y - 10);
+      c.closePath();
+      c.fill();
+      this.label(c, 'WAYPOINT', x, y + 16, `800 ${11 * u}px ${UI}`, CYAN, true);
+    }
+    if (world.home) {
+      const x = sx(world.home.x),
+        y = sy(world.home.y);
+      if (on(x, y)) {
+        this.k.homeIcon(c, x, y, 1.5);
+        this.label(c, world.home.label, x, y - 17, `800 ${11.5 * u}px ${UI}`, GREEN, true);
+      }
+    }
+    for (const ph of g.payphones) {
+      const x = sx(ph.x),
+        y = sy(ph.y);
+      if (!on(x, y)) continue;
+      const q = g.quests.byId(ph.questId)!;
+      const done = g.quests.completed.has(q.id);
+      const unlocked = q.requires.every((r) => g.quests.completed.has(r));
+      this.k.phoneIcon(c, { x, y, in: true }, ph.ringing, unlocked, 1.4);
+      const name = unlocked ? q.title + (done ? ' ✓' : '') : '— locked —';
+      this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, ph.ringing ? PINK : done ? GREEN : unlocked ? CYAN : '#8088a0', true);
+    }
+    for (const m of g.intel) {
+      const x = sx(m.x),
+        y = sy(m.y);
+      c.fillStyle = AMBER;
+      c.beginPath();
+      c.moveTo(x, y - 8);
+      c.lineTo(x + 7, y);
+      c.lineTo(x, y + 8);
+      c.lineTo(x - 7, y);
+      c.closePath();
+      c.fill();
+      this.label(c, m.label.toUpperCase(), x, y - 13, `800 ${11 * u}px ${UI}`, AMBER, true);
+    }
+    for (const pk of g.pickups) {
+      if (!pk.active || pk.expiresAt !== Infinity) continue;
+      const x = sx(pk.x),
+        y = sy(pk.y);
+      if (!on(x, y)) continue;
+      c.fillStyle = '#05060c';
+      c.beginPath();
+      c.arc(x, y, 5.5, 0, TAU);
+      c.fill();
+      c.fillStyle = pk.def.color;
+      c.beginPath();
+      c.arc(x, y, 4, 0, TAU);
+      c.fill();
+      if (z > 0.1) this.label(c, pk.def.label, x, y - 9, `700 ${10 * u}px ${UI}`, pk.def.color);
+    }
+    if (g.wanted.level > 0) {
+      const blink = Math.floor(this.k.t * 5) % 2 === 0;
+      for (const v of g.vehicles) {
+        if (v.brain?.faction !== 'police' || v.wreck) continue;
+        c.fillStyle = blink ? '#ff3b4e' : '#4d8dff';
+        c.beginPath();
+        c.arc(sx(v.x), sy(v.y), 5, 0, TAU);
+        c.fill();
+      }
+    }
+    // player
+    c.save();
+    c.translate(sx(f.x), sy(f.y));
+    c.rotate(heading);
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = '#05060c';
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(13, 0);
+    c.lineTo(-9, 9);
+    c.lineTo(-4, 0);
+    c.lineTo(-9, -9);
+    c.closePath();
+    c.stroke();
+    c.fill();
+    c.restore();
+    this.label(c, 'YOU', sx(f.x), sy(f.y) + 24, `800 ${11 * u}px ${UI}`, '#ffffff', true);
+
+    // ---- street names along the roads
+    for (const s of this.streetLabels) {
+      if (s.rank < 6 && z < 0.075) continue;
+      if (s.rank < 5 && z < 0.12) continue;
+      const x = sx(s.x),
+        y = sy(s.y);
+      if (!on(x, y)) continue;
+      const font = `${s.rank >= 7 ? 700 : 600} ${(s.rank >= 7 ? 13 : 11.5) * u}px ${UI}`;
+      c.font = font;
+      const tw = c.measureText(s.name).width;
+      const r: Rect = { x: x - tw / 2, y: y - 9, w: tw, h: 18 };
+      let clash = false;
+      for (const p of this.placed) if (r.x < p.x + p.w && r.x + r.w > p.x && r.y < p.y + p.h && r.y + r.h > p.y) clash = true;
+      if (clash) continue;
+      this.placed.push(r);
+      c.save();
+      c.translate(x, y);
+      c.rotate(s.angle);
+      c.textAlign = 'center';
+      c.lineWidth = 3.5;
+      c.strokeStyle = 'rgba(5,8,18,0.92)';
+      c.strokeText(s.name, 0, 4);
+      c.fillStyle = s.rank >= 8 ? '#ffd79a' : s.rank >= 6 ? '#d6e0ff' : '#9fb0d8';
+      c.fillText(s.name, 0, 4);
+      c.restore();
+    }
+    // ---- real landmarks
+    for (const lm of world.mapLandmarks()) {
+      const major = lm.kind === 'building' || lm.kind === 'fuel' || lm.kind === 'hospital' || lm.kind === 'place';
+      // apartment block numbers: how residents find their way, shown once you zoom in a little
+      if (lm.kind === 'block' && z < 0.1) continue;
+      if (!major && z < 0.14 && lm.kind !== 'block') continue;
+      if (major && z < 0.055) continue;
+      const x = sx(lm.x),
+        y = sy(lm.y);
+      if (!on(x, y)) continue;
+      if (this.label(c, lm.name, x, y - 7, `600 ${10.5 * u}px ${UI}`, major ? '#f2e6c8' : '#aab4cc')) {
+        c.fillStyle = major ? AMBER : '#7f8cb0';
+        c.beginPath();
+        c.arc(x, y, 2.6, 0, TAU);
+        c.fill();
+      }
+    }
+
+    // ---- chrome
+    const head = c.createLinearGradient(0, 0, 0, 86 * u);
+    head.addColorStop(0, 'rgba(5,7,16,0.95)');
+    head.addColorStop(1, 'rgba(5,7,16,0)');
+    c.fillStyle = head;
+    c.fillRect(0, 0, w, 86 * u);
+    this.k.text(c, 'POLIGONA', 24, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
+    c.font = `${38 * u}px ${DISPLAY}`;
+    const tw = c.measureText('POLIGONA').width;
+    this.k.text(c, 'TACTICAL MAP · SOFIA', 24 + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
+    const mw = unproject(ui.mapCx + (g.input.mouse.x - w / 2) / z, ui.mapCy + (g.input.mouse.y - h / 2) / z);
+    this.k.text(c, `${mw.lat.toFixed(5)}° N   ${mw.lon.toFixed(5)}° E`, w - 24, 30 * u, `700 ${12 * u}px ${MONO}`, AMBER, 'right');
+    this.k.text(c, 'Drag to pan · Scroll to zoom · Click to set / clear a waypoint · Tab to close', w - 24, 50 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'right');
+
+    // mission list
+    const lw = 280 * u;
+    const lh = 34 * u + QUESTS.length * 40 * u;
+    const lx = 20,
+      ly = h - lh - 20;
+    this.k.panel(c, lx, ly, lw, lh, 'rgba(255,255,255,0.14)');
+    this.k.text(c, 'JOBS', lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
+    QUESTS.forEach((q, i) => {
+      const y = ly + 34 * u + i * 40 * u;
+      const done = g.quests.completed.has(q.id);
+      const active = g.quests.active?.def.id === q.id;
+      const unlocked = q.requires.every((r) => g.quests.completed.has(r));
+      const col = active ? PINK : done ? GREEN : unlocked ? '#ffffff' : '#6c7390';
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(lx + 22, y + 13 * u, 5, 0, TAU);
+      c.fill();
+      this.k.text(c, unlocked ? q.title : '— locked —', lx + 38, y + 14 * u, `700 ${13 * u}px ${UI}`, col, 'left', false);
+      const sub = active ? 'in progress' : done ? 'passed · payphone replays it' : unlocked ? `payphone · ${getCharacter(q.giver).name}` : 'finish the previous job';
+      this.k.text(c, sub, lx + 38, y + 30 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    });
+
+    // scale bar
+    const bar = 100 * M * z;
+    const bx = w - 24 - bar,
+      byy = h - 30;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(bx, byy - 5);
+    c.lineTo(bx, byy);
+    c.lineTo(bx + bar, byy);
+    c.lineTo(bx + bar, byy - 5);
+    c.stroke();
+    this.k.text(c, '100 m', bx + bar / 2, byy - 8, `700 ${11 * u}px ${MONO}`, '#ffffff', 'center');
+    const imagery = this.map.imagery ? ` · ${this.map.imagery.grid.attribution}` : '';
+    this.k.text(c, `Map data © OpenStreetMap contributors${imagery}`, w - 24, h - 8, `${10 * u}px ${UI}`, 'rgba(255,255,255,0.6)', 'right', false);
+  }
+}

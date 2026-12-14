@@ -90,9 +90,10 @@ try {
   await page.waitForTimeout(100);
   await steps(90);
   await page.keyboard.up('w');
-  const drive = await game(() => ({ inCar: window.__game.player.vehicle?.def.id, km: window.__game.stats.distanceDriven, wanted: window.__game.wanted.level }));
+  const drive = await game(() => ({ inCar: window.__game.player.vehicle?.def.id, km: window.__game.stats.distanceDriven, stolen: window.__game.stats.vehiclesStolen, wanted: window.__game.wanted.level }));
   check('drives the family car', drive.inCar === 'xtrail' && drive.km > 2, `${drive.km.toFixed(1)} m`);
-  check('own car is no theft', drive.wanted === 0);
+  // (traffic is random: bumping a pedestrian may still raise the wanted level)
+  check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   await shot('2-driving');
   // brake to a stop with the real key, then step out
   await page.keyboard.down('s');

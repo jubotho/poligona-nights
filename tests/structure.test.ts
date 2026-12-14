@@ -11,7 +11,6 @@ const MAX_LINES = 500;
  * one by one; when one is, delete its entry here. Never raise a number.
  */
 const LEGACY: Record<string, number> = {
-  'src/render/HudRenderer.ts': 1300,
   'src/render/MapRenderer.ts': 1265,
   'src/world/WorldMap.ts': 832,
   'src/render/EntityRenderer.ts': 805,
