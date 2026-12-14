@@ -41,7 +41,10 @@ export class TerrainMap {
   private last = -1e9;
   private tmpB: Building[] = [];
   private tmpC: Crown[] = [];
-  /** Told whenever the ground round (cx, cz) changed: its heights, rows from the south edge. */
+  /**
+   * Told of every new height image round (cx, cz): the ground as just measured, not yet
+   * smoothed (closest to the photographed street), rows from the south edge.
+   */
   onMap: ((h: Float32Array, cx: number, cz: number, world: WorldMap) => void) | null = null;
 
   constructor(
@@ -140,6 +143,7 @@ export class TerrainMap {
     planeBumps(h, known, n, this.cfg.bump);
     fillHoles(h, known, n);
     fillHoles(e, known, n);
+    const local = this.onMap ? h.slice() : null;
     smooth(h, n, this.cfg.smooth);
     // near the image's edge there is less round a cell to go by: worth less than the same cell seen further in
     const edge = this.cfg.edge;
@@ -157,9 +161,9 @@ export class TerrainMap {
     const cell = size / n;
     const i0 = Math.round((cx - size / 2) / cell),
       j0 = Math.round((cz - size / 2) / cell);
-    const changed = this.grid.merge(i0, j0, n, gh, ge);
+    this.grid.merge(i0, j0, n, gh, ge);
     if (this.grid.fallback === 0) this.grid.fallback = this.grid.heightAt(cx, cz);
-    if (changed && this.onMap) this.onMap(this.grid.window(i0, j0 + n - 1, n, new Float32Array(n * n)), cx, cz, world);
+    if (local) this.onMap!(local, cx, cz, world);
   }
 
   /** Texels that are not ground: building footprints and tree crowns, with a margin. */

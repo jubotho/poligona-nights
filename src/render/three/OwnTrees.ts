@@ -9,9 +9,14 @@ import type { TerrainMap } from './TerrainMap';
 import { buildTreeMeshes } from './treeModels';
 import { makeCanvas } from './util';
 
-/** Our trees in place of Google's photographed ones, unless the page says `?trees=google`. */
-export function wantsOwnTrees(): boolean {
-  return typeof location === 'undefined' || new URLSearchParams(location.search).get('trees') !== 'google';
+/**
+ * Which trees the city has: ours in place of Google's photographed ones (the default),
+ * Google's (`?trees=google`), or none at all (`?trees=none`: cut out, nothing drawn).
+ */
+export type TreeMode = 'ours' | 'google' | 'none';
+export function treeMode(): TreeMode {
+  const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('trees');
+  return v === 'google' || v === 'none' ? v : 'ours';
 }
 
 /** Texels across the cut-out mask (it spans GOOGLE_3D.terrain.size metres). */
@@ -35,7 +40,7 @@ const CLIP = /* glsl */ `
     vec2 mu = vec2(vTreeWorld.x - uTreeMaskC.x, uTreeMaskC.y - vTreeWorld.z) / uTreeSize + 0.5;
     if (mu.x > 0.0 && mu.y > 0.0 && mu.x < 1.0 && mu.y < 1.0 && texture2D(uTreeMask, mu).a > 0.5) {
       vec2 gu = vec2(vTreeWorld.x - uTreeGroundC.x, uTreeGroundC.y - vTreeWorld.z) / uTreeSize + 0.5;
-      if (vTreeWorld.y > texture2D(uTreeGround, gu).r - 1.0) discard;
+      if (vTreeWorld.y > texture2D(uTreeGround, gu).r + ${OWN_TREES.cutAbove.toFixed(2)}) discard;
     }
   }
 `;
@@ -52,7 +57,8 @@ varying vec2 vWorldXZ;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorldXZ = w.xz;
-  w.y = texture2D(uTreeGround, vec2(w.x - uTreeGroundC.x, uTreeGroundC.y - w.z) / uTreeSize + 0.5).r + 0.08;
+  // just under the photographed ground: it only shows where the photographed tree left a hole
+  w.y = texture2D(uTreeGround, vec2(w.x - uTreeGroundC.x, uTreeGroundC.y - w.z) / uTreeSize + 0.5).r - 0.12;
   vMaskUv = vec2(w.x - uTreeMaskC.x, uTreeMaskC.y - w.z) / uTreeSize + 0.5;
   vec4 mvPosition = viewMatrix * w;
   gl_Position = projectionMatrix * mvPosition;
@@ -119,7 +125,11 @@ export class OwnTrees {
 
   private readonly terrain: TerrainMap;
 
-  constructor(google: GoogleTiles3D) {
+  constructor(
+    google: GoogleTiles3D,
+    /** Draw our trees where Google's are cut out (`none`: leave the ground bare). */
+    private readonly draw: boolean,
+  ) {
     this.terrain = google.terrain;
     const cv = makeCanvas(MASK, MASK);
     this.mask = cv.getContext('2d')!;
@@ -150,7 +160,8 @@ export class OwnTrees {
       }),
     );
     for (const m of [this.trunks, this.crowns, this.patch]) m.frustumCulled = false;
-    this.group.add(this.patch, this.trunks, this.crowns);
+    this.group.add(this.patch);
+    if (draw) this.group.add(this.trunks, this.crowns);
   }
 
   /** Every material of Google's city learns to leave out the cut-out crowns. */
@@ -178,7 +189,7 @@ export class OwnTrees {
       (this.uniforms.uTreeMaskC!.value as THREE.Vector2).set(cx, cz);
       this.patch.position.set(cx, 0, cz);
     }
-    this.place();
+    if (this.draw) this.place();
   }
 
   /** The crowns in the square round (cx, cz), nearest first, none on a roof. */

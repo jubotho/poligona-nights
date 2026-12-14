@@ -11,7 +11,7 @@ import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
-import { OwnTrees, wantsOwnTrees } from './OwnTrees';
+import { OwnTrees, treeMode } from './OwnTrees';
 import { S, parseColor } from './util';
 import type { Ground } from './util';
 
@@ -61,7 +61,8 @@ export class Scene3D {
     if (wantsGoogleTiles()) {
       this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
-      if (wantsOwnTrees()) this.scene.add(new OwnTrees(this.google).group);
+      const trees = treeMode();
+      if (trees !== 'google') this.scene.add(new OwnTrees(this.google, trees === 'ours').group);
     } else {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7266' }));
       ground.position.y = -0.02;
