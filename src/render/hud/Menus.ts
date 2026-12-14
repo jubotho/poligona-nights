@@ -1,3 +1,4 @@
+import { TOUCH_HELP } from '../../data/phone';
 import { QUESTS } from '../../data/quests';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
@@ -15,6 +16,8 @@ export class Menus {
   ) {}
 
   private button(c: CanvasRenderingContext2D, g: Game, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+    // a finger needs a bigger target than a mouse
+    if (this.k.touch && h < 44) h = 44;
     const m = g.input.mouse;
     const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
     rr(c, x, y, w, h, 8);
@@ -29,7 +32,7 @@ export class Menus {
 
   private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
     const u = this.k.u;
-    const rows: [string, string][] = [
+    const rows: [string, string][] = this.k.touch ? TOUCH_HELP : [
       ['W A S D / Arrows', 'Move · drive (throttle, brake / reverse, steer)'],
       ['Space', 'Dash-roll on foot · handbrake drift in a car'],
       ['Mouse', 'Look around'],
@@ -88,12 +91,12 @@ export class Menus {
     if (g.session.hasSave) {
       this.button(c, g, 'continue', 'CONTINUE', w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
-      this.button(c, g, 'new', 'NEW GAME  [N]', w / 2 - bw / 2, by, bw, bh, false);
+      this.button(c, g, 'new', this.k.touch ? 'NEW GAME' : 'NEW GAME  [N]', w / 2 - bw / 2, by, bw, bh, false);
     } else {
       this.button(c, g, 'new', 'START', w / 2 - bw / 2, by, bw, bh, true);
     }
     by += bh + 16 * u;
-    if (Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
+    if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, 'PRESS ENTER', w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
     const cw = Math.min(620 * u, w - 40);
     const cx = w / 2 - cw / 2,

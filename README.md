@@ -121,6 +121,25 @@ Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
 
 In dialogs: `Space` / `Enter` / click advances, `1`–`4` or a click picks an answer.
 
+### On a phone or tablet
+
+The game notices a touch screen (try it on a computer with `?touch=1`), plays in
+third person only and draws its own controls; hold the phone sideways.
+
+| Where | What |
+| --- | --- |
+| Left thumb, in a car | `◀` `▶` steer (slide between them) |
+| Right thumb, in a car | `GAS`, `BRAKE` (then reverse), `DRIFT`, `HORN` |
+| Orange `GET OUT` | Leave the car |
+| Left thumb, on foot | A stick that appears where you touch: walk |
+| Big button, on foot | What you can do here: get in, answer a payphone, talk |
+| Drag anywhere else | Look around |
+| Minimap | Tap: the map (drag, pinch to zoom, tap = waypoint, `✕` closes) |
+| `❚❚` | Pause |
+
+On Android the game fills the screen when play starts. On an iPhone, *Share → Add
+to Home Screen* gives it the whole screen.
+
 ## How it plays
 
 - **Missions** start at ringing payphones (pink GPS arrow, pink blip on the

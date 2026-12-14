@@ -76,7 +76,7 @@ up in hospital, by staying in a burning car. The armed game lives on in git tag
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
    `npm run smoke`: it plays the core loop in headless Chromium (start in your car, a car
    through a pedestrian, an arrest, payphone → mission, hospital, first and third person,
-   map, pause, a minute of traffic) and fails on
+   map, pause, a minute of traffic, then a phone with real touches) and fails on
    any console error. Add a smoke step when you add a feature the player must be able
    to do.
 
@@ -105,6 +105,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
 | a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement, the devices it is offered on) |
+| a phone's on-screen button (the command it gives, when it shows, where it sits) or the stick / look / HUD size on a phone | one entry in `TOUCH_BUTTONS` / `TOUCH_STICK` / `TOUCH` in `src/data/phone.ts`; laid out and fed by `game/TouchControls.ts`, drawn by `render/hud/TouchPad.ts` |
 | a new source of input (on-screen controls, a pad, later a network peer) | feed the commands of `InputManager` (`hold` / `tap` / `stick` / `turn` / `zoom`); `PlayerControls` reads only commands and never asks which device gave them. Phone or computer is decided once in `core/Device.ts` (`?touch=1` to try the phone on a computer) |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | the place the player calls home | `HOME` in `src/data/buildings.ts` |
@@ -130,7 +131,9 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   presentation, the story host for quests / dialogs). A new concern gets a new module
   owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
-  helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them.
+  helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them. On a phone
+  (`k.touch`) they keep clear of the notch (`k.inset`) and of the thumbs, and never
+  name a key: the HUD adds `[F]` to prompts only on a computer.
 - **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
   city plus our actors and effects; `CameraRigs`: first / third person); `src/render/hud/`
   is the HUD drawn on the 2D canvas over it. `V` switches the view, saved in

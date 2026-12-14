@@ -1,4 +1,5 @@
 import { TAU } from '../../core/math';
+import { TOUCH } from '../../data/phone';
 import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
@@ -17,9 +18,11 @@ export class Minimap {
 
   minimap(c: CanvasRenderingContext2D, g: Game): void {
     const u = this.k.u;
-    const S = Math.round(188 * u),
-      x0 = 16,
-      y0 = 16;
+    const S = Math.round(188 * u * (this.k.touch ? TOUCH.minimap : 1)),
+      x0 = 16 + this.k.inset.l,
+      y0 = 16 + this.k.inset.t;
+    // the minimap and its street plate below (a tap opens the map on a phone)
+    g.ui.minimapRect = { x: x0, y: y0, w: S, h: S + 8 + 40 * u };
     const f = g.focus();
     const ms = 0.06 * u;
     const half = S / 2 / ms;

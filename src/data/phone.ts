@@ -1,0 +1,94 @@
+import type { Action } from '../core/InputManager';
+
+/**
+ * The phone and tablet version (src/core/Device.ts): the on-screen controls, how big
+ * the HUD is drawn and the help shown in the menus. Each button is one entry: the
+ * command it gives, when it shows and where it sits. Positions and sizes are in short
+ * screen sides (a landscape phone's height), measured from a corner, inside the notch
+ * and the home bar. The left thumb steers or walks, the right one drives or acts, and
+ * a drag anywhere else turns the view.
+ */
+
+/** Which controls are on screen: driving, on foot, the map, or none (menus, talking). */
+export type TouchMode = 'car' | 'foot' | 'map' | 'none';
+export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close';
+
+export interface TouchButtonDef {
+  id: string;
+  /** The command it gives. */
+  action: Action;
+  /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
+  hold?: boolean;
+  modes: TouchMode[];
+  /** Shown only when there is something to do here; it then reads what (the [F] prompt). */
+  context?: boolean;
+  label: string;
+  icon?: TouchIcon;
+  /** The corner it is placed from, its centre from that corner, its size. */
+  from: 'bl' | 'br' | 'tl' | 'tr';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Buttons of one group hand over as the finger slides between them (◀ ▶, gas and brake). */
+  group?: string;
+  color: string;
+  /** Filled with its colour, to be found at a glance. */
+  solid?: boolean;
+}
+
+export const TOUCH_BUTTONS: TouchButtonDef[] = [
+  // ---- driving: steer with the left thumb, gas and brake with the right
+  { id: 'steer_left', action: 'left', hold: true, modes: ['car'], label: '', icon: 'left', from: 'bl', x: 0.17, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
+  { id: 'steer_right', action: 'right', hold: true, modes: ['car'], label: '', icon: 'right', from: 'bl', x: 0.47, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
+  { id: 'gas', action: 'up', hold: true, modes: ['car'], label: 'GAS', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
+  { id: 'brake', action: 'down', hold: true, modes: ['car'], label: 'BRAKE', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
+  { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'DRIFT', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
+  { id: 'horn', action: 'horn', modes: ['car'], label: 'HORN', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
+  // getting out has to be obvious: big, filled, with a door, away from the pedals
+  { id: 'get_out', action: 'interact', modes: ['car'], label: 'GET OUT', icon: 'door', from: 'tr', x: 0.24, y: 0.42, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
+
+  // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
+  { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
+  { id: 'roll', action: 'action', modes: ['foot'], label: 'ROLL', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
+
+  // ---- everywhere in play; the minimap opens the map
+  { id: 'pause', action: 'pause', modes: ['car', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
+  { id: 'close_map', action: 'map', modes: ['map'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
+];
+
+/** The walking stick: it rests here (from the bottom-left corner) until a thumb lands. */
+export const TOUCH_STICK = {
+  x: 0.27,
+  y: 0.29,
+  /** How far the thumb pushes it for full speed, short sides. */
+  radius: 0.13,
+  /** A thumb landing in this part of the screen takes it: fractions of the width and height, from the bottom-left. */
+  zoneW: 0.45,
+  zoneH: 0.78,
+  /** Pushes shorter than this part of the radius are ignored. */
+  dead: 0.12,
+};
+
+export const TOUCH = {
+  /** Radians the view turns per CSS pixel a finger drags. */
+  look: 0.0065,
+  /** A finger landing this far outside a button (short sides) still presses it. */
+  slack: 0.03,
+  /** HUD size on a phone: screen height / refHeight, within min..max (a computer uses 900, 0.78..1.35). */
+  hud: { refHeight: 480, min: 0.7, max: 1.2 },
+  /** The minimap on a phone, as a part of its size on a computer. */
+  minimap: 0.72,
+};
+
+/** The controls, as the menus explain them on a phone. */
+export const TOUCH_HELP: [string, string][] = [
+  ['◀ ▶', 'Steer'],
+  ['GAS · BRAKE', 'Drive · brake, then reverse'],
+  ['DRIFT · HORN', 'Handbrake · say hello'],
+  ['GET OUT', 'The orange button on the right'],
+  ['Left thumb', 'Walk (on foot)'],
+  ['Drag', 'Look around'],
+  ['Minimap', 'Tap: the map (drag, pinch, tap = waypoint)'],
+  ['❚❚', 'Pause'],
+];

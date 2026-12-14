@@ -82,7 +82,7 @@ export class DialogBox {
         c.globalAlpha = 1;
       });
     } else if (!d.typing && Math.floor(this.k.t * 2.5) % 2 === 0) {
-      this.k.text(c, 'SPACE ▸', x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, ch.color, 'right', false);
+      this.k.text(c, this.k.touch ? 'TAP ▸' : 'SPACE ▸', x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, ch.color, 'right', false);
     }
   }
 }

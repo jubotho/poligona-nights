@@ -49,7 +49,7 @@ export class Interaction {
     this.promptY = y;
   }
 
-  /** Each step: work out what [F] would do right now. */
+  /** Each step: work out what [F] (on a phone: the action button) would do right now. */
   updatePrompt(): void {
     const g = this.g;
     const p = g.player;
@@ -61,18 +61,18 @@ export class Interaction {
       const text = g.quests.active
         ? 'Line busy — finish the current job'
         : q && g.quests.isAvailable(q.id)
-          ? `[F] Answer payphone${g.quests.completed.has(q.id) ? ' (replay)' : ''}`
+          ? `Answer payphone${g.quests.completed.has(q.id) ? ' (replay)' : ''}`
           : 'Dead line — earlier jobs first';
       this.setPrompt(text, ph.x, ph.y);
       return;
     }
     const talker = this.nearestTalker(TALK_REACH);
     if (talker) {
-      this.setPrompt(`[F] Talk to ${talker.character ? getCharacter(talker.character).name : talker.type.name}`, talker.x, talker.y);
+      this.setPrompt(`Talk to ${talker.character ? getCharacter(talker.character).name : talker.type.name}`, talker.x, talker.y);
       return;
     }
     const v = g.vehicleUse.nearest(CAR_REACH);
-    if (v) this.setPrompt(`[F] ${v.driver === 'ai' ? 'Hijack' : 'Enter'} ${v.def.name}`, v.x, v.y);
+    if (v) this.setPrompt(`${v.driver === 'ai' ? 'Hijack' : 'Enter'} ${v.def.name}`, v.x, v.y);
   }
 
   /** The interact key was pressed. */

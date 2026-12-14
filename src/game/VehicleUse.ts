@@ -119,7 +119,7 @@ export class VehicleUse {
     // no single crash writes off the car you are driving
     if (v.driver === 'player' && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
     const caught = v.damage(amount, byPlayer);
-    if (caught && v.driver === 'player') this.g.messages.notify('ENGINE ON FIRE — BAIL OUT! [F]', '#ff4d5e');
+    if (caught && v.driver === 'player') this.g.messages.notify(`ENGINE ON FIRE — ${this.g.input.touch ? 'GET OUT!' : 'BAIL OUT! [F]'}`, '#ff4d5e');
   }
 
   explode(v: Vehicle): void {

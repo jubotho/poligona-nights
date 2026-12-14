@@ -1,5 +1,6 @@
 import { LOOK_SENSITIVITY } from '../data/views';
-import { TOUCH_FIRST } from './Device';
+import { TOUCH_FIRST, enterFullscreen } from './Device';
+import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact'
@@ -35,6 +36,8 @@ export class InputManager {
   readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false };
   /** A finger is the main pointer (src/core/Device.ts): on-screen controls, the phone view. */
   readonly touch = TOUCH_FIRST;
+  /** The fingers on the screen (made into commands by game/TouchControls.ts); null on a computer. */
+  readonly touches: TouchInput | null;
   /** Walking from a stick, -1..1 (x to the right, y towards the player); zero when unused. */
   readonly stick = { x: 0, y: 0 };
   /** How far the view was turned this frame, radians (the captured mouse, a finger's drag). */
@@ -49,8 +52,19 @@ export class InputManager {
   private virtualEdges = new Set<Action>();
   private gestureCbs: (() => void)[] = [];
   private gestured = false;
+  /** Go full screen at the next lifted finger (browsers allow it only right after a gesture). */
+  private fullscreenNext = false;
 
   constructor(private readonly target: HTMLCanvasElement) {
+    this.touches = this.touch
+      ? new TouchInput(target, () => {
+          this.gesture();
+          if (this.fullscreenNext) {
+            this.fullscreenNext = false;
+            enterFullscreen();
+          }
+        })
+      : null;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
@@ -68,7 +82,12 @@ export class InputManager {
   get pointerLocked(): boolean {
     return typeof document !== 'undefined' && document.pointerLockElement === this.target;
   }
+  /** Play starts: capture the mouse, or on a phone fill the screen. */
   lockPointer(): void {
+    if (this.touch) {
+      this.fullscreenNext = true;
+      return;
+    }
     if (this.pointerLocked || !this.target.requestPointerLock) return;
     try {
       // a promise in newer browsers: a refusal (no user gesture, headless) is not an error here
@@ -185,6 +204,7 @@ export class InputManager {
   endFrame(): void {
     this.edges.clear();
     this.virtualEdges.clear();
+    this.touches?.endFrame();
     this.turn.yaw = this.turn.pitch = 0;
     this.zoom = 1;
     this.mouse.pressed = false;

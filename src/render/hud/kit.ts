@@ -34,6 +34,10 @@ export class HudKit {
   t = 0;
   /** UI scale for the current window height. */
   u = 1;
+  /** On a phone: on-screen controls, touch wording, a smaller minimap. */
+  touch = false;
+  /** Screen edges covered by a notch or the home bar (CSS pixels): keep clear of them. */
+  inset = { l: 0, r: 0, t: 0, b: 0 };
   private wrapCache = new Map<string, string[]>();
 
   wrap(c: CanvasRenderingContext2D, text: string, width: number): string[] {

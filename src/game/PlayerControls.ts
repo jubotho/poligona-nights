@@ -21,6 +21,7 @@ export class PlayerControls {
     const inp = g.input;
     const m = inp.mouse;
     g.uiTime += dtReal;
+    g.touchControls.frame();
 
     if (inp.pressed('mute')) {
       g.audio.setMuted(!g.audio.muted);

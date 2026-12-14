@@ -23,8 +23,13 @@ export class Session {
     g.time = 0;
     g.resetWorld();
     this.begin();
-    g.messages.page('player', 'New in Poligona. Somewhere a payphone is ringing — follow the pink GPS arrow and press F to answer.');
-    g.messages.notify('WASD drive · Mouse looks · F in / out of cars · H horn · Tab map · V view', '#28e0ff');
+    g.messages.page('player', 'New in Poligona. Somewhere a payphone is ringing — follow the pink GPS arrow and answer it.');
+    g.messages.notify(
+      g.input.touch
+        ? '◀ ▶ steer · GAS / BRAKE · orange button: get out · tap the minimap: map'
+        : 'WASD drive · Mouse looks · F in / out of cars · H horn · Tab map · V view',
+      '#28e0ff',
+    );
   }
 
   continueGame(): void {

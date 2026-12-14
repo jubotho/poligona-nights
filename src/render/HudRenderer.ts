@@ -7,6 +7,8 @@ import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
+import { TouchPad } from './hud/TouchPad';
+import { TOUCH } from '../data/phone';
 import type { MapLayer } from './hud/MapLayer';
 
 /**
@@ -21,6 +23,7 @@ export class HudRenderer {
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly tactical: TacticalMap;
+  private readonly pad: TouchPad;
 
   constructor(map: MapLayer, world: WorldMap) {
     this.minimap = new Minimap(this.k, map, world);
@@ -28,25 +31,33 @@ export class HudRenderer {
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.tactical = new TacticalMap(this.k, map, world);
+    this.pad = new TouchPad(this.k);
   }
 
   draw(c: CanvasRenderingContext2D, g: Game, w: number, h: number, fps: number): void {
     const k = this.k;
     k.t = g.uiTime;
-    k.u = clamp(h / 900, 0.78, 1.35);
+    const touch = g.ui.touch;
+    k.touch = touch !== null;
+    if (touch) k.inset = touch.inset;
+    k.u = touch ? clamp(h / TOUCH.hud.refHeight, TOUCH.hud.min, TOUCH.hud.max) : clamp(h / 900, 0.78, 1.35);
     g.ui.buttons.length = 0;
     g.ui.choiceRects.length = 0;
     g.ui.dialogRect = null;
+    g.ui.minimapRect = null;
     c.lineJoin = 'round';
     c.setLineDash([]);
     c.textBaseline = 'alphabetic';
     c.globalAlpha = 1;
     if (g.state === 'menu') {
       this.menus.menu(c, g, w, h);
+      this.pad.rotate(c, g, w, h);
       return;
     }
     if (g.mapOpen) {
       this.tactical.tactical(c, g, w, h);
+      this.pad.controls(c, g);
+      this.pad.rotate(c, g, w, h);
       return;
     }
     const s = this.status;
@@ -61,12 +72,16 @@ export class HudRenderer {
     else {
       s.pager(c, g, h);
       s.vehiclePanel(c, g, w, h);
+      this.pad.controls(c, g);
     }
     s.banner(c, g, w, h);
     if (g.life.downKind) s.down(c, g, w, h);
     if (g.state === 'paused') this.menus.pause(c, g, w, h);
-    c.globalAlpha = 0.4;
-    k.text(c, `${fps.toFixed(0)} fps`, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);
-    c.globalAlpha = 1;
+    if (!touch) {
+      c.globalAlpha = 0.4;
+      k.text(c, `${fps.toFixed(0)} fps`, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);
+      c.globalAlpha = 1;
+    }
+    this.pad.rotate(c, g, w, h);
   }
 }

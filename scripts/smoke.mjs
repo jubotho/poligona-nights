@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Browser smoke test: starts the dev server, opens the game in headless Chromium and
- * plays the core loop with real key presses, in first and third person. Fails on any
+ * plays the core loop with real key presses, in first and third person, then on a
+ * phone with real touches (on-screen controls, third person only). Fails on any
  * console error, page error or broken step. Screenshots go to .smoke/ (git-ignored).
  * Runs without Google's city (`?google=off`): no billed session, no outside requests.
  *
@@ -36,14 +37,17 @@ const game0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
-page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-page.on('console', (m) => {
-  // the software GL used headless reports its own performance notes; those are not ours
-  if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`);
-});
-page.on('request', (r) => {
-  if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
-});
+function watch(p) {
+  p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  p.on('console', (m) => {
+    // the software GL used headless reports its own performance notes; those are not ours
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`);
+  });
+  p.on('request', (r) => {
+    if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
+  });
+}
+watch(page);
 
 const game = (fn, arg) => page.evaluate(fn, arg);
 const steps = (n) => game((k) => { for (let i = 0; i < k; i++) window.__game.step(1 / 60); }, n);
@@ -252,7 +256,7 @@ try {
   check('60 s of simulation', soak.vehicles > 5 && soak.npcs > 5, `${(soak.ms / 3600).toFixed(2)} ms/step, ${soak.vehicles} cars, ${soak.npcs} people`);
 
   // ---- far from Poligona life still spawns round the player
-  const far = await game(() => {
+  await game(() => {
     const g = window.__game;
     const b = g.world.bounds;
     const hit = g.world.nav.nearestEdge(b.minX + (b.maxX - b.minX) * 0.12, b.minY + (b.maxY - b.minY) * 0.82, 6000);
@@ -260,6 +264,13 @@ try {
     if (p.vehicle) p.vehicle = null;
     p.x = p.px = hit.x;
     p.y = p.py = hit.y;
+    for (let i = 0; i < 30; i++) g.step(1 / 60);
+  });
+  // let the camera follow (people the old view still sees are not taken away)
+  await page.waitForTimeout(600);
+  const far = await game(() => {
+    const g = window.__game;
+    const p = g.player;
     for (let i = 0; i < 600; i++) g.step(1 / 60);
     const near = (e) => Math.hypot(e.x - p.x, e.y - p.y) < 120 * 14;
     return { x: Math.round(p.x / 14), y: Math.round(p.y / 14), cars: g.vehicles.filter(near).length, people: g.npcs.filter(near).length };
@@ -281,12 +292,104 @@ try {
   await shot('7-no-imagery-map');
   check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
   await page.waitForTimeout(500);
+  // the phone gets the (software) GPU to itself
+  await page.close();
+  await phoneChecks();
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (err) {
   check('smoke run', false, String(err?.stack ?? err));
 } finally {
   await browser.close();
   await server.close();
+}
+
+/** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
+async function phoneChecks() {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const phone = await ctx.newPage();
+  watch(phone);
+  await phone.bringToFront();
+  const cdp = await ctx.newCDPSession(phone);
+  const finger = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const tap = async (p, id) => {
+    await finger('touchStart', [{ ...p, id }]);
+    await finger('touchEnd', []);
+  };
+  const pg = (fn, arg) => phone.evaluate(fn, arg);
+  const wait = (fn, ms = 10000) => phone.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
+  const button = (id) =>
+    pg((id) => {
+      const b = window.__game.ui.touch?.buttons.find((b) => b.def.id === id);
+      return b ? { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2, label: b.label } : null;
+    }, id);
+  const speed = () => pg(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) / 14);
+
+  await phone.goto(`${game0}&touch=1`);
+  await wait(() => window.__game && window.__renderer, 60000);
+  const boot = await pg(() => ({ touch: window.__game.input.touch, views: window.__game.views.list.map((v) => v.id).join() }));
+  check('phone: on-screen controls, third person only', boot.touch && boot.views === 'phone', boot.views);
+  const start = await pg(() => {
+    const b = window.__game.ui.buttons.find((b) => b.id === 'new');
+    return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
+  });
+  await tap(start, 1);
+  await wait(() => window.__game.state === 'playing' && window.__game.ui.touch?.mode === 'car');
+  const gas = await button('gas');
+  await finger('touchStart', [{ ...gas, id: 2 }]);
+  await wait(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) > 4 * 14);
+  const right = await button('steer_right');
+  await finger('touchStart', [{ ...gas, id: 2 }, { ...right, id: 3 }]);
+  await wait(() => window.__game.player.vehicle?.input.steer === 1, 3000);
+  const driving = { kmh: (await speed()) * 3.6, steer: await pg(() => window.__game.player.vehicle?.input.steer) };
+  await phone.screenshot({ path: `${outDir}/8-phone-driving.jpg`, type: 'jpeg', quality: 80 });
+  await finger('touchEnd', []);
+  check('phone: GAS and ▶ drive and steer', driving.kmh > 10 && driving.steer === 1, `${driving.kmh.toFixed(0)} km/h, steer ${driving.steer}`);
+  const brake = await button('brake');
+  await finger('touchStart', [{ ...brake, id: 4 }]);
+  await wait(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
+  await finger('touchEnd', []);
+  const out = await button('get_out');
+  check('phone: a GET OUT button while driving', out?.label === 'GET OUT');
+  await tap(out, 5);
+  await wait(() => !window.__game.player.vehicle);
+  await wait(() => window.__game.ui.touch?.buttons.some((b) => b.def.id === 'act'), 3000);
+  const act = await button('act');
+  check('phone: GET OUT leaves the car, the action button offers it back', !(await pg(() => !!window.__game.player.vehicle)) && /ENTER/.test(act?.label ?? ''), act?.label);
+  await tap(act, 6);
+  await wait(() => !!window.__game.player.vehicle);
+  check('phone: the action button gets back in', await pg(() => !!window.__game.player.vehicle));
+  await tap(await button('get_out'), 7);
+  await wait(() => !window.__game.player.vehicle && window.__game.ui.touch?.mode === 'foot');
+  // walk: a thumb on the stick, pushed forward
+  const stick = await pg(() => window.__game.ui.touch.stick);
+  const p0 = await pg(() => (window.__smokeFrom = { x: window.__game.player.x, y: window.__game.player.y }));
+  await finger('touchStart', [{ x: stick.x, y: stick.y, id: 8 }]);
+  await finger('touchMove', [{ x: stick.x, y: stick.y - stick.r, id: 8 }]);
+  await wait(() => Math.hypot(window.__game.player.x - window.__smokeFrom.x, window.__game.player.y - window.__smokeFrom.y) > 3 * 14, 5000);
+  await phone.screenshot({ path: `${outDir}/9-phone-walking.jpg`, type: 'jpeg', quality: 80 });
+  await finger('touchEnd', []);
+  const walked = await pg((p0) => Math.hypot(window.__game.player.x - p0.x, window.__game.player.y - p0.y) / 14, p0);
+  check('phone: the stick walks', walked > 2, `${walked.toFixed(1)} m`);
+  // look: a drag on the right turns the view
+  const yaw0 = await pg(() => window.__game.player.lookYaw);
+  await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);
+  for (let i = 1; i <= 4; i++) await finger('touchMove', [{ x: 600 + i * 25, y: 150, id: 9 }]);
+  await phone.waitForTimeout(400);
+  await finger('touchEnd', []);
+  const turned = (await pg(() => window.__game.player.lookYaw)) - yaw0;
+  check('phone: a drag turns the view', turned > 0.3, `${turned.toFixed(2)} rad`);
+  // the minimap opens the map, ✕ closes it, ❚❚ pauses
+  const mm = await pg(() => window.__game.ui.minimapRect);
+  await tap({ x: mm.x + mm.w / 2, y: mm.y + mm.w / 2 }, 10);
+  await wait(() => window.__game.mapOpen);
+  const opened = await pg(() => window.__game.mapOpen);
+  await tap(await button('close_map'), 11);
+  await wait(() => !window.__game.mapOpen);
+  check('phone: the minimap opens the map, ✕ closes it', opened && !(await pg(() => window.__game.mapOpen)));
+  await tap(await button('pause'), 12);
+  await wait(() => window.__game.state === 'paused');
+  check('phone: ❚❚ pauses', (await pg(() => window.__game.state)) === 'paused');
+  await ctx.close();
 }
 
 console.log(results.join('\n'));

@@ -18,6 +18,18 @@ function detect(): DeviceKind {
 export const DEVICE: DeviceKind = detect();
 export const TOUCH_FIRST = DEVICE === 'touch';
 
+/** Fill the screen, lying sideways, where the browser allows it (Android; an iPhone needs the Home Screen). */
+export function enterFullscreen(): void {
+  if (typeof document === 'undefined' || document.fullscreenElement) return;
+  const el = document.documentElement;
+  if (typeof el.requestFullscreen !== 'function') return;
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+    .catch(() => {
+      /* not allowed here: play in the browser's window */
+    });
+}
+
 /** The edges of the screen a notch or the home bar cover, in CSS pixels. */
 export interface Insets {
   l: number;

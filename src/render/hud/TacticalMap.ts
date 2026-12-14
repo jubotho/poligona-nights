@@ -292,19 +292,26 @@ export class TacticalMap {
     head.addColorStop(1, 'rgba(5,7,16,0)');
     c.fillStyle = head;
     c.fillRect(0, 0, w, 86 * u);
-    this.k.text(c, 'POLIGONA', 24, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
+    // on a phone: clear of the notch and of the close button in the corner
+    const left = 24 + this.k.inset.l;
+    const close = g.ui.touch?.buttons.find((b) => b.def.icon === 'close');
+    const right = close ? close.rect.x - 12 : w - 24 - this.k.inset.r;
+    this.k.text(c, 'POLIGONA', left, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
     c.font = `${38 * u}px ${DISPLAY}`;
     const tw = c.measureText('POLIGONA').width;
-    this.k.text(c, 'TACTICAL MAP · SOFIA', 24 + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
+    this.k.text(c, 'TACTICAL MAP · SOFIA', left + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
     const mw = unproject(ui.mapCx + (g.input.mouse.x - w / 2) / z, ui.mapCy + (g.input.mouse.y - h / 2) / z);
-    this.k.text(c, `${mw.lat.toFixed(5)}° N   ${mw.lon.toFixed(5)}° E`, w - 24, 30 * u, `700 ${12 * u}px ${MONO}`, AMBER, 'right');
-    this.k.text(c, 'Drag to pan · Scroll to zoom · Click to set / clear a waypoint · Tab to close', w - 24, 50 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'right');
+    this.k.text(c, `${mw.lat.toFixed(5)}° N   ${mw.lon.toFixed(5)}° E`, right, 30 * u, `700 ${12 * u}px ${MONO}`, AMBER, 'right');
+    const help = this.k.touch
+      ? 'Drag to pan · Pinch to zoom · Tap to set / clear a waypoint'
+      : 'Drag to pan · Scroll to zoom · Click to set / clear a waypoint · Tab to close';
+    this.k.text(c, help, right, 50 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'right');
 
     // mission list
     const lw = 280 * u;
     const lh = 34 * u + QUESTS.length * 40 * u;
-    const lx = 20,
-      ly = h - lh - 20;
+    const lx = 20 + this.k.inset.l,
+      ly = h - lh - 20 - this.k.inset.b;
     this.k.panel(c, lx, ly, lw, lh, 'rgba(255,255,255,0.14)');
     this.k.text(c, 'JOBS', lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
     QUESTS.forEach((q, i) => {
@@ -324,8 +331,8 @@ export class TacticalMap {
 
     // scale bar
     const bar = 100 * M * z;
-    const bx = w - 24 - bar,
-      byy = h - 30;
+    const bx = w - 24 - this.k.inset.r - bar,
+      byy = h - 30 - this.k.inset.b;
     c.strokeStyle = '#ffffff';
     c.lineWidth = 2;
     c.beginPath();
@@ -336,6 +343,6 @@ export class TacticalMap {
     c.stroke();
     this.k.text(c, '100 m', bx + bar / 2, byy - 8, `700 ${11 * u}px ${MONO}`, '#ffffff', 'center');
     const imagery = this.map.imagery ? ` · ${this.map.imagery.grid.attribution}` : '';
-    this.k.text(c, `Map data © OpenStreetMap contributors${imagery}`, w - 24, h - 8, `${10 * u}px ${UI}`, 'rgba(255,255,255,0.6)', 'right', false);
+    this.k.text(c, `Map data © OpenStreetMap contributors${imagery}`, w - 24 - this.k.inset.r, h - 8 - this.k.inset.b, `${10 * u}px ${UI}`, 'rgba(255,255,255,0.6)', 'right', false);
   }
 }

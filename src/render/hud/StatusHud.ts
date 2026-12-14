@@ -42,7 +42,9 @@ export class StatusHud {
   status(c: CanvasRenderingContext2D, g: Game, w: number): void {
     const u = this.k.u;
     const p = g.player;
-    const right = w - 18;
+    // on a phone, keep clear of the pause button in the corner
+    const pause = g.ui.touch?.buttons.find((b) => b.def.action === 'pause');
+    const right = pause ? pause.rect.x - 12 : w - 18 - this.k.inset.r;
     // wanted stars
     const lvl = g.wanted.level;
     const evading = g.wanted.evading;
@@ -161,6 +163,10 @@ export class StatusHud {
     const v = g.player.vehicle;
     if (!v) return;
     const u = this.k.u;
+    if (this.k.touch) {
+      this.speedo(c, v, w, h);
+      return;
+    }
     const pw = 200 * u,
       ph = 104 * u;
     const x = w - pw - 16,
@@ -181,6 +187,26 @@ export class StatusHud {
     if (v.input.handbrake) this.k.text(c, 'DRIFT', x + 12, y + 68 * u, `700 ${11 * u}px ${UI}`, PINK, 'left', false);
   }
 
+  /** On a phone: just the speed and the car's condition, low in the middle between the thumbs. */
+  private speedo(c: CanvasRenderingContext2D, v: NonNullable<Game['player']['vehicle']>, w: number, h: number): void {
+    const u = this.k.u;
+    const pw = 120 * u,
+      ph = 50 * u;
+    const x = w / 2 - pw / 2,
+      y = h - ph - 26 - this.k.inset.b;
+    this.k.panel(c, x, y, pw, ph, 'rgba(40,224,255,0.4)');
+    const kmh = Math.round((Math.abs(v.speed) / M) * 3.6);
+    this.k.text(c, String(kmh), x + pw * 0.62, y + 32 * u, `${30 * u}px ${DISPLAY}`, v.speed < -5 ? AMBER : '#ffffff', 'right', false);
+    this.k.text(c, v.speed < -5 ? 'REV' : 'KM/H', x + pw * 0.66, y + 32 * u, `700 ${10 * u}px ${UI}`, CYAN, 'left', false);
+    const f = v.healthFrac;
+    rr(c, x + 10, y + ph - 11 * u, pw - 20, 5 * u, 2.5 * u);
+    c.fillStyle = 'rgba(255,255,255,0.12)';
+    c.fill();
+    rr(c, x + 10, y + ph - 11 * u, Math.max(5 * u, (pw - 20) * f), 5 * u, 2.5 * u);
+    c.fillStyle = v.onFire ? (Math.floor(this.k.t * 8) % 2 ? '#ff3b4e' : AMBER) : f > 0.5 ? GREEN : f > 0.25 ? AMBER : '#ff3b4e';
+    c.fill();
+  }
+
   pager(c: CanvasRenderingContext2D, g: Game, h: number): void {
     const m = g.messages.pager;
     if (!m) return;
@@ -188,12 +214,15 @@ export class StatusHud {
     const ch = getCharacter(m.from);
     const age = this.k.t - m.born;
     const slide = clamp01(age / 0.25) * clamp01((m.life - age) / 0.3);
-    const pw = 400 * u;
+    // on a phone the thumbs are below: the message comes in under the minimap
+    const mm = this.k.touch ? g.ui.minimapRect : null;
+    const pw = mm ? Math.min(400 * u, g.camera.viewW * 0.46) : 400 * u;
     c.font = `${13.5 * u}px ${UI}`;
     const lines = this.k.wrap(c, m.text, pw - 92 * u - 18);
     const ph = Math.max(86 * u, 44 * u + lines.length * 18 * u);
-    const x = 16 - (1 - slide) * (pw + 30),
-      y = h - ph - 16;
+    const x0 = 16 + this.k.inset.l;
+    const x = x0 - (1 - slide) * (pw + x0 + 14),
+      y = mm ? mm.y + mm.h + 10 : h - ph - 16;
     this.k.panel(c, x, y, pw, ph, ch.color);
     const typed = Math.floor(age * 60);
     drawPortrait(c, ch, x + 10, y + 10, 66 * u, this.k.t, typed < m.text.length ? 0.5 + 0.5 * Math.sin(this.k.t * 22) : 0);
@@ -210,8 +239,10 @@ export class StatusHud {
     if (!g.interaction.prompt || g.dialog.active) return;
     const u = this.k.u;
     const s = g.camera.worldToScreen(g.interaction.promptX, g.interaction.promptY);
+    // a phone shows what to do on its action button; a computer names the key
+    const text = this.k.touch ? g.interaction.prompt : `[F] ${g.interaction.prompt}`;
     c.font = `700 ${13 * u}px ${UI}`;
-    const tw = c.measureText(g.interaction.prompt).width + 24;
+    const tw = c.measureText(text).width + 24;
     const x = clamp(s.x - tw / 2, 8, w - tw - 8),
       y = s.y - 58 * u;
     rr(c, x, y, tw, 26 * u, 13 * u);
@@ -220,7 +251,7 @@ export class StatusHud {
     c.strokeStyle = CYAN;
     c.lineWidth = 1.4;
     c.stroke();
-    this.k.text(c, g.interaction.prompt, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
+    this.k.text(c, text, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
   }
 
   /** Directional arrow orbiting the player, pointing at the active objective. */

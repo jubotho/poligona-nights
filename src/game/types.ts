@@ -1,3 +1,6 @@
+import type { Insets } from '../core/Device';
+import type { TouchButtonDef, TouchMode } from '../data/phone';
+
 /** Shared shapes of the game layer (state read by the HUD, layout written by it). */
 export type GameState = 'menu' | 'playing' | 'paused';
 
@@ -20,6 +23,30 @@ export interface UiState {
   mapCy: number;
   mapZoom: number;
   mapDrag: { x: number; y: number; moved: number } | null;
+  /** Where the minimap is on screen (a tap on a phone opens the map). */
+  minimapRect: Rect | null;
+  /** The on-screen controls of a phone this frame (game/TouchControls.ts), null on a computer. */
+  touch: TouchLayout | null;
+}
+
+/** A button of the on-screen controls where it is this frame (CSS pixels). */
+export interface TouchButton {
+  def: TouchButtonDef;
+  rect: Rect;
+  label: string;
+  /** A finger is on it. */
+  down: boolean;
+}
+
+export interface TouchLayout {
+  mode: TouchMode;
+  buttons: TouchButton[];
+  /** The walking stick: its centre, the thumb, its reach; `active` while a thumb is on it. */
+  stick: { x: number; y: number; kx: number; ky: number; r: number; active: boolean } | null;
+  /** Held upright: the game waits for the phone to turn sideways. */
+  portrait: boolean;
+  /** The edges a notch or the home bar cover: the HUD keeps clear of them. */
+  inset: Insets;
 }
 
 export interface Toast {

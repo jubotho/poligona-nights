@@ -21,6 +21,7 @@ import { Gps } from './game/Gps';
 import { Interaction } from './game/Interaction';
 import { Messages } from './game/Messages';
 import { PlayerControls } from './game/PlayerControls';
+import { TouchControls } from './game/TouchControls';
 import { PlayerLife } from './game/PlayerLife';
 import { Presentation } from './game/Presentation';
 import { Session } from './game/Session';
@@ -74,6 +75,8 @@ export class Game {
   // ---- player-side modules
   readonly story: StoryHost;
   readonly controls: PlayerControls;
+  /** A phone's on-screen controls (fingers → commands); idle on a computer. */
+  readonly touchControls: TouchControls;
   readonly vehicleUse: VehicleUse;
   readonly interaction: Interaction;
   readonly life: PlayerLife;
@@ -94,7 +97,7 @@ export class Game {
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
   /** Layout written by the HUD each frame so input can hit-test it. */
-  readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null };
+  readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null };
   /** Cash counter shown in the HUD, easing toward the real amount. */
   displayCash = 0;
   private nextPickupId = 1;
@@ -112,6 +115,7 @@ export class Game {
     this.vehicleUse = new VehicleUse(this);
     this.interaction = new Interaction(this);
     this.controls = new PlayerControls(this);
+    this.touchControls = new TouchControls(this);
     this.session = new Session(this);
     this.presentation = new Presentation(this);
     this.story = new StoryHost(this);
