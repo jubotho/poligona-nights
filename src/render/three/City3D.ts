@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { clamp, hash32, M, pointInPolygon, Rng } from '../../core/math';
+import type { AABB } from '../../core/math';
 import { ROOFS, WALLS } from '../../data/buildingLook';
 import type { TimePreset } from '../../data/timeOfDay';
 import type { Building } from '../../world/OsmParser';
 import type { WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
+import { bucketByCell, CellStreamer, disposeGeometry } from './CellStreamer';
 import { StreetFurniture3D } from './StreetFurniture3D';
 import { facade, FACADE_GRID, textTexture } from './textures';
 import { makeCanvas, S } from './util';
@@ -35,15 +37,20 @@ const SIGHT_RING: [number, number][] = [[0, 0], [-7, 0], [7, 0], [0, -6], [-5, 5
 
 /**
  * Everything that stands up: buildings extruded from their real footprints with
- * glazed facades and photographed roofs, plus the street furniture
+ * glazed facades and photographed roofs, built only in the cells around the view, plus the street furniture
  * (`StreetFurniture3D`: trees, lamps, the HOME sign).
  */
 export class City3D {
   readonly group = new THREE.Group();
-  private views: BuildingView[] = [];
+  /** Buildings whose cell is built, by building id. */
+  private views = new Map<number, BuildingView>();
+  private list: BuildingView[] = [];
+  private byCell: Map<number, Building[]>;
+  private streamer: CellStreamer;
+  private labelDim = 1;
   private fadedTwins = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   private wallMats = new Map<string, THREE.MeshLambertMaterial>();
-  private labelMats: THREE.MeshBasicMaterial[] = [];
+  private labelMats = new Set<THREE.MeshBasicMaterial>();
   private readonly furniture: StreetFurniture3D;
   private cursor = 0;
   private tmp: Building[] = [];
@@ -51,12 +58,19 @@ export class City3D {
   private wireMat = new THREE.LineBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: 0.55, depthWrite: false });
   drawnBuildings = 0;
 
+  /** Buildings whose cell is currently built. */
+  get builtBuildings(): number {
+    return this.views.size;
+  }
+
   constructor(
     private readonly world: WorldMap,
     private readonly imagery: ImageryLayer | null,
     private readonly anisotropy: number,
   ) {
-    for (const b of world.buildings) this.views[b.id] = this.buildBuilding(b);
+    // buildings are built cell by cell around the view (CellStreamer), not all at once
+    this.byCell = bucketByCell(world.buildings, (b) => b.center);
+    this.streamer = new CellStreamer(this.group, (k) => this.buildCell(k), (k, o) => this.dropCell(k, o));
     this.furniture = new StreetFurniture3D(world);
     this.group.add(this.furniture.group);
   }
@@ -73,7 +87,34 @@ export class City3D {
     return m;
   }
 
-  private buildBuilding(b: Building): BuildingView {
+  private buildCell(k: number): THREE.Object3D | null {
+    const list = this.byCell.get(k);
+    if (!list) return null;
+    const g = new THREE.Group();
+    for (const b of list) this.views.set(b.id, this.buildBuilding(b, g));
+    this.list = [...this.views.values()];
+    return g;
+  }
+
+  private dropCell(k: number, o: THREE.Object3D): void {
+    for (const b of this.byCell.get(k) ?? []) {
+      const v = this.views.get(b.id);
+      if (!v) continue;
+      v.roofMat.dispose();
+      v.roofTex?.dispose();
+      if (v.label) {
+        const m = v.label.material as THREE.MeshBasicMaterial;
+        m.map?.dispose();
+        m.dispose();
+        this.labelMats.delete(m);
+      }
+      this.views.delete(b.id);
+    }
+    disposeGeometry(o);
+    this.list = [...this.views.values()];
+  }
+
+  private buildBuilding(b: Building, parent: THREE.Group): BuildingView {
     const rng = new Rng(b.seed);
     const wall = b.wallColor ?? rng.pick(WALLS[b.kind]); // same pick as the 2D renderer
     const H = b.height;
@@ -126,7 +167,7 @@ export class City3D {
       walls.castShadow = true;
       walls.receiveShadow = true;
       walls.matrixAutoUpdate = false;
-      this.group.add(walls);
+      parent.add(walls);
     }
 
     // ---- roof: the footprint triangulated, textured with its own piece of the aerial photo
@@ -154,7 +195,7 @@ export class City3D {
     roof.castShadow = true;
     roof.receiveShadow = true;
     roof.matrixAutoUpdate = false;
-    this.group.add(roof);
+    parent.add(roof);
 
     // ---- name or block number lettered on the roof
     let label: THREE.Mesh | null = null;
@@ -176,14 +217,15 @@ export class City3D {
       if (axis <= -Math.PI / 2) axis += Math.PI;
       const h = clamp(Math.min(Math.sqrt(b.area) * 0.2, ((longest * S) / t.aspect) * 0.8), 1.5, 7);
       const mat = new THREE.MeshBasicMaterial({ map: t.tex, transparent: true, depthWrite: false });
-      this.labelMats.push(mat);
+      mat.color.setScalar(this.labelDim);
+      this.labelMats.add(mat);
       label = new THREE.Mesh(new THREE.PlaneGeometry(h * t.aspect, h), mat);
       label.rotation.set(-Math.PI / 2, -axis, 0, 'YXZ');
       label.position.set(b.center.x * S, H + PARAPET + 0.15, b.center.y * S);
       label.renderOrder = 20;
       label.matrixAutoUpdate = false;
       label.updateMatrix();
-      this.group.add(label);
+      parent.add(label);
     }
     return {
       b, walls, wallMat, roof, roofMat, label, roofCv: null, roofTex: null, roofDone: false, wire: null, faded: false,
@@ -251,7 +293,7 @@ export class City3D {
     v.faded = on;
     if (on && !v.wire && !v.b.canopy) {
       v.wire = this.outline(v.b);
-      this.group.add(v.wire);
+      v.roof.parent?.add(v.wire);
     }
     if (v.wire) v.wire.visible = on;
     if (v.walls && v.wallMat) v.walls.material = on ? this.fadedTwin(v.wallMat) : v.wallMat;
@@ -273,8 +315,8 @@ export class City3D {
     for (const m of this.wallMats.values()) m.emissiveIntensity = lit ? 0.35 + preset.windowsLit * 1.5 : 0;
     for (const m of this.fadedTwins.values()) m.emissiveIntensity = 0;
     this.furniture.applyTime(preset);
-    const dim = preset.id === 'night' ? 0.55 : preset.id === 'dusk' ? 0.8 : 1;
-    for (const m of this.labelMats) m.color.setScalar(dim);
+    this.labelDim = preset.id === 'night' ? 0.55 : preset.id === 'dusk' ? 0.8 : 1;
+    for (const m of this.labelMats) m.color.setScalar(this.labelDim);
   }
 
   /**
@@ -282,13 +324,15 @@ export class City3D {
    * building that stands between the camera and the player see-through.
    * All positions in metres; (camX, camY, camZ) is the camera, (fx, fz) the player.
    */
-  update(tx: number, tz: number, camX: number, camY: number, camZ: number, fx: number, fz: number): void {
+  update(tx: number, tz: number, view: AABB, camX: number, camY: number, camZ: number, fx: number, fz: number): void {
+    this.streamer.update(view);
+    this.furniture.update(view);
     // ---- roofs: a few per frame
-    if (this.imagery) {
-      const n = this.views.length;
+    const n = this.list.length;
+    if (this.imagery && n > 0) {
       let work = 0;
       for (let k = 0; k < 40 && work < 2; k++) {
-        const v = this.views[(this.cursor = (this.cursor + 1) % n)];
+        const v = this.list[(this.cursor = (this.cursor + 1) % n)];
         if (!v) continue;
         const d = Math.hypot(v.cx - tx, v.cz - tz);
         if (d < ROOF_NEAR && !v.roofDone) {
@@ -339,8 +383,7 @@ export class City3D {
       }
     }
     let drawn = 0;
-    for (const v of this.views) {
-      if (!v) continue;
+    for (const v of this.list) {
       this.setFaded(v, want.has(v.b));
       if (Math.hypot(v.cx - tx, v.cz - tz) < 160) drawn++;
     }

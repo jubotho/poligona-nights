@@ -11,6 +11,7 @@ import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
 import { S } from './util';
 import { burnPaint } from './carLook';
+import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
@@ -144,6 +145,7 @@ export class Actors3D {
     sweep(this.vehicles, this.listed, (view3) => {
       this.group.remove(view3.group);
       view3.bodyMat.dispose();
+      disposeMerged(view3.group);
     });
 
     // ---- people

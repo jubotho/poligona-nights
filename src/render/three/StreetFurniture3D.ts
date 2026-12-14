@@ -1,39 +1,86 @@
 import * as THREE from 'three';
 import { hash32, pointInPolygon } from '../../core/math';
 import type { TimePreset } from '../../data/timeOfDay';
-import type { Tree, WorldMap } from '../../world/WorldMap';
+import type { AABB } from '../../core/math';
+import type { Lamp, Tree, WorldMap } from '../../world/WorldMap';
+import { bucketByCell, CellStreamer, disposeGeometry } from './CellStreamer';
 import { glowTexture } from './textures';
 import { makeCanvas, S } from './util';
 
-/** Trees grouped into instanced cells by area. */
-const TREE_CELL = 110;
+const LAMP_HEIGHT = 8.4;
 const GREENS = ['#3f7d3a', '#4c8a3f', '#35702f', '#5a9648'];
 
 /**
  * What stands in the street besides buildings: trees where the photos show trees,
- * street lamps that come on at dusk, and the floating HOME sign.
+ * street lamps that come on at dusk, and the floating HOME sign. Trees and lamps are
+ * built only in the cells around the view (`CellStreamer`).
  */
 export class StreetFurniture3D {
   readonly group = new THREE.Group();
-  private lampGlow: THREE.Points | null = null;
-  private lampPools: THREE.InstancedMesh | null = null;
-  private lampHeadMat: THREE.MeshLambertMaterial | null = null;
+  private trees: Map<number, Tree[]>;
+  private lamps: Map<number, Lamp[]>;
+  private streamer: CellStreamer;
+  /** Shared by every cell; a cell's own meshes only hold instance data. */
+  private readonly geo = {
+    crown: shared(new THREE.IcosahedronGeometry(1, 1)),
+    trunk: shared(new THREE.CylinderGeometry(0.16, 0.24, 1, 5)),
+    pole: shared(new THREE.CylinderGeometry(0.06, 0.1, 1, 5)),
+    arm: shared(new THREE.BoxGeometry(1, 0.1, 0.12)),
+    head: shared(new THREE.BoxGeometry(0.7, 0.12, 0.3)),
+    pool: shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
+  };
+  private readonly mat = {
+    crown: new THREE.MeshLambertMaterial({ flatShading: true }),
+    trunk: new THREE.MeshLambertMaterial({ color: '#5a4632' }),
+    metal: new THREE.MeshLambertMaterial({ color: '#3a3d44' }),
+    head: new THREE.MeshLambertMaterial({ color: '#c9ccd2', emissive: '#ffe2a0', emissiveIntensity: 0 }),
+    pool: new THREE.MeshBasicMaterial({
+      map: glowTexture(), color: '#ffc880', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -20,
+    }),
+    glow: new THREE.PointsMaterial({
+      map: glowTexture(), color: '#ffd9a0', size: 4.2, sizeAttenuation: true, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
+  };
+  /** Light pools and glows of the built cells, switched with the time of day. */
+  private lit = false;
+  private nightParts = new Set<THREE.Object3D>();
 
   constructor(private readonly world: WorldMap) {
-    this.buildTrees();
-    this.buildLamps();
+    this.trees = bucketByCell(world.trees, (t) => t);
+    this.lamps = bucketByCell(world.lamps, (l) => l);
+    this.streamer = new CellStreamer(this.group, (k) => this.buildCell(k), (_k, o) => {
+      o.traverse((c) => this.nightParts.delete(c));
+      o.traverse((c) => {
+        if (c instanceof THREE.InstancedMesh) c.dispose();
+      });
+      disposeGeometry(o);
+    });
     this.buildHomeMarker();
   }
 
   /** Lamp heads and light pools follow the time of day. */
   applyTime(preset: TimePreset): void {
-    const lit = preset.lights > 0;
-    if (this.lampHeadMat) this.lampHeadMat.emissiveIntensity = lit ? 2.2 : 0;
-    if (this.lampGlow) this.lampGlow.visible = lit;
-    if (this.lampPools) {
-      this.lampPools.visible = lit;
-      (this.lampPools.material as THREE.MeshBasicMaterial).opacity = preset.id === 'night' ? 0.5 : 0.3;
-    }
+    this.lit = preset.lights > 0;
+    this.mat.head.emissiveIntensity = this.lit ? 2.2 : 0;
+    this.mat.pool.opacity = preset.id === 'night' ? 0.5 : 0.3;
+    for (const p of this.nightParts) p.visible = this.lit;
+  }
+
+  /** `view`: the ground on screen, in metres. */
+  update(view: AABB): void {
+    this.streamer.update(view);
+  }
+
+  private buildCell(k: number): THREE.Object3D | null {
+    const trees = this.trees.get(k),
+      lamps = this.lamps.get(k);
+    if (!trees && !lamps) return null;
+    const g = new THREE.Group();
+    if (trees) this.buildTrees(g, trees);
+    if (lamps) this.buildLamps(g, lamps);
+    return g;
   }
 
   /** A floating sign over the block the player calls home; it shows through anything in front of it. */
@@ -81,78 +128,52 @@ export class StreetFurniture3D {
     this.group.add(sprite);
   }
 
-  private buildTrees(): void {
-    const cells = new Map<string, Tree[]>();
-    for (const t of this.world.trees) {
-      const key = `${Math.floor((t.x * S) / TREE_CELL)}_${Math.floor((t.y * S) / TREE_CELL)}`;
-      let list = cells.get(key);
-      if (!list) cells.set(key, (list = []));
-      list.push(t);
-    }
-    const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1, 5);
-    const crownMat = new THREE.MeshLambertMaterial({ flatShading: true });
-    const trunkMat = new THREE.MeshLambertMaterial({ color: '#5a4632' });
+  private buildTrees(g: THREE.Group, list: Tree[]): void {
     const m4 = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       pos = new THREE.Vector3(),
       scl = new THREE.Vector3(),
       up = new THREE.Vector3(0, 1, 0),
       col = new THREE.Color();
-    for (const list of cells.values()) {
-      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, list.length);
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
-      list.forEach((t, i) => {
-        const r = t.r * S;
-        const seed = hash32(Math.round(t.x * 7 + t.y * 13));
-        const trunkH = Math.max(1.4, t.height - r * 1.25);
-        q.setFromAxisAngle(up, (seed % 628) / 100);
-        m4.compose(pos.set(t.x * S, trunkH + r * 0.5, t.y * S), q, scl.set(r, r * 0.84, r));
-        crowns.setMatrixAt(i, m4);
-        col.set(GREENS[t.variant % GREENS.length]!).offsetHSL(0, 0, ((seed >>> 8) % 100) / 1000 - 0.05);
-        crowns.setColorAt(i, col);
-        q.identity();
-        m4.compose(pos.set(t.x * S, trunkH / 2, t.y * S), q, scl.set(1 + r * 0.12, trunkH, 1 + r * 0.12));
-        trunks.setMatrixAt(i, m4);
-      });
-      crowns.castShadow = true;
-      crowns.receiveShadow = true;
-      trunks.castShadow = true;
-      for (const mesh of [crowns, trunks]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        mesh.matrixAutoUpdate = false;
-        this.group.add(mesh);
-      }
+    const crowns = new THREE.InstancedMesh(this.geo.crown, this.mat.crown, list.length);
+    const trunks = new THREE.InstancedMesh(this.geo.trunk, this.mat.trunk, list.length);
+    list.forEach((t, i) => {
+      const r = t.r * S;
+      const seed = hash32(Math.round(t.x * 7 + t.y * 13));
+      const trunkH = Math.max(1.4, t.height - r * 1.25);
+      q.setFromAxisAngle(up, (seed % 628) / 100);
+      m4.compose(pos.set(t.x * S, trunkH + r * 0.5, t.y * S), q, scl.set(r, r * 0.84, r));
+      crowns.setMatrixAt(i, m4);
+      col.set(GREENS[t.variant % GREENS.length]!).offsetHSL(0, 0, ((seed >>> 8) % 100) / 1000 - 0.05);
+      crowns.setColorAt(i, col);
+      q.identity();
+      m4.compose(pos.set(t.x * S, trunkH / 2, t.y * S), q, scl.set(1 + r * 0.12, trunkH, 1 + r * 0.12));
+      trunks.setMatrixAt(i, m4);
+    });
+    crowns.castShadow = true;
+    crowns.receiveShadow = true;
+    trunks.castShadow = true;
+    for (const mesh of [crowns, trunks]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.matrixAutoUpdate = false;
+      g.add(mesh);
     }
   }
 
   // ------------------------------------------------------------------- lamps
-  private buildLamps(): void {
-    const lamps = this.world.lamps;
-    if (lamps.length === 0) return;
-    const poleGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 5);
-    const armGeo = new THREE.BoxGeometry(1, 0.1, 0.12);
-    const headGeo = new THREE.BoxGeometry(0.7, 0.12, 0.3);
-    const metal = new THREE.MeshLambertMaterial({ color: '#3a3d44' });
-    this.lampHeadMat = new THREE.MeshLambertMaterial({ color: '#c9ccd2', emissive: '#ffe2a0', emissiveIntensity: 0 });
-    const poles = new THREE.InstancedMesh(poleGeo, metal, lamps.length);
-    const arms = new THREE.InstancedMesh(armGeo, metal, lamps.length);
-    const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, lamps.length);
-    const poolGeo = new THREE.PlaneGeometry(1, 1);
-    poolGeo.rotateX(-Math.PI / 2);
-    const poolMat = new THREE.MeshBasicMaterial({
-      map: glowTexture(), color: '#ffc880', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -20,
-    });
-    const pools = new THREE.InstancedMesh(poolGeo, poolMat, lamps.length);
+  private buildLamps(g: THREE.Group, lamps: Lamp[]): void {
+    const poles = new THREE.InstancedMesh(this.geo.pole, this.mat.metal, lamps.length);
+    const arms = new THREE.InstancedMesh(this.geo.arm, this.mat.metal, lamps.length);
+    const heads = new THREE.InstancedMesh(this.geo.head, this.mat.head, lamps.length);
+    const pools = new THREE.InstancedMesh(this.geo.pool, this.mat.pool, lamps.length);
     const glowPos = new Float32Array(lamps.length * 3);
     const m4 = new THREE.Matrix4(),
       q = new THREE.Quaternion(),
       pos = new THREE.Vector3(),
       scl = new THREE.Vector3(),
       up = new THREE.Vector3(0, 1, 0);
-    const HEIGHT = 8.4;
+    const H = LAMP_HEIGHT;
     lamps.forEach((l, i) => {
       const x = l.x * S,
         z = l.y * S,
@@ -160,41 +181,41 @@ export class StreetFurniture3D {
         hz = l.hy * S;
       const reach = Math.hypot(hx - x, hz - z);
       q.identity();
-      m4.compose(pos.set(x, HEIGHT / 2, z), q, scl.set(1, HEIGHT, 1));
+      m4.compose(pos.set(x, H / 2, z), q, scl.set(1, H, 1));
       poles.setMatrixAt(i, m4);
       q.setFromAxisAngle(up, -Math.atan2(hz - z, hx - x));
-      m4.compose(pos.set((x + hx) / 2, HEIGHT, (z + hz) / 2), q, scl.set(reach, 1, 1));
+      m4.compose(pos.set((x + hx) / 2, H, (z + hz) / 2), q, scl.set(reach, 1, 1));
       arms.setMatrixAt(i, m4);
-      m4.compose(pos.set(hx, HEIGHT - 0.08, hz), q, scl.set(1, 1, 1));
+      m4.compose(pos.set(hx, H - 0.08, hz), q, scl.set(1, 1, 1));
       heads.setMatrixAt(i, m4);
       q.identity();
       m4.compose(pos.set(hx, 0.11, hz), q, scl.set(26, 1, 26));
       pools.setMatrixAt(i, m4);
       glowPos[i * 3] = hx;
-      glowPos[i * 3 + 1] = HEIGHT - 0.25;
+      glowPos[i * 3 + 1] = H - 0.25;
       glowPos[i * 3 + 2] = hz;
     });
     for (const mesh of [poles, arms, heads, pools]) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
       mesh.matrixAutoUpdate = false;
-      this.group.add(mesh);
+      g.add(mesh);
     }
     poles.castShadow = true;
     pools.renderOrder = 9;
-    pools.visible = false;
-    this.lampPools = pools;
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
-    this.lampGlow = new THREE.Points(
-      gg,
-      new THREE.PointsMaterial({
-        map: glowTexture(), color: '#ffd9a0', size: 4.2, sizeAttenuation: true, transparent: true, opacity: 0.95,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }),
-    );
-    this.lampGlow.visible = false;
-    this.lampGlow.renderOrder = 40;
-    this.group.add(this.lampGlow);
+    const glow = new THREE.Points(gg, this.mat.glow);
+    glow.renderOrder = 40;
+    g.add(glow);
+    for (const p of [pools, glow]) {
+      p.visible = this.lit;
+      this.nightParts.add(p);
+    }
   }
+}
+
+function shared<T extends THREE.BufferGeometry>(g: T): T {
+  g.userData.shared = true;
+  return g;
 }

@@ -32,10 +32,12 @@ export class Scene3D {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 1600);
   readonly projector: CameraProjector;
-  private ground: Ground3D;
-  private city: City3D;
-  private actors = new Actors3D();
+  readonly ground: Ground3D;
+  readonly city: City3D;
+  readonly actors = new Actors3D();
   private fx = new Fx3D();
+  /** The ground on screen, in metres (groundBounds is in world px). */
+  private viewM = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
   private spots: THREE.SpotLight[] = [];
@@ -194,8 +196,13 @@ export class Scene3D {
     const p = g.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.ground.update(tx, tz);
-    this.city.update(tx, tz, c.position.x, c.position.y, c.position.z, fx * S, fy * S);
+    const view = this.viewM;
+    view.minX = b.minX * S;
+    view.minY = b.minY * S;
+    view.maxX = b.maxX * S;
+    view.maxY = b.maxY * S;
+    this.ground.update(tx, tz, view);
+    this.city.update(tx, tz, view, c.position.x, c.position.y, c.position.z, fx * S, fy * S);
     this.actors.sync(g, alpha, g.uiTime, this.lightsOn);
     this.fx.sync(g.fx);
 

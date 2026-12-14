@@ -5,6 +5,7 @@ import { sideProfile, wheelRadius } from '../vehicleShape';
 import { BodyForm, buildProfiledBody } from './bodyProfile';
 import { contactShadow, glassMaterial, paintMaterial, plateMaterial, RIM, RUBBER, trimMaterial } from './carLook';
 import { buildFace } from './carFace';
+import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 
 /**
@@ -292,5 +293,11 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
   if (face) buildFace(ctx, face);
   for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);
+  // dozens of parts, a handful of draw calls: only what changes per frame stays apart
+  const live = new Set<THREE.Object3D>([...view.heads, ...view.tails]);
+  if (view.barRed) live.add(view.barRed);
+  if (view.barBlue) live.add(view.barBlue);
+  mergeStatic(group, live);
+  for (const w of wheels) mergeStatic(w.pivot, live);
   return view;
 }

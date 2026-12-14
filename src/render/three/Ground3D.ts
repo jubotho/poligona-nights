@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 import { M } from '../../core/math';
-import type { AABB, Vec2 } from '../../core/math';
+import type { AABB } from '../../core/math';
 import type { AreaKind } from '../../world/OsmParser';
-import type { Crosswalk, StopLine, WorldMap } from '../../world/WorldMap';
+import type { WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
-import { roadPaint } from '../roadPaint';
-import { asphaltTexture, earthTexture, textTexture } from './textures';
+import { Roads3D } from './Roads3D';
+import { earthTexture } from './textures';
 import { FlatMesh, S, flatMaterial, makeCanvas } from './util';
 
 interface Chunk {
   rect: AABB;
   cx: number;
   cz: number;
-  mat: THREE.MeshLambertMaterial;
-  low: THREE.CanvasTexture;
-  lowCv: HTMLCanvasElement;
+  /** Built only while the chunk is near the view. */
+  mesh: THREE.Mesh | null;
+  mat: THREE.MeshLambertMaterial | null;
+  low: THREE.CanvasTexture | null;
+  lowCv: HTMLCanvasElement | null;
   lowDone: boolean;
   high: THREE.CanvasTexture | null;
   highCv: HTMLCanvasElement | null;
@@ -26,6 +28,9 @@ const HIGH = 1024;
 /** Chunks closer than this (metres) to the camera target show full-resolution photos. */
 const NEAR = 250;
 const FAR = 400;
+/** Chunks within this many metres of the view exist at all; past UNLOAD they are freed. */
+const LOAD = 180;
+const UNLOAD = 380;
 
 const AREA_COLORS: Record<AreaKind, string> = {
   grass: '#5f7d46', park: '#4f7a3f', scrub: '#6b7350', parking: '#74757a', residential: '#7d7b68', commercial: '#8c8981',
@@ -34,16 +39,15 @@ const AREA_COLORS: Record<AreaKind, string> = {
 };
 
 /**
- * Everything flat: the aerial photos as ground (streamed in chunks, sharp near the
- * camera), tarmac ribbons with kerbs and lane paint on real streets, zebra
- * crossings, and street names lettered on the road.
+ * Everything flat: the aerial photos as ground, streamed in chunks (built only near
+ * the view, sharp close to the camera), and the streets on top (`Roads3D`).
  */
 export class Ground3D {
   readonly group = new THREE.Group();
+  readonly roads: Roads3D;
   private chunks: Chunk[] = [];
   private cursor = 0;
   private tick = 0;
-  private labelMats: THREE.Material[] = [];
 
   constructor(
     private readonly world: WorldMap,
@@ -52,8 +56,8 @@ export class Ground3D {
   ) {
     if (imagery) this.buildPhotoGround(imagery);
     else this.buildPlainGround();
-    this.buildRoads();
-    this.buildLabels();
+    this.roads = new Roads3D(world, imagery !== null, anisotropy);
+    this.group.add(this.roads.group);
   }
 
   // ------------------------------------------------------------------ ground
@@ -64,28 +68,40 @@ export class Ground3D {
     for (let r = 0; r < level.rows; r++) {
       for (let c = 0; c < level.cols; c++) {
         const rect: AABB = { minX: level.colX[c]!, minY: level.rowY[r]!, maxX: level.colX[c + 1]!, maxY: level.rowY[r + 1]! };
-        const lowCv = makeCanvas(LOW, LOW);
-        const low = new THREE.CanvasTexture(lowCv);
-        low.colorSpace = THREE.SRGBColorSpace;
-        low.anisotropy = this.anisotropy;
-        const mat = new THREE.MeshLambertMaterial({ map: low });
-        const w = (rect.maxX - rect.minX) * S,
-          h = (rect.maxY - rect.minY) * S;
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-        mesh.rotation.x = -Math.PI / 2;
         const cx = ((rect.minX + rect.maxX) / 2) * S,
           cz = ((rect.minY + rect.maxY) / 2) * S;
-        mesh.position.set(cx, 0, cz);
-        mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        mesh.updateMatrix();
-        this.group.add(mesh);
-        const chunk: Chunk = { rect, cx, cz, mat, low, lowCv, lowDone: false, high: null, highCv: null, highDone: false };
-        chunk.lowDone = this.paint(chunk, lowCv, LOW);
-        low.needsUpdate = true;
-        this.chunks.push(chunk);
+        this.chunks.push({ rect, cx, cz, mesh: null, mat: null, low: null, lowCv: null, lowDone: false, high: null, highCv: null, highDone: false });
       }
     }
+  }
+
+  private load(chunk: Chunk): void {
+    const rect = chunk.rect;
+    const lowCv = (chunk.lowCv = makeCanvas(LOW, LOW));
+    const low = (chunk.low = new THREE.CanvasTexture(lowCv));
+    low.colorSpace = THREE.SRGBColorSpace;
+    low.anisotropy = this.anisotropy;
+    const mat = (chunk.mat = new THREE.MeshLambertMaterial({ map: low }));
+    const mesh = (chunk.mesh = new THREE.Mesh(new THREE.PlaneGeometry((rect.maxX - rect.minX) * S, (rect.maxY - rect.minY) * S), mat));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(chunk.cx, 0, chunk.cz);
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    this.group.add(mesh);
+    chunk.lowDone = this.paint(chunk, lowCv, LOW);
+    low.needsUpdate = true;
+  }
+
+  private unload(chunk: Chunk): void {
+    if (!chunk.mesh) return;
+    this.group.remove(chunk.mesh);
+    chunk.mesh.geometry.dispose();
+    chunk.mat!.dispose();
+    chunk.low!.dispose();
+    chunk.high?.dispose();
+    chunk.mesh = chunk.mat = chunk.low = chunk.lowCv = chunk.high = chunk.highCv = null;
+    chunk.lowDone = chunk.highDone = false;
   }
 
   /** Draw the photos for a chunk into its canvas; true once every tile it needs has arrived. */
@@ -139,122 +155,41 @@ export class Ground3D {
     }
   }
 
-  // ------------------------------------------------------------------- roads
-  private buildRoads(): void {
-    const world = this.world;
-    const photo = this.imagery !== null;
-    const kerb = new FlatMesh(),
-      walk = new FlatMesh(),
-      foot = new FlatMesh(),
-      dirt = new FlatMesh(),
-      paint = new FlatMesh();
-    const tarmac = { dark: new FlatMesh(), mid: new FlatMesh(), light: new FlatMesh() };
-    const uv = 1 / 9;
-    for (const r of world.roads) {
-      const half = r.width / 2;
-      if (r.foot) {
-        // footpaths are in the photos; only plain maps need them drawn
-        if (!photo) foot.ribbon(r.pts, half, 0.02, uv, true);
-        continue;
-      }
-      if (!r.drivable) continue;
-      if (r.unpaved || r.construction) {
-        if (!photo) dirt.ribbon(r.pts, half, 0.03, uv, true);
-        continue;
-      }
-      // yards and car parks keep their photographed surface
-      if (photo && r.rank < 4) continue;
-      if (r.rank >= 4) {
-        if (!photo && r.rank >= 5) walk.ribbon(r.pts, half + 2.7 * M, 0.02, uv, true);
-        kerb.ribbon(r.pts, half + 0.3 * M, 0.035, 0, true);
-      }
-      const t = r.cls === 'trunk' || r.cls === 'primary' ? tarmac.dark : r.cls === 'service' ? tarmac.light : tarmac.mid;
-      t.ribbon(r.pts, half, 0.05, uv, true);
-      const p = roadPaint(world, r);
-      for (const line of p.solid) paint.ribbon(line, 0.08 * M, 0.075);
-      for (const line of p.dashed) paint.dashes(line, 0.08 * M, 3 * M, 8 * M, 0.075);
-      for (const line of p.edge) paint.ribbon(line, 0.06 * M, 0.075);
-    }
-    for (const c of world.crosswalks) this.crosswalk(paint, c);
-    for (const s of world.stopLines) this.stopLine(paint, s);
-
-    const add = (fm: FlatMesh, mat: THREE.Material, order: number): void => {
-      if (fm.empty) return;
-      const mesh = new THREE.Mesh(fm.geometry(), mat);
-      mesh.receiveShadow = true;
-      mesh.renderOrder = order;
-      mesh.matrixAutoUpdate = false;
-      this.group.add(mesh);
-    };
-    const a = this.anisotropy;
-    add(walk, flatMaterial({ map: earthTexture('#a7a297', 5, a) }, 1), 1);
-    add(foot, flatMaterial({ map: earthTexture('#9d988c', 6, a) }, 1), 1);
-    add(dirt, flatMaterial({ map: earthTexture('#96825f', 7, a) }, 2), 2);
-    add(kerb, flatMaterial({ color: '#c9c4b6' }, 2), 2);
-    add(tarmac.light, flatMaterial({ map: asphaltTexture(96, 21, a) }, 3), 3);
-    add(tarmac.mid, flatMaterial({ map: asphaltTexture(78, 22, a) }, 4), 4);
-    add(tarmac.dark, flatMaterial({ map: asphaltTexture(62, 23, a) }, 5), 5);
-    add(paint, flatMaterial({ color: '#e9e5d8' }, 6), 6);
-  }
-
-  private crosswalk(out: FlatMesh, c: Crosswalk): void {
-    const cs = Math.cos(c.angle),
-      sn = Math.sin(c.angle);
-    const stripe = 0.55 * M,
-      pitch = 1.1 * M;
-    const n = Math.max(2, Math.floor((c.width - 0.6 * M) / pitch));
-    const start = (-(n - 1) * pitch) / 2;
-    for (let i = 0; i < n; i++) {
-      const lat = start + i * pitch;
-      const corner = (dl: number, dw: number): Vec2 => ({ x: c.x + cs * dl - sn * (lat + dw), y: c.y + sn * dl + cs * (lat + dw) });
-      out.quad(corner(-c.depth / 2, -stripe / 2), corner(c.depth / 2, -stripe / 2), corner(c.depth / 2, stripe / 2), corner(-c.depth / 2, stripe / 2), 0.075);
-    }
-  }
-
-  private stopLine(out: FlatMesh, s: StopLine): void {
-    const cs = Math.cos(s.angle),
-      sn = Math.sin(s.angle);
-    const back = -3.4 * M,
-      t = 0.45 * M;
-    const corner = (dl: number, dw: number): Vec2 => ({ x: s.x + cs * dl - sn * dw, y: s.y + sn * dl + cs * dw });
-    out.quad(corner(back, s.offset - s.width / 2), corner(back, s.offset + s.width / 2), corner(back - t, s.offset + s.width / 2), corner(back - t, s.offset - s.width / 2), 0.075);
-  }
-
-  /** Street names lying on the tarmac, readable from the camera side. */
-  private buildLabels(): void {
-    const cache = new Map<string, { tex: THREE.CanvasTexture; aspect: number }>();
-    for (const l of this.world.streetLabels) {
-      const text = l.text.toUpperCase();
-      let t = cache.get(text);
-      if (!t) cache.set(text, (t = textTexture(text, 'rgba(255,250,232,0.95)', 'rgba(12,12,18,0.55)', this.anisotropy)));
-      const h = l.size * S * 1.75;
-      const mat = new THREE.MeshLambertMaterial({
-        map: t.tex, transparent: true, opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16,
-      });
-      this.labelMats.push(mat);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(h * t.aspect, h), mat);
-      mesh.rotation.set(-Math.PI / 2, -l.angle, 0, 'YXZ');
-      mesh.position.set(l.x * S, 0.09, l.y * S);
-      mesh.renderOrder = 7;
-      this.group.add(mesh);
-    }
-  }
-
   // ------------------------------------------------------------------ update
-  /** Sharpen the photos around the camera target (metres) and let distant chunks go soft again. */
-  update(tx: number, tz: number): void {
+  /**
+   * Build the photo chunks the view needs (all of those on screen at once, one ahead per
+   * frame), sharpen the ones near the camera target, soften and free distant ones.
+   * (tx, tz): camera target in metres; view: the ground on screen, in metres.
+   */
+  update(tx: number, tz: number, view: AABB): void {
+    this.roads.update(view);
     if (!this.imagery || this.chunks.length === 0) return;
     this.tick++;
+    const gap = (c: Chunk): number => {
+      const r = c.rect;
+      const dx = Math.max(r.minX * S - view.maxX, 0, view.minX - r.maxX * S),
+        dz = Math.max(r.minY * S - view.maxY, 0, view.minY - r.maxY * S);
+      return Math.hypot(dx, dz);
+    };
+    // on screen first, nearest first, two per frame: a jump across the map fills in over a few frames
+    let built = 0;
+    for (const c of this.chunks) if (!c.mesh && gap(c) === 0 && built < 2) (this.load(c), built++);
+    for (const c of this.chunks) {
+      const d = gap(c);
+      if (!c.mesh && d > 0 && d < LOAD && built < 2) (this.load(c), built++);
+      else if (c.mesh && d > UNLOAD) this.unload(c);
+    }
     // a little work per frame: at most one canvas repaint / texture upload
     for (let n = 0; n < this.chunks.length; n++) {
       const chunk = this.chunks[(this.cursor = (this.cursor + 1) % this.chunks.length)]!;
+      if (!chunk.mesh) continue;
       const r = chunk.rect;
       const dx = Math.max(r.minX * S - tx, 0, tx - r.maxX * S),
         dz = Math.max(r.minY * S - tz, 0, tz - r.maxY * S);
       const d = Math.hypot(dx, dz);
       if (!chunk.lowDone) {
-        chunk.lowDone = this.paint(chunk, chunk.lowCv, LOW);
-        chunk.low.needsUpdate = true;
+        chunk.lowDone = this.paint(chunk, chunk.lowCv!, LOW);
+        chunk.low!.needsUpdate = true;
         return;
       }
       if (d < NEAR && !chunk.high) {
@@ -264,7 +199,7 @@ export class Ground3D {
         chunk.high.anisotropy = this.anisotropy;
         chunk.highDone = this.paint(chunk, chunk.highCv, HIGH);
         chunk.high.needsUpdate = true;
-        chunk.mat.map = chunk.high;
+        chunk.mat!.map = chunk.high;
         return;
       }
       if (chunk.high && !chunk.highDone && d < FAR && this.tick % 6 === 0) {
@@ -273,7 +208,7 @@ export class Ground3D {
         return;
       }
       if (chunk.high && d > FAR) {
-        chunk.mat.map = chunk.low;
+        chunk.mat!.map = chunk.low;
         chunk.high.dispose();
         chunk.high = null;
         chunk.highCv = null;
