@@ -75,6 +75,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a vehicle part | `VEHICLE_FEATURES` in `src/render/EntityRenderer.ts` (2D) **and** `VEHICLE_FEATURES_3D` in `src/render/three/Actors3D.ts` |
 | a facade type | `FACADE_STYLES` in `src/render/three/textures.ts` |
 | how a real building looks (colours, floors, HOME) | `src/data/buildings.ts` only |
+| the generic look of unlisted buildings (palettes, window grids per kind) | `src/data/buildingLook.ts` only |
 | where a new game starts, the family car (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | a way to place an anchor (`snap`: road / curb / park / yard / none) | `snap()` in `src/world/WorldMap.ts` |
 
@@ -89,6 +90,9 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   concern per file (controls, vehicle use, interaction, life, GPS, messages, session,
   presentation, the story host for quests / dialogs). A new concern gets a new module
   owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
+- **The 2D map** is drawn in layers in `src/render/map2d/` (ground, shadows, props,
+  buildings, tactical) over geometry precomputed once in `MapGeometry`; `MapRenderer`
+  only passes calls through.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
   helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them.
 - **One simulation, two views.** `src/render/` is the 2D view plus everything shared

@@ -4,7 +4,7 @@ import type { TimePreset } from '../../data/timeOfDay';
 import type { Building } from '../../world/OsmParser';
 import type { Tree, WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
-import { ROOFS, WALLS } from '../MapRenderer';
+import { ROOFS, WALLS } from '../../data/buildingLook';
 import { FACADE_GRID, facade, glowTexture, textTexture } from './textures';
 import { S, makeCanvas } from './util';
 
