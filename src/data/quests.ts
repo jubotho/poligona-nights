@@ -6,34 +6,32 @@ import type { AnchorSpec } from '../world/WorldMap';
  * (street names, landmarks) with a relative-position fallback, never raw coordinates.
  */
 export type QuestStepType =
-  | 'GO_TO_LOCATION' | 'TALK_TO_NPC' | 'STEAL_VEHICLE' | 'ELIMINATE_TARGET'
+  | 'GO_TO_LOCATION' | 'TALK_TO_NPC' | 'STEAL_VEHICLE'
   | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER';
 
 /** World-changing actions a quest (or a dialog) can trigger. */
 export type QuestAction =
   | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string }
-  | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string; hostile?: boolean }
+  | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string }
   | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec }
-  | { do: 'ambush'; tag: string; vehicle: string; count: number }
+  /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */
+  | { do: 'chase'; tag: string; vehicle: string; count: number }
   | { do: 'setWanted'; level: number; mode?: 'set' | 'atLeast' | 'atMost'; hold?: number }
-  | { do: 'makeHostile'; tag: string }
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }
   | { do: 'message'; from: string; text: string }
   | { do: 'setTime'; preset: 'day' | 'dusk' | 'night' }
-  | { do: 'giveWeapon'; weapon: string; ammo: number }
-  | { do: 'giveArmor'; amount: number }
   | { do: 'giveCash'; amount: number };
 
 export interface QuestStepDef {
   type: QuestStepType;
-  /** Objective line. `{place}` → resolved street / landmark, `{n}` → targets left, `{time}` → timer. */
+  /** Objective line. `{place}` → resolved street / landmark, `{time}` → timer. */
   text: string;
   at?: AnchorSpec;
   /** Arrival radius in metres. */
   radius?: number;
-  /** Vehicle / NPC / target group this step is about. */
+  /** Vehicle / NPC / pickup this step is about. */
   tag?: string;
   /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
   vehicleType?: string;
@@ -48,7 +46,7 @@ export interface QuestStepDef {
   inVehicle?: string;
   /** DELIVER_VEHICLE: this tagged NPC must be on board. */
   withNpc?: string;
-  /** Tagged NPCs / vehicles that must survive this step, or the mission fails. */
+  /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
   onStart?: QuestAction[];
   onDone?: QuestAction[];
@@ -65,7 +63,6 @@ export interface QuestDef {
   /** Quest ids that must be completed first. */
   requires: string[];
   reward: number;
-  rewardWeapon?: { weapon: string; ammo: number };
   /** Dialog tree played when the phone is answered. */
   offer: string;
   steps: QuestStepDef[];
@@ -84,6 +81,8 @@ const LIGURIA: AnchorSpec = { kind: 'landmark', name: 'Liguria', snap: 'road', f
 const CAB_SPOT: AnchorSpec = { kind: 'landmark', name: 'McDonald', snap: 'yard', fallback: rel(0.25, 0.72, 'yard') };
 const KIRO_YARD: AnchorSpec = { kind: 'road', name: 'Петър Протич', t: 0.72, snap: 'yard', fallback: rel(0.55, 0.52, 'yard') };
 const KIRO_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 7, bearing: 40, snap: 'none' };
+/** “The bag is by the garages”: a short walk from where Kiro stands. */
+const STASH_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 12, bearing: 220, snap: 'none' };
 const STOYAN_GARAGE: AnchorSpec = { kind: 'road', name: 'Проф. Петър Мутафчиев', t: 0.6, snap: 'curb', fallback: rel(0.35, 0.42, 'curb') };
 const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница на БНБ', snap: 'curb', fallback: rel(0.84, 0.86, 'curb') };
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
@@ -98,7 +97,6 @@ export const QUESTS: QuestDef[] = [
     payphone: { kind: 'landmark', name: 'Shell', snap: 'curb', fallback: rel(0.22, 0.7, 'curb') },
     requires: [],
     reward: 1500,
-    rewardWeapon: { weapon: 'smg', ammo: 96 },
     offer: 'offer_boost',
     steps: [
       {
@@ -116,18 +114,17 @@ export const QUESTS: QuestDef[] = [
         text: 'Deliver the coupe to Vasko’s courtyard off {place}',
       },
     ],
-    completeText: 'Not a scratch I can’t buff out. Here’s your cut — and a little something that fell out of the glovebox.',
+    completeText: 'Not a scratch I can’t buff out. Here’s your cut — and the gate stays open for you.',
     failText: 'The coupe is scrap. Vasko is not picking up.',
   },
   {
     id: 'yellow_cab_hustle',
     title: 'Yellow Cab Hustle',
-    tagline: 'Nobody looks twice at a yellow cab. Somebody looks twice at the fare.',
+    tagline: 'Nobody looks twice at a yellow cab. Somebody follows the fare.',
     giver: 'rumi',
     payphone: { kind: 'landmark', name: 'Аптека Зора|Зора', snap: 'curb', fallback: rel(0.3, 0.6, 'curb') },
     requires: ['tsarigradsko_boost'],
     reward: 2200,
-    rewardWeapon: { weapon: 'shotgun', ammo: 24 },
     offer: 'offer_cab',
     steps: [
       {
@@ -136,24 +133,24 @@ export const QUESTS: QuestDef[] = [
         onStart: [{ do: 'spawnVehicle', tag: 'cab_spare', vehicle: 'taxi', at: CAB_SPOT }],
       },
       {
-        type: 'GO_TO_LOCATION', at: GABCO, radius: 9, inVehicle: 'cab', protect: ['cab', 'courier'],
+        type: 'GO_TO_LOCATION', at: GABCO, radius: 9, inVehicle: 'cab', protect: ['cab'],
         text: 'Pick up Doncho the courier at the {place} post office',
         onStart: [{ do: 'spawnNpc', tag: 'courier', npc: 'courier', at: GABCO_CURB, character: 'doncho' }],
         onDone: [
           { do: 'follow', tag: 'courier' },
-          { do: 'message', from: 'doncho', text: 'You the cab? Drive. Don’t stop for anyone in a black saloon.' },
+          { do: 'message', from: 'doncho', text: 'You the cab? Drive. And don’t let the black saloons box us in.' },
         ],
       },
       {
-        type: 'SURVIVE_TIMER', seconds: 40, protect: ['cab', 'courier'],
-        text: 'Ambush! Keep Doncho alive — {time}',
+        type: 'SURVIVE_TIMER', seconds: 40, protect: ['cab'],
+        text: 'Kiro’s saloons are on your tail! Keep moving — {time}',
         onStart: [
-          { do: 'ambush', tag: 'ambushers', vehicle: 'gangcar', count: 2 },
-          { do: 'message', from: 'rumi', text: 'Two saloons just pulled out behind you. Keep moving, moeto momche!' },
+          { do: 'chase', tag: 'tail', vehicle: 'gangcar', count: 2 },
+          { do: 'message', from: 'rumi', text: 'Two saloons just pulled out behind you. They want to box you in and take the parcel. Keep moving, moeto momche!' },
         ],
       },
       {
-        type: 'DELIVER_VEHICLE', tag: 'cab', withNpc: 'courier', at: LIGURIA, radius: 8, protect: ['cab', 'courier'],
+        type: 'DELIVER_VEHICLE', tag: 'cab', withNpc: 'courier', at: LIGURIA, radius: 8, protect: ['cab'],
         text: 'Drop Doncho at {place}, across the boulevard',
         onDone: [{ do: 'dismiss', tag: 'courier' }],
       },
@@ -163,13 +160,12 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'panelka_shakedown',
-    title: 'Panelka Shakedown',
+    title: 'The Block Fund',
     tagline: 'The block fund is missing. Kiro “Kyufteto” is sitting on it.',
     giver: 'stoyan',
     payphone: { kind: 'landmark', name: 'кв. Полигона', snap: 'curb', fallback: rel(0.3, 0.45, 'curb') },
     requires: ['yellow_cab_hustle'],
     reward: 3000,
-    rewardWeapon: { weapon: 'rpg', ammo: 3 },
     offer: 'offer_shakedown',
     steps: [
       {
@@ -177,28 +173,24 @@ export const QUESTS: QuestDef[] = [
         text: 'Find Kiro’s crew in the yards off {place}',
         onStart: [
           { do: 'spawnNpc', tag: 'kiro', npc: 'boss', at: KIRO_SPOT, character: 'kiro' },
-          { do: 'spawnNpc', tag: 'kiro_guns', npc: 'thug_smg', at: KIRO_SPOT, count: 2 },
-          { do: 'spawnNpc', tag: 'kiro_muscle', npc: 'thug', at: KIRO_SPOT, count: 2 },
+          { do: 'spawnNpc', tag: 'kiro_crew', npc: 'crew', at: KIRO_SPOT, count: 3 },
         ],
       },
       {
         type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'shakedown_confront',
-        text: 'Confront Kiro “Kyufteto”',
-        onDone: [
-          { do: 'makeHostile', tag: 'kiro' },
-          { do: 'makeHostile', tag: 'kiro_guns' },
-          { do: 'makeHostile', tag: 'kiro_muscle' },
-        ],
+        text: 'Talk Kiro “Kyufteto” into giving the money back',
       },
-      { type: 'ELIMINATE_TARGET', tag: 'kiro,kiro_guns,kiro_muscle', text: 'Take down the crew — {n} left' },
       {
-        type: 'GO_TO_LOCATION', at: KIRO_SPOT, radius: 2.4, tag: 'stash',
-        text: 'Collect the block-fund stash',
-        onStart: [{ do: 'spawnPickup', tag: 'stash', pickup: 'stash', at: KIRO_SPOT }],
+        type: 'GO_TO_LOCATION', at: STASH_SPOT, radius: 2.4, tag: 'stash',
+        text: 'Pick up the block-fund stash by the garages',
+        onStart: [
+          { do: 'spawnPickup', tag: 'stash', pickup: 'stash', at: STASH_SPOT },
+          { do: 'dismiss', tag: 'kiro_crew' },
+        ],
       },
       { type: 'GO_TO_LOCATION', at: STOYAN_GARAGE, radius: 6, text: 'Bring the stash to Bai Stoyan on {place}' },
     ],
-    completeText: 'Every lev accounted for. The elevator still won’t work, but the block sleeps better. Take this — it was under my bed since ’89.',
+    completeText: 'Every lev accounted for. The elevator still won’t work, but the block sleeps better. Come for coffee, any time.',
     failText: 'Kiro keeps the stash. Bai Stoyan closes his curtains.',
   },
   {
@@ -220,13 +212,13 @@ export const QUESTS: QuestDef[] = [
         ],
         onDone: [
           { do: 'setWanted', level: 3, mode: 'atLeast', hold: 45 },
-          { do: 'message', from: 'dispatch', text: 'All units: silent alarm, BNB print works. Suspect on foot. Three-star response authorised.' },
+          { do: 'message', from: 'dispatch', text: 'All units: silent alarm, BNB print works. Suspect on foot. Every free car to the print works.' },
         ],
       },
       { type: 'STEAL_VEHICLE', tag: 'getaway_van', at: CASH_CENTRE, text: 'Grab the grey getaway van by the cash centre', protect: ['getaway_van'] },
       {
         type: 'SURVIVE_TIMER', seconds: 45, orWantedCleared: true, protect: ['getaway_van'],
-        text: 'Survive the raid until Mira’s jammer kicks in — {time}',
+        text: 'Stay free until Mira’s jammer kicks in — {time}',
         onDone: [
           { do: 'setWanted', level: 1, mode: 'atMost' },
           { do: 'message', from: 'mira', text: 'Jammer is live. Dispatch is blind — lose the last of them and come home.' },

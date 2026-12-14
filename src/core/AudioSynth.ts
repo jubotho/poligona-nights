@@ -1,5 +1,4 @@
 import { clamp, clamp01, lerp } from './math';
-import type { ShotSound } from '../data/weapons';
 
 /**
  * Fully procedural sound: every effect is synthesised with the Web Audio API,
@@ -165,18 +164,7 @@ export class AudioSynth {
   }
 
   // -------------------------------------------------------------- one-shots
-  /** Gunshot shaped by the weapon's own `sound` spec. */
-  shot(s: ShotSound, x?: number, y?: number): void {
-    if (!this.ctx) return;
-    const sp = this.spatial(x, y, 1500);
-    if (sp.vol < 0.01) return;
-    const dest = this.out(sp.pan);
-    const g = s.gain * sp.vol;
-    this.noise(s.noise, s.filter, g * 0.9, dest);
-    this.tone('triangle', s.tone, s.toneEnd, s.noise * 0.9, g * 0.7, dest);
-    this.noise(0.02, 9000, g * 0.5, dest, 'highpass'); // crack
-  }
-
+  /** A car blowing up. */
   explosion(x?: number, y?: number, size = 1): void {
     if (!this.ctx) return;
     const sp = this.spatial(x, y, 2600);
@@ -200,29 +188,8 @@ export class AudioSynth {
     this.noise(0.06, 6500, g * 0.4, dest, 'highpass');
   }
 
-  hit(x?: number, y?: number): void {
-    if (!this.ctx) return;
-    const sp = this.spatial(x, y, 800);
-    if (sp.vol < 0.03) return;
-    const dest = this.out(sp.pan);
-    this.noise(0.05, 1400, sp.vol * 0.4, dest, 'bandpass', 2);
-    this.tone('sine', 220, 90, 0.07, sp.vol * 0.3, dest);
-  }
-
-  ricochet(x?: number, y?: number): void {
-    if (!this.ctx) return;
-    const sp = this.spatial(x, y, 800);
-    if (sp.vol < 0.03) return;
-    this.tone('sine', 2400 + Math.random() * 1400, 700, 0.12, sp.vol * 0.12, this.out(sp.pan));
-  }
-
-  reload(): void {
-    if (!this.ctx) return;
-    this.noise(0.03, 3000, 0.25, this.sfx, 'bandpass', 3);
-    this.noise(0.04, 1800, 0.3, this.sfx, 'bandpass', 3, 0.16);
-    this.tone('square', 900, 500, 0.03, 0.08, this.sfx, 0.17);
-  }
-  dryFire(): void {
+  /** A short click (a payphone with nobody on the line). */
+  click(): void {
     if (this.ctx) this.tone('square', 1300, 900, 0.025, 0.08, this.sfx);
   }
   door(x?: number, y?: number): void {
@@ -291,17 +258,6 @@ export class AudioSynth {
     if (!this.ctx) return;
     [392, 330, 262, 196].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.32, 0.09, this.sfx, i * 0.2, 0.02));
   }
-  punch(x?: number, y?: number): void {
-    if (!this.ctx) return;
-    const sp = this.spatial(x, y, 600);
-    const dest = this.out(sp.pan);
-    this.noise(0.06, 500, sp.vol * 0.6, dest);
-    this.tone('sine', 150, 55, 0.09, sp.vol * 0.6, dest);
-  }
-  whoosh(): void {
-    if (this.ctx) this.noise(0.16, 1200, 0.16, this.sfx, 'bandpass', 1.2);
-  }
-
   // ------------------------------------------------------------- continuous
   /** RPM-modulated engine hum. `rpm` 0..1, `load` 0..1 (throttle). */
   setEngine(on: boolean, rpm = 0, load = 0, voice = { idle: 60, range: 150, rough: 0.4 }): void {

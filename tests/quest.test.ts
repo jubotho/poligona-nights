@@ -10,9 +10,7 @@ import { NPC_BY_ID } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
 import type { QuestAction, QuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
-import { WEAPON_BY_ID } from '../src/data/weapons';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
-import type { Npc } from '../src/entities/Npc';
 import type { Vehicle } from '../src/entities/Vehicle';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
@@ -26,7 +24,6 @@ import type { AnchorSpec, ResolvedAnchor } from '../src/world/WorldMap';
 const M = 14;
 const at = (u: number, v: number): AnchorSpec => ({ kind: 'rel', u, v });
 const fakeVehicle = (tag: string, type: string): Vehicle => ({ tag, def: { id: type }, persistent: false }) as unknown as Vehicle;
-const fakeNpc = (tag: string): Npc => ({ tag }) as unknown as Npc;
 
 /** Minimal world: anchors map `rel` (u, v) to (u, v) × 1000 px. */
 class FakeHost implements QuestHost {
@@ -35,7 +32,6 @@ class FakeHost implements QuestHost {
   wanted = 0;
   actions: QuestAction[] = [];
   entities = new Map<string, TaggedState>();
-  targets: { tag: string; x: number; y: number }[] = [];
   passengers: string[] = [];
   ended: { id: string; result: string; reward: number; reason: string }[] = [];
   events: string[] = [];
@@ -59,10 +55,7 @@ class FakeHost implements QuestHost {
     return this.wanted;
   }
   tagged(tag: string): TaggedState {
-    return this.entities.get(tag) ?? { exists: false, alive: false, x: 0, y: 0, hostile: false };
-  }
-  aliveTargets(tags: string[]): { x: number; y: number }[] {
-    return this.targets.filter((t) => tags.includes(t.tag));
+    return this.entities.get(tag) ?? { exists: false, alive: false, x: 0, y: 0 };
   }
   passengerTags(): string[] {
     return this.passengers;
@@ -147,7 +140,7 @@ describe('QuestSystem state machine', () => {
       ]),
     ]);
     qs.start('q');
-    host.entities.set('coupe', { exists: true, alive: true, x: 40, y: 50, hostile: false });
+    host.entities.set('coupe', { exists: true, alive: true, x: 40, y: 50 });
     expect(qs.marker()).toEqual({ x: 40, y: 50, radius: 0, kind: 'vehicle' });
     host.bus.emit('VEHICLE_ENTERED', { vehicle: fakeVehicle('', 'sedan'), stolen: true });
     tick(qs);
@@ -191,22 +184,6 @@ describe('QuestSystem state machine', () => {
     expect(qs.active!.index).toBe(1);
   });
 
-  it('ELIMINATE_TARGET tracks the remaining targets across several groups', () => {
-    const qs = new QuestSystem(host, [quest('q', [{ type: 'ELIMINATE_TARGET', tag: 'boss,guns', text: '{n} left' }])]);
-    host.targets = [{ tag: 'boss', x: 500, y: 0 }, { tag: 'guns', x: 90, y: 0 }, { tag: 'guns', x: 300, y: 0 }, { tag: 'bystander', x: 1, y: 1 }];
-    qs.start('q');
-    tick(qs);
-    expect(qs.objectiveText()).toBe('3 left');
-    expect(qs.marker()).toEqual({ x: 90, y: 0, radius: 0, kind: 'target' }); // nearest one
-    host.targets = host.targets.filter((t) => t.x !== 90);
-    tick(qs);
-    expect(qs.objectiveText()).toBe('2 left');
-    host.targets = [{ tag: 'bystander', x: 1, y: 1 }];
-    tick(qs);
-    expect(qs.active).toBeNull();
-    expect(host.ended[0]!.result).toBe('completed');
-  });
-
   it('SURVIVE_TIMER counts down in fixed steps and can end early when the heat is gone', () => {
     const qs = new QuestSystem(host, [
       quest('q', [
@@ -235,7 +212,7 @@ describe('QuestSystem state machine', () => {
       quest('q', [{ type: 'DELIVER_VEHICLE', tag: 'cab', withNpc: 'courier', at: at(3, 0), radius: 8, maxWanted: 0, text: 'Drop at {place}' }]),
     ]);
     qs.start('q');
-    host.entities.set('cab', { exists: true, alive: true, x: 10, y: 20, hostile: false });
+    host.entities.set('cab', { exists: true, alive: true, x: 10, y: 20 });
     expect(qs.marker()).toEqual({ x: 10, y: 20, radius: 0, kind: 'vehicle' }); // on foot: go back to the car
     host.moveTo(3, 0);
     tick(qs);
@@ -259,10 +236,9 @@ describe('QuestSystem state machine', () => {
 
   it('TALK_TO_NPC offers the dialog for the tagged NPC and advances when it ends', () => {
     const qs = new QuestSystem(host, [
-      quest('q', [{ type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'confront', text: 'talk', onDone: [{ do: 'makeHostile', tag: 'kiro' }] }, { type: 'ELIMINATE_TARGET', tag: 'kiro', text: 'fight' }]),
+      quest('q', [{ type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'confront', text: 'talk', onDone: [{ do: 'dismiss', tag: 'kiro' }] }, { type: 'SURVIVE_TIMER', seconds: 30, text: 'wait' }]),
     ]);
-    host.entities.set('kiro', { exists: true, alive: true, x: 70, y: 80, hostile: false });
-    host.targets = [{ tag: 'kiro', x: 70, y: 80 }];
+    host.entities.set('kiro', { exists: true, alive: true, x: 70, y: 80 });
     qs.start('q');
     expect(qs.dialogFor('kiro')).toBe('confront');
     expect(qs.dialogFor('someone-else')).toBeNull();
@@ -270,16 +246,15 @@ describe('QuestSystem state machine', () => {
     host.bus.emit('DIALOG_ENDED', { dialog: 'unrelated', outcome: '' });
     tick(qs);
     expect(qs.active!.index).toBe(0);
-    host.bus.emit('DIALOG_ENDED', { dialog: 'confront', outcome: 'firefight' });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'confront', outcome: 'negotiated' });
     tick(qs);
     expect(qs.active!.index).toBe(1);
-    expect(host.actions).toContainEqual({ do: 'makeHostile', tag: 'kiro' });
+    expect(host.actions).toContainEqual({ do: 'dismiss', tag: 'kiro' });
     expect(qs.dialogFor('kiro')).toBeNull();
   });
 
-  it('TALK_TO_NPC is skipped when the contact already turned hostile', () => {
+  it('TALK_TO_NPC is skipped when the contact is gone', () => {
     const qs = new QuestSystem(host, [quest('q', [{ type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'confront', text: 'talk' }, { type: 'SURVIVE_TIMER', seconds: 3, text: 's' }])]);
-    host.entities.set('kiro', { exists: true, alive: true, x: 0, y: 0, hostile: true });
     qs.start('q');
     tick(qs);
     expect(qs.active!.index).toBe(1);
@@ -306,9 +281,9 @@ describe('QuestSystem state machine', () => {
     expect(qs.nextStoryQuest()).toBeNull();
   });
 
-  it('fails on death, arrest, or the loss of something the step protects', () => {
+  it('fails on a trip to hospital, an arrest, or the loss of a car the step protects', () => {
     const def = quest('q', [
-      { type: 'SURVIVE_TIMER', seconds: 30, text: 's', protect: ['van', 'courier'] },
+      { type: 'SURVIVE_TIMER', seconds: 30, text: 's', protect: ['van'] },
       { type: 'SURVIVE_TIMER', seconds: 30, text: 's' },
     ]);
     const run = (emit: (h: FakeHost) => void): FakeHost => {
@@ -320,17 +295,15 @@ describe('QuestSystem state machine', () => {
       expect(qs.completed.size).toBe(0);
       return h;
     };
-    expect(run((h) => h.bus.emit('PLAYER_DIED', { cause: 'bullet' })).ended[0]).toMatchObject({ result: 'failed', reason: 'You were wiped out' });
+    expect(run((h) => h.bus.emit('PLAYER_DIED', { cause: 'explosion' })).ended[0]).toMatchObject({ result: 'failed', reason: 'You ended up in hospital' });
     expect(run((h) => h.bus.emit('PLAYER_BUSTED', {})).ended[0]!.reason).toBe('You were arrested');
-    expect(run((h) => h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('van', 'van'), byPlayer: false })).ended[0]!.reason).toBe('The vehicle was destroyed');
-    expect(run((h) => h.bus.emit('NPC_KILLED', { npc: fakeNpc('courier'), byPlayer: false, headshot: false, cause: 'smg' })).events).toEqual(['QUEST_STARTED', 'QUEST_FAILED']);
+    expect(run((h) => h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('van', 'van'), byPlayer: false })).events).toEqual(['QUEST_STARTED', 'QUEST_FAILED']);
 
     // unrelated losses do not fail the mission
     const h = new FakeHost();
     const qs = new QuestSystem(h, [def]);
     qs.start('q');
     h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('random', 'sedan'), byPlayer: true });
-    h.bus.emit('NPC_KILLED', { npc: fakeNpc(''), byPlayer: true, headshot: true, cause: 'pistol' });
     expect(qs.active).not.toBeNull();
     qs.dispose();
     h.bus.emit('PLAYER_DIED', { cause: 'x' });
@@ -429,7 +402,7 @@ describe('DialogSystem', () => {
 
 describe('Mission content', () => {
   it('ships four chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Tsarigradsko Boost', 'Yellow Cab Hustle', 'Panelka Shakedown', 'Midnight Escape']);
+    expect(QUESTS.map((q) => q.title)).toEqual(['Tsarigradsko Boost', 'Yellow Cab Hustle', 'The Block Fund', 'Midnight Escape']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
       expect(q.requires).toEqual(i === 0 ? [] : [QUESTS[i - 1]!.id]);
@@ -441,13 +414,12 @@ describe('Mission content', () => {
         used.add(s.type);
         if (s.dialog) expect(DIALOG_BY_ID[s.dialog]).toBeDefined();
       }
-      if (q.rewardWeapon) expect(WEAPON_BY_ID[q.rewardWeapon.weapon]).toBeDefined();
     });
     // between them the missions exercise every objective type
     expect([...used].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 
-  it('only references registered vehicles, NPC types, weapons, pickups and characters', () => {
+  it('only references registered vehicles, NPC types, pickups and characters', () => {
     const actions: QuestAction[] = [];
     for (const q of QUESTS) for (const s of q.steps) actions.push(...(s.onStart ?? []), ...(s.onDone ?? []));
     for (const d of DIALOGS) {
@@ -461,15 +433,13 @@ describe('Mission content', () => {
       }
     }
     for (const a of actions) {
-      if (a.do === 'spawnVehicle' || a.do === 'ambush') expect(VEHICLE_BY_ID[a.vehicle]).toBeDefined();
+      if (a.do === 'spawnVehicle' || a.do === 'chase') expect(VEHICLE_BY_ID[a.vehicle]).toBeDefined();
       if (a.do === 'spawnNpc') expect(NPC_BY_ID[a.npc]).toBeDefined();
       if (a.do === 'spawnPickup') expect(PICKUP_BY_ID[a.pickup]).toBeDefined();
-      if (a.do === 'giveWeapon') expect(WEAPON_BY_ID[a.weapon]).toBeDefined();
       if (a.do === 'message') expect(CHARACTER_BY_ID[a.from]).toBeDefined();
     }
     for (const p of WORLD_CONFIG.pickups) expect(PICKUP_BY_ID[p.pickup]).toBeDefined();
     expect(VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]).toBeDefined();
-    for (const n of Object.values(NPC_BY_ID)) if (n.weapon) expect(WEAPON_BY_ID[n.weapon]).toBeDefined();
     for (const v of Object.values(VEHICLE_BY_ID)) for (const c of [v.driver, ...v.crew]) expect(NPC_BY_ID[c]).toBeDefined();
   });
 

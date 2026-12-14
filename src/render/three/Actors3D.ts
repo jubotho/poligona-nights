@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import type { Game } from '../../Game';
-import { clamp, clamp01 } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Payphone, Pickup } from '../../entities/Entity';
 import type { Npc } from '../../entities/Npc';
 import type { Vehicle } from '../../entities/Vehicle';
-import { BOX } from './parts';
 import { buildPerson, posePerson } from './personModel';
 import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
@@ -21,7 +19,6 @@ export const PERSON_SCALE_3D = 1.28;
 
 const PINK = '#ff2e88';
 const CYAN = '#28e0ff';
-const MAX_SHOTS = 128;
 
 /**
  * Drops the views of entities the simulation no longer lists. An entity can leave
@@ -37,8 +34,8 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
 }
 
 /**
- * Everything that moves: vehicles, people, the player, pickups, payphones,
- * bullets and rockets, and the mission beacon. Views are created when an entity
+ * Everything that moves: vehicles, people, the player, pickups, payphones and
+ * the mission beacon. Views are created when an entity
  * first shows up and dropped when it is gone.
  */
 export class Actors3D {
@@ -50,18 +47,10 @@ export class Actors3D {
   /** Entities seen this frame, reused to sweep stale views. */
   private listed = new Set<object>();
   private player: PersonView;
-  private shots: THREE.InstancedMesh;
   private beaconColumn: THREE.Mesh;
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
-  private m4 = new THREE.Matrix4();
-  private q = new THREE.Quaternion();
-  private v3 = new THREE.Vector3();
-  private s3 = new THREE.Vector3();
-  private up = new THREE.Vector3(0, 1, 0);
-  private white = new THREE.Color('#fff3cf');
-  private olive = new THREE.Color('#5a6148');
   stats = { vehicles: 0, npcs: 0 };
 
   /** Draw the hero's body (not when the camera is in the hero's eyes). */
@@ -70,10 +59,6 @@ export class Actors3D {
   constructor() {
     this.player = buildPerson(WORLD_CONFIG.playerLook);
     this.group.add(this.player.group);
-    this.shots = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), MAX_SHOTS);
-    this.shots.count = 0;
-    this.shots.frustumCulled = false;
-    this.group.add(this.shots);
 
     const add = (geo: THREE.BufferGeometry, opacity: number, order: number, depthTest = true): THREE.Mesh => {
       const mesh = new THREE.Mesh(
@@ -156,12 +141,8 @@ export class Actors3D {
       const on = vis(x, y);
       pv.group.visible = on;
       if (!on) continue;
-      if (!n.dead) nn++;
-      posePerson(pv, x, y, n.rangle(alpha), {
-        walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, weapon: n.state === 'combat' || n.hostile ? n.weapon : null,
-        punch: n.punchAnim, recoil: n.recoilAnim, lying: n.dead || n.state === 'down',
-        fade: n.dead ? clamp01(1 - (n.deadTime - 18) / 6) : 1, rolling: 0,
-      });
+      nn++;
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, rolling: 0 });
       pv.group.position.y = ground(x * S, y * S);
     }
     this.listed.clear();
@@ -180,10 +161,7 @@ export class Actors3D {
     if (!car) {
       const blink = p.invuln > 0 && p.dashTime <= 0 && Math.floor(time * 14) % 2 === 0;
       this.player.group.visible = !blink && this.showBody;
-      posePerson(this.player, fx, fy, p.rangle(alpha), {
-        walkPhase: p.walkPhase, moving: p.moving, weapon: p.current.def, punch: p.punchAnim, recoil: p.recoilAnim,
-        lying: p.dead, fade: 1, rolling: p.dashTime,
-      });
+      posePerson(this.player, fx, fy, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, rolling: p.dashTime });
       this.player.group.position.y = ground(fx * S, fy * S);
     }
 
@@ -223,27 +201,6 @@ export class Actors3D {
     this.listed.clear();
     for (const ph of g.payphones) this.listed.add(ph);
     sweep(this.phones, this.listed, (pv) => this.group.remove(pv.group));
-
-    // ---- bullets and rockets
-    let ns = 0;
-    for (const pr of g.projectiles) {
-      if (ns >= MAX_SHOTS) break;
-      const x = pr.rx(alpha),
-        y = pr.ry(alpha);
-      const sp = Math.hypot(pr.vx, pr.vy) || 1;
-      this.q.setFromAxisAngle(this.up, -Math.atan2(pr.vy, pr.vx));
-      if (pr.isRocket) this.s3.set(0.9, 0.18, 0.18);
-      else this.s3.set(clamp(pr.age * sp * S, 0.3, pr.weapon.projectile === 'pellet' ? 0.8 : 1.5), 0.05, 0.05);
-      this.m4.compose(this.v3.set(x * S, ground(x * S, y * S) + 1.25, y * S), this.q, this.s3);
-      this.shots.setMatrixAt(ns, this.m4);
-      this.shots.setColorAt(ns, pr.isRocket ? this.olive : this.white);
-      ns++;
-    }
-    this.shots.count = ns;
-    if (ns > 0) {
-      this.shots.instanceMatrix.needsUpdate = true;
-      if (this.shots.instanceColor) this.shots.instanceColor.needsUpdate = true;
-    }
 
     // ---- mission beacon
     const marker = playing ? g.gps.target() : null;

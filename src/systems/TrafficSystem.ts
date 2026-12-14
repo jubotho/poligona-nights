@@ -215,9 +215,8 @@ export class TrafficSystem {
     const npc = g.spawnNpc(v.driverType || v.def.driver, p.x, p.y, { angle: v.angle });
     v.driver = 'none';
     if (v.brain?.kind === 'pursuit') {
-      // a pulled-out officer / gunman keeps fighting and wants the unit back
+      // a pulled-out officer keeps chasing on foot
       npc.homeVehicle = null;
-      npc.hostile = v.brain.faction === 'gang';
       npc.tag = v.tag;
     }
     v.brain = null;
@@ -233,7 +232,6 @@ export class TrafficSystem {
       for (let i = 1; i < b.crewLeft; i++) {
         const p = v.localToWorld(-0.3 * v.halfL, (i % 2 ? 1 : -1) * (v.halfW + 0.7 * M));
         const npc = g.spawnNpc(v.def.crew[i % v.def.crew.length] ?? v.def.driver, p.x, p.y, { angle: v.angle });
-        npc.hostile = b.faction === 'gang';
         npc.tag = v.tag;
       }
     }
@@ -247,7 +245,7 @@ export class TrafficSystem {
     if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ') v.brain.panic = rnd(5, 9);
   }
 
-  /** Gunfire or an explosion nearby: drivers floor it. */
+  /** A fright nearby (a car blowing up, a horn): drivers floor it. */
   panicNear(x: number, y: number, radius: number): void {
     for (const v of this.g.vehicleGrid.queryRadius(x, y, radius)) {
       if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ' && dist(v.x, v.y, x, y) < radius) v.brain.panic = rnd(5, 9);

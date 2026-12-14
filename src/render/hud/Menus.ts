@@ -32,10 +32,8 @@ export class Menus {
     const rows: [string, string][] = [
       ['W A S D / Arrows', 'Move · drive (throttle, brake / reverse, steer)'],
       ['Space', 'Dash-roll on foot · handbrake drift in a car'],
-      ['Mouse / Left click', 'Look and aim · fire or punch'],
-      ['1 – 5 / Scroll', 'Switch weapon'],
-      ['R', 'Reload'],
-      ['F or E', 'Enter / exit / hijack vehicle · answer payphone · talk'],
+      ['Mouse', 'Look around'],
+      ['F or E', 'Get in / out of a car · answer payphone · talk'],
       ['Tab', 'Tactical map (drag, scroll, click = waypoint)'],
       ['T / V', 'Time of day · first / third person'],
       ['H', 'Horn'],
@@ -82,7 +80,7 @@ export class Menus {
     c.fillStyle = '#fff6e8';
     c.fillText(title, w / 2, ty);
     this.k.text(c, 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E', w / 2, ty + 34 * u, `700 ${15 * u}px ${MONO}`, AMBER, 'center');
-    this.k.text(c, 'A crime story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
+    this.k.text(c, 'A story on the real streets of Poligona', w / 2, ty + 60 * u, `${16 * u}px ${UI}`, 'rgba(255,255,255,0.78)', 'center');
 
     const bw = 250 * u,
       bh = 52 * u;
@@ -100,8 +98,8 @@ export class Menus {
     const cw = Math.min(620 * u, w - 40);
     const cx = w / 2 - cw / 2,
       cy = by + 30 * u;
-    if (cy + 290 * u < h) {
-      this.k.panel(c, cx, cy, cw, 276 * u, 'rgba(255,255,255,0.12)');
+    if (cy + 240 * u < h) {
+      this.k.panel(c, cx, cy, cw, 226 * u, 'rgba(255,255,255,0.12)');
       this.controlsList(c, cx + 20, cy + 30 * u, 170 * u);
     }
     const st = this.world.stats;
@@ -136,10 +134,9 @@ export class Menus {
     const rows: [string, string][] = [
       ['Missions passed', `${g.quests.completed.size} / ${QUESTS.length}`],
       ['Cash earned', '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
-      ['Takedowns', String(s.kills)],
       ['Vehicles stolen', String(s.vehiclesStolen)],
       ['Distance driven', `${(s.distanceDriven / 1000).toFixed(1)} km`],
-      ['Wiped out / arrested', `${s.timesWipedOut} / ${s.timesArrested}`],
+      ['In hospital / arrested', `${s.timesWipedOut} / ${s.timesArrested}`],
       ['Time on the street', `${mins} min`],
     ];
     rows.forEach(([k, v], i) => {
@@ -148,13 +145,13 @@ export class Menus {
       this.k.text(c, v, x + pw, ry, `700 ${13 * u}px ${MONO}`, '#ffffff', 'right', false);
     });
 
-    const by = y + 136 * u + 10 * 25 * u + 22 * u;
+    const by = y + 136 * u + 8 * 25 * u + 22 * u;
     const bw = (pw - 36 * u) / 4,
       bh = 48 * u;
     this.button(c, g, 'resume', 'RESUME', x, by, bw, bh, true);
     this.button(c, g, 'time', g.timePreset.id.toUpperCase(), x + (bw + 12 * u), by, bw, bh, false);
     this.button(c, g, 'mute', g.audio.muted ? 'AUDIO OFF' : 'AUDIO ON', x + (bw + 12 * u) * 2, by, bw, bh, false);
     this.button(c, g, 'new', 'NEW GAME', x + (bw + 12 * u) * 3, by, bw, bh, false);
-    this.k.text(c, 'Progress is saved automatically (cash, weapons, missions, stats).', x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    this.k.text(c, 'Progress is saved automatically (cash, missions, stats).', x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }

@@ -6,7 +6,7 @@ import type { Game } from '../../Game';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
 import type { HudKit } from './kit';
 
-/** The in-play overlays: cash / health / stars, objective, toasts, pager, prompts, GPS arrow, banners, crosshair, the wiped-out screen. */
+/** The in-play overlays: cash / health / stars, objective, toasts, pager, prompts, GPS arrow, banners, the hospital and arrest screens. */
 export class StatusHud {
   constructor(
     private readonly k: HudKit,
@@ -71,7 +71,7 @@ export class StatusHud {
     // cash
     const cashY = 16 + sr * 2 + 34 * u;
     this.k.text(c, '$' + Math.round(g.displayCash).toLocaleString('en-US'), right, cashY, `${32 * u}px ${DISPLAY}`, '#b6f5a4', 'right');
-    // health / armour
+    // health
     const bw = 170 * u,
       bh = 9 * u;
     let by = cashY + 12 * u;
@@ -92,7 +92,6 @@ export class StatusHud {
       by += bh + 6 * u;
     };
     bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, 'HEALTH');
-    if (p.armor > 0) bar(p.armor / 100, '#4d8dff', 'ARMOUR');
     this.k.text(c, g.timePreset.name.toUpperCase(), right, by + 11 * u, `700 ${10 * u}px ${UI}`, g.timePreset.accent, 'right');
     if (g.wanted.bustProgress > 0.02) {
       const bx = w / 2 - 110,
@@ -232,7 +231,7 @@ export class StatusHud {
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
     const u = this.k.u;
-    // the arrow circles the crosshair; "up" is straight ahead, where you look
+    // the arrow circles the screen centre; "up" is straight ahead, where you look
     const s = { x: w / 2, y: h / 2 };
     const ang = Math.atan2(t.y - f.y, t.x - f.x) - g.player.lookYaw - Math.PI / 2;
     const R = Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3;
@@ -292,57 +291,21 @@ export class StatusHud {
     c.globalAlpha = 1;
   }
 
-  crosshair(c: CanvasRenderingContext2D, g: Game): void {
-    const p = g.player;
-    const w = p.current.def;
-    const blocked = p.vehicle !== null && !w.driveBy;
-    const spread = w.kind === 'melee' ? 0 : (w.spread + p.bloom) * 190;
-    const r = 7 + spread;
-    c.save();
-    // the mouse turns the view: you aim through the centre of the screen
-    c.translate(g.camera.viewW / 2, g.camera.viewH / 2);
-    c.strokeStyle = 'rgba(0,0,0,0.6)';
-    c.lineWidth = 3.4;
-    const strokeAll = (): void => {
-      c.beginPath();
-      if (blocked) {
-        c.moveTo(-6, -6);
-        c.lineTo(6, 6);
-        c.moveTo(6, -6);
-        c.lineTo(-6, 6);
-      } else {
-        for (let i = 0; i < 4; i++) {
-          const a = (i * Math.PI) / 2;
-          c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          c.lineTo(Math.cos(a) * (r + 7), Math.sin(a) * (r + 7));
-        }
-        c.moveTo(1.2, 0);
-        c.arc(0, 0, 1.2, 0, TAU);
-      }
-      c.stroke();
-    };
-    strokeAll();
-    c.strokeStyle = blocked ? 'rgba(255,255,255,0.4)' : p.reloadLeft > 0 ? AMBER : '#ffffff';
-    c.lineWidth = 1.6;
-    strokeAll();
-    c.restore();
-  }
-
   down(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
     const u = this.k.u;
     const dead = g.life.downKind === 'dead';
     const a = clamp01((3.6 - g.life.respawnTimer) / 0.6);
-    c.fillStyle = dead ? `rgba(90,0,18,${0.5 * a})` : `rgba(8,18,70,${0.55 * a})`;
+    c.fillStyle = dead ? `rgba(240,244,250,${0.55 * a})` : `rgba(8,18,70,${0.55 * a})`;
     c.fillRect(0, 0, w, h);
     c.globalAlpha = a;
-    const title = dead ? 'WIPED OUT' : 'ARRESTED';
+    const title = dead ? 'KNOCKED OUT' : 'ARRESTED';
     c.font = `${96 * u}px ${DISPLAY}`;
     c.textAlign = 'center';
     c.fillStyle = dead ? CYAN : PINK;
     c.fillText(title, w / 2 - 4, h / 2 + 3);
-    c.fillStyle = dead ? '#ff3b4e' : '#6f9bff';
+    c.fillStyle = dead ? '#3a7bd5' : '#6f9bff';
     c.fillText(title, w / 2, h / 2);
-    this.k.text(c, dead ? 'The paramedics know you by name.' : 'The desk sergeant keeps your bail money.', w / 2, h / 2 + 40 * u, `600 ${17 * u}px ${UI}`, '#ffffff', 'center');
+    this.k.text(c, dead ? 'Nothing the paramedics can’t fix.' : 'The desk sergeant keeps your bail money.', w / 2, h / 2 + 40 * u, `600 ${17 * u}px ${UI}`, '#ffffff', 'center');
     c.globalAlpha = 1;
   }
 }

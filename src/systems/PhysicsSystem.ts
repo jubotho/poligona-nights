@@ -79,7 +79,6 @@ export class PhysicsSystem {
       if (!n.alive || n.vehicle) continue;
       n.x += n.vx * dt;
       n.y += n.vy * dt;
-      if (n.dead) continue;
       this.circleVsWorld(n);
     }
     this.separatePeople();

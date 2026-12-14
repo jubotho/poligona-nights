@@ -1,6 +1,6 @@
 import { M, TAU, chance, rnd } from '../core/math';
 
-export type ParticleKind = 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'blood' | 'ring' | 'flash' | 'glass';
+export type ParticleKind = 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'ring' | 'glass';
 
 export interface Particle {
   kind: ParticleKind;
@@ -14,26 +14,20 @@ export interface Particle {
   above: boolean;
 }
 export interface Decal {
-  kind: 'blood' | 'scorch' | 'oil' | 'hole';
+  kind: 'scorch' | 'oil';
   x: number; y: number; r: number; rot: number; born: number; life: number; seed: number;
 }
 export interface Skid { x1: number; y1: number; x2: number; y2: number; w: number; a: number; born: number }
-export interface Casing {
-  x: number; y: number; vx: number; vy: number; z: number; vz: number;
-  rot: number; spin: number; born: number; shell: boolean;
-}
 export interface Popup { text: string; x: number; y: number; color: string; size: number; born: number; life: number }
 export interface LightFx { x: number; y: number; r: number; color: string; life: number; max: number }
 
 const MAX_PARTICLES = 700;
 const MAX_DECALS = 260;
 const MAX_SKIDS = 2600;
-const MAX_CASINGS = 220;
 export const SKID_LIFE = 26;
-export const CASING_LIFE = 14;
 
 /**
- * Simulation state for all the juice: particles, tyre marks, shell casings, decals,
+ * Simulation state for all the juice: particles, tyre marks, decals,
  * transient lights and floating text. Stepped at 60 Hz; drawn by Fx3D (particles) and hud/popups.ts (floating text).
  */
 export class FxSystem {
@@ -41,7 +35,6 @@ export class FxSystem {
   decals: Decal[] = [];
   skids: Skid[] = [];
   skidHead = 0;
-  casings: Casing[] = [];
   popups: Popup[] = [];
   lights: LightFx[] = [];
   time = 0;
@@ -96,18 +89,6 @@ export class FxSystem {
       size: rnd(3, 6), grow: rnd(8, 14), rot: 0, spin: 0, color: '150,132,104', drag: 2, above: false,
     });
   }
-  blood(x: number, y: number, angle: number, count: number): void {
-    for (let i = 0; i < count; i++) {
-      const a = angle + rnd(-0.8, 0.8),
-        s = M * rnd(2, 9);
-      const life = rnd(0.18, 0.4);
-      this.add({
-        kind: 'blood', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: rnd(1.2, 2.6), grow: 0,
-        rot: 0, spin: 0, color: '#9e0f1e', drag: 5, above: false,
-      });
-    }
-    if (chance(0.5)) this.decal('blood', x + Math.cos(angle) * rnd(6, 20), y + Math.sin(angle) * rnd(6, 20), rnd(0.2, 0.45) * M);
-  }
   glass(x: number, y: number, count: number): void {
     for (let i = 0; i < count; i++) {
       const a = rnd(0, TAU),
@@ -122,11 +103,6 @@ export class FxSystem {
   /** Expanding shockwave ring. */
   ring(x: number, y: number, radius: number, color = '255,220,160', life = 0.45): void {
     this.add({ kind: 'ring', x, y, vx: 0, vy: 0, life, max: life, size: radius * 0.15, grow: radius / life, rot: 0, spin: 0, color, drag: 0, above: true });
-  }
-  /** Muzzle flash sprite + a short light. */
-  flash(x: number, y: number, angle: number, size: number): void {
-    this.add({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.05, max: 0.05, size: size * 9, grow: 0, rot: angle, spin: 0, color: '255,214,120', drag: 0, above: false });
-    this.light(x, y, size * 7 * M, '255,200,120', 0.07);
   }
   light(x: number, y: number, r: number, color: string, life: number): void {
     if (this.lights.length > 40) this.lights.shift();
@@ -144,15 +120,6 @@ export class FxSystem {
       this.skids[this.skidHead] = s;
       this.skidHead = (this.skidHead + 1) % MAX_SKIDS;
     }
-  }
-  /** Eject a casing to the right of the firing direction. */
-  casing(x: number, y: number, angle: number, shell: boolean): void {
-    if (this.casings.length >= MAX_CASINGS) this.casings.shift();
-    const a = angle + Math.PI / 2 + rnd(-0.4, 0.4),
-      s = M * rnd(2.5, 4.5);
-    this.casings.push({
-      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 6, vz: rnd(30, 55), rot: rnd(0, TAU), spin: rnd(-28, 28), born: this.time, shell,
-    });
   }
   popup(text: string, x: number, y: number, color = '#ffffff', size = 14, life = 1.3): void {
     if (this.popups.length > 40) this.popups.shift();
@@ -195,33 +162,12 @@ export class FxSystem {
       l.life -= dt;
       if (l.life <= 0) this.lights.splice(i, 1);
     }
-    for (const c of this.casings) {
-      if (c.z <= 0 && c.vz === 0) continue;
-      c.vz -= 260 * dt;
-      c.z += c.vz * dt;
-      c.x += c.vx * dt;
-      c.y += c.vy * dt;
-      c.rot += c.spin * dt;
-      if (c.z <= 0) {
-        c.z = 0;
-        if (Math.abs(c.vz) > 30) {
-          c.vz = -c.vz * 0.4; // bounce
-          c.vx *= 0.5;
-          c.vy *= 0.5;
-          c.spin *= 0.5;
-        } else {
-          c.vz = 0;
-          c.vx = c.vy = c.spin = 0;
-        }
-      }
-    }
-    while (this.casings.length && this.time - this.casings[0]!.born > CASING_LIFE) this.casings.shift();
     while (this.decals.length && this.time - this.decals[0]!.born > this.decals[0]!.life) this.decals.shift();
     while (this.popups.length && this.time - this.popups[0]!.born > this.popups[0]!.life) this.popups.shift();
   }
 
   clear(): void {
-    this.particles.length = this.decals.length = this.skids.length = this.casings.length = this.popups.length = this.lights.length = 0;
+    this.particles.length = this.decals.length = this.skids.length = this.popups.length = this.lights.length = 0;
     this.skidHead = 0;
   }
 }

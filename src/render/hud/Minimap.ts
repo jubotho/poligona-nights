@@ -90,7 +90,6 @@ export class Minimap {
       for (const v of g.vehicles) if (v.brain?.faction === 'police' && !v.wreck) dot(v.x, v.y, 3.4, blink ? '#ff3b4e' : '#4d8dff');
       for (const n of g.npcs) if (n.active && n.type.faction === 'police') dot(n.x, n.y, 2.4, blink ? '#4d8dff' : '#ff3b4e');
     }
-    for (const n of g.npcs) if (n.active && n.hostile && n.type.faction === 'gang') dot(n.x, n.y, 2.6, '#ff4d5e');
     for (const v of g.vehicles) if (v.brain?.faction === 'gang' && !v.wreck) dot(v.x, v.y, 3.2, '#ff4d5e');
     if (g.gps.waypoint) dot(g.gps.waypoint.x, g.gps.waypoint.y, 4, CYAN, true);
     const target = g.quests.marker();

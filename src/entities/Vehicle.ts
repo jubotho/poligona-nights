@@ -33,7 +33,6 @@ export interface VehicleBrain {
   crewOut: Npc[];
   crewLeft: number;
   deployTimer: number;
-  shootTimer: number;
   // shared
   stuck: number;
   reversing: number;
@@ -46,7 +45,7 @@ export interface VehicleBrain {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, shootTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, blockedBy: 0,
   };
 }
 

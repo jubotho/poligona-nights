@@ -113,9 +113,27 @@ try {
   await page.keyboard.up('w');
   const drive = await game(() => ({ inCar: window.__game.player.vehicle?.def.id, km: window.__game.stats.distanceDriven, stolen: window.__game.stats.vehiclesStolen, wanted: window.__game.wanted.level }));
   check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
-  // (traffic is random: bumping a pedestrian may still raise the wanted level)
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   await shot('2-driving');
+
+  // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt
+  const ghost = await game(() => {
+    const g = window.__game, v = g.player.vehicle;
+    const n = g.spawnNpc('civilian', v.x + Math.cos(v.angle) * 4 * 14, v.y + Math.sin(v.angle) * 4 * 14, { tag: 'smoke_ghost' });
+    n.brain = 'contact';
+    const x0 = n.x, y0 = n.y;
+    v.vx = Math.cos(v.angle) * 12 * 14;
+    v.vy = Math.sin(v.angle) * 12 * 14;
+    let through = false;
+    for (let i = 0; i < 40; i++) {
+      g.step(1 / 60);
+      if (Math.hypot(v.x - n.x, v.y - n.y) < 1.2 * 14) through = true;
+    }
+    const out = { through, alive: n.alive, moved: Math.hypot(n.x - x0, n.y - y0) / 14, wanted: g.wanted.level };
+    n.alive = false;
+    return out;
+  });
+  check('your car passes through people', ghost.through && ghost.alive && ghost.moved < 0.3 && ghost.wanted === 0, `moved ${ghost.moved.toFixed(2)} m, wanted ${ghost.wanted}`);
   // brake to a stop with the real key (held only until the car stands: held longer it reverses), then step out
   await page.keyboard.down('s');
   await page.waitForTimeout(100);
@@ -129,6 +147,22 @@ try {
   await page.keyboard.press('f');
   await until(() => !window.__game.player.vehicle);
   check('gets out of the car', await game(() => !window.__game.player.vehicle), `at ${stopped.toFixed(1)} m/s`);
+
+  // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots
+  const arrest = await game(() => {
+    const g = window.__game, p = g.player;
+    g.wanted.setLevel(2);
+    g.spawnNpc('cop', p.x + 14, p.y, {});
+    let busted = false;
+    for (let i = 0; i < 480 && !busted; i++) {
+      g.step(1 / 60);
+      busted = g.life.downKind === 'busted';
+    }
+    const hp = p.health;
+    for (let i = 0; i < 300; i++) g.step(1 / 60);
+    return { busted, hp, after: g.life.downKind, wanted: g.wanted.level };
+  });
+  check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, ph = g.payphones.find((p) => p.ringing); g.player.place(ph.x + 10, ph.y, 0); });
@@ -147,7 +181,7 @@ try {
   check('mission starts', quest.id !== '', quest.id);
   check('GPS points at the objective', quest.gps === 'OBJECTIVE');
 
-  // ---- aim and fire through the projection
+  // ---- the projection: screen ↔ world
   const aim = await game(() => {
     const g = window.__game, p = g.player;
     // a spot 10 m ahead, where the hero looks
@@ -158,7 +192,7 @@ try {
   });
   check('screen ↔ world round trip', aim < 0.2, `${aim.toFixed(3)} m`);
 
-  // ---- death fails the mission and respawns
+  // ---- a trip to hospital fails the mission, then you come round
   const death = await game(() => {
     const g = window.__game;
     g.player.invuln = 0;
@@ -167,8 +201,8 @@ try {
     for (let i = 0; i < 300; i++) g.step(1 / 60);
     return { down, after: g.life.downKind, hp: g.player.health, quest: g.quests.active?.def.id ?? '', banner: g.messages.banner?.title ?? '' };
   });
-  check('death → respawn', death.down === 'dead' && death.after === '' && death.hp > 0);
-  check('death fails the mission', death.quest === '' && death.banner === 'MISSION FAILED');
+  check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
+  check('hospital fails the mission', death.quest === '' && death.banner === 'MISSION FAILED');
 
   // ---- the views, map, pause. V: first person ⇄ third person
   await page.keyboard.press('v');

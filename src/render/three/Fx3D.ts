@@ -106,15 +106,13 @@ class SpriteBatch {
   }
 }
 
-const BLOOD = new THREE.Color('#760a16');
 const SOOT = new THREE.Color('#0c0a0a');
 const OIL = new THREE.Color('#0c0c10');
-const BRASS = new THREE.Color('#d9a441');
 
 /**
  * The FxSystem in 3D: smoke that rises, sparks, fireballs, shockwaves, debris,
- * blood and scorch marks on the ground, tyre marks, and short-lived lights for
- * explosions and muzzle flashes.
+ * scorch and oil marks on the ground, tyre marks, and short-lived lights for
+ * explosions.
  */
 export class Fx3D {
   readonly group = new THREE.Group();
@@ -165,11 +163,10 @@ export class Fx3D {
     for (const d of fx.decals) {
       const fade = clamp01((d.life - (now - d.born)) / 8);
       if (fade <= 0) continue;
-      const c = d.kind === 'blood' ? BLOOD : d.kind === 'scorch' ? SOOT : OIL;
-      const a = (d.kind === 'blood' ? 0.8 : d.kind === 'scorch' ? 0.85 : 0.6) * fade;
+      const c = d.kind === 'scorch' ? SOOT : OIL;
+      const a = (d.kind === 'scorch' ? 0.85 : 0.6) * fade;
       soft.add(d.x * S, ground(d.x * S, d.y * S) + 0.1, d.y * S, d.r * S * (d.kind === 'scorch' ? 1.15 : 0.95), c, a, 2, d.rot);
     }
-    for (const c of fx.casings) soft.add(c.x * S, ground(c.x * S, c.y * S) + 0.06 + c.z * S * 0.4, c.y * S, 0.05, BRASS, 1, 3, c.rot);
 
     // ---- particles: the simulation is flat, so height comes from each particle's age
     for (const p of fx.particles) {
@@ -192,14 +189,8 @@ export class Fx3D {
         case 'spark':
           glow.add(x, gy + 0.9 + Math.sin(t * Math.PI) * 0.8, z, Math.max(0.08, size * 1.4), parseColor(p.color), t, 0);
           break;
-        case 'flash':
-          glow.add(x, gy + 1.3, z, size * 0.9, parseColor(p.color), 0.95, 0);
-          break;
         case 'ring':
           glow.add(x, gy + 0.6, z, size, parseColor(p.color), t * 0.8, 1);
-          break;
-        case 'blood':
-          soft.add(x, gy + 0.2 + Math.sin(t * Math.PI) * 0.9, z, size * 1.1, parseColor(p.color), t, 0);
           break;
         default:
           // debris and glass tumble through a short arc

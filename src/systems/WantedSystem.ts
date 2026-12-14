@@ -8,9 +8,9 @@ import type { PoliceResponse } from '../data/wanted';
 const SIGHT = 52 * M;
 
 /**
- * 1–5 star heat. Crimes need witnesses, stars escalate the police response
- * (more units → lethal force → SWAT), and the heat only fades once no officer
- * has had line of sight for a while.
+ * 1–5 star heat. Crimes need witnesses, stars bring more police cars, and the heat
+ * only fades once no officer has had line of sight for a while. The police never
+ * shoot: they chase you down and arrest you.
  */
 export class WantedSystem {
   heat = 0;
@@ -36,9 +36,6 @@ export class WantedSystem {
   get response(): PoliceResponse {
     return POLICE_RESPONSE[this.level] ?? POLICE_RESPONSE[0]!;
   }
-  get lethal(): boolean {
-    return this.response.lethal;
-  }
   /** 0..1 — how close the player is to shaking the heat (drives the blinking stars). */
   get evading(): number {
     return this.level > 0 && !this.seen ? clamp01(this.unseen / this.response.evadeTime) : 0;
@@ -48,7 +45,7 @@ export class WantedSystem {
   private witnessed(x: number, y: number): boolean {
     const g = this.g;
     for (const n of g.npcGrid.queryRadius(x, y, 30 * M)) {
-      if (!n.active || n.type.faction === 'gang' || n.state === 'down') continue;
+      if (!n.active || n.type.faction === 'gang') continue;
       if (dist(n.x, n.y, x, y) < 30 * M && g.world.lineOfSight(n.x, n.y, x, y)) return true;
     }
     for (const v of g.vehicleGrid.queryRadius(x, y, 26 * M)) {
@@ -214,12 +211,10 @@ export class WantedSystem {
     let cuffing = false;
     if (this.level > 0 && !g.player.dead && g.player.invuln <= 0) {
       const slow = Math.hypot(p.vx, p.vy) < 1.5 * M;
-      if (!this.lethal || slow) {
-        for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
-          if (!n.active || n.type.faction !== 'police' || n.state === 'down') continue;
-          const reach = (p.inVehicle ? 2.6 : 1.5) * M;
-          if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
-        }
+      for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
+        if (!n.active || n.type.faction !== 'police') continue;
+        const reach = (p.inVehicle ? 2.6 : 1.5) * M;
+        if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
     this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / 1.6 : -dt * 1.5));

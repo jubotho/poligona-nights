@@ -11,7 +11,7 @@ const DESPAWN = 120 * M;
 
 /**
  * Ambient street life: spawns pedestrians on pavements and footways near the
- * player, removes them when far away, and spreads panic when shots are fired.
+ * player, removes them when far away, and spreads a fright (a horn, a car blowing up).
  */
 export class PedestrianSystem {
   private edges: NearPicker<NavEdge>;
@@ -24,9 +24,6 @@ export class PedestrianSystem {
       mid,
       40 * M,
     );
-    g.bus.on('WEAPON_FIRED', (e) => {
-      if (e.loudness > 0) this.panic(e.x, e.y, (10 + e.loudness * 26) * M);
-    });
     g.bus.on('EXPLOSION', (e) => this.panic(e.x, e.y, e.radius + 42 * M));
   }
 
@@ -58,10 +55,6 @@ export class PedestrianSystem {
     for (const n of g.npcs) {
       if (!n.alive) continue;
       const hidden = !g.camera.isVisible(n.x, n.y, 3 * M);
-      if (n.dead) {
-        if ((n.deadTime > 22 && hidden) || n.deadTime > 70) n.alive = false;
-        continue;
-      }
       if (n.vehicle || n.tag) continue;
       const d = dist(n.x, n.y, f.x, f.y);
       if (n.fading && hidden) {

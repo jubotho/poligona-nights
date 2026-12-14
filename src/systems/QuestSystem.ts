@@ -10,8 +10,6 @@ export interface TaggedState {
   alive: boolean;
   x: number;
   y: number;
-  /** NPC has turned on the player. */
-  hostile: boolean;
 }
 
 /**
@@ -27,8 +25,6 @@ export interface QuestHost {
   wantedLevel(): number;
   /** State of the first entity carrying `tag` (vehicle, NPC or pickup). */
   tagged(tag: string): TaggedState;
-  /** Living NPCs carrying any of the tags. */
-  aliveTargets(tags: string[]): { x: number; y: number }[];
   /** Tags of NPCs riding in the vehicle the player is driving. */
   passengerTags(): string[];
   /** Mark the vehicle the player is driving as the mission vehicle `tag`. */
@@ -41,7 +37,7 @@ export interface QuestMarker {
   y: number;
   /** Arrival radius in px (0 for moving targets). */
   radius: number;
-  kind: 'place' | 'vehicle' | 'person' | 'target';
+  kind: 'place' | 'vehicle' | 'person';
 }
 
 export interface ActiveQuest {
@@ -113,9 +109,9 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
   },
   TALK_TO_NPC: {
     check(ctx) {
-      // talks are over if the contact is dead or already shooting
+      // nothing to talk about once the contact is gone
       const s = ctx.host.tagged(ctx.step.tag ?? '');
-      return !s.exists || !s.alive || s.hostile;
+      return !s.exists || !s.alive;
     },
     marker(ctx) {
       const s = ctx.host.tagged(ctx.step.tag ?? '');
@@ -156,24 +152,6 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
           ctx.q.done = true;
         }
       },
-    },
-  },
-  ELIMINATE_TARGET: {
-    check(ctx) {
-      return ctx.host.aliveTargets((ctx.step.tag ?? '').split(',')).length === 0;
-    },
-    marker(ctx) {
-      const p = ctx.host.questPlayer();
-      let best: QuestMarker | null = null,
-        bestD = Infinity;
-      for (const t of ctx.host.aliveTargets((ctx.step.tag ?? '').split(','))) {
-        const d = Math.hypot(t.x - p.x, t.y - p.y);
-        if (d < bestD) {
-          bestD = d;
-          best = { x: t.x, y: t.y, radius: 0, kind: 'target' };
-        }
-      }
-      return best;
     },
   },
   LOSE_WANTED_LEVEL: {
@@ -258,16 +236,11 @@ export class QuestSystem {
       );
     }
     // failure conditions
-    this.unsub.push(bus.on('PLAYER_DIED', () => this.fail('You were wiped out')));
+    this.unsub.push(bus.on('PLAYER_DIED', () => this.fail('You ended up in hospital')));
     this.unsub.push(bus.on('PLAYER_BUSTED', () => this.fail('You were arrested')));
     this.unsub.push(
       bus.on('VEHICLE_DESTROYED', (e) => {
         if (e.vehicle.tag && this.protects(e.vehicle.tag)) this.fail('The vehicle was destroyed');
-      }),
-    );
-    this.unsub.push(
-      bus.on('NPC_KILLED', (e) => {
-        if (e.npc.tag && this.protects(e.npc.tag)) this.fail('Your contact is dead');
       }),
     );
   }
@@ -396,7 +369,6 @@ export class QuestSystem {
     const { step, q } = ctx;
     let text = step.text;
     if (text.includes('{place}')) text = text.replace('{place}', step.at ? this.host.resolveAnchor(step.at).label : '');
-    if (text.includes('{n}')) text = text.replace('{n}', String(this.host.aliveTargets((step.tag ?? '').split(',')).length));
     if (text.includes('{time}')) {
       const s = Math.max(0, Math.ceil(q.timer));
       text = text.replace('{time}', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);

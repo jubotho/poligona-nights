@@ -16,7 +16,6 @@ import { PICKUP_BY_ID, WORLD_CONFIG } from './data/world';
 import type { IntelMarker, Payphone, Pickup } from './entities/Entity';
 import { Npc } from './entities/Npc';
 import { Player } from './entities/Player';
-import type { Projectile } from './entities/Projectile';
 import { Vehicle } from './entities/Vehicle';
 import { Gps } from './game/Gps';
 import { Interaction } from './game/Interaction';
@@ -36,7 +35,6 @@ import { PhysicsSystem } from './systems/PhysicsSystem';
 import { QuestSystem } from './systems/QuestSystem';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { WantedSystem } from './systems/WantedSystem';
-import { WeaponSystem } from './systems/WeaponSystem';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
 
@@ -46,7 +44,7 @@ import type { WorldMap } from './world/WorldMap';
  * accumulator in main.ts; rendering reads this state and interpolates.
  *
  * Behaviour lives in the modules it owns — `src/systems/` for the world
- * (traffic, physics, weapons, police, quests…) and `src/game/` for the player's
+ * (traffic, physics, police, quests…) and `src/game/` for the player's
  * side of things (controls, cars, interaction, life, GPS, messages, saving).
  * Add new behaviour there, not here.
  */
@@ -61,7 +59,6 @@ export class Game {
   player = new Player();
   vehicles: Vehicle[] = [];
   npcs: Npc[] = [];
-  projectiles: Projectile[] = [];
   pickups: Pickup[] = [];
   payphones: Payphone[] = [];
   intel: IntelMarker[] = [];
@@ -71,7 +68,6 @@ export class Game {
   readonly traffic: TrafficSystem;
   readonly peds: PedestrianSystem;
   readonly wanted: WantedSystem;
-  readonly weapons: WeaponSystem;
   readonly quests: QuestSystem;
   readonly dialog: DialogSystem;
 
@@ -120,7 +116,6 @@ export class Game {
     this.story = new StoryHost(this);
     this.physics = new PhysicsSystem(this);
     this.wanted = new WantedSystem(this);
-    this.weapons = new WeaponSystem(this);
     this.traffic = new TrafficSystem(this);
     this.peds = new PedestrianSystem(this);
     this.quests = new QuestSystem(this.story);
@@ -130,9 +125,6 @@ export class Game {
       const a = world.resolveAnchor(q.payphone);
       this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label, ringing: false });
     }
-    this.bus.on('NPC_KILLED', (e) => {
-      if (e.byPlayer) this.stats.kills++;
-    });
     this.resetWorld();
   }
 
@@ -145,7 +137,6 @@ export class Game {
   resetWorld(): void {
     this.vehicles = [];
     this.npcs = [];
-    this.projectiles = [];
     this.pickups = [];
     this.intel = [];
     this.fx.clear();
@@ -163,8 +154,6 @@ export class Game {
     p.aimX = start.x + Math.cos(start.angle) * 50;
     p.aimY = start.y + Math.sin(start.angle) * 50;
     p.cash = WORLD_CONFIG.startingCash;
-    for (const w of WORLD_CONFIG.startingWeapons) p.giveWeapon(w.weapon, w.ammo);
-    p.select(WORLD_CONFIG.startingWeapons[WORLD_CONFIG.startingWeapons.length - 1]!.weapon);
     this.displayCash = p.cash;
 
     for (const pk of WORLD_CONFIG.pickups) {
@@ -200,7 +189,6 @@ export class Game {
       this.controls.drive();
     } else {
       p.moveX = p.moveY = 0;
-      p.wantFire = false;
     }
     p.update(dt);
     if (p.vehicle) {
@@ -210,13 +198,11 @@ export class Game {
     }
     for (const n of this.npcs) if (n.alive) n.update(dt, this);
     this.traffic.update(dt);
-    if (playing) this.weapons.updatePlayer(dt);
     this.physics.step(dt);
     if (p.vehicle) {
       p.x = p.vehicle.x;
       p.y = p.vehicle.y;
     }
-    this.weapons.updateProjectiles(dt);
     this.vehicleUse.update(dt);
     this.peds.update(dt);
     this.fx.update(dt);
@@ -234,10 +220,9 @@ export class Game {
     this.messages.update();
     this.presentation.update(dtFixed);
 
-    // sweep the dead
+    // sweep what left the world
     if (this.vehicles.some((v) => !v.alive)) this.vehicles = this.vehicles.filter((v) => v.alive);
     if (this.npcs.some((n) => !n.alive)) this.npcs = this.npcs.filter((n) => n.alive);
-    if (this.projectiles.some((pr) => !pr.alive)) this.projectiles = this.projectiles.filter((pr) => pr.alive);
     this.displayCash += (p.cash - this.displayCash) * 0.14;
     if (Math.abs(p.cash - this.displayCash) < 0.6) this.displayCash = p.cash;
   }
@@ -284,8 +269,6 @@ export class Game {
     const n = new Npc(getNpcType(typeId));
     const p = this.world.pushOutOfBuildings(x, y, n.radius + 2);
     n.place(p.x, p.y, opts.angle ?? rnd(0, Math.PI * 2));
-    n.homeX = p.x;
-    n.homeY = p.y;
     n.tag = opts.tag ?? '';
     n.character = opts.character ?? '';
     this.npcs.push(n);
@@ -316,19 +299,6 @@ export class Game {
 
   reportCrime(crime: string, x: number, y: number): void {
     if (this.state === 'playing') this.wanted.report(crime, x, y);
-  }
-
-  makeHostile(tag: string, one?: Npc): void {
-    const rouse = (n: Npc): void => {
-      if (!n.hostile) n.fireCooldown = Math.max(n.fireCooldown, rnd(0.6, 1.4));
-      n.hostile = true;
-    };
-    if (one) rouse(one);
-    if (!tag) return;
-    for (const n of this.npcs) if (n.alive && !n.dead && n.tag === tag && n.brain === 'hostile') rouse(n);
-    // one of a quest's crews opening fire brings the rest of that crew in
-    const group = (this.quests.step()?.tag ?? '').split(',');
-    if (group.includes(tag)) for (const n of this.npcs) if (n.alive && !n.dead && group.includes(n.tag) && n.brain === 'hostile') rouse(n);
   }
 
   cycleTime(): void {

@@ -40,9 +40,10 @@ export interface DialogTree {
 }
 
 const rel = (u: number, v: number): AnchorSpec => ({ kind: 'rel', u, v, snap: 'yard' });
-export const SMG_CACHE: AnchorSpec = { kind: 'road', name: 'Спас Капелков', t: 0.6, snap: 'yard', fallback: rel(0.2, 0.3) };
-export const SHOTGUN_CACHE: AnchorSpec = { kind: 'road', name: 'Боян Дамянов', t: 0.35, snap: 'yard', fallback: rel(0.75, 0.6) };
-export const ARMOR_CACHE: AnchorSpec = { kind: 'landmark', name: 'Мегапарк', snap: 'yard', fallback: rel(0.45, 0.75) };
+/** Real places the contacts point you to (marked on the map as intel). */
+const YARDS_SHORTCUT: AnchorSpec = { kind: 'road', name: 'Спас Капелков', t: 0.6, snap: 'yard', fallback: rel(0.2, 0.3) };
+const BACK_STREETS: AnchorSpec = { kind: 'road', name: 'Боян Дамянов', t: 0.35, snap: 'yard', fallback: rel(0.75, 0.6) };
+const MEGAPARK: AnchorSpec = { kind: 'landmark', name: 'Мегапарк', snap: 'yard', fallback: rel(0.45, 0.75) };
 
 export const DIALOGS: DialogTree[] = [
   // ------------------------------------------------------------ mission 1
@@ -73,8 +74,8 @@ export const DIALOGS: DialogTree[] = [
       },
       intel: {
         speaker: 'vasko',
-        text: 'Cops lose interest when they lose sight. Cut through the yards between the panelki — cruisers hate kerbs. And somebody left a little friend under the trees on Spas Kapelkov. I marked your map.',
-        effects: [{ type: 'intel', at: SMG_CACHE, label: 'Weapon cache' }, { type: 'setFlag', flag: 'boost_intel', value: true }],
+        text: 'Cops lose interest when they lose sight. Cut through the yards between the panelki — cruisers hate kerbs. The yards off Spas Kapelkov are the best of them. I marked your map.',
+        effects: [{ type: 'intel', at: YARDS_SHORTCUT, label: 'Yards shortcut' }, { type: 'setFlag', flag: 'boost_intel', value: true }],
         next: 'b',
       },
       go: {
@@ -97,11 +98,11 @@ export const DIALOGS: DialogTree[] = [
       },
       b: {
         speaker: 'rumi',
-        text: 'It has to be a yellow cab — nobody looks twice at one in Sofia. Borrow one. Kiro’s boys want what Doncho carries and they will come for you. Keep him breathing, then drop him at Liguria.',
+        text: 'It has to be a yellow cab — nobody looks twice at one in Sofia. Borrow one. Kiro’s boys want the parcel Doncho carries and they will tail you. Keep moving, then drop him at Liguria.',
         choices: [
           { label: 'One yellow cab, coming up.', tone: 'accept', next: 'go' },
-          { label: 'A cab, an ambush and a fare? That’s triple tariff.', tone: 'push', next: 'haggle', hideIfFlag: 'cab_haggled' },
-          { label: 'Who exactly is coming for us?', tone: 'ask', next: 'intel', hideIfFlag: 'cab_intel' },
+          { label: 'A cab, a chase and a fare? That’s triple tariff.', tone: 'push', next: 'haggle', hideIfFlag: 'cab_haggled' },
+          { label: 'Who exactly is following us?', tone: 'ask', next: 'intel', hideIfFlag: 'cab_intel' },
           { label: 'I don’t do taxis.', tone: 'decline', next: 'no' },
         ],
       },
@@ -113,8 +114,8 @@ export const DIALOGS: DialogTree[] = [
       },
       intel: {
         speaker: 'rumi',
-        text: 'Two dark saloons, tinted glass. They ram first and shoot second. A parked taxi is a coffin — stay moving. And a pump-action fell off a truck behind Boyan Damyanov. It’s on your map now.',
-        effects: [{ type: 'intel', at: SHOTGUN_CACHE, label: 'Shotgun' }, { type: 'setFlag', flag: 'cab_intel', value: true }],
+        text: 'Two dark saloons, tinted glass. They try to box you in — a parked taxi is a caught taxi, so stay moving. The back streets behind Boyan Damyanov are too tight for them. It’s on your map now.',
+        effects: [{ type: 'intel', at: BACK_STREETS, label: 'Back streets' }, { type: 'setFlag', flag: 'cab_intel', value: true }],
         next: 'b',
       },
       go: {
@@ -137,7 +138,7 @@ export const DIALOGS: DialogTree[] = [
       },
       b: {
         speaker: 'stoyan',
-        text: 'They are sitting on a stash that belongs to the block fund. I want it back. Talk to him first — Kiro loves his own voice. If words fail… I didn’t see anything. I never do.',
+        text: 'They are sitting on a stash that belongs to the block fund — the money for the lift. I want it back. Talk to him. Kiro loves his own voice, and he still fears his mother.',
         choices: [
           { label: 'Consider it collected.', tone: 'accept', next: 'go' },
           { label: 'The block fund can afford more than that.', tone: 'push', next: 'haggle', hideIfFlag: 'shake_haggled' },
@@ -153,7 +154,7 @@ export const DIALOGS: DialogTree[] = [
       },
       intel: {
         speaker: 'stoyan',
-        text: 'Five. Kiro, two with automatic toys, and two more who would rather be home. Talk nicely and the lazy ones may wander off. And keep the garages between you and them — they can’t shoot through concrete.',
+        text: 'Kiro and three lads who would rather be home playing on their phones. Talk to Kiro — the lads only do what he says. And his mother lives on the fourth floor of our block. Just saying.',
         effects: [{ type: 'setFlag', flag: 'shake_intel', value: true }],
         next: 'b',
       },
@@ -171,10 +172,10 @@ export const DIALOGS: DialogTree[] = [
     nodes: {
       a: {
         speaker: 'kiro',
-        text: 'Well, well. Bai Stoyan sends a delivery boy. Are you lost, or just tired of living?',
+        text: 'Well, well. Bai Stoyan sends a delivery boy. Are you lost, or just brave?',
         choices: [
-          { label: 'The stash belongs to the block. Hand it over and everybody walks.', tone: 'accept', next: 'talk' },
-          { label: 'I’m not here to talk.', tone: 'push', next: 'fight' },
+          { label: 'That money fixes the lift. Your mother lives on the fourth floor, Kiro.', tone: 'accept', next: 'talk' },
+          { label: 'Give it back, or the whole block hears about it at the bus stop.', tone: 'push', next: 'shame' },
           { label: 'Who is really backing you, Kiro?', tone: 'ask', next: 'backing', hideIfFlag: 'kiro_backing' },
         ],
       },
@@ -186,19 +187,13 @@ export const DIALOGS: DialogTree[] = [
       },
       talk: {
         speaker: 'kiro',
-        text: 'You know what? I respect a man who asks nicely. Boys — you two, go get banitsa. Fewer witnesses this way.',
-        effects: [{ type: 'action', action: { do: 'dismiss', tag: 'kiro_muscle' } }],
-        next: 'talk2',
-      },
-      talk2: {
-        speaker: 'kiro',
-        text: 'Now. Where were we? Ah, yes. The part where you don’t leave.',
+        text: '…She does. And she calls me every time the lift gets stuck. Fine. The bag is by the garages. Tell her it was my idea.',
         effects: [{ type: 'outcome', value: 'negotiated' }],
       },
-      fight: {
+      shame: {
         speaker: 'kiro',
-        text: 'Finally — someone honest in this neighbourhood. BOYS!',
-        effects: [{ type: 'bonus', quest: 'panelka_shakedown', mult: 1.2 }, { type: 'outcome', value: 'firefight' }],
+        text: 'The bus stop? Where Baba Penka sits? …You play dirty. Take it, take it — the bag is by the garages. Boys, we were never here.',
+        effects: [{ type: 'bonus', quest: 'panelka_shakedown', mult: 1.2 }, { type: 'outcome', value: 'shamed' }],
       },
     },
   },
@@ -214,11 +209,11 @@ export const DIALOGS: DialogTree[] = [
       },
       b: {
         speaker: 'mira',
-        text: 'A grey van waits by the cash centre, engine warm. Stay alive for forty-five seconds, then my jammer blinds dispatch and you melt away to the safehouse off Ambassador Pardew street. Simple.',
+        text: 'A grey van waits by the cash centre, engine warm. Stay out of handcuffs for forty-five seconds, then my jammer blinds dispatch and you melt away to the safehouse off Ambassador Pardew street. Simple.',
         choices: [
           { label: 'Simple. Start the clock.', tone: 'accept', next: 'go' },
           { label: '“Simple” costs extra.', tone: 'push', next: 'haggle', hideIfFlag: 'escape_haggled' },
-          { label: 'What do I need to survive this?', tone: 'ask', next: 'intel', hideIfFlag: 'escape_intel' },
+          { label: 'How do I stay ahead of them?', tone: 'ask', next: 'intel', hideIfFlag: 'escape_intel' },
           { label: 'I like my freedom.', tone: 'decline', next: 'no' },
         ],
       },
@@ -230,8 +225,8 @@ export const DIALOGS: DialogTree[] = [
       },
       intel: {
         speaker: 'mira',
-        text: 'Armour, and something loud. I stashed a vest by the Megapark tower — check your map. And don’t fight them on Tsarigradsko: SWAT vans own the straight lines. Stay in the tight streets.',
-        effects: [{ type: 'intel', at: ARMOR_CACHE, label: 'Body armour' }, { type: 'setFlag', flag: 'escape_intel', value: true }],
+        text: 'Don’t race them on Tsarigradsko: the patrol cars own the straight lines. Lose them round the Megapark tower and stay in the tight streets — check your map.',
+        effects: [{ type: 'intel', at: MEGAPARK, label: 'Lose them here' }, { type: 'setFlag', flag: 'escape_intel', value: true }],
         next: 'b',
       },
       go: {

@@ -30,7 +30,7 @@ export interface VehicleDef {
   parkedWeight: number;
   /**
    * NPC type id (see npcs.ts) behind the wheel, and of each crew member for response
-   * units. Crew members carrying a drive-by weapon shoot from the windows.
+   * units (police officers get out to arrest a suspect who is on foot or stopped).
    */
   driver: string;
   crew: string[];
@@ -205,21 +205,11 @@ const BASE: VehicleDef[] = [
     features: ['policeLivery', 'lightbar', 'bullbar'],
   },
   {
-    id: 'swat', name: 'SWAT Van',
-    length: 6.0, width: 2.3, mass: 4200, maxSpeed: 31, reverseSpeed: 7, accel: 6.8, brake: 15,
-    grip: 22, driftGrip: 7, steer: 0.48, health: 420,
-    colors: ['#1d2430'],
-    trafficWeight: 0, parkedWeight: 0, driver: 'swat', crew: ['swat', 'swat', 'swat'], siren: true,
-    engine: { idle: 40, range: 95, rough: 0.8 },
-    style: { cabinStart: 0.74, cabinEnd: 0.9, corner: 0.16, taper: 0.04, roof: 'body', glass: '#0d1218', trim: '#0e1117' },
-    features: ['cargo', 'lightbar', 'bullbar', 'swatLivery'],
-  },
-  {
     id: 'gangcar', name: 'Tinted Saloon',
     length: 4.7, width: 1.86, mass: 1500, maxSpeed: 38, reverseSpeed: 9, accel: 10, brake: 19,
     grip: 27, driftGrip: 7, steer: 0.58, health: 150,
     colors: ['#121317', '#1a1420', '#231a14'],
-    trafficWeight: 0, parkedWeight: 0, driver: 'thug', crew: ['thug_smg', 'thug'], siren: false,
+    trafficWeight: 0, parkedWeight: 0, driver: 'tracksuit', crew: [], siren: false,
     engine: { idle: 60, range: 170, rough: 0.45 },
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.1, roof: 'body', glass: '#05070a', trim: '#b8962e' },
     features: ['chromeBumpers'],

@@ -2,7 +2,7 @@ import { angleLerp, lerp } from '../core/math';
 import type { PickupDef } from '../data/world';
 
 let nextId = 1;
-export type EntityKind = 'player' | 'vehicle' | 'npc' | 'projectile';
+export type EntityKind = 'player' | 'vehicle' | 'npc';
 
 /**
  * Base transform shared by everything that moves. `px/py/pangle` hold the state

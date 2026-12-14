@@ -1,5 +1,5 @@
 export type Action =
-  | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'reload'
+  | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact'
   | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn';
 
 /** Rebindable: change the key codes here. */
@@ -10,7 +10,6 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   right: ['KeyD', 'ArrowRight'],
   action: ['Space'],
   interact: ['KeyF', 'KeyE'],
-  reload: ['KeyR'],
   map: ['Tab'],
   time: ['KeyT'],
   mute: ['KeyM'],
@@ -144,7 +143,7 @@ export class InputManager {
   anyPressed(): boolean {
     return this.edges.size > 0 || this.mouse.pressed;
   }
-  /** A UI element handled the click: do not let it also fire the weapon. */
+  /** A UI element handled the click: do not let the game see it too. */
   consumeClick(): void {
     this.mouse.pressed = false;
     this.mouse.down = false;

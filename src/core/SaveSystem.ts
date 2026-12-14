@@ -1,10 +1,10 @@
 const KEY = 'poligona-nights-save-v1';
 
 export interface SaveStats {
-  kills: number;
   vehiclesStolen: number;
   missionsCompleted: number;
   distanceDriven: number;
+  /** Times a crash put the player in hospital. */
   timesWipedOut: number;
   timesArrested: number;
   playTime: number;
@@ -14,9 +14,6 @@ export interface SaveStats {
 export interface SaveData {
   version: 1;
   cash: number;
-  /** Unlocked weapons with their ammunition. */
-  weapons: Record<string, { mag: number; reserve: number }>;
-  currentWeapon: string;
   completedQuests: string[];
   flags: Record<string, string | number | boolean>;
   stats: SaveStats;
@@ -27,7 +24,7 @@ export interface SaveData {
 
 export function emptyStats(): SaveStats {
   return {
-    kills: 0, vehiclesStolen: 0, missionsCompleted: 0, distanceDriven: 0,
+    vehiclesStolen: 0, missionsCompleted: 0, distanceDriven: 0,
     timesWipedOut: 0, timesArrested: 0, playTime: 0, cashEarned: 0,
   };
 }
@@ -40,19 +37,17 @@ function storage(): Storage | null {
   }
 }
 
-/** localStorage persistence of progress: cash, weapons, completed quests, stats. */
+/** localStorage persistence of progress: cash, completed quests, stats. */
 export const SaveSystem = {
   load(): SaveData | null {
     try {
       const raw = storage()?.getItem(KEY);
       if (!raw) return null;
       const data = JSON.parse(raw) as Partial<SaveData>;
-      if (data.version !== 1 || typeof data.cash !== 'number' || !data.weapons) return null;
+      if (data.version !== 1 || typeof data.cash !== 'number') return null;
       return {
         version: 1,
         cash: data.cash,
-        weapons: data.weapons,
-        currentWeapon: data.currentWeapon ?? '',
         completedQuests: Array.isArray(data.completedQuests) ? data.completedQuests : [],
         flags: data.flags ?? {},
         stats: { ...emptyStats(), ...(data.stats ?? {}) },

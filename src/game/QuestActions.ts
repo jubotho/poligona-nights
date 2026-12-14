@@ -25,7 +25,6 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
       const ang = (i / Math.max(1, count)) * Math.PI * 2 + (count > 1 ? 0.6 : 0),
         r = count > 1 ? rnd(1.6, 3.2) * M : 0;
       const n = g.spawnNpc(a.npc, at.x + Math.cos(ang) * r, at.y + Math.sin(ang) * r, { tag: a.tag, character: i === 0 ? a.character : undefined });
-      n.hostile = !!a.hostile;
       // scripted people wait where they are put until the quest gives them a role
       if (n.brain === 'civilian' || n.brain === 'follower') n.brain = 'contact';
     }
@@ -34,8 +33,8 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
     const at = g.world.resolveAnchor(a.at);
     g.spawnPickup(a.pickup, at.x, at.y, { tag: a.tag });
   },
-  ambush(g, a) {
-    // hostile crews pull out of side streets around the player
+  chase(g, a) {
+    // a crew's cars pull out of side streets around the player and tail them
     const p = g.playerTarget();
     const nav = g.world.nav;
     let made = 0;
@@ -49,26 +48,17 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.persistent = true;
+      // nobody gets out: they only try to box the player in
       v.brain = makeBrain('pursuit', 'gang');
-      v.brain.crewLeft = Math.max(1, v.def.crew.length);
       made++;
     }
   },
   setWanted(g, a) {
     g.wanted.setLevel(a.level, a.mode ?? 'set', a.hold ?? 0);
   },
-  makeHostile(g, a) {
-    for (const n of g.npcs) {
-      if (n.tag !== a.tag || n.dead) continue;
-      n.brain = 'hostile';
-      n.hostile = true;
-      // they still have to draw: a beat to dive for cover
-      n.fireCooldown = Math.max(n.fireCooldown, rnd(1.3, 2.4));
-    }
-  },
   dismiss(g, a) {
     for (const n of g.npcs) {
-      if (n.tag !== a.tag || n.dead) continue;
+      if (n.tag !== a.tag) continue;
       if (n.vehicle) {
         const v = n.vehicle;
         v.passengers = v.passengers.filter((o) => o !== n);
@@ -77,14 +67,13 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
         n.place(q.x, q.y, v.angle);
       }
       n.tag = '';
-      n.hostile = false;
       n.brain = 'civilian';
       n.state = 'walk';
       n.fading = true;
     }
   },
   follow(g, a) {
-    for (const n of g.npcs) if (n.tag === a.tag && !n.dead) n.brain = 'follower';
+    for (const n of g.npcs) if (n.tag === a.tag) n.brain = 'follower';
   },
   despawn(g, a) {
     for (const n of g.npcs) if (n.tag === a.tag) n.alive = false;
@@ -96,12 +85,6 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
   },
   setTime(g, a) {
     g.setTime(a.preset);
-  },
-  giveWeapon(g, a) {
-    g.player.giveWeapon(a.weapon, a.ammo);
-  },
-  giveArmor(g, a) {
-    g.player.armor = Math.max(g.player.armor, a.amount);
   },
   giveCash(g, a) {
     g.addCash(a.amount);

@@ -1,8 +1,5 @@
 import { SaveSystem, emptyStats } from '../core/SaveSystem';
-import { clamp } from '../core/math';
 import { TIME_PRESETS } from '../data/timeOfDay';
-import { WEAPON_BY_ID } from '../data/weapons';
-import { WORLD_CONFIG } from '../data/world';
 import type { Game } from '../Game';
 
 /** Seconds of quiet play between autosaves. */
@@ -27,7 +24,7 @@ export class Session {
     g.resetWorld();
     this.begin();
     g.messages.page('player', 'New in Poligona. Somewhere a payphone is ringing — follow the pink GPS arrow and press F to answer.');
-    g.messages.notify('WASD move · Mouse looks · Click fire · F enter cars · Tab map · V view', '#28e0ff');
+    g.messages.notify('WASD drive · Mouse looks · F in / out of cars · H horn · Tab map · V view', '#28e0ff');
   }
 
   continueGame(): void {
@@ -41,20 +38,6 @@ export class Session {
     const p = g.player;
     p.cash = save.cash;
     g.displayCash = p.cash;
-    p.weapons.clear();
-    const basic = WORLD_CONFIG.startingWeapons[0]!.weapon;
-    p.giveWeapon(basic, 0);
-    for (const [id, ammo] of Object.entries(save.weapons)) {
-      if (!WEAPON_BY_ID[id]) continue; // weapon removed from the registry since the save
-      p.giveWeapon(id, 0);
-      const slot = p.weapons.get(id);
-      if (slot) {
-        slot.mag = clamp(ammo.mag, 0, slot.def.magSize);
-        slot.reserve = Math.max(0, ammo.reserve);
-      }
-    }
-    p.select(basic);
-    p.select(save.currentWeapon);
     g.quests.completed = new Set(save.completedQuests);
     g.flags = save.flags;
     g.stats = save.stats;
@@ -67,10 +50,8 @@ export class Session {
   save(): void {
     const g = this.g;
     const p = g.player;
-    const weapons: Record<string, { mag: number; reserve: number }> = {};
-    for (const [id, s] of p.weapons) weapons[id] = { mag: s.mag, reserve: s.reserve };
     this.hasSave = SaveSystem.save({
-      cash: p.cash, weapons, currentWeapon: p.current.def.id, completedQuests: [...g.quests.completed],
+      cash: p.cash, completedQuests: [...g.quests.completed],
       flags: g.flags, stats: g.stats, timeOfDay: g.timePreset.id, muted: g.audio.muted,
     });
     this.sinceSave = 0;

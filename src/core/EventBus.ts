@@ -7,11 +7,10 @@ export interface GameEvents {
   VEHICLE_STOLEN: { vehicle: Vehicle; hijacked: boolean };
   VEHICLE_EXITED: { vehicle: Vehicle };
   VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean };
-  NPC_KILLED: { npc: Npc; byPlayer: boolean; headshot: boolean; cause: string };
   NPC_TALKED: { npc: Npc };
   CRIME_COMMITTED: { crime: string; x: number; y: number };
   WANTED_CHANGED: { level: number; previous: number };
-  WEAPON_FIRED: { weapon: string; x: number; y: number; loudness: number; byPlayer: boolean };
+  /** A car blew up. */
   EXPLOSION: { x: number; y: number; radius: number; byPlayer: boolean };
   PLAYER_DIED: { cause: string };
   PLAYER_BUSTED: Record<string, never>;

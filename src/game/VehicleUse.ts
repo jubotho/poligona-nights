@@ -1,4 +1,4 @@
-import { M, clamp01, dist, lerp, rnd } from '../core/math';
+import { M, clamp, clamp01, dist, lerp, rnd } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
@@ -7,6 +7,10 @@ import type { Game } from '../Game';
  * The player and cars: getting in and out, damage, fire and wrecks, tyre marks,
  * and the player's own car (`WORLD_CONFIG.starterVehicle`).
  */
+/** How far a car blowing up reaches, and how hard it hits the cars around it. */
+const BLAST_RADIUS = 6.4 * M;
+const BLAST_DAMAGE = 150;
+
 export class VehicleUse {
   /** The player's own car. */
   homeCar: Vehicle | null = null;
@@ -56,7 +60,6 @@ export class VehicleUse {
     v.input.handbrake = false;
     p.vehicle = v;
     p.vx = p.vy = 0;
-    p.reloadLeft = 0;
     p.place(v.x, v.y, v.angle);
     this.lastDriveX = v.x;
     this.lastDriveY = v.y;
@@ -64,7 +67,7 @@ export class VehicleUse {
     if (stolen) {
       g.stats.vehiclesStolen++;
       g.bus.emit('VEHICLE_STOLEN', { vehicle: v, hijacked });
-      g.reportCrime(police ? 'cop_assault' : hijacked ? 'carjack' : 'vehicle_theft', v.x, v.y);
+      g.reportCrime(police ? 'police_car_theft' : hijacked ? 'carjack' : 'vehicle_theft', v.x, v.y);
     }
     g.bus.emit('VEHICLE_ENTERED', { vehicle: v, stolen });
   }
@@ -99,7 +102,7 @@ export class VehicleUse {
     v.input.handbrake = false;
     // passengers climb out too
     v.passengers.forEach((n, i) => {
-      if (!n.alive || n.dead) return;
+      if (!n.alive) return;
       const q = v.localToWorld(-0.3 * v.halfL - i * 10, side);
       const safe = g.world.pushOutOfBuildings(q.x, q.y, n.radius + 2);
       n.vehicle = null;
@@ -136,9 +139,45 @@ export class VehicleUse {
     v.sirenOn = false;
     v.chainTimer = -1;
     v.wreckTime = 0;
-    g.weapons.explode(v.x, v.y, 6.4 * M, 150, byPlayer);
+    this.blast(v.x, v.y, BLAST_RADIUS, byPlayer);
     g.bus.emit('VEHICLE_DESTROYED', { vehicle: v, byPlayer });
     if (byPlayer) g.reportCrime('vehicle_destroyed', v.x, v.y);
+  }
+
+  /**
+   * A car going up: fire, smoke and a bang, a shove (and damage) to the cars around,
+   * which may go up in turn. People only get a fright: they run (PedestrianSystem
+   * hears the EXPLOSION), and you on foot are pushed back, unhurt.
+   */
+  private blast(x: number, y: number, radius: number, byPlayer: boolean): void {
+    const g = this.g;
+    g.fx.explosionFx(x, y, radius);
+    g.audio.explosion(x, y, clamp(radius / (7 * M), 0.6, 1.3));
+    const pt = g.playerTarget();
+    g.camera.addTrauma(clamp01(1.25 - dist(x, y, pt.x, pt.y) / (radius * 4)) * 0.9);
+    for (const v of g.vehicleGrid.queryRadius(x, y, radius + 6 * M)) {
+      if (!v.alive || v.wreck) continue;
+      const d = Math.max(0, dist(x, y, v.x, v.y) - v.halfW);
+      if (d > radius) continue;
+      const f = Math.pow(1 - d / radius, 0.7);
+      const a = Math.atan2(v.y - y, v.x - x);
+      const k = (11 * M * f * 1300) / v.mass;
+      v.vx += Math.cos(a) * k;
+      v.vy += Math.sin(a) * k;
+      v.spin += rnd(-3, 3) * f;
+      this.damage(v, BLAST_DAMAGE * f * 0.9, byPlayer, 'explosion');
+      // a destroyed car goes up moments later: chain explosions
+      if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = rnd(0.2, 0.55);
+    }
+    const p = g.player;
+    const d = dist(x, y, p.x, p.y);
+    if (!p.dead && !p.vehicle && d < radius) {
+      const f = Math.pow(1 - d / radius, 0.7);
+      const a = Math.atan2(p.y - y, p.x - x);
+      p.knockX += Math.cos(a) * 14 * M * f;
+      p.knockY += Math.sin(a) * 14 * M * f;
+    }
+    g.bus.emit('EXPLOSION', { x, y, radius, byPlayer });
   }
 
   // ------------------------------------------------------------- the home car

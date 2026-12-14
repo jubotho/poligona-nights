@@ -1,4 +1,3 @@
-import { damp } from './math';
 import type { AABB, Vec2 } from './math';
 
 /** How the 3D view maps between the screen and the world. */
@@ -24,8 +23,8 @@ const NO_VIEW: CameraProjector = {
 /**
  * What gameplay knows about the screen: its size and, through the 3D view's projector,
  * which world point is under a screen point and what the player can see. It also turns
- * hits, blasts and recoil into camera shake (`addTrauma`, `kick`), stepped at 60 Hz and
- * applied by the camera rigs as small turns of the view.
+ * crashes and blasts into camera shake (`addTrauma`), stepped at 60 Hz and applied by
+ * the camera rigs as small turns of the view.
  */
 export class Camera {
   /** Viewport in CSS pixels. */
@@ -33,11 +32,10 @@ export class Camera {
   viewH = 720;
   /** Installed by the 3D view. */
   projector: CameraProjector = NO_VIEW;
-  /** Shake of the current step, radians of yaw and pitch (pitch includes the recoil climb). */
+  /** Shake of the current step, radians of yaw and pitch. */
   shakeYaw = 0;
   shakePitch = 0;
   private trauma = 0;
-  private climb = 0;
   private time = 0;
 
   resize(w: number, h: number): void {
@@ -48,19 +46,14 @@ export class Camera {
   addTrauma(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
   }
-  /** Recoil: the view climbs by `amount` (a weapon's `recoil`) and settles back. */
-  kick(amount: number): void {
-    this.climb = Math.min(0.12, this.climb + amount * 0.006);
-  }
 
   update(dt: number): void {
     this.time += dt;
     this.trauma = Math.max(0, this.trauma - 1.5 * dt);
-    this.climb = damp(this.climb, 0, 10, dt);
     const s = this.trauma * this.trauma * 0.03;
     const t = this.time * 42;
     this.shakeYaw = (Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1.7)) * 0.5 * s;
-    this.shakePitch = (Math.sin(t * 1.7 + 4.1) + Math.sin(t * 3.3 + 0.3)) * 0.5 * s + this.climb;
+    this.shakePitch = (Math.sin(t * 1.7 + 4.1) + Math.sin(t * 3.3 + 0.3)) * 0.5 * s;
   }
 
   worldToScreen(wx: number, wy: number): Vec2 {

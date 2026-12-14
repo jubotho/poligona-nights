@@ -1,31 +1,21 @@
 import type { Game } from '../Game';
 import { M, angleLerp, chance, damp, dist, pick, rnd } from '../core/math';
 import type { NpcTypeDef } from '../data/npcs';
-import { WORLD_CONFIG, weaponPickup } from '../data/world';
-import { MELEE_WEAPON, getWeapon } from '../data/weapons';
-import type { WeaponDef } from '../data/weapons';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
 import type { Vehicle } from './Vehicle';
 
-export type NpcState = 'idle' | 'walk' | 'flee' | 'combat' | 'down' | 'dead';
+export type NpcState = 'idle' | 'walk' | 'flee' | 'chase';
 
-export interface HitInfo {
-  byPlayer: boolean;
-  headshot?: boolean;
-  /** Knock-back velocity (px/s). */
-  kx?: number;
-  ky?: number;
-  cause: string;
-}
-
-/** Pedestrians, police, gang members, couriers and contacts. Behaviour = `BRAINS[type.brain]`. */
+/**
+ * Pedestrians, police, couriers and contacts. Behaviour = `BRAINS[type.brain]`.
+ * Nobody here can be hurt: the game is peaceful (owner, 2026-12-15).
+ */
 export class Npc extends Entity {
   readonly kind = 'npc' as const;
   override radius = 0.42 * M;
   readonly type: NpcTypeDef;
   brain: NpcTypeDef['brain'];
-  health: number;
   state: NpcState = 'walk';
   readonly look: { shirt: string; pants: string; skin: string; hair: string };
   readonly pace = rnd(0.85, 1.15);
@@ -36,45 +26,30 @@ export class Npc extends Entity {
   lateral = rnd(0.2, 0.9);
   idleTimer = 0;
   stuckTimer = 0;
-  // threats
+  // running away from a scare
   fleeX = 0;
   fleeY = 0;
   fleeTimer = 0;
   fleeTurn = 0;
   /** Delay before a nearby panic reaches this pedestrian. */
   alertDelay = -1;
-  // combat
-  weapon: WeaponDef | null;
-  fireCooldown = rnd(0.2, 0.8);
-  burstLeft = 0;
+  // police: where they last saw the player
   sees = false;
   senseTimer = rnd(0, 0.2);
   lastSeenX = 0;
   lastSeenY = 0;
-  strafe = chance(0.5) ? 1 : -1;
-  strafeTimer = 0;
-  hostile = false;
-  homeX = 0;
-  homeY = 0;
   path: NavNode[] = [];
   pathI = 0;
   pathTimer = 0;
   // vehicles
   /** Riding in this vehicle (not drawn, not simulated on foot). */
   vehicle: Vehicle | null = null;
-  /** The unit this officer / gunman climbed out of. */
+  /** The unit this officer climbed out of. */
   homeVehicle: Vehicle | null = null;
   // presentation + misc
   walkPhase = rnd(0, 6);
-  deadTime = 0;
-  downTimer = 0;
-  hitFlash = 0;
-  recoilAnim = 0;
-  punchAnim = 0;
   /** Dialog contact shown as a portrait (character id). */
   character = '';
-  knockX = 0;
-  knockY = 0;
   /** Leaves the world as soon as nobody is looking. */
   fading = false;
 
@@ -82,121 +57,43 @@ export class Npc extends Entity {
     super();
     this.type = type;
     this.brain = type.brain;
-    this.health = type.health;
-    this.weapon = type.weapon ? getWeapon(type.weapon) : null;
     const l = type.look;
     this.look = { shirt: pick(l.shirts), pants: pick(l.pants), skin: pick(l.skins), hair: pick(l.hairs) };
     this.radius = 0.42 * M * (0.92 + l.build * 0.08);
   }
 
-  get dead(): boolean {
-    return this.state === 'dead';
-  }
-  /** Standing in the world (alive, not riding in a vehicle). */
+  /** Standing in the world (not riding in a vehicle). */
   get active(): boolean {
-    return this.alive && this.state !== 'dead' && this.vehicle === null;
+    return this.alive && this.vehicle === null;
   }
 
   startFlee(fromX: number, fromY: number, time: number): void {
-    if (this.dead || this.state === 'down' || this.brain !== 'civilian') return;
+    if (this.brain !== 'civilian') return;
     this.state = 'flee';
     this.fleeX = fromX;
     this.fleeY = fromY;
     this.fleeTimer = Math.max(this.fleeTimer, time);
   }
 
-  knockDown(vx: number, vy: number, time: number): void {
-    if (this.dead) return;
-    this.state = 'down';
-    this.downTimer = time;
-    this.knockX = vx;
-    this.knockY = vy;
-    this.angle = Math.atan2(vy, vx);
-  }
-
-  damage(g: Game, amount: number, hit: HitInfo): void {
-    if (this.dead || !this.alive) return;
-    this.health -= amount;
-    this.hitFlash = 1;
-    if (hit.kx !== undefined && hit.ky !== undefined) {
-      this.knockX += hit.kx;
-      this.knockY += hit.ky;
-    }
-    g.fx.blood(this.x, this.y, Math.atan2(hit.ky ?? 0, hit.kx ?? 1), amount > 30 ? 9 : 5);
-    const cop = this.type.faction === 'police';
-    if (this.health <= 0) {
-      this.health = 0;
-      this.state = 'dead';
-      this.deadTime = 0;
-      this.vehicle = null;
-      this.angle = Math.atan2(hit.ky ?? Math.sin(this.angle), hit.kx ?? Math.cos(this.angle));
-      g.fx.decal('blood', this.x, this.y, rnd(0.7, 1.2) * M);
-      const [lo, hi] = this.type.cash;
-      if (hi > 0) g.spawnPickup(WORLD_CONFIG.lootPickup, this.x + rnd(-8, 8), this.y + rnd(-8, 8), { amount: Math.round(rnd(lo, hi)), expires: 45 });
-      const drop = this.weapon && chance(this.type.dropWeaponChance) ? weaponPickup(this.weapon.id) : undefined;
-      if (drop) g.spawnPickup(drop.id, this.x + rnd(-10, 10), this.y + rnd(-10, 10), { expires: 60 });
-      if (hit.byPlayer) {
-        g.reportCrime(cop ? 'cop_murder' : 'murder', this.x, this.y);
-        if (hit.headshot) g.fx.popup('HEADSHOT', this.x, this.y - 14, '#ff2e88', 15);
-      }
-      g.bus.emit('NPC_KILLED', { npc: this, byPlayer: hit.byPlayer, headshot: !!hit.headshot, cause: hit.cause });
-      return;
-    }
-    if (hit.byPlayer) {
-      g.reportCrime(cop ? 'cop_assault' : 'assault', this.x, this.y);
-      if (this.brain === 'hostile' && !this.hostile) g.makeHostile(this.tag, this);
-      if (this.brain === 'civilian') {
-        // most people run; the brave (or foolish) ones swing back
-        if (chance(this.type.courage)) {
-          this.brain = 'hostile';
-          this.hostile = true;
-          this.weapon = MELEE_WEAPON;
-        } else this.startFlee(g.player.x, g.player.y, rnd(7, 11));
-      }
-    }
-  }
-
   update(dt: number, g: Game): void {
-    this.hitFlash = Math.max(0, this.hitFlash - dt * 4);
-    this.recoilAnim = Math.max(0, this.recoilAnim - dt * 9);
-    this.punchAnim = Math.max(0, this.punchAnim - dt * 5);
-    if (this.state === 'dead') {
-      this.deadTime += dt;
-      this.vx = damp(this.vx, 0, 7, dt) + this.knockX;
-      this.vy = damp(this.vy, 0, 7, dt) + this.knockY;
-      this.knockX = damp(this.knockX, 0, 9, dt);
-      this.knockY = damp(this.knockY, 0, 9, dt);
-      return;
-    }
     if (this.vehicle) {
-      // riding: glued to the seat
-      this.x = this.vehicle.x;
-      this.y = this.vehicle.y;
-      this.vx = this.vy = 0;
-      if (this.vehicle.wreck) {
-        const v = this.vehicle;
+      const v = this.vehicle;
+      if (v.wreck) {
+        // the car is done for: climb out beside it, unhurt
         this.vehicle = null;
-        this.damage(g, 999, { byPlayer: v.lastHitByPlayer, cause: 'explosion' });
+        v.passengers = v.passengers.filter((o) => o !== this);
+        const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 0.8 * M), v.y + Math.cos(v.angle) * (v.halfW + 0.8 * M), this.radius + 2);
+        this.place(q.x, q.y, v.angle);
+        this.startFlee(v.x, v.y, rnd(6, 10));
+        return;
       }
-      return;
-    }
-    if (this.state === 'down') {
-      this.downTimer -= dt;
-      this.vx = this.knockX;
-      this.vy = this.knockY;
-      this.knockX = damp(this.knockX, 0, 5, dt);
-      this.knockY = damp(this.knockY, 0, 5, dt);
-      if (this.downTimer <= 0) {
-        this.state = 'walk';
-        if (this.brain === 'civilian') this.startFlee(this.x - this.knockX, this.y - this.knockY, rnd(6, 10));
-      }
+      // riding: glued to the seat
+      this.x = v.x;
+      this.y = v.y;
+      this.vx = this.vy = 0;
       return;
     }
     BRAINS[this.brain](this, g, dt);
-    this.vx += this.knockX;
-    this.vy += this.knockY;
-    this.knockX = damp(this.knockX, 0, 10, dt);
-    this.knockY = damp(this.knockY, 0, 10, dt);
   }
 }
 
@@ -291,12 +188,10 @@ function sense(n: Npc, g: Game, dt: number): number {
   n.senseTimer -= dt;
   if (n.senseTimer <= 0) {
     n.senseTimer = 0.2;
-    const was = n.sees;
     n.sees = d < n.type.sightRange * M && g.world.lineOfSight(n.x, n.y, t.x, t.y);
     if (n.sees) {
       n.lastSeenX = t.x;
       n.lastSeenY = t.y;
-      if (!was) n.fireCooldown = Math.max(n.fireCooldown, n.type.reaction * rnd(0.5, 1));
     }
   }
   return d;
@@ -319,63 +214,6 @@ function pathTo(n: Npc, g: Game, tx: number, ty: number, speed: number, dt: numb
     return;
   }
   if (steer(n, node.x, node.y, speed, dt, 1.8 * M)) n.pathI++;
-}
-
-function shootAt(n: Npc, g: Game, dt: number, d: number): void {
-  const w = n.weapon;
-  if (!w) return;
-  const t = g.playerTarget();
-  n.fireCooldown -= dt;
-  if (w.kind === 'melee') {
-    if (d < (w.range + 0.3) * M && n.fireCooldown <= 0) {
-      n.fireCooldown = w.fireInterval * 1.6 + rnd(0, 0.3);
-      n.punchAnim = 1;
-      g.weapons.npcMelee(n, w);
-    }
-    return;
-  }
-  if (n.fireCooldown > 0) return;
-  // lead a moving target a little, then add the shooter's own error
-  const lead = d / (w.bulletSpeed * M);
-  const ax = t.x + t.vx * lead * 0.6,
-    ay = t.y + t.vy * lead * 0.6;
-  const speedErr = 1 + Math.hypot(t.vx, t.vy) / (14 * M);
-  const err = w.spread * n.type.aimError * speedErr + 0.02;
-  g.weapons.fire(n, w, Math.atan2(ay - n.y, ax - n.x) + rnd(-err, err));
-  n.recoilAnim = 1;
-  if (w.auto) {
-    if (n.burstLeft <= 0) n.burstLeft = Math.round(rnd(2, 4));
-    n.burstLeft--;
-    n.fireCooldown = n.burstLeft > 0 ? w.fireInterval : n.type.reaction * rnd(0.8, 1.5);
-  } else n.fireCooldown = Math.max(w.fireInterval, n.type.reaction * rnd(0.7, 1.4));
-}
-
-/** Shared gunfight movement: close to a comfortable range, then strafe. */
-function fight(n: Npc, g: Game, dt: number, d: number): void {
-  const t = g.playerTarget();
-  const w = n.weapon;
-  const range = (w && w.kind !== 'melee' ? n.type.fireRange : 1.2) * M;
-  n.state = 'combat';
-  face(n, t.x, t.y, dt, 12);
-  if (w && w.kind === 'melee') {
-    steer(n, t.x, t.y, n.type.run * M, dt, 1.0 * M, false);
-  } else if (d > range * 0.75) {
-    steer(n, t.x, t.y, n.type.run * 0.8 * M, dt, 1 * M, false);
-  } else {
-    n.strafeTimer -= dt;
-    if (n.strafeTimer <= 0) {
-      n.strafeTimer = rnd(0.7, 1.8);
-      n.strafe = chance(0.3) ? 0 : chance(0.5) ? 1 : -1;
-    }
-    const dx = (t.x - n.x) / (d || 1),
-      dy = (t.y - n.y) / (d || 1);
-    const back = d < range * 0.35 ? -0.7 : 0;
-    const sp = n.type.walk * 1.5 * M;
-    n.vx = damp(n.vx, (-dy * n.strafe + dx * back) * sp, 8, dt);
-    n.vy = damp(n.vy, (dx * n.strafe + dy * back) * sp, 8, dt);
-    if (n.strafe !== 0 || back !== 0) n.walkPhase += dt * 4;
-  }
-  if (d < range) shootAt(n, g, dt, d);
 }
 
 /** Walk back to the unit this NPC came from and climb in. True while doing so. */
@@ -428,39 +266,14 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     const t = g.playerTarget();
     // suspect is driving off: get back in and give chase
     if (t.inVehicle && d > 26 * M && Math.hypot(t.vx, t.vy) > 5 * M && returnToVehicle(n, g, dt)) return;
-    if (n.sees && w.lethal) {
-      fight(n, g, dt, d);
-    } else if (n.sees || d < 5 * M) {
-      n.state = 'combat';
+    // run the suspect down to put the cuffs on (WantedSystem does the arresting)
+    if (n.sees || d < 5 * M) {
+      n.state = 'chase';
       steer(n, t.x, t.y, n.type.run * M, dt, 1.0 * M);
       face(n, t.x, t.y, dt);
     } else {
       n.state = 'walk';
       pathTo(n, g, w.lastKnownX, w.lastKnownY, n.type.run * 0.9 * M, dt);
-    }
-  },
-
-  hostile(n, g, dt) {
-    const t = g.playerTarget();
-    if (!n.hostile) {
-      halt(n, dt);
-      n.state = 'idle';
-      if (dist(n.x, n.y, t.x, t.y) < 14 * M) face(n, t.x, t.y, dt, 5);
-      return;
-    }
-    if (g.player.dead) {
-      halt(n, dt);
-      return;
-    }
-    const d = sense(n, g, dt);
-    if (n.sees) fight(n, g, dt, d);
-    else {
-      n.state = 'walk';
-      pathTo(n, g, n.lastSeenX || t.x, n.lastSeenY || t.y, n.type.run * 0.85 * M, dt);
-      if (dist(n.x, n.y, n.lastSeenX, n.lastSeenY) < 3 * M) {
-        n.lastSeenX = t.x;
-        n.lastSeenY = t.y;
-      }
     }
   },
 

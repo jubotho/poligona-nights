@@ -2,9 +2,6 @@ import type { Game } from '../Game';
 import { M, angleDiff, clamp, clamp01, dist, lerp, rnd } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
-import { getNpcType } from '../data/npcs';
-import { getWeapon } from '../data/weapons';
-import type { WeaponDef } from '../data/weapons';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge } from '../world/NavGraph';
 
@@ -108,7 +105,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   };
   tmpN.length = 0;
   g.npcGrid.queryRadius(v.x + fx * look * 0.4, v.y + fy * look * 0.4, look * 0.5 + 3 * M, tmpN);
-  for (const n of tmpN) if (n.active && n.state !== 'down') person(n.x, n.y, n.radius);
+  for (const n of tmpN) if (n.active) person(n.x, n.y, n.radius);
   const p = g.player;
   if (!p.vehicle && !p.dead) person(p.x, p.y, p.radius);
   return Math.max(0, allowed);
@@ -254,28 +251,9 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   if (!blocked || squeezing) unstick(v, dt, target > 1 * M);
 }
 
-const driveByCache = new Map<string, WeaponDef | null>();
-/** The drive-by capable weapon carried by somebody in this vehicle's crew, if any. */
-function driveByWeapon(v: Vehicle): WeaponDef | null {
-  let w = driveByCache.get(v.def.id);
-  if (w === undefined) {
-    w = null;
-    for (const id of [...v.def.crew, v.def.driver]) {
-      const weapon = getNpcType(id).weapon;
-      if (weapon && getWeapon(weapon).driveBy) {
-        w = getWeapon(weapon);
-        break;
-      }
-    }
-    driveByCache.set(v.def.id, w);
-  }
-  return w;
-}
-
 function deploy(v: Vehicle, g: Game): void {
   const b = v.brain!;
   const crew = v.def.crew;
-  const hostile = b.faction === 'gang';
   for (let i = 0; i < b.crewLeft; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const along = (i < 2 ? 0.25 : -0.5) * v.halfL;
@@ -283,7 +261,6 @@ function deploy(v: Vehicle, g: Game): void {
     const spot = g.world.isInsideBuilding(p.x, p.y) ? v.localToWorld(-v.halfL - 0.8 * M, 0) : p;
     const npc = g.spawnNpc(crew[i % crew.length] ?? v.def.driver, spot.x, spot.y, { angle: v.angle });
     npc.homeVehicle = v;
-    npc.hostile = hostile;
     npc.tag = v.tag;
     b.crewOut.push(npc);
   }
@@ -295,9 +272,9 @@ function deploy(v: Vehicle, g: Game): void {
 }
 
 /**
- * Pursuit units (police and hostile crews): route along the road graph with A*,
- * switch to direct interception when the target is in sight, and drop the crew
- * off when the suspect is on foot or stopped.
+ * Pursuit units (police, and a crew's cars tailing you in a mission): route along the
+ * road graph with A*, switch to direct interception when the target is in sight, and
+ * (police) drop the officers off to arrest a suspect who is on foot or stopped. Nobody shoots.
  */
 export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   const b = v.brain!;
@@ -309,14 +286,14 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
     v.input.brake = 1;
     v.input.steer = 0;
     b.deployTimer += dt;
-    b.crewOut = b.crewOut.filter((c) => c.alive && !c.dead);
+    b.crewOut = b.crewOut.filter((c) => c.alive);
     if (b.crewLeft > 0) {
       // somebody climbed back in
       v.driver = 'ai';
       const everyoneBack = b.crewOut.length === 0;
       if (everyoneBack || b.deployTimer > 30) b.state = b.faction === 'police' && g.wanted.level === 0 ? 'leaving' : 'drive';
     } else if (b.crewOut.length === 0 && b.deployTimer > 1) {
-      // crew wiped out: an empty car anyone can take
+      // the crew wandered off: an empty car anyone can take
       v.brain = null;
       v.driver = 'none';
       v.sirenOn = false;
@@ -406,15 +383,4 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   holdSpeed(v, want);
   v.input.handbrake = Math.abs(v.input.steer) > 0.95 && v.speed > 16 * M;
   unstick(v, dt, want > 1 * M);
-
-  // hostile crews spray from the windows
-  if (b.faction === 'gang' && sees && d < 22 * M) {
-    b.shootTimer -= dt;
-    if (b.shootTimer <= 0) {
-      // short bursts with pauses to reload and duck
-      b.shootTimer = rnd(0.16, 0.26) + (Math.random() < 0.3 ? rnd(1.0, 2.0) : 0);
-      const w = driveByWeapon(v);
-      if (w) g.weapons.fireFromVehicle(v, w, Math.atan2(t.y - v.y, t.x - v.x) + rnd(-0.2, 0.2), b.faction);
-    }
-  }
 }

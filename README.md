@@ -1,11 +1,12 @@
 # Poligona Nights
 
-An open-world crime/action game that runs in the browser, set on the **real street
+A peaceful open-world driving game that runs in the browser, set on the **real street
 and building layout of Poligona, Sofia** and a kilometre around it on every side
 (about 3.2 × 3 km, including parts of Mladost, Druzhba and Slatina; the area is
 `src/data/mapArea.json`). The 3D world streams in 200 m cells around the camera.
-Steal cars on Tsarigradsko Shose, answer ringing payphones, outrun the police
-through the panel-block yards and work your way through four missions.
+Drive Tsarigradsko Shose, answer ringing payphones, outrun the police through the
+panel-block yards and work your way through four missions. Nobody gets hurt: there
+are no weapons and no blood, the police only arrest, and cars pass through people.
 
 - **Built to be recognised by people who live there**: real building footprints,
   aerial photos as ground and rooftops, block numbers on the roofs, street names on
@@ -18,7 +19,7 @@ through the panel-block yards and work your way through four missions.
 - Real OpenStreetMap geometry (≈700 roads, ≈230 buildings, real street and
   landmark names) baked into `public/poligona_map.json`
 - Fixed 60 Hz simulation with interpolated rendering
-- Content (weapons, vehicles, people, dialogs, missions) lives in `src/data/`
+- Content (vehicles, people, dialogs, missions) lives in `src/data/`
 
 Map data © OpenStreetMap contributors (ODbL). Aerial imagery © Esri, Maxar,
 Earthstar Geographics — **third-party, for personal use only**: `public/imagery/`
@@ -82,11 +83,8 @@ Without `public/imagery/` the game still runs, with procedural ground and roofs.
 | --- | --- |
 | `W A S D` / arrows | Move on foot · drive (throttle, brake / reverse, steer) |
 | `Space` | Dash-roll on foot · handbrake drift in a vehicle |
-| Mouse | Aim in world space |
-| Left click | Fire / punch (hold for automatic weapons) |
-| `1`–`5` / scroll | Switch weapon |
-| `R` | Reload |
-| `F` or `E` | Enter / exit / hijack the nearest vehicle · answer a payphone · talk |
+| Mouse | Look around |
+| `F` or `E` | Get in / out of the nearest vehicle · answer a payphone · talk |
 | `Tab` | Full-screen tactical map — drag to pan, scroll to zoom, click to set a GPS waypoint |
 | `T` | Cycle time of day: Golden Sofia Afternoon → Neon Dusk → Midnight |
 | `V` | Switch between the 3D view and the top-down 2D view (remembered) |
@@ -100,22 +98,23 @@ In dialogs: `Space` / `Enter` / click advances, `1`–`4` or a click picks an an
 
 - **Missions** start at ringing payphones (pink GPS arrow, pink blip on the
   minimap). Each call is a branching conversation: accept, negotiate a 25% bonus,
-  ask for intel (marks a cache on your map) or decline.
-  1. *Tsarigradsko Boost* — steal a coupe by The Mall, shake two stars, deliver it.
-  2. *Yellow Cab Hustle* — hijack a yellow taxi, collect a courier at the Gabco
-     post office, survive an ambush, drop him at Liguria.
-  3. *Panelka Shakedown* — confront Kiro’s crew off Petar Protich: talk two of
-     them into leaving or start the firefight for a bonus, then recover the stash.
+  ask for a tip (marks a place on your map) or decline.
+  1. *Tsarigradsko Boost* — take a coupe from The Mall, shake two stars, deliver it.
+  2. *Yellow Cab Hustle* — borrow a yellow taxi, collect a courier at the Gabco
+     post office, keep ahead of the two saloons tailing you, drop him at Liguria.
+  3. *The Block Fund* — talk Kiro “Kyufteto” off Petar Protich into giving the
+     block’s money back (kindly, or with a little shame for a bonus), then bring it
+     to Bai Stoyan.
   4. *Midnight Escape* — trip the alarm at the BNB print works, grab the getaway
-     van, survive a three-star raid for 45 seconds, vanish to the safehouse.
-- **Wanted level** (1–5 stars): crimes need witnesses; police hunt your *last
+     van, stay out of handcuffs for 45 seconds, vanish to the safehouse.
+- **Wanted level** (1–5 stars): taking cars needs witnesses; police hunt your *last
   known position*, so breaking line of sight and moving on is how you escape. The
-  stars blink while the search clock runs. One star means arrest, two or more
-  means gunfire, four brings SWAT vans.
-- **Weapons**: fists, 9mm Makarov, Micro-SMG (the only one that fires from the
-  driver’s seat), pump shotgun, RPG-7. Unlocked by mission rewards, map pickups
-  and what your enemies drop.
-- Progress (cash, weapons, completed missions, stats) saves to `localStorage`.
+  stars blink while the search clock runs. More stars bring more police cars; the
+  police never shoot, they box you in and arrest you.
+- **A peaceful game** (owner’s decision, 2026-12-15): no weapons, no blood, nobody
+  attacks you, and your car passes through people like ghosts. The armed game of
+  v1.3.0 lives on in that git tag.
+- Progress (cash, completed missions, stats) saves to `localStorage`.
 
 ## Project layout
 
@@ -138,8 +137,8 @@ src/
                             WorldMap (collision, rays, roads), Anchors (anchor → position),
                             WorldDressing (junctions, crossings, parking, lamps, trees,
                             street labels), MapLoader, ProceduralMap, Imagery
-  entities/                 Player, Vehicle (arcade physics), Npc (AI brains), Projectile
-  systems/                  Physics, VehicleAI, Traffic, Pedestrian, Wanted, Weapon, Fx,
+  entities/                 Player, Vehicle (arcade physics), Npc (AI brains)
+  systems/                  Physics, VehicleAI, Traffic, Pedestrian, Wanted, Fx,
                             Quest (step-type registry), Dialog
   data/                     ← all content lives here
   render/                   Renderer (picks the view), PortraitRenderer, ImageryLayer
@@ -164,32 +163,6 @@ tests/                      Vitest suites
 Everything below is a data change only. Run `npm run typecheck && npm run test`
 afterwards — the content test suite checks that every id you reference exists and
 that every mission location resolves on the real map.
-
-### Add a weapon
-
-Append an entry to `WEAPONS` in `src/data/weapons.ts`:
-
-```ts
-{
-  id: 'ak', name: 'AK-47', slot: 6, kind: 'gun',
-  damage: 28, fireInterval: 0.11, auto: true, magSize: 30, reloadTime: 1.9, pickupAmmo: 120,
-  pellets: 1, spread: 0.035, bloom: 0.014, bulletSpeed: 75, range: 55, knockback: 2,
-  recoil: 4, shake: 0.12, driveBy: false, loudness: 1, projectile: 'bullet', headshotChance: 0.06,
-  casing: 'brass', muzzleFlash: 1.1,
-  sound: { noise: 0.1, filter: 4200, tone: 320, toneEnd: 90, gain: 0.8 },
-  held: { length: 0.95, width: 0.12, color: '#3a2a1c', twoHanded: true },
-  icon: { barrel: 0.75, body: 0.5, stock: true, mag: true, tube: false, color: '#c79a66' },
-},
-```
-
-`slot` is the number key and HUD position; the projectile, spread, reload, sound,
-in-hand sprite and HUD icon all come from the entry. To make it obtainable add a
-pickup to `PICKUPS` in `src/data/world.ts`
-(`effect: { type: 'weapon', weapon: 'ak', ammo: 60 }`) and place it in
-`WORLD_CONFIG.pickups`, give it to an NPC type (`weapon: 'ak'` in `npcs.ts`), or
-make it a mission `rewardWeapon`. `explosion: { radius, damage }` plus
-`projectile: 'rocket'` turns it into a launcher; `driveBy: true` lets it fire from
-the driver’s seat.
 
 ### Add a vehicle
 
@@ -219,7 +192,7 @@ with `crew` and `siren: true` can be listed in `POLICE_RESPONSE` in
 ### Add a kind of person
 
 Append to `NPC_TYPES` in `src/data/npcs.ts`: pick a `brain`
-(`civilian`, `police`, `hostile`, `follower`, `contact`), stats, a weapon id and a
+(`civilian`, `police`, `follower`, `contact`), speeds, sight range and a
 `look` palette. `ambientWeight > 0` puts them on the pavements.
 
 ### Add a character and a dialog
@@ -263,15 +236,14 @@ anchor, an offer dialog and a chain of steps:
 ```
 
 **Step types**: `GO_TO_LOCATION`, `TALK_TO_NPC`, `STEAL_VEHICLE`,
-`ELIMINATE_TARGET`, `LOSE_WANTED_LEVEL`, `DELIVER_VEHICLE`, `SURVIVE_TIMER`.
-Options per step: `at` + `radius`, `tag` (the vehicle / NPC / target group it is
+`LOSE_WANTED_LEVEL`, `DELIVER_VEHICLE`, `SURVIVE_TIMER`.
+Options per step: `at` + `radius`, `tag` (the vehicle / NPC / pickup it is
 about), `vehicleType`, `dialog`, `seconds`, `orWantedCleared`, `maxWanted`,
-`inVehicle`, `withNpc`, `protect` (tags that must survive), and `onStart` /
+`inVehicle`, `withNpc`, `protect` (cars that must not be wrecked), and `onStart` /
 `onDone` action lists.
 
-**Actions**: `spawnVehicle`, `spawnNpc`, `spawnPickup`, `ambush`, `setWanted`,
-`makeHostile`, `dismiss`, `follow`, `despawn`, `message`, `setTime`, `giveWeapon`,
-`giveArmor`, `giveCash`.
+**Actions**: `spawnVehicle`, `spawnNpc`, `spawnPickup`, `chase`, `setWanted`,
+`dismiss`, `follow`, `despawn`, `message`, `setTime`, `giveCash`.
 
 **Anchors** describe places by what they are, never by coordinates:
 
@@ -334,7 +306,6 @@ The running game is exposed as `window.__game` (and the renderer as
 
 ```js
 __game.wanted.setLevel(3)            // instant heat
-__game.player.giveWeapon('rpg', 10)  // toys
 __game.quests.start('midnight_escape')
 __game.world.stats                   // what was loaded from the map
 __renderer.stats                     // roads / buildings / vehicles drawn this frame

@@ -4,7 +4,6 @@ import { getCharacter } from '../data/characters';
 import type { DialogEffect } from '../data/dialogs';
 import { QUESTS } from '../data/quests';
 import type { QuestAction, QuestDef } from '../data/quests';
-import { getWeapon } from '../data/weapons';
 import type { Game } from '../Game';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
@@ -44,17 +43,14 @@ export class StoryHost implements QuestHost, DialogHost {
   tagged(tag: string): TaggedState {
     const g = this.g;
     if (tag) {
-      for (const v of g.vehicles) if (v.tag === tag && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y, hostile: false };
-      for (const n of g.npcs) if (n.tag === tag && n.alive) return { exists: true, alive: !n.dead, x: n.x, y: n.y, hostile: n.hostile };
-      for (const pk of g.pickups) if (pk.tag === tag && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y, hostile: false };
+      for (const v of g.vehicles) if (v.tag === tag && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y };
+      for (const n of g.npcs) if (n.tag === tag && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
+      for (const pk of g.pickups) if (pk.tag === tag && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
     }
-    return { exists: false, alive: false, x: 0, y: 0, hostile: false };
-  }
-  aliveTargets(tags: string[]): { x: number; y: number }[] {
-    return this.g.npcs.filter((n) => n.alive && !n.dead && n.tag !== '' && tags.includes(n.tag));
+    return { exists: false, alive: false, x: 0, y: 0 };
   }
   passengerTags(): string[] {
-    return (this.g.player.vehicle?.passengers ?? []).filter((n) => n.alive && !n.dead).map((n) => n.tag);
+    return (this.g.player.vehicle?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
   }
   claimPlayerVehicle(tag: string): void {
     const v = this.g.player.vehicle;
@@ -69,16 +65,12 @@ export class StoryHost implements QuestHost, DialogHost {
 
   questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
     const g = this.g;
-    this.releaseTagged(QuestSystem.tagsOf(def), result);
+    this.releaseTagged(QuestSystem.tagsOf(def));
     if (!reason && result === 'failed') return; // silent reset (new game)
     const msg = g.messages;
     if (result === 'completed') {
       g.stats.missionsCompleted++;
       g.addCash(reward);
-      if (def.rewardWeapon) {
-        const fresh = g.player.giveWeapon(def.rewardWeapon.weapon, def.rewardWeapon.ammo);
-        msg.notify(`${getWeapon(def.rewardWeapon.weapon).name} ${fresh ? 'unlocked' : 'ammo'}`, '#ffc233');
-      }
       msg.showBanner('MISSION PASSED', `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       g.audio.chime();
       msg.page(def.giver, def.completeText);
@@ -94,7 +86,7 @@ export class StoryHost implements QuestHost, DialogHost {
   }
 
   /** A finished quest lets go of its cars, people and pickups. */
-  private releaseTagged(tags: string[], result: 'completed' | 'failed'): void {
+  private releaseTagged(tags: string[]): void {
     const g = this.g;
     for (const v of g.vehicles) {
       if (!tags.includes(v.tag)) continue;
@@ -109,10 +101,8 @@ export class StoryHost implements QuestHost, DialogHost {
         n.vehicle = null;
       }
       n.tag = '';
-      if (!n.hostile) {
-        n.brain = 'civilian';
-        n.fading = true;
-      } else if (result === 'failed') n.fading = true;
+      n.brain = 'civilian';
+      n.fading = true;
     }
     g.pickups = g.pickups.filter((pk) => !pk.tag || !tags.includes(pk.tag));
     g.intel = [];
@@ -160,7 +150,6 @@ export class StoryHost implements QuestHost, DialogHost {
     g.messages.dismissPager();
     // a fresh call renegotiates from scratch
     for (const q of QUESTS) if (q.offer === id) g.quests.resetBonus(q.id);
-    g.player.wantFire = false;
     g.bus.emit('DIALOG_STARTED', { dialog: id });
   }
   dialogEnded(id: string, outcome: string): void {

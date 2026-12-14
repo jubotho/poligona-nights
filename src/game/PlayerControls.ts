@@ -86,11 +86,7 @@ export class PlayerControls {
 
     // ---- gameplay edges
     const p = g.player;
-    const digit = inp.digitPressed();
-    if (digit && p.selectSlot(digit)) g.audio.uiMove();
-    if (m.wheel !== 0 && p.cycle(m.wheel > 0 ? 1 : -1)) g.audio.uiMove();
     if (inp.pressed('interact')) g.interaction.interact();
-    if (inp.pressed('reload')) p.wantReload = true;
     if (inp.pressed('action') && !p.vehicle) p.wantDash = true;
     if (inp.pressed('horn') && p.vehicle) {
       p.vehicle.hornTimer = 0.35;
@@ -98,13 +94,11 @@ export class PlayerControls {
       g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
     }
     if (!inp.pointerLocked && m.pressed) {
-      // the first click captures the mouse; it does not fire
+      // a click captures the mouse
       inp.lockPointer();
       inp.consumeClick();
     }
     this.look(dtReal);
-    if (m.pressed) p.firePressed = true;
-    p.wantFire = m.down;
   }
 
   /** The mouse is captured while playing; losing it (Esc) pauses. */
@@ -120,7 +114,7 @@ export class PlayerControls {
     }
   }
 
-  /** The mouse turns the view; the aim point is where the crosshair (screen centre) points. */
+  /** The mouse turns the view; the player faces the point at the screen centre. */
   private look(dtReal: number): void {
     const g = this.g;
     const inp = g.input;
@@ -171,10 +165,6 @@ export class PlayerControls {
       p.moveX = fx * -y - fy * x;
       p.moveY = fy * -y + fx * x;
     }
-    if (locked) {
-      p.wantFire = false;
-      p.firePressed = false;
-    }
   }
 
   private clickedButton(): string {
@@ -189,7 +179,6 @@ export class PlayerControls {
     const inp = g.input;
     const m = inp.mouse;
     const d = g.dialog;
-    const p = g.player;
     const digit = inp.digitPressed();
     if (digit) {
       if (d.choose(digit - 1)) g.audio.uiSelect();
@@ -200,8 +189,6 @@ export class PlayerControls {
       } else d.advance();
     } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) d.advance();
     d.hover = g.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
-    p.wantFire = false;
-    p.firePressed = false;
     inp.consumeClick();
   }
 

@@ -1,6 +1,6 @@
 # Poligona Nights — project rules
 
-Open-world crime/action browser game on the real street and building layout of
+Peaceful open-world browser game on the real street and building layout of
 Poligona, Sofia and a kilometre around it (area in `src/data/mapArea.json`), played in
 first or third person (Three.js) inside Google's Photorealistic 3D Tiles of the real
 district. Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
@@ -14,6 +14,12 @@ aerial photos) over invented detail.
 **Keep the code small (owner, 2026-12-14).** The top-down 2D view, the tilted 3D view
 and our own drawn city (facades, ground, trees, lamps) were removed for that reason;
 they live on in git tag `v1.2.0`. Do not bring them back unless asked.
+
+**A peaceful game (owner, 2026-12-15).** No weapons, no blood, nobody attacks you,
+nobody dies: the police only chase and arrest, a crew's cars only tail you, and the
+car you drive (or any moving car) passes through people like ghosts. Only you can end
+up in hospital, by staying in a burning car. The armed game lives on in git tag
+`v1.3.0`. Do not bring weapons or violence back unless asked.
 
 ## Non-negotiable rules
 
@@ -46,7 +52,7 @@ they live on in git tag `v1.2.0`. Do not bring them back unless asked.
    show the attribution; the game still plays on OSM. How sharp they are:
    `src/data/google3d.ts`. Never fetch
    either from module top-level, HMR handlers or tests.
-4. **Data-driven content.** Adding a weapon, vehicle, NPC type, character, dialog or
+4. **Data-driven content.** Adding a vehicle, NPC type, character, dialog, pickup or
    quest must only require a new entry in `src/data/`. Engine code (`core/`,
    `world/`, `entities/`, `systems/`, `render/`) reads the registries generically and
    must not `switch` on a specific content id. New *behaviours* (a new quest step
@@ -68,18 +74,19 @@ they live on in git tag `v1.2.0`. Do not bring them back unless asked.
    on `main` unless it is risky. `npm run check` (typecheck + unit tests + build) runs
    in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
-   `npm run smoke`: it plays the core loop in headless Chromium (start, your car,
-   payphone → mission, death, first and third person, map, pause, a minute of traffic) and fails on
+   `npm run smoke`: it plays the core loop in headless Chromium (start in your car, a car
+   through a pedestrian, an arrest, payphone → mission, hospital, first and third person,
+   map, pause, a minute of traffic) and fails on
    any console error. Add a smoke step when you add a feature the player must be able
    to do.
 
 ## Planned (design for it, don't build it until asked)
 
 The owner announced these on 2026-12-14. Module boundaries must leave room for them:
-many more quests and missions · items, inventory and weapons (weapons become one kind
-of item) · more conversations · entering buildings such as shops (interiors as separate
-spaces behind doors, defined in data) · a **peaceful mode** without weapons, e.g.
-walking your child to buy a pram (game modes as data; companions as an AI brain) ·
+many more quests and missions · items and inventory (no weapons: the game is peaceful
+since 2026-12-15) · more conversations · entering buildings such as shops (interiors as
+separate spaces behind doors, defined in data) · walking your child, e.g. to buy a pram
+(game modes as data; companions as an AI brain) ·
 world events (data: trigger → actions, reusing quest actions) · **multiplayer** (keep
 simulation apart from rendering, input as commands, room for several players,
 serialisable state, seeded randomness) · construction (runtime-mutable, saveable world).
@@ -88,10 +95,11 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 
 | To add… | Edit |
 | --- | --- |
-| weapon / vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
+| vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
+| how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common) | one `car({...})` entry in `src/data/sofiaCars.ts` |
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts`, `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else) |
@@ -137,8 +145,8 @@ name** on the baked map, in bounds, outside walls and reachable by road.
   cone out to the draw distance, not a rectangle, and `viewBounds` is the whole square
   around the camera: use `isVisible` to ask "can the player see this", never the bounds.
 - The mouse writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`); the
-  aim point is derived from them. W walks along the yaw. Hits and recoil shake the view
-  through `camera.addTrauma / kick`, applied by the rigs.
+  point looked at is derived from them. W walks along the yaw. Crashes and blasts shake
+  the view through `camera.addTrauma`, applied by the rigs.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
   baked or the page is opened with `?imagery=off`; the minimap and the Tab map then
   draw the OSM vector map. `manifest.json` `offset` calibrates the photos against the

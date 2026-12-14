@@ -1,6 +1,5 @@
 import { M, dist, rnd } from '../core/math';
 import { getCharacter } from '../data/characters';
-import { getWeapon } from '../data/weapons';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
@@ -39,7 +38,7 @@ export class Interaction {
     const g = this.g;
     const p = g.player;
     for (const n of g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
-      if (n.active && n.tag && !n.hostile && dist(n.x, n.y, p.x, p.y) < maxDist && g.quests.dialogFor(n.tag)) return n;
+      if (n.active && n.tag && dist(n.x, n.y, p.x, p.y) < maxDist && g.quests.dialogFor(n.tag)) return n;
     }
     return null;
   }
@@ -92,7 +91,7 @@ export class Interaction {
         g.bus.emit('PAYPHONE_ANSWERED', { phoneId: ph.id });
         g.audio.pager();
         g.dialog.start(q.offer);
-      } else g.audio.dryFire();
+      } else g.audio.click();
       return;
     }
     const talker = this.nearestTalker(TALK_REACH);
@@ -139,16 +138,9 @@ export class Interaction {
       if (e.type === 'health') {
         if (p.health >= p.maxHealth) continue;
         p.heal(e.amount);
-      } else if (e.type === 'armor') {
-        if (p.armor >= e.amount) continue;
-        p.armor = e.amount;
       } else if (e.type === 'cash') {
         g.addCash(pk.amount || Math.round(rnd(e.min, e.max)), pk.x, pk.y);
         label = '';
-      } else if (e.type === 'weapon') {
-        const fresh = p.giveWeapon(e.weapon, e.ammo);
-        label = fresh ? `${getWeapon(e.weapon).name} unlocked` : `${getWeapon(e.weapon).name} +${e.ammo}`;
-        if (fresh && !p.vehicle) p.select(e.weapon);
       }
       pk.active = false;
       pk.respawnAt = pk.def.respawn > 0 && pk.expiresAt === Infinity ? g.time + pk.def.respawn : Infinity;

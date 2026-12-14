@@ -64,9 +64,6 @@ export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   policeLivery: (c) => {
     for (const side of [-1, 1]) box(c.group, trimMaterial(c.def.style.trim), c.L * 0.82, 0.16, 0.02, 0, 0.6, side * (c.W / 2 + 0.005));
   },
-  swatLivery: (c) => {
-    for (const side of [-1, 1]) box(c.group, trimMaterial('#d8dde4'), c.L * 0.5, 0.1, 0.02, -c.L * 0.12, 1.3, side * (c.W / 2 + 0.005));
-  },
   spoiler: (c) => {
     box(c.group, trimMaterial('#15161a'), 0.22, 0.05, c.W * 0.9, -c.L / 2 + 0.16, 1.06, 0);
     for (const side of [-1, 1]) box(c.group, trimMaterial('#15161a'), 0.08, 0.18, 0.06, -c.L / 2 + 0.16, 0.96, side * c.W * 0.36);

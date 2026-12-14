@@ -16,18 +16,9 @@ export function buildPickup(def: PickupDef): THREE.Group {
       box(spin, m, 0.46, 0.15, 0.2, 0, 0, 0);
       box(spin, m, 0.15, 0.46, 0.2, 0, 0, 0);
       break;
-    case 'shield':
-      box(spin, m, 0.56, 0.62, 0.14, 0, 0.04, 0);
-      box(spin, mat('#dfe8ff', 0.3), 0.3, 0.34, 0.17, 0, 0.06, 0);
-      break;
     case 'cash':
       box(spin, m, 0.6, 0.32, 0.08, 0, 0, 0);
       box(spin, mat('#eaffea', 0.3), 0.2, 0.2, 0.1, 0, 0, 0);
-      break;
-    case 'gun':
-      box(spin, mat('#2a2c31'), 0.7, 0.13, 0.09, 0.05, 0.08, 0);
-      box(spin, mat('#2a2c31'), 0.15, 0.3, 0.09, -0.18, -0.1, 0);
-      box(spin, m, 0.12, 0.05, 0.1, 0.3, 0.17, 0);
       break;
     default:
       box(spin, m, 0.5, 0.42, 0.34, 0, 0, 0);

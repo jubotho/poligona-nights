@@ -1,10 +1,10 @@
-import { M, clamp } from '../core/math';
+import { clamp } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Game } from '../Game';
 
 export type DownKind = '' | 'dead' | 'busted';
 
-/** The player getting hurt, wiped out or arrested, and waking up again. */
+/** The player getting hurt (a car blowing up), knocked out or arrested, and coming round again. */
 export class PlayerLife {
   /** Set while the respawn countdown runs. */
   downKind: DownKind = '';
@@ -48,7 +48,6 @@ export class PlayerLife {
     g.audio.fail();
     if (kind === 'dead') {
       g.stats.timesWipedOut++;
-      g.fx.decal('blood', p.x, p.y, 1.1 * M);
       g.bus.emit('PLAYER_DIED', { cause });
     } else {
       g.stats.timesArrested++;
@@ -64,16 +63,14 @@ export class PlayerLife {
     const loss = Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
     p.dead = false;
     p.health = p.maxHealth;
-    p.armor = 0;
     p.invuln = 3;
     p.knockX = p.knockY = p.vx = p.vy = 0;
     p.place(spot.x, spot.y, spot.angle);
     this.downKind = '';
     g.wanted.clear();
-    // the heat goes home, hostile crews lose interest
+    // the heat goes home, chasing crews lose interest
     for (const v of g.vehicles) if (v.brain?.kind === 'pursuit') v.alive = false;
-    for (const n of g.npcs) if (n.type.faction !== 'civ' || n.hostile) n.alive = false;
-    g.projectiles.length = 0;
+    for (const n of g.npcs) if (n.type.faction === 'police') n.alive = false;
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
     if (loss > 0) g.addCash(-loss);

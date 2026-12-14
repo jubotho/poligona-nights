@@ -7,7 +7,6 @@ import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
-import { WeaponBar } from './hud/WeaponBar';
 import type { MapLayer } from './hud/MapLayer';
 
 /**
@@ -19,7 +18,6 @@ export class HudRenderer {
   private readonly k = new HudKit();
   private readonly minimap: Minimap;
   private readonly status: StatusHud;
-  private readonly weapons: WeaponBar;
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly tactical: TacticalMap;
@@ -27,7 +25,6 @@ export class HudRenderer {
   constructor(map: MapLayer, world: WorldMap) {
     this.minimap = new Minimap(this.k, map, world);
     this.status = new StatusHud(this.k);
-    this.weapons = new WeaponBar(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.tactical = new TacticalMap(this.k, map, world);
@@ -62,12 +59,10 @@ export class HudRenderer {
     s.toasts(c, g, w);
     if (g.dialog.active) this.dialog.dialog(c, g, w, h);
     else {
-      this.weapons.weaponBar(c, g, w, h);
       s.pager(c, g, h);
       s.vehiclePanel(c, g, w, h);
     }
     s.banner(c, g, w, h);
-    if (!g.dialog.active && g.state === 'playing' && !g.life.downKind) s.crosshair(c, g);
     if (g.life.downKind) s.down(c, g, w, h);
     if (g.state === 'paused') this.menus.pause(c, g, w, h);
     c.globalAlpha = 0.4;
