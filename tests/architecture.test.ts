@@ -1,0 +1,129 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { CHARACTERS } from '../src/data/characters';
+import { DIALOGS } from '../src/data/dialogs';
+import { NPC_TYPES } from '../src/data/npcs';
+import { QUESTS } from '../src/data/quests';
+import { VEHICLES } from '../src/data/vehicles';
+import { PICKUPS } from '../src/data/world';
+
+/**
+ * The architecture rules of CLAUDE.md, checked on every commit. When one fails, fix
+ * the code, not the test. Each exception below says why it is one; the lists may only
+ * shrink. Architecture debt that is not yet fixed is listed in CLAUDE.md.
+ */
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(join(root, dir))) {
+    const rel = `${dir}/${name}`;
+    if (statSync(join(root, rel)).isDirectory()) out.push(...sources(rel));
+    else if (rel.endsWith('.ts')) out.push(rel);
+  }
+  return out;
+}
+
+/** The code with its comments blanked out (good enough for these checks). */
+function code(file: string): string {
+  return readFileSync(join(root, file), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
+const ALL = sources('src');
+/** A browser global used as code (not inside a string such as an OSM tag). */
+const BROWSER = /(?<![\w'".-])(document|window|localStorage|sessionStorage|navigator|location|requestAnimationFrame)(?![\w'"-])/;
+const RANDOM = /Math\.random/;
+const CYR = /[А-Яа-яЁё]/;
+const isRender = (f: string): boolean => f.startsWith('src/render/');
+/** The simulation: everything that runs in `Game.step` and must stay apart from the view. */
+const SIMULATION = ALL.filter((f) => !isRender(f) && !f.startsWith('src/data/') && f !== 'src/main.ts');
+/** Engine code: reads the registries in `src/data/` and never names a piece of content. */
+const ENGINE = ALL.filter((f) => !f.startsWith('src/data/'));
+
+/** Simulation files that talk to the browser on purpose: input, sound, the device, saving. */
+const BROWSER_EDGE: Record<string, string> = {
+  'src/core/InputManager.ts': 'keyboard, mouse and touch become commands here',
+  'src/core/AudioSynth.ts': 'Web Audio',
+  'src/core/Device.ts': 'phone or computer, decided once',
+  'src/core/SaveSystem.ts': 'localStorage',
+  'src/game/Views.ts': 'remembers the chosen view in localStorage',
+  'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
+};
+
+/** Simulation files allowed to use Math.random: they never change the game's state. */
+const UNSEEDED: Record<string, string> = {
+  'src/core/AudioSynth.ts': 'noise and pitch of synthesised sounds',
+};
+
+/** Engine files with Cyrillic in code, and why it is not text the player reads. */
+const CYRILLIC: Record<string, string> = {
+  'src/world/OsmParser.ts': 'recognises "бл. 55" block numbers in OSM data',
+  'src/render/three/carLook.ts': 'the letters of a Bulgarian number plate',
+  'src/world/ProceduralMap.ts': 'street names of the fallback map (debt: should move to src/data)',
+};
+
+/**
+ * Content ids that are also engine words: a faction (police), brains (civilian,
+ * contact), the driver 'player', a pickup effect (cash), a body kind (sedan).
+ */
+const ENGINE_WORDS = new Set(['police', 'civilian', 'contact', 'player', 'cash', 'sedan']);
+
+describe('Architecture', () => {
+  it('keeps the simulation apart from rendering', () => {
+    for (const f of SIMULATION) expect(code(f), f).not.toMatch(/from '(\.\.?\/)+render\//);
+  });
+
+  it('keeps the browser out of the simulation, except at its edges', () => {
+    for (const f of SIMULATION) {
+      if (BROWSER_EDGE[f]) continue;
+      expect(code(f), `${f} touches the browser`).not.toMatch(BROWSER);
+    }
+  });
+
+  it('keeps the story systems free of Game and DOM imports', () => {
+    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts']) {
+      expect(code(f), f).not.toMatch(/from '\.\.\/Game'|from '\.\.\/render|from '\.\.\/game\//);
+    }
+  });
+
+  it('draws all gameplay randomness from a seeded Rng', () => {
+    for (const f of SIMULATION) {
+      if (UNSEEDED[f]) continue;
+      expect(code(f), `${f}: use g.rng (or fx.rng), never Math.random`).not.toMatch(RANDOM);
+    }
+  });
+
+  it('keeps words the player reads in src/data', () => {
+    for (const f of ENGINE) {
+      if (CYRILLIC[f]) continue;
+      expect(code(f), `${f}: player-facing text belongs in src/data/text.ts`).not.toMatch(CYR);
+    }
+  });
+
+  it('never names a piece of content in engine code', () => {
+    const ids = new Set<string>();
+    for (const list of [QUESTS, DIALOGS, CHARACTERS, VEHICLES, NPC_TYPES, PICKUPS]) for (const it of list) ids.add(it.id);
+    for (const f of ENGINE) {
+      const text = code(f);
+      for (const id of ids) {
+        if (ENGINE_WORDS.has(id)) continue;
+        expect(text.includes(`'${id}'`), `${f} names content '${id}': read it from src/data instead`).toBe(false);
+      }
+    }
+  });
+
+  it('lists only exceptions that are still needed', () => {
+    const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR]];
+    for (const [list, rule] of lists) {
+      for (const f of Object.keys(list)) {
+        expect(ALL, `${f} still exists`).toContain(f);
+        expect(code(f), `${f} no longer needs its exception: delete it`).toMatch(rule);
+      }
+    }
+  });
+});
