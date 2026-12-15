@@ -80,6 +80,8 @@ export class Scene3D {
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group);
+    // updated once per frame in render(), before the batches read them
+    this.scene.matrixWorldAutoUpdate = false;
     const tint = (m: THREE.Material): void => this.sky.tint(m, this.lamps.uniforms);
     this.scene.fog = this.fog;
     this.scene.background = this.sky.haze;
@@ -251,6 +253,9 @@ export class Scene3D {
     this.fx.sync(g.fx, this.ground);
     this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
+    // the matrices once, for the batches and the render alike
+    this.scene.updateMatrixWorld();
+    this.actors.batches.draw(c);
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;

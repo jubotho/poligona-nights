@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { PERSON_SCALE_3D } from './Actors3D';
+import { batchAll } from './Batches';
 import { box, mat } from './parts';
 import { S } from './util';
 
-/** People made of boxes, and their pose (walking, rolling, lying down) for a frame. */
+/** People made of flat-coloured boxes, and their pose (walking, rolling, lying down) for a frame. */
 export interface PersonLook {
   shirt: string;
   pants: string;
@@ -58,6 +59,8 @@ export function buildPerson(look: PersonLook): PersonView {
     box(inner, mat(look.hair), 0.26, 0.09, 0.24, -0.01, 1.72, 0);
     box(inner, mat(look.hair), 0.07, 0.2, 0.24, -0.11, 1.62, 0);
   }
+  // flat-coloured boxes only: all people together are one draw call (Batches.ts)
+  batchAll(group, 'tint');
   return { group, inner, legL, legR, armL, armR };
 }
 

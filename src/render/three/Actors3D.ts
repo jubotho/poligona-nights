@@ -8,6 +8,7 @@ import type { Vehicle } from '../../entities/Vehicle';
 import { buildPerson, posePerson } from './personModel';
 import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
+import { Batches } from './Batches';
 import { S } from './util';
 import type { Ground } from './util';
 import { burnPaint } from './carLook';
@@ -19,6 +20,8 @@ import type { VehicleView } from './vehicleModel';
 export const PERSON_SCALE_3D = 1.28;
 /** In a room people are drawn nearly life size: there is a ceiling to measure them against. */
 const INDOOR_SCALE = 0.82;
+/** Metres round a person's feet that hold all of them, lying down included. */
+const PERSON_RADIUS = 2.6;
 
 const PINK = '#ff2e88';
 const CYAN = '#28e0ff';
@@ -55,6 +58,8 @@ export class Actors3D {
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
   stats = { vehicles: 0, npcs: 0 };
+  /** The parts all people and cars share, drawn together. */
+  readonly batches = new Batches();
 
   /** Draw the hero's body (not when the camera is in the hero's eyes). */
   showBody = true;
@@ -63,7 +68,8 @@ export class Actors3D {
 
   constructor() {
     this.player = buildPerson(WORLD_CONFIG.playerLook);
-    this.group.add(this.player.group);
+    this.group.add(this.player.group, this.batches.group);
+    this.batches.adopt(this.player.group, PERSON_RADIUS);
 
     const add = (geo: THREE.BufferGeometry, opacity: number, order: number, depthTest = true): THREE.Mesh => {
       const mesh = new THREE.Mesh(
@@ -96,6 +102,7 @@ export class Actors3D {
         // heading, then nose up / down, then leaning to a side
         view3.group.rotation.order = 'YZX';
         this.group.add(view3.group);
+        this.batches.adopt(view3.group, v.def.length * 0.6 + 1);
       }
       const x = v.rx(alpha),
         y = v.ry(alpha);
@@ -123,6 +130,7 @@ export class Actors3D {
     for (const v of g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => {
       this.group.remove(view3.group);
+      this.batches.release(view3.group);
       view3.bodyMat.dispose();
       disposeMerged(view3.group);
     });
@@ -140,6 +148,7 @@ export class Actors3D {
         const l = n.type.look;
         this.people.set(n, (pv = buildPerson({ ...n.look, hat: l.hat, hatColor: l.hatColor, build: l.build, height: l.height })));
         this.group.add(pv.group);
+        this.batches.adopt(pv.group, PERSON_RADIUS);
       }
       const x = n.rx(alpha),
         y = n.ry(alpha);
@@ -153,7 +162,10 @@ export class Actors3D {
     }
     this.listed.clear();
     for (const n of g.npcs) if (n.alive) this.listed.add(n);
-    sweep(this.people, this.listed, (pv) => this.group.remove(pv.group));
+    sweep(this.people, this.listed, (pv) => {
+      this.group.remove(pv.group);
+      this.batches.release(pv.group);
+    });
     this.stats.vehicles = nv;
     this.stats.npcs = nn;
 

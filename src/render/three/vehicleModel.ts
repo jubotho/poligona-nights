@@ -5,6 +5,7 @@ import { sideProfile, wheelRadius } from './vehicleShape';
 import { BodyForm, buildProfiledBody } from './bodyProfile';
 import { contactShadow, glassMaterial, paintMaterial, plateMaterial, RIM, RUBBER, trimMaterial } from './carLook';
 import { buildFace } from './carFace';
+import { batchable } from './Batches';
 import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 
@@ -146,11 +147,13 @@ export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
       dark = trimMaterial('#2a2d31');
     for (const w of c.wheels) {
       const r = w.radius;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.02, 14).rotateX(Math.PI / 2), face);
+      // shared shapes and materials: every alloy wheel in sight is two draw calls (Batches.ts)
+      const rim = batchable(new THREE.Mesh(ALLOY_FACE, face), 'same');
+      rim.scale.set(r, r, 1);
       rim.position.z = w.side * 0.125;
       w.pivot.add(rim);
       for (let k = 0; k < 5; k++) {
-        const pocket = new THREE.Mesh(BOX, dark);
+        const pocket = batchable(new THREE.Mesh(BOX, dark), 'same');
         pocket.scale.set(r * 0.42, r * 0.13, 0.01);
         pocket.position.set(Math.cos((k / 5) * Math.PI * 2) * r * 0.36, Math.sin((k / 5) * Math.PI * 2) * r * 0.36, w.side * 0.137);
         pocket.rotation.z = (k / 5) * Math.PI * 2;
@@ -180,6 +183,8 @@ export const TAIL_ON = new THREE.MeshLambertMaterial({ color: '#c2211c', emissiv
 export const TAIL_BRAKE = new THREE.MeshLambertMaterial({ color: '#ff3a30', emissive: '#ff2a20', emissiveIntensity: 3.2 });
 const PLATE = new THREE.PlaneGeometry(0.52, 0.11);
 const RIM_DISC = new THREE.CylinderGeometry(0.21, 0.21, 0.245, 24).rotateX(Math.PI / 2);
+/** The machined face of an alloy wheel, for a wheel of radius 1 (scaled to each wheel). */
+const ALLOY_FACE = new THREE.CylinderGeometry(0.66, 0.66, 0.02, 14).rotateX(Math.PI / 2);
 
 export function buildVehicle(v: Vehicle): VehicleView {
   const def = v.def;
@@ -202,7 +207,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   let cabinX = (xs + xe) / 2;
   const wheelR = prof ? wheelRadius(def) : 0.34 * Math.sqrt(tall);
   const axle = (st.wheelbase ?? L * 0.6) / 2;
-  group.add(contactShadow(L, W));
+  group.add(batchable(contactShadow(L, W), 'same'));
   if (prof) {
     // the real car's side view, rounded from above, with arches cut round the wheels
     const arches = [-1, 1].map((fx) => ({ f: 0.5 + (fx * axle) / L, y: wheelR, r: wheelR + 0.05 }));
@@ -247,7 +252,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const plate = plateMaterial(v.id);
   for (const end of [-1, 1]) {
     const y = prof ? (end > 0 ? 0.46 : Math.max(0.55, fit.rearY - 0.28)) : 0.45 * tall;
-    const p = new THREE.Mesh(PLATE, plate);
+    const p = batchable(new THREE.Mesh(PLATE, plate), 'same');
     p.position.set(end > 0 ? fit.noseX(y) + 0.012 : fit.tailX(y) - 0.012, y, 0);
     p.rotation.y = (end * Math.PI) / 2;
     group.add(p);
@@ -259,9 +264,9 @@ export function buildVehicle(v: Vehicle): VehicleView {
       const pivot = new THREE.Group();
       pivot.position.set(fx * axle, wheelR, side * (W / 2 - 0.1));
       const k = wheelR / 0.34;
-      const tyre = new THREE.Mesh(WHEEL, RUBBER);
+      const tyre = batchable(new THREE.Mesh(WHEEL, RUBBER), 'same');
       tyre.scale.set(k, k, 1);
-      const rim = new THREE.Mesh(RIM_DISC, RIM);
+      const rim = batchable(new THREE.Mesh(RIM_DISC, RIM), 'same');
       rim.scale.set(k, k, 1);
       pivot.add(tyre, rim);
       group.add(pivot);
@@ -276,7 +281,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const lamp = (m: THREE.Material, end: number, w: number, h: number, y: number, z: number): THREE.Mesh => {
     const c = form ? form.corner(z) : { inset: 0, turn: 0 };
     const x = end > 0 ? fit.noseX(y) - c.inset + 0.01 : fit.tailX(y) + c.inset - 0.01;
-    const mesh = box(group, m, 0.06, h, w, x, y, z);
+    const mesh = batchable(box(group, m, 0.06, h, w, x, y, z), 'same');
     mesh.rotation.y = end * -Math.sign(z) * c.turn;
     return mesh;
   };
@@ -286,15 +291,15 @@ export function buildVehicle(v: Vehicle): VehicleView {
     view.heads.push(lamp(HEAD_OFF, 1, hw, face?.lamps.height ?? 0.14, fit.frontY, hz));
     view.tails.push(lamp(TAIL_OFF, -1, tw, face?.tails.height ?? 0.13, fit.rearY, tz));
   }
-  if (face?.tails.bar) view.tails.push(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0));
+  if (face?.tails.bar) view.tails.push(batchable(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0), 'same'));
   const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
   if (face) buildFace(ctx, face);
   for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);
-  // dozens of parts, a handful of draw calls: only what changes per frame stays apart
+  // dozens of parts, a handful of draw calls: only what changes per frame stays apart;
+  // tyres, rims, lamps, plates and the shadow are drawn with every other car's (Batches.ts)
   const live = new Set<THREE.Object3D>([...view.heads, ...view.tails]);
   if (view.barRed) live.add(view.barRed);
   if (view.barBlue) live.add(view.barBlue);
   mergeStatic(group, live);
-  for (const w of wheels) mergeStatic(w.pivot, live);
   return view;
 }

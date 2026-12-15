@@ -77,9 +77,18 @@ function cached<T extends THREE.Material>(key: string, make: () => T): T {
   return m;
 }
 
+/**
+ * Materials of one family differ only in colour: a car's parts in them merge into one
+ * draw call (mergeStatic.ts), each keeping its colour.
+ */
+function family<T extends THREE.Material>(name: string, m: T): T {
+  m.userData.family = name;
+  return m;
+}
+
 /** Tinted glass that mirrors the sky. */
 export const glassMaterial = (color: string): THREE.MeshPhysicalMaterial =>
-  cached(`glass|${color}`, () => new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.4 }));
+  cached(`glass|${color}`, () => family('glass', new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.4 })));
 
 /** Light, unsaturated trim colours are chrome; anything else is satin plastic or paint. */
 export function trimMaterial(color: string): THREE.MeshPhysicalMaterial {
@@ -89,8 +98,8 @@ export function trimMaterial(color: string): THREE.MeshPhysicalMaterial {
   const chrome = hsl.l > 0.62 && hsl.s < 0.15;
   return cached(`trim|${color}`, () =>
     chrome
-      ? new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: 0.14 })
-      : new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: 0.55 }),
+      ? family('chrome', new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: 0.14 }))
+      : family('satin', new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: 0.55 })),
   );
 }
 
@@ -160,6 +169,7 @@ export function contactShadow(L: number, W: number): THREE.Mesh {
   );
   m.scale.set(L * 1.12, 1, W * 1.25);
   m.position.y = 0.09;
-  m.renderOrder = 8;
+  // under the skid marks (8): drawn in one batch for all cars, it is not sorted against them
+  m.renderOrder = 7;
   return m;
 }
