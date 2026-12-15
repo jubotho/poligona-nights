@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-15
 
+**Day and night, with sunrises and sunsets worth stopping for.** "искам да имам красив
+изгрев и залез, смяна на ден и нощ, деня трябва да е 5мин и нощта 5мин, но да имат
+красив transition"; "небето да е красиво през деня, със слънце и някакви облаци";
+sunsets and sunrises "супер яки, красиви". First taken as people in the street stopping
+to watch; the owner corrected it: "не НПЦ-тата да гледат залеза… А ХОРАТА, които играят
+играта да го гледат, толкова да е готин и як и топ". So the clock runs on its own
+(`systems/DayClock.ts`, 5 + 5 real minutes, `T` skips ahead), and all the effort goes
+into the sky (`render/three/Sky3D.ts`): a sun that rises in the east and sets in the
+west, a burning band along the horizon, rays from a low sun, clouds lit by it, a moon
+and stars, and Google's city tinted by the hour and fading into the sky behind it. The
+colours of each hour are keyframes in `src/data/timeOfDay.ts`. The HUD shows the hour on
+a computer and a phone; on a computer the street plate also shows the GPS position.
+
 **The first shop: „При (бившия) Миро, а сега — Пламен“.** "следващата цел е да имаме
 магазин… готин и як… да се продават неща като коли, поправки за кола, животи"; the
 owner picked the real corner shop Марвик on ул. „Иван Абаджиев“ (бл. 3), "искам да може

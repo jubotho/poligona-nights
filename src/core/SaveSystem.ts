@@ -19,7 +19,8 @@ export interface SaveData {
   completedQuests: string[];
   flags: Record<string, string | number | boolean>;
   stats: SaveStats;
-  timeOfDay: string;
+  /** The hour of the day (0–24); older saves have none. */
+  hour?: number;
   muted: boolean;
   /** The cars the player bought, where they were left. */
   garage: GarageCar[];
@@ -55,7 +56,7 @@ export const SaveSystem = {
         completedQuests: Array.isArray(data.completedQuests) ? data.completedQuests : [],
         flags: data.flags ?? {},
         stats: { ...emptyStats(), ...(data.stats ?? {}) },
-        timeOfDay: data.timeOfDay ?? 'day',
+        ...(typeof data.hour === 'number' && Number.isFinite(data.hour) ? { hour: data.hour } : {}),
         muted: !!data.muted,
         garage: Array.isArray(data.garage) ? data.garage : [],
         savedAt: data.savedAt ?? 0,

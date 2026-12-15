@@ -57,7 +57,7 @@ export const TEXT = {
     ['Мишка', 'Оглеждане'],
     ['F или E', 'Влез / слез от кола · вдигни телефона · говори'],
     ['Tab', 'Карта (влачи, скролвай, клик = точка)'],
-    ['T / V', 'Час от деня · първо / трето лице'],
+    ['T / V', 'Напред до изгрев / ден / залез / нощ · първо / трето лице'],
     ['H', 'Клаксон'],
     ['M / Esc', 'Без звук · пауза'],
   ] as [string, string][],
@@ -81,6 +81,8 @@ export const TEXT = {
     drift: 'ДРИФТ',
     wanted: 'ГОНЯТ ТЕ ',
     heatLost: 'ИЗПЛЪЗНА ИМ',
+    /** Where the player stands, on a computer under the street plate. */
+    gps: (lat: number, lon: number): string => `GPS  ${lat.toFixed(5)}, ${lon.toFixed(5)}`,
   },
 
   map: {

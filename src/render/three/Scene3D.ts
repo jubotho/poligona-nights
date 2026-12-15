@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { carEnvironment } from './carLook';
 import type { Game } from '../../Game';
 import type { CameraProjector } from '../../core/Camera';
-import { M, mixHex } from '../../core/math';
+import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
-import type { TimePreset } from '../../data/timeOfDay';
+import { DAY_CYCLE } from '../../data/timeOfDay';
+import { newSky, skyAt, sunDirection } from '../../systems/DayClock';
 import type { ViewDef } from '../../data/views';
 import type { Room } from '../../world/RoomPlacement';
 import { Actors3D } from './Actors3D';
@@ -13,7 +14,8 @@ import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { Rooms3D, keepCameraIn } from './Room3D';
-import { S, parseColor } from './util';
+import { Sky3D } from './Sky3D';
+import { S } from './util';
 import type { Ground } from './util';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
@@ -34,15 +36,16 @@ export class Scene3D {
   /** The view the camera was last set up for, and what its rig reported. */
   private viewDef: ViewDef | null = null;
   private rig: RigFrame = { body: true };
-  /** Sky (and fog) colour of the current time of day. */
-  private sky = new THREE.Color('#b4c8dc');
+  /** The sky dome (sun, clouds, moon, stars) and the light of the hour, from the clock. */
+  private sky = new Sky3D(DAY_CYCLE.clouds.cover, DAY_CYCLE.clouds.wind);
+  private skyState = newSky();
+  private fog = new THREE.Fog('#b4c8dc', 100, 400);
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
   private fx = new Fx3D();
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
-  private presetId = '';
   private viewW = 1280;
   private viewH = 720;
   private v3 = new THREE.Vector3();
@@ -64,9 +67,11 @@ export class Scene3D {
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.scene.add(this.actors.group, this.fx.group, this.rooms.group);
+    this.scene.add(this.sky.mesh, this.actors.group, this.fx.group, this.rooms.group);
+    this.scene.fog = this.fog;
+    this.scene.background = this.sky.haze;
     if (wantsGoogleTiles()) {
-      this.google = new GoogleTiles3D(this.camera, this.renderer);
+      this.google = new GoogleTiles3D(this.camera, this.renderer, (m) => this.sky.tint(m));
       this.scene.add(this.google.group);
     } else {
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7266' }));
@@ -152,25 +157,21 @@ export class Scene3D {
   }
 
   // ------------------------------------------------------------- time of day
-  private applyTime(p: TimePreset): void {
-    this.presetId = p.id;
-    const night = p.lights > 0;
-    const k = (p.ambient[0] + p.ambient[1] + p.ambient[2]) / 765;
-    const max = Math.max(...p.ambient, 1);
-    const tint = `rgb(${Math.round((p.ambient[0] / max) * 255)},${Math.round((p.ambient[1] / max) * 255)},${Math.round((p.ambient[2] / max) * 255)})`;
-    const light = new THREE.Color().lerpColors(new THREE.Color('#e6eeff'), parseColor(tint), night ? 0.75 : 0);
-    this.hemi.color.copy(light);
-    this.hemi.groundColor.copy(light).multiplyScalar(0.55);
-    this.hemi.intensity = 0.4 + 1.2 * k;
-    this.sun.color.set(night ? mixHex('#ffffff', p.accent, 0.6) : '#fff3de');
-    this.sun.intensity = night ? 2.2 * k * 0.95 : 2.2;
-    // the sun stands opposite to where the preset throws its shadows
-    const len = p.shadowLen / M;
-    this.sun.position.set(p.shadowDir[0] * -len * 100, 100, p.shadowDir[1] * -len * 100);
-    // hazy blue by day, tinted by the preset at dusk / night
-    this.sky.set(night ? '#0c0f1a' : '#b4c8dc').lerp(new THREE.Color(p.accent), night ? 0.12 : 0.1);
-    this.applySky();
-    this.scene.environmentIntensity = night ? 0.15 + 0.6 * k : 1;
+  /** The sky and the light of the hour (in the street; a room has its own light). */
+  private applyTime(g: Game): void {
+    const s = skyAt(g.clock.hour, this.skyState);
+    const sun = sunDirection(g.clock.hour);
+    this.sky.sync(s, sun, g.time, this.camera);
+    // by day the sun lights the street, by night the moon (opposite it)
+    const k = sun.y >= 0 ? 1 : -1;
+    this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);
+    this.sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2], THREE.SRGBColorSpace);
+    this.sun.intensity = s.sunLight;
+    this.hemi.color.setRGB(s.ambient[0], s.ambient[1], s.ambient[2], THREE.SRGBColorSpace);
+    this.hemi.groundColor.copy(this.hemi.color).multiplyScalar(0.55);
+    this.hemi.intensity = s.ambientLight;
+    this.scene.environmentIntensity = Math.min(1, Math.max(0.12, s.ambientLight / 1.6));
+    this.fog.color.copy(this.sky.haze);
   }
 
   // ------------------------------------------------------------------- views
@@ -181,13 +182,8 @@ export class Scene3D {
     c.fov = view.fov;
     c.far = view.drawDistance * 1.6;
     c.updateProjectionMatrix();
-    this.applySky();
-  }
-
-  private applySky(): void {
-    const d = this.viewDef?.drawDistance ?? 400;
-    this.scene.background = this.sky;
-    this.scene.fog = new THREE.Fog(this.sky, d * 0.3, d);
+    this.fog.near = view.drawDistance * 0.3;
+    this.fog.far = view.drawDistance;
   }
 
   // ------------------------------------------------------------------- rooms
@@ -205,19 +201,13 @@ export class Scene3D {
       // strip lights overhead: the light comes from above
       this.sun.position.set(20, 100, 35);
       this.scene.environmentIntensity = 0.6;
-    } else {
-      this.floor = null;
-      // the time of day's light again
-      this.presetId = '';
-    }
+    } else this.floor = null;
   }
 
   // ------------------------------------------------------------------ render
   render(g: Game, alpha: number): void {
     const here = g.indoors.here;
     if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
-    const preset = g.timePreset;
-    if (!here && preset.id !== this.presetId) this.applyTime(preset);
     const view = g.views.current;
     if (view !== this.viewDef) this.setView(view);
 
@@ -230,12 +220,14 @@ export class Scene3D {
       if (view.rig !== 'eye') this.rig.body = head > 0.9;
     }
     c.updateMatrixWorld();
+    if (!here) this.applyTime(g);
+    else this.sky.sync(this.skyState, sunDirection(g.clock.hour), g.time, c);
     this.actors.showBody = this.rig.body;
 
     const p = g.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(g, alpha, g.uiTime, preset.lights > 0, this.ground);
+    this.actors.sync(g, alpha, g.uiTime, g.clock.lights > 0.5, this.ground);
     this.fx.sync(g.fx, this.ground);
     this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);

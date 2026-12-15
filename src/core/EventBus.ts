@@ -27,7 +27,7 @@ export interface GameEvents {
   QUEST_COMPLETED: { quest: string; reward: number };
   QUEST_FAILED: { quest: string; reason: string };
   CASH_CHANGED: { cash: number; delta: number };
-  TIME_OF_DAY_CHANGED: { preset: string };
+  TIME_OF_DAY_CHANGED: { phase: string };
 }
 
 type Handler<T> = (payload: T) => void;

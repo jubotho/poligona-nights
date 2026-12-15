@@ -1,40 +1,100 @@
 /**
- * TIME-OF-DAY PRESETS — the `T` key cycles through these. Add a preset to add a
- * lighting mood; the renderer reads every value generically.
+ * THE DAY — a clock that runs on its own: the day (sunrise to sunset) lasts
+ * `dayLength` real seconds and the night `nightLength` (owner, 2026-12-15: five
+ * minutes each). The sky, the light on the city, street lights and traffic follow
+ * the hour through `SKY`, keyframes the renderer blends; `PHASES` name the parts of
+ * the day (HUD, the `T` key, the `setTime` verb) and set the HUD clock's colour.
+ * A new mood is a keyframe, a new part of the day a phase: no engine code.
  */
-export interface TimePreset {
-  id: 'day' | 'dusk' | 'night';
-  name: string;
-  /** On the pause screen's button. */
-  short: string;
-  /** Colour of the light on people and cars (255,255,255 = plain daylight). */
-  ambient: [number, number, number];
-  /** Direction the sun throws shadows (unit-ish vector, y down) and how long they are: where the sun stands. */
-  shadowDir: [number, number];
-  shadowLen: number;
-  /** 0..1 — headlights, tail lights, glowing effects. */
+export const DAY_CYCLE = {
+  /** Game hours (0–24) the sun rises and sets. */
+  sunrise: 6,
+  sunset: 18,
+  /** Real seconds from sunrise to sunset, and from sunset to sunrise. */
+  dayLength: 300,
+  nightLength: 300,
+  /** A new game starts in the late afternoon: the first sunset comes within a minute. */
+  startHour: 16.6,
+  /** How high the sun climbs at noon, degrees (Sofia, 42.7° N: about 47° at the equinox). */
+  noonElevation: 52,
+  /** Share of the sky the clouds cover (0–1) and how fast they drift (metres a second, high up). */
+  clouds: { cover: 0.42, wind: [9, 3] as [number, number] },
+};
+
+/** Colours are sRGB hex. */
+export interface SkyKey {
+  hour: number;
+  /** The sky straight up and at the horizon. */
+  zenith: string;
+  horizon: string;
+  /** The sky round the sun, and how far round the horizon that glow reaches (0–1). */
+  glow: string;
+  glowSize: number;
+  /** The sun's disc and its light (by night: the moon's light), and how strong that light is. */
+  sun: string;
+  sunLight: number;
+  /** Light from the whole sky on people and cars, and how strong. */
+  ambient: string;
+  ambientLight: number;
+  /** Google's photographed city is multiplied by this: warm at sunset, blue at night. */
+  city: string;
+  /** Clouds on their lit side and in their shade. */
+  cloud: string;
+  cloudShade: string;
+  /** 0–1: stars, street and car lights. */
+  stars: number;
   lights: number;
-  /** Accent used by the HUD clock chip. */
-  accent: string;
-  /** How much of the afternoon's moving traffic is out (1 = all of `WORLD_CONFIG.ambient.traffic`). */
+  /** Share of the afternoon's moving traffic that is out (1 = all of `WORLD_CONFIG.ambient.traffic`). */
   traffic: number;
 }
 
-export const TIME_PRESETS: TimePreset[] = [
-  {
-    id: 'day', name: 'Златен софийски следобед', short: 'ДЕН',
-    // the sun stands where it stood when the aerial photos were taken, so drawn and photographed shadows agree
-    ambient: [255, 255, 255], shadowDir: [-0.8, -0.6], shadowLen: 15,
-    lights: 0, accent: '#ffc233', traffic: 1,
-  },
-  {
-    id: 'dusk', name: 'Неонов здрач', short: 'ЗДРАЧ',
-    ambient: [158, 118, 158], shadowDir: [0.93, -0.36], shadowLen: 20,
-    lights: 1, accent: '#ff7a59', traffic: 0.85,
-  },
-  {
-    id: 'night', name: 'Полунощ', short: 'НОЩ',
-    ambient: [54, 62, 112], shadowDir: [-0.5, -0.86], shadowLen: 6,
-    lights: 1, accent: '#6f8cff', traffic: 0.3,
-  },
+const NIGHT: Omit<SkyKey, 'hour'> = {
+  zenith: '#03050f', horizon: '#121a36', glow: '#1c2652', glowSize: 0.2,
+  sun: '#9db0ff', sunLight: 0.35, ambient: '#41528e', ambientLight: 0.55,
+  city: '#34416c', cloud: '#2a3354', cloudShade: '#0b0f22', stars: 1, lights: 1, traffic: 0.3,
+};
+const NOON: Omit<SkyKey, 'hour'> = {
+  zenith: '#2f74de', horizon: '#bcd8f2', glow: '#fff5de', glowSize: 0.25,
+  sun: '#fff6e6', sunLight: 2.2, ambient: '#e6eeff', ambientLight: 1.6,
+  city: '#ffffff', cloud: '#ffffff', cloudShade: '#aebcd4', stars: 0, lights: 0, traffic: 1,
+};
+
+/** Keyframes round the clock; between two, everything blends. */
+export const SKY: SkyKey[] = [
+  { hour: 0, ...NIGHT },
+  { hour: 4.4, ...NIGHT, horizon: '#18204a' },
+  // the blue hour, then the first light in the east
+  { hour: 5.2, zenith: '#141c48', horizon: '#5c4277', glow: '#ff6f5e', glowSize: 0.55, sun: '#b39aff', sunLight: 0.45, ambient: '#5c5a9a', ambientLight: 0.7, city: '#5e5e8e', cloud: '#c06a8c', cloudShade: '#2c2450', stars: 0.45, lights: 1, traffic: 0.4 },
+  { hour: 5.75, zenith: '#2d3f86', horizon: '#ff8a6a', glow: '#ff4d2e', glowSize: 0.95, sun: '#ff7438', sunLight: 0.8, ambient: '#9a7aa6', ambientLight: 0.9, city: '#c88a8a', cloud: '#ff8a7a', cloudShade: '#5a3a78', stars: 0.1, lights: 0.8, traffic: 0.5 },
+  { hour: 6.3, zenith: '#4a70be', horizon: '#ffb27a', glow: '#ff7a2e', glowSize: 0.85, sun: '#ff9a4a', sunLight: 1.4, ambient: '#d4b4b4', ambientLight: 1.15, city: '#f0b494', cloud: '#ffc49a', cloudShade: '#8a5a86', stars: 0, lights: 0.2, traffic: 0.65 },
+  { hour: 7.3, zenith: '#3f78d4', horizon: '#ffd8b0', glow: '#ffc890', glowSize: 0.5, sun: '#ffdcaa', sunLight: 1.9, ambient: '#eee6f0', ambientLight: 1.45, city: '#fbe4d0', cloud: '#fff2e2', cloudShade: '#a8a4c0', stars: 0, lights: 0, traffic: 0.85 },
+  { hour: 9, ...NOON },
+  { hour: 15.6, ...NOON },
+  // the golden hour, then the sunset: the sky burns orange, pink and violet
+  { hour: 16.8, zenith: '#3a6cc6', horizon: '#ffd6a2', glow: '#ffb860', glowSize: 0.5, sun: '#ffd08a', sunLight: 2.0, ambient: '#f4e4d8', ambientLight: 1.45, city: '#ffe2c4', cloud: '#ffeacc', cloudShade: '#a89ab4', stars: 0, lights: 0, traffic: 1 },
+  { hour: 17.5, zenith: '#34509e', horizon: '#ff9c52', glow: '#ff6a1e', glowSize: 0.85, sun: '#ff8a34', sunLight: 1.5, ambient: '#e4b49a', ambientLight: 1.2, city: '#f4b080', cloud: '#ffa864', cloudShade: '#8a4c86', stars: 0, lights: 0.3, traffic: 1 },
+  { hour: 18.0, zenith: '#2a2c78', horizon: '#ff5e4a', glow: '#ff3412', glowSize: 1, sun: '#ff4e1c', sunLight: 0.85, ambient: '#b47a9a', ambientLight: 0.95, city: '#c47c84', cloud: '#ff6a6e', cloudShade: '#5a2c72', stars: 0.05, lights: 0.8, traffic: 0.95 },
+  { hour: 18.55, zenith: '#18185a', horizon: '#c23a6a', glow: '#e0305a', glowSize: 0.8, sun: '#c86aa0', sunLight: 0.5, ambient: '#7a5a96', ambientLight: 0.75, city: '#7a5a84', cloud: '#c84a7a', cloudShade: '#2e1a4e', stars: 0.35, lights: 1, traffic: 0.85 },
+  { hour: 19.3, zenith: '#080b26', horizon: '#3a2a5e', glow: '#5a2e6a', glowSize: 0.45, sun: '#9db0ff', sunLight: 0.4, ambient: '#4a4e8e', ambientLight: 0.6, city: '#3e4472', cloud: '#4a3a6a', cloudShade: '#100e2a', stars: 0.85, lights: 1, traffic: 0.6 },
+  { hour: 21, ...NIGHT, traffic: 0.45 },
+];
+
+export type PhaseId = 'sunrise' | 'day' | 'sunset' | 'night';
+
+export interface PhaseDef {
+  id: PhaseId;
+  /** From this hour to the next phase's `from`. */
+  from: number;
+  name: string;
+  /** On the pause screen's button. */
+  short: string;
+  /** The HUD clock's colour. */
+  accent: string;
+}
+
+export const PHASES: PhaseDef[] = [
+  { id: 'sunrise', from: 5.2, name: 'Изгрев над Полигона', short: 'ИЗГРЕВ', accent: '#ff9a5a' },
+  { id: 'day', from: 7.2, name: 'Слънчев софийски ден', short: 'ДЕН', accent: '#ffc233' },
+  { id: 'sunset', from: 17.3, name: 'Залез над Полигона', short: 'ЗАЛЕЗ', accent: '#ff6a3d' },
+  { id: 'night', from: 19.3, name: 'Нощ', short: 'НОЩ', accent: '#7f9cff' },
 ];

@@ -85,7 +85,7 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
     g.messages.page(a.from, a.text);
   },
   setTime(g, a) {
-    g.setTime(a.preset);
+    g.clock.jumpTo(a.phase);
   },
   giveCash(g, a) {
     g.addCash(a.amount);

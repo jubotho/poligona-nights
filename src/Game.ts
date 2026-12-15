@@ -9,8 +9,6 @@ import { M, Rng, dist } from './core/math';
 import type { Vec2 } from './core/math';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
-import { TIME_PRESETS } from './data/timeOfDay';
-import type { TimePreset } from './data/timeOfDay';
 import { getVehicle } from './data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from './data/world';
 import type { IntelMarker, Payphone, Pickup } from './entities/Entity';
@@ -37,6 +35,7 @@ import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { QuestSystem } from './systems/QuestSystem';
 import { allDialogs } from './systems/shopDialog';
+import { DayClock } from './systems/DayClock';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { WantedSystem } from './systems/WantedSystem';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
@@ -76,6 +75,8 @@ export class Game {
   readonly wanted: WantedSystem;
   readonly quests: QuestSystem;
   readonly dialog: DialogSystem;
+  /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
+  readonly clock: DayClock;
 
   // ---- player-side modules
   readonly story: StoryHost;
@@ -102,7 +103,6 @@ export class Game {
   time = 0;
   /** Wall-clock seconds, keeps ticking in menus (UI animation). */
   uiTime = 0;
-  timeIndex = 0;
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
   /** Layout written by the HUD each frame so input can hit-test it. */
@@ -120,6 +120,10 @@ export class Game {
     readonly seed: number,
   ) {
     this.rng = new Rng(seed);
+    this.clock = new DayClock((ph) => {
+      this.bus.emit('TIME_OF_DAY_CHANGED', { phase: ph.id });
+      if (this.state === 'playing') this.messages.notify(ph.name, ph.accent);
+    });
     this.fx = new FxSystem(new Rng(seed ^ 0x5bd1e995));
     this.views = new Views(input.touch ? 'touch' : 'computer');
     this.messages = new Messages(this);
@@ -146,10 +150,6 @@ export class Game {
       this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label, ringing: false });
     }
     this.resetWorld();
-  }
-
-  get timePreset(): TimePreset {
-    return TIME_PRESETS[this.timeIndex % TIME_PRESETS.length]!;
   }
 
   // =================================================================== setup
@@ -197,6 +197,7 @@ export class Game {
     // conversations play out in slow motion so the street stays alive but safe
     const dt = this.dialog.active ? dtFixed * 0.1 : dtFixed;
     this.time += dt;
+    this.clock.update(dt);
     const p = this.player;
     const playing = this.state === 'playing';
 
@@ -321,16 +322,5 @@ export class Game {
 
   reportCrime(crime: string, x: number, y: number): void {
     if (this.state === 'playing') this.wanted.report(crime, x, y);
-  }
-
-  cycleTime(): void {
-    this.setTime(TIME_PRESETS[(this.timeIndex + 1) % TIME_PRESETS.length]!.id);
-  }
-  setTime(id: string): void {
-    const i = TIME_PRESETS.findIndex((t) => t.id === id);
-    if (i < 0 || i === this.timeIndex) return;
-    this.timeIndex = i;
-    this.messages.notify(this.timePreset.name, this.timePreset.accent);
-    this.bus.emit('TIME_OF_DAY_CHANGED', { preset: this.timePreset.id });
   }
 }

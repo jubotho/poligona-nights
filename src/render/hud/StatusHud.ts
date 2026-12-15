@@ -6,6 +6,7 @@ import { drawPortrait } from '../PortraitRenderer';
 import type { Game } from '../../Game';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
 import type { HudKit } from './kit';
+import { drawClock } from './ClockHud';
 
 /** The in-play overlays: cash / health / stars, objective, toasts, pager, prompts, GPS arrow, banners, the hospital and arrest screens. */
 export class StatusHud {
@@ -95,7 +96,7 @@ export class StatusHud {
       by += bh + 6 * u;
     };
     bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, TEXT.hud.health);
-    this.k.text(c, g.timePreset.name.toUpperCase(), right, by + 11 * u, `700 ${10 * u}px ${UI}`, g.timePreset.accent, 'right');
+    drawClock(this.k, c, g, right - bw, by + 2 * u, bw);
     if (g.wanted.bustProgress > 0.02) {
       const bx = w / 2 - 110,
         byy = 150 * u;

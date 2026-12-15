@@ -204,7 +204,7 @@ export const QUESTS: QuestDef[] = [
         type: 'GO_TO_LOCATION', at: PRINT_WORKS, radius: 7,
         text: 'Пипни задната рампа на печатницата на БНБ',
         onStart: [
-          { do: 'setTime', preset: 'night' },
+          { do: 'setTime', phase: 'night' },
           { do: 'spawnVehicle', tag: 'getaway_van', vehicle: 'van', at: CASH_CENTRE, color: '#4a4f55' },
         ],
         onDone: [

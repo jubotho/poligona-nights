@@ -145,7 +145,7 @@ export class Menus {
     const bw = (pw - 36 * u) / 4,
       bh = 48 * u;
     this.button(c, g, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
-    this.button(c, g, 'time', g.timePreset.short, x + (bw + 12 * u), by, bw, bh, false);
+    this.button(c, g, 'time', g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
     this.button(c, g, 'mute', g.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
     this.button(c, g, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
     this.k.text(c, TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);

@@ -65,7 +65,7 @@ export class Renderer {
     ctx.clearRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.46, W / 2, H / 2, Math.hypot(W, H) * 0.64);
     vg.addColorStop(0, 'rgba(6,4,18,0)');
-    vg.addColorStop(1, `rgba(6,4,18,${g.timePreset.lights > 0 ? 0.46 : 0.26})`);
+    vg.addColorStop(1, `rgba(6,4,18,${(0.26 + 0.2 * g.clock.lights).toFixed(3)})`);
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
     drawPopups(ctx, g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);

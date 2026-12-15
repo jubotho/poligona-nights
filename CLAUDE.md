@@ -135,7 +135,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 | To add… | Edit |
 | --- | --- |
-| vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
+| vehicle / NPC type / character / dialog / quest / pickup | `src/data/*` only |
+| how long the day and the night last, the sky and light of each hour (keyframes), the parts of the day (sunrise, day, sunset, night) | `DAY_CYCLE` / `SKY` / `PHASES` in `src/data/timeOfDay.ts`; the clock is `systems/DayClock.ts` (in `Game.step`, kept in the save), the sky dome, sun, clouds, moon, stars and the city's tint are `render/three/Sky3D.ts` |
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
@@ -159,7 +160,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
 | where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
-| how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each preset in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
+| how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each `SKY` keyframe in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the player's car, starting behind its wheel (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |

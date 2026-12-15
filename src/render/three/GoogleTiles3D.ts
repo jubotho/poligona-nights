@@ -58,6 +58,8 @@ export class GoogleTiles3D {
   constructor(
     camera: THREE.Camera,
     renderer: THREE.WebGLRenderer,
+    /** Each material of the city as it loads (the sky tints it with the hour's light). */
+    onMaterial: (m: THREE.Material) => void,
   ) {
     const tiles = (this.tiles = new TilesRenderer(ROOT));
     tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true, useRecommendedSettings: false }));
@@ -87,6 +89,7 @@ export class GoogleTiles3D {
         if (!m.isMesh) return;
         m.castShadow = false;
         m.receiveShadow = false;
+        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) onMaterial(mt);
         this.terrain.tag(m, error);
       });
     });

@@ -1,3 +1,4 @@
+import type { PhaseId } from './timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
 
 /**
@@ -18,7 +19,8 @@ export type Action =
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }
-  | { do: 'setTime'; preset: 'day' | 'dusk' | 'night' }
+  /** Straight to a part of the day (`PHASES` in timeOfDay.ts). */
+  | { do: 'setTime'; phase: PhaseId }
   // ---- the player
   /** Pays (or, negative, charges) the player. */
   | { do: 'giveCash'; amount: number }

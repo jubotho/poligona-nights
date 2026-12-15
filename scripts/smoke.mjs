@@ -344,14 +344,32 @@ try {
   await page.keyboard.press('Escape');
   await until(() => window.__game.state === 'playing');
 
-  // ---- a minute of simulation with the street running
+  // ---- the day: T jumps to the next part of the day; a sunset over the west
+  const day0 = await game(() => window.__game.clock.phase.id);
+  await page.keyboard.press('t');
+  // polled by hand: the game's frames take the key (a software GPU makes them slow)
+  for (let i = 0; i < 50 && (await game(() => window.__game.clock.phase.id)) === day0; i++) await page.waitForTimeout(200);
+  const day1 = await game(() => window.__game.clock.phase.id);
+  check('T jumps to the next part of the day', day1 !== day0, `${day0} → ${day1}`);
+  await game(() => {
+    const g = window.__game, p = g.player;
+    g.clock.set(17.92);
+    p.lookYaw = Math.PI;
+    p.lookPitch = 0.12;
+  });
+  await page.waitForTimeout(600);
+  await shot('4-sunset');
+
+  // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 5 minutes)
   const soak = await game(() => {
     const g = window.__game;
     const t0 = performance.now();
+    g.clock.set(9);
     for (let i = 0; i < 3600; i++) g.step(1 / 60);
-    return { ms: performance.now() - t0, vehicles: g.vehicles.length, npcs: g.npcs.length };
+    return { ms: performance.now() - t0, vehicles: g.vehicles.length, npcs: g.npcs.length, hour: g.clock.hour };
   });
   check('60 s of simulation', soak.vehicles > 5 && soak.npcs > 5, `${(soak.ms / 3600).toFixed(2)} ms/step, ${soak.vehicles} cars, ${soak.npcs} people`);
+  check('the clock runs: a minute is 2 h 24 min of day', Math.abs(soak.hour - 11.4) < 0.05, `09:00 → ${soak.hour.toFixed(2)} h`);
 
   // ---- far from Poligona life still spawns round the player
   await game(() => {

@@ -61,12 +61,12 @@ export class PlayerControls {
       else if (choice === 'new') g.session.newGame();
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') g.audio.setMuted(!g.audio.muted);
-      else if (choice === 'time') g.cycleTime();
+      else if (choice === 'time') g.clock.next();
       if (choice) g.audio.uiSelect();
       return;
     }
 
-    if (inp.pressed('time')) g.cycleTime();
+    if (inp.pressed('time')) g.clock.next();
     if (inp.pressed('map') && !g.dialog.active && !g.player.dead) {
       g.mapOpen = !g.mapOpen;
       g.audio.uiMove();

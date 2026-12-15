@@ -113,7 +113,7 @@ Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
 | Mouse | Look around |
 | `F` or `E` | Get in / out of the nearest vehicle · answer a payphone · talk |
 | `Tab` | Full-screen tactical map — drag to pan, scroll to zoom, click to set a GPS waypoint |
-| `T` | Cycle time of day: Golden Sofia Afternoon → Neon Dusk → Midnight |
+| `T` | Skip to the next part of the day (sunrise → day → sunset → night); the clock also runs on its own, 5 min of day and 5 of night |
 | `V` | Switch between third and first person (remembered; a game starts in third) |
 | `H` | Horn |
 | `M` | Mute audio |

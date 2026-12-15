@@ -1,0 +1,259 @@
+import * as THREE from 'three';
+import type { SkyState } from '../../systems/DayClock';
+
+/**
+ * The sky: a dome round the camera drawn by one shader: the gradient from the horizon
+ * up, the sun and the glow it throws along the horizon at sunrise and sunset, drifting
+ * clouds lit by it, the moon and the stars. Its colours come from the clock
+ * (`skyAt`, keyframes in `src/data/timeOfDay.ts`). Google's photographed city is
+ * tinted by the same light (`tint`) and fades in the distance into the sky behind it,
+ * orange toward a setting sun and blue away from it.
+ *
+ * Colours are passed as sRGB: the city's fog is mixed after its colours were turned
+ * to sRGB, and the dome writes sRGB straight out, so the two meet without a seam.
+ */
+
+/** Uniforms and the sky's colour along a direction: shared by the dome and the city's fog. */
+const SKY_COMMON = /* glsl */ `
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uGlow;
+uniform float uGlowSize;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uCity;
+
+vec3 skyBase(vec3 d) {
+  float h = max(d.y, 0.0);
+  vec3 col = mix(uHorizon, uZenith, pow(h, 0.42));
+  float sunLow = clamp(1.0 - abs(uSunDir.y) * 2.6, 0.0, 1.0);
+  float sunUp = smoothstep(-0.28, 0.02, uSunDir.y);
+  vec2 hz = normalize(d.xz + vec2(1e-5));
+  vec2 sz = normalize(uSunDir.xz + vec2(1e-5));
+  float toward = dot(hz, sz) * 0.5 + 0.5;
+  // the burning band along the horizon on the sun's side: wider the lower the sun stands
+  float low = exp(-h * mix(10.0, 2.6, uGlowSize * sunLow));
+  float band = pow(toward, mix(7.0, 1.4, uGlowSize)) * low * uGlowSize * (0.25 + 0.75 * sunLow) * sunUp;
+  col = mix(col, uGlow, clamp(band * 1.25, 0.0, 1.0));
+  // opposite the sun, a pink belt low over the horizon (the earth's shadow rising under it)
+  float belt = pow(1.0 - toward, 2.0) * exp(-abs(h - 0.08) * 14.0) * sunLow * sunUp * uGlowSize;
+  col = mix(col, mix(uGlow, vec3(0.86, 0.5, 0.72), 0.55), clamp(belt * 0.45, 0.0, 1.0));
+  // light scattered round the sun
+  float mu = max(dot(d, uSunDir), 0.0);
+  col += uSunColor * (pow(mu, 6.0) * 0.32 + pow(mu, 48.0) * 0.5) * sunUp * (0.45 + 0.55 * sunLow);
+  return col;
+}
+`;
+
+const DOME_VERTEX = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const DOME_FRAGMENT = /* glsl */ `
+#include <common>
+#include <dithering_pars_fragment>
+${SKY_COMMON}
+uniform vec3 uCloud;
+uniform vec3 uCloudShade;
+uniform float uCover;
+uniform float uStars;
+uniform float uTime;
+uniform vec2 uWind;
+varying vec3 vDir;
+
+// hashes without sin(): cheaper on a phone's GPU and steady at large coordinates
+float hash2(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float hash3(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    v += a * noise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec3 d = normalize(vDir);
+  vec3 col = skyBase(d);
+  float h = d.y;
+  float mu = dot(d, uSunDir);
+  float sunLow = clamp(1.0 - abs(uSunDir.y) * 2.6, 0.0, 1.0);
+  float above = smoothstep(-0.01, 0.015, h);
+
+  // stars, twinkling, and the moon opposite the sun
+  if (uStars > 0.0) {
+    vec3 p = d * 260.0;
+    vec3 c = floor(p);
+    float s = hash3(c);
+    float star = step(0.986, s) * smoothstep(0.42, 0.0, length(fract(p) - 0.5));
+    float tw = 0.65 + 0.35 * sin(uTime * (1.5 + s * 4.0) + s * 60.0);
+    col += vec3(0.9, 0.93, 1.0) * star * tw * (s - 0.986) * 70.0 * uStars * smoothstep(0.02, 0.25, h);
+    vec3 m = -uSunDir;
+    float md = 1.0 - dot(d, m);
+    float disc = smoothstep(0.00042, 0.00030, md);
+    float craters = 0.82 + 0.18 * noise(d.xz * 900.0);
+    col = mix(col, vec3(0.93, 0.94, 1.0) * craters, disc * clamp(uStars * 1.4, 0.0, 1.0) * above);
+    col += vec3(0.5, 0.58, 0.85) * pow(max(dot(d, m), 0.0), 220.0) * 0.35 * uStars;
+  }
+
+  // rays fanning out of a low sun, slowly turning
+  float sunUp = smoothstep(-0.2, 0.02, uSunDir.y);
+  if (sunLow * sunUp > 0.0) {
+    vec3 t1 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
+    vec3 t2 = cross(t1, uSunDir);
+    vec3 v = d - uSunDir * mu;
+    // the angle round the sun, its seam pointing down into the ground
+    float ang = atan(dot(v, t1), dot(v, t2));
+    float rays = noise(vec2(ang * 7.0, uTime * 0.04)) * noise(vec2(ang * 19.0 + 3.0, -uTime * 0.03));
+    float fan = pow(max(mu, 0.0), 4.0) * smoothstep(0.06, 0.5, rays) * sunLow * sunUp * uGlowSize;
+    col += uGlow * fan * 0.38 * above;
+  }
+  // a bright bloom hugging the disc
+  col += mix(uSunColor, vec3(1.0, 0.96, 0.85), 0.5) * pow(max(mu, 0.0), 900.0) * 0.9 * sunUp * above;
+
+  // the sun's disc, larger and redder near the horizon
+  float r = 0.00095 * (1.0 + sunLow * 0.9);
+  float disc = smoothstep(r, r * 0.72, 1.0 - mu);
+  vec3 sunDisc = mix(uSunColor, vec3(1.0, 0.98, 0.92), 0.55 - sunLow * 0.35) * 1.6;
+  col = mix(col, sunDisc, disc * above);
+
+  // clouds: a layer high up, drifting with the wind, lit by the sun
+  if (h > 0.0 && uCover > 0.0) {
+    vec2 q = d.xz / (h + 0.09) * 1.15 + uWind * uTime * 0.0016;
+    float n = fbm(q);
+    float t0 = 0.76 - uCover * 0.4;
+    float dens = smoothstep(t0, t0 + 0.2, n);
+    if (dens > 0.0) {
+      // brighter where the cloud is thin, darker in its belly
+      float thick = smoothstep(t0 + 0.05, t0 + 0.32, n);
+      float toward = pow(max(mu, 0.0), 5.0);
+      vec3 lit = mix(uCloud, uCloudShade, thick * 0.75);
+      // edges toward the sun shine (silver lining at noon, burning gold at sunset)
+      lit += mix(uSunColor, uGlow, sunLow) * toward * (1.0 - thick) * (0.6 + sunLow);
+      // far clouds melt into the haze over the horizon
+      lit = mix(lit, skyBase(d), 0.55 * (1.0 - smoothstep(0.0, 0.32, h)));
+      float a = dens * smoothstep(0.0, 0.1, h) * 0.95;
+      col = mix(col, lit, a);
+    }
+  }
+
+  // under the horizon (rarely seen past the city): the haze, darker down
+  col = mix(skyBase(vec3(d.x, 0.0, d.z)) * mix(0.85, 0.55, clamp(-h * 4.0, 0.0, 1.0)), col, above);
+  gl_FragColor = vec4(col, 1.0);
+  #include <dithering_fragment>
+}
+`;
+
+type U<T> = { value: T };
+
+export class Sky3D {
+  readonly mesh: THREE.Mesh;
+  readonly uniforms: {
+    uZenith: U<THREE.Vector3>;
+    uHorizon: U<THREE.Vector3>;
+    uGlow: U<THREE.Vector3>;
+    uGlowSize: U<number>;
+    uSunDir: U<THREE.Vector3>;
+    uSunColor: U<THREE.Vector3>;
+    uCity: U<THREE.Vector3>;
+    uCloud: U<THREE.Vector3>;
+    uCloudShade: U<THREE.Vector3>;
+    uCover: U<number>;
+    uStars: U<number>;
+    uTime: U<number>;
+    uWind: U<THREE.Vector2>;
+  };
+  /** The haze colour things of ours fade to (Three's fog: one colour, the horizon's). */
+  readonly haze = new THREE.Color();
+
+  constructor(cover: number, wind: [number, number]) {
+    const v3 = (): U<THREE.Vector3> => ({ value: new THREE.Vector3(1, 1, 1) });
+    this.uniforms = {
+      uZenith: v3(), uHorizon: v3(), uGlow: v3(), uGlowSize: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uSunColor: v3(), uCity: v3(), uCloud: v3(), uCloudShade: v3(), uCover: { value: cover }, uStars: { value: 0 },
+      uTime: { value: 0 }, uWind: { value: new THREE.Vector2(wind[0], wind[1]) },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader: DOME_VERTEX,
+      fragmentShader: DOME_FRAGMENT,
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      dithering: true,
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -1000;
+  }
+
+  /** The sky of this moment; `sun` is a unit vector (X east, Y up, Z south); `time` seconds for drift and twinkle. */
+  sync(s: SkyState, sun: { x: number; y: number; z: number }, time: number, camera: THREE.Camera): void {
+    const u = this.uniforms;
+    u.uZenith.value.fromArray(s.zenith);
+    u.uHorizon.value.fromArray(s.horizon);
+    u.uGlow.value.fromArray(s.glow);
+    u.uGlowSize.value = s.glowSize;
+    u.uSunDir.value.set(sun.x, sun.y, sun.z);
+    u.uSunColor.value.fromArray(s.sun);
+    u.uCity.value.fromArray(s.city);
+    u.uCloud.value.fromArray(s.cloud);
+    u.uCloudShade.value.fromArray(s.cloudShade);
+    u.uStars.value = s.stars;
+    u.uTime.value = time % 20000;
+    // the haze: the horizon, warmed a little by the glow when the sun is low
+    const low = Math.max(0, 1 - Math.abs(sun.y) * 2.6) * s.glowSize * 0.3;
+    this.haze.setRGB(
+      s.horizon[0] + (s.glow[0] - s.horizon[0]) * low,
+      s.horizon[1] + (s.glow[1] - s.horizon[1]) * low,
+      s.horizon[2] + (s.glow[2] - s.horizon[2]) * low,
+      THREE.SRGBColorSpace,
+    );
+    this.mesh.position.copy(camera.position);
+  }
+
+  /**
+   * Makes a material of Google's city take the light of the hour (multiplied by
+   * `city`) and fade, far away, into the sky behind it rather than into one flat colour.
+   */
+  tint(material: THREE.Material): void {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}`)
+        .replace(
+          '#include <fog_fragment>',
+          /* glsl */ `gl_FragColor.rgb *= uCity;
+#ifdef USE_FOG
+  vec3 cd = normalize(vCityDir);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vec3(cd.x, clamp(cd.y, 0.0, 0.08), cd.z))), smoothstep(fogNear, fogFar, vFogDepth));
+#endif`,
+        );
+    };
+    material.customProgramCacheKey = () => 'city-sky';
+    material.needsUpdate = true;
+  }
+}

@@ -1,6 +1,6 @@
 import { TEXT } from '../data/text';
 import { SaveSystem, emptyStats } from '../core/SaveSystem';
-import { TIME_PRESETS } from '../data/timeOfDay';
+import { DAY_CYCLE } from '../data/timeOfDay';
 import type { Game } from '../Game';
 
 /** Seconds of quiet play between autosaves. */
@@ -20,8 +20,8 @@ export class Session {
     if (g.quests.active) g.quests.fail('');
     g.stats = emptyStats();
     g.flags = {};
-    g.timeIndex = 0;
     g.time = 0;
+    g.clock.set(DAY_CYCLE.startHour, true);
     g.resetWorld();
     this.begin();
     // a phone has the GPS arrow and the ringing banner; the page would cover half its screen
@@ -39,6 +39,7 @@ export class Session {
       this.newGame();
       return;
     }
+    g.clock.set(save.hour ?? DAY_CYCLE.startHour, true);
     g.resetWorld();
     const p = g.player;
     p.cash = save.cash;
@@ -46,7 +47,6 @@ export class Session {
     g.quests.completed = new Set(save.completedQuests);
     g.flags = save.flags;
     g.stats = save.stats;
-    g.timeIndex = Math.max(0, TIME_PRESETS.findIndex((t) => t.id === save.timeOfDay));
     g.audio.setMuted(save.muted);
     g.garage.restore(save.garage);
     this.begin();
@@ -58,7 +58,7 @@ export class Session {
     const p = g.player;
     this.hasSave = SaveSystem.save({
       cash: p.cash, completedQuests: [...g.quests.completed],
-      flags: g.flags, stats: g.stats, timeOfDay: g.timePreset.id, muted: g.audio.muted, garage: g.garage.snapshot(),
+      flags: g.flags, stats: g.stats, hour: g.clock.hour, muted: g.audio.muted, garage: g.garage.snapshot(),
     });
     this.sinceSave = 0;
   }

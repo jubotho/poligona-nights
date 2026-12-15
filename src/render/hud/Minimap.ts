@@ -5,8 +5,9 @@ import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
 import type { WorldMap } from '../../world/WorldMap';
+import { unproject } from '../../world/GeoProjection';
 import type { MapLayer } from './MapLayer';
-import { UI, PINK, CYAN, AMBER, rr } from './kit';
+import { UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
 import type { HudKit } from './kit';
 
 /** The minimap in the top-left corner: photo map, route, blips, street name. */
@@ -22,8 +23,10 @@ export class Minimap {
     const S = Math.round(188 * u * (this.k.touch ? TOUCH.minimap : 1)),
       x0 = 16 + this.k.inset.l,
       y0 = 16 + this.k.inset.t;
+    // the street plate below: on a computer with the GPS position as a third line
+    const plateH = (this.k.touch ? 40 : 54) * u;
     // the minimap and its street plate below (a tap opens the map on a phone)
-    g.ui.minimapRect = { x: x0, y: y0, w: S, h: S + 8 + 40 * u };
+    g.ui.minimapRect = { x: x0, y: y0, w: S, h: S + 8 + plateH };
     const f = g.focus();
     const ms = 0.06 * u;
     const half = S / 2 / ms;
@@ -145,13 +148,17 @@ export class Minimap {
 
     // street name plate: the real street you are on and its neighbourhood
     const py = y0 + S + 8;
-    this.k.panel(c, x0, py, S, 40 * u, 'rgba(255,255,255,0.12)', 7);
+    this.k.panel(c, x0, py, S, plateH, 'rgba(255,255,255,0.12)', 7);
     c.save();
-    rr(c, x0, py, S, 40 * u, 7);
+    rr(c, x0, py, S, plateH, 7);
     c.clip();
     const district = g.world.districtAt(f.x, f.y) ?? WORLD_CONFIG.district;
     this.k.text(c, (g.gps.streetName || district).toUpperCase(), x0 + 10, py + 17 * u, `700 ${12.5 * u}px ${UI}`, '#ffffff');
     this.k.text(c, `${district} · ${WORLD_CONFIG.city}`, x0 + 10, py + 32 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.55)');
+    if (!this.k.touch) {
+      const ll = unproject(f.x, f.y);
+      this.k.text(c, TEXT.hud.gps(ll.lat, ll.lon), x0 + 10, py + 46 * u, `600 ${9.5 * u}px ${MONO}`, CYAN);
+    }
     c.restore();
   }
 }

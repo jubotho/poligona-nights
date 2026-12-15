@@ -71,7 +71,7 @@ export class TrafficSystem {
   /** Measure the lanes round the player again when the player moved or the hour changed. */
   private measure(): void {
     const f = this.g.focus();
-    const scale = this.g.timePreset.traffic;
+    const scale = this.g.clock.traffic;
     const m = this.measured;
     if (scale === m.scale && dist(f.x, f.y, m.x, m.y) < REMEASURE) return;
     m.x = f.x;
