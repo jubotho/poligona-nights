@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-15
 
+**Two burger restaurants on Цариградско you can walk into.** "искам да мога да вляза в
+мак доналдсите, те са два на Цариградско шосе… максимално ралистизно… поейки, маси,
+каси поръчки, даже истинско меню". Both stand where the real ones are, with tills,
+kiosks, menu boards, booths, tables and a kitchen, but as our own restaurant,
+„Шосе Бургер“, with its own name, mark, colours and menu: the game is public, and a
+real brand's name, logo and menu are its trademarks. The same holds for any real
+chain or brand inside the game: the place is real, the brand is ours.
+
 **A brighter night, street lamps, big stars, shooting stars and comets.** "направи нощта
 по-светла, с лампи по улиците"; "направи и звездите по-ярки, нека са НЕреалистично големи
 и ярки, това е ок"; "сложи и някакви падащи звезди и комети, но не много чести де, за да е

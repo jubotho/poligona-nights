@@ -142,7 +142,7 @@ export const TEXT = {
     carBought: (car: string): string => `${car} е твоя — чака те отвън`,
     repaired: (car: string): string => `${car} е като нова`,
     noCar: 'Нямаш кола за поправка',
-    healed: 'Здравето ти е пълно',
+    healed: (amount: number): string => (amount >= 100 ? 'Здравето ти е пълно' : `+${amount} здраве`),
     insured: (times: number): string => `Застраховка: ${times === 1 ? 'следващия път' : `още ${times} пъти`} болницата е безплатна`,
     insurancePaid: (place: string): string => `Превързаха те при ${place} — застраховката плати`,
   },

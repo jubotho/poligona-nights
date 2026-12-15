@@ -22,7 +22,8 @@ export type MapSource = 'baked' | 'overpass' | 'procedural';
  * Quests, payphones and spawn points use these so content stays valid for any map.
  */
 export type AnchorSpec = (
-  | { kind: 'landmark'; name: string }
+  /** A named place; `street` (its mapped address) picks one of several of that name. */
+  | { kind: 'landmark'; name: string; street?: string }
   | { kind: 'road'; name: string; t?: number }
   | { kind: 'junction'; a: string; b: string }
   | { kind: 'rel'; u: number; v: number }
@@ -364,7 +365,9 @@ export class WorldMap {
   }
   private districts: Landmark[] | undefined;
 
-  findLandmark(name: string): Landmark | null {
+  /** `street`: only a place whose mapped address is on that street (two branches of one chain). */
+  findLandmark(name: string, street?: string): Landmark | null {
+    const st = street?.toLowerCase();
     for (const alt of name.split('|')) {
       const q = alt.trim().toLowerCase();
       if (!q) continue;
@@ -373,6 +376,7 @@ export class WorldMap {
       for (const lm of this.landmarks) {
         const n = lm.name.toLowerCase();
         if (!n.includes(q)) continue;
+        if (st && !(lm.street ?? '').toLowerCase().includes(st)) continue;
         // prefer exact matches in the home district (block numbers repeat across Sofia), outdoor, in bounds
         const score =
           (n === q ? 4 : 0) + (inHomeArea(lm.x, lm.y) ? 3 : 0) + (lm.indoor ? 0 : 2) + (this.inBounds(lm.x, lm.y) ? 1 : 0) + (lm.kind === 'building' ? 0.5 : 0);

@@ -125,7 +125,7 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
   },
   heal(g, a) {
     g.player.heal(a.amount);
-    g.messages.notify(TEXT.notice.healed, '#7ee081');
+    g.messages.notify(TEXT.notice.healed(a.amount), '#7ee081');
   },
   insure(g, a) {
     const times = insuranceLeft(g.flags) + a.times;

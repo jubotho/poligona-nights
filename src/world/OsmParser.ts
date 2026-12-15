@@ -101,6 +101,8 @@ export interface Landmark {
   y: number;
   /** Set by WorldMap: the node sits inside a building footprint (mall shops etc.). */
   indoor: boolean;
+  /** `addr:street` as mapped, or '': tells apart places of one name (two branches of a chain). */
+  street?: string;
 }
 
 export interface ParsedMap {
@@ -196,7 +198,7 @@ export function parseOsm(data: OsmData): ParsedMap {
       } else {
         const key = POI_KEYS.find((k) => tags[k]);
         const name = tags.name ?? tags.brand ?? tags.operator;
-        if (name) map.landmarks.push({ id: el.id, name, kind: key ? tags[key]! : 'place', x: p.x, y: p.y, indoor: false });
+        if (name) map.landmarks.push({ id: el.id, name, kind: key ? tags[key]! : 'place', x: p.x, y: p.y, indoor: false, street: tags['addr:street'] ?? '' });
       }
       continue;
     }
@@ -226,7 +228,7 @@ export function parseOsm(data: OsmData): ParsedMap {
       };
       map.buildings.push(b);
       if (b.name && !b.canopy) {
-        map.landmarks.push({ id: el.id, name: b.name, kind: 'building', x: center.x, y: center.y, indoor: false });
+        map.landmarks.push({ id: el.id, name: b.name, kind: 'building', x: center.x, y: center.y, indoor: false, street: tags['addr:street'] ?? '' });
       } else if (/^бл\.?\s*\d/i.test(b.houseNumber) && !b.canopy) {
         // numbered apartment blocks are how locals name places: make them findable by anchors
         map.landmarks.push({ id: el.id, name: b.houseNumber, kind: 'block', x: center.x, y: center.y, indoor: false });

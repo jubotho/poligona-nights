@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M } from '../../core/math';
 import { facingDir, roomBox, worldToRoom } from '../../world/RoomPlacement';
 import type { Room } from '../../world/RoomPlacement';
+import type { WindowDef } from '../../data/interiors';
 import { box, mat } from './parts';
 import { INTERIOR_PROPS } from './roomProps';
 import { S, makeCanvas } from './util';
@@ -53,46 +54,69 @@ function buildRoom(r: Room): THREE.Group {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(w / 1.2, d / 1.2);
+  const tile = (def.look.tile ?? 0.3) * 4;
+  tex.repeat.set(w / tile, d / tile);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
   floor.position.set(cx, 0.002, -d / 2);
   o.add(floor);
 
-  // ceiling, back and side walls, a darker band at the foot of the walls
+  // ceiling, then the four walls cut by the door and the windows, daylight beyond the glass
   box(o, mat(def.look.ceiling), w + 0.2, 0.08, d + 0.2, cx, h + 0.04, -d / 2);
-  box(o, walls, w + 0.2, h, 0.1, cx, h / 2, -d - 0.05);
-  box(o, walls, 0.1, h, d, b.x0 - 0.05, h / 2, -d / 2);
-  box(o, walls, 0.1, h, d, b.x1 + 0.05, h / 2, -d / 2);
+  const day = new THREE.MeshBasicMaterial({ color: '#fff4dc' }),
+    sky = new THREE.MeshBasicMaterial({ color: '#dce9f5' }),
+    frameMat = mat('#3a3d42');
+  /** One wall from `a0` to `a1` along it; `place` turns (along, height, depth) into the room's local frame. */
+  const wall = (a0: number, a1: number, place: (m: THREE.Mesh, along: number, y: number, out: number) => void, gaps: { from: number; to: number; lo: number; hi: number }[]): void => {
+    const piece = (x0: number, x1: number, y0: number, y1: number): void => {
+      if (x1 - x0 > 0.001 && y1 - y0 > 0.001) place(box(o, walls, x1 - x0, y1 - y0, 0.12, 0, 0, 0), (x0 + x1) / 2, (y0 + y1) / 2, 0.06);
+    };
+    let x = a0;
+    for (const gp of [...gaps].sort((p, q) => p.from - q.from)) {
+      piece(x, gp.from, 0, h);
+      piece(gp.from, gp.to, 0, gp.lo);
+      piece(gp.from, gp.to, gp.hi, h);
+      x = gp.to;
+      if (gp.lo === 0) continue; // the door: its own frame below
+      // the view out, the mullions and the sill
+      place(box(o, sky, gp.to - gp.from, gp.hi - gp.lo, 0.02, 0, 0, 0), (gp.from + gp.to) / 2, (gp.lo + gp.hi) / 2, 0.4);
+      for (let m = gp.from; m <= gp.to + 1e-6; m += Math.max(0.6, (gp.to - gp.from) / Math.max(1, Math.round((gp.to - gp.from) / 1.6))))
+        place(box(o, frameMat, 0.06, gp.hi - gp.lo, 0.08, 0, 0, 0), Math.min(m, gp.to - 0.03), (gp.lo + gp.hi) / 2, 0.02);
+      place(box(o, frameMat, gp.to - gp.from, 0.06, 0.14, 0, 0, 0), (gp.from + gp.to) / 2, gp.lo, -0.01);
+    }
+    piece(x, a1, 0, h);
+  };
+  const gapsOn = (side: WindowDef['wall']) =>
+    (def.windows ?? []).filter((wd) => wd.wall === side).map((wd) => ({ from: wd.from, to: wd.to, lo: wd.sill ?? SILL, hi: Math.min(h - 0.05, wd.head ?? HEAD) }));
+  // local frame: x along the front wall, -z into the room; `out` is towards the outside of each wall
+  wall(b.x0, b.x1, (m, a, y, out) => m.position.set(a, y, out), [{ from: -DOOR_W / 2, to: DOOR_W / 2, lo: 0, hi: DOOR_H }, ...gapsOn('front')]);
+  wall(b.x0, b.x1, (m, a, y, out) => m.position.set(a, y, -d - out), gapsOn('back'));
+  wall(0, d, (m, a, y, out) => {
+    m.position.set(b.x0 - out, y, -a);
+    m.rotation.y = Math.PI / 2;
+  }, gapsOn('left'));
+  wall(0, d, (m, a, y, out) => {
+    m.position.set(b.x1 + out, y, -a);
+    m.rotation.y = Math.PI / 2;
+  }, gapsOn('right'));
   box(o, skirt, w, 0.12, 0.02, cx, 0.06, -d + 0.01);
   box(o, skirt, 0.02, 0.12, d, b.x0 + 0.01, 0.06, -d / 2);
   box(o, skirt, 0.02, 0.12, d, b.x1 - 0.01, 0.06, -d / 2);
-
-  // the front wall, cut by the door and the window; daylight beyond both
-  const gaps = [{ x0: -DOOR_W / 2, x1: DOOR_W / 2, lo: 0, hi: DOOR_H }];
-  if (def.window) gaps.push({ x0: def.window.x0, x1: def.window.x1, lo: SILL, hi: HEAD });
-  gaps.sort((a, b2) => a.x0 - b2.x0);
-  let x = b.x0;
-  const piece = (x0: number, x1: number, y0: number, y1: number): void => {
-    if (x1 - x0 > 0.001 && y1 - y0 > 0.001) box(o, walls, x1 - x0, y1 - y0, 0.12, (x0 + x1) / 2, (y0 + y1) / 2, 0.06);
-  };
-  for (const gp of gaps) {
-    piece(x, gp.x0, 0, h);
-    piece(gp.x0, gp.x1, 0, gp.lo);
-    piece(gp.x0, gp.x1, gp.hi, h);
-    x = gp.x1;
-  }
-  piece(x, b.x1, 0, h);
-  const day = new THREE.MeshBasicMaterial({ color: '#fff4dc' });
   box(o, day, DOOR_W, DOOR_H, 0.02, 0, DOOR_H / 2, 0.45);
-  if (def.window) box(o, new THREE.MeshBasicMaterial({ color: '#dce9f5' }), def.window.x1 - def.window.x0, HEAD - SILL, 0.02, (def.window.x0 + def.window.x1) / 2, (SILL + HEAD) / 2, 0.1);
   // the door frame and the door standing open against the wall
   const red = mat(def.look.door);
   box(o, red, DOOR_W + 0.1, 0.08, 0.16, 0, DOOR_H + 0.04, 0.04);
   const leaf = new THREE.Group();
   leaf.position.set(-DOOR_W / 2, 0, 0);
   leaf.rotation.y = 1.25;
-  box(leaf, mat('#c98a4b'), DOOR_W - 0.04, DOOR_H - 0.04, 0.05, DOOR_W / 2, DOOR_H / 2, 0);
-  box(leaf, new THREE.MeshBasicMaterial({ color: '#cfe3f0' }), 0.6, 0.9, 0.055, DOOR_W / 2, 1.4, 0);
+  if (def.look.glassDoor) {
+    for (const [sx, sy, px, py] of [[0.06, DOOR_H - 0.04, 0.03, DOOR_H / 2], [0.06, DOOR_H - 0.04, DOOR_W - 0.07, DOOR_H / 2], [DOOR_W - 0.04, 0.06, DOOR_W / 2, 0.05], [DOOR_W - 0.04, 0.06, DOOR_W / 2, DOOR_H - 0.05]] as const)
+      box(leaf, red, sx, sy, 0.05, px, py, 0);
+    box(leaf, mat('#c9ced4'), 0.5, 0.04, 0.08, DOOR_W / 2, 1.05, 0.04);
+    box(leaf, new THREE.MeshBasicMaterial({ color: '#cfe3f0', transparent: true, opacity: 0.35 }), DOOR_W - 0.14, DOOR_H - 0.14, 0.02, DOOR_W / 2, DOOR_H / 2, 0);
+  } else {
+    box(leaf, mat('#c98a4b'), DOOR_W - 0.04, DOOR_H - 0.04, 0.05, DOOR_W / 2, DOOR_H / 2, 0);
+    box(leaf, new THREE.MeshBasicMaterial({ color: '#cfe3f0' }), 0.6, 0.9, 0.055, DOOR_W / 2, 1.4, 0);
+  }
   o.add(leaf);
 
   // strip lights
@@ -114,7 +138,7 @@ function buildDoorSign(r: Room): THREE.Group {
   const o = new THREE.Group();
   const cv = makeCanvas(512, 128);
   const c = cv.getContext('2d')!;
-  c.fillStyle = '#b8231b';
+  c.fillStyle = r.def.look.sign ?? r.def.look.door;
   c.fillRect(0, 0, 512, 128);
   c.fillStyle = '#ffffff';
   c.textAlign = 'center';

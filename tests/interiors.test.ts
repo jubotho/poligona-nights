@@ -45,7 +45,11 @@ describe('Interiors and shops (data)', () => {
       const box = roomBox(def);
       expect(box.x0, def.id + ' door within the front wall').toBeLessThan(-0.5);
       expect(box.x1, def.id + ' door within the front wall').toBeGreaterThan(0.5);
-      if (def.window) expect(def.window.x0 > 0.5 || def.window.x1 < -0.5, def.id + ' window clear of the door').toBe(true);
+      for (const wd of def.windows ?? []) {
+        const len = wd.wall === 'front' || wd.wall === 'back' ? [box.x0, box.x1] : [box.z0, box.z1];
+        expect(wd.from >= len[0]! && wd.to <= len[1]! && wd.from < wd.to, `${def.id} ${wd.wall} window within its wall`).toBe(true);
+        if (wd.wall === 'front') expect(wd.from > 0.5 || wd.to < -0.5, def.id + ' window clear of the door').toBe(true);
+      }
       for (const p of def.props) {
         const f = footprint(p);
         expect(inside(box, f.x0, f.z0, 0.01) && inside(box, f.x1, f.z1, 0.01), `${def.id} ${p.kind} at ${p.x},${p.z}`).toBe(true);
@@ -56,11 +60,16 @@ describe('Interiors and shops (data)', () => {
       for (const s of solids) expect(inside(s, 0, 0.9, 0.4), `${def.id}: the door is blocked`).toBe(false);
       for (const s of def.staff) {
         expect(NPC_BY_ID[s.npc], s.npc).toBeDefined();
-        expect(CHARACTER_BY_ID[s.character], s.character).toBeDefined();
-        expect(SHOP_BY_ID[s.shop], s.shop).toBeDefined();
-        expect(inside(box, s.x, s.z), `${s.character} in the room`).toBe(true);
-        for (const f of solids) expect(inside(f, s.x, s.z), `${s.character} inside furniture`).toBe(false);
+        const who = `${def.id} ${s.character ?? s.npc} at ${s.x},${s.z}`;
+        if (s.character) expect(CHARACTER_BY_ID[s.character], who).toBeDefined();
+        if (s.shop) {
+          expect(SHOP_BY_ID[s.shop], who).toBeDefined();
+          expect(s.character, who + ': a seller is somebody').toBeDefined();
+        }
+        expect(inside(box, s.x, s.z), `${who} in the room`).toBe(true);
+        for (const f of solids) expect(inside(f, s.x, s.z), `${who} inside furniture`).toBe(false);
       }
+      for (const p of def.props) if (p.kind === 'menuboard') expect(SHOP_BY_ID[p.menu ?? ''], `${def.id} menu board: shop ${p.menu}`).toBeDefined();
     }
   });
 

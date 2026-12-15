@@ -88,10 +88,11 @@ export class Indoors {
     if (r) collideInRoom(r, e);
   }
 
+  /** The people of the room, afresh: whoever was left from an earlier visit goes first. */
   private spawnStaff(r: Room): void {
     const g = this.g;
+    for (const n of g.npcs) if (n.tag === staffTag(r)) n.alive = false;
     for (const s of r.def.staff) {
-      if (g.npcs.some((n) => n.alive && n.tag === staffTag(r) && n.character === s.character)) continue;
       const at = roomToWorld(r, s.x, s.z);
       const d = facingDir(s.face);
       const n = g.spawnNpc(s.npc, at.x, at.y, { tag: staffTag(r), character: s.character });
@@ -99,7 +100,7 @@ export class Indoors {
       n.place(at.x, at.y, roomAngle(r, d.x, d.y));
       n.indoor = r.def.id;
       n.brain = 'contact';
-      n.talk = shopDialogId(s.shop);
+      n.talk = s.shop ? shopDialogId(s.shop) : '';
     }
   }
 }

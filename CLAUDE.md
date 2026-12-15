@@ -142,7 +142,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
-| a place you can walk into (a room behind a real door: its size, window, furniture, who works there) | one entry in `INTERIORS` in `src/data/interiors.ts`; a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` plus its name in `PropKind` |
+| a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts`; a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
@@ -220,7 +220,8 @@ and reachable by road).
   (road names, landmark names, relative map positions snapped to the road graph).
   Never hardcode raw world coordinates in `src/data/`. Named anchors may list
   alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
-  them a `rel` fallback for the procedural map.
+  them a `rel` fallback for the procedural map. Two places of one name (two branches of
+  a chain) are told apart by their mapped street: `{ kind: 'landmark', name, street }`.
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
   (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
   over/underpasses become real junctions in `linkCrossings`; road islands are bridged

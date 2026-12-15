@@ -20,6 +20,9 @@ export interface ShopItem {
   line: string;
 }
 
+/** Food drawn on a menu board or an order kiosk (render/three/diningProps.ts). */
+export type FoodIcon = 'burger' | 'fries' | 'drink' | 'dessert';
+
 export interface ShopDef {
   id: string;
   /** Character id of the seller (portrait and name in the dialog). */
@@ -30,7 +33,8 @@ export interface ShopDef {
   /** When your money is not enough. */
   poor: string;
   bye: string;
-  groups: { id: string; label: string; line: string }[];
+  /** `icon`: the food a restaurant's menu board draws for the group. */
+  groups: { id: string; label: string; line: string; icon?: FoodIcon }[];
   items: ShopItem[];
 }
 
