@@ -168,6 +168,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the player's car, starting behind its wheel (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
+| a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 

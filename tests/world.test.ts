@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
 import { HOME } from '../src/data/buildings';
+import { ROAD_WIDTHS } from '../src/data/roadWidths';
 import { HOME_AREA, MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
 import { ImageryGrid, tileLat, tileLon } from '../src/world/Imagery';
 import type { ImageryManifest } from '../src/world/Imagery';
@@ -244,7 +245,7 @@ describe('OsmParser + WorldMap', () => {
     expect(world.inBounds(a.x, a.y)).toBe(true);
   });
 
-  it('lines the drivable streets with lamps: on the kerb, out of buildings, never two together', () => {
+  it('lines the drivable streets with lamps: on the kerb, off every road, out of buildings, never two together', () => {
     const world = new WorldMap(parseOsm(generateProceduralOsm()), 'procedural');
     const lamps = world.streetLamps;
     expect(lamps.length).toBeGreaterThan(50);
@@ -252,6 +253,7 @@ describe('OsmParser + WorldMap', () => {
     const grid = new SpatialHashGrid<{ x: number; y: number }>(30 * M);
     for (const l of lamps) {
       expect(world.isInsideBuilding(l.x, l.y)).toBe(false);
+      expect(world.roadClearance(l.x, l.y, 30 * M, (r) => r.drivable)).toBeGreaterThanOrEqual(0.5 * M);
       expect(grid.queryRadius(l.x, l.y, 10 * M).some((o) => Math.hypot(o.x - l.x, o.y - l.y) < 10 * M)).toBe(false);
       grid.insert(l, l.x, l.y, l.x, l.y);
     }
@@ -313,6 +315,19 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
     expect(block).not.toBeNull();
     expect(block!.indoor).toBe(false);
     expect(parsed.buildings.filter((b) => b.houseNumber !== '').length).toBeGreaterThan(40);
+  });
+
+  it('gives the streets measured on the photos their real width (ROAD_WIDTHS), and keeps every lamp off the road', () => {
+    const world = new WorldMap(parseOsm(bakedMap()), 'baked');
+    for (const fix of ROAD_WIDTHS) {
+      const pieces = world.roads.filter((r) => r.name === fix.street && r.lanes === fix.lanes && r.oneway === fix.oneway);
+      expect(pieces.length, fix.street).toBeGreaterThan(0);
+      for (const r of pieces) expect(r.width / M).toBeCloseTo(fix.width, 5);
+    }
+    let onRoad = 0;
+    for (const l of world.streetLamps) if (world.roadClearance(l.x, l.y, 30 * M, (r) => r.drivable) < 0.5 * M) onRoad++;
+    expect(onRoad).toBe(0);
+    expect(world.streetLamps.length).toBeGreaterThan(3000);
   });
 
   it('parks beside the carriageway, parallel to it, on the side that was asked for', () => {

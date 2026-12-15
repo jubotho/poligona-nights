@@ -120,7 +120,11 @@ export class WorldMap {
 
   /** Street lamps along the roads (laid out the first time they are asked for). */
   get streetLamps(): StreetLamp[] {
-    return (this.lamps ??= buildStreetLamps(this.roads, (x, y) => this.isInsideBuilding(x, y)));
+    return (this.lamps ??= buildStreetLamps(
+      this.roads,
+      (x, y) => this.isInsideBuilding(x, y),
+      (x, y) => this.roadClearance(x, y, 30 * M, (r) => r.drivable),
+    ));
   }
 
   constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}) {

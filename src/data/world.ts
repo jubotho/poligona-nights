@@ -81,6 +81,9 @@ export const WORLD_CONFIG = {
     spacing: { trunk: 34, primary: 30, secondary: 30, tertiary: 28, residential: 26, link: 30, service: 34 } as Partial<Record<RoadClass, number>>,
     bothSidesFrom: 13,
     kerb: 1.2,
+    /** No lamp stands closer than this to any road (m); one that would steps back off it, at most `moveBack` m, or is left out. */
+    clearance: 0.6,
+    moveBack: 4,
     height: 7.5,
     color: '#ffa850',
     radius: 22,

@@ -11,11 +11,17 @@ export interface StreetLamp extends Vec2 {
 
 /**
  * Street lamps along the drivable roads (`WORLD_CONFIG.streetLights`): every `spacing`
- * metres on the right kerb (both kerbs on a wide road), none inside a building and
- * none right beside another (junctions, roads that run together). The same map always
- * gives the same lamps.
+ * metres on the right kerb (both kerbs on a wide road), none inside a building, none
+ * on any road (a lamp that would stand on another road at a junction moves back off it
+ * or is left out) and none right beside another. The same map always gives the same lamps.
+ *
+ * @param roadClearance how far a point is from the nearest drivable road's surface (px, negative on it)
  */
-export function buildStreetLamps(roads: readonly Road[], insideBuilding: (x: number, y: number) => boolean): StreetLamp[] {
+export function buildStreetLamps(
+  roads: readonly Road[],
+  insideBuilding: (x: number, y: number) => boolean,
+  roadClearance: (x: number, y: number) => number,
+): StreetLamp[] {
   const cfg = WORLD_CONFIG.streetLights;
   const lamps: StreetLamp[] = [];
   const grid = new SpatialHashGrid<StreetLamp>(30 * M);
@@ -39,9 +45,15 @@ export function buildStreetLamps(roads: readonly Road[], insideBuilding: (x: num
       for (; t < len; t += step) {
         for (const side of sides) {
           // the right of the direction of travel is (-dy, dx) with y pointing south
-          const x = a.x + dx * t - dy * off * side,
-            y = a.y + dy * t + dx * off * side;
-          if (insideBuilding(x, y) || near(x, y, step * 0.55)) continue;
+          let x = 0,
+            y = 0,
+            clear = false;
+          for (let back = 0; back <= cfg.moveBack && !clear; back++) {
+            x = a.x + dx * t - dy * (off + back * M) * side;
+            y = a.y + dy * t + dx * (off + back * M) * side;
+            clear = roadClearance(x, y) >= cfg.clearance * M;
+          }
+          if (!clear || insideBuilding(x, y) || near(x, y, step * 0.55)) continue;
           const lamp = { x, y, angle: Math.atan2(-dx * side, dy * side) };
           lamps.push(lamp);
           grid.insert(lamp, x, y, x, y);

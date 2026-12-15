@@ -1,5 +1,6 @@
 import { bboxOf, centroid, hash32, M, polylineLength, signedArea } from '../core/math';
 import type { AABB, Vec2 } from '../core/math';
+import { ROAD_WIDTHS } from '../data/roadWidths';
 import { MAP_BBOX, project, projectBBox } from './GeoProjection';
 import { cleanRing, CLIP_MARGIN, clipPolyline, isClosed, linkCrossings, newNodeId } from './osmGeometry';
 import { classifyArea, classifyBuilding, defaultLevels, levelHeight, ROAD_SPECS, skipWay, UNPAVED_SURFACES } from './osmTags';
@@ -139,14 +140,17 @@ function buildRoads(el: OsmElement, extent: AABB, roads: Road[]): void {
   if (tags.service === 'parking_aisle') laneWidth = 2.6;
   if (tags.service === 'driveway' || tags.service === 'drive-through') laneWidth = 1.9;
   const shoulder = spec.cls === 'foot' ? 0 : spec.cls === 'service' || spec.cls === 'track' ? 0.2 : 0.7;
-  const width = (lanes * laneWidth + shoulder) * M;
+  const name = tags.name ?? '';
+  // OSM's lanes leave out shoulders and parking strips: a street measured on the photos keeps its real width
+  const real = ROAD_WIDTHS.find((f) => f.street === name && f.lanes === lanes && f.oneway === oneway);
+  const width = Math.max(lanes * laneWidth + shoulder, real?.width ?? 0) * M;
   for (const piece of clipPolyline(pts, ids, extent)) {
     roads.push({
       id: roads.length,
       osmId: el.id,
       highway: hw,
       cls: spec.cls,
-      name: tags.name ?? '',
+      name,
       pts: piece.pts,
       nodeIds: piece.ids,
       oneway,
