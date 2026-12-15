@@ -46,6 +46,42 @@ const car = (vehicle: string, label: string, price: number): ShopItem => ({
   line: 'Ето ти ключовете! Паркирах я отвън, до бордюра пред магазина. Карай я със здраве.',
 });
 
+/** Something to eat: it gives back `heal` health. */
+const food = (group: string, id: string, label: string, price: number, heal: number, line: string): ShopItem => ({
+  id, group, label, price, action: { do: 'heal', amount: heal }, line,
+});
+
+/** The menu of „Шосе Бургер“, our own burger restaurant, the same at both of its places on Цариградско. */
+const SHOSE_GROUPS: ShopDef['groups'] = [
+  { id: 'menus', label: 'Менюта', line: 'Менюто е с картофки и напитка. Кое да бъде?', icon: 'burger' },
+  { id: 'burgers', label: 'Бургери', line: 'Всичките са на скара, правим ги сега.', icon: 'burger' },
+  { id: 'sides', label: 'Картофки и хапки', line: 'Картофките са току-що извадени.', icon: 'fries' },
+  { id: 'drinks', label: 'Напитки', line: 'Студено или топло?', icon: 'drink' },
+  { id: 'desserts', label: 'Десерти', line: 'Нещо сладко за накрая?', icon: 'dessert' },
+];
+const SHOSE_MENU: ShopItem[] = [
+  food('menus', 'menu_shose', 'Меню „Шосе“', 14, 70, 'Едно меню „Шосе“! Ето ти подноса, приятен апетит.'),
+  food('menus', 'menu_chicken', 'Пилешко меню', 13, 65, 'Пилешко меню, заповядай. Сосът е вътре в плика.'),
+  food('menus', 'menu_kids', 'Детско меню с играчка', 8, 40, 'Детско меню — и играчката е в кутията!'),
+  food('burgers', 'shose', 'Шосе Бургер, двоен', 9, 40, 'Двоен, с чедър и лук. Внимавай, топъл е!'),
+  food('burgers', 'cheese', 'Чийзбургер', 4, 18, 'Един чийзбургер, заповядай.'),
+  food('burgers', 'chicken', 'Пилешки бургер', 7, 30, 'Хрупкав пилешки, ето ти го.'),
+  food('burgers', 'veggie', 'Зеленчуков бургер', 7, 28, 'Зеленчуковият, заповядай. Хубав избор.'),
+  food('sides', 'fries_s', 'Картофки, малки', 3, 10, 'Малки картофки, със сол.'),
+  food('sides', 'fries_l', 'Картофки, големи', 4, 15, 'Големи картофки — кетчупът е на щанда.'),
+  food('sides', 'nuggets', 'Пилешки хапки, 6 бр.', 6, 22, 'Шест хапки и сос по избор.'),
+  food('sides', 'salad', 'Салата', 5, 15, 'Салата с домати и краставици, ето.'),
+  food('drinks', 'cola', 'Кола', 3, 5, 'Чашата е празна — машината с напитките е вдясно.'),
+  food('drinks', 'ayran', 'Айрян', 2, 8, 'Студен айрян, заповядай.'),
+  food('drinks', 'juice', 'Портокалов сок', 3, 6, 'Портокалов сок, ето.'),
+  food('drinks', 'coffee', 'Кафе', 2, 4, 'Кафето е горещо, капачето е сложено.'),
+  food('drinks', 'shake', 'Шейк ванилия', 4, 10, 'Ванилов шейк, с дебела сламка.'),
+  food('desserts', 'cone', 'Сладолед фунийка', 2, 6, 'Фунийка, заповядай!'),
+  food('desserts', 'sundae', 'Сладолед с топинг', 4, 10, 'Със шоколадов топинг, както трябва.'),
+  food('desserts', 'pie', 'Пай с вишни', 3, 8, 'Пайът е топъл, внимавай с плънката.'),
+  food('desserts', 'muffin', 'Мъфин', 3, 8, 'Шоколадов мъфин, ето.'),
+];
+
 export const SHOPS: ShopDef[] = [
   {
     id: 'plamen',
@@ -80,6 +116,26 @@ export const SHOPS: ShopDef[] = [
         line: 'Подпиши тук. Следващия път в болницата не плащаш нищо.',
       },
     ],
+  },
+  {
+    id: 'shose_north',
+    seller: 'desi',
+    greeting: 'Добре дошъл в „Шосе Бургер“! Тук ли ще хапнеш, или за вкъщи? Кажи какво да бъде.',
+    again: 'Още нещо към поръчката?',
+    poor: 'Опа, картата не мина... Нямаш достатъчно пари. Може нещо по-евтино?',
+    bye: 'Номерът ти ще светне на екрана. Приятен апетит!',
+    groups: SHOSE_GROUPS,
+    items: SHOSE_MENU,
+  },
+  {
+    id: 'shose_south',
+    seller: 'kaloyan',
+    greeting: 'Здрасти! „Шосе Бургер“, на Цариградско. Какво ти се яде днес?',
+    again: 'Нещо друго да добавя?',
+    poor: 'Хм, не стигат парите. Детското меню е по-евтино, ако искаш.',
+    bye: 'Заповядай, поръчката идва след минутка. Приятен апетит!',
+    groups: SHOSE_GROUPS,
+    items: SHOSE_MENU,
   },
 ];
 

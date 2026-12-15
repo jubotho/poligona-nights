@@ -115,6 +115,14 @@ export const NPC_TYPES: NpcTypeDef[] = [
       shirts: ['#2c4a7a'], pants: ['#2a2a30'], skins: ['#e0b08a'], hairs: ['#3b2f27'], hat: 'none', hatColor: '#000000', build: 0.86, height: 1.1,
     },
   },
+  {
+    // the crew of „Шосе Бургер“: a teal shirt and cap
+    id: 'burger_crew', name: 'Служител', brain: 'contact', faction: 'civ',
+    walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
+    look: {
+      shirts: ['#0f5f5c'], pants: ['#22252a'], skins: SKINS, hairs: HAIRS, hat: 'cap', hatColor: '#ff8a1f', build: 0.92,
+    },
+  },
 ];
 
 export const NPC_BY_ID: Record<string, NpcTypeDef> = Object.fromEntries(NPC_TYPES.map((n) => [n.id, n]));

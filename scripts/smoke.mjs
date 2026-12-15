@@ -306,6 +306,51 @@ try {
   await until(() => window.__game.player.indoor === '');
   check('back out on the street', (await game(() => window.__game.player.indoor)) === '' && !(await game(() => window.__game.dialog.active)));
 
+  // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
+  await game(() => {
+    const g = window.__game, r = g.indoors.room('shose_south');
+    g.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    g.player.health = 50;
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.player.indoor === 'shose_south');
+  const inDiner = await game(() => ({ people: window.__game.npcs.filter((n) => n.alive && n.indoor === 'shose_south').length }));
+  check('a burger restaurant: in through its door, its crew and guests inside', inDiner.people >= 5, JSON.stringify(inDiner));
+  await game(() => {
+    const g = window.__game, r = g.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    g.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.dialog.active);
+  await shot('3c-diner');
+  const cash1 = await game(() => window.__game.player.cash);
+  await page.keyboard.press('Space');
+  await until(() => window.__game.dialog.awaitingChoice);
+  await page.keyboard.press('5');
+  await until(() => window.__game.dialog.nodeId === 'g_desserts');
+  await page.keyboard.press('Space');
+  await until(() => window.__game.dialog.awaitingChoice);
+  await page.keyboard.press('1');
+  await until(() => window.__game.player.health > 50);
+  const ate = await game(() => ({ hp: window.__game.player.health, cash: window.__game.player.cash }));
+  check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2, JSON.stringify({ cash1, ...ate }));
+  for (let i = 0; i < 12 && (await game(() => window.__game.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    if (await game(() => window.__game.dialog.awaitingChoice)) {
+      await page.keyboard.press(String(await game(() => window.__game.dialog.choices.length)));
+      await page.waitForTimeout(150);
+    }
+  }
+  await until(() => !window.__game.dialog.active);
+  await game(() => { const g = window.__game, r = g.indoors.here; g.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.player.indoor === '');
+  check('out of the restaurant onto Цариградско', (await game(() => window.__game.player.indoor)) === '');
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');

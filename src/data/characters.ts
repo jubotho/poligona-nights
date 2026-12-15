@@ -66,6 +66,22 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    // at the till of „Шосе Бургер“, the one by Петър Протич
+    id: 'desi', name: 'Деси', role: 'Каса · Шосе Бургер', color: '#ff8a1f',
+    portrait: {
+      skin: '#f0c9a4', hair: '#5a3a22', hairStyle: 'bun', beard: 'none', glasses: 'none', hat: 'cap', hatColor: '#ff8a1f',
+      jacket: '#0f5f5c', shirt: '#0f5f5c', top: 'tee', smile: 0.8, blush: 0.4, browTilt: -0.3, jaw: 0.9, age: 0.2, extras: ['earring'], bg: ['#0f5f5c', '#06201f'],
+    },
+  },
+  {
+    // at the till of „Шосе Бургер“, the one on the boulevard itself
+    id: 'kaloyan', name: 'Калоян', role: 'Каса · Шосе Бургер', color: '#ff8a1f',
+    portrait: {
+      skin: '#e2b48c', hair: '#1c1611', hairStyle: 'buzz', beard: 'none', glasses: 'square', hat: 'cap', hatColor: '#ff8a1f',
+      jacket: '#0f5f5c', shirt: '#0f5f5c', top: 'tee', smile: 0.7, browTilt: -0.2, jaw: 1.0, age: 0.22, extras: [], bg: ['#0f5f5c', '#06201f'],
+    },
+  },
+  {
     id: 'rumi', name: 'леля Руми', role: 'Диспечерка на таксита · Радио 91', color: '#ffe14a',
     portrait: {
       skin: '#f0c9a4', hair: '#8a2f2a', hairStyle: 'bun', beard: 'none', glasses: 'round', hat: 'headset', hatColor: '#222222',

@@ -112,6 +112,89 @@ export interface InteriorDef {
   staff: StaffDef[];
 }
 
+/**
+ * „Шосе Бургер“, our own burger restaurant, in the two places of the district a chain of
+ * them stands on Цариградско шосе (owner, 2026-12-15): the tills and the kitchen at the
+ * back, menu boards over them, order kiosks, booths, tables and a window bar. The same
+ * room, 16 × 10.5 m, fits both buildings; the door is in the middle of the front.
+ */
+function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string): InteriorDef {
+  const table = (x: number, z: number, w = 0.7, d = 0.7): InteriorProp => ({ kind: 'table', x, z, w, d, h: 0.75, solid: true });
+  const chair = (x: number, z: number, face: Facing, color?: string): InteriorProp => ({ kind: 'chair', x, z, w: 0.44, d: 0.44, h: 0.46, face, color });
+  const stool = (x: number, z: number): InteriorProp => ({ kind: 'chair', x, z, w: 0.36, d: 0.36, h: 0.76, face: 'door', color: '#2b2d31' });
+  const lamp = (x: number, z: number): InteriorProp => ({ kind: 'lamp', x, z, w: 0.4, d: 0.4, h: 0.9, y: 2.3 });
+  return {
+    id,
+    label: 'Шосе Бургер',
+    at,
+    room: { w: 16, d: 10.5, h: 3.2, door: 8 },
+    windows: [
+      { wall: 'front', from: -7.7, to: -0.9, sill: 0.25, head: 2.75 },
+      { wall: 'front', from: 0.9, to: 7.7, sill: 0.25, head: 2.75 },
+      { wall: 'left', from: 0.6, to: 6.4, sill: 0.25, head: 2.75 },
+      { wall: 'right', from: 0.6, to: 4.4, sill: 0.25, head: 2.75 },
+    ],
+    look: {
+      floor: '#5f5a54', floor2: '#55504a', tile: 0.6, walls: '#efe6d6', skirting: '#2b2d31', ceiling: '#f4f1ea',
+      door: '#2b2d31', sign: '#0f5f5c', glassDoor: true,
+    },
+    props: [
+      // the counter, its three tills, the menu boards over it, the kitchen behind
+      { kind: 'counter', x: 0, z: 7.2, w: 7.0, d: 0.8, h: 1.05, color: '#0f5f5c', solid: true },
+      { kind: 'register', x: -2.2, z: 7.25, w: 0.42, d: 0.36, h: 0.22, y: 1.08 },
+      { kind: 'register', x: -0.8, z: 7.25, w: 0.42, d: 0.36, h: 0.22, y: 1.08 },
+      { kind: 'register', x: 0.8, z: 7.25, w: 0.42, d: 0.36, h: 0.22, y: 1.08 },
+      { kind: 'menuboard', x: 0, z: 7.75, w: 7.0, d: 0.08, h: 0.95, y: 2.2, menu: shop },
+      { kind: 'kitchen', x: 0, z: 9.95, w: 7.2, d: 0.9, h: 2.0, face: 'door', solid: true },
+      { kind: 'kitchen', x: 0.6, z: 8.65, w: 4.2, d: 0.6, h: 0.92, face: 'back', solid: true },
+      // the walls either side of the kitchen; the brand on the left one
+      { kind: 'panel', x: -3.7, z: 9.05, w: 2.9, d: 0.12, h: 3.2, face: 'left', color: '#e6dccb', solid: true },
+      { kind: 'panel', x: 3.7, z: 9.05, w: 2.9, d: 0.12, h: 3.2, face: 'right', color: '#e6dccb', solid: true },
+      { kind: 'logo', x: -7.97, z: 8.6, w: 3.2, d: 0.02, h: 0.8, y: 2.1, face: 'right', lines: ['Шосе Бургер', 'на Цариградско шосе'], color: '#0f5f5c' },
+      { kind: 'panel', x: 7.9, z: 8.2, w: 4.4, d: 0.2, h: 2.6, face: 'left', solid: true },
+      { kind: 'soda', x: 5.4, z: 7.45, w: 1.5, d: 0.6, h: 1.75, solid: true },
+      // order here: the kiosks
+      { kind: 'kiosk', x: 4.6, z: 5.3, w: 0.55, d: 0.35, h: 1.9, lines: ['Поръчай', 'Плащане на касата'], solid: true },
+      { kind: 'kiosk', x: 5.6, z: 5.3, w: 0.55, d: 0.35, h: 1.9, lines: ['Поръчай', 'Плащане на касата'], solid: true },
+      { kind: 'kiosk', x: 6.6, z: 5.3, w: 0.55, d: 0.35, h: 1.9, lines: ['Поръчай', 'Плащане на касата'], solid: true },
+      // the left side: a long booth under the window, its tables and chairs
+      { kind: 'booth', x: -7.65, z: 3.5, w: 5.6, d: 0.65, h: 1.1, face: 'right', color: '#0f5f5c', solid: true },
+      table(-6.75, 1.5), table(-6.75, 3.5), table(-6.75, 5.5),
+      chair(-5.95, 1.5, 'left'), chair(-5.95, 3.5, 'left'), chair(-5.95, 5.5, 'left'),
+      lamp(-6.75, 1.5), lamp(-6.75, 3.5), lamp(-6.75, 5.5),
+      // tables for four in the middle
+      table(-3.6, 2.2, 1.2, 0.75), table(-3.6, 4.6, 1.2, 0.75),
+      chair(-3.9, 1.55, 'back', '#ff8a1f'), chair(-3.3, 1.55, 'back', '#ff8a1f'), chair(-3.9, 2.85, 'door', '#ff8a1f'), chair(-3.3, 2.85, 'door', '#ff8a1f'),
+      chair(-3.9, 3.95, 'back', '#ff8a1f'), chair(-3.3, 3.95, 'back', '#ff8a1f'), chair(-3.9, 5.25, 'door', '#ff8a1f'), chair(-3.3, 5.25, 'door', '#ff8a1f'),
+      lamp(-3.6, 2.2), lamp(-3.6, 4.6),
+      // the window bar on the right, stools looking out at the boulevard
+      { kind: 'table', x: 4.6, z: 0.45, w: 5.6, d: 0.5, h: 1.05, color: '#c79a6a', solid: true },
+      stool(2.4, 1.0), stool(3.5, 1.0), stool(4.6, 1.0), stool(5.7, 1.0), stool(6.8, 1.0),
+      // round tables by the side window
+      table(3.4, 3.0, 0.8, 0.8), table(6.9, 2.8, 0.8, 0.8),
+      chair(2.7, 3.0, 'right'), chair(4.1, 3.0, 'left'), chair(6.9, 2.1, 'back'), chair(6.9, 3.5, 'door'),
+      // trays back, plants, the wooden wall by the booth
+      { kind: 'bin', x: -1.9, z: 0.5, w: 0.7, d: 0.5, h: 1.0, face: 'back', lines: ['Благодарим!'], solid: true },
+      { kind: 'bin', x: 2.3, z: 6.2, w: 0.7, d: 0.5, h: 1.0, face: 'right', lines: ['Благодарим!'], solid: true },
+      { kind: 'plant', x: -7.5, z: 7.3, w: 0.55, d: 0.55, h: 1.6, solid: true },
+      { kind: 'plant', x: -1.4, z: 6.4, w: 0.5, d: 0.5, h: 1.4, solid: true },
+      { kind: 'panel', x: -7.93, z: 8.6, w: 3.6, d: 0.08, h: 1.9, face: 'right' },
+    ],
+    staff: [
+      { npc: 'burger_crew', character: cashier, x: -0.8, z: 7.95, face: 'door', shop },
+      { npc: 'burger_crew', x: -1.6, z: 9.15, face: 'back' },
+      { npc: 'burger_crew', x: 1.8, z: 9.15, face: 'back' },
+      { npc: 'burger_crew', x: 2.4, z: 8.0, face: 'door' },
+      // guests: at a kiosk, waiting for an order, at the window bar, by the drinks
+      { npc: 'civilian', x: 5.6, z: 4.7, face: 'back' },
+      { npc: 'civilian', x: 1.6, z: 6.3, face: 'back' },
+      { npc: 'civilian', x: 3.5, z: 1.45, face: 'door' },
+      { npc: 'pensioner', x: 5.4, z: 6.8, face: 'back' },
+      { npc: 'civilian', x: -4.9, z: 3.4, face: 'left' },
+    ],
+  };
+}
+
 export const INTERIORS: InteriorDef[] = [
   {
     // «При (бившия) Миро, а сега — Пламен»: Марвик, the corner shop on ул. „Иван Абаджиев“,
@@ -149,6 +232,8 @@ export const INTERIORS: InteriorDef[] = [
     ],
     staff: [{ npc: 'shopkeeper', character: 'plamen', x: 2.0, z: 4.05, face: 'door', shop: 'plamen' }],
   },
+  shoseBurger('shose_south', { kind: 'landmark', name: "McDonald's", street: 'Цариградско шосе', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.45, snap: 'none' } }, 'kaloyan', 'shose_south'),
+  shoseBurger('shose_north', { kind: 'landmark', name: "McDonald's", street: 'Петър Протич', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.4, snap: 'none' } }, 'desi', 'shose_north'),
 ];
 
 export const INTERIOR_BY_ID: Record<string, InteriorDef> = Object.fromEntries(INTERIORS.map((i) => [i.id, i]));
