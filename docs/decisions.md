@@ -14,6 +14,10 @@ the repository is public.
 
 ## 2026-12-16
 
+**A session only for a tile that is not in the cache.** "отваряй сесия, само ако стигнем
+до tile, който не е кеширан". The starting point of a session is kept like a tile; the
+browser opens a new session only when it has to download a tile.
+
 **One session for hours, not one per page load.** "не ми харесва usage-a… вече има 7
 сесии… нали една е 3 часа?". One game opened exactly one session, but every load,
 reload and dev-server refresh opened another. The browser now keeps the session for

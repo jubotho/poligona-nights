@@ -56,10 +56,10 @@ export const GOOGLE_3D = {
    */
   cacheDays: 30,
   /**
-   * Hours one session is used for, across page loads and reloads, before a new one is
-   * opened: each new session counts against the plan (Cesium ion's free one has about a
-   * thousand a month). Google keeps a session about three hours; one it refuses sooner is
-   * dropped at once and a new one opened.
+   * A session is opened only when a tile is not in the browser's cache, and then used for
+   * this many hours, across page loads, before a new one is opened: each new session
+   * counts against the plan (Cesium ion's free one has about a thousand a month). Google
+   * keeps a session about three hours; one it refuses sooner is replaced at once.
    */
   sessionHours: 2.5,
   /**
