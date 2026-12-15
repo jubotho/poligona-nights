@@ -168,44 +168,23 @@ browser does not close the page; the cache itself is the same 30 days.
 
 ## Project layout
 
+`CLAUDE.md` is the map of the code: which module does what, the rules it keeps and
+where each kind of change goes (its extension-point table). `docs/decisions.md` says
+why. In short:
+
 ```text
-scripts/fetch-map.mjs       Overpass → public/poligona_map.json (with raw cache + offline mode)
-scripts/fetch-imagery.mjs   Aerial tiles → public/imagery (balanced tiles, tree crowns, dirt tracks)
-public/poligona_map.json    Baked OSM data
-public/imagery/             Baked aerial photos (git-ignored, personal use only)
-src/
-  main.ts                   Bootstrap + fixed-timestep loop (60 Hz step, interpolated render)
-  Game.ts                   Simulation root: live entities, systems, step order, spawning
-  game/                     The player's side, one concern per file: PlayerControls (input →
-                            intent), VehicleUse (cars, wrecks, family car), Interaction ([F],
-                            pickups), PlayerLife (damage, respawn), Gps, Messages, Session
-                            (new / continue / save), Presentation (camera, audio mix),
-                            StoryHost (bridge to quests / dialogs), Actions (ACTIONS)
-  core/                     EventBus, InputManager, Camera, AudioSynth, SaveSystem, math
-  world/                    GeoProjection, OsmParser (+ osmTags: tag → road class / building
-                            kind / land use, osmGeometry), NavGraph (A*), SpatialHashGrid,
-                            WorldMap (collision, rays, roads), Anchors (anchor → position),
-                            WorldDressing (junctions, crossings, parking, lamps, trees,
-                            street labels), MapLoader, ProceduralMap, Imagery
-  entities/                 Player, Vehicle (arcade physics), Npc (AI brains)
-  systems/                  Physics, VehicleAI, Traffic, Pedestrian, Wanted, Fx,
-                            Quest (step-type registry), Dialog
-  data/                     ← all content lives here
-  render/                   Renderer (picks the view), PortraitRenderer, ImageryLayer
-                            (streams photo tiles), roadPaint (lane paint rules), and the 2D
-                            view: TextureCache, MapRenderer, EntityRenderer, FxRenderer
-  render/hud/               HudRenderer's widgets, one per file, sharing HudKit (kit.ts)
-  render/map2d/             2D map layers: Ground, Shadow, Props, Building, Tactical over
-                            MapGeometry (paths precomputed once)
-  render/sprites/           2D vehicle sprites + VEHICLE_FEATURES, ObjectRenderer (pickups,
-                            payphones, projectiles, beacons)
-  render/three/             The 3D view: Scene3D (camera, sun, projection hooks), Ground3D
-                            (photos, tarmac, paint), City3D (buildings), StreetFurniture3D
-                            (trees, lamps, HOME sign), Actors3D (sync with entities) over
-                            vehicleModel (+ VEHICLE_FEATURES_3D), personModel, propModels,
-                            Fx3D, textures
-scripts/                    fetch-map, fetch-imagery, smoke (browser test of the core loop)
-tests/                      Vitest suites
+scripts/         fetch-map, fetch-imagery (bake the real district), smoke, showroom
+public/          poligona_map.json (baked OSM), imagery/ (aerial photos, git-ignored)
+src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render
+src/Game.ts      simulation root: entities, systems, step order, spawning
+src/data/        all content and tunables (vehicles, people, story, text, phone, views)
+src/core/        EventBus, InputManager, Camera, AudioSynth, SaveSystem, math (Rng)
+src/world/       OSM → world: parser, nav graph, anchors, parking, map loading
+src/entities/    Player, Vehicle, Npc (AI brains)
+src/systems/     Physics, VehicleAI, Traffic, Pedestrian, Wanted, Fx, Quest, Dialog
+src/game/        the player's side, one concern per file; Actions (the story's verbs)
+src/render/      three/ (Google's city, our actors, cameras), hud/ (2D HUD widgets)
+tests/           architecture rules, file sizes, data, world, quests
 ```
 
 ## Adding content
@@ -232,10 +211,10 @@ Append an entry to `VEHICLES` in `src/data/vehicles.ts`:
 ```
 
 `trafficWeight` / `parkedWeight` decide how often it appears on the streets and in
-parking bays. Handling, collision size, engine sound and the top-down sprite are
-generated from the numbers. `features` are optional sprite parts
+parking bays. Handling, collision size, engine sound and the 3D body are
+generated from the numbers. `features` are optional parts
 (`taxiSign`, `checker`, `lightbar`, `policeLivery`, `spoiler`, `stripe`, `cargo`,
-`bullbar`, …) — see `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts`. A unit
+`bullbar`, …) — see `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts`. A unit
 with `crew` and `siren: true` can be listed in `POLICE_RESPONSE` in
 `src/data/wanted.ts` to join the police response.
 
@@ -331,15 +310,8 @@ opens on a see-through building.
 
 ### Engine extension points
 
-New *behaviours* are engine work, each with a small registry:
-
-- a new objective kind → `STEP_HANDLERS` in `src/systems/QuestSystem.ts`
-- a new verb for quests / dialogs / events → `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`)
-- a new AI behaviour → `BRAINS` in `src/entities/Npc.ts`
-- a new vehicle part → `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D sprite)
-  and `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` (3D model)
-- a new facade type → `FACADE_STYLES` in `src/render/three/textures.ts`
-- a new lighting mood → `TIME_PRESETS` in `src/data/timeOfDay.ts`
+New *behaviours* (an objective kind, a story verb, an AI brain, a vehicle part, a
+camera…) are engine work, each with a small registry: see the table in `CLAUDE.md`.
 
 ## Debugging
 
@@ -350,6 +322,5 @@ The running game is exposed as `window.__game` (and the renderer as
 __game.wanted.setLevel(3)            // instant heat
 __game.quests.start('midnight_escape')
 __game.world.stats                   // what was loaded from the map
-__renderer.stats                     // roads / buildings / vehicles drawn this frame
-__renderer.setMode('2d')             // or '3d'
+__renderer.stats                     // vehicles / people drawn this frame
 ```

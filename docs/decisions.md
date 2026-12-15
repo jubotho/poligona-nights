@@ -1,0 +1,123 @@
+# The owner's decisions
+
+What the owner decided, when, and why; newest first. `CLAUDE.md` holds the rules
+these became; this file holds the reasons, so a later change can tell a firm
+decision from an accident. This is the project's memory: it lives in git, so every
+agent on every machine reads the same one.
+
+**Recording a decision.** When the owner decides something about the product or about
+how we work, add an entry here in the same commit that acts on it: the date, the
+decision, the owner's words when they matter (in Bulgarian, as said), why, and what
+it means for the code. When a later decision replaces one, say so in both entries.
+Never record secrets, tokens, personal photos or private details of real people:
+the repository is public.
+
+## 2026-12-15
+
+**Multiplayer comes soon.** "multiplayer ще правим съвсем скоро". It moves from a
+distant plan to the next big feature: nothing new may assume one player, unseeded
+randomness, or state that cannot be serialised (see *Architecture debt* in
+`CLAUDE.md`). The game stays peaceful, but multiplayer will need a bloodless way to
+compete ("форма на битка, която е безкръвна").
+
+**Free conversations with people are planned,** e.g. through a language model. As a
+first step, quests and dialogs now share one action vocabulary (`src/data/actions.ts`),
+so whatever a free conversation may do is already a known, testable verb.
+
+**Files may grow to 1300 lines** (it was 500). Splitting by responsibility still comes
+first; the cap only stops monoliths.
+
+**Architecture rules are enforced by tests,** not only written down
+(`tests/architecture.test.ts`). Known gaps are listed as *Architecture debt* in
+`CLAUDE.md` and fixed as tasks touch them.
+
+**`CLAUDE.md` stays a clean map** of rules and extension points; history and reasons
+live here. The project's memory lives in git (this file), not on one machine.
+
+**An independent architecture review only for big changes,** not for every commit.
+
+**Push finished work at once.** Several agents work on the game in parallel: commit
+small, rebase on `main`, push as soon as `npm run verify` passes.
+
+**Seeded randomness.** All gameplay randomness grows from one seed (`g.rng`), so a
+game can be replayed and kept in step between players.
+
+**Drop-off at „Лигурия“.** Doncho is dropped on the street in front of the restaurant,
+and getting out there counts.
+
+**A character drawn after a real friend of the owner.** Анди „Играча“ gives the first
+mission. His portrait is code only (`PortraitSpec` in `src/data/characters.ts`): a
+photo of a real person is never stored or committed. Keep him friendly and
+recognisable.
+
+**Bulgarian only.** "направи всички текстове на български език, това ще се играе само
+от българи". Every word the player reads is in `src/data/text.ts` or the story data;
+code, comments, commits and docs stay in English. Money still shows `$` (Bulgaria uses
+the euro since 2026; switching is the owner's call).
+
+**A peaceful game.** No weapons or blood, for anyone; the police only arrest; the
+whole game is gentler. People are ghosts to the car you drive: "докато си в колата
+хората са като ПРИЗРАЦИ, просто преминаваш през тях, без да падат" (a first reading,
+people falling and getting up, was wrong). Car fires remain but only push and damage
+cars; the player is hurt only by staying in a burning car. New missions are chases,
+deliveries and talking. The armed game is in git tag `v1.3.0`. Why: the owner's kids
+play it in their own district. This also replaced the planned "peaceful mode": the
+whole game is peaceful now, so items have no weapon kind.
+
+**Phones.** The owner and the kids play on phones:
+- third person only on a phone; ◀ ▶ buttons for steering, not a slider;
+- getting out of the car must be very clear: a big orange GET OUT button with a door;
+- the 30-day Google tile cache is "ФУНДАМЕНТАЛНО", on phones too. A phone may hold
+  fewer tiles in memory, never a shorter cache: downloading tiles again costs money
+  and makes loading slow. On an iPhone the cache survives only as a Home Screen app.
+- every new feature must work by touch (a button in `src/data/phone.ts`, a smoke
+  phone step).
+
+**A game starts in third person; the horn blares; no welcome page on a phone.**
+
+**Publishing.** The code is public at github.com/jubotho/poligona-nights; pushing
+`main` deploys it on Vercel (set up by the owner). The Google key is a Vercel
+environment variable and is visible in the bundle, so it must be referrer-restricted.
+The aerial photos are never deployed. Credentials are never written into the
+repository or git config.
+
+## 2026-12-14
+
+**Roles.** "ти си owner-a на кода, аз съм продуктовия човек". The owner decides *what*
+the game does; the agent decides *how* and does what is technically needed (refactors,
+commits, tooling) without asking. Product choices (what something looks like or
+does) and outward-facing or destructive steps are asked about. Answers to the owner
+are in Bulgarian.
+
+**Highly configurable and easy to extend: "architecturally fundamental".** Many
+changes are coming, so cheap, safe changes matter more than features: content and
+tunables are data, engine code reads registries, no huge files, `CLAUDE.md` is the
+living map of what goes where. Before every task, ask whether it needs an
+architectural change first; if so, make it as its own commit and tell the owner
+briefly what changed and why. Work in small tasks.
+
+**Planned features** announced: many quests and missions; items and inventory;
+conversations; entering buildings such as shops; walking your child (e.g. to buy a
+pram); world events; multiplayer; construction. Design module boundaries for them,
+build them only when asked.
+
+**The district must be recognisable,** above all by the people who live there and
+their kids: prefer real-world data over invented detail.
+
+**Keep the code small.** "целта е кода да го запазим по-малък и лесен за поддръжка".
+The top-down 2D view, the tilted 3D view and our own drawn city (facades, ground,
+trees, lamps) were removed: they made every visual change cost two or three times.
+OSM stays as the simulation's world, aerial photos where they help (minimap, Tab map,
+parked cars). They are in git tag `v1.2.0` if ever wanted back.
+
+**Google's trees stay.** Cutting Google's photographed trees out and drawing our own
+left holes in the streets and cut walls (Google's blocks are hollow shells):
+"дърветата прецакаха пътищата". Removed in `v1.3.0`; the photo tree crowns
+(`canopy.json`) only keep tree tops out of the ground measurement.
+
+**The ground must stay put.** A first version re-measured the ground all the time and
+made the whole view shake; each spot is now measured once and kept.
+
+**Real-world imagery is allowed.** The old "no image files" rule was lifted for aerial
+photos baked into `public/imagery/` (personal use only, never committed or published).
+Google's 3D tiles are cached by the player's browser for 30 days.

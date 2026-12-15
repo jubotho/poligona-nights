@@ -1,102 +1,135 @@
-# Poligona Nights — project rules
+# Poligona Nights — how to work here
 
-Peaceful open-world browser game on the real street and building layout of
-Poligona, Sofia and a kilometre around it (area in `src/data/mapArea.json`), played in
-first or third person (Three.js) inside Google's Photorealistic 3D Tiles of the real
-district. Vite + TypeScript (strict) + Vitest. It is an original game: own title, characters,
-missions and art. Do not copy names, characters, art or text from existing games.
+A peaceful open-world browser game on the real streets and blocks of Poligona, Sofia
+and a kilometre around it (`src/data/mapArea.json`), played in first or third person
+(Three.js) inside Google's Photorealistic 3D Tiles. Vite + TypeScript (strict) +
+Vitest. An original game: own title, characters, missions and art; never copy names,
+characters, art or text from existing games.
 
-**What matters most to the owner (2026-12-14): the district must look real enough
-that people who live there, their kids first of all, recognise it.** Prefer
-real-world data (Google's photographed city, OSM streets, block numbers, street names,
-aerial photos) over invented detail.
+The owner is the product person and writes in Bulgarian; you own the code. The game
+will grow a lot (see *Planned*), so **every change must leave the next one cheap**.
+Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
-**Keep the code small (owner, 2026-12-14).** The top-down 2D view, the tilted 3D view
-and our own drawn city (facades, ground, trees, lamps) were removed for that reason;
-they live on in git tag `v1.2.0`. Do not bring them back unless asked.
+## Every task
 
-**A peaceful game (owner, 2026-12-15).** No weapons, no blood, nobody attacks you,
-nobody dies: the police only chase and arrest, a crew's cars only tail you, and the
-car you drive (or any moving car) passes through people like ghosts. Only you can end
-up in hospital, by staying in a burning car. The armed game lives on in git tag
-`v1.3.0`. Do not bring weapons or violence back unless asked.
+**Before you write code**
+1. Read *Planned* and *Architecture debt* below and the entries of
+   `docs/decisions.md` that touch your task.
+2. Does the task fit an extension point in the table below? If not, the engine needs a
+   new one first: a registry, a step kind, a brain, a verb, a data field, a new module
+   instead of a bigger one. Make that its own verified commit, then build on top.
+3. Does it bring a *Planned* feature closer, or make it harder? Multiplayer is next:
+   nothing new may assume a single player, unseeded randomness, or state that cannot
+   be serialised.
 
-**In Bulgarian (owner, 2026-12-15).** Only Bulgarians play it: every word the player
-reads is Bulgarian (`src/data/text.ts`, the story in `src/data/`). Code, comments and
-docs stay in English; credits for map data and imagery stay as their owners write them.
+**While you work**
+- Content is data (`src/data/`); engine code reads registries and never names content.
+- One change per commit. Several agents work in parallel worktrees: rebase on `main`
+  before you start and before you push, and push as soon as `npm run verify` passes.
+  Never leave finished work only on your machine.
+- For a big change (a new subsystem, multiplayer, a refactor across many modules) ask
+  an independent reviewer (a subagent given the diff and this file) before committing.
 
-## Non-negotiable rules
+**Before you call it done**
+- `npm run verify` passes (`check` and `smoke`). Add a smoke step for anything new
+  the player must be able to do, and a test in `tests/architecture.test.ts` for a new
+  rule that code can break.
+- This file is still true: the extension-point table, *Planned*, *Architecture debt*.
+  Delete a debt entry you paid off; add one you had to leave.
+- A new decision of the owner is recorded in `docs/decisions.md`, in the same commit.
+- Tell the owner, in Bulgarian and in a sentence or two, what changed architecturally
+  and why.
+
+## Product rules (details in `docs/decisions.md`)
+
+- **Recognisable.** People who live there, their kids first, must recognise their
+  district: prefer real data (Google's city, OSM streets, block numbers, street
+  names, aerial photos) over invented detail.
+- **Peaceful.** No weapons, no blood, nobody attacks or dies: the police only chase
+  and arrest, a crew's cars only tail you, moving cars pass through people like
+  ghosts. Only the player can end up in hospital, by staying in a burning car. The
+  armed game is in git tag `v1.3.0`; do not bring violence back unless asked.
+- **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
+  (`src/data/text.ts`) or the story data. Code, comments, commits and docs are English;
+  credits for map data and imagery stay as their owners write them.
+- **Small.** Only Google's city with first and third person. The top-down and tilted
+  views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
+  asked. Google's trees stay as they are.
+- **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
+  smoke phone step); a phone plays in third person only.
+
+## Non-negotiable engine rules
 
 1. **Fixed 60 Hz simulation.** All gameplay runs in `Game.step(dt)` with `dt = 1/60`,
    driven by the accumulator in `src/main.ts`. Rendering interpolates between the
    previous and current transform (`px/py/pangle` → `x/y/angle`) with the accumulator
    alpha. Never put gameplay logic in a render path, never use a variable timestep.
-2. **Real-world imagery is allowed; everything else stays procedural.** The owner
-   lifted the old "no image files" rule on 2026-12-14: aerial photos baked by
-   `npm run fetch-imagery` into `public/imagery/` are the minimap and the Tab map, and
-   show where parked cars stand. That imagery is third-party and for personal use only: `public/imagery` is
-   git-ignored, never commit, publish or redistribute it, and keep the attribution on
-   the menu and the map. Characters, vehicles, effects and UI are still drawn in code,
-   and all sound is Web Audio synthesis (`src/core/AudioSynth.ts`): no `<audio>`, no
-   sprite sheets.
-3. **Never hammer the Overpass API or the imagery server.** The real OSM geometry is
-   baked once into `public/poligona_map.json` by `npm run fetch-map`
-   (`scripts/fetch-map.mjs`), the aerial tiles once into `public/imagery/` by
-   `npm run fetch-imagery` (raw downloads are kept in `scripts/.cache/imagery`; use
-   `--offline` to rebuild without the network). The game only loads local files.
-   Live Overpass and the procedural generator are fallbacks used only when the map
-   file is missing; the game never fetches imagery from the network, with one exception: Google's
-   Photorealistic 3D Tiles (`render/three/GoogleTiles3D.ts`), the city on screen, streamed
-   live whenever `VITE_GOOGLE_TILES_KEY` is set in `.env.local` (git-ignored, never commit
-   the key). Each page load is one billed session: automated runs (`smoke`, `showroom`)
-   open the page with `?google=off` and get a plain ground instead. The player's browser
-   keeps downloaded tiles for `cacheDays` (30) days and then fetches them again
-   (`public/google-tiles-sw.js`, owner's decision 2026-12-14), on phones too: the owner
-   calls it fundamental (2026-12-15). A phone only holds fewer tiles in memory
-   (`GOOGLE_3D.phone`), never a shorter cache; it needs HTTPS, and on an iPhone the Home
-   Screen (Safari clears a tab's data after 7 days without a visit). Never serve the tiles
-   from our own server or store them anywhere else, never trace or reuse them, always
-   show the attribution; the game still plays on OSM. How sharp they are:
-   `src/data/google3d.ts`. Never fetch
-   either from module top-level, HMR handlers or tests.
-4. **Data-driven content.** Adding a vehicle, NPC type, character, dialog, pickup or
-   quest must only require a new entry in `src/data/`. Engine code (`core/`,
-   `world/`, `entities/`, `systems/`, `render/`) reads the registries generically and
-   must not `switch` on a specific content id. New *behaviours* (a new quest step
-   type, a new AI brain) are engine work; new *content* is data.
-5. **Highly configurable, easy to extend (owner, 2026-12-14: "architecturally
-   fundamental").** Many changes are coming, so every change must keep the next one
-   cheap: tunables and content live in `src/data/`, engine code stays generic, and no
-   file grows into a monolith (split anything past ~1300 lines into focused modules by
-   responsibility). When you add or move an extension point, update the table below in
-   the same change: this file is the map of *what goes where and how*.
-6. **Think about architecture before every task (owner, 2026-12-14).** Before writing
-   a feature, ask: does it fit an existing extension point (table below), or does the
-   engine need a new one first (a registry, step kind, brain, action, data field, a new
-   module instead of a bigger one)? Does it bring the *Planned* features closer or make
-   them harder? If a change is needed, make it first as its own verified commit, then
-   build the feature on top, and tell the owner in one or two sentences what changed
-   architecturally and why.
-7. **Iterate safely, in small commits.** The project is a git repo. One change per commit,
-   on `main` unless it is risky. `npm run check` (typecheck + unit tests + build) runs
-   in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
-   Before committing anything that touches gameplay, rendering or `src/data/`, also run
-   `npm run smoke`: it plays the core loop in headless Chromium (start in your car, a car
-   through a pedestrian, an arrest, payphone → mission, hospital, a taxi drop-off, first and third person,
-   map, pause, a minute of traffic, then a phone with real touches) and fails on
-   any console error. Add a smoke step when you add a feature the player must be able
-   to do.
+2. **One seed.** Gameplay randomness comes only from `g.rng` (effects: `fx.rng`), a
+   seeded `Rng` (`core/math.ts`); `?seed=123` replays one. `Math.random` is only for
+   the view and the sound.
+3. **Simulation apart from the view.** Nothing outside `src/render/` imports from it.
+   The simulation touches the browser only at its edges (input, sound, device, saving,
+   map loading), listed in `tests/architecture.test.ts`.
+4. **Data-driven content.** A vehicle, NPC type, character, dialog, pickup or quest is
+   only a new entry in `src/data/`. Engine code (`core/`, `world/`, `entities/`,
+   `systems/`, `game/`, `render/`) reads the registries generically and never names
+   or `switch`es on a content id. New *behaviours* are engine work, new *content* data.
+5. **No monoliths.** Split a file past 1300 lines into focused modules by
+   responsibility (`tests/structure.test.ts`).
+6. **Imagery.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
+   are the minimap and the Tab map and show where parked cars stand. They are
+   third-party, for personal use only: git-ignored, never commit, publish or
+   redistribute them, keep the attribution on the menu and the map. Characters,
+   vehicles, effects and UI are drawn in code; all sound is Web Audio synthesis
+   (`src/core/AudioSynth.ts`): no `<audio>`, no sprite sheets.
+7. **Never hammer Overpass or the imagery server.** OSM is baked once into
+   `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once into
+   `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline` rebuilds
+   from them). The game loads only local files; live Overpass and the procedural map
+   are fallbacks for a missing map file. Never fetch from module top level, HMR
+   handlers or tests.
+8. **Google's 3D Tiles** (`render/three/GoogleTiles3D.ts`) are the one thing streamed
+   live, when `VITE_GOOGLE_TILES_KEY` is in `.env.local` (git-ignored, never commit
+   the key). Each page load is a billed session: automated runs (`smoke`, `showroom`)
+   open the page with `?google=off`. The browser keeps tiles for `cacheDays` (30)
+   days (`public/google-tiles-sw.js`), phones too: a phone may hold fewer tiles in
+   memory (`GOOGLE_3D.phone`), never a shorter cache. Never serve or store the tiles
+   anywhere else, never trace or reuse them, always show the attribution. How sharp
+   they are: `src/data/google3d.ts`.
+9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
+   hook (`.githooks/`, set up by `npm install`); never bypass it. Before committing
+   anything that touches gameplay, rendering or `src/data/`, run `npm run smoke` too.
 
 ## Planned (design for it, don't build it until asked)
 
-The owner announced these on 2026-12-14. Module boundaries must leave room for them:
-many more quests and missions · items and inventory (no weapons: the game is peaceful
-since 2026-12-15) · more conversations · entering buildings such as shops (interiors as
-separate spaces behind doors, defined in data) · walking your child, e.g. to buy a pram
-(game modes as data; companions as an AI brain) ·
-world events (data: trigger → actions, reusing quest actions) · **multiplayer** (keep
-simulation apart from rendering, input as commands, room for several players,
-serialisable state, seeded randomness) · construction (runtime-mutable, saveable world).
+- **Multiplayer, soon.** Several players in one district. Keep simulation apart from
+  rendering, input as commands (`InputManager`), seeded randomness, state that can be
+  serialised and sent. It will need a bloodless way to compete (races, tag, chases:
+  nobody is hurt).
+- **Free conversations.** Talk with people freely, e.g. a language model playing the
+  character. What it may *do* goes through the same `Action` vocabulary as quests and
+  dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its
+  words reach the player through the dialog UI. The model's key never ships to the
+  browser: it needs our own small server.
+- Many more quests and missions, and more scripted conversations.
+- Items and inventory (no weapons).
+- Entering buildings such as shops: interiors as separate spaces behind doors, in data.
+- Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
+- World events: data, trigger → actions, the same `Action` vocabulary.
+- Construction: a world that changes at runtime and is saved.
+
+## Architecture debt (known gaps: fix the one your task touches, never deepen one)
+
+- **One player.** `Game.player` is a single `Player`, read in about 70 places;
+  controls, camera, GPS, HUD and quests assume it. Multiplayer needs players by id.
+- **Entity ids** come from a module-level counter (`entities/Entity.ts`): two games in
+  one process, or a game loaded from a save, share it. They belong to the `Game`.
+- **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
+  progress (cash, missions, flags, stats); vehicles, people and pickups live only in
+  memory as classes with references to each other.
+- **Factions are a closed union in code** (`'civ' | 'police' | 'gang'` in
+  `entities/Vehicle.ts`), not data; `gang` is left from the armed game (a crew).
+- **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 
 ## Extension points (engine registries)
 
@@ -116,6 +149,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement, the devices it is offered on) |
 | a phone's on-screen button (the command it gives, when it shows, where it sits) or the stick / look / HUD size on a phone | one entry in `TOUCH_BUTTONS` / `TOUCH_STICK` / `TOUCH` in `src/data/phone.ts`; laid out and fed by `game/TouchControls.ts`, drawn by `render/hud/TouchPad.ts` |
 | a new source of input (on-screen controls, a pad, later a network peer) | feed the commands of `InputManager` (`hold` / `tap` / `stick` / `turn` / `zoom`); `PlayerControls` reads only commands and never asks which device gave them. Phone or computer is decided once in `core/Device.ts` (`?touch=1` to try the phone on a computer) |
+| something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | the place the player calls home | `HOME` in `src/data/buildings.ts` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
@@ -128,66 +162,63 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | where a new game starts, the player's car, starting behind its wheel (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
+| an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
-`tests/quest.test.ts` validates the data: every referenced id exists, every dialog
-branch leads somewhere, and every mission / pickup anchor resolves **by its real
-name** on the baked map, in bounds, outside walls and reachable by road.
+Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
+`tests/structure.test.ts` (file sizes) and `tests/quest.test.ts` (every referenced id
+exists, every verb is registered, every dialog branch leads somewhere, every mission /
+pickup anchor resolves **by its real name** on the baked map, in bounds, outside walls
+and reachable by road).
 
 ## Conventions
 
 - **Where code goes.** `src/Game.ts` is only the root: entities, systems, step order,
-  spawning. World behaviour lives in `src/systems/`; the player's side in `src/game/`, one
-  concern per file (controls, vehicle use, interaction, life, GPS, messages, session,
-  presentation, the story host for quests / dialogs). A new concern gets a new module
-  owned by `Game`, not new methods on it. `tests/structure.test.ts` caps file sizes.
+  spawning. World behaviour lives in `src/systems/`; the player's side in `src/game/`,
+  one concern per file (controls, vehicle use, interaction, life, GPS, messages,
+  session, presentation, the story host, actions). A new concern gets a new module
+  owned by `Game`, not new methods on it.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
   helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them. On a phone
   (`k.touch`) they keep clear of the notch (`k.inset`) and of the thumbs, and never
   name a key: the HUD adds `[F]` to prompts only on a computer.
 - **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
-  city plus our actors and effects; `CameraRigs`: first / third person); `src/render/hud/`
-  is the HUD drawn on the 2D canvas over it. `V` switches the view, saved in
-  localStorage; a game starts in third person (the device's first view in `views.ts`).
-  The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
-- The simulation is flat, the real district is not: everything drawn in 3D (and the
-  camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap` (flat
-  without Google's tiles); Google's city never moves. Never place anything at a fixed y.
-  The ground must stay put: each spot is measured once and kept (`GroundGrid`, only
-  sharper tiles may correct it), and smoothed. A first version re-measured it all the
-  time and made the whole view shake (owner, 2026-12-14).
-- The 3D view installs `camera.projector`. Gameplay code must go through
+  city plus our actors and effects; `CameraRigs`: first / third person);
+  `src/render/hud/` is the HUD on the 2D canvas over it. `V` switches the view, saved
+  in localStorage; a game starts in the device's first view in `views.ts` (third
+  person). The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
+- **The ground.** The simulation is flat, the district is not: everything drawn in 3D
+  (and the camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap`
+  (flat without Google's tiles); Google's city never moves. Never place anything at a
+  fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
+  correct it), and smoothed: re-measuring all the time shakes the whole view.
+- The 3D view installs `camera.projector`. Gameplay code goes through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
-  cone out to the draw distance, not a rectangle, and `viewBounds` is the whole square
-  around the camera: use `isVisible` to ask "can the player see this", never the bounds.
+  cone out to the draw distance; `viewBounds` is the whole square around the camera:
+  ask "can the player see this" with `isVisible`, never the bounds.
 - Turning the view (the captured mouse, a finger's drag) arrives as `input.turn` and
-  writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`); the point
-  looked at is derived from them. W walks along the yaw. Crashes and blasts shake
-  the view through `camera.addTrauma`, applied by the rigs.
+  writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`). W walks along
+  the yaw. Crashes and blasts shake the view through `camera.addTrauma`.
 - Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
-  baked or the page is opened with `?imagery=off`; the minimap and the Tab map then
-  draw the OSM vector map. `manifest.json` `offset` calibrates the photos against the
-  street data; `fetch-imagery` keeps it.
-
+  baked or with `?imagery=off`; the maps then draw the OSM vector map.
+  `manifest.json` `offset` calibrates the photos against the street data.
 - World units are pixels at `PX_PER_METER = 14`; write gameplay constants in metres
-  times `M` (`import { M } from './core/math'`). Y grows south (canvas), north is up.
+  times `M` (`import { M } from './core/math'`). Y grows south, north is up.
 - Quest and payphone locations are **anchors** resolved by `WorldMap.resolveAnchor`
   (road names, landmark names, relative map positions snapped to the road graph).
-  Never hardcode raw world coordinates in `src/data/`.
-- Named anchors may list alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names
-  get edited; always give them a `rel` fallback for the procedural map.
+  Never hardcode raw world coordinates in `src/data/`. Named anchors may list
+  alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
+  them a `rel` fallback for the procedural map.
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
-  (`nearestCore`, `node.core`): the strongly connected heart of the network. One-way
-  stubs at the map edge are not core. OSM over/underpasses are turned into real
-  junctions by `linkCrossings`, and road islands are bridged in `WorldMap`.
-- Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`),
-  never the true one, unless an officer currently has line of sight.
+  (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
+  over/underpasses become real junctions in `linkCrossings`; road islands are bridged
+  in `WorldMap`.
+- Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`), never
+  the true one, unless an officer currently has line of sight.
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
-  observe events and the `QuestHost` interface, never other systems' internals.
-- `QuestSystem` and `DialogSystem` must stay free of DOM / Game imports so they
-  remain unit-testable against a fake host.
+  observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
+  free of DOM / Game imports so they are unit-testable against a fake host.
 - `window.__game` / `window.__renderer` expose the running game for debugging and
-  browser automation. Calling `__game.step(1 / 60)` in a loop fast-forwards the
-  simulation deterministically (useful for scripted mission checks).
+  browser automation; `__game.step(1 / 60)` in a loop fast-forwards the simulation.
 
 ## Commands
 
@@ -195,11 +226,25 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 | --- | --- |
 | `npm run dev` | Vite dev server (http://localhost:5173) |
 | `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
-| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map), parked cars and tree crowns (kept out of the ground measurement) into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map), parked cars and tree crowns into `public/imagery/` (`-- --offline` to rebuild from cache) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run test` | Vitest unit tests (data, world, quest logic, file-size caps) |
+| `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
-| `npm run showroom -- octavia,golf` | photograph vehicles side by side from eye height in `.smoke/showroom/`, for tuning how cars look |
+| `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |
+
+## Keeping this file
+
+This file is the map every agent reads first, so it stays short and true.
+
+- **What goes here:** rules, the extension-point table, *Planned*, *Architecture
+  debt*, conventions, commands: what is true *now*, in the present tense.
+- **What does not:** history, dates, the owner's words and the reasons behind a
+  decision (→ `docs/decisions.md`); how-to guides for people (→ `README.md`); notes
+  about a single task (→ the commit message).
+- When a rule changes, rewrite it where it stands; never append a contradicting one.
+  Remove what is no longer true in the same commit that makes it untrue.
+- Keep it under about 250 lines. If a section grows past a screen, move the detail
+  to a doc and leave a pointer.
