@@ -39,9 +39,14 @@ export class Interaction {
     const g = this.g;
     const p = g.player;
     for (const n of g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
-      if (n.active && n.tag && dist(n.x, n.y, p.x, p.y) < maxDist && g.quests.dialogFor(n.tag)) return n;
+      if (n.active && n.indoor === p.indoor && dist(n.x, n.y, p.x, p.y) < maxDist && this.dialogOf(n)) return n;
     }
     return null;
+  }
+
+  /** What talking to them starts: their own conversation (a seller's shop), or the quest's. */
+  private dialogOf(n: Npc): string | null {
+    return n.talk || (n.tag ? this.g.quests.dialogFor(n.tag) : null);
   }
 
   private setPrompt(text: string, x: number, y: number): void {
@@ -56,7 +61,8 @@ export class Interaction {
     const p = g.player;
     this.prompt = '';
     if (p.dead || g.dialog.active || p.vehicle) return;
-    const ph = this.nearestPhone(PHONE_REACH);
+    const street = !p.indoor;
+    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (ph) {
       const q = g.quests.byId(ph.questId);
       const text = g.quests.active
@@ -72,7 +78,12 @@ export class Interaction {
       this.setPrompt(TEXT.prompt.talk(talker.character ? getCharacter(talker.character).name : talker.type.name), talker.x, talker.y);
       return;
     }
-    const v = g.vehicleUse.nearest(CAR_REACH);
+    const door = g.indoors.doorAt();
+    if (door) {
+      this.setPrompt(street ? TEXT.prompt.goIn(door.def.label) : TEXT.prompt.goOut, door.x, door.y);
+      return;
+    }
+    const v = street ? g.vehicleUse.nearest(CAR_REACH) : null;
     if (v) this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : TEXT.prompt.enter)(v.def.name), v.x, v.y);
   }
 
@@ -85,7 +96,8 @@ export class Interaction {
       g.vehicleUse.leave();
       return;
     }
-    const ph = this.nearestPhone(PHONE_REACH);
+    const street = !p.indoor;
+    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (ph) {
       const q = g.quests.byId(ph.questId);
       if (q && g.quests.isAvailable(q.id)) {
@@ -97,14 +109,20 @@ export class Interaction {
     }
     const talker = this.nearestTalker(TALK_REACH);
     if (talker) {
-      const id = g.quests.dialogFor(talker.tag);
+      const id = this.dialogOf(talker);
       if (id) {
         g.bus.emit('NPC_TALKED', { npc: talker });
         g.dialog.start(id);
       }
       return;
     }
-    const v = g.vehicleUse.nearest(CAR_REACH);
+    const door = g.indoors.doorAt();
+    if (door) {
+      if (street) g.indoors.enter(door);
+      else g.indoors.exit();
+      return;
+    }
+    const v = street ? g.vehicleUse.nearest(CAR_REACH) : null;
     if (v) g.vehicleUse.enter(v);
   }
 
@@ -133,7 +151,7 @@ export class Interaction {
         continue;
       }
       const reach = p.vehicle ? p.vehicle.halfW + 1.2 * M : 1.5 * M;
-      if (p.dead || dist(pk.x, pk.y, body.x, body.y) > reach) continue;
+      if (p.dead || p.indoor || dist(pk.x, pk.y, body.x, body.y) > reach) continue;
       const e = pk.def.effect;
       let label = pk.def.label;
       if (e.type === 'health') {

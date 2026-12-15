@@ -80,6 +80,11 @@ export class DialogBox {
         c.fill();
         this.k.text(c, String(i + 1), rect.x + 7 + 11 * u, rect.y + rect.h / 2 + 4.5 * u, `800 ${12 * u}px ${MONO}`, '#0a0916', 'center', false);
         this.k.text(c, ch2.label, rect.x + 38 * u, rect.y + rect.h / 2 + 5 * u, `600 ${14.5 * u}px ${UI}`, hover ? '#ffffff' : '#dcdce6', 'left', false);
+        if (ch2.price) {
+          // what it costs, red when the money is short
+          const afford = g.player.cash >= ch2.price;
+          this.k.text(c, TEXT.hud.price(ch2.price), rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${14.5 * u}px ${MONO}`, afford ? '#7ee081' : '#ff4d5e', 'right', false);
+        }
         c.globalAlpha = 1;
       });
     } else if (!d.typing && Math.floor(this.k.t * 2.5) % 2 === 0) {

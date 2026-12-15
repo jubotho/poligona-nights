@@ -359,6 +359,12 @@ describe('DialogSystem', () => {
     dialogEnded(id: string, outcome: string): void {
       this.log.push(`end:${id}:${outcome}`);
     }
+    cash = 0;
+    pay(amount: number): boolean {
+      if (this.cash < amount) return false;
+      this.cash -= amount;
+      return true;
+    }
   }
   const tree: DialogTree = {
     id: 't', start: 'a',

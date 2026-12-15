@@ -131,6 +131,16 @@ export class StoryHost implements QuestHost, DialogHost {
     for (const q of QUESTS) if (q.offer === id) g.quests.resetBonus(q.id);
     g.bus.emit('DIALOG_STARTED', { dialog: id });
   }
+  pay(amount: number): boolean {
+    const g = this.g;
+    if (g.player.cash < amount) {
+      g.audio.fail();
+      return false;
+    }
+    g.addCash(-amount);
+    g.audio.cash();
+    return true;
+  }
   dialogEnded(id: string, outcome: string): void {
     const g = this.g;
     g.bus.emit('DIALOG_ENDED', { dialog: id, outcome });

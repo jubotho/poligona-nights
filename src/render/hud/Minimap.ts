@@ -85,6 +85,10 @@ export class Minimap {
       const hp = at(this.world.home.x, this.world.home.y, true);
       this.k.homeIcon(c, hp.x, hp.y, 1);
     }
+    for (const r of g.indoors.rooms) {
+      const d = at(r.outside.x, r.outside.y, false);
+      if (d.in) this.k.doorIcon(c, d.x, d.y, 0.85);
+    }
     for (const ph of g.payphones) {
       const available = g.quests.isAvailable(ph.questId);
       this.k.phoneIcon(c, at(ph.x, ph.y, ph.ringing), ph.ringing, available, 1);

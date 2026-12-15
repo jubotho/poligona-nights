@@ -25,6 +25,13 @@ export type Action =
   | { do: 'message'; from: string; text: string }
   /** Marks an anchor on the minimap and the map. */
   | { do: 'intel'; at: AnchorSpec; label: string }
+  /** A car that is the player's own from now on, parked at `at`; kept in the save (game/Garage.ts). */
+  | { do: 'giveVehicle'; vehicle: string; at: AnchorSpec; color?: string }
+  /** Mend the player's car: the one being driven, else the last one driven, else their own. */
+  | { do: 'repairVehicle' }
+  | { do: 'heal'; amount: number }
+  /** The next stay in hospital costs nothing, `times` times. */
+  | { do: 'insure'; times: number }
   // ---- the story
   /** Starts the mission once the conversation closes. */
   | { do: 'startQuest'; quest: string }

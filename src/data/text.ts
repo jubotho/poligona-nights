@@ -63,6 +63,8 @@ export const TEXT = {
   ] as [string, string][],
 
   hud: {
+    /** A price on a shop's counter, in the game's money. */
+    price: (amount: number): string => '$' + amount.toLocaleString('bg-BG'),
     health: 'ЗДРАВЕ',
     kmh: 'КМ/Ч',
     reverse: 'НАЗАД',
@@ -110,6 +112,14 @@ export const TEXT = {
     talk: (name: string): string => `Говори с ${name}`,
     enter: (car: string): string => `Влез в ${car}`,
     take: (car: string): string => `Вземи ${car}`,
+    goIn: (place: string): string => `Влез: ${place}`,
+    goOut: 'Излез на улицата',
+  },
+
+  /** A shop's counter (the items, prices and the seller's lines are in data/shops.ts). */
+  shop: {
+    back: 'Назад',
+    bye: 'Довиждане',
   },
 
   notice: {
@@ -126,6 +136,13 @@ export const TEXT = {
     patched: (place: string, cost: number): string => `Превързаха те при ${place} — сметката е $${cost}`,
     payout: (pct: number): string => `Наградата +${pct}%`,
     mapUpdated: (label: string): string => `Нов знак на картата: ${label}`,
+    noEntryWanted: 'С полиция на опашката вътре не те пускат',
+    carBought: (car: string): string => `${car} е твоя — чака те отвън`,
+    repaired: (car: string): string => `${car} е като нова`,
+    noCar: 'Нямаш кола за поправка',
+    healed: 'Здравето ти е пълно',
+    insured: (times: number): string => `Застраховка: ${times === 1 ? 'следващия път' : `още ${times} пъти`} болницата е безплатна`,
+    insurancePaid: (place: string): string => `Превързаха те при ${place} — застраховката плати`,
   },
 
   mission: {

@@ -6,11 +6,13 @@ import { M, mixHex } from '../../core/math';
 import type { Vec2 } from '../../core/math';
 import type { TimePreset } from '../../data/timeOfDay';
 import type { ViewDef } from '../../data/views';
+import type { Room } from '../../world/RoomPlacement';
 import { Actors3D } from './Actors3D';
 import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
+import { Rooms3D, keepCameraIn } from './Room3D';
 import { S, parseColor } from './util';
 import type { Ground } from './util';
 
@@ -45,8 +47,14 @@ export class Scene3D {
   private viewH = 720;
   private v3 = new THREE.Vector3();
   stats = { vehicles: 0, npcs: 0 };
-  /** The real ground under a point: Google's, or flat without the tiles. */
-  readonly ground: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
+  /** The rooms behind doors (shops), and the plates over their doors. */
+  private rooms = new Rooms3D();
+  /** The floor of the room the player is in; null in the street. */
+  private floor: number | null = null;
+  /** The ground of the street: Google's, or flat without the tiles. */
+  private readonly street: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
+  /** The real ground under a point; in a room, its floor. */
+  readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
 
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
@@ -56,7 +64,7 @@ export class Scene3D {
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.scene.add(this.actors.group, this.fx.group);
+    this.scene.add(this.actors.group, this.fx.group, this.rooms.group);
     if (wantsGoogleTiles()) {
       this.google = new GoogleTiles3D(this.camera, this.renderer);
       this.scene.add(this.google.group);
@@ -182,16 +190,45 @@ export class Scene3D {
     this.scene.fog = new THREE.Fog(this.sky, d * 0.3, d);
   }
 
+  // ------------------------------------------------------------------- rooms
+  /** Into a room (the street and Google's city hidden, the room's light) or back out. */
+  private goTo(here: Room | null): void {
+    this.actors.space = here?.def.id ?? '';
+    if (this.google) this.google.group.visible = !here;
+    if (here) {
+      this.floor = this.street(here.outside.x * S, here.outside.y * S);
+      this.hemi.color.set('#fff6e8');
+      this.hemi.groundColor.set('#8a7a60');
+      this.hemi.intensity = 1.9;
+      this.sun.color.set('#fff3de');
+      this.sun.intensity = 0.9;
+      // strip lights overhead: the light comes from above
+      this.sun.position.set(20, 100, 35);
+      this.scene.environmentIntensity = 0.6;
+    } else {
+      this.floor = null;
+      // the time of day's light again
+      this.presetId = '';
+    }
+  }
+
   // ------------------------------------------------------------------ render
   render(g: Game, alpha: number): void {
+    const here = g.indoors.here;
+    if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
     const preset = g.timePreset;
-    if (preset.id !== this.presetId) this.applyTime(preset);
+    if (!here && preset.id !== this.presetId) this.applyTime(preset);
     const view = g.views.current;
     if (view !== this.viewDef) this.setView(view);
 
     // the view's rig places the camera
     const c = this.camera;
     CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c, ground: this.ground }, this.rig);
+    if (here && this.floor !== null) {
+      const p0 = g.player;
+      const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);
+      if (view.rig !== 'eye') this.rig.body = head > 0.9;
+    }
     c.updateMatrixWorld();
     this.actors.showBody = this.rig.body;
 
@@ -200,7 +237,8 @@ export class Scene3D {
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(g, alpha, g.uiTime, preset.lights > 0, this.ground);
     this.fx.sync(g.fx, this.ground);
-    this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
+    this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime);
+    if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;

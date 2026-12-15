@@ -48,6 +48,7 @@ export class Session {
     g.stats = save.stats;
     g.timeIndex = Math.max(0, TIME_PRESETS.findIndex((t) => t.id === save.timeOfDay));
     g.audio.setMuted(save.muted);
+    g.garage.restore(save.garage);
     this.begin();
     g.messages.notify(TEXT.notice.restored, '#7ee081');
   }
@@ -57,7 +58,7 @@ export class Session {
     const p = g.player;
     this.hasSave = SaveSystem.save({
       cash: p.cash, completedQuests: [...g.quests.completed],
-      flags: g.flags, stats: g.stats, timeOfDay: g.timePreset.id, muted: g.audio.muted,
+      flags: g.flags, stats: g.stats, timeOfDay: g.timePreset.id, muted: g.audio.muted, garage: g.garage.snapshot(),
     });
     this.sinceSave = 0;
   }

@@ -17,6 +17,8 @@ import type { VehicleView } from './vehicleModel';
 
 /** People are drawn a little larger than life so they read from the camera's height. */
 export const PERSON_SCALE_3D = 1.28;
+/** In a room people are drawn nearly life size: there is a ceiling to measure them against. */
+const INDOOR_SCALE = 0.82;
 
 const PINK = '#ff2e88';
 const CYAN = '#28e0ff';
@@ -56,6 +58,8 @@ export class Actors3D {
 
   /** Draw the hero's body (not when the camera is in the hero's eyes). */
   showBody = true;
+  /** The room the camera is in ('' = the street): only what is there is drawn. */
+  space = '';
 
   constructor() {
     this.player = buildPerson(WORLD_CONFIG.playerLook);
@@ -95,7 +99,7 @@ export class Actors3D {
       }
       const x = v.rx(alpha),
         y = v.ry(alpha);
-      const on = vis(x, y);
+      const on = !this.space && vis(x, y);
       view3.group.visible = on;
       if (!on) continue;
       nv++;
@@ -134,16 +138,17 @@ export class Actors3D {
       let pv = this.people.get(n);
       if (!pv) {
         const l = n.type.look;
-        this.people.set(n, (pv = buildPerson({ ...n.look, hat: l.hat, hatColor: l.hatColor, build: l.build })));
+        this.people.set(n, (pv = buildPerson({ ...n.look, hat: l.hat, hatColor: l.hatColor, build: l.build, height: l.height })));
         this.group.add(pv.group);
       }
       const x = n.rx(alpha),
         y = n.ry(alpha);
-      const on = vis(x, y);
+      const on = n.indoor === this.space && vis(x, y);
       pv.group.visible = on;
       if (!on) continue;
       nn++;
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, rolling: 0 });
+      if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
     }
     this.listed.clear();
@@ -163,6 +168,7 @@ export class Actors3D {
       const blink = p.invuln > 0 && p.dashTime <= 0 && Math.floor(time * 14) % 2 === 0;
       this.player.group.visible = !blink && this.showBody;
       posePerson(this.player, fx, fy, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, rolling: p.dashTime });
+      if (this.space) this.player.inner.scale.multiplyScalar(INDOOR_SCALE);
       this.player.group.position.y = ground(fx * S, fy * S);
     }
 
@@ -173,7 +179,7 @@ export class Actors3D {
         this.pickups.set(pk, (pg = buildPickup(pk.def)));
         this.group.add(pg);
       }
-      pg.visible = pk.active && vis(pk.x, pk.y);
+      pg.visible = !this.space && pk.active && vis(pk.x, pk.y);
       if (!pg.visible) continue;
       pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
       const spin = pg.children[0]!;
@@ -192,6 +198,7 @@ export class Actors3D {
         pv.group.rotation.y = -ph.angle;
         this.group.add(pv.group);
       }
+      pv.group.visible = !this.space;
       pv.group.position.set(ph.x * S, ground(ph.x * S, ph.y * S), ph.y * S);
       const pulse = 0.5 + 0.5 * Math.sin(time * 9);
       pv.lampMat.emissive.set(ph.ringing ? PINK : '#6fa8ff');
@@ -204,7 +211,7 @@ export class Actors3D {
     sweep(this.phones, this.listed, (pv) => this.group.remove(pv.group));
 
     // ---- mission beacon
-    const marker = playing ? g.gps.target() : null;
+    const marker = playing && !this.space ? g.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
     if (marker) {
       const color = marker.label === TEXT.gps.waypoint ? CYAN : PINK;

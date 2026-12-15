@@ -17,7 +17,9 @@ import type { IntelMarker, Payphone, Pickup } from './entities/Entity';
 import { Npc } from './entities/Npc';
 import { Player } from './entities/Player';
 import { Vehicle } from './entities/Vehicle';
+import { Garage } from './game/Garage';
 import { Gps } from './game/Gps';
+import { Indoors } from './game/Indoors';
 import { Interaction } from './game/Interaction';
 import { Messages } from './game/Messages';
 import { PlayerControls } from './game/PlayerControls';
@@ -34,6 +36,7 @@ import { FxSystem } from './systems/FxSystem';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { QuestSystem } from './systems/QuestSystem';
+import { allDialogs } from './systems/shopDialog';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { WantedSystem } from './systems/WantedSystem';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
@@ -80,6 +83,10 @@ export class Game {
   /** A phone's on-screen controls (fingers → commands); idle on a computer. */
   readonly touchControls: TouchControls;
   readonly vehicleUse: VehicleUse;
+  /** Rooms behind real doors (shops): going in and out. */
+  readonly indoors: Indoors;
+  /** The cars the player bought. */
+  readonly garage: Garage;
   readonly interaction: Interaction;
   readonly life: PlayerLife;
   readonly gps: Gps;
@@ -119,6 +126,8 @@ export class Game {
     this.gps = new Gps(this);
     this.life = new PlayerLife(this);
     this.vehicleUse = new VehicleUse(this);
+    this.indoors = new Indoors(this);
+    this.garage = new Garage(this);
     this.interaction = new Interaction(this);
     this.controls = new PlayerControls(this);
     this.touchControls = new TouchControls(this);
@@ -130,7 +139,7 @@ export class Game {
     this.traffic = new TrafficSystem(this);
     this.peds = new PedestrianSystem(this);
     this.quests = new QuestSystem(this.story);
-    this.dialog = new DialogSystem(this.story);
+    this.dialog = new DialogSystem(this.story, allDialogs());
 
     for (const q of QUESTS) {
       const a = world.resolveAnchor(q.payphone);
@@ -156,6 +165,7 @@ export class Game {
     this.messages.clear();
     this.gps.clear();
     this.life.reset();
+    this.garage.reset();
 
     const p = (this.player = new Player());
     const start = this.world.resolveAnchor(WORLD_CONFIG.playerStart);
@@ -215,6 +225,7 @@ export class Game {
       p.y = p.vehicle.y;
     }
     this.vehicleUse.update(dt);
+    this.garage.update();
     this.peds.update(dt);
     this.fx.update(dt);
 

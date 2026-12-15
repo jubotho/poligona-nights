@@ -104,7 +104,12 @@ export class PhysicsSystem {
     }
   }
 
-  private circleVsWorld(e: { x: number; y: number; vx: number; vy: number; radius: number }): void {
+  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }): void {
+    // in a room its walls hold you, not the building's
+    if (e.indoor) {
+      this.g.indoors.collide(e);
+      return;
+    }
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
       if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c)) break;
@@ -311,7 +316,7 @@ export class PhysicsSystem {
       this.nearN.length = 0;
       g.npcGrid.queryRadius(n.x, n.y, n.radius * 2.2, this.nearN);
       for (const o of this.nearN) {
-        if (o.id <= n.id || !o.active) continue;
+        if (o.id <= n.id || !o.active || o.indoor !== n.indoor) continue;
         const dx = o.x - n.x,
           dy = o.y - n.y;
         const d = Math.hypot(dx, dy),
@@ -323,7 +328,7 @@ export class PhysicsSystem {
         o.x += dx * push;
         o.y += dy * push;
       }
-      if (!p.vehicle && !p.dead) {
+      if (!p.vehicle && !p.dead && n.indoor === p.indoor) {
         const dx = n.x - p.x,
           dy = n.y - p.y;
         const d = Math.hypot(dx, dy),
@@ -353,9 +358,9 @@ export class PhysicsSystem {
       if (v.driver !== 'player') {
         this.nearN.length = 0;
         g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
-        for (const n of this.nearN) if (n.active) this.pushOut(v, n);
+        for (const n of this.nearN) if (n.active && !n.indoor) this.pushOut(v, n);
       }
-      if (!p.vehicle && !p.dead) this.pushOut(v, p);
+      if (!p.vehicle && !p.dead && !p.indoor) this.pushOut(v, p);
     }
   }
 

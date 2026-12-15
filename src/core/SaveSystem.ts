@@ -1,3 +1,5 @@
+import type { GarageCar } from '../game/Garage';
+
 const KEY = 'poligona-nights-save-v1';
 
 export interface SaveStats {
@@ -19,6 +21,8 @@ export interface SaveData {
   stats: SaveStats;
   timeOfDay: string;
   muted: boolean;
+  /** The cars the player bought, where they were left. */
+  garage: GarageCar[];
   savedAt: number;
 }
 
@@ -53,6 +57,7 @@ export const SaveSystem = {
         stats: { ...emptyStats(), ...(data.stats ?? {}) },
         timeOfDay: data.timeOfDay ?? 'day',
         muted: !!data.muted,
+        garage: Array.isArray(data.garage) ? data.garage : [],
         savedAt: data.savedAt ?? 0,
       };
     } catch {

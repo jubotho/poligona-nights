@@ -53,6 +53,8 @@ export class Npc extends Entity {
   character = '';
   /** Leaves the world as soon as nobody is looking. */
   fading = false;
+  /** A conversation of their own, started with F (a seller's shop); '' = none. */
+  talk = '';
 
   constructor(type: NpcTypeDef, rng: Rng) {
     super();

@@ -29,6 +29,8 @@ export interface NpcTypeDef {
     hatColor: string;
     /** Shoulder width multiplier. */
     build: number;
+    /** Height multiplier (1 = average). */
+    height?: number;
   };
 }
 

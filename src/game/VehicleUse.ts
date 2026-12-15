@@ -15,6 +15,8 @@ const BLAST_DAMAGE = 150;
 export class VehicleUse {
   /** The player's own car. */
   homeCar: Vehicle | null = null;
+  /** The car the player last got into. */
+  lastCar: Vehicle | null = null;
   private lastDriveX = 0;
   private lastDriveY = 0;
 
@@ -60,6 +62,7 @@ export class VehicleUse {
     v.input.throttle = v.input.brake = v.input.steer = 0;
     v.input.handbrake = false;
     p.vehicle = v;
+    this.lastCar = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);
     this.lastDriveX = v.x;
@@ -179,6 +182,15 @@ export class VehicleUse {
       p.knockY += Math.sin(a) * 14 * M * f;
     }
     g.bus.emit('EXPLOSION', { x, y, radius, byPlayer });
+  }
+
+  /** The car a repair is for: the one being driven, else the last one driven, else the player's own. */
+  ownCar(): Vehicle | null {
+    const ok = (v: Vehicle | null): v is Vehicle => !!v && v.alive && !v.wreck;
+    const p = this.g.player;
+    if (ok(p.vehicle)) return p.vehicle;
+    if (ok(this.lastCar)) return this.lastCar;
+    return ok(this.homeCar) ? this.homeCar : null;
   }
 
   // ------------------------------------------------------------- the home car

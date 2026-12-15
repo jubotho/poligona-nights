@@ -12,6 +12,8 @@ export interface PersonLook {
   hat: string;
   hatColor: string;
   build: number;
+  /** Height multiplier, 1 when left out. */
+  height?: number;
 }
 export interface PersonView {
   group: THREE.Group;
@@ -27,6 +29,7 @@ export function buildPerson(look: PersonLook): PersonView {
   const inner = new THREE.Group();
   group.add(inner);
   inner.scale.setScalar(PERSON_SCALE_3D);
+  group.scale.y = look.height ?? 1;
   const b = look.build;
   const shirt = mat(look.shirt),
     pants = mat(look.pants),

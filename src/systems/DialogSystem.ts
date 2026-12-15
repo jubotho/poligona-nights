@@ -11,6 +11,8 @@ export interface DialogHost {
   dialogBlip(speaker: string): void;
   dialogStarted(id: string): void;
   dialogEnded(id: string, outcome: string): void;
+  /** Take `amount` of the player's money; false (and nothing taken) when they have less. */
+  pay(amount: number): boolean;
 }
 
 const CHARS_PER_SECOND = 58;
@@ -112,6 +114,12 @@ export class DialogSystem {
     }
     const c = this.choices[index];
     if (!c) return false;
+    if (c.price && !this.host.pay(c.price)) {
+      // short of money: the other person says so, nothing happens
+      if (c.tooPoor) this.enter(c.tooPoor);
+      else this.end();
+      return true;
+    }
     for (const fx of c.effects ?? []) this.apply(fx);
     if (c.next) this.enter(c.next);
     else this.end();

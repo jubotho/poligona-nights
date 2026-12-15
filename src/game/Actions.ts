@@ -1,6 +1,7 @@
 import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
 import type { Action, ActionOf, ActionVerb } from '../data/actions';
+import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
 import { makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
 
@@ -106,6 +107,30 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
   },
   outcome() {
     // read by DialogSystem when the conversation ends; nothing changes in the world
+  },
+  giveVehicle(g, a) {
+    const v = g.garage.give(a.vehicle, g.world.resolveAnchor(a.at), a.color);
+    g.messages.notify(TEXT.notice.carBought(v.def.name), '#7ee081');
+  },
+  repairVehicle(g) {
+    const v = g.vehicleUse.ownCar();
+    if (!v) {
+      g.messages.notify(TEXT.notice.noCar, '#ffc233');
+      return;
+    }
+    v.health = v.def.health;
+    v.onFire = false;
+    v.fireTimer = 0;
+    g.messages.notify(TEXT.notice.repaired(v.def.name), '#7ee081');
+  },
+  heal(g, a) {
+    g.player.heal(a.amount);
+    g.messages.notify(TEXT.notice.healed, '#7ee081');
+  },
+  insure(g, a) {
+    const times = insuranceLeft(g.flags) + a.times;
+    g.flags[INSURANCE_FLAG] = times;
+    g.messages.notify(TEXT.notice.insured(times), '#7ee081');
   },
 };
 

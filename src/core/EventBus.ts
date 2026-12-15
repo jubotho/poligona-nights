@@ -15,6 +15,9 @@ export interface GameEvents {
   PLAYER_DIED: { cause: string };
   PLAYER_BUSTED: Record<string, never>;
   PLAYER_RESPAWNED: Record<string, never>;
+  /** The player went through a door into a room of data/interiors.ts, or back out. */
+  ROOM_ENTERED: { room: string };
+  ROOM_LEFT: { room: string };
   PICKUP_COLLECTED: { kind: string; id: string; tag: string };
   PAYPHONE_ANSWERED: { phoneId: string };
   DIALOG_STARTED: { dialog: string };

@@ -15,6 +15,9 @@ export interface DialogChoice {
   effects?: Action[];
   /** Hide the choice once this flag is set (e.g. intel already asked). */
   hideIfFlag?: string;
+  /** It costs this much: paid when chosen, and when the player's money is short the talk goes to `tooPoor` instead. */
+  price?: number;
+  tooPoor?: string;
 }
 
 export interface DialogNode {

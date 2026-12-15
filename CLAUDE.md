@@ -113,7 +113,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   browser: it needs our own small server.
 - Many more quests and missions, and more scripted conversations.
 - Items and inventory (no weapons).
-- Entering buildings such as shops: interiors as separate spaces behind doors, in data.
+- More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
 - World events: data, trigger → actions, the same `Action` vocabulary.
 - Construction: a world that changes at runtime and is saved.
@@ -140,6 +140,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
+| a place you can walk into (a room behind a real door: its size, window, furniture, who works there) | one entry in `INTERIORS` in `src/data/interiors.ts`; a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` plus its name in `PropKind` |
+| something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common) | one `car({...})` entry in `src/data/sofiaCars.ts` |
@@ -191,6 +193,13 @@ and reachable by road).
   (flat without Google's tiles); Google's city never moves. Never place anything at a
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
   correct it), and smoothed: re-measuring all the time shakes the whole view.
+- **Rooms.** A room behind a door stays where it really is, inside the real building
+  (`world/RoomPlacement.ts` puts its door on the nearest wall of the mapped place), so
+  the map, the GPS and the street keep working. `indoor` on an entity names the room it is
+  in ('' = the street): the physics keeps it within that room's walls and furniture, only
+  people in the same place meet or are drawn, and the 3D view hides Google's city and
+  draws the room (`render/three/Room3D.ts`). Going in and out, and the people who work
+  there, are `game/Indoors.ts`; the cars the player buys are `game/Garage.ts`, kept in the save.
 - The 3D view installs `camera.projector`. Gameplay code goes through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
   cone out to the draw distance; `viewBounds` is the whole square around the camera:

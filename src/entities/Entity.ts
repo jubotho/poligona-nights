@@ -24,6 +24,8 @@ export abstract class Entity {
   alive = true;
   /** Quest / script handle. */
   tag = '';
+  /** The room it is in (data/interiors.ts), '' out in the street. Only things in the same place meet or see each other. */
+  indoor = '';
 
   place(x: number, y: number, angle = this.angle): void {
     this.x = this.px = x;

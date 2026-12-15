@@ -5,6 +5,13 @@ import type { Game } from '../Game';
 
 export type DownKind = '' | 'dead' | 'busted';
 
+/** The saved flag that counts the hospital stays already paid for (a shop's `insure`). */
+export const INSURANCE_FLAG = 'insurance';
+export const insuranceLeft = (flags: Record<string, unknown>): number => {
+  const n = flags[INSURANCE_FLAG];
+  return typeof n === 'number' && n > 0 ? n : 0;
+};
+
 /** The player getting hurt (a car blowing up), knocked out or arrested, and coming round again. */
 export class PlayerLife {
   /** Set while the respawn countdown runs. */
@@ -61,7 +68,10 @@ export class PlayerLife {
     const p = g.player;
     const kind = this.downKind;
     const spot = g.world.resolveAnchor(kind === 'busted' ? WORLD_CONFIG.policeStation : WORLD_CONFIG.hospital);
-    const loss = Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
+    const insured = kind === 'dead' && insuranceLeft(g.flags) > 0;
+    if (insured) g.flags[INSURANCE_FLAG] = insuranceLeft(g.flags) - 1;
+    const loss = insured ? 0 : Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
+    if (p.indoor) g.indoors.exit();
     p.dead = false;
     p.health = p.maxHealth;
     p.invuln = 3;
@@ -75,7 +85,10 @@ export class PlayerLife {
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
     if (loss > 0) g.addCash(-loss);
-    g.messages.notify(kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : TEXT.notice.patched(spot.label, loss), '#ffc233');
+    g.messages.notify(
+      kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : insured ? TEXT.notice.insurancePaid(spot.label) : TEXT.notice.patched(spot.label, loss),
+      '#ffc233',
+    );
     g.bus.emit('PLAYER_RESPAWNED', {});
     g.session.save();
   }
