@@ -74,6 +74,43 @@ export interface InteriorDef {
   staff: StaffDef[];
 }
 
-export const INTERIORS: InteriorDef[] = [];
+export const INTERIORS: InteriorDef[] = [
+  {
+    // «При (бившия) Миро, а сега — Пламен»: Марвик, the corner shop on ул. „Иван Абаджиев“,
+    // ground floor of бл. 3 (owner, 2026-12-15). Red door, the sea poster in the window.
+    id: 'plamen',
+    label: 'При Пламен',
+    at: { kind: 'landmark', name: 'Марвик', snap: 'none', fallback: { kind: 'rel', u: 0.4, v: 0.3, snap: 'none' } },
+    room: { w: 6, d: 5, h: 2.8, door: 1.2 },
+    window: { x0: 0.8, x1: 4.6 },
+    look: { floor: '#cbc2ad', floor2: '#9c937f', walls: '#e9dfc4', skirting: '#b9a98a', ceiling: '#efebe1', door: '#b8231b' },
+    props: [
+      // the counter across the room, Пламен behind it
+      { kind: 'counter', x: 2.0, z: 3.0, w: 3.0, d: 0.6, h: 1.0, solid: true },
+      { kind: 'counter', x: 3.9, z: 3.9, w: 1.2, d: 0.6, h: 1.0, face: 'right', solid: true },
+      { kind: 'register', x: 2.9, z: 3.0, w: 0.42, d: 0.36, h: 0.22, y: 1.02 },
+      // behind him: cigarettes and spirits, the TV with the cars, the board of keys
+      { kind: 'shelf', x: 0.2, z: 4.78, w: 2.5, d: 0.4, h: 2.0, face: 'door', goods: 'groceries' },
+      { kind: 'screen', x: 2.4, z: 4.95, w: 1.2, d: 0.06, h: 0.72, y: 1.5, lines: ['КОЛИ', 'BMW M5 · Golf · Octavia · Duster'] },
+      { kind: 'keys', x: 3.6, z: 4.97, w: 0.75, d: 0.03, h: 0.75, y: 1.2, lines: ['M5', 'Golf', 'Octavia', 'Duster', 'Yaris', 'Tucson'] },
+      { kind: 'sign', x: 0.2, z: 4.97, w: 1.6, d: 0.02, h: 0.44, y: 2.16, lines: ['При Миро', 'При Пламен'] },
+      { kind: 'sign', x: 2.4, z: 4.9, w: 0.9, d: 0.02, h: 0.26, y: 2.42, lines: ['КОЛИ'], color: '#2f6fd6' },
+      // groceries along the left wall
+      { kind: 'shelf', x: -0.98, z: 1.8, w: 2.4, d: 0.4, h: 2.0, face: 'right', goods: 'groceries', solid: true },
+      { kind: 'shelf', x: -0.98, z: 3.95, w: 1.3, d: 0.4, h: 2.0, face: 'right', goods: 'groceries', solid: true },
+      // the right wall: the drinks fridge, then the medkits (lives)
+      { kind: 'fridge', x: 4.48, z: 1.25, w: 0.86, d: 0.62, h: 2.05, face: 'left', solid: true },
+      { kind: 'shelf', x: 4.58, z: 2.55, w: 1.1, d: 0.4, h: 2.0, face: 'left', goods: 'medkits', solid: true },
+      { kind: 'sign', x: 4.79, z: 2.55, w: 0.95, d: 0.02, h: 0.28, y: 2.25, face: 'left', lines: ['ЖИВОТИ'], color: '#e0384a' },
+      // under the window: the repair corner
+      { kind: 'tyres', x: 3.55, z: 0.75, w: 0.75, d: 0.75, h: 0.66, solid: true },
+      { kind: 'tyres', x: 2.9, z: 0.75, w: 0.75, d: 0.75, h: 0.44, solid: true },
+      { kind: 'cans', x: 2.0, z: 0.35, w: 0.8, d: 0.18, h: 0.26 },
+      { kind: 'toolbox', x: 2.0, z: 1.05, w: 0.55, d: 0.26, h: 0.26, solid: true },
+      { kind: 'sign', x: 3.2, z: 0.08, w: 1.1, d: 0.02, h: 0.28, y: 2.38, face: 'back', lines: ['ПОПРАВКИ'], color: '#f08a24' },
+    ],
+    staff: [{ npc: 'shopkeeper', character: 'plamen', x: 2.0, z: 4.05, face: 'door', shop: 'plamen' }],
+  },
+];
 
 export const INTERIOR_BY_ID: Record<string, InteriorDef> = Object.fromEntries(INTERIORS.map((i) => [i.id, i]));

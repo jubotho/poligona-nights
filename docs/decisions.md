@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-15
 
+**The first shop: „При (бившия) Миро, а сега — Пламен“.** "следващата цел е да имаме
+магазин… готин и як… да се продават неща като коли, поправки за кола, животи"; the
+owner picked the real corner shop Марвик on ул. „Иван Абаджиев“ (бл. 3), "искам да може
+да влезе човечето в магазина и вътре да има продавач", and liked the 3D sketch of the
+room ("супер топ е"). So the player walks through the real door into a room of ours
+(Google's city is only photographed from outside), and Пламен sells cars (they wait
+outside, the player's for good, kept in the save), repairs and lives (a medkit, an
+insurance that pays the next stay in hospital). Rooms and shops are data
+(`src/data/interiors.ts`, `src/data/shops.ts`): the next shop is an entry, not code.
+
 **Multiplayer comes soon.** "multiplayer ще правим съвсем скоро". It moves from a
 distant plan to the next big feature: nothing new may assume one player, unseeded
 randomness, or state that cannot be serialised (see *Architecture debt* in

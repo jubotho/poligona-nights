@@ -256,6 +256,56 @@ try {
   // back where the hospital left you, nobody after you (the stolen cab put the police on you)
   await game((p) => { window.__game.wanted.clear(); window.__game.player.place(p.x, p.y, 0); }, back);
 
+  // ---- into Пламен's shop through its real door, buy a medkit, back out to the street
+  await game(() => {
+    const g = window.__game, r = g.indoors.rooms[0];
+    g.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    g.player.health = 30;
+    g.player.cash = Math.max(g.player.cash, 1000);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.player.indoor !== '');
+  const inShop = await game(() => ({ room: window.__game.player.indoor, seller: window.__game.npcs.some((n) => n.alive && n.indoor && n.talk) }));
+  check('a door leads into the shop, the seller behind the counter', inShop.room !== '' && inShop.seller, JSON.stringify(inShop));
+  await game(() => {
+    const g = window.__game, s = g.npcs.find((n) => n.alive && n.indoor && n.talk);
+    // up to the counter, in front of the seller
+    g.player.place(s.x + (g.indoors.here.ix * -1.6 * 14), s.y + (g.indoors.here.iy * -1.6 * 14), s.angle + Math.PI);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.dialog.active);
+  await shot('3b-shop');
+  const cash0 = await game(() => window.__game.player.cash);
+  // each key waits for the game to take it (headless frames can be slow)
+  const ready = () => until(() => window.__game.dialog.awaitingChoice);
+  await page.keyboard.press('Space');
+  await ready();
+  await page.keyboard.press('3');
+  await until(() => window.__game.dialog.nodeId === 'g_lives');
+  await page.keyboard.press('Space');
+  await ready();
+  await page.keyboard.press('1');
+  await until(() => window.__game.player.health === 100);
+  const bought = await game(() => ({ hp: window.__game.player.health, cash: window.__game.player.cash }));
+  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100, JSON.stringify({ cash0, ...bought }));
+  for (let i = 0; i < 12 && (await game(() => window.__game.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    if (await game(() => window.__game.dialog.awaitingChoice)) {
+      // «Довиждане» is the last answer at the counter
+      await page.keyboard.press(String(await game(() => window.__game.dialog.choices.length)));
+      await page.waitForTimeout(150);
+    }
+  }
+  await until(() => !window.__game.dialog.active);
+  await game(() => { const g = window.__game, r = g.indoors.here; g.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__game.player.indoor === '');
+  check('back out on the street', (await game(() => window.__game.player.indoor)) === '' && !(await game(() => window.__game.dialog.active)));
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');

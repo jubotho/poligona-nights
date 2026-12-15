@@ -58,6 +58,14 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
+    // keeps the corner shop on Иван Абаджиев (it was Миро's), as the owner described him (2026-12-15)
+    id: 'plamen', name: 'Пламен', role: 'Магазинът на Иван Абаджиев · бившият на Миро', color: '#ff8a3d',
+    portrait: {
+      skin: '#e0b08a', hair: '#3b2f27', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#2c4a7a', shirt: '#e8e2d2', smile: 0.6, browTilt: -0.2, jaw: 0.86, age: 0.38, extras: [], bg: ['#5a2c10', '#170c05'],
+    },
+  },
+  {
     id: 'rumi', name: 'леля Руми', role: 'Диспечерка на таксита · Радио 91', color: '#ffe14a',
     portrait: {
       skin: '#f0c9a4', hair: '#8a2f2a', hairStyle: 'bun', beard: 'none', glasses: 'round', hat: 'headset', hatColor: '#222222',

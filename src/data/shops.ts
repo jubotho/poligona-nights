@@ -1,3 +1,4 @@
+import type { AnchorSpec } from '../world/WorldMap';
 import type { Action } from './actions';
 
 /**
@@ -33,6 +34,49 @@ export interface ShopDef {
   items: ShopItem[];
 }
 
-export const SHOPS: ShopDef[] = [];
+/** Bought cars wait parked by the kerb in front of Пламен's shop. */
+const PLAMEN_KERB: AnchorSpec = { kind: 'landmark', name: 'Марвик', snap: 'park', fallback: { kind: 'rel', u: 0.4, v: 0.3, snap: 'park' } };
+const car = (vehicle: string, label: string, price: number): ShopItem => ({
+  id: 'car_' + vehicle, group: 'cars', label, price,
+  action: { do: 'giveVehicle', vehicle, at: PLAMEN_KERB },
+  line: 'Ето ти ключовете! Паркирах я отвън, до бордюра пред магазина. Карай я със здраве.',
+});
+
+export const SHOPS: ShopDef[] = [
+  {
+    id: 'plamen',
+    seller: 'plamen',
+    greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, поправки, животи. Какво ще бъде?',
+    again: 'Друго нещо, комшу?',
+    poor: 'Ех, не ти стигат парите. Мини пак, като изкараш нещо — тук съм до късно.',
+    bye: 'Хайде, със здраве! И внимавай на Цариградско.',
+    groups: [
+      { id: 'cars', label: 'Коли', line: 'Колите са отвън, ключовете са тук, на таблото. Коя да е?' },
+      { id: 'repair', label: 'Поправки', line: 'Моят човек от сервиза ще отиде до колата ти, където и да си я оставил.' },
+      { id: 'lives', label: 'Животи', line: 'Аптечка или застраховка? И двете са за по-сигурно.' },
+    ],
+    items: [
+      car('yaris', 'Toyota Yaris', 1500),
+      car('golf', 'Volkswagen Golf', 2400),
+      car('octavia', 'Škoda Octavia', 3200),
+      car('tucson', 'Hyundai Tucson', 4500),
+      {
+        id: 'repair', group: 'repair', label: 'Оправи ми колата', price: 300,
+        action: { do: 'repairVehicle' },
+        line: 'Готово! Колата ти е като нова — и мотора, и ламарините.',
+      },
+      {
+        id: 'medkit', group: 'lives', label: 'Аптечка — пълно здраве', price: 100,
+        action: { do: 'heal', amount: 100 },
+        line: 'Заповядай. Вече си като нов.',
+      },
+      {
+        id: 'insurance', group: 'lives', label: 'Застраховка — болницата е безплатна', price: 400,
+        action: { do: 'insure', times: 1 },
+        line: 'Подпиши тук. Следващия път в болницата не плащаш нищо.',
+      },
+    ],
+  },
+];
 
 export const SHOP_BY_ID: Record<string, ShopDef> = Object.fromEntries(SHOPS.map((s) => [s.id, s]));

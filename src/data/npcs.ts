@@ -107,6 +107,14 @@ export const NPC_TYPES: NpcTypeDef[] = [
       shirts: ['#3d3528'], pants: ['#22242a'], skins: ['#e2b48c'], hairs: ['#b9b2a6'], hat: 'cap', hatColor: '#2f2a22', build: 1.1,
     },
   },
+  {
+    // Пламен, who keeps the shop on Иван Абаджиев, as the owner described the character (2026-12-15)
+    id: 'shopkeeper', name: 'Продавач', brain: 'contact', faction: 'civ',
+    walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
+    look: {
+      shirts: ['#2c4a7a'], pants: ['#2a2a30'], skins: ['#e0b08a'], hairs: ['#3b2f27'], hat: 'none', hatColor: '#000000', build: 0.86, height: 1.1,
+    },
+  },
 ];
 
 export const NPC_BY_ID: Record<string, NpcTypeDef> = Object.fromEntries(NPC_TYPES.map((n) => [n.id, n]));
