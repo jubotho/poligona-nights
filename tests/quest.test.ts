@@ -505,8 +505,8 @@ describe('Mission content', () => {
     expect(Math.sin(car.angle)).toBeGreaterThan(0.5);
     const shell = world.resolveAnchor({ kind: 'landmark', name: 'Shell', snap: 'none' });
     expect(Math.hypot(shell.x - car.x, shell.y - car.y) / M).toBeLessThan(200);
-    // the fastest car in the game, and yours alone
-    expect(def.maxSpeed).toBe(Math.max(...VEHICLES.map((v) => v.maxSpeed)));
+    // faster than anything common in traffic (only the rare sports cars beat it), and yours alone
+    expect(def.maxSpeed).toBeGreaterThanOrEqual(Math.max(...VEHICLES.filter((v) => v.trafficWeight >= 1).map((v) => v.maxSpeed)));
     expect(def.trafficWeight + def.parkedWeight).toBe(0);
     expect(def.colors).toHaveLength(1);
   });

@@ -40,8 +40,8 @@ export interface ShopDef {
 
 /** Bought cars wait parked by the kerb in front of Пламен's shop. */
 const PLAMEN_KERB: AnchorSpec = { kind: 'landmark', name: 'Марвик', snap: 'park', fallback: { kind: 'rel', u: 0.4, v: 0.3, snap: 'park' } };
-const car = (vehicle: string, label: string, price: number): ShopItem => ({
-  id: 'car_' + vehicle, group: 'cars', label, price,
+const car = (vehicle: string, label: string, price: number, group = 'cars'): ShopItem => ({
+  id: 'car_' + vehicle, group, label, price,
   action: { do: 'giveVehicle', vehicle, at: PLAMEN_KERB },
   line: 'Ето ти ключовете! Паркирах я отвън, до бордюра пред магазина. Карай я със здраве.',
 });
@@ -86,12 +86,13 @@ export const SHOPS: ShopDef[] = [
   {
     id: 'plamen',
     seller: 'plamen',
-    greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, поправки, животи. Какво ще бъде?',
+    greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, спортни коли, поправки, животи. Какво ще бъде?',
     again: 'Друго нещо, комшу?',
     poor: 'Ех, не ти стигат парите. Мини пак, като изкараш нещо — тук съм до късно.',
     bye: 'Хайде, със здраве! И внимавай на Цариградско.',
     groups: [
       { id: 'cars', label: 'Коли', line: 'Колите са отвън, ключовете са тук, на таблото. Коя да е?' },
+      { id: 'sport', label: 'Спортни коли', line: 'Ей тези са за истински шофьори. Само внимавай с газта — бързи са, бе!' },
       { id: 'repair', label: 'Поправки', line: 'Моят човек от сервиза ще отиде до колата ти, където и да си я оставил.' },
       { id: 'lives', label: 'Животи', line: 'Аптечка или застраховка? И двете са за по-сигурно.' },
     ],
@@ -100,6 +101,13 @@ export const SHOPS: ShopDef[] = [
       car('golf', 'Volkswagen Golf', 2400),
       car('octavia', 'Škoda Octavia', 3200),
       car('tucson', 'Hyundai Tucson', 4500),
+      car('mustang', 'Ford Mustang GT', 6000, 'sport'),
+      car('rs6', 'Audi RS 6 Avant', 7000, 'sport'),
+      car('m4', 'BMW M4 Competition', 7500, 'sport'),
+      car('gtr', 'Nissan GT-R', 8500, 'sport'),
+      car('amggt', 'Mercedes-AMG GT R', 9500, 'sport'),
+      car('p911', 'Porsche 911 Turbo S', 10000, 'sport'),
+      car('huracan', 'Lamborghini Huracán EVO', 12000, 'sport'),
       {
         id: 'repair', group: 'repair', label: 'Оправи ми колата', price: 300,
         action: { do: 'repairVehicle' },

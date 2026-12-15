@@ -5,6 +5,7 @@ import type { BodyShape, CarFace, VehicleDef } from './vehicles';
  * common generation, with real dimensions and wheelbase from the spec sheets, the
  * body and face that tell the model apart (no badges), and its usual colours (the
  * most common one listed several times). Traffic and parking pick them by `weight`.
+ * At the end, the sports and supercars people stop to look at: rare, and for sale.
  *
  * To add a model: one `car({...})` entry. Measurements in metres.
  */
@@ -25,15 +26,21 @@ const C = {
 const CHROME = '#c9ccd0';
 const MESH = '#16181b';
 
-type Size = 'small' | 'mid' | 'premium' | 'suv' | 'sport';
+type Size = 'small' | 'mid' | 'premium' | 'suv' | 'sport' | 'super';
 /** How each size of car drives and sounds. */
 const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health' | 'engine'>> = {
   small: { mass: 1100, maxSpeed: 33, reverseSpeed: 8, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { idle: 60, range: 150, rough: 0.4 } },
   mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 9, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { idle: 56, range: 150, rough: 0.3 } },
   premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
   suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
-  /** The fastest in the game: pulls away from everything, brakes and holds the road best. */
-  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 70, range: 260, rough: 0.12 } },
+  /** A fast saloon: pulls away from everyday traffic, brakes and holds the road well. */
+  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
+  /**
+   * Sports and supercars. Each one's `drive` gives its own top speed, pull and grip from
+   * its spec sheet, scaled like every car in the game: accel ≈ 1.8 × (100 km/h ÷ its 0–100
+   * time), top speed ≈ 0.2 × its real top speed in km/h.
+   */
+  super: { mass: 1600, maxSpeed: 62, reverseSpeed: 10, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
 };
 
 function car(o: {
@@ -47,11 +54,13 @@ function car(o: {
   shape: BodyShape;
   face: CarFace;
   features?: string[];
+  /** This model's own figures where they differ from its size's (top speed, pull, engine voice…). */
+  drive?: Partial<(typeof DRIVE)[Size]>;
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   const suv = o.shape.kind === 'suv';
   return {
-    id: o.id, name: o.name, length, width, ...DRIVE[o.size],
+    id: o.id, name: o.name, length, width, ...DRIVE[o.size], ...o.drive,
     colors: o.colors,
     trafficWeight: o.weight, parkedWeight: o.weight, driver: 'civilian', crew: [], siren: false,
     style: {
@@ -248,5 +257,112 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.2, height: 0.14 },
     },
     features: ['cladding', 'roofRails', 'skidPlate'],
+  }),
+  // ---- sports and supercars: rare in traffic, sold at Пламен's (shops.ts) ----
+  car({
+    // G82 M4 Competition: 4794 × 1887 × 1393 mm, wheelbase 2857 mm; 0–100 in 3.9 s, 290 km/h. Twin-turbo straight six.
+    id: 'm4', name: 'BMW M4 Competition', size: 'super', dims: [4.794, 1.887, 1.393, 2.857], weight: 0.6,
+    colors: ['#13584c', '#13584c', '#e6c200', '#7c8186', C.black, C.white, '#9b1b21'],
+    shape: { kind: 'coupe', ground: 0.24, nose: 0.7, belt: 0.95, beltRise: 0.05, bonnet: 1.42, windscreen: 0.92, rearWindow: 0.82, deck: 0.6, tumblehome: 0.79, pillars: B('body', 0.3, C.black), lamps: { front: 0.71, rear: 0.9 }, wheel: 0.35 },
+    face: {
+      // the tall twin kidneys reach down into the bumper
+      grille: { width: 0.34, height: 0.36, drop: 0.14, mesh: '#121315', frame: '#1c1d20', bars: { dir: 'horizontal', count: 6, color: '#2c2e32' }, split: 0.08, taper: 0.92 },
+      intake: { width: 0.8, height: 0.1, color: MESH },
+      lamps: { width: 0.22, height: 0.08, drl: 'l' },
+      tails: { width: 0.22, height: 0.08 },
+    },
+    features: ['alloys', 'ducktail', 'quadPipes', 'diffuser', 'splitter'],
+    drive: { mass: 1725, maxSpeed: 58, accel: 12.8, grip: 33, engine: { idle: 58, range: 270, rough: 0.2, gears: 8, whine: 0.45, crackle: 0.55, loud: 1.2 } },
+  }),
+  car({
+    // S550 Mustang GT 5.0: 4789 × 1916 × 1381 mm, wheelbase 2720 mm; 0–100 in 4.6 s, 250 km/h. The cross-plane V8 rumble.
+    id: 'mustang', name: 'Ford Mustang GT', size: 'super', dims: [4.789, 1.916, 1.381, 2.72], weight: 0.5,
+    colors: ['#b3141d', '#b3141d', '#2a6fd0', C.black, C.white, '#1d3f7a', C.grey],
+    shape: { kind: 'coupe', ground: 0.25, nose: 0.74, belt: 0.98, beltRise: 0.05, bonnet: 1.72, windscreen: 0.82, rearWindow: 1.05, deck: 0.34, tumblehome: 0.8, pillars: B('body', 0.45, C.black), lamps: { front: 0.76, rear: 0.9 }, wheel: 0.35 },
+    face: {
+      // the shark-nose trapezoid grille between slim lamps
+      grille: { width: 0.5, height: 0.24, drop: 0.1, mesh: '#141518', frame: '#202226', taper: 0.84 },
+      intake: { width: 0.7, height: 0.08, color: MESH },
+      lamps: { width: 0.21, height: 0.08, drl: 'line' },
+      tails: { width: 0.2, height: 0.12 },
+    },
+    features: ['alloys', 'ducktail', 'quadPipes', 'hoodVents'],
+    drive: { mass: 1740, maxSpeed: 50, accel: 10.9, grip: 31, driftGrip: 7.6, engine: { idle: 40, range: 200, rough: 0.4, gears: 6, burble: 1, crackle: 0.7, loud: 1.4 } },
+  }),
+  car({
+    // RS 6 Avant (C8): 4995 × 1951 × 1460 mm, wheelbase 2929 mm; 0–100 in 3.6 s, 305 km/h. Nardo grey, the one people know.
+    id: 'rs6', name: 'Audi RS 6 Avant', size: 'super', dims: [4.995, 1.951, 1.46, 2.929], weight: 0.8,
+    colors: ['#8f9396', '#8f9396', '#8f9396', C.black, '#4c4f52', C.white, '#1d2b4a'],
+    shape: { kind: 'estate', ground: 0.27, nose: 0.74, belt: 0.98, beltRise: 0.05, bonnet: 1.35, windscreen: 0.9, rearWindow: 0.22, deck: 0, tumblehome: 0.81, pillars: B('body', 0.25, C.black), lamps: { front: 0.74, rear: 0.95 }, wheel: 0.36 },
+    face: {
+      // the big black honeycomb single-frame grille, no chrome
+      grille: { width: 0.5, height: 0.32, drop: 0.15, mesh: '#101113', frame: '#18191c', taper: 0.84 },
+      intake: { width: 0.88, height: 0.1, color: MESH },
+      lamps: { width: 0.22, height: 0.08, drl: 'line' },
+      tails: { width: 0.2, height: 0.09, bar: true },
+    },
+    features: ['alloys', 'roofRails', 'twinPipes', 'diffuser'],
+    drive: { mass: 2075, maxSpeed: 61, accel: 13.9, grip: 33, health: 150, engine: { idle: 46, range: 230, rough: 0.3, gears: 8, burble: 0.7, whine: 0.35, crackle: 0.6, loud: 1.25 } },
+  }),
+  car({
+    // R35 GT-R: 4710 × 1895 × 1370 mm, wheelbase 2780 mm; 0–100 in 2.8 s, 315 km/h. Twin-turbo V6, all-wheel drive.
+    id: 'gtr', name: 'Nissan GT-R', size: 'super', dims: [4.71, 1.895, 1.37, 2.78], weight: 0.3,
+    colors: [C.pearl, C.pearl, '#4a4e52', '#1f4fa0', C.black, '#8e1c22'],
+    shape: { kind: 'coupe', ground: 0.24, nose: 0.72, belt: 0.94, beltRise: 0.05, bonnet: 1.45, windscreen: 0.9, rearWindow: 0.82, deck: 0.55, tumblehome: 0.78, pillars: B('body', 0.36), lamps: { front: 0.74, rear: 0.94 }, wheel: 0.35 },
+    face: {
+      // the chrome-framed V-motion grille, boomerang lamps
+      grille: { width: 0.38, height: 0.22, drop: 0.14, mesh: '#141518', frame: CHROME, taper: 0.66 },
+      intake: { width: 0.84, height: 0.09, color: MESH },
+      lamps: { width: 0.25, height: 0.1, drl: 'l' },
+      // four round tail lamps
+      tails: { width: 0.13, height: 0.13 },
+    },
+    features: ['alloys', 'lowWing', 'quadPipes', 'hoodVents', 'diffuser'],
+    drive: { mass: 1750, maxSpeed: 63, accel: 17.9, grip: 35, driftGrip: 9, engine: { idle: 56, range: 260, rough: 0.25, gears: 6, whine: 0.8, crackle: 0.3, loud: 1.2 } },
+  }),
+  car({
+    // C190 AMG GT R: 4551 × 2007 × 1284 mm, wheelbase 2630 mm; 0–100 in 3.6 s, 318 km/h. Hot-vee V8, the cabin far back.
+    id: 'amggt', name: 'Mercedes-AMG GT R', size: 'super', dims: [4.551, 2.007, 1.284, 2.63], weight: 0.3,
+    colors: ['#3f5b2a', '#3f5b2a', C.silver, C.black, C.white, '#9b1b21'],
+    shape: { kind: 'coupe', ground: 0.22, nose: 0.66, belt: 0.9, beltRise: 0.04, bonnet: 1.9, windscreen: 0.82, rearWindow: 0.92, deck: 0.22, tumblehome: 0.74, pillars: B('body', 0.32, C.black), corner: 0.46, lamps: { front: 0.7, rear: 0.86 }, wheel: 0.355 },
+    face: {
+      // the upright-slatted Panamericana grille
+      grille: { width: 0.42, height: 0.26, drop: 0.12, mesh: '#101113', frame: '#2a2c30', bars: { dir: 'vertical', count: 13, color: CHROME }, taper: 0.86 },
+      intake: { width: 0.88, height: 0.13, color: MESH },
+      lamps: { width: 0.2, height: 0.07, drl: 'line' },
+      tails: { width: 0.22, height: 0.06 },
+    },
+    features: ['alloys', 'wing', 'centrePipes', 'hoodVents', 'diffuser', 'splitter'],
+    drive: { mass: 1630, maxSpeed: 64, accel: 13.9, grip: 36, engine: { idle: 44, range: 240, rough: 0.35, gears: 7, burble: 0.85, whine: 0.3, crackle: 1, loud: 1.4 } },
+  }),
+  car({
+    // 992 911 Turbo S: 4535 × 1900 × 1303 mm, wheelbase 2450 mm; 0–100 in 2.7 s, 330 km/h. Flat six behind the rear axle.
+    id: 'p911', name: 'Porsche 911 Turbo S', size: 'super', dims: [4.535, 1.9, 1.303, 2.45], weight: 0.5,
+    colors: [C.silver, C.silver, C.black, C.white, '#b3141d', '#2a7fc9', '#e3c021'],
+    shape: { kind: 'coupe', ground: 0.22, nose: 0.62, belt: 0.88, beltRise: 0.04, bonnet: 1.22, windscreen: 0.88, rearWindow: 1.12, deck: 0.26, tumblehome: 0.72, pillars: B('body', 0.42, C.black), corner: 0.48, lamps: { front: 0.7, rear: 0.84 }, wheel: 0.35 },
+    face: {
+      // no grille up top (the engine is at the back): three big intakes in the bumper, round lamps
+      grille: { width: 0.3, height: 0.1, drop: 0.3, mesh: '#121315' },
+      intake: { width: 0.9, height: 0.12, color: MESH },
+      lamps: { width: 0.17, height: 0.15, drl: 'line' },
+      tails: { width: 0.12, height: 0.05, bar: true },
+    },
+    features: ['alloys', 'ducktail', 'twinPipes', 'diffuser'],
+    drive: { mass: 1640, maxSpeed: 66, accel: 18.5, grip: 36, driftGrip: 8.8, engine: { idle: 62, range: 290, rough: 0.16, gears: 8, whine: 0.55, crackle: 0.35, loud: 1.25 } },
+  }),
+  car({
+    // Huracán EVO: 4520 × 1933 × 1165 mm, wheelbase 2620 mm; 0–100 in 2.9 s, 325 km/h. A V10 that screams to 8500 rpm, behind the seats.
+    id: 'huracan', name: 'Lamborghini Huracán EVO', size: 'super', dims: [4.52, 1.933, 1.165, 2.62], weight: 0.2,
+    colors: ['#5fb31f', '#5fb31f', '#f2b705', C.white, C.black, C.grey, '#2e5288'],
+    shape: { kind: 'coupe', ground: 0.17, nose: 0.55, belt: 0.82, beltRise: 0.08, bonnet: 1.05, windscreen: 1.05, rearWindow: 0.62, deck: 0.82, tumblehome: 0.7, pillars: B('body', 0.42, C.black), corner: 0.44, lamps: { front: 0.64, rear: 0.78 }, wheel: 0.35 },
+    face: {
+      // a low wedge: slim Y lamps, the grille is the big intakes below them
+      grille: { width: 0.3, height: 0.12, drop: 0.24, mesh: '#101113' },
+      intake: { width: 0.92, height: 0.15, color: MESH },
+      lamps: { width: 0.2, height: 0.05, drl: 'l' },
+      tails: { width: 0.18, height: 0.05 },
+    },
+    features: ['alloys', 'sideIntakes', 'highPipes', 'diffuser', 'splitter'],
+    drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
   }),
 ];

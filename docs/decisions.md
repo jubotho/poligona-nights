@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-16
 
+**Real sports cars, faster than the M5 and louder.** The owner asked for "нови и
+по-яки коли… вдъхнови се от разни яки спортни моделчета… реалистично", that "вдигат
+по-висока скорост" and "издават по-як звук". Seven real models people see in Sofia
+(M4, Mustang GT, RS 6 Avant, GT-R, AMG GT R, 911 Turbo S, Huracán EVO), measured from
+their spec sheets and scaled like every car (pull ≈ 1.8 × real, top speed ≈ 0.2 × the
+real km/h). They are rare in traffic and sold at Пламен's. This ends the M5 being the
+fastest car in the game: it stays the fastest common one, and the player's alone. The
+engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all data
+(`EngineVoice`).
+
 **Multiplayer: the server decides, on our EC2 in Frankfurt.** Of the options (each
 player in their own world seeing ghosts, the server decides, lockstep, peer to peer)
 the owner chose the server: "Сървърът решава… 20/секунда, може дори да е много", "ще

@@ -326,16 +326,39 @@ try {
   const cash0 = await game(() => window.__game.player.cash);
   // each key waits for the game to take it (headless frames can be slow)
   const ready = () => until(() => window.__game.dialog.awaitingChoice);
+  // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
+  const pick = async (label) => {
+    const find = () => game((label) => (window.__game.dialog.awaitingChoice ? window.__game.dialog.choices.findIndex((c) => c.label.startsWith(label)) + 1 : 0), label);
+    let n = await find();
+    for (let i = 0; i < 12 && n < 1; i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      n = await find();
+    }
+    if (n < 1) throw new Error(`no answer «${label}»`);
+    await page.keyboard.press(String(n));
+  };
   await page.keyboard.press('Space');
   await ready();
-  await page.keyboard.press('3');
+  await pick('Животи');
   await until(() => window.__game.dialog.nodeId === 'g_lives');
   await page.keyboard.press('Space');
   await ready();
-  await page.keyboard.press('1');
+  await pick('Аптечка');
   await until(() => window.__game.player.health === 100);
   const bought = await game(() => ({ hp: window.__game.player.health, cash: window.__game.player.cash }));
   check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100, JSON.stringify({ cash0, ...bought }));
+  // a sports car: back to the counters, the sports cars, the cheapest one
+  await game(() => { window.__game.player.cash = 20000; });
+  await pick('Спортни коли');
+  await until(() => window.__game.dialog.nodeId === 'g_sport');
+  await page.keyboard.press('Space');
+  await ready();
+  const sports = await game(() => window.__game.dialog.choices.filter((c) => c.price).map((c) => c.label));
+  await pick(sports[0]);
+  await until(() => window.__game.player.cash < 20000);
+  const sold = await game(() => ({ cash: window.__game.player.cash, cars: window.__game.vehicles.filter((v) => v.alive).map((v) => v.def.name) }));
+  check('the seller sells a sports car, parked outside', sports.length >= 5 && sold.cars.includes(sports[0]), JSON.stringify({ sports: sports.length, first: sports[0], cash: sold.cash }));
   for (let i = 0; i < 12 && (await game(() => window.__game.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
