@@ -110,6 +110,8 @@ export const TEXT = {
     reached: 'Стигна до точката',
   },
 
+  /** A mapped place as a job names it: its kind's word, then its name (`спирка „Дружба“`). */
+  placeName: (word: string, name: string): string => `${word} „${name}“`,
   prompt: {
     lineBusy: 'Линията е заета — първо довърши мисията',
     answer: 'Вдигни телефона',

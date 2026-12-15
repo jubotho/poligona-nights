@@ -3,6 +3,7 @@ import { TEXT } from '../data/text';
 import type { Action, ActionOf, ActionVerb } from '../data/actions';
 import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
 import { makeBrain } from '../entities/Vehicle';
+import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 
 /**
@@ -60,13 +61,7 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
   dismiss(g, a) {
     for (const n of g.npcs) {
       if (n.tag !== a.tag) continue;
-      if (n.vehicle) {
-        const v = n.vehicle;
-        v.passengers = v.passengers.filter((o) => o !== n);
-        const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), n.radius + 2);
-        n.vehicle = null;
-        n.place(q.x, q.y, v.angle);
-      }
+      stepOut(g, n);
       n.tag = '';
       n.brain = 'civilian';
       n.state = 'walk';
@@ -133,6 +128,16 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
     g.messages.notify(TEXT.notice.insured(times), '#7ee081');
   },
 };
+
+/** Someone riding with the player climbs out beside the car. */
+export function stepOut(g: Game, n: Npc): void {
+  const v = n.vehicle;
+  if (!v) return;
+  v.passengers = v.passengers.filter((o) => o !== n);
+  const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), n.radius + 2);
+  n.vehicle = null;
+  n.place(q.x, q.y, v.angle);
+}
 
 export function runAction(g: Game, a: Action): void {
   (ACTIONS[a.do] as (g: Game, a: Action) => void)(g, a);

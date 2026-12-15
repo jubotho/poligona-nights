@@ -15,7 +15,8 @@ export class Anchors {
 
   constructor(private readonly w: WorldMap) {}
 
-  resolve(spec: AnchorSpec): ResolvedAnchor {
+  /** `keep`: remember it (an anchor of the story); a spot only being tried is not kept. */
+  resolve(spec: AnchorSpec, keep = true): ResolvedAnchor {
     const key = JSON.stringify(spec);
     const cached = this.cache.get(key);
     if (cached) return cached;
@@ -27,7 +28,7 @@ export class Anchors {
       res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
     }
     if (spec.label) res = { ...res, label: spec.label };
-    this.cache.set(key, res);
+    if (keep) this.cache.set(key, res);
     return res;
   }
 

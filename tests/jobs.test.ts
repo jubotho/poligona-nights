@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Rng } from '../src/core/math';
+import { CHARACTER_BY_ID } from '../src/data/characters';
+import { JOB_TEMPLATES, PLACE_WORDS } from '../src/data/jobs';
+import type { Action } from '../src/data/actions';
+import { NPC_BY_ID } from '../src/data/npcs';
+import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
+import { ACTIONS } from '../src/game/Actions';
+import { JOB_ACCEPTED, makeJob } from '../src/systems/JobGenerator';
+import type { Job } from '../src/systems/JobGenerator';
+import { STEP_HANDLERS } from '../src/systems/QuestSystem';
+import { parseOsm } from '../src/world/OsmParser';
+import type { OsmData } from '../src/world/OsmParser';
+import { Places } from '../src/world/Places';
+import type { Place } from '../src/world/Places';
+import { WorldMap } from '../src/world/WorldMap';
+
+const M = 14;
+let world: WorldMap;
+let places: Places;
+/** Spots the player may be at when someone appears: across the district. */
+const centres: { x: number; y: number }[] = [];
+
+beforeAll(() => {
+  const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+  world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
+  places = new Places(world);
+  const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
+  centres.push(start);
+  for (const name of ['кв. Полигона', 'Gabco', 'McDonald', 'Печатница на БНБ', 'Бизнес Център Евротур']) {
+    const lm = world.findLandmark(name)!;
+    centres.push({ x: lm.x, y: lm.y });
+  }
+});
+
+/** Every job of one template and variant made from a few seeds round each centre. */
+function jobsOf(t: (typeof JOB_TEMPLATES)[number], variant: number, seeds = 4): { jobs: Job[]; tries: number } {
+  const jobs: Job[] = [];
+  let tries = 0;
+  for (const c of centres) {
+    for (let s = 1; s <= seeds; s++) {
+      const rng = new Rng(s * 7919 + variant);
+      const rnd = (): number => rng.next();
+      const at = places.near(t.giver.at, c.x, c.y, 45, 140, rnd) ?? places.beside(t.giver.at, c.x, c.y, 45, 140, rnd);
+      if (!at) continue;
+      tries++;
+      const job = makeJob(t, at, places, rng, `job${s}`, variant);
+      if (job) jobs.push(job);
+    }
+  }
+  return { jobs, tries };
+}
+
+const anchorsOf = (job: Job): { name: string; at: Place['spec'] }[] => {
+  const out: { name: string; at: Place['spec'] }[] = [{ name: 'giver', at: job.giver.at.spec }];
+  job.quest.steps.forEach((s, i) => {
+    if (s.at) out.push({ name: `step ${i}`, at: s.at });
+    for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) out.push({ name: `step ${i} ${a.do}`, at: a.at });
+  });
+  return out;
+};
+
+describe('Jobs on the street', () => {
+  it('only names registered NPC types, characters, pickups, verbs and step kinds', () => {
+    const ids = new Set<string>();
+    for (const t of JOB_TEMPLATES) {
+      expect(ids.has(t.id), `${t.id} is unique`).toBe(false);
+      ids.add(t.id);
+      expect(t.variants.length).toBeGreaterThan(0);
+      for (const w of t.giver.who) {
+        expect(NPC_BY_ID[w.npc], w.npc).toBeDefined();
+        expect(CHARACTER_BY_ID[w.character], w.character).toBeDefined();
+      }
+      for (const v of t.variants) {
+        for (const s of v.steps) {
+          expect(STEP_HANDLERS[s.type]).toBeDefined();
+          for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])] as Action[]) {
+            expect(ACTIONS[a.do], a.do).toBeDefined();
+            if (a.do === 'spawnPickup') expect(PICKUP_BY_ID[a.pickup], a.pickup).toBeDefined();
+            if (a.do === 'spawnNpc') expect(NPC_BY_ID[a.npc], a.npc).toBeDefined();
+          }
+        }
+        // every place a step names is one the template or the variant defines
+        const names = new Set(['giver', ...Object.keys(t.places), ...Object.keys(v.places ?? {})]);
+        for (const s of v.steps) if (typeof s.at === 'string') expect(names.has(s.at.slice(1)), `${t.id}: ${s.at}`).toBe(true);
+        // a timed job says how long it has
+        if (v.limit) expect(v.steps.some((s) => s.text.includes('{time}')), `${t.id} shows its time`).toBe(true);
+      }
+    }
+    for (const word of Object.values(PLACE_WORDS)) expect(word).toMatch(/^[а-я ]+$/);
+  });
+
+  it('makes jobs out of every template and variant, all over the real district', () => {
+    for (const t of JOB_TEMPLATES) {
+      t.variants.forEach((_, vi) => {
+        const { jobs, tries } = jobsOf(t, vi);
+        expect(tries, `${t.id}/${vi}: someone to ask`).toBeGreaterThanOrEqual(centres.length * 3);
+        expect(jobs.length / tries, `${t.id}/${vi}: jobs made`).toBeGreaterThan(0.7);
+      });
+    }
+  });
+
+  it('names only real places a player can get to, within the template’s distances', () => {
+    const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
+    const from = world.nav.nearestCore(start.x, start.y)!;
+    for (const t of JOB_TEMPLATES) {
+      t.variants.forEach((v, vi) => {
+        for (const job of jobsOf(t, vi, 2).jobs) {
+          for (const { name, at } of anchorsOf(job)) {
+            const label = `${t.id}/${vi} ${name}`;
+            if (at.kind === 'landmark') expect(world.locate(at), `${label} resolves by name`).not.toBeNull();
+            const a = world.resolveAnchor(at);
+            expect(world.inBounds(a.x, a.y), `${label} in bounds`).toBe(true);
+            expect(world.isInsideBuilding(a.x, a.y), `${label} outside walls`).toBe(false);
+            const node = world.nav.nearestCore(a.x, a.y, 60 * M);
+            expect(node, `${label} by a road`).not.toBeNull();
+            expect(world.nav.findPath(from, node!), `${label} reachable`).not.toBeNull();
+          }
+          // the first place is as far from where they stand as the template says
+          const first = Object.entries({ ...t.places, ...v.places })[0]![1];
+          const step0 = job.quest.steps.find((s) => s.at);
+          if (step0?.at && 'from' in first && first.from === 'giver') {
+            const a = world.resolveAnchor(step0.at);
+            const d = Math.hypot(a.x - job.giver.at.x, a.y - job.giver.at.y) / M;
+            expect(d, `${label(t.id, vi)} first leg`).toBeGreaterThan(first.min * 0.8);
+            expect(d, `${label(t.id, vi)} first leg`).toBeLessThan(first.max * 1.2);
+          }
+        }
+      });
+    }
+  });
+
+  it('writes everything out: no slots, no unfilled words, its own tags, a yes and a no', () => {
+    for (const t of JOB_TEMPLATES) {
+      t.variants.forEach((_, vi) => {
+        for (const job of jobsOf(t, vi, 2).jobs) {
+          const q = job.quest;
+          const texts = [q.title, q.tagline, q.completeText, q.failText, ...Object.values(job.offer.nodes).map((n) => n.text)];
+          for (const s of q.steps) texts.push(s.text);
+          for (const x of texts) {
+            // only the objective's own {place} and {time} are left; `$200` is money, `$to` a slot
+            expect(x.replace(/\{(place|time)\}/g, ''), `${t.id}: ${x}`).not.toMatch(/[{}]|\$[a-z]|@[a-z]/);
+            expect(x.trim().length).toBeGreaterThan(0);
+          }
+          for (const s of q.steps) {
+            for (const tag of [s.tag, s.withNpc, s.inVehicle, ...(s.protect ?? [])]) if (tag) expect(tag.startsWith(`${q.id}.`), tag).toBe(true);
+            for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) {
+              if ('tag' in a) expect(a.tag.startsWith(`${q.id}.`), a.tag).toBe(true);
+              if (a.do === 'message') expect(CHARACTER_BY_ID[a.from], a.from).toBeDefined();
+            }
+          }
+          expect(q.reward).toBeGreaterThan(0);
+          // every job ends some time, so a stuck one cannot keep the payphones quiet for ever
+          expect(q.limit).toBeGreaterThan(30);
+          expect(q.reward % 10).toBe(0);
+          expect(CHARACTER_BY_ID[q.giver]).toBeDefined();
+          // the offer: a yes that starts this very job, a no, and every branch leads somewhere
+          const d = job.offer;
+          const choices = d.nodes[d.start]!.choices!;
+          expect(choices.map((c) => c.tone).sort()).toEqual(['accept', 'decline']);
+          expect(choices.find((c) => c.tone === 'accept')!.effects).toContainEqual({ do: 'startQuest', quest: q.id });
+          for (const c of choices) expect(d.nodes[c.next!]).toBeDefined();
+          expect(d.nodes.yes!.effects).toContainEqual({ do: 'outcome', value: JOB_ACCEPTED });
+        }
+      });
+    }
+  });
+
+  it('makes the same job from the same seed, and different ones from others', () => {
+    const t = JOB_TEMPLATES[0]!;
+    const c = centres[1]!;
+    const make = (seed: number): Job | null => {
+      const rng = new Rng(seed);
+      const rnd = (): number => rng.next();
+      const at = (places.near(t.giver.at, c.x, c.y, 45, 140, rnd) ?? places.beside(t.giver.at, c.x, c.y, 45, 140, rnd))!;
+      return makeJob(t, at, places, rng, 'job1');
+    };
+    expect(make(42)).toEqual(make(42));
+    const all = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((s) => JSON.stringify(make(s)?.quest.steps)));
+    expect(all.size).toBeGreaterThan(4);
+  });
+
+  it('reads places as the player would: a kind word before a bare name', () => {
+    expect(Places.label('Зора', 'pharmacy')).toBe('аптека „Зора“');
+    expect(Places.label('Аптека Зора', 'pharmacy')).toBe('Аптека Зора');
+    expect(Places.label('Дрогерия "Медидом"', 'pharmacy')).toBe('Дрогерия "Медидом"');
+    expect(Places.label('бл. 12', 'block')).toBe('бл. 12');
+  });
+});
+
+const label = (id: string, vi: number): string => `${id}/${vi}`;

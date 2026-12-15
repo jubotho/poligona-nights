@@ -10,7 +10,7 @@ import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
-import { runAction } from './Actions';
+import { runAction, stepOut } from './Actions';
 
 /**
  * The bridge between the story systems and the live world. `QuestSystem` and
@@ -99,10 +99,7 @@ export class StoryHost implements QuestHost, DialogHost {
     }
     for (const n of g.npcs) {
       if (!tags.includes(n.tag)) continue;
-      if (n.vehicle) {
-        n.vehicle.passengers = n.vehicle.passengers.filter((o) => o !== n);
-        n.vehicle = null;
-      }
+      stepOut(g, n);
       n.tag = '';
       n.brain = 'civilian';
       n.fading = true;

@@ -116,6 +116,49 @@ export const CHARACTERS: CharacterDef[] = [
       jacket: '#e56b1f', shirt: '#2a2d33', jaw: 0.92, age: 0.2, extras: [], bg: ['#5a2c10', '#170c05'],
     },
   },
+  // ---- neighbours who stop you on the street with a small job (src/data/jobs.ts)
+  {
+    id: 'baba_pena', name: 'баба Пена', role: 'Пенсионерка · знае всички в блока', color: '#ffd23a',
+    portrait: {
+      skin: '#f0c9a4', hair: '#d8d4cc', hairStyle: 'bun', beard: 'none', glasses: 'round', hat: 'none', hatColor: '#000000',
+      jacket: '#7b5a6a', shirt: '#e6dccb', smile: 0.7, blush: 0.45, browTilt: -0.4, jaw: 0.95, age: 0.92, extras: ['mole'], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'dyado_kolyo', name: 'дядо Кольо', role: 'Пенсионер · играе табла пред входа', color: '#ffd23a',
+    portrait: {
+      skin: '#e2b48c', hair: '#e6e2da', hairStyle: 'bald', beard: 'mustache', glasses: 'square', hat: 'flatcap', hatColor: '#5b5248',
+      jacket: '#5d6b5a', shirt: '#b8b09a', smile: 0.5, browTilt: -0.2, jaw: 1.05, age: 0.95, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'teodora', name: 'Теди', role: 'Студентка · живее под наем в блока', color: '#ffd23a',
+    portrait: {
+      skin: '#f5d6ba', hair: '#6e3a1e', hairStyle: 'long', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#3f6fa8', shirt: '#3f6fa8', top: 'tee', smile: 0.8, blush: 0.5, browTilt: -0.3, jaw: 0.88, age: 0.12, extras: ['earring'], bg: ['#14405a', '#06131c'],
+    },
+  },
+  {
+    id: 'lili', name: 'кака Лили', role: 'Майка на три деца · винаги бърза', color: '#ffd23a',
+    portrait: {
+      skin: '#e2b48c', hair: '#3a2a1c', hairStyle: 'curly', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#d97a9b', shirt: '#e8e2d2', smile: 0.6, blush: 0.4, browTilt: -0.2, jaw: 0.92, age: 0.35, extras: [], bg: ['#5a1f3a', '#1a0a12'],
+    },
+  },
+  {
+    id: 'misho', name: 'Мишо', role: 'Готви в квартала · доставя и сам', color: '#ffd23a',
+    portrait: {
+      skin: '#e0b08a', hair: '#1c1611', hairStyle: 'short', beard: 'full', glasses: 'none', hat: 'cap', hatColor: '#e3ddcf',
+      jacket: '#e3ddcf', shirt: '#e3ddcf', top: 'tee', smile: 0.7, browTilt: -0.2, jaw: 1.1, age: 0.4, extras: [], bg: ['#5a2c10', '#170c05'],
+    },
+  },
+  {
+    id: 'vanko', name: 'Ванко', role: 'Батко от блока · все пита кой е най-бърз', color: '#ffd23a',
+    portrait: {
+      skin: '#e2b48c', hair: '#111111', hairStyle: 'buzz', beard: 'stubble', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#1d2f57', shirt: '#15171c', smile: 0.4, browTilt: 0.3, jaw: 1.15, age: 0.25, extras: ['chain'], bg: ['#10285a', '#050a17'],
+    },
+  },
   {
     id: 'dispatch', name: 'Полицията · диспечер', role: 'СДВР · канал 4', color: '#4d8dff',
     portrait: {

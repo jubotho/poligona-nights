@@ -420,6 +420,49 @@ try {
   await until(() => window.__game.player.indoor === '');
   check('out of the restaurant onto Цариградско', (await game(() => window.__game.player.indoor)) === '');
 
+  // ---- someone on the street with a job: a mark over their head; F, yes, find what they
+  // lost in the yard, bring it back (the job is made up from src/data/jobs.ts on the real map)
+  const met = await game(() => {
+    const g = window.__game;
+    g.wanted.clear();
+    const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+    g.player.place(home.x, home.y, 0);
+    g.encounters.reset();
+    const job = g.encounters.meet(8, 60, false, 'lost_thing');
+    const n = job && g.npcs.find((o) => o.alive && o.hails);
+    if (!n) return { job: !!job };
+    g.player.place(n.x + 2 * 14, n.y, Math.PI);
+    g.player.lookYaw = Math.PI;
+    return { job: true, id: job.quest.id, giver: n.character, talk: n.talk };
+  });
+  await steps(3);
+  const hail = await game(() => window.__game.interaction.prompt);
+  check('someone with a job stands on the street, a mark over their head', met.job && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
+  await page.waitForTimeout(400);
+  await shot('3d-job');
+  await page.keyboard.press('f');
+  await until(() => window.__game.dialog.awaitingChoice);
+  await page.keyboard.press('1');
+  for (let i = 0; i < 10 && (await game(() => window.__game.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+  }
+  const took = await game(() => {
+    const g = window.__game, q = g.quests.active, m = g.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
+    return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk };
+  });
+  check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item, JSON.stringify(took));
+  const found = await game(() => {
+    const g = window.__game, q = g.quests.active, pk = g.pickups.find((p) => p.active && p.tag.startsWith(q.def.id));
+    g.player.place(pk.x, pk.y, 0);
+    for (let i = 0; i < 20; i++) g.step(1 / 60);
+    const n = g.npcs.find((o) => o.alive && o.tag === q.def.id + '.giver');
+    if (n) g.player.place(n.x + 1.5 * 14, n.y, Math.PI);
+    for (let i = 0; i < 20; i++) g.step(1 / 60);
+    return { done: !g.quests.active, banner: g.messages.banner?.title ?? '', jobs: g.stats.jobsCompleted, hails: g.npcs.some((o) => o.alive && o.hails) };
+  });
+  check('found and brought back: the job is done and paid', found.done && found.banner === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА' && found.jobs === 1 && !found.hails, JSON.stringify(found));
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');
@@ -622,6 +665,21 @@ async function phoneChecks() {
   await tap(jumpBtn, 13);
   await wait(() => window.__game.player.z > 0, 3000);
   check('phone: JUMP jumps', await pg(() => window.__game.player.z > 0 || window.__game.player.vz !== 0));
+  // someone with a job: the action button offers to talk to them
+  const metPhone = await pg(() => {
+    const g = window.__game;
+    const job = g.encounters.meet(6, 40, false);
+    const n = job && g.npcs.find((o) => o.alive && o.hails);
+    if (n) g.player.place(n.x + 2 * 14, n.y, Math.PI);
+    return !!n;
+  });
+  await wait(() => /говори/i.test(window.__game.ui.touch?.buttons.find((b) => b.def.id === 'act')?.label ?? ''), 3000);
+  const talkBtn = await button('act');
+  check('phone: someone with a job, the action button talks to them', metPhone && /говори/i.test(talkBtn?.label ?? ''), talkBtn?.label);
+  if (talkBtn) await tap(talkBtn, 14);
+  await wait(() => window.__game.dialog.active, 3000);
+  check('phone: ... and their offer opens', await pg(() => window.__game.dialog.active));
+  await pg(() => window.__game.dialog.end());
   // look: a drag on the right turns the view
   const yaw0 = await pg(() => window.__game.player.lookYaw);
   await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);

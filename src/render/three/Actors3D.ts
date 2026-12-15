@@ -1,6 +1,7 @@
 import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Game } from '../../Game';
+import { JOB_MARK } from '../../data/jobs';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Payphone, Pickup } from '../../entities/Entity';
 import type { Npc } from '../../entities/Npc';
@@ -57,6 +58,10 @@ export class Actors3D {
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
+  /** The mark over someone who has a job for you (game/Encounters.ts): one for each of them. */
+  private marks = new Map<Npc, THREE.Mesh>();
+  private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
+  private readonly markMat = new THREE.MeshBasicMaterial({ color: JOB_MARK.color, transparent: true, opacity: 0.95, depthWrite: false });
   stats = { vehicles: 0, npcs: 0 };
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
@@ -159,6 +164,23 @@ export class Actors3D {
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, air: false });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
+      if (n.hails) {
+        let mark = this.marks.get(n);
+        if (!mark) {
+          this.marks.set(n, (mark = new THREE.Mesh(this.markGeo, this.markMat)));
+          mark.renderOrder = 60;
+          this.group.add(mark);
+        }
+        mark.position.set(x * S, pv.group.position.y + 3.05 + Math.sin(time * 3.2) * 0.14, y * S);
+        mark.rotation.y = time * 2.4;
+      }
+    }
+    // marks follow the people who still have a job to offer, and are seen
+    for (const [n, mark] of this.marks) {
+      mark.visible = n.alive && n.hails && !n.vehicle && (this.people.get(n)?.group.visible ?? false);
+      if (n.alive && n.hails && this.people.has(n)) continue;
+      this.group.remove(mark);
+      this.marks.delete(n);
     }
     this.listed.clear();
     for (const n of g.npcs) if (n.alive) this.listed.add(n);

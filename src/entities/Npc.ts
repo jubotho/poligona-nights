@@ -53,8 +53,10 @@ export class Npc extends Entity {
   character = '';
   /** Leaves the world as soon as nobody is looking. */
   fading = false;
-  /** A conversation of their own, started with F (a seller's shop); '' = none. */
+  /** A conversation of their own, started with F (a seller's shop, a job they offer); '' = none. */
   talk = '';
+  /** Has a job for the player: a mark over their head (game/Encounters.ts). */
+  hails = false;
 
   constructor(type: NpcTypeDef, rng: Rng) {
     super();

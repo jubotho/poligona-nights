@@ -15,6 +15,7 @@ import type { IntelMarker, Payphone, Pickup } from './entities/Entity';
 import { Npc } from './entities/Npc';
 import { Player } from './entities/Player';
 import { Vehicle } from './entities/Vehicle';
+import { Encounters } from './game/Encounters';
 import { Garage } from './game/Garage';
 import { Gps } from './game/Gps';
 import { Indoors } from './game/Indoors';
@@ -76,6 +77,8 @@ export class Game {
   readonly wanted: WantedSystem;
   readonly quests: QuestSystem;
   readonly dialog: DialogSystem;
+  /** People on the street who have a small job for the player (made up from src/data/jobs.ts). */
+  readonly encounters: Encounters;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
   readonly clock: DayClock;
 
@@ -147,6 +150,7 @@ export class Game {
     this.peds = new PedestrianSystem(this);
     this.quests = new QuestSystem(this.story);
     this.dialog = new DialogSystem(this.story, allDialogs());
+    this.encounters = new Encounters(this);
 
     for (const q of QUESTS) {
       const a = world.resolveAnchor(q.payphone);
@@ -158,6 +162,7 @@ export class Game {
   // =================================================================== setup
   /** Clear every dynamic entity and repopulate the streets around the start. */
   resetWorld(): void {
+    this.encounters.reset();
     this.vehicles = [];
     this.npcs = [];
     this.pickups = [];
@@ -237,6 +242,7 @@ export class Game {
     if (playing) {
       this.wanted.update(dt);
       this.quests.update(dt);
+      this.encounters.update(dt);
       this.interaction.collectPickups();
       this.interaction.updatePrompt();
       this.interaction.updatePhones();

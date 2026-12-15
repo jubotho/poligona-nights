@@ -126,7 +126,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its
   words reach the player through the dialog UI. The model's key never ships to the
   browser: it needs our own small server.
-- Many more quests and missions, and more scripted conversations.
+- Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons).
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
@@ -136,7 +136,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
 - **One player.** `Game.player` is a single `Player`, read in about 70 places;
-  controls, camera, GPS, HUD and quests assume it. Multiplayer needs players by id.
+  controls, camera, GPS, HUD, quests (one at a time) and the people who stop you with
+  a job (`game/Encounters.ts`) assume it. Multiplayer needs players by id.
 - **Entity ids** come from a module-level counter (`entities/Entity.ts`): two games in
   one process, or a game loaded from a save, share it. They belong to the `Game`.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
@@ -155,6 +156,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | street lamps (spacing by road class, height, colour, how far they light) | `streetLights` in `src/data/world.ts`; laid along the roads by `world/StreetLamps.ts` (`WorldMap.streetLamps`), drawn and lighting Google's city in `render/three/StreetLights3D.ts` |
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
+| a small job someone on the street asks for (who asks, where they stand, the places it names by kind and distance, its variants and lines) | one entry in `JOB_TEMPLATES` in `src/data/jobs.ts`; how often people appear: `ENCOUNTERS`. Filled in from the real map by `systems/JobGenerator.ts` (places: `world/Places.ts`), met through `game/Encounters.ts`, run as a quest (`QuestSystem.offer`) |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts` (marked by a blue column over its door and on both maps: `PLACE_MARK`); a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |

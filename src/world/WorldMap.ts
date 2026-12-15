@@ -371,12 +371,14 @@ export class WorldMap {
     return best?.name ?? null;
   }
   private districts: Landmark[] | undefined;
+  private byId: Map<number, Landmark> | undefined;
 
   /** `street`: only a place whose mapped address is on that street (two branches of one chain); `id`: that one. */
   findLandmark(name: string, street?: string, id?: number): Landmark | null {
     if (id !== undefined) {
-      const lm = this.landmarks.find((l) => l.id === id);
-      if (lm) return lm;
+      this.byId ??= new Map(this.landmarks.map((l) => [l.id, l]));
+      const lm = this.byId.get(id);
+      if (lm && lm.name === name) return lm;
     }
     const st = street?.toLowerCase();
     for (const alt of name.split('|')) {
@@ -412,8 +414,9 @@ export class WorldMap {
   }
 
   // ----------------------------------------------------------------- anchors
-  resolveAnchor(spec: AnchorSpec): ResolvedAnchor {
-    return this.anchors.resolve(spec);
+  /** `keep` = false: a spot only being tried, not remembered. */
+  resolveAnchor(spec: AnchorSpec, keep = true): ResolvedAnchor {
+    return this.anchors.resolve(spec, keep);
   }
 
   /** Raw position of an anchor before snapping; null when its named place is not on this map. */

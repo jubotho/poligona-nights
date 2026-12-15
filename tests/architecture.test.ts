@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../src/data/characters';
 import { DIALOGS } from '../src/data/dialogs';
+import { JOB_TEMPLATES } from '../src/data/jobs';
 import { NPC_TYPES } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
 import { VEHICLES } from '../src/data/vehicles';
@@ -87,7 +88,7 @@ describe('Architecture', () => {
   });
 
   it('keeps the story systems free of Game and DOM imports', () => {
-    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts']) {
+    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts']) {
       expect(code(f), f).not.toMatch(/from '\.\.\/Game'|from '\.\.\/render|from '\.\.\/game\//);
     }
   });
@@ -108,7 +109,7 @@ describe('Architecture', () => {
 
   it('never names a piece of content in engine code', () => {
     const ids = new Set<string>();
-    for (const list of [QUESTS, DIALOGS, CHARACTERS, VEHICLES, NPC_TYPES, PICKUPS]) for (const it of list) ids.add(it.id);
+    for (const list of [QUESTS, DIALOGS, CHARACTERS, VEHICLES, NPC_TYPES, PICKUPS, JOB_TEMPLATES]) for (const it of list) ids.add(it.id);
     for (const f of ENGINE) {
       const text = code(f);
       for (const id of ids) {

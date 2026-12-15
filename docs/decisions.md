@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-16
 
+**Jobs on the street, made up from the real map.** Asked "трябва да имаме повече
+quest-ове… можем ли да генерираме „автоматично“ куестове, за да има и рандом елемент,
+но да са добри?", the owner heard the options (hand-written missions, templates filled
+in from the map, a director of small scenes, a language model) and added: "ще е яко,
+докато разглеждаш града да попадаш и на случайни мисии и куестове", then "да, започни
+с генератора и случайните срещи". So the story missions stay hand-written, and small
+jobs are templates (`src/data/jobs.ts`) filled in with real mapped places of the
+district (blocks, stops, pharmacies, parcel lockers) from the game's seed. Someone
+appears out of sight with a mark over their head; you come across them, the map does
+not lead you there (the minimap shows them only up close), never during a quest, and
+you may say no. A language model writing missions waits for free conversations.
+
 **Real sports cars, faster than the M5 and louder.** The owner asked for "нови и
 по-яки коли… вдъхнови се от разни яки спортни моделчета… реалистично", that "вдигат
 по-висока скорост" and "издават по-як звук". Seven real models people see in Sofia

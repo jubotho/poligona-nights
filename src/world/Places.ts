@@ -1,0 +1,136 @@
+import { M } from '../core/math';
+import { NearPicker } from '../core/NearPicker';
+import { PLACE_WORDS } from '../data/jobs';
+import { TEXT } from '../data/text';
+import type { Landmark } from './OsmParser';
+import type { AnchorSpec, WorldMap } from './WorldMap';
+
+/** A spot a job names: an anchor, where it resolves on this map and how the player reads it. */
+export interface Place {
+  spec: AnchorSpec;
+  label: string;
+  x: number;
+  y: number;
+}
+
+/** Most candidates looked at for one pick: the first good one wins. */
+const TRIES = 48;
+
+/**
+ * The mapped places of the district by kind (bus stops, pharmacies, blocks…), to pick
+ * one near a point: jobs made up on the street name real places. A place counts only
+ * where it can be reached: on the map, out of walls and by a road of the core network.
+ */
+export class Places {
+  private pickers = new Map<string, NearPicker<Landmark>>();
+  private found: Landmark[] = [];
+
+  constructor(private readonly w: WorldMap) {}
+
+  private picker(kind: string): NearPicker<Landmark> {
+    let p = this.pickers.get(kind);
+    if (!p) {
+      const all = this.w.landmarks.filter((l) => l.kind === kind && l.name && this.w.inBounds(l.x, l.y));
+      this.pickers.set(kind, (p = new NearPicker(all, (l) => l, 100 * M)));
+    }
+    return p;
+  }
+
+  /** How the player reads a mapped place: `спирка „Дружба“`, or its name alone. */
+  static label(name: string, kind: string): string {
+    const word = PLACE_WORDS[kind];
+    if (!word || /["„“«»]/.test(name) || name.toLowerCase().includes(word)) return name;
+    return TEXT.placeName(word, name);
+  }
+
+  /** Where an anchor stands, if the player can get there (null when not). */
+  private reach(spec: AnchorSpec): Place | null {
+    const w = this.w;
+    const a = w.resolveAnchor(spec, false);
+    if (!w.inBounds(a.x, a.y) || w.isInsideBuilding(a.x, a.y) || !w.nav.nearestCore(a.x, a.y, 60 * M)) return null;
+    return { spec, label: a.label, x: a.x, y: a.y };
+  }
+
+  /**
+   * A mapped place of one of `kinds`, `min`–`max` metres from (x, y), whose name is not
+   * in `skip`; random among those, from `rnd`. Null when there is none.
+   */
+  near(
+    kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number,
+    opts: { snap?: AnchorSpec['snap']; skip?: Set<string>; ok?: (p: Place) => boolean } = {},
+  ): Place | null {
+    const found = this.found;
+    found.length = 0;
+    for (const k of kinds) this.picker(k).within(x, y, max * M, found);
+    // shuffled from the seed: every candidate as likely, the same ones for the same seed
+    for (let i = found.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [found[i], found[j]] = [found[j]!, found[i]!];
+    }
+    let tries = 0;
+    for (const lm of found) {
+      const d = Math.hypot(lm.x - x, lm.y - y) / M;
+      if (d < min || d > max) continue;
+      const label = Places.label(lm.name, lm.kind);
+      if (opts.skip?.has(label)) continue;
+      if (++tries > TRIES) break;
+      const p = this.reach({ kind: 'landmark', name: lm.name, id: lm.id, snap: opts.snap ?? 'curb', label });
+      if (!p) continue;
+      // snapping moves it: still in the span from where it stands
+      const ds = Math.hypot(p.x - x, p.y - y) / M;
+      if (ds < min * 0.8 || ds > max * 1.2 || (opts.ok && !opts.ok(p))) continue;
+      return p;
+    }
+    return null;
+  }
+
+  /**
+   * A spot on the pavement `min`–`max` metres from (x, y), when no place of the kinds
+   * stands there: anchored to, and named after, the nearest place of one of `kinds`
+   * (or else a block), so it is still a real place the player can find.
+   */
+  beside(kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number, ok?: (p: Place) => boolean): Place | null {
+    const found = this.found;
+    for (let i = 0; i < 8; i++) {
+      const ang = rnd() * Math.PI * 2,
+        r = (min + (max - min) * rnd()) * M;
+      const px = x + Math.cos(ang) * r,
+        py = y + Math.sin(ang) * r;
+      for (const group of [kinds, ['block']]) {
+        found.length = 0;
+        for (const k of group) this.picker(k).within(px, py, 300 * M, found);
+        let best: Landmark | null = null,
+          bestD = 300 * M;
+        for (const lm of found) {
+          const d = Math.hypot(lm.x - px, lm.y - py);
+          if (d < bestD) {
+            bestD = d;
+            best = lm;
+          }
+        }
+        if (!best) continue;
+        const label = Places.label(best.name, best.kind);
+        // from that place to the spot: a bearing clockwise from north, in metres
+        const bearing = Math.round(((Math.atan2(px - best.x, -(py - best.y)) * 180) / Math.PI + 360) % 360);
+        const of: AnchorSpec = { kind: 'landmark', name: best.name, id: best.id, snap: 'none' };
+        const p = this.reach({ kind: 'near', of, dist: Math.round(bestD / M), bearing, snap: 'curb', label });
+        const d = p && Math.hypot(p.x - x, p.y - y) / M;
+        if (p && d! >= min * 0.8 && d! <= max * 1.2 && (!ok || ok(p))) return p;
+        break;
+      }
+    }
+    return null;
+  }
+
+  /** A spot `min`–`max` metres round `base` that the player can walk to (a lost thing's). */
+  around(base: Place, min: number, max: number, rnd: () => number, snap: AnchorSpec['snap'] = 'curb'): Place | null {
+    for (let i = 0; i < 8; i++) {
+      const spec: AnchorSpec = { kind: 'near', of: base.spec, dist: Math.round(min + (max - min) * rnd()), bearing: Math.round(rnd() * 360), snap, label: base.label };
+      const p = this.reach(spec);
+      if (!p) continue;
+      const d = Math.hypot(p.x - base.x, p.y - base.y) / M;
+      if (d >= min * 0.5 && d <= max * 1.5) return p;
+    }
+    return null;
+  }
+}

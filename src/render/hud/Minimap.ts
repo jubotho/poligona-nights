@@ -1,5 +1,6 @@
 import { TEXT } from '../../data/text';
-import { TAU } from '../../core/math';
+import { M, TAU } from '../../core/math';
+import { ENCOUNTERS, JOB_MARK } from '../../data/jobs';
 import { TOUCH } from '../../data/phone';
 import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
@@ -82,7 +83,12 @@ export class Minimap {
       c.arc(p.x, p.y, r, 0, TAU);
       c.fill();
     };
-    for (const pk of g.pickups) if (pk.active) dot(pk.x, pk.y, 2.2, pk.def.color);
+    for (const pk of g.pickups) if (pk.active && !pk.def.hidden) dot(pk.x, pk.y, 2.2, pk.def.color);
+    // someone with a job for you: only once you are close (you come across them)
+    const near = ENCOUNTERS.minimap * M;
+    for (const n of g.npcs) {
+      if (n.hails && n.active && n.indoor === g.player.indoor && Math.hypot(n.x - f.x, n.y - f.y) < near) dot(n.x, n.y, 3.6 + Math.sin(this.k.t * 6) * 0.8, JOB_MARK.color);
+    }
     for (const m of g.intel) dot(m.x, m.y, 3.4, AMBER, true);
     if (this.world.home) {
       const hp = at(this.world.home.x, this.world.home.y, true);

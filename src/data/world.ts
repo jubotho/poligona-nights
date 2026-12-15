@@ -13,6 +13,8 @@ export interface PickupDef {
     | { type: 'quest' };
   /** Seconds until it reappears; 0 = one-off. */
   respawn: number;
+  /** Not shown on the minimap: it has to be found (a lost thing). */
+  hidden?: boolean;
 }
 
 export const PICKUPS: PickupDef[] = [
@@ -20,6 +22,8 @@ export const PICKUPS: PickupDef[] = [
   { id: 'cash', label: 'Пари', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 20, max: 120 }, respawn: 0 },
   { id: 'cash_big', label: 'Пачка пари', color: '#7ee081', glyph: 'cash', effect: { type: 'cash', min: 300, max: 600 }, respawn: 180 },
   { id: 'stash', label: 'Касата на блока', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
+  // whatever a neighbour lost in the yard (src/data/jobs.ts)
+  { id: 'lost_item', label: 'Намерено!', color: '#ffd23a', glyph: 'bag', effect: { type: 'quest' }, respawn: 0, hidden: true },
 ];
 /** A road that is never empty (`WORLD_CONFIG.ambient.busyRoads`). */
 export interface BusyRoad {
