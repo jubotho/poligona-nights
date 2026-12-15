@@ -67,7 +67,8 @@ export class GoogleTiles3D {
     const mem = profile.memory;
     Object.assign(tiles.lruCache, { minSize: mem.minTiles, maxSize: mem.maxTiles, minBytesSize: mem.minBytes, maxBytesSize: mem.maxBytes });
     keepTilesInBrowser();
-    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    tiles.parseQueue.maxJobs = profile.decode.jobs;
+    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setWorkerLimit(profile.decode.dracoThreads);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
     // the tiles' own frame puts X west and Z north at the map centre: turn it to X east, Z south
     tiles.registerPlugin(new ReorientationPlugin({ lat: MAP_CENTER.lat * DEG, lon: MAP_CENTER.lon * DEG, height: MAP_AREA.groundHeight, recenter: true }));

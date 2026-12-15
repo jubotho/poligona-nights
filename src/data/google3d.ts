@@ -10,6 +10,13 @@ export const GOOGLE_3D = {
   /** Tiles kept in memory before the least recently seen are dropped. */
   memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.6e9, maxBytes: 0.9e9 },
   /**
+   * Tiles decoded at once (geometry and photos), and the threads that unpack geometry.
+   * Once the tiles come from the browser's cache, decoding is all that is left: the
+   * library's 5 at a time took some 20 seconds to rebuild the district from the cache,
+   * so it looked as if it were downloading again (48 / 8: about 5 seconds).
+   */
+  decode: { jobs: 48, dracoThreads: 8 },
+  /**
    * On a phone or tablet (src/core/Device.ts): a little less sharp and far less memory,
    * or the browser closes the page (an iPhone allows a tab well under a gigabyte). Only
    * what is held in memory shrinks: the browser's tile cache (`cacheDays`) is the same.
@@ -17,6 +24,7 @@ export const GOOGLE_3D = {
   phone: {
     errorTarget: 10,
     memory: { minTiles: 2500, maxTiles: 4000, minBytes: 0.2e9, maxBytes: 0.3e9 },
+    decode: { jobs: 16, dracoThreads: 4 },
   },
   /**
    * Days the player's browser keeps a downloaded tile before fetching it again
