@@ -4,7 +4,7 @@ scripts/.cache
 .DS_Store
 .playwright-mcp
 
-# third-party aerial imagery (personal use only, never redistribute)
+# baked aerial photos (~100 MB of build output, rebuilt by npm run fetch-imagery)
 public/imagery
 .smoke
 

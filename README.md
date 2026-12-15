@@ -22,8 +22,7 @@ are no weapons and no blood, the police only arrest, and cars pass through peopl
 - Content (vehicles, people, dialogs, missions) lives in `src/data/`
 
 Map data © OpenStreetMap contributors (ODbL). Aerial imagery © Esri, Maxar,
-Earthstar Geographics — **third-party, for personal use only**: `public/imagery/`
-is git-ignored and must not be committed, published or redistributed.
+Earthstar Geographics.
 
 ## Setup
 
@@ -100,9 +99,10 @@ Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
   your site's addresses (*Allowed URLs*); in Google Cloud Console restrict a key to
   the **Map Tiles API** and to your site's addresses (*HTTP referrers*, e.g.
   `https://your-project.vercel.app/*`), with a daily quota or budget alert;
-- the aerial photos are never deployed (`public/imagery/` is git-ignored and in
-  `.vercelignore`): online, the minimap and the Tab map draw the OpenStreetMap
-  streets, and parked cars stand in OSM car parks.
+- the aerial photos (`public/imagery/`, about 100 MB baked by `npm run fetch-imagery`)
+  are build output, not in git, so a deploy built from git has none: there the minimap
+  and the Tab map draw the OpenStreetMap streets and parked cars stand in OSM car
+  parks. Deploy from a machine that has baked them to include them.
 
 | Command | What it does |
 | --- | --- |
@@ -183,7 +183,7 @@ why. In short:
 
 ```text
 scripts/         fetch-map, fetch-imagery (bake the real district), smoke, showroom
-public/          poligona_map.json (baked OSM), imagery/ (aerial photos, git-ignored)
+public/          poligona_map.json (baked OSM), imagery/ (aerial photos, baked)
 src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render
 src/Game.ts      simulation root: entities, systems, step order, spawning
 src/data/        all content and tunables (vehicles, people, story, text, phone, views)

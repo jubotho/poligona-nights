@@ -10,9 +10,6 @@
 //   node scripts/fetch-imagery.mjs              download missing tiles, then rebuild everything
 //   node scripts/fetch-imagery.mjs --offline    no network: rebuild everything from the cache
 //   node scripts/fetch-imagery.mjs --debug      also write a parked-car preview into scripts/.cache
-//
-// The imagery is third-party and licensed by its provider: keep it for personal use,
-// keep the attribution, and do not redistribute the tiles (public/imagery is git-ignored).
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -172,7 +169,6 @@ async function main() {
     version: 1,
     source: SOURCE.name,
     attribution: SOURCE.attribution,
-    license: 'Third-party imagery: personal use only, keep the attribution, do not redistribute.',
     fetched: previous.fetched && OFFLINE ? previous.fetched : new Date().toISOString(),
     bbox: BBOX,
     tileSize: TILE,

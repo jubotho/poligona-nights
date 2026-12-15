@@ -18,9 +18,10 @@ the repository is public.
 плащаме на cesium и нямаме проблеми с тях… остави това на мен". Asked about the
 multiplayer stack, the answer kept adding caveats about Google's terms and the imagery.
 The owner pays for Cesium ion and handles every licence and terms-of-use question:
-agents never research, raise or warn about them, nor plan steps around them. Rules
-already written (keys never committed, attribution shown, imagery git-ignored) stay
-until the owner changes them.
+agents never research, raise or warn about them, nor plan steps around them.
+Then: "лицензите са мой проблем, ти само пишеш код… лицензите са решен въпрос", and
+the rule that the aerial photos never go into git was removed everywhere. Keys still
+stay out of git and the attribution stays on screen.
 
 **Money comes by itself, the police take half; Shift runs, Space jumps.** "много трудно
 се изкарват пари", "давай по 5 долара на секунда до 5000 долара", "ако полицията те хване
@@ -231,5 +232,5 @@ left holes in the streets and cut walls (Google's blocks are hollow shells):
 made the whole view shake; each spot is now measured once and kept.
 
 **Real-world imagery is allowed.** The old "no image files" rule was lifted for aerial
-photos baked into `public/imagery/` (personal use only, never committed or published).
+photos baked into `public/imagery/`.
 Google's 3D tiles are cached by the player's browser for 30 days.

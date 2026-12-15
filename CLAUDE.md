@@ -59,8 +59,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   smoke phone step); a phone plays in third person only.
 - **Licences are the owner's.** Licences and terms of use (Cesium ion, Google's tiles,
   the imagery, any data) are the owner's to handle: never research, raise or warn
-  about them, nor add steps for them to a plan. The rules below stay as written until
-  the owner changes them.
+  about them, nor add steps for them to a plan: they are a settled question. We only
+  write code.
 
 ## Non-negotiable engine rules
 
@@ -81,9 +81,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 5. **No monoliths.** Split a file past 1300 lines into focused modules by
    responsibility (`tests/structure.test.ts`).
 6. **Imagery.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
-   are the minimap and the Tab map and show where parked cars stand. They are
-   third-party, for personal use only: git-ignored, never commit, publish or
-   redistribute them, keep the attribution on the menu and the map. Characters,
+   are the minimap and the Tab map and show where parked cars stand; keep the
+   attribution on the menu and the map. Characters,
    vehicles, effects and UI are drawn in code; all sound is Web Audio synthesis
    (`src/core/AudioSynth.ts`): no `<audio>`, no sprite sheets.
 7. **Never hammer Overpass or the imagery server.** OSM is baked once into
