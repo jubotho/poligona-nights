@@ -45,10 +45,9 @@ game can be replayed and kept in step between players.
 **Drop-off at „Лигурия“.** Doncho is dropped on the street in front of the restaurant,
 and getting out there counts.
 
-**A character drawn after a real friend of the owner.** Анди „Играча“ gives the first
-mission. His portrait is code only (`PortraitSpec` in `src/data/characters.ts`): a
-photo of a real person is never stored or committed. Keep him friendly and
-recognisable.
+**Анди „Играча“ gives the first mission,** drawn after a photo the owner sent. His
+portrait is code only (`PortraitSpec` in `src/data/characters.ts`): a photo of a real
+person is never stored or committed. Keep him friendly and recognisable.
 
 **Bulgarian only.** "направи всички текстове на български език, това ще се играе само
 от българи". Every word the player reads is in `src/data/text.ts` or the story data;
