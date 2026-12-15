@@ -23,6 +23,7 @@ import { Messages } from './game/Messages';
 import { PlayerControls } from './game/PlayerControls';
 import { TouchControls } from './game/TouchControls';
 import { PlayerLife } from './game/PlayerLife';
+import { Income } from './game/Income';
 import { Presentation } from './game/Presentation';
 import { Session } from './game/Session';
 import { StoryHost } from './game/StoryHost';
@@ -90,6 +91,7 @@ export class Game {
   readonly garage: Garage;
   readonly interaction: Interaction;
   readonly life: PlayerLife;
+  readonly income: Income;
   readonly gps: Gps;
   readonly messages: Messages;
   readonly session: Session;
@@ -129,6 +131,7 @@ export class Game {
     this.messages = new Messages(this);
     this.gps = new Gps(this);
     this.life = new PlayerLife(this);
+    this.income = new Income(this);
     this.vehicleUse = new VehicleUse(this);
     this.indoors = new Indoors(this);
     this.garage = new Garage(this);
@@ -165,6 +168,7 @@ export class Game {
     this.messages.clear();
     this.gps.clear();
     this.life.reset();
+    this.income.reset();
     this.garage.reset();
 
     const p = (this.player = new Player());
@@ -238,6 +242,7 @@ export class Game {
       this.interaction.updatePhones();
       this.gps.update(dt);
       this.life.update(dtFixed);
+      this.income.update(dtFixed);
       this.session.update(dtFixed);
     }
     this.messages.update();
@@ -310,13 +315,14 @@ export class Game {
     return pk;
   }
 
-  addCash(amount: number, x?: number, y?: number): void {
+  /** `quiet`: no popup over the player (money that trickles in by itself). */
+  addCash(amount: number, x?: number, y?: number, quiet = false): void {
     if (amount === 0) return;
     const p = this.player;
     p.cash = Math.max(0, p.cash + amount);
     if (amount > 0) this.stats.cashEarned += amount;
     const f = this.focus();
-    this.fx.popup((amount > 0 ? '+$' : '-$') + Math.abs(amount), x ?? f.x, (y ?? f.y) - 18, amount > 0 ? '#7ee081' : '#ff4d5e', 15);
+    if (!quiet) this.fx.popup((amount > 0 ? '+$' : '-$') + Math.abs(amount), x ?? f.x, (y ?? f.y) - 18, amount > 0 ? '#7ee081' : '#ff4d5e', 15);
     this.bus.emit('CASH_CHANGED', { cash: p.cash, delta: amount });
   }
 

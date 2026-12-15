@@ -3,7 +3,7 @@ import { TOUCH_FIRST, enterFullscreen, screenOn } from './Device';
 import { TouchInput } from './TouchInput';
 
 export type Action =
-  | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact'
+  | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
   | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn';
 
 /** Rebindable: change the key codes here. */
@@ -13,6 +13,7 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   action: ['Space'],
+  run: ['ShiftLeft', 'ShiftRight'],
   interact: ['KeyF', 'KeyE'],
   map: ['Tab'],
   time: ['KeyT'],

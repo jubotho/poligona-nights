@@ -1,6 +1,7 @@
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { LOOK_PITCH_LIMIT } from '../data/views';
+import { ON_FOOT } from '../data/onFoot';
 import type { Game } from '../Game';
 import { hitRect } from './types';
 
@@ -89,7 +90,7 @@ export class PlayerControls {
     // ---- gameplay edges
     const p = g.player;
     if (inp.pressed('interact')) g.interaction.interact();
-    if (inp.pressed('action') && !p.vehicle) p.wantDash = true;
+    if (inp.pressed('action') && !p.vehicle) p.wantJump = true;
     if (inp.pressed('horn') && p.vehicle) {
       p.vehicle.hornTimer = 0.6;
       g.audio.horn();
@@ -166,6 +167,8 @@ export class PlayerControls {
         fy = Math.sin(p.lookYaw);
       p.moveX = fx * -y - fy * x;
       p.moveY = fy * -y + fx * x;
+      // Shift runs; a phone runs with the stick pushed to its edge
+      p.wantRun = !locked && (inp.isDown('run') || (stick && Math.hypot(x, y) >= ON_FOOT.runStick));
     }
   }
 

@@ -156,7 +156,7 @@ export class Actors3D {
       pv.group.visible = on;
       if (!on) continue;
       nn++;
-      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, rolling: 0 });
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, air: false });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
     }
@@ -177,11 +177,11 @@ export class Actors3D {
     this.player.group.visible = !car;
     const playing = g.state === 'playing';
     if (!car) {
-      const blink = p.invuln > 0 && p.dashTime <= 0 && Math.floor(time * 14) % 2 === 0;
+      const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
       this.player.group.visible = !blink && this.showBody;
-      posePerson(this.player, fx, fy, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, rolling: p.dashTime });
+      posePerson(this.player, fx, fy, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, air: p.airborne });
       if (this.space) this.player.inner.scale.multiplyScalar(INDOOR_SCALE);
-      this.player.group.position.y = ground(fx * S, fy * S);
+      this.player.group.position.y = ground(fx * S, fy * S) + p.rz(alpha) * S;
     }
 
     // ---- pickups

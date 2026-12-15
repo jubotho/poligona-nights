@@ -49,7 +49,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     // the point the camera orbits: over the right shoulder, or above the car
     const ox = px - fz * place.side,
       oz = pz + fx * place.side;
-    const oy = ground(px, pz) + place.up;
+    const oy = ground(px, pz) + place.up + (car ? 0 : p.rz(alpha) * S);
     const dx = Math.cos(pitch) * fx,
       dy = Math.sin(pitch),
       dz = Math.cos(pitch) * fz;
@@ -90,7 +90,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       x = p.rx(alpha) * S;
       z = p.ry(alpha) * S;
       // a little bob in the step
-      y = ground(x, z) + (p.dead ? 0.35 : view.foot.up + (p.moving ? Math.sin(p.walkPhase * 2) * 0.035 : 0));
+      y = ground(x, z) + p.rz(alpha) * S + (p.dead ? 0.35 : view.foot.up + (p.moving && !p.airborne ? Math.sin(p.walkPhase * 2) * 0.035 : 0));
     }
     camera.position.set(x, y, z);
     camera.lookAt(x + Math.cos(pitch) * Math.cos(yaw) * 10, y + Math.sin(pitch) * 10, z + Math.cos(pitch) * Math.sin(yaw) * 10);

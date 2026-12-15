@@ -4,7 +4,7 @@ import { batchAll } from './Batches';
 import { box, mat } from './parts';
 import { S } from './util';
 
-/** People made of flat-coloured boxes, and their pose (walking, rolling, lying down) for a frame. */
+/** People made of flat-coloured boxes, and their pose (walking, jumping, lying down) for a frame. */
 export interface PersonLook {
   shirt: string;
   pants: string;
@@ -69,7 +69,8 @@ export interface Pose {
   moving: boolean;
   /** Knocked out (or being arrested): lying on the ground. */
   lying: boolean;
-  rolling: number;
+  /** In a jump: legs tucked, arms up. */
+  air: boolean;
 }
 
 export function posePerson(v: PersonView, x: number, y: number, angle: number, p: Pose): void {
@@ -86,7 +87,14 @@ export function posePerson(v: PersonView, x: number, y: number, angle: number, p
   }
   v.inner.rotation.z = 0;
   v.inner.position.set(0, 0, 0);
-  v.inner.scale.set(PERSON_SCALE_3D, PERSON_SCALE_3D * (p.rolling > 0 ? 0.62 : 1), PERSON_SCALE_3D);
+  v.inner.scale.set(PERSON_SCALE_3D, PERSON_SCALE_3D, PERSON_SCALE_3D);
+  if (p.air) {
+    v.legL.rotation.z = 0.55;
+    v.legR.rotation.z = -0.35;
+    v.armL.rotation.z = -1.1;
+    v.armR.rotation.z = 1.1;
+    return;
+  }
   const swing = p.moving ? Math.sin(p.walkPhase) * 0.62 : 0;
   v.legL.rotation.z = swing;
   v.legR.rotation.z = -swing;

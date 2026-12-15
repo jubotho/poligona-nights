@@ -50,7 +50,7 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
-  { id: 'roll', action: 'action', modes: ['foot'], label: 'КЪЛБО', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
+  { id: 'jump', action: 'action', modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
 
   // ---- everywhere in play; the minimap opens the map
   { id: 'pause', action: 'pause', modes: ['car', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
@@ -101,7 +101,8 @@ export const TOUCH_HELP: [string, string][] = [
   ['ГАЗ · СПРИ', 'Карай · спри, после назад'],
   ['ДРИФТ · БИБИТКА', 'Ръчна спирачка · поздрави'],
   ['СЛЕЗ', 'Оранжевият бутон вдясно'],
-  ['Ляв палец', 'Ходене (пеша)'],
+  ['Ляв палец', 'Ходене пеша · до края: тичане'],
+  ['СКОК', 'Подскок'],
   ['Влачене', 'Оглеждане'],
   ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
   ['❚❚', 'Пауза'],

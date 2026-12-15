@@ -163,9 +163,52 @@ try {
   await until(() => !window.__game.player.vehicle);
   check('gets out of the car', await game(() => !window.__game.player.vehicle), `at ${stopped.toFixed(1)} m/s`);
 
-  // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots
+  // ---- on foot: W walks, Shift + W runs, Space jumps
+  const footSpeed = () => game(() => {
+    let top = 0;
+    for (let i = 0; i < 40; i++) {
+      window.__game.step(1 / 60);
+      top = Math.max(top, Math.hypot(window.__game.player.vx, window.__game.player.vy) / 14);
+    }
+    return top;
+  });
+  await page.keyboard.down('w');
+  await page.waitForTimeout(100);
+  const walkSpeed = await footSpeed();
+  await page.keyboard.down('Shift');
+  await page.waitForTimeout(100);
+  const runSpeed = await footSpeed();
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('w');
+  check('W walks, Shift runs', walkSpeed > 2.5 && runSpeed > walkSpeed * 1.6, `walk ${walkSpeed.toFixed(1)} m/s, run ${runSpeed.toFixed(1)} m/s`);
+  await page.keyboard.press('Space');
+  await until(() => window.__game.player.z > 0, 3000);
+  const jump = await game(() => {
+    const p = window.__game.player;
+    let top = p.z;
+    for (let i = 0; i < 90; i++) {
+      window.__game.step(1 / 60);
+      top = Math.max(top, p.z);
+    }
+    return { top: top / 14, landed: p.z === 0 };
+  });
+  check('Space jumps and lands again', jump.top > 0.3 && jump.landed, JSON.stringify(jump));
+
+  // ---- money comes by itself, $5 a second up to $5000
+  const income = await game(() => {
+    const g = window.__game, p = g.player, low = p.cash;
+    for (let i = 0; i < 120; i++) g.step(1 / 60);
+    const gained = p.cash - low;
+    p.cash = 4998;
+    for (let i = 0; i < 180; i++) g.step(1 / 60);
+    return { gained, capped: p.cash };
+  });
+  check('$5 a second by itself, never past $5000', income.gained === 10 && income.capped === 5000, JSON.stringify(income));
+
+  // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots; they take half your money
   const arrest = await game(() => {
     const g = window.__game, p = g.player;
+    p.cash = 1000;
     g.wanted.setLevel(2);
     g.spawnNpc('cop', p.x + 14, p.y, {});
     let busted = false;
@@ -173,11 +216,14 @@ try {
       g.step(1 / 60);
       busted = g.life.downKind === 'busted';
     }
-    const hp = p.health;
-    for (let i = 0; i < 300; i++) g.step(1 / 60);
-    return { busted, hp, after: g.life.downKind, wanted: g.wanted.level };
+    const hp = p.health, held = p.cash;
+    for (let i = 0; i < 300 && g.life.downKind; i++) g.step(1 / 60);
+    const left = p.cash;
+    for (let i = 0; i < 60; i++) g.step(1 / 60);
+    return { busted, hp, held, left, after: g.life.downKind, wanted: g.wanted.level };
   });
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
+  check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, ph = g.payphones.find((p) => p.ringing); g.player.place(ph.x + 10, ph.y, 0); });
@@ -542,9 +588,17 @@ async function phoneChecks() {
   await finger('touchMove', [{ x: stick.x, y: stick.y - stick.r, id: 8 }]);
   await wait(() => Math.hypot(window.__game.player.x - window.__smokeFrom.x, window.__game.player.y - window.__smokeFrom.y) > 3 * 14, 5000);
   await phone.screenshot({ path: `${outDir}/9-phone-walking.jpg`, type: 'jpeg', quality: 80 });
+  const ran = await pg(() => window.__game.player.wantRun);
   await finger('touchEnd', []);
   const walked = await pg((p0) => Math.hypot(window.__game.player.x - p0.x, window.__game.player.y - p0.y) / 14, p0);
   check('phone: the stick walks', walked > 2, `${walked.toFixed(1)} m`);
+  // the stick pushed to its edge runs; СКОК jumps
+  check('phone: the stick pushed to its edge runs', ran === true);
+  const jumpBtn = await button('jump');
+  check('phone: a JUMP button on foot', jumpBtn?.label === 'СКОК', jumpBtn?.label);
+  await tap(jumpBtn, 13);
+  await wait(() => window.__game.player.z > 0, 3000);
+  check('phone: JUMP jumps', await pg(() => window.__game.player.z > 0 || window.__game.player.vz !== 0));
   // look: a drag on the right turns the view
   const yaw0 = await pg(() => window.__game.player.lookYaw);
   await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);

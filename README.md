@@ -117,7 +117,8 @@ Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
 | Key | Action |
 | --- | --- |
 | `W A S D` / arrows | Move on foot · drive (throttle, brake / reverse, steer) |
-| `Space` | Dash-roll on foot · handbrake drift in a vehicle |
+| `Shift` | Run (held) |
+| `Space` | Jump on foot · handbrake drift in a vehicle |
 | Mouse | Look around |
 | `F` or `E` | Get in / out of the nearest vehicle · answer a payphone · talk |
 | `Tab` | Full-screen tactical map — drag to pan, scroll to zoom, click to set a GPS waypoint |

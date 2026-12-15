@@ -170,6 +170,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
 | where a new game starts, the player's car, starting behind its wheel (`playerStart`, `starterVehicle`) | `src/data/world.ts` only |
+| how the hero walks, runs (Shift) and jumps (Space) | `ON_FOOT` in `src/data/onFoot.ts`; moved by `entities/Player.ts` (the jump is `z` / `vz`, drawn and followed by the camera) |
+| money that comes by itself, and what being knocked out or arrested costs | `income` / `deathCashLoss` / `bustCashLoss` in `WORLD_CONFIG` (`src/data/world.ts`); paid by `game/Income.ts` |
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |

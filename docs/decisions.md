@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**Money comes by itself, the police take half; Shift runs, Space jumps.** "много трудно
+се изкарват пари", "давай по 5 долара на секунда до 5000 долара", "ако полицията те хване
+- губиш половината си пари", "със шифт - тичане", "спейс - подскача, вместо да прави това
+странно движение". Every second of play pays $5 while the player holds less than $5000
+(`WORLD_CONFIG.income`); an arrest costs half the cash (`bustCashLoss`). On foot the hero
+now walks, runs with Shift (on a phone, the stick pushed to its edge) and jumps with
+Space (on a phone, СКОК); the dash-roll is gone. Speeds and the jump: `ON_FOOT`.
+
 **A session only for a tile that is not in the cache.** "отваряй сесия, само ако стигнем
 до tile, който не е кеширан". The starting point of a session is kept like a tile; the
 browser opens a new session only when it has to download a tile.

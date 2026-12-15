@@ -1,13 +1,9 @@
-import { M, angleLerp, clamp, damp } from '../core/math';
+import { M, angleLerp, clamp, damp, lerp } from '../core/math';
+import { ON_FOOT } from '../data/onFoot';
 import { Entity } from './Entity';
 import type { Vehicle } from './Vehicle';
 
-const RUN_SPEED = 6.2 * M;
-const DASH_SPEED = 15.5 * M;
-const DASH_TIME = 0.24;
-const DASH_COOLDOWN = 0.85;
-
-/** The player on foot: movement, dash-roll, where they look, health. */
+/** The player on foot: walking, running, jumping, where they look, health. */
 export class Player extends Entity {
   readonly kind = 'player' as const;
   override radius = 0.44 * M;
@@ -28,13 +24,16 @@ export class Player extends Entity {
    */
   lookYaw = 0;
   lookPitch = 0;
-  wantDash = false;
+  /** Run instead of walk (Shift held, or a phone's stick pushed to its edge). */
+  wantRun = false;
+  /** Jump at the next step (a press of Space / СКОК). */
+  wantJump = false;
 
-  dashTime = 0;
-  dashCooldown = 0;
-  private dashDirX = 1;
-  private dashDirY = 0;
-  /** Seconds of invulnerability left (dash-roll, respawn). */
+  /** Height of the feet above the ground (world units) and its speed, while in a jump. */
+  z = 0;
+  vz = 0;
+  pz = 0;
+  /** Seconds of invulnerability left (respawn). */
   invuln = 0;
   walkPhase = 0;
   moving = false;
@@ -46,6 +45,22 @@ export class Player extends Entity {
   knockY = 0;
   /** Seconds since last damage, drives slow regeneration. */
   sinceHurt = 99;
+
+  get airborne(): boolean {
+    return this.z > 0;
+  }
+  /** The feet's height for the frame, between the last two steps. */
+  rz(alpha: number): number {
+    return lerp(this.pz, this.z, alpha);
+  }
+  override beginStep(): void {
+    super.beginStep();
+    this.pz = this.z;
+  }
+  override place(x: number, y: number, angle = this.angle): void {
+    super.place(x, y, angle);
+    this.z = this.pz = this.vz = 0;
+  }
 
   get inVehicle(): boolean {
     return this.vehicle !== null;
@@ -72,12 +87,15 @@ export class Player extends Entity {
 
   /** On-foot movement for one fixed step (collisions are resolved by PhysicsSystem). */
   update(dt: number): void {
-    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
     this.sinceHurt += dt;
     if (this.sinceHurt > 9 && this.health < 40 && !this.dead) this.health = Math.min(40, this.health + 3 * dt);
 
+    if (this.dead || this.vehicle) {
+      this.z = this.vz = 0;
+      this.wantJump = false;
+    }
     if (this.dead) {
       this.deadTime += dt;
       this.vx = damp(this.vx, 0, 8, dt);
@@ -95,30 +113,19 @@ export class Player extends Entity {
     }
     this.moving = len > 0.1;
 
-    if (this.wantDash && this.dashCooldown <= 0 && this.dashTime <= 0) {
-      // roll in the movement direction, or where you look when standing
-      if (this.moving) {
-        this.dashDirX = mx;
-        this.dashDirY = my;
-      } else {
-        this.dashDirX = Math.cos(this.angle);
-        this.dashDirY = Math.sin(this.angle);
-      }
-      this.dashTime = DASH_TIME;
-      this.dashCooldown = DASH_COOLDOWN;
-      this.invuln = Math.max(this.invuln, DASH_TIME + 0.05);
+    if (this.wantJump && !this.airborne) this.vz = Math.sqrt(2 * ON_FOOT.gravity * ON_FOOT.jumpHeight) * M;
+    this.wantJump = false;
+    if (this.airborne || this.vz > 0) {
+      this.z += this.vz * dt;
+      this.vz -= ON_FOOT.gravity * M * dt;
+      if (this.z <= 0) this.z = this.vz = 0;
     }
-    this.wantDash = false;
 
-    if (this.dashTime > 0) {
-      this.dashTime -= dt;
-      const k = 0.55 + 0.45 * (this.dashTime / DASH_TIME);
-      this.vx = this.dashDirX * DASH_SPEED * k;
-      this.vy = this.dashDirY * DASH_SPEED * k;
-    } else {
-      this.vx = damp(this.vx, mx * RUN_SPEED, 16, dt);
-      this.vy = damp(this.vy, my * RUN_SPEED, 16, dt);
-    }
+    // in the air the hero keeps going the way they jumped, steering only a little
+    const speed = (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M;
+    const grip = this.airborne ? ON_FOOT.airControl : 16;
+    this.vx = damp(this.vx, mx * speed, grip, dt);
+    this.vy = damp(this.vy, my * speed, grip, dt);
     this.vx += this.knockX;
     this.vy += this.knockY;
     this.knockX = damp(this.knockX, 0, 10, dt);
@@ -126,6 +133,6 @@ export class Player extends Entity {
 
     const target = Math.atan2(this.aimY - this.y, this.aimX - this.x);
     this.angle = angleLerp(this.angle, target, 1 - Math.exp(-24 * dt));
-    if (this.moving) this.walkPhase += dt * 11;
+    if (this.moving && !this.airborne) this.walkPhase += dt * (this.wantRun ? 11 : 7.5);
   }
 }
