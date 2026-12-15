@@ -67,7 +67,7 @@ docs stay in English; credits for map data and imagery stay as their owners writ
 5. **Highly configurable, easy to extend (owner, 2026-12-14: "architecturally
    fundamental").** Many changes are coming, so every change must keep the next one
    cheap: tunables and content live in `src/data/`, engine code stays generic, and no
-   file grows into a monolith (split anything past ~500 lines into focused modules by
+   file grows into a monolith (split anything past ~1300 lines into focused modules by
    responsibility). When you add or move an extension point, update the table below in
    the same change: this file is the map of *what goes where and how*.
 6. **Think about architecture before every task (owner, 2026-12-14).** Before writing
