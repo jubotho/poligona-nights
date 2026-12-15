@@ -243,6 +243,19 @@ describe('OsmParser + WorldMap', () => {
     const a = world.resolveAnchor({ kind: 'landmark', name: 'does-not-exist', fallback: { kind: 'rel', u: 0.5, v: 0.5 } });
     expect(world.inBounds(a.x, a.y)).toBe(true);
   });
+
+  it('lines the drivable streets with lamps: on the kerb, out of buildings, never two together', () => {
+    const world = new WorldMap(parseOsm(generateProceduralOsm()), 'procedural');
+    const lamps = world.streetLamps;
+    expect(lamps.length).toBeGreaterThan(50);
+    expect(world.streetLamps).toBe(lamps);
+    const grid = new SpatialHashGrid<{ x: number; y: number }>(30 * M);
+    for (const l of lamps) {
+      expect(world.isInsideBuilding(l.x, l.y)).toBe(false);
+      expect(grid.queryRadius(l.x, l.y, 10 * M).some((o) => Math.hypot(o.x - l.x, o.y - l.y) < 10 * M)).toBe(false);
+      grid.insert(l, l.x, l.y, l.x, l.y);
+    }
+  });
 });
 
 describe('Real-world extras (imagery, labels, blocks)', () => {

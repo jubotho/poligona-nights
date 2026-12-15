@@ -108,6 +108,8 @@ export function clockLabel(hour: number): string {
  */
 export class DayClock {
   hour = DAY_CYCLE.startHour;
+  /** Midnights passed since the game began (which nights have a comet follows from it). */
+  day = 0;
   phase: PhaseDef;
   /** 0–1: street lights, headlights. */
   lights = 0;
@@ -129,7 +131,10 @@ export class DayClock {
 
   /** Set the hour (0–24); `quiet` = without telling anyone the part of the day changed. */
   set(hour: number, quiet = false): void {
-    this.hour = wrap24(hour);
+    const h = wrap24(hour);
+    // forward past midnight (the clock only runs forward; T only skips ahead)
+    if (!quiet && h < this.hour) this.day++;
+    this.hour = h;
     skyAt(this.hour, this.sky);
     this.lights = this.sky.lights;
     this.traffic = Math.round(this.sky.traffic * 20) / 20;

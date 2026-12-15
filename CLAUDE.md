@@ -136,7 +136,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | To add… | Edit |
 | --- | --- |
 | vehicle / NPC type / character / dialog / quest / pickup | `src/data/*` only |
-| how long the day and the night last, the sky and light of each hour (keyframes), the parts of the day (sunrise, day, sunset, night) | `DAY_CYCLE` / `SKY` / `PHASES` in `src/data/timeOfDay.ts`; the clock is `systems/DayClock.ts` (in `Game.step`, kept in the save), the sky dome, sun, clouds, moon, stars and the city's tint are `render/three/Sky3D.ts` |
+| how long the day and the night last, the sky and light of each hour (keyframes), the parts of the day (sunrise, day, sunset, night) | `DAY_CYCLE` / `SKY` / `PHASES` in `src/data/timeOfDay.ts`; the clock is `systems/DayClock.ts` (in `Game.step`, kept in the save), the sky dome, sun, clouds, moon, stars and the city's tint are `render/three/Sky3D.ts`; shooting stars and comets (from the seed and the clock, never `Math.random`) `render/three/nightSky.ts` |
+| street lamps (spacing by road class, height, colour, how far they light) | `streetLights` in `src/data/world.ts`; laid along the roads by `world/StreetLamps.ts` (`WorldMap.streetLamps`), drawn and lighting Google's city in `render/three/StreetLights3D.ts` |
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |

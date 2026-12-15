@@ -69,6 +69,25 @@ export const WORLD_CONFIG = {
     { pickup: 'cash_big', at: { kind: 'landmark', name: 'Tavex', snap: 'curb', fallback: rel(0.5, 0.88) } },
     { pickup: 'cash_big', at: { kind: 'landmark', name: 'Rotto', snap: 'curb', fallback: rel(0.15, 0.88) } },
   ] as { pickup: string; at: AnchorSpec }[],
+  /**
+   * Street lamps, lit when the street lights come on (`lights` in timeOfDay.ts). The map
+   * has none of the real ones, so they stand along drivable roads (world/StreetLamps.ts):
+   * one every `spacing` metres by road class (a class left out gets none), on the right
+   * kerb, on both where the road is wider than `bothSidesFrom` metres. Each lights
+   * `radius` metres of Google's city round it; the `nearest` of them (fewer on a phone)
+   * light it at once, and the poles are drawn out to `drawn` metres.
+   */
+  streetLights: {
+    spacing: { trunk: 34, primary: 30, secondary: 30, tertiary: 28, residential: 26, link: 30, service: 34 } as Partial<Record<RoadClass, number>>,
+    bothSidesFrom: 13,
+    kerb: 1.2,
+    height: 7.5,
+    color: '#ffa850',
+    radius: 22,
+    strength: 2.3,
+    nearest: { computer: 32, phone: 16 },
+    drawn: 220,
+  },
   ambient: {
     /**
      * Moving cars: on the lanes within `reach` metres of the player, `perKm` cars per km of

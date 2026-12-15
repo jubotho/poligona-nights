@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-15
 
+**A brighter night, street lamps, big stars, shooting stars and comets.** "направи нощта
+по-светла, с лампи по улиците"; "направи и звездите по-ярки, нека са НЕреалистично големи
+и ярки, това е ок"; "сложи и някакви падащи звезди и комети, но не много чести де, за да е
+интересно като ги видим". The night is moonlit and the city stays readable. OSM has no
+street lamps here, so lamps stand along the drivable roads (`streetLights` in
+`src/data/world.ts`) and light Google's city round them; if the real ones are ever
+mapped, they replace these. Stars are deliberately larger and brighter than life. A
+shooting star comes about every 45 s of night, a comet on about a third of the nights;
+both follow from the seed and the clock, so players in one district will share them.
+
 **Day and night, with sunrises and sunsets worth stopping for.** "искам да имам красив
 изгрев и залез, смяна на ден и нощ, деня трябва да е 5мин и нощта 5мин, но да имат
 красив transition"; "небето да е красиво през деня, със слънце и някакви облаци";

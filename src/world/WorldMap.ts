@@ -9,6 +9,8 @@ import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './
 import { SpatialHashGrid } from './SpatialHashGrid';
 import { buildParking, stitchRoadIslands } from './WorldDressing';
 import { buildPhotoParking } from './PhotoParking';
+import { buildStreetLamps } from './StreetLamps';
+import type { StreetLamp } from './StreetLamps';
 
 /** OSM `place` values that name a part of town. */
 const DISTRICT_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
@@ -111,8 +113,14 @@ export class WorldMap {
   /** Every road touching each OSM node, with the index of the node along it. */
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
   private readonly anchors = new Anchors(this);
+  private lamps: StreetLamp[] | null = null;
   private tmpB: Building[] = [];
   private tmpR: Road[] = [];
+
+  /** Street lamps along the roads (laid out the first time they are asked for). */
+  get streetLamps(): StreetLamp[] {
+    return (this.lamps ??= buildStreetLamps(this.roads, (x, y) => this.isInsideBuilding(x, y)));
+  }
 
   constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}) {
     this.imagery = extras.imagery ?? null;

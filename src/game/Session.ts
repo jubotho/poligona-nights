@@ -22,6 +22,7 @@ export class Session {
     g.flags = {};
     g.time = 0;
     g.clock.set(DAY_CYCLE.startHour, true);
+    g.clock.day = 0;
     g.resetWorld();
     this.begin();
     // a phone has the GPS arrow and the ringing banner; the page would cover half its screen
@@ -40,6 +41,7 @@ export class Session {
       return;
     }
     g.clock.set(save.hour ?? DAY_CYCLE.startHour, true);
+    g.clock.day = save.day ?? 0;
     g.resetWorld();
     const p = g.player;
     p.cash = save.cash;
@@ -58,7 +60,7 @@ export class Session {
     const p = g.player;
     this.hasSave = SaveSystem.save({
       cash: p.cash, completedQuests: [...g.quests.completed],
-      flags: g.flags, stats: g.stats, hour: g.clock.hour, muted: g.audio.muted, garage: g.garage.snapshot(),
+      flags: g.flags, stats: g.stats, hour: g.clock.hour, day: g.clock.day, muted: g.audio.muted, garage: g.garage.snapshot(),
     });
     this.sinceSave = 0;
   }

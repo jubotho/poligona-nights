@@ -19,6 +19,16 @@ export const DAY_CYCLE = {
   noonElevation: 52,
   /** Share of the sky the clouds cover (0–1) and how fast they drift (metres a second, high up). */
   clouds: { cover: 0.42, wind: [9, 3] as [number, number] },
+  /**
+   * The night sky, larger and brighter than life on purpose (owner, 2026-12-15): `size`
+   * and `brightness` multiply the stars; `density` is the share of the sky's cells that
+   * hold one. `colors` tint them (sRGB).
+   */
+  stars: { density: 0.045, size: 2.4, brightness: 2.6, colors: ['#ffffff', '#cfe0ff', '#fff1c9', '#ffd2e6', '#c9fff3'] },
+  /** A shooting star about every `every` seconds of night (never on a schedule), each lasting `duration` seconds. */
+  shootingStars: { every: 45, duration: [0.7, 1.4] as [number, number] },
+  /** On this share of nights a comet hangs in the sky, its tail away from the sun. */
+  comet: { chance: 0.35, tail: 0.5 },
 };
 
 /** Colours are sRGB hex. */
@@ -48,10 +58,11 @@ export interface SkyKey {
   traffic: number;
 }
 
+// a bright, moonlit night: the city stays easy to see, the street lamps make it warm
 const NIGHT: Omit<SkyKey, 'hour'> = {
-  zenith: '#03050f', horizon: '#121a36', glow: '#1c2652', glowSize: 0.2,
-  sun: '#9db0ff', sunLight: 0.35, ambient: '#41528e', ambientLight: 0.55,
-  city: '#34416c', cloud: '#2a3354', cloudShade: '#0b0f22', stars: 1, lights: 1, traffic: 0.3,
+  zenith: '#060a1e', horizon: '#26305e', glow: '#3a3466', glowSize: 0.2,
+  sun: '#a9bbff', sunLight: 0.6, ambient: '#6a7ab8', ambientLight: 0.85,
+  city: '#5a6aa0', cloud: '#3c4670', cloudShade: '#141a36', stars: 1, lights: 1, traffic: 0.3,
 };
 const NOON: Omit<SkyKey, 'hour'> = {
   zenith: '#2f74de', horizon: '#bcd8f2', glow: '#fff5de', glowSize: 0.25,
@@ -62,7 +73,7 @@ const NOON: Omit<SkyKey, 'hour'> = {
 /** Keyframes round the clock; between two, everything blends. */
 export const SKY: SkyKey[] = [
   { hour: 0, ...NIGHT },
-  { hour: 4.4, ...NIGHT, horizon: '#18204a' },
+  { hour: 4.4, ...NIGHT, horizon: '#2a3062' },
   // the blue hour, then the first light in the east
   { hour: 5.2, zenith: '#141c48', horizon: '#5c4277', glow: '#ff6f5e', glowSize: 0.55, sun: '#b39aff', sunLight: 0.45, ambient: '#5c5a9a', ambientLight: 0.7, city: '#5e5e8e', cloud: '#c06a8c', cloudShade: '#2c2450', stars: 0.45, lights: 1, traffic: 0.4 },
   { hour: 5.75, zenith: '#2d3f86', horizon: '#ff8a6a', glow: '#ff4d2e', glowSize: 0.95, sun: '#ff7438', sunLight: 0.8, ambient: '#9a7aa6', ambientLight: 0.9, city: '#c88a8a', cloud: '#ff8a7a', cloudShade: '#5a3a78', stars: 0.1, lights: 0.8, traffic: 0.5 },
@@ -75,7 +86,7 @@ export const SKY: SkyKey[] = [
   { hour: 17.5, zenith: '#34509e', horizon: '#ff9c52', glow: '#ff6a1e', glowSize: 0.85, sun: '#ff8a34', sunLight: 1.5, ambient: '#e4b49a', ambientLight: 1.2, city: '#f4b080', cloud: '#ffa864', cloudShade: '#8a4c86', stars: 0, lights: 0.3, traffic: 1 },
   { hour: 18.0, zenith: '#2a2c78', horizon: '#ff5e4a', glow: '#ff3412', glowSize: 1, sun: '#ff4e1c', sunLight: 0.85, ambient: '#b47a9a', ambientLight: 0.95, city: '#c47c84', cloud: '#ff6a6e', cloudShade: '#5a2c72', stars: 0.05, lights: 0.8, traffic: 0.95 },
   { hour: 18.55, zenith: '#18185a', horizon: '#c23a6a', glow: '#e0305a', glowSize: 0.8, sun: '#c86aa0', sunLight: 0.5, ambient: '#7a5a96', ambientLight: 0.75, city: '#7a5a84', cloud: '#c84a7a', cloudShade: '#2e1a4e', stars: 0.35, lights: 1, traffic: 0.85 },
-  { hour: 19.3, zenith: '#080b26', horizon: '#3a2a5e', glow: '#5a2e6a', glowSize: 0.45, sun: '#9db0ff', sunLight: 0.4, ambient: '#4a4e8e', ambientLight: 0.6, city: '#3e4472', cloud: '#4a3a6a', cloudShade: '#100e2a', stars: 0.85, lights: 1, traffic: 0.6 },
+  { hour: 19.3, zenith: '#0b0f2c', horizon: '#3e3066', glow: '#5a2e6a', glowSize: 0.45, sun: '#a9bbff', sunLight: 0.5, ambient: '#5e66a8', ambientLight: 0.8, city: '#5a5e94', cloud: '#4e4272', cloudShade: '#16122e', stars: 0.85, lights: 1, traffic: 0.6 },
   { hour: 21, ...NIGHT, traffic: 0.45 },
 ];
 

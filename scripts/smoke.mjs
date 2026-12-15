@@ -359,6 +359,20 @@ try {
   });
   await page.waitForTimeout(600);
   await shot('4-sunset');
+  // night: the street lamps come on and light the street round the player
+  await game(() => {
+    const g = window.__game, p = g.player;
+    g.clock.set(22.5);
+    p.lookYaw = Math.PI / 2;
+    p.lookPitch = 0.25;
+  });
+  await page.waitForTimeout(1500);
+  const lamps = await game(() => {
+    const u = window.__renderer.scene.lamps.uniforms;
+    return { lit: u.uLampCount.value, on: u.uLampOn.value };
+  });
+  await shot('4-night');
+  check('street lamps light the night', lamps.lit > 4 && lamps.on > 0.9, JSON.stringify(lamps));
 
   // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 5 minutes)
   const soak = await game(() => {

@@ -21,6 +21,8 @@ export interface SaveData {
   stats: SaveStats;
   /** The hour of the day (0–24); older saves have none. */
   hour?: number;
+  /** Midnights passed (the clock's `day`). */
+  day?: number;
   muted: boolean;
   /** The cars the player bought, where they were left. */
   garage: GarageCar[];
@@ -57,6 +59,7 @@ export const SaveSystem = {
         flags: data.flags ?? {},
         stats: { ...emptyStats(), ...(data.stats ?? {}) },
         ...(typeof data.hour === 'number' && Number.isFinite(data.hour) ? { hour: data.hour } : {}),
+        ...(typeof data.day === 'number' && Number.isFinite(data.day) ? { day: data.day } : {}),
         muted: !!data.muted,
         garage: Array.isArray(data.garage) ? data.garage : [],
         savedAt: data.savedAt ?? 0,

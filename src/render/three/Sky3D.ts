@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { DAY_CYCLE } from '../../data/timeOfDay';
 import type { SkyState } from '../../systems/DayClock';
+import type { NightEvents } from './nightSky';
+import { LAMP_GLSL } from './StreetLights3D';
 
 /**
  * The sky: a dome round the camera drawn by one shader: the gradient from the horizon
@@ -63,6 +66,17 @@ uniform float uCover;
 uniform float uStars;
 uniform float uTime;
 uniform vec2 uWind;
+uniform float uStarDensity;
+uniform float uStarSize;
+uniform float uStarBright;
+uniform vec3 uStarColors[${DAY_CYCLE.stars.colors.length}];
+uniform vec3 uMeteorA;
+uniform vec3 uMeteorB;
+uniform float uMeteor;
+uniform vec3 uCometHead;
+uniform vec3 uCometTail;
+uniform vec3 uCometDust;
+uniform float uComet;
 varying vec3 vDir;
 
 // hashes without sin(): cheaper on a phone's GPU and steady at large coordinates
@@ -90,6 +104,12 @@ float fbm(vec2 p) {
   }
   return v;
 }
+/** Distance from p to the segment a–b, and how far along it (0 at a) the nearest point is. */
+float seg(vec3 p, vec3 a, vec3 b, out float t) {
+  vec3 ab = b - a;
+  t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+  return length(p - a - ab * t);
+}
 
 void main() {
   vec3 d = normalize(vDir);
@@ -99,20 +119,58 @@ void main() {
   float sunLow = clamp(1.0 - abs(uSunDir.y) * 2.6, 0.0, 1.0);
   float above = smoothstep(-0.01, 0.015, h);
 
-  // stars, twinkling, and the moon opposite the sun
+  // stars: larger and brighter than life, in colours, twinkling; the brightest sparkle
   if (uStars > 0.0) {
-    vec3 p = d * 260.0;
-    vec3 c = floor(p);
-    float s = hash3(c);
-    float star = step(0.986, s) * smoothstep(0.42, 0.0, length(fract(p) - 0.5));
-    float tw = 0.65 + 0.35 * sin(uTime * (1.5 + s * 4.0) + s * 60.0);
-    col += vec3(0.9, 0.93, 1.0) * star * tw * (s - 0.986) * 70.0 * uStars * smoothstep(0.02, 0.25, h);
+    float fade = uStars * smoothstep(0.02, 0.2, h);
+    // rows of cells by elevation, each row cut into as many cells as fit round it (about 1° each);
+    // a star stays well inside its own cell, so no cell edge ever cuts it
+    float v = asin(clamp(d.y, -1.0, 1.0));
+    float row = floor(v * 55.0);
+    float cells = max(1.0, floor(6.2831853 * cos((row + 0.5) / 55.0) * 55.0));
+    float a = (atan(d.z, d.x) + 3.14159265) / 6.2831853 * cells;
+    vec2 cell = vec2(floor(a), row);
+    float s = hash2(cell + 17.0);
+    float cut = 1.0 - uStarDensity;
+    if (s > cut) {
+      float k = (s - cut) / uStarDensity;
+      vec2 q = vec2(fract(a), fract(v * 55.0)) - (vec2(hash2(cell + 3.1), hash2(cell + 7.7)) * 0.36 + 0.32);
+      float r = length(q);
+      float size = uStarSize * (0.03 + 0.05 * k * k);
+      float edge = smoothstep(0.3, 0.16, r);
+      float core = smoothstep(size, size * 0.2, r);
+      float halo = exp(-r / (size * 1.3)) * 0.5 * edge;
+      float spikes = step(0.78, k) * (exp(-abs(q.x) * 70.0) * exp(-abs(q.y) * 9.0) + exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 9.0)) * edge;
+      float tw = 0.65 + 0.35 * sin(uTime * (1.3 + s * 5.0) + s * 80.0);
+      vec3 sc = uStarColors[int(floor(hash2(cell + 11.0) * ${DAY_CYCLE.stars.colors.length}.0 - 1e-4))];
+      col += sc * (core + halo + spikes * 0.7) * tw * uStarBright * (0.4 + k) * fade;
+    }
     vec3 m = -uSunDir;
     float md = 1.0 - dot(d, m);
     float disc = smoothstep(0.00042, 0.00030, md);
     float craters = 0.82 + 0.18 * noise(d.xz * 900.0);
     col = mix(col, vec3(0.93, 0.94, 1.0) * craters, disc * clamp(uStars * 1.4, 0.0, 1.0) * above);
     col += vec3(0.5, 0.58, 0.85) * pow(max(dot(d, m), 0.0), 220.0) * 0.35 * uStars;
+  }
+
+  // a shooting star: a thin trail, brightest at its head
+  if (uMeteor > 0.0) {
+    float t;
+    float dd = seg(d, uMeteorA, uMeteorB, t);
+    float streak = smoothstep(0.0018 + 0.0032 * t, 0.0, dd) * t * t;
+    float head = exp(-length(d - uMeteorB) * 300.0);
+    col += vec3(0.86, 0.93, 1.0) * (streak * 3.0 + head * 3.2) * uMeteor * above;
+  }
+
+  // a comet: a bright head, a long blue gas tail and a paler, curving dust tail
+  if (uComet > 0.0) {
+    float t, t2;
+    float gas = seg(d, uCometHead, uCometTail, t);
+    float dust = seg(d, uCometHead, uCometDust, t2);
+    float g = smoothstep(0.006 + 0.03 * t, 0.0, gas) * pow(1.0 - t, 1.1);
+    float u = smoothstep(0.01 + 0.06 * t2, 0.0, dust) * pow(1.0 - t2, 1.5);
+    float coma = exp(-length(d - uCometHead) * 110.0);
+    float nucleus = exp(-length(d - uCometHead) * 600.0);
+    col += (vec3(0.45, 0.8, 1.0) * g * 1.4 + vec3(1.0, 0.9, 0.75) * u * 0.8 + vec3(0.75, 1.0, 0.95) * coma * 1.1 + nucleus * 2.4) * uComet * above;
   }
 
   // rays fanning out of a low sun, slowly turning
@@ -181,6 +239,17 @@ export class Sky3D {
     uStars: U<number>;
     uTime: U<number>;
     uWind: U<THREE.Vector2>;
+    uStarDensity: U<number>;
+    uStarSize: U<number>;
+    uStarBright: U<number>;
+    uStarColors: U<THREE.Vector3[]>;
+    uMeteorA: U<THREE.Vector3>;
+    uMeteorB: U<THREE.Vector3>;
+    uMeteor: U<number>;
+    uCometHead: U<THREE.Vector3>;
+    uCometTail: U<THREE.Vector3>;
+    uCometDust: U<THREE.Vector3>;
+    uComet: U<number>;
   };
   /** The haze colour things of ours fade to (Three's fog: one colour, the horizon's). */
   readonly haze = new THREE.Color();
@@ -191,6 +260,15 @@ export class Sky3D {
       uZenith: v3(), uHorizon: v3(), uGlow: v3(), uGlowSize: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uSunColor: v3(), uCity: v3(), uCloud: v3(), uCloudShade: v3(), uCover: { value: cover }, uStars: { value: 0 },
       uTime: { value: 0 }, uWind: { value: new THREE.Vector2(wind[0], wind[1]) },
+      uStarDensity: { value: DAY_CYCLE.stars.density }, uStarSize: { value: DAY_CYCLE.stars.size }, uStarBright: { value: DAY_CYCLE.stars.brightness },
+      uStarColors: {
+        value: DAY_CYCLE.stars.colors.map((hex) => {
+          const c = new THREE.Color(hex).convertLinearToSRGB();
+          return new THREE.Vector3(c.r, c.g, c.b);
+        }),
+      },
+      uMeteorA: v3(), uMeteorB: v3(), uMeteor: { value: 0 },
+      uCometHead: v3(), uCometTail: v3(), uCometDust: v3(), uComet: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -208,8 +286,15 @@ export class Sky3D {
   }
 
   /** The sky of this moment; `sun` is a unit vector (X east, Y up, Z south); `time` seconds for drift and twinkle. */
-  sync(s: SkyState, sun: { x: number; y: number; z: number }, time: number, camera: THREE.Camera): void {
+  sync(s: SkyState, sun: { x: number; y: number; z: number }, time: number, camera: THREE.Camera, night: NightEvents): void {
     const u = this.uniforms;
+    u.uMeteorA.value.copy(night.meteorA);
+    u.uMeteorB.value.copy(night.meteorB);
+    u.uMeteor.value = night.meteor * s.stars;
+    u.uCometHead.value.copy(night.cometHead);
+    u.uCometTail.value.copy(night.cometTail);
+    u.uCometDust.value.copy(night.cometDust);
+    u.uComet.value = night.comet ? s.stars : 0;
     u.uZenith.value.fromArray(s.zenith);
     u.uHorizon.value.fromArray(s.horizon);
     u.uGlow.value.fromArray(s.glow);
@@ -236,17 +321,17 @@ export class Sky3D {
    * Makes a material of Google's city take the light of the hour (multiplied by
    * `city`) and fade, far away, into the sky behind it rather than into one flat colour.
    */
-  tint(material: THREE.Material): void {
+  tint(material: THREE.Material, lamps: Record<string, { value: unknown }>): void {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, lamps);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}`)
         .replace(
           '#include <fog_fragment>',
-          /* glsl */ `gl_FragColor.rgb *= uCity;
+          /* glsl */ `gl_FragColor.rgb *= uCity + lampLight(vCityDir + cameraPosition);
 #ifdef USE_FOG
   vec3 cd = normalize(vCityDir);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vec3(cd.x, clamp(cd.y, 0.0, 0.08), cd.z))), smoothstep(fogNear, fogFar, vFogDepth));

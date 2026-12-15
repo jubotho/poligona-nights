@@ -15,6 +15,11 @@ import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { Rooms3D, keepCameraIn } from './Room3D';
 import { Sky3D } from './Sky3D';
+import { newNightEvents, nightAt } from './nightSky';
+import { StreetLights3D } from './StreetLights3D';
+import { TOUCH_FIRST } from '../../core/Device';
+import { WORLD_CONFIG } from '../../data/world';
+import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -40,6 +45,10 @@ export class Scene3D {
   private sky = new Sky3D(DAY_CYCLE.clouds.cover, DAY_CYCLE.clouds.wind);
   private skyState = newSky();
   private fog = new THREE.Fog('#b4c8dc', 100, 400);
+  private night = newNightEvents();
+  private sunV = new THREE.Vector3();
+  /** Street lamps: poles, glowing lamps and the light they throw on the city. */
+  private lamps: StreetLights3D;
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
@@ -62,19 +71,26 @@ export class Scene3D {
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
     hudCanvas: HTMLCanvasElement,
+    world: WorldMap,
   ) {
+    const n = WORLD_CONFIG.streetLights.nearest;
+    this.lamps = new StreetLights3D(world, TOUCH_FIRST ? n.phone : n.computer);
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.scene.add(this.sky.mesh, this.actors.group, this.fx.group, this.rooms.group);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group);
+    const tint = (m: THREE.Material): void => this.sky.tint(m, this.lamps.uniforms);
     this.scene.fog = this.fog;
     this.scene.background = this.sky.haze;
     if (wantsGoogleTiles()) {
-      this.google = new GoogleTiles3D(this.camera, this.renderer, (m) => this.sky.tint(m));
+      this.google = new GoogleTiles3D(this.camera, this.renderer, tint);
       this.scene.add(this.google.group);
     } else {
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7266' }));
+      // unlit, like Google's photographed city, and lit the same way by the hour and the lamps
+      const flat = new THREE.MeshBasicMaterial({ color: '#7a7f74' });
+      tint(flat);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2), flat);
       ground.position.y = -0.02;
       this.scene.add(ground);
     }
@@ -161,7 +177,10 @@ export class Scene3D {
   private applyTime(g: Game): void {
     const s = skyAt(g.clock.hour, this.skyState);
     const sun = sunDirection(g.clock.hour);
-    this.sky.sync(s, sun, g.time, this.camera);
+    nightAt(g.time, g.clock.day, g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
+    this.sky.sync(s, sun, g.time, this.camera, this.night);
+    const c = this.camera.position;
+    this.lamps.update(c.x, c.z, g.clock.lights, this.street);
     // by day the sun lights the street, by night the moon (opposite it)
     const k = sun.y >= 0 ? 1 : -1;
     this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);
@@ -221,7 +240,8 @@ export class Scene3D {
     }
     c.updateMatrixWorld();
     if (!here) this.applyTime(g);
-    else this.sky.sync(this.skyState, sunDirection(g.clock.hour), g.time, c);
+    else this.sky.sync(this.skyState, sunDirection(g.clock.hour), g.time, c, this.night);
+    this.lamps.group.visible = !here;
     this.actors.showBody = this.rig.body;
 
     const p = g.player;
