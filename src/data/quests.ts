@@ -1,4 +1,5 @@
 import type { AnchorSpec } from '../world/WorldMap';
+import type { Action } from './actions';
 
 /**
  * QUEST REGISTRY — add an entry here to add a mission. Steps are chained by the
@@ -9,20 +10,6 @@ export type QuestStepType =
   | 'GO_TO_LOCATION' | 'TALK_TO_NPC' | 'STEAL_VEHICLE'
   | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER';
 
-/** World-changing actions a quest (or a dialog) can trigger. */
-export type QuestAction =
-  | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string }
-  | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string }
-  | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec }
-  /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */
-  | { do: 'chase'; tag: string; vehicle: string; count: number }
-  | { do: 'setWanted'; level: number; mode?: 'set' | 'atLeast' | 'atMost'; hold?: number }
-  | { do: 'dismiss'; tag: string }
-  | { do: 'follow'; tag: string }
-  | { do: 'despawn'; tag: string }
-  | { do: 'message'; from: string; text: string }
-  | { do: 'setTime'; preset: 'day' | 'dusk' | 'night' }
-  | { do: 'giveCash'; amount: number };
 
 export interface QuestStepDef {
   type: QuestStepType;
@@ -48,8 +35,8 @@ export interface QuestStepDef {
   withNpc?: string;
   /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
-  onStart?: QuestAction[];
-  onDone?: QuestAction[];
+  onStart?: Action[];
+  onDone?: Action[];
 }
 
 export interface QuestDef {

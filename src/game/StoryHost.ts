@@ -2,15 +2,15 @@ import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { hashStr } from '../core/math';
 import { getCharacter } from '../data/characters';
-import type { DialogEffect } from '../data/dialogs';
+import type { Action } from '../data/actions';
 import { QUESTS } from '../data/quests';
-import type { QuestAction, QuestDef } from '../data/quests';
+import type { QuestDef } from '../data/quests';
 import type { Game } from '../Game';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
-import { QUEST_ACTIONS } from './QuestActions';
+import { runAction } from './Actions';
 
 /**
  * The bridge between the story systems and the live world. `QuestSystem` and
@@ -60,8 +60,8 @@ export class StoryHost implements QuestHost, DialogHost {
       v.persistent = true;
     }
   }
-  runQuestAction(action: QuestAction, quest: QuestDef): void {
-    QUEST_ACTIONS[action.do](this.g, action as never, quest);
+  runAction(action: Action): void {
+    runAction(this.g, action);
   }
 
   questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
@@ -110,34 +110,12 @@ export class StoryHost implements QuestHost, DialogHost {
   }
 
   // ------------------------------------------------------------ DialogHost
-  applyDialogEffect(fx: DialogEffect): void {
-    const g = this.g;
-    switch (fx.type) {
-      case 'startQuest':
-        this.pendingQuest = fx.quest;
-        break;
-      case 'bonus':
-        g.quests.setBonus(fx.quest, fx.mult);
-        g.messages.notify(TEXT.notice.payout(Math.round((fx.mult - 1) * 100)), '#7ee081');
-        break;
-      case 'intel': {
-        const a = g.world.resolveAnchor(fx.at);
-        g.intel.push({ x: a.x, y: a.y, label: fx.label });
-        g.messages.notify(TEXT.notice.mapUpdated(fx.label), '#28e0ff');
-        break;
-      }
-      case 'cash':
-        g.addCash(fx.amount);
-        break;
-      case 'setFlag':
-        this.talkFlags[fx.flag] = fx.value;
-        break;
-      case 'action':
-        this.runQuestAction(fx.action, g.quests.active?.def ?? QUESTS[0]!);
-        break;
-      case 'outcome':
-        break;
-    }
+  /** A dialog agreed to `quest`: it starts once the conversation closes. */
+  queueQuest(quest: string): void {
+    this.pendingQuest = quest;
+  }
+  setTalkFlag(flag: string, value: string | number | boolean): void {
+    this.talkFlags[flag] = value;
   }
   getFlag(flag: string): unknown {
     return this.talkFlags[flag] ?? this.g.flags[flag];

@@ -180,7 +180,7 @@ src/
                             intent), VehicleUse (cars, wrecks, family car), Interaction ([F],
                             pickups), PlayerLife (damage, respawn), Gps, Messages, Session
                             (new / continue / save), Presentation (camera, audio mix),
-                            StoryHost (bridge to quests / dialogs), QuestActions (QUEST_ACTIONS)
+                            StoryHost (bridge to quests / dialogs), Actions (ACTIONS)
   core/                     EventBus, InputManager, Camera, AudioSynth, SaveSystem, math
   world/                    GeoProjection, OsmParser (+ osmTags: tag → road class / building
                             kind / land use, osmGeometry), NavGraph (A*), SpatialHashGrid,
@@ -251,17 +251,9 @@ Append to `NPC_TYPES` in `src/data/npcs.ts`: pick a `brain`
    style, beard, glasses, hat, extras…). The portrait is drawn from it.
 2. `src/data/dialogs.ts` — a `DialogTree`: nodes with `speaker`, `text`, `next` or
    `choices`. Choices carry a `tone` (`accept` / `push` / `ask` / `decline`) and
-   `effects`:
-
-   | Effect | Result |
-   | --- | --- |
-   | `{ type: 'startQuest', quest }` | Starts the mission when the conversation ends |
-   | `{ type: 'bonus', quest, mult }` | Multiplies that mission’s payout |
-   | `{ type: 'intel', at, label }` | Marks an anchor on the map |
-   | `{ type: 'cash', amount }` | Pays (or charges) the player |
-   | `{ type: 'setFlag', flag, value }` | Per-conversation flag; pair with `hideIfFlag` on a choice |
-   | `{ type: 'action', action }` | Runs any quest action (see below) |
-   | `{ type: 'outcome', value }` | Result string reported in `DIALOG_ENDED` |
+   `effects`: actions from `src/data/actions.ts`, the same verbs a mission uses
+   (`startQuest`, `bonus`, `intel`, `giveCash`, `setFlag` with `hideIfFlag` on a
+   choice, `outcome` for `DIALOG_ENDED`, and every world verb such as `spawnNpc`).
 
 ### Add a mission
 
@@ -342,7 +334,7 @@ opens on a see-through building.
 New *behaviours* are engine work, each with a small registry:
 
 - a new objective kind → `STEP_HANDLERS` in `src/systems/QuestSystem.ts`
-- a new quest / dialog verb → `QUEST_ACTIONS` in `src/game/QuestActions.ts`
+- a new verb for quests / dialogs / events → `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`)
 - a new AI behaviour → `BRAINS` in `src/entities/Npc.ts`
 - a new vehicle part → `VEHICLE_FEATURES` in `src/render/sprites/vehicleFeatures.ts` (2D sprite)
   and `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` (3D model)

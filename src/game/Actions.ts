@@ -1,15 +1,15 @@
 import { M, dist } from '../core/math';
-import type { QuestAction, QuestDef } from '../data/quests';
+import { TEXT } from '../data/text';
+import type { Action, ActionOf, ActionVerb } from '../data/actions';
 import { makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
 
-type ActionOf<K extends QuestAction['do']> = Extract<QuestAction, { do: K }>;
-
 /**
- * QUEST ACTION REGISTRY — what each `{ do: ... }` in quests.ts / dialogs.ts does
- * to the world. Add a function here to give quests (and later events) a new verb.
+ * ACTION REGISTRY — what each verb of `src/data/actions.ts` does to the game. Quests,
+ * dialogs (and later world events and free conversations) all run through here: add
+ * the verb to `Action`, then its function here, and every one of them can use it.
  */
-export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>, quest: QuestDef) => void } = {
+export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } = {
   spawnVehicle(g, a) {
     const at = g.world.resolveAnchor(a.at);
     // make room: quest cars must not spawn inside ambient ones
@@ -89,4 +89,26 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
   giveCash(g, a) {
     g.addCash(a.amount);
   },
+  intel(g, a) {
+    const at = g.world.resolveAnchor(a.at);
+    g.intel.push({ x: at.x, y: at.y, label: a.label });
+    g.messages.notify(TEXT.notice.mapUpdated(a.label), '#28e0ff');
+  },
+  startQuest(g, a) {
+    g.story.queueQuest(a.quest);
+  },
+  bonus(g, a) {
+    g.quests.setBonus(a.quest, a.mult);
+    g.messages.notify(TEXT.notice.payout(Math.round((a.mult - 1) * 100)), '#7ee081');
+  },
+  setFlag(g, a) {
+    g.story.setTalkFlag(a.flag, a.value);
+  },
+  outcome() {
+    // read by DialogSystem when the conversation ends; nothing changes in the world
+  },
 };
+
+export function runAction(g: Game, a: Action): void {
+  (ACTIONS[a.do] as (g: Game, a: Action) => void)(g, a);
+}

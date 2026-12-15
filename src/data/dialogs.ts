@@ -1,26 +1,18 @@
 import type { AnchorSpec } from '../world/WorldMap';
-import type { QuestAction } from './quests';
+import type { Action } from './actions';
 
 /**
  * DIALOG REGISTRY — branching conversations. Each node is one pager screen; a node
  * with `choices` waits for the player ([1][2][3][4] or a click), otherwise it
- * continues to `next` (or ends). Effects run when a node is shown / a choice is taken.
+ * continues to `next` (or ends). `effects` are actions (`src/data/actions.ts`), run when
+ * a node is shown / a choice is taken.
  */
-export type DialogEffect =
-  | { type: 'startQuest'; quest: string }
-  | { type: 'bonus'; quest: string; mult: number }
-  | { type: 'intel'; at: AnchorSpec; label: string }
-  | { type: 'cash'; amount: number }
-  | { type: 'setFlag'; flag: string; value: string | number | boolean }
-  | { type: 'action'; action: QuestAction }
-  | { type: 'outcome'; value: string };
-
 export interface DialogChoice {
   label: string;
   /** Colour cue in the UI. */
   tone: 'accept' | 'push' | 'ask' | 'decline';
   next?: string;
-  effects?: DialogEffect[];
+  effects?: Action[];
   /** Hide the choice once this flag is set (e.g. intel already asked). */
   hideIfFlag?: string;
 }
@@ -30,7 +22,7 @@ export interface DialogNode {
   text: string;
   next?: string;
   choices?: DialogChoice[];
-  effects?: DialogEffect[];
+  effects?: Action[];
 }
 
 export interface DialogTree {
@@ -69,21 +61,21 @@ export const DIALOGS: DialogTree[] = [
       haggle: {
         speaker: 'andy',
         text: 'Ха! И се пазари! Добре — двайсет и пет отгоре. Но една драскотина по портата ми и боята излиза от твоя дял.',
-        effects: [{ type: 'bonus', quest: 'tsarigradsko_boost', mult: 1.25 }, { type: 'setFlag', flag: 'boost_haggled', value: true }],
+        effects: [{ do: 'bonus', quest: 'tsarigradsko_boost', mult: 1.25 }, { do: 'setFlag', flag: 'boost_haggled', value: true }],
         next: 'b',
       },
       intel: {
         speaker: 'andy',
         text: 'Изгубят ли те от поглед, полицаите губят интерес. Мини през дворовете между панелките — патрулките мразят бордюри. Най-добри са дворовете до Спас Капелков. Отбелязах ти ги на картата.',
-        effects: [{ type: 'intel', at: YARDS_SHORTCUT, label: 'Пряко през дворовете' }, { type: 'setFlag', flag: 'boost_intel', value: true }],
+        effects: [{ do: 'intel', at: YARDS_SHORTCUT, label: 'Пряко през дворовете' }, { do: 'setFlag', flag: 'boost_intel', value: true }],
         next: 'b',
       },
       go: {
         speaker: 'andy',
         text: 'Червено купе. Паркингът на Мола. Тръгвай, преди да си е намерил номера.',
-        effects: [{ type: 'startQuest', quest: 'tsarigradsko_boost' }, { type: 'outcome', value: 'accepted' }],
+        effects: [{ do: 'startQuest', quest: 'tsarigradsko_boost' }, { do: 'outcome', value: 'accepted' }],
       },
-      no: { speaker: 'andy', text: 'Твоя работа. Телефонът ще звънне пак, като ти порасне куражът.', effects: [{ type: 'outcome', value: 'declined' }] },
+      no: { speaker: 'andy', text: 'Твоя работа. Телефонът ще звънне пак, като ти порасне куражът.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
   // ------------------------------------------------------------ mission 2
@@ -109,21 +101,21 @@ export const DIALOGS: DialogTree[] = [
       haggle: {
         speaker: 'rumi',
         text: 'Нощна тарифа тогава. Двайсет и пет процента. Но апаратът цъка и аз броя всяка стотинка.',
-        effects: [{ type: 'bonus', quest: 'yellow_cab_hustle', mult: 1.25 }, { type: 'setFlag', flag: 'cab_haggled', value: true }],
+        effects: [{ do: 'bonus', quest: 'yellow_cab_hustle', mult: 1.25 }, { do: 'setFlag', flag: 'cab_haggled', value: true }],
         next: 'b',
       },
       intel: {
         speaker: 'rumi',
         text: 'Две тъмни коли със затъмнени стъкла. Ще се опитат да те притиснат — спряло такси е хванато такси, така че не спирай. Уличките зад Боян Дамянов са им твърде тесни. Вече са на картата ти.',
-        effects: [{ type: 'intel', at: BACK_STREETS, label: 'Тесни улички' }, { type: 'setFlag', flag: 'cab_intel', value: true }],
+        effects: [{ do: 'intel', at: BACK_STREETS, label: 'Тесни улички' }, { do: 'setFlag', flag: 'cab_intel', value: true }],
         next: 'b',
       },
       go: {
         speaker: 'rumi',
         text: 'Браво. До Макдоналдс винаги чака някое такси на запален мотор. Шофьорът е на четвъртото си кафе — няма и да усети.',
-        effects: [{ type: 'startQuest', quest: 'yellow_cab_hustle' }, { type: 'outcome', value: 'accepted' }],
+        effects: [{ do: 'startQuest', quest: 'yellow_cab_hustle' }, { do: 'outcome', value: 'accepted' }],
       },
-      no: { speaker: 'rumi', text: 'Тогава ходи пеша като всички. Радио 91, край.', effects: [{ type: 'outcome', value: 'declined' }] },
+      no: { speaker: 'rumi', text: 'Тогава ходи пеша като всички. Радио 91, край.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
   // ------------------------------------------------------------ mission 3
@@ -149,21 +141,21 @@ export const DIALOGS: DialogTree[] = [
       haggle: {
         speaker: 'stoyan',
         text: 'Ех, младост. Добре — една четвърт отгоре, от парите за асансьора. Той и без това не работи от ’98-а.',
-        effects: [{ type: 'bonus', quest: 'panelka_shakedown', mult: 1.25 }, { type: 'setFlag', flag: 'shake_haggled', value: true }],
+        effects: [{ do: 'bonus', quest: 'panelka_shakedown', mult: 1.25 }, { do: 'setFlag', flag: 'shake_haggled', value: true }],
         next: 'b',
       },
       intel: {
         speaker: 'stoyan',
         text: 'Киро и още трима, дето по-скоро биха си стояли вкъщи с телефоните. Говори с Киро — момчетата правят каквото каже той. А майка му живее на четвъртия етаж в нашия блок. Само казвам.',
-        effects: [{ type: 'setFlag', flag: 'shake_intel', value: true }],
+        effects: [{ do: 'setFlag', flag: 'shake_intel', value: true }],
         next: 'b',
       },
       go: {
         speaker: 'stoyan',
         text: 'Дворовете до Петър Протич. Аз ще съм на прозореца. Аз винаги съм на прозореца.',
-        effects: [{ type: 'startQuest', quest: 'panelka_shakedown' }, { type: 'outcome', value: 'accepted' }],
+        effects: [{ do: 'startQuest', quest: 'panelka_shakedown' }, { do: 'outcome', value: 'accepted' }],
       },
-      no: { speaker: 'stoyan', text: 'Хм. По наше време уважавахме по-възрастните.', effects: [{ type: 'outcome', value: 'declined' }] },
+      no: { speaker: 'stoyan', text: 'Хм. По наше време уважавахме по-възрастните.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
   {
@@ -182,18 +174,18 @@ export const DIALOGS: DialogTree[] = [
       backing: {
         speaker: 'kiro',
         text: 'Зад мен ли? Зад мен стоя САМО АЗ. …Добре де. Кумът ми е в районната управа, пък аз съм му любимият кум. Ето — малко за вкус, да знаеш от какво се отказваш. Сега избирай.',
-        effects: [{ type: 'cash', amount: 200 }, { type: 'setFlag', flag: 'kiro_backing', value: true }],
+        effects: [{ do: 'giveCash', amount: 200 }, { do: 'setFlag', flag: 'kiro_backing', value: true }],
         next: 'a',
       },
       talk: {
         speaker: 'kiro',
         text: '…Живее. И ми звъни всеки път, щом асансьорът заседне. Добре. Торбата е до гаражите. Кажи ѝ, че идеята беше моя.',
-        effects: [{ type: 'outcome', value: 'negotiated' }],
+        effects: [{ do: 'outcome', value: 'negotiated' }],
       },
       shame: {
         speaker: 'kiro',
         text: 'На спирката? Дето седи баба Пенка? …Играеш мръсно. Вземай, вземай — торбата е до гаражите. Момчета, нас ни нямаше тука.',
-        effects: [{ type: 'bonus', quest: 'panelka_shakedown', mult: 1.2 }, { type: 'outcome', value: 'shamed' }],
+        effects: [{ do: 'bonus', quest: 'panelka_shakedown', mult: 1.2 }, { do: 'outcome', value: 'shamed' }],
       },
     },
   },
@@ -220,21 +212,21 @@ export const DIALOGS: DialogTree[] = [
       haggle: {
         speaker: 'mira',
         text: 'Двайсет и пет процента. Защото ми харесва куражът ти — не защото поиска.',
-        effects: [{ type: 'bonus', quest: 'midnight_escape', mult: 1.25 }, { type: 'setFlag', flag: 'escape_haggled', value: true }],
+        effects: [{ do: 'bonus', quest: 'midnight_escape', mult: 1.25 }, { do: 'setFlag', flag: 'escape_haggled', value: true }],
         next: 'b',
       },
       intel: {
         speaker: 'mira',
         text: 'Не се гони с тях по Цариградско: на правата патрулките са царе. Изгуби ги около кулата на Мегапарк и стой в тесните улички — виж картата.',
-        effects: [{ type: 'intel', at: MEGAPARK, label: 'Изгуби ги тук' }, { type: 'setFlag', flag: 'escape_intel', value: true }],
+        effects: [{ do: 'intel', at: MEGAPARK, label: 'Изгуби ги тук' }, { do: 'setFlag', flag: 'escape_intel', value: true }],
         next: 'b',
       },
       go: {
         speaker: 'mira',
         text: 'Някъде вече е полунощ. Иди до рампата на печатницата, когато решиш — и в същия миг бягай.',
-        effects: [{ type: 'startQuest', quest: 'midnight_escape' }, { type: 'outcome', value: 'accepted' }],
+        effects: [{ do: 'startQuest', quest: 'midnight_escape' }, { do: 'outcome', value: 'accepted' }],
       },
-      no: { speaker: 'mira', text: 'Умно. Скучно, но умно.', effects: [{ type: 'outcome', value: 'declined' }] },
+      no: { speaker: 'mira', text: 'Умно. Скучно, но умно.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
 ];

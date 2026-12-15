@@ -6,13 +6,15 @@ import { EventBus } from '../src/core/EventBus';
 import type { GameEvents } from '../src/core/EventBus';
 import { CHARACTER_BY_ID } from '../src/data/characters';
 import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
-import type { DialogEffect, DialogTree } from '../src/data/dialogs';
+import type { Action } from '../src/data/actions';
+import type { DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
-import type { QuestAction, QuestDef } from '../src/data/quests';
+import type { QuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import type { Vehicle } from '../src/entities/Vehicle';
+import { ACTIONS } from '../src/game/Actions';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
 import { QuestSystem, STEP_HANDLERS } from '../src/systems/QuestSystem';
@@ -31,7 +33,7 @@ class FakeHost implements QuestHost {
   bus = new EventBus<GameEvents>();
   player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '' };
   wanted = 0;
-  actions: QuestAction[] = [];
+  actions: Action[] = [];
   entities = new Map<string, TaggedState>();
   passengers: string[] = [];
   ended: { id: string; result: string; reward: number; reason: string }[] = [];
@@ -46,7 +48,7 @@ class FakeHost implements QuestHost {
     if (spec.kind !== 'rel') throw new Error('fake host only resolves rel anchors');
     return { x: spec.u * 1000, y: spec.v * 1000, angle: 0, label: 'Test Street' };
   }
-  runQuestAction(action: QuestAction): void {
+  runAction(action: Action): void {
     this.actions.push(action);
   }
   questPlayer(): typeof this.player {
@@ -337,13 +339,13 @@ describe('QuestSystem state machine', () => {
 
 describe('DialogSystem', () => {
   class Host implements DialogHost {
-    effects: DialogEffect[] = [];
+    effects: Action[] = [];
     flags: Record<string, unknown> = {};
     blips = 0;
     log: string[] = [];
-    applyDialogEffect(e: DialogEffect): void {
+    runAction(e: Action): void {
       this.effects.push(e);
-      if (e.type === 'setFlag') this.flags[e.flag] = e.value;
+      if (e.do === 'setFlag') this.flags[e.flag] = e.value;
     }
     getFlag(f: string): unknown {
       return this.flags[f];
@@ -367,11 +369,11 @@ describe('DialogSystem', () => {
         choices: [
           { label: 'Yes', tone: 'accept', next: 'yes' },
           { label: 'More money', tone: 'push', next: 'haggle', hideIfFlag: 'haggled' },
-          { label: 'No', tone: 'decline', effects: [{ type: 'outcome', value: 'declined' }] },
+          { label: 'No', tone: 'decline', effects: [{ do: 'outcome', value: 'declined' }] },
         ],
       },
-      haggle: { speaker: 'andy', text: 'Fine.', effects: [{ type: 'bonus', quest: 'q', mult: 1.25 }, { type: 'setFlag', flag: 'haggled', value: true }], next: 'b' },
-      yes: { speaker: 'andy', text: 'Go.', effects: [{ type: 'startQuest', quest: 'q' }, { type: 'outcome', value: 'accepted' }] },
+      haggle: { speaker: 'andy', text: 'Fine.', effects: [{ do: 'bonus', quest: 'q', mult: 1.25 }, { do: 'setFlag', flag: 'haggled', value: true }], next: 'b' },
+      yes: { speaker: 'andy', text: 'Go.', effects: [{ do: 'startQuest', quest: 'q' }, { do: 'outcome', value: 'accepted' }] },
     },
   };
 
@@ -397,7 +399,7 @@ describe('DialogSystem', () => {
 
     expect(d.choose(1)).toBe(true);
     expect(d.nodeId).toBe('haggle');
-    expect(host.effects.map((e) => e.type)).toEqual(['bonus', 'setFlag']);
+    expect(host.effects.map((e) => e.do)).toEqual(['bonus', 'setFlag']);
     d.advance();
     d.advance();
     expect(d.nodeId).toBe('b');
@@ -407,7 +409,7 @@ describe('DialogSystem', () => {
     d.advance();
     d.advance();
     expect(d.active).toBe(false);
-    expect(host.effects.map((e) => e.type)).toEqual(['bonus', 'setFlag', 'startQuest']);
+    expect(host.effects.map((e) => e.do)).toEqual(['bonus', 'setFlag', 'startQuest']);
     expect(host.log).toEqual(['start:t', 'end:t:accepted']);
   });
 
@@ -444,19 +446,18 @@ describe('Mission content', () => {
   });
 
   it('only references registered vehicles, NPC types, pickups and characters', () => {
-    const actions: QuestAction[] = [];
+    const actions: Action[] = [];
     for (const q of QUESTS) for (const s of q.steps) actions.push(...(s.onStart ?? []), ...(s.onDone ?? []));
     for (const d of DIALOGS) {
       for (const n of Object.values(d.nodes)) {
         expect(CHARACTER_BY_ID[n.speaker]).toBeDefined();
         const effects = [...(n.effects ?? []), ...(n.choices ?? []).flatMap((c) => c.effects ?? [])];
-        for (const e of effects) {
-          if (e.type === 'action') actions.push(e.action);
-          if (e.type === 'startQuest' || e.type === 'bonus') expect(QUESTS.some((q) => q.id === e.quest)).toBe(true);
-        }
+        actions.push(...effects);
       }
     }
     for (const a of actions) {
+      expect(ACTIONS[a.do], a.do).toBeDefined();
+      if (a.do === 'startQuest' || a.do === 'bonus') expect(QUESTS.some((q) => q.id === a.quest)).toBe(true);
       if (a.do === 'spawnVehicle' || a.do === 'chase') expect(VEHICLE_BY_ID[a.vehicle]).toBeDefined();
       if (a.do === 'spawnNpc') expect(NPC_BY_ID[a.npc]).toBeDefined();
       if (a.do === 'spawnPickup') expect(PICKUP_BY_ID[a.pickup]).toBeDefined();

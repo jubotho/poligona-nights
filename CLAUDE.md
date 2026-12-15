@@ -106,7 +106,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
-| a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
+| a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common) | one `car({...})` entry in `src/data/sofiaCars.ts` |

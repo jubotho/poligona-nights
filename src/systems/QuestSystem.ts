@@ -1,7 +1,8 @@
 import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { QUESTS } from '../data/quests';
-import type { QuestAction, QuestDef, QuestStepDef, QuestStepType } from '../data/quests';
+import type { Action } from '../data/actions';
+import type { QuestDef, QuestStepDef, QuestStepType } from '../data/quests';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 
 const PX_PER_M = 14;
@@ -20,7 +21,7 @@ export interface TaggedState {
 export interface QuestHost {
   bus: EventBus<GameEvents>;
   resolveAnchor(spec: AnchorSpec): ResolvedAnchor;
-  runQuestAction(action: QuestAction, quest: QuestDef): void;
+  runAction(action: Action): void;
   /** Player body: on foot or the vehicle being driven. Speed in px/s. */
   questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string };
   wantedLevel(): number;
@@ -310,7 +311,7 @@ export class QuestSystem {
     q.hint = '';
     q.stepTime = 0;
     q.timer = step.seconds ?? 0;
-    for (const a of step.onStart ?? []) this.host.runQuestAction(a, q.def);
+    for (const a of step.onStart ?? []) this.host.runAction(a);
   }
 
   update(dt: number): void {
@@ -327,7 +328,7 @@ export class QuestSystem {
     const q = this.active;
     if (!q) return;
     const step = q.def.steps[q.index]!;
-    for (const a of step.onDone ?? []) this.host.runQuestAction(a, q.def);
+    for (const a of step.onDone ?? []) this.host.runAction(a);
     // an action may have failed / ended the quest
     if (this.active !== q) return;
     this.host.bus.emit('QUEST_STEP_DONE', { quest: q.def.id, step: q.index });

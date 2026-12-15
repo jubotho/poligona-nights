@@ -1,0 +1,39 @@
+import type { AnchorSpec } from '../world/WorldMap';
+
+/**
+ * ACTION VOCABULARY — every verb the story can use to change the world, written as
+ * `{ do: ... }`. Quest steps (`onStart` / `onDone`) and dialogs (`effects`) speak it
+ * today; world events and free conversations (an LLM choosing what a person does)
+ * will speak the same one, so a new verb is added once and works everywhere.
+ * What each verb does: `ACTIONS` in `src/game/Actions.ts`.
+ */
+export type Action =
+  // ---- the world
+  | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string }
+  | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string }
+  | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec }
+  /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */
+  | { do: 'chase'; tag: string; vehicle: string; count: number }
+  | { do: 'setWanted'; level: number; mode?: 'set' | 'atLeast' | 'atMost'; hold?: number }
+  | { do: 'dismiss'; tag: string }
+  | { do: 'follow'; tag: string }
+  | { do: 'despawn'; tag: string }
+  | { do: 'setTime'; preset: 'day' | 'dusk' | 'night' }
+  // ---- the player
+  /** Pays (or, negative, charges) the player. */
+  | { do: 'giveCash'; amount: number }
+  | { do: 'message'; from: string; text: string }
+  /** Marks an anchor on the minimap and the map. */
+  | { do: 'intel'; at: AnchorSpec; label: string }
+  // ---- the story
+  /** Starts the mission once the conversation closes. */
+  | { do: 'startQuest'; quest: string }
+  /** Multiplies that mission's payout. */
+  | { do: 'bonus'; quest: string; mult: number }
+  /** A flag for the current conversation; pair it with `hideIfFlag` on a choice. */
+  | { do: 'setFlag'; flag: string; value: string | number | boolean }
+  /** How a conversation ended, reported in `DIALOG_ENDED` (read by DialogSystem itself). */
+  | { do: 'outcome'; value: string };
+
+export type ActionVerb = Action['do'];
+export type ActionOf<K extends ActionVerb> = Extract<Action, { do: K }>;

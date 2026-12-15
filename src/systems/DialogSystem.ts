@@ -1,9 +1,11 @@
 import { DIALOG_BY_ID } from '../data/dialogs';
-import type { DialogChoice, DialogEffect, DialogNode, DialogTree } from '../data/dialogs';
+import type { Action } from '../data/actions';
+import type { DialogChoice, DialogNode, DialogTree } from '../data/dialogs';
 
 /** What the dialog runner needs from the game (kept tiny so it is testable). */
 export interface DialogHost {
-  applyDialogEffect(effect: DialogEffect): void;
+  /** Run one of a node's or a choice's `effects` (the shared action vocabulary). */
+  runAction(action: Action): void;
   getFlag(flag: string): unknown;
   /** Typewriter tick for the given speaker. */
   dialogBlip(speaker: string): void;
@@ -73,9 +75,9 @@ export class DialogSystem {
     this.choices = (node.choices ?? []).filter((c) => !c.hideIfFlag || !this.host.getFlag(c.hideIfFlag));
   }
 
-  private apply(fx: DialogEffect): void {
-    if (fx.type === 'outcome') this.outcome = fx.value;
-    else this.host.applyDialogEffect(fx);
+  private apply(fx: Action): void {
+    if (fx.do === 'outcome') this.outcome = fx.value;
+    else this.host.runAction(fx);
   }
 
   update(dt: number): void {
