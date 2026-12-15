@@ -10,7 +10,7 @@ import type { Action } from '../src/data/actions';
 import type { DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
-import type { QuestDef } from '../src/data/quests';
+import type { QuestDef, StoryQuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import type { Vehicle } from '../src/entities/Vehicle';
@@ -75,7 +75,7 @@ class FakeHost implements QuestHost {
   }
 }
 
-function quest(id: string, steps: QuestDef['steps'], extra: Partial<QuestDef> = {}): QuestDef {
+function quest(id: string, steps: QuestDef['steps'], extra: Partial<StoryQuestDef> = {}): StoryQuestDef {
   return {
     id, title: id, tagline: '', giver: 'andy', payphone: at(0, 0), requires: [], reward: 1000, offer: 'offer',
     steps, completeText: 'done', failText: 'failed', ...extra,
@@ -335,6 +335,66 @@ describe('QuestSystem state machine', () => {
     h.bus.emit('PLAYER_DIED', { cause: 'x' });
     expect(qs.active).not.toBeNull(); // disposed systems stop listening
   });
+
+  it('runs a job someone offers: startable by id until it ends, never kept as a story mission', () => {
+    const story = quest('story', [{ type: 'SURVIVE_TIMER', seconds: 30, text: 's' }]);
+    const qs = new QuestSystem(host, [story]);
+    const job: QuestDef = { id: 'job1', title: 'Job', tagline: '', giver: 'andy', reward: 300, steps: [{ type: 'SURVIVE_TIMER', seconds: 0.05, text: 's' }], completeText: 'ok', failText: 'no' };
+    expect(qs.isAvailable('job1')).toBe(false);
+    qs.offer(job);
+    expect(qs.byId('job1')).toBe(job);
+    expect(qs.story('job1')).toBeUndefined();
+    expect(qs.isAvailable('job1')).toBe(true);
+    expect(qs.start('job1')).toBe(true);
+    expect(qs.isAvailable('story')).toBe(false); // one quest at a time
+    tick(qs, 5);
+    expect(host.ended).toEqual([{ id: 'job1', result: 'completed', reward: 300, reason: '' }]);
+    expect(qs.completed.size).toBe(0);
+    expect(qs.byId('job1')).toBeUndefined(); // made up once: gone when it ends
+    expect(qs.nextStoryQuest()!.id).toBe('story');
+    // withdrawn before anyone took it
+    qs.offer({ ...job, id: 'job2' });
+    qs.withdraw('job2');
+    expect(qs.start('job2')).toBe(false);
+  });
+
+  it('fails a quest whose time limit runs out, and shows the time left', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'GO_TO_LOCATION', at: at(5, 0), radius: 5, text: 'Go, {time}' }], { limit: 90 })]);
+    qs.start('q');
+    expect(qs.objectiveText()).toBe('Go, 1:30');
+    tick(qs, 60, 1);
+    expect(qs.objectiveText()).toBe('Go, 0:30');
+    tick(qs, 31, 1);
+    expect(qs.active).toBeNull();
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.tooLate });
+  });
+
+  it('FIND_ITEM rings the area to search and is done when the thing is picked up', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'FIND_ITEM', at: at(1, 1), radius: 30, tag: 'keys', text: 'find' }])]);
+    qs.start('q');
+    expect(qs.marker()).toEqual({ x: 1000, y: 1000, radius: 30 * M, kind: 'place' });
+    host.moveTo(1, 1);
+    tick(qs, 10);
+    expect(qs.active).not.toBeNull(); // standing in the ring is not finding it
+    host.bus.emit('PICKUP_COLLECTED', { kind: 'bag', id: '1', tag: 'other' });
+    tick(qs);
+    expect(qs.active).not.toBeNull();
+    host.bus.emit('PICKUP_COLLECTED', { kind: 'bag', id: '2', tag: 'keys' });
+    tick(qs);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
+  it('DELIVER_VEHICLE counts someone walked to the spot as delivered', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'DELIVER_VEHICLE', at: at(2, 0), radius: 6, withNpc: 'gran', text: 'walk her home' }])]);
+    qs.start('q');
+    host.moveTo(2, 0);
+    host.entities.set('gran', { exists: true, alive: true, x: 2000 + 20 * M, y: 0 });
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.passenger); // she is still on the way
+    host.entities.set('gran', { exists: true, alive: true, x: 2000 + 2 * M, y: 0 });
+    tick(qs);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
 });
 
 describe('DialogSystem', () => {
@@ -447,8 +507,8 @@ describe('Mission content', () => {
         if (s.dialog) expect(DIALOG_BY_ID[s.dialog]).toBeDefined();
       }
     });
-    // between them the missions exercise every objective type
-    expect([...used].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
+    // between them the missions exercise every objective type (a lost thing is a job's)
+    expect([...used, 'FIND_ITEM'].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 
   it('only references registered vehicles, NPC types, pickups and characters', () => {

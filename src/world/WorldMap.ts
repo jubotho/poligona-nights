@@ -22,8 +22,11 @@ export type MapSource = 'baked' | 'overpass' | 'procedural';
  * Quests, payphones and spawn points use these so content stays valid for any map.
  */
 export type AnchorSpec = (
-  /** A named place; `street` (its mapped address) picks one of several of that name. */
-  | { kind: 'landmark'; name: string; street?: string }
+  /**
+   * A named place; `street` (its mapped address) picks one of several of that name, `id`
+   * (its OSM id) exactly one: jobs made up on the street name the very place they picked.
+   */
+  | { kind: 'landmark'; name: string; street?: string; id?: number }
   | { kind: 'road'; name: string; t?: number }
   | { kind: 'junction'; a: string; b: string }
   | { kind: 'rel'; u: number; v: number }
@@ -369,8 +372,12 @@ export class WorldMap {
   }
   private districts: Landmark[] | undefined;
 
-  /** `street`: only a place whose mapped address is on that street (two branches of one chain). */
-  findLandmark(name: string, street?: string): Landmark | null {
+  /** `street`: only a place whose mapped address is on that street (two branches of one chain); `id`: that one. */
+  findLandmark(name: string, street?: string, id?: number): Landmark | null {
+    if (id !== undefined) {
+      const lm = this.landmarks.find((l) => l.id === id);
+      if (lm) return lm;
+    }
     const st = street?.toLowerCase();
     for (const alt of name.split('|')) {
       const q = alt.trim().toLowerCase();

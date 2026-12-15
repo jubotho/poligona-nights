@@ -2,7 +2,7 @@ import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { QUESTS } from '../data/quests';
 import type { Action } from '../data/actions';
-import type { QuestDef, QuestStepDef, QuestStepType } from '../data/quests';
+import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef } from '../data/quests';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 
 const PX_PER_M = 14;
@@ -47,6 +47,8 @@ export interface ActiveQuest {
   index: number;
   /** Countdown for SURVIVE_TIMER. */
   timer: number;
+  /** Seconds left of the quest's `limit` (Infinity without one). */
+  left: number;
   /** Seconds spent in the current step. */
   stepTime: number;
   /** Set by event hooks; the next update advances the chain. */
@@ -181,7 +183,8 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
         if (out) ctx.q.hint = TEXT.mission.hints.bringCar;
         return false;
       }
-      if (step.withNpc && !(out ? inSpot(host.tagged(step.withNpc)) : host.passengerTags().includes(step.withNpc))) {
+      // on board, or walked there: standing in the spot too (a riding passenger is where the car is)
+      if (step.withNpc && !(host.passengerTags().includes(step.withNpc) || inSpot(host.tagged(step.withNpc)))) {
         ctx.q.hint = TEXT.mission.hints.passenger;
         return false;
       }
@@ -205,6 +208,19 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       return placeMarker(ctx);
     },
   },
+  FIND_ITEM: {
+    // somewhere round `at`: the ring shows where to look, not where it lies
+    check: () => false,
+    marker(ctx) {
+      const m = placeMarker(ctx);
+      return m && { ...m, radius: (ctx.step.radius ?? 25) * PX_PER_M };
+    },
+    events: {
+      PICKUP_COLLECTED(ctx, e) {
+        if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
+      },
+    },
+  },
   SURVIVE_TIMER: {
     check(ctx, dt) {
       ctx.q.timer -= dt;
@@ -215,16 +231,22 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
   },
 };
 
-/** EventBus-driven state machine that chains mission steps. */
+/**
+ * EventBus-driven state machine that chains mission steps. It runs the story missions
+ * it is given and jobs offered to it while the game runs (`offer`): any `QuestDef`.
+ */
 export class QuestSystem {
   active: ActiveQuest | null = null;
+  /** Story missions done (jobs are not kept: each one is made up once). */
   completed = new Set<string>();
   private bonus = new Map<string, number>();
+  /** Jobs on offer right now (someone on the street asked), by id. */
+  private jobs = new Map<string, QuestDef>();
   private unsub: (() => void)[] = [];
 
   constructor(
     private readonly host: QuestHost,
-    private readonly quests: QuestDef[] = QUESTS,
+    private readonly quests: StoryQuestDef[] = QUESTS,
   ) {
     const bus = host.bus;
     // route every event a step handler cares about to the current step
@@ -267,16 +289,26 @@ export class QuestSystem {
   }
 
   byId(id: string): QuestDef | undefined {
+    return this.story(id) ?? this.jobs.get(id);
+  }
+  story(id: string): StoryQuestDef | undefined {
     return this.quests.find((q) => q.id === id);
+  }
+  /** A job someone offers: it can be started by id until it is withdrawn or ends. */
+  offer(def: QuestDef): void {
+    if (!this.story(def.id)) this.jobs.set(def.id, def);
+  }
+  withdraw(id: string): void {
+    if (this.active?.def.id !== id) this.jobs.delete(id);
   }
   /** Unlocked (prerequisites done) and not running. Completed quests can be replayed. */
   isAvailable(id: string): boolean {
-    const def = this.byId(id);
-    if (!def || this.active) return false;
-    return def.requires.every((r) => this.completed.has(r));
+    if (this.active) return false;
+    const story = this.story(id);
+    return story ? story.requires.every((r) => this.completed.has(r)) : this.jobs.has(id);
   }
   /** The next story mission that has not been completed yet. */
-  nextStoryQuest(): QuestDef | null {
+  nextStoryQuest(): StoryQuestDef | null {
     return this.quests.find((q) => !this.completed.has(q.id) && q.requires.every((r) => this.completed.has(r))) ?? null;
   }
 
@@ -293,8 +325,8 @@ export class QuestSystem {
 
   start(id: string): boolean {
     const def = this.byId(id);
-    if (!def || this.active || !def.requires.every((r) => this.completed.has(r))) return false;
-    this.active = { def, index: 0, timer: 0, stepTime: 0, done: false, hint: '' };
+    if (!def || !this.isAvailable(id)) return false;
+    this.active = { def, index: 0, timer: 0, left: def.limit ?? Infinity, stepTime: 0, done: false, hint: '' };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
     return true;
@@ -321,6 +353,11 @@ export class QuestSystem {
     if (!ctx) return;
     q.stepTime += dt;
     q.hint = '';
+    q.left -= dt;
+    if (q.left <= 0) {
+      this.fail(TEXT.mission.tooLate);
+      return;
+    }
     if (q.done || STEP_HANDLERS[ctx.step.type].check(ctx, dt)) this.advance();
   }
 
@@ -341,7 +378,8 @@ export class QuestSystem {
     if (!q) return;
     const reward = Math.round(q.def.reward * this.getBonus(q.def.id));
     this.active = null;
-    this.completed.add(q.def.id);
+    if (this.story(q.def.id)) this.completed.add(q.def.id);
+    this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
     this.host.questEnded(q.def, 'completed', reward, '');
     this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward });
@@ -351,6 +389,7 @@ export class QuestSystem {
     const q = this.active;
     if (!q) return;
     this.active = null;
+    this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
     this.host.questEnded(q.def, 'failed', 0, reason);
     this.host.bus.emit('QUEST_FAILED', { quest: q.def.id, reason });
@@ -375,7 +414,8 @@ export class QuestSystem {
     let text = step.text;
     if (text.includes('{place}')) text = text.replace('{place}', step.at ? this.host.resolveAnchor(step.at).label : '');
     if (text.includes('{time}')) {
-      const s = Math.max(0, Math.ceil(q.timer));
+      // the step's own countdown, else what is left of the quest's
+      const s = Math.max(0, Math.ceil(step.seconds !== undefined || q.left === Infinity ? q.timer : q.left));
       text = text.replace('{time}', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
     }
     return text;
@@ -386,6 +426,7 @@ export class QuestSystem {
     const tags = new Set<string>();
     for (const step of def.steps) {
       if (step.tag) for (const t of step.tag.split(',')) tags.add(t);
+      if (step.withNpc) tags.add(step.withNpc);
       for (const a of [...(step.onStart ?? []), ...(step.onDone ?? [])]) if ('tag' in a) tags.add(a.tag);
     }
     return [...tags];

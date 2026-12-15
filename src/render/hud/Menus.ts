@@ -129,6 +129,7 @@ export class Menus {
     const mins = Math.floor(s.playTime / 60);
     const rows: [string, string][] = [
       [TEXT.pause.stats.missions, `${g.quests.completed.size} / ${QUESTS.length}`],
+      [TEXT.pause.stats.jobs, String(s.jobsCompleted)],
       [TEXT.pause.stats.cash, '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
       [TEXT.pause.stats.cars, String(s.vehiclesStolen)],
       [TEXT.pause.stats.distance, `${(s.distanceDriven / 1000).toFixed(1)} ${TEXT.pause.km}`],

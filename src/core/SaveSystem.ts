@@ -5,6 +5,8 @@ const KEY = 'poligona-nights-save-v1';
 export interface SaveStats {
   vehiclesStolen: number;
   missionsCompleted: number;
+  /** Jobs done for people met on the street. */
+  jobsCompleted: number;
   distanceDriven: number;
   /** Times a crash put the player in hospital. */
   timesWipedOut: number;
@@ -31,7 +33,7 @@ export interface SaveData {
 
 export function emptyStats(): SaveStats {
   return {
-    vehiclesStolen: 0, missionsCompleted: 0, distanceDriven: 0,
+    vehiclesStolen: 0, missionsCompleted: 0, jobsCompleted: 0, distanceDriven: 0,
     timesWipedOut: 0, timesArrested: 0, playTime: 0, cashEarned: 0,
   };
 }

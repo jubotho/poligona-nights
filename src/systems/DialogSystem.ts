@@ -32,11 +32,26 @@ export class DialogSystem {
   hover = -1;
   outcome = '';
   private blipAt = 0;
+  private readonly trees: Record<string, DialogTree>;
 
   constructor(
     private readonly host: DialogHost,
-    private readonly trees: Record<string, DialogTree> = DIALOG_BY_ID,
-  ) {}
+    trees: Record<string, DialogTree> = DIALOG_BY_ID,
+  ) {
+    this.trees = { ...trees };
+  }
+
+  /** A conversation made up while the game runs (a job someone on the street offers). */
+  add(tree: DialogTree): void {
+    this.trees[tree.id] = tree;
+  }
+  /** Forget one added with `add` (not while it is being played). */
+  remove(id: string): void {
+    if (this.tree?.id !== id) delete this.trees[id];
+  }
+  has(id: string): boolean {
+    return id in this.trees;
+  }
 
   get active(): boolean {
     return this.node !== null;

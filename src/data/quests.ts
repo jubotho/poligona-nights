@@ -8,7 +8,7 @@ import type { Action } from './actions';
  */
 export type QuestStepType =
   | 'GO_TO_LOCATION' | 'TALK_TO_NPC' | 'STEAL_VEHICLE'
-  | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER';
+  | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER' | 'FIND_ITEM';
 
 
 export interface QuestStepDef {
@@ -16,9 +16,9 @@ export interface QuestStepDef {
   /** Objective line. `{place}` → resolved street / landmark, `{time}` → timer. */
   text: string;
   at?: AnchorSpec;
-  /** Arrival radius in metres. */
+  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
   radius?: number;
-  /** Vehicle / NPC / pickup this step is about. */
+  /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
   tag?: string;
   /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
   vehicleType?: string;
@@ -31,7 +31,7 @@ export interface QuestStepDef {
   maxWanted?: number;
   /** GO_TO_LOCATION: must be driving this tagged vehicle. */
   inVehicle?: string;
-  /** DELIVER_VEHICLE: this tagged NPC must be on board. */
+  /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
   withNpc?: string;
   /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
@@ -39,22 +39,33 @@ export interface QuestStepDef {
   onDone?: Action[];
 }
 
+/**
+ * What the quest machine runs: a story mission below, or a job made up on the street
+ * (`systems/JobGenerator.ts` from `src/data/jobs.ts`). Plain data, so it can be saved
+ * and sent to another player.
+ */
 export interface QuestDef {
   id: string;
   title: string;
   tagline: string;
-  /** Character id of the contact on the phone. */
+  /** Character id of who gave it (pages the player when it ends). */
   giver: string;
+  reward: number;
+  steps: QuestStepDef[];
+  completeText: string;
+  failText: string;
+  /** Seconds for the whole quest: it fails when they run out (`{time}` shows them). */
+  limit?: number;
+}
+
+/** A story mission: offered on a payphone, unlocked by the missions before it. */
+export interface StoryQuestDef extends QuestDef {
   /** Where the mission payphone rings. */
   payphone: AnchorSpec;
   /** Quest ids that must be completed first. */
   requires: string[];
-  reward: number;
   /** Dialog tree played when the phone is answered. */
   offer: string;
-  steps: QuestStepDef[];
-  completeText: string;
-  failText: string;
 }
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'road'): AnchorSpec => ({ kind: 'rel', u, v, snap });
@@ -80,7 +91,7 @@ const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница н
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
-export const QUESTS: QuestDef[] = [
+export const QUESTS: StoryQuestDef[] = [
   {
     id: 'tsarigradsko_boost',
     title: 'Купето от Мола',
@@ -232,4 +243,4 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-export const QUEST_BY_ID: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+export const QUEST_BY_ID: Record<string, StoryQuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

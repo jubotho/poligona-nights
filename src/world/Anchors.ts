@@ -35,7 +35,7 @@ export class Anchors {
   locate(spec: AnchorSpec): { p: Vec2; label: string } | null {
     switch (spec.kind) {
       case 'landmark': {
-        const lm = this.w.findLandmark(spec.name, spec.street);
+        const lm = this.w.findLandmark(spec.name, spec.street, spec.id);
         return lm ? { p: { x: lm.x, y: lm.y }, label: lm.name } : null;
       }
       case 'road': {

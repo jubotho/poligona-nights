@@ -188,7 +188,7 @@ export class TacticalMap {
       const x = sx(ph.x),
         y = sy(ph.y);
       if (!on(x, y)) continue;
-      const q = g.quests.byId(ph.questId)!;
+      const q = g.quests.story(ph.questId)!;
       const done = g.quests.completed.has(q.id);
       const unlocked = q.requires.every((r) => g.quests.completed.has(r));
       this.k.phoneIcon(c, { x, y, in: true }, ph.ringing, unlocked, 1.4);

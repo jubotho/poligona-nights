@@ -99,7 +99,7 @@ export class Interaction {
     const street = !p.indoor;
     const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (ph) {
-      const q = g.quests.byId(ph.questId);
+      const q = g.quests.story(ph.questId);
       if (q && g.quests.isAvailable(q.id)) {
         g.bus.emit('PAYPHONE_ANSWERED', { phoneId: ph.id });
         g.audio.pager();
