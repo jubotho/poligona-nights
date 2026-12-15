@@ -3,6 +3,14 @@
  */
 export const GOOGLE_3D = {
   /**
+   * Where the city comes from. Through Cesium ion (`VITE_CESIUM_ION_TOKEN` in `.env.local`)
+   * when the build has a token: Google's own Map Tiles API refuses Photorealistic 3D Tiles
+   * to projects billed in the EEA. Otherwise straight from Google (`VITE_GOOGLE_TILES_KEY`).
+   * `asset` is Google's Photorealistic 3D Tiles in Cesium ion's asset depot; `credit` is
+   * shown beside Google's.
+   */
+  ion: { asset: 2275207, credit: 'Cesium ion' },
+  /**
    * The city fades out (dithered) where it comes closer to the lens than `to` metres and is
    * gone under `from`: up close it is a skin photographed from the air, smeared under
    * eaves and in hedges, and from inside it is see-through.

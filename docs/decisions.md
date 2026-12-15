@@ -12,6 +12,15 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-16
+
+**Google's city comes through Cesium ion.** Google's Map Tiles API answered 403: since
+8 July 2025 it refuses Photorealistic 3D Tiles to projects billed in the EEA, and all of
+the owner's projects are. Asked whether there is a way to keep the photorealism, the
+owner chose Cesium ion, which offers the same tiles from its asset depot: "ако работи
+през сайта… използваме това". The owner's ion token goes in `.env.local` like the key;
+the direct key stays as the other way in.
+
 ## 2026-12-15
 
 **Doors on open pavement, with an entrance and a sign of ours; Google's city steps

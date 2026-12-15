@@ -89,8 +89,9 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    are fallbacks for a missing map file. Never fetch from module top level, HMR
    handlers or tests.
 8. **Google's 3D Tiles** (`render/three/GoogleTiles3D.ts`) are the one thing streamed
-   live, when `VITE_GOOGLE_TILES_KEY` is in `.env.local` (git-ignored, never commit
-   the key). Each page load is a billed session: automated runs (`smoke`, `showroom`)
+   live: through Cesium ion when `VITE_CESIUM_ION_TOKEN` is in `.env.local` (Google
+   refuses the tiles to a project billed in the EEA), else from Google with
+   `VITE_GOOGLE_TILES_KEY` (git-ignored, never commit either). Each page load is a billed session: automated runs (`smoke`, `showroom`)
    open the page with `?google=off`. The browser keeps tiles for `cacheDays` (30)
    days (`public/google-tiles-sw.js`), phones too: a phone may hold fewer tiles in
    memory (`GOOGLE_3D.phone`), never a shorter cache. Never serve or store the tiles

@@ -71,14 +71,19 @@ Without `public/imagery/` the game still runs, with procedural ground and roofs.
 
 ### Google's 3D city
 
-The city on screen is Google's Photorealistic 3D Tiles, streamed live with the
-owner's Map Tiles API key. Put it in `.env.local` (git-ignored, never commit it):
+The city on screen is Google's Photorealistic 3D Tiles, streamed live. Google's own
+Map Tiles API refuses them to projects billed in the EEA, so they come through
+Cesium ion (Google's tiles are an asset of its asset depot) with the owner's ion
+token; a Map Tiles API key still works where Google allows it. Put either in
+`.env.local` (git-ignored, never commit it); the token wins when both are there:
 
 ```bash
+VITE_CESIUM_ION_TOKEN=...
 VITE_GOOGLE_TILES_KEY=...
 ```
 
-Each page load opens one billed session. Without the key (or with `?google=off`)
+Each page load opens one session (Cesium ion's free plan counts them per month).
+Without a token or key (or with `?google=off`)
 the game plays on a plain ground. The player's browser keeps downloaded tiles for
 30 days (`public/google-tiles-sw.js`); that needs HTTPS (or localhost).
 
@@ -87,11 +92,12 @@ the game plays on a plain ground. The player's browser keeps downloaded tiles fo
 Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
 `dist/`). Then:
 
-- set `VITE_GOOGLE_TILES_KEY` under *Settings → Environment Variables* and
-  redeploy. A `VITE_` variable is built into the page, so anyone can read the key:
-  in Google Cloud Console restrict it to the **Map Tiles API** and to your site's
-  addresses (*HTTP referrers*, e.g. `https://your-project.vercel.app/*`), and set
-  a daily quota or budget alert, since every visit opens a billed session;
+- set `VITE_CESIUM_ION_TOKEN` (or `VITE_GOOGLE_TILES_KEY`) under *Settings →
+  Environment Variables* and redeploy. A `VITE_` variable is built into the page,
+  so anyone can read it: in Cesium ion give the token only the asset it needs and
+  your site's addresses (*Allowed URLs*); in Google Cloud Console restrict a key to
+  the **Map Tiles API** and to your site's addresses (*HTTP referrers*, e.g.
+  `https://your-project.vercel.app/*`), with a daily quota or budget alert;
 - the aerial photos are never deployed (`public/imagery/` is git-ignored and in
   `.vercelignore`): online, the minimap and the Tab map draw the OpenStreetMap
   streets, and parked cars stand in OSM car parks.
