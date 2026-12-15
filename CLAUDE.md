@@ -108,7 +108,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Planned (design for it, don't build it until asked)
 
-- **Multiplayer, soon.** Several players in one district. Keep simulation apart from
+- **Multiplayer, soon,** built on the branch `multiplayer` (tested on its Vercel
+  preview, merged into `main` when it works; `main` keeps working meanwhile). One
+  shared district for family and friends: a player types a name and is in, no
+  accounts; the name floats over their hero and their car. The street, the cars and
+  the hour are shared, the missions each player's own for now; cooperative missions
+  are sure to come, so a quest must be able to belong to several players. Keep simulation apart from
   rendering, input as commands (`InputManager`), seeded randomness, state that can be
   serialised and sent. The server decides: the same `Game` runs headless in Node on
   our EC2 in AWS Frankfurt (`poligona-game`, reached as `wss://poligona.signalr.org`,

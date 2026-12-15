@@ -24,6 +24,14 @@ fastest car in the game: it stays the fastest common one, and the player's alone
 engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all data
 (`EngineVoice`).
 
+**Multiplayer: one district for family and friends, on its own branch.** "всички, аз
+това няма да го давам на много хора - family and friends": everyone who opens the game
+is in the same district, no rooms. Missions are each player's own at first, but
+"кооперативни мисии ще имаме 100%, просто не веднага". A player only types a name ("пишеш
+име и това е всичко приятели"); the name shows over the hero and over the car. The code
+is built on its own branch, "за да не зупим мейн и после да merge_нем": `multiplayer`,
+which Vercel deploys as a preview of its own, against the game server.
+
 **Multiplayer: the server decides, on our EC2 in Frankfurt.** Of the options (each
 player in their own world seeing ghosts, the server decides, lockstep, peer to peer)
 the owner chose the server: "Сървърът решава… 20/секунда, може дори да е много", "ще
