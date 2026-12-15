@@ -5,7 +5,7 @@ import type { GameEvents } from './core/EventBus';
 import type { InputManager } from './core/InputManager';
 import { emptyStats } from './core/SaveSystem';
 import type { SaveStats } from './core/SaveSystem';
-import { M, dist, rnd } from './core/math';
+import { M, Rng, dist } from './core/math';
 import type { Vec2 } from './core/math';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
@@ -52,7 +52,9 @@ import type { WorldMap } from './world/WorldMap';
 export class Game {
   readonly bus = new EventBus<GameEvents>();
   readonly camera = new Camera();
-  readonly fx = new FxSystem();
+  /** All gameplay randomness (see `Rng`): one seed, one game. */
+  readonly rng: Rng;
+  readonly fx: FxSystem;
   readonly vehicleGrid = new SpatialHashGrid<Vehicle>(22 * M);
   readonly npcGrid = new SpatialHashGrid<Npc>(14 * M);
 
@@ -107,7 +109,11 @@ export class Game {
     readonly world: WorldMap,
     readonly input: InputManager,
     readonly audio: AudioSynth,
+    /** The seed this game's randomness grows from: the same seed and commands replay the same game. */
+    readonly seed: number,
   ) {
+    this.rng = new Rng(seed);
+    this.fx = new FxSystem(new Rng(seed ^ 0x5bd1e995));
     this.views = new Views(input.touch ? 'touch' : 'computer');
     this.messages = new Messages(this);
     this.gps = new Gps(this);
@@ -257,7 +263,7 @@ export class Game {
 
   spawnVehicle(defId: string, x: number, y: number, angle: number, opts: { color?: string; tag?: string } = {}): Vehicle {
     const def = getVehicle(defId);
-    const v = new Vehicle(def, opts.color ?? def.colors[Math.floor(Math.random() * def.colors.length)]!);
+    const v = new Vehicle(def, opts.color ?? this.rng.pick(def.colors));
     v.place(x, y, angle);
     v.tag = opts.tag ?? '';
     this.vehicles.push(v);
@@ -271,9 +277,9 @@ export class Game {
   }
 
   spawnNpc(typeId: string, x: number, y: number, opts: { angle?: number; tag?: string; character?: string } = {}): Npc {
-    const n = new Npc(getNpcType(typeId));
+    const n = new Npc(getNpcType(typeId), this.rng);
     const p = this.world.pushOutOfBuildings(x, y, n.radius + 2);
-    n.place(p.x, p.y, opts.angle ?? rnd(0, Math.PI * 2));
+    n.place(p.x, p.y, opts.angle ?? this.rng.range(0, Math.PI * 2));
     n.tag = opts.tag ?? '';
     n.character = opts.character ?? '';
     this.npcs.push(n);

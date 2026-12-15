@@ -169,7 +169,7 @@ export class PhysicsSystem {
   private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean): void {
     const g = this.g;
     const ms = speed / M;
-    if (scraping && ms < 2.5 && Math.random() < 0.3) g.fx.spark(x, y, angle, 1, 5, 1.2);
+    if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
     const k = clamp(ms / 16, 0.15, 1);

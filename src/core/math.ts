@@ -57,7 +57,12 @@ export function hashStr(s: string): number {
   return h >>> 0;
 }
 
-/** Deterministic mulberry32 generator, used for everything baked from the map. */
+/**
+ * Deterministic mulberry32 generator. Everything random in the simulation draws from
+ * one: `Game.rng` for gameplay, `FxSystem.rng` for effects, a local one seeded from a
+ * hash for things baked from the map. Same seed + same commands = the same game
+ * (replays, tests, multiplayer). `Math.random` is only for the view and the sound.
+ */
 export class Rng {
   private s: number;
   constructor(seed: number) {
@@ -81,13 +86,21 @@ export class Rng {
   pick<T>(arr: readonly T[]): T {
     return arr[Math.floor(this.next() * arr.length)] as T;
   }
+  /** One of `items`, each as likely as its weight; null when every weight is 0. */
+  weighted<T>(items: readonly T[], weight: (t: T) => number): T | null {
+    return weightedPick(items, weight, this.next());
+  }
+  /** The generator's whole state, for saving and for sending to another player. */
+  get state(): number {
+    return this.s;
+  }
+  set state(s: number) {
+    this.s = s >>> 0;
+  }
 }
 
-export const rnd = (a = 0, b = 1): number => a + (b - a) * Math.random();
-export const chance = (p: number): boolean => Math.random() < p;
-export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
-
-export function weightedPick<T>(items: readonly T[], weight: (t: T) => number, r = Math.random()): T | null {
+/** `r` in [0, 1) picks one of `items`, each as likely as its weight. Prefer `Rng.weighted`. */
+export function weightedPick<T>(items: readonly T[], weight: (t: T) => number, r: number): T | null {
   let total = 0;
   for (const it of items) total += Math.max(0, weight(it));
   if (total <= 0) return null;

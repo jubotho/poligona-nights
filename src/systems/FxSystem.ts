@@ -1,4 +1,4 @@
-import { M, TAU, chance, rnd } from '../core/math';
+import { M, TAU, Rng } from '../core/math';
 
 export type ParticleKind = 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'ring' | 'glass';
 
@@ -39,6 +39,9 @@ export class FxSystem {
   lights: LightFx[] = [];
   time = 0;
 
+  /** Effects draw from their own stream, so how many sparks fly never shifts gameplay. */
+  constructor(readonly rng: Rng) {}
+
   private add(p: Particle): void {
     if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
     this.particles.push(p);
@@ -46,57 +49,57 @@ export class FxSystem {
 
   spark(x: number, y: number, angle: number, count: number, speed = 9, spread = 0.9): void {
     for (let i = 0; i < count; i++) {
-      const a = angle + rnd(-spread, spread),
-        s = speed * M * rnd(0.35, 1);
-      const life = rnd(0.12, 0.38);
+      const a = angle + this.rng.range(-spread, spread),
+        s = speed * M * this.rng.range(0.35, 1);
+      const life = this.rng.range(0.12, 0.38);
       this.add({
-        kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: rnd(1, 2.2), grow: 0,
-        rot: 0, spin: 0, color: chance(0.5) ? '#ffe9a8' : '#ffb347', drag: 3.5, above: false,
+        kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: this.rng.range(1, 2.2), grow: 0,
+        rot: 0, spin: 0, color: this.rng.chance(0.5) ? '#ffe9a8' : '#ffb347', drag: 3.5, above: false,
       });
     }
   }
   smoke(x: number, y: number, size = 1, dark = 0.5, above = false, vx = 0, vy = 0): void {
-    const life = rnd(0.9, 1.8) * (0.7 + size * 0.3);
+    const life = this.rng.range(0.9, 1.8) * (0.7 + size * 0.3);
     const g = Math.round(40 + (1 - dark) * 150);
     this.add({
-      kind: 'smoke', x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: vx + rnd(-10, 10), vy: vy + rnd(-16, -4), life, max: life,
-      size: rnd(5, 9) * size, grow: rnd(10, 18) * size, rot: rnd(0, TAU), spin: rnd(-1, 1),
+      kind: 'smoke', x: x + this.rng.range(-3, 3), y: y + this.rng.range(-3, 3), vx: vx + this.rng.range(-10, 10), vy: vy + this.rng.range(-16, -4), life, max: life,
+      size: this.rng.range(5, 9) * size, grow: this.rng.range(10, 18) * size, rot: this.rng.range(0, TAU), spin: this.rng.range(-1, 1),
       color: `${g},${g},${Math.min(255, g + 6)}`, drag: 1.2, above,
     });
   }
   fire(x: number, y: number, size = 1, above = false): void {
-    const life = rnd(0.25, 0.6);
+    const life = this.rng.range(0.25, 0.6);
     this.add({
-      kind: 'fire', x: x + rnd(-4, 4) * size, y: y + rnd(-4, 4) * size, vx: rnd(-12, 12), vy: rnd(-34, -8), life, max: life,
-      size: rnd(5, 10) * size, grow: -6 * size, rot: 0, spin: 0, color: chance(0.5) ? '255,170,50' : '255,110,30', drag: 1, above,
+      kind: 'fire', x: x + this.rng.range(-4, 4) * size, y: y + this.rng.range(-4, 4) * size, vx: this.rng.range(-12, 12), vy: this.rng.range(-34, -8), life, max: life,
+      size: this.rng.range(5, 10) * size, grow: -6 * size, rot: 0, spin: 0, color: this.rng.chance(0.5) ? '255,170,50' : '255,110,30', drag: 1, above,
     });
   }
   debris(x: number, y: number, count: number, color = '#2b2b2f', speed = 10): void {
     for (let i = 0; i < count; i++) {
-      const a = rnd(0, TAU),
-        s = speed * M * rnd(0.3, 1);
-      const life = rnd(0.5, 1.1);
+      const a = this.rng.range(0, TAU),
+        s = speed * M * this.rng.range(0.3, 1);
+      const life = this.rng.range(0.5, 1.1);
       this.add({
-        kind: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: rnd(1.5, 4), grow: 0,
-        rot: rnd(0, TAU), spin: rnd(-14, 14), color, drag: 3, above: false,
+        kind: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: this.rng.range(1.5, 4), grow: 0,
+        rot: this.rng.range(0, TAU), spin: this.rng.range(-14, 14), color, drag: 3, above: false,
       });
     }
   }
   dust(x: number, y: number, vx = 0, vy = 0): void {
-    const life = rnd(0.4, 0.9);
+    const life = this.rng.range(0.4, 0.9);
     this.add({
-      kind: 'dust', x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: vx * 0.2 + rnd(-8, 8), vy: vy * 0.2 + rnd(-8, 8), life, max: life,
-      size: rnd(3, 6), grow: rnd(8, 14), rot: 0, spin: 0, color: '150,132,104', drag: 2, above: false,
+      kind: 'dust', x: x + this.rng.range(-3, 3), y: y + this.rng.range(-3, 3), vx: vx * 0.2 + this.rng.range(-8, 8), vy: vy * 0.2 + this.rng.range(-8, 8), life, max: life,
+      size: this.rng.range(3, 6), grow: this.rng.range(8, 14), rot: 0, spin: 0, color: '150,132,104', drag: 2, above: false,
     });
   }
   glass(x: number, y: number, count: number): void {
     for (let i = 0; i < count; i++) {
-      const a = rnd(0, TAU),
-        s = M * rnd(1, 6);
-      const life = rnd(0.3, 0.7);
+      const a = this.rng.range(0, TAU),
+        s = M * this.rng.range(1, 6);
+      const life = this.rng.range(0.3, 0.7);
       this.add({
-        kind: 'glass', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: rnd(1, 2.4), grow: 0,
-        rot: rnd(0, TAU), spin: rnd(-10, 10), color: '#cfe9ff', drag: 4, above: false,
+        kind: 'glass', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, size: this.rng.range(1, 2.4), grow: 0,
+        rot: this.rng.range(0, TAU), spin: this.rng.range(-10, 10), color: '#cfe9ff', drag: 4, above: false,
       });
     }
   }
@@ -111,7 +114,7 @@ export class FxSystem {
 
   decal(kind: Decal['kind'], x: number, y: number, r: number, life = 55): void {
     if (this.decals.length >= MAX_DECALS) this.decals.shift();
-    this.decals.push({ kind, x, y, r, rot: rnd(0, TAU), born: this.time, life, seed: Math.floor(rnd(0, 1e6)) });
+    this.decals.push({ kind, x, y, r, rot: this.rng.range(0, TAU), born: this.time, life, seed: Math.floor(this.rng.range(0, 1e6)) });
   }
   skid(x1: number, y1: number, x2: number, y2: number, w: number, a: number): void {
     const s: Skid = { x1, y1, x2, y2, w, a, born: this.time };
@@ -131,8 +134,8 @@ export class FxSystem {
     this.ring(x, y, radius * 1.25);
     this.ring(x, y, radius * 0.8, '255,255,255', 0.25);
     this.light(x, y, radius * 3.2, '255,190,110', 0.5);
-    for (let i = 0; i < 26; i++) this.fire(x + rnd(-1, 1) * radius * 0.45, y + rnd(-1, 1) * radius * 0.45, rnd(1.6, 3.2), true);
-    for (let i = 0; i < 16; i++) this.smoke(x + rnd(-1, 1) * radius * 0.5, y + rnd(-1, 1) * radius * 0.5, rnd(2, 3.6), rnd(0.6, 0.95), true);
+    for (let i = 0; i < 26; i++) this.fire(x + this.rng.range(-1, 1) * radius * 0.45, y + this.rng.range(-1, 1) * radius * 0.45, this.rng.range(1.6, 3.2), true);
+    for (let i = 0; i < 16; i++) this.smoke(x + this.rng.range(-1, 1) * radius * 0.5, y + this.rng.range(-1, 1) * radius * 0.5, this.rng.range(2, 3.6), this.rng.range(0.6, 0.95), true);
     this.spark(x, y, 0, 26, 22, Math.PI);
     this.debris(x, y, 16, '#1d1d20', 16);
     this.decal('scorch', x, y, radius * 0.62, 90);

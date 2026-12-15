@@ -1,5 +1,5 @@
 import { TEXT } from '../data/text';
-import { M, dist, rnd } from '../core/math';
+import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
@@ -140,7 +140,7 @@ export class Interaction {
         if (p.health >= p.maxHealth) continue;
         p.heal(e.amount);
       } else if (e.type === 'cash') {
-        g.addCash(pk.amount || Math.round(rnd(e.min, e.max)), pk.x, pk.y);
+        g.addCash(pk.amount || Math.round(g.rng.range(e.min, e.max)), pk.x, pk.y);
         label = '';
       }
       pk.active = false;

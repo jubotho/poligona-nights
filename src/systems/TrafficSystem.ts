@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { M, dist, rnd, weightedPick } from '../core/math';
+import { M, dist } from '../core/math';
 import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
@@ -162,10 +162,10 @@ export class TrafficSystem {
     const f = g.focus();
     const far = busy ? busy.def.reach * M : SPAWN_MAX;
     for (let tries = 0; tries < 14; tries++) {
-      const e = picker.pick(f.x, f.y, far);
+      const e = picker.pick(f.x, f.y, far, () => g.rng.next());
       if (!e) return false;
-      const t = Math.random();
-      const lane = Math.floor(Math.random() * e.lanes);
+      const t = g.rng.next();
+      const lane = Math.floor(g.rng.next() * e.lanes);
       const off = laneOffset(e, lane);
       const x = e.from.x + (e.to.x - e.from.x) * t - e.dirY * off,
         y = e.from.y + (e.to.y - e.from.y) * t + e.dirX * off;
@@ -178,7 +178,7 @@ export class TrafficSystem {
         } else if (d > DESPAWN - 10 * M) continue;
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
-      const def = weightedPick(VEHICLES, (v) => v.trafficWeight);
+      const def = g.rng.weighted(VEHICLES, (v) => v.trafficWeight);
       if (!def) return false;
       const v = g.spawnVehicle(def.id, x, y, Math.atan2(e.dirY, e.dirX));
       v.driver = 'ai';
@@ -186,7 +186,7 @@ export class TrafficSystem {
       v.brain = makeBrain('traffic');
       v.brain.edge = e;
       v.brain.lane = lane;
-      v.brain.cruise = rnd(0.72, 1.02);
+      v.brain.cruise = g.rng.range(0.72, 1.02);
       const s = e.road.speed * v.brain.cruise * 0.7;
       v.vx = e.dirX * s;
       v.vy = e.dirY * s;
@@ -213,9 +213,9 @@ export class TrafficSystem {
       if (spot.used) continue;
       if (!initial && g.camera.isVisible(spot.x, spot.y, 4 * M)) continue;
       if (!this.clearAt(spot.x, spot.y, 2.0 * M)) continue;
-      const def = weightedPick(VEHICLES, (v) => v.parkedWeight);
+      const def = g.rng.weighted(VEHICLES, (v) => v.parkedWeight);
       if (!def) return;
-      const v = g.spawnVehicle(def.id, spot.x, spot.y, spot.angle + rnd(-0.03, 0.03));
+      const v = g.spawnVehicle(def.id, spot.x, spot.y, spot.angle + g.rng.range(-0.03, 0.03));
       v.parked = true;
       spot.used = true;
       this.spots.set(v, spot);
@@ -229,16 +229,16 @@ export class TrafficSystem {
     if (this.parking.empty) return false;
     const f = g.focus();
     for (let tries = 0; tries < 16; tries++) {
-      const spot = this.parking.pick(f.x, f.y, 150 * M);
+      const spot = this.parking.pick(f.x, f.y, 150 * M, () => g.rng.next());
       if (!spot) return false;
       if (spot.used) continue;
       const d = dist(spot.x, spot.y, f.x, f.y);
       if (d > 150 * M || (!initial && d < 45 * M)) continue;
       if (!initial && g.camera.isVisible(spot.x, spot.y, 6 * M)) continue;
       if (!this.clearAt(spot.x, spot.y, 2.2 * M)) continue;
-      const def = weightedPick(VEHICLES, (v) => v.parkedWeight);
+      const def = g.rng.weighted(VEHICLES, (v) => v.parkedWeight);
       if (!def) return false;
-      const v = g.spawnVehicle(def.id, spot.x, spot.y, spot.angle + rnd(-0.04, 0.04));
+      const v = g.spawnVehicle(def.id, spot.x, spot.y, spot.angle + g.rng.range(-0.04, 0.04));
       v.parked = true;
       spot.used = true;
       this.spots.set(v, spot);
@@ -277,19 +277,19 @@ export class TrafficSystem {
       }
     }
     const npc = this.ejectDriver(v);
-    if (npc && npc.brain === 'civilian') npc.startFlee(v.x, v.y, rnd(8, 12));
+    if (npc && npc.brain === 'civilian') npc.startFlee(v.x, v.y, g.rng.range(8, 12));
     v.brain = null;
   }
 
   /** A civilian car got rammed hard by the player. */
   onRammed(v: Vehicle): void {
-    if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ') v.brain.panic = rnd(5, 9);
+    if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ') v.brain.panic = this.g.rng.range(5, 9);
   }
 
   /** A fright nearby (a car blowing up, a horn): drivers floor it. */
   panicNear(x: number, y: number, radius: number): void {
     for (const v of this.g.vehicleGrid.queryRadius(x, y, radius)) {
-      if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ' && dist(v.x, v.y, x, y) < radius) v.brain.panic = rnd(5, 9);
+      if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ' && dist(v.x, v.y, x, y) < radius) v.brain.panic = this.g.rng.range(5, 9);
     }
   }
 }

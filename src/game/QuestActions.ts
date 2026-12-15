@@ -1,4 +1,4 @@
-import { M, dist, rnd } from '../core/math';
+import { M, dist } from '../core/math';
 import type { QuestAction, QuestDef } from '../data/quests';
 import { makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
@@ -23,7 +23,7 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
     for (let i = 0; i < count; i++) {
       // loose huddle around the anchor
       const ang = (i / Math.max(1, count)) * Math.PI * 2 + (count > 1 ? 0.6 : 0),
-        r = count > 1 ? rnd(1.6, 3.2) * M : 0;
+        r = count > 1 ? g.rng.range(1.6, 3.2) * M : 0;
       const n = g.spawnNpc(a.npc, at.x + Math.cos(ang) * r, at.y + Math.sin(ang) * r, { tag: a.tag, character: i === 0 ? a.character : undefined });
       // scripted people wait where they are put until the quest gives them a role
       if (n.brain === 'civilian' || n.brain === 'follower') n.brain = 'contact';
@@ -39,8 +39,8 @@ export const QUEST_ACTIONS: { [K in QuestAction['do']]: (g: Game, a: ActionOf<K>
     const nav = g.world.nav;
     let made = 0;
     for (let tries = 0; tries < 40 && made < a.count; tries++) {
-      const ang = rnd(0, Math.PI * 2),
-        r = rnd(60, 95) * M;
+      const ang = g.rng.range(0, Math.PI * 2),
+        r = g.rng.range(60, 95) * M;
       const hitEdge = nav.nearestEdge(p.x + Math.cos(ang) * r, p.y + Math.sin(ang) * r, 30 * M, (e) => e.road.cls !== 'track' && e.from.core && e.to.core);
       if (!hitEdge || dist(hitEdge.x, hitEdge.y, p.x, p.y) < 45 * M || g.camera.isVisible(hitEdge.x, hitEdge.y, 6 * M)) continue;
       const e = hitEdge.edge;

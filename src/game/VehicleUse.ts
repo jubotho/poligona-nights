@@ -1,5 +1,5 @@
 import { TEXT } from '../data/text';
-import { M, clamp, clamp01, dist, lerp, rnd } from '../core/math';
+import { M, clamp, clamp01, dist, lerp } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
@@ -48,7 +48,7 @@ export class VehicleUse {
     const police = v.brain?.faction === 'police';
     if (hijacked) {
       const npc = g.traffic.ejectDriver(v);
-      if (npc && npc.brain === 'civilian') npc.startFlee(v.x, v.y, rnd(8, 12));
+      if (npc && npc.brain === 'civilian') npc.startFlee(v.x, v.y, g.rng.range(8, 12));
     }
     const stolen = !v.playerOwned;
     v.brain = null;
@@ -165,10 +165,10 @@ export class VehicleUse {
       const k = (11 * M * f * 1300) / v.mass;
       v.vx += Math.cos(a) * k;
       v.vy += Math.sin(a) * k;
-      v.spin += rnd(-3, 3) * f;
+      v.spin += g.rng.range(-3, 3) * f;
       this.damage(v, BLAST_DAMAGE * f * 0.9, byPlayer, 'explosion');
       // a destroyed car goes up moments later: chain explosions
-      if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = rnd(0.2, 0.55);
+      if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = g.rng.range(0.2, 0.55);
     }
     const p = g.player;
     const d = dist(x, y, p.x, p.y);
@@ -221,8 +221,8 @@ export class VehicleUse {
       v.smokeTimer -= dt;
       if (v.wreckTime < 22 && v.smokeTimer <= 0) {
         v.smokeTimer = 0.16;
-        fx.smoke(v.x + rnd(-8, 8), v.y + rnd(-8, 8), 1.6, 0.9, true);
-        if (v.wreckTime < 7) fx.fire(v.x + rnd(-12, 12), v.y + rnd(-8, 8), 1.2, true);
+        fx.smoke(v.x + fx.rng.range(-8, 8), v.y + fx.rng.range(-8, 8), 1.6, 0.9, true);
+        if (v.wreckTime < 7) fx.fire(v.x + fx.rng.range(-12, 12), v.y + fx.rng.range(-8, 8), 1.2, true);
       }
       return;
     }
@@ -237,8 +237,8 @@ export class VehicleUse {
     if (v.onFire) {
       v.fireTimer -= dt;
       fx.fire(hood.x, hood.y, 1.3, true);
-      if (Math.random() < 0.5) fx.smoke(hood.x, hood.y, 1.5, 0.95, true);
-      if (Math.random() < 0.2) fx.light(hood.x, hood.y, 9 * M, '255,150,60', 0.12);
+      if (fx.rng.next() < 0.5) fx.smoke(hood.x, hood.y, 1.5, 0.95, true);
+      if (fx.rng.next() < 0.2) fx.light(hood.x, hood.y, 9 * M, '255,150,60', 0.12);
       if (v.fireTimer <= 0) this.explode(v);
     } else if (v.healthFrac < 0.5) {
       v.smokeTimer -= dt;
@@ -258,10 +258,10 @@ export class VehicleUse {
       const prev = v.skidPrev[i];
       if (prev && dist(prev.x, prev.y, w.x, w.y) < 3 * M) {
         if (v.surface >= 1) fx.skid(prev.x, prev.y, w.x, w.y, 3.2, clamp01(v.skid) * 0.6);
-        else if (Math.random() < 0.5) fx.dust(w.x, w.y, v.vx, v.vy);
+        else if (fx.rng.next() < 0.5) fx.dust(w.x, w.y, v.vx, v.vy);
       }
       v.skidPrev[i] = w;
-      if (v.skid > 0.55 && v.surface >= 1 && Math.random() < 0.3) fx.smoke(w.x, w.y, 0.7, 0.1, false, v.vx * 0.2, v.vy * 0.2);
+      if (v.skid > 0.55 && v.surface >= 1 && fx.rng.next() < 0.3) fx.smoke(w.x, w.y, 0.7, 0.1, false, v.vx * 0.2, v.vy * 0.2);
     }
   }
 }

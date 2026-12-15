@@ -1,4 +1,4 @@
-import { M, approach, clamp, clamp01, damp } from '../core/math';
+import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
@@ -164,7 +164,7 @@ export class Vehicle extends Entity {
     if (this.health <= 0 && !this.onFire) {
       this.health = 0;
       this.onFire = true;
-      this.fireTimer = 2.6 + Math.random() * 1.2;
+      this.fireTimer = 2.6 + (hash32(this.id) % 1000) * 0.0012;
       return true;
     }
     return false;

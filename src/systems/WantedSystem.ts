@@ -1,6 +1,6 @@
 import { TEXT } from '../data/text';
 import type { Game } from '../Game';
-import { M, clamp, clamp01, dist, rnd, weightedPick } from '../core/math';
+import { M, clamp, clamp01, dist } from '../core/math';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { CRIMES, MAX_STARS, POLICE_RESPONSE, STAR_HEAT } from '../data/wanted';
@@ -236,13 +236,13 @@ export class WantedSystem {
     // dispatch sends units to where the suspect was last reported
     const p = this.seen || this.grace < 2 ? real : { x: this.lastKnownX, y: this.lastKnownY, vx: 0, vy: 0 };
     const nav = g.world.nav;
-    const def = weightedPick(this.response.vehicles, (v) => v.weight);
+    const def = g.rng.weighted(this.response.vehicles, (v) => v.weight);
     if (!def) return false;
     for (let tries = 0; tries < 18; tries++) {
       // prefer arriving from ahead of the suspect so chases feel like interceptions
       const speed = Math.hypot(p.vx, p.vy);
-      const base = speed > 4 * M ? Math.atan2(p.vy, p.vx) + rnd(-1.5, 1.5) : rnd(0, Math.PI * 2);
-      const r = rnd(60, 105) * M;
+      const base = speed > 4 * M ? Math.atan2(p.vy, p.vx) + g.rng.range(-1.5, 1.5) : g.rng.range(0, Math.PI * 2);
+      const r = g.rng.range(60, 105) * M;
       const x = p.x + Math.cos(base) * r,
         y = p.y + Math.sin(base) * r;
       const hit = nav.nearestEdge(x, y, 30 * M, (e) => e.road.cls !== 'service' && e.road.cls !== 'track' && e.from.core && e.to.core);

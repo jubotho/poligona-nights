@@ -28,7 +28,9 @@ async function boot(): Promise<void> {
   const audio = new AudioSynth();
   input.onFirstGesture(() => audio.unlock());
   const renderer = new Renderer(canvas, world);
-  const game = new Game(world, input, audio);
+  // `?seed=123` replays the same randomness (tests, bug reports); otherwise a fresh one
+  const seed = Number(new URLSearchParams(location.search).get('seed')) >>> 0 || (Math.random() * 2 ** 32) >>> 0;
+  const game = new Game(world, input, audio, seed);
   game.camera.projector = renderer.scene.projector;
   window.__game = game;
   window.__renderer = renderer;

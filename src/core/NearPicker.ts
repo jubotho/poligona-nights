@@ -46,7 +46,7 @@ export class NearPicker<T> {
   }
 
   /** A random item from the cells within `radius` of (x, y), every item equally likely; null when there are none. */
-  pick(x: number, y: number, radius: number, r: () => number = Math.random): T | null {
+  pick(x: number, y: number, radius: number, r: () => number): T | null {
     const c = this.cell;
     const found = this.found;
     found.length = 0;

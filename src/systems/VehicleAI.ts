@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { M, angleDiff, clamp, clamp01, dist, lerp, rnd } from '../core/math';
+import { M, angleDiff, clamp, clamp01, dist, lerp } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
@@ -112,7 +112,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
 }
 
 /** Shared recovery when the car is pressed against something. True while reversing. */
-function unstick(v: Vehicle, dt: number, wantsToMove: boolean): boolean {
+function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): boolean {
   const b = v.brain!;
   if (b.reversing > 0) {
     b.reversing -= dt;
@@ -125,7 +125,7 @@ function unstick(v: Vehicle, dt: number, wantsToMove: boolean): boolean {
   else b.stuck = Math.max(0, b.stuck - dt * 2);
   if (b.stuck > 1.6) {
     b.stuck = 0;
-    b.reversing = rnd(0.9, 1.5);
+    b.reversing = g.rng.range(0.9, 1.5);
   }
   return false;
 }
@@ -147,7 +147,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     b.lane = Math.min(b.lane, b.edge.lanes - 1);
   }
   let e: NavEdge = b.edge;
-  if (!b.next) b.next = nav.nextEdge(e, Math.random(), (o) => o.traffic);
+  if (!b.next) b.next = nav.nextEdge(e, g.rng.next(), (o) => o.traffic);
   let s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
   let remaining = e.length - s;
 
@@ -160,8 +160,8 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
       b.state = 'leaving';
     } else {
       b.edge = e = n;
-      b.lane = e.lanes > 1 && Math.random() < 0.25 ? Math.floor(Math.random() * e.lanes) : Math.min(b.lane, e.lanes - 1);
-      b.next = nav.nextEdge(e, Math.random(), (o) => o.traffic);
+      b.lane = e.lanes > 1 && g.rng.next() < 0.25 ? Math.floor(g.rng.next() * e.lanes) : Math.min(b.lane, e.lanes - 1);
+      b.next = nav.nextEdge(e, g.rng.next(), (o) => o.traffic);
       s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
       remaining = e.length - s;
     }
@@ -228,7 +228,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   if (blocked && b.waiting > 2.5) {
     b.honk -= dt;
     if (b.honk <= 0) {
-      b.honk = rnd(2.5, 5);
+      b.honk = g.rng.range(2.5, 5);
       v.hornTimer = 0.35;
       g.audio.horn(v.x, v.y, 0.45);
     }
@@ -248,7 +248,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   }
   target = Math.min(target, allowed);
   holdSpeed(v, target);
-  if (!blocked || squeezing) unstick(v, dt, target > 1 * M);
+  if (!blocked || squeezing) unstick(v, g, dt, target > 1 * M);
 }
 
 function deploy(v: Vehicle, g: Game): void {
@@ -344,7 +344,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
     b.path.length = 0;
   } else {
     if (b.repath <= 0 || b.pathI >= b.path.length) {
-      b.repath = 1.3 + rnd(0, 0.5);
+      b.repath = 1.3 + g.rng.range(0, 0.5);
       const nav = g.world.nav;
       const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
       const lead = aware ? 1.2 : 0;
@@ -382,5 +382,5 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   }
   holdSpeed(v, want);
   v.input.handbrake = Math.abs(v.input.steer) > 0.95 && v.speed > 16 * M;
-  unstick(v, dt, want > 1 * M);
+  unstick(v, g, dt, want > 1 * M);
 }

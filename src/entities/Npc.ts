@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
-import { M, angleLerp, chance, damp, dist, pick, rnd } from '../core/math';
+import { M, angleLerp, damp, dist } from '../core/math';
+import type { Rng } from '../core/math';
 import type { NpcTypeDef } from '../data/npcs';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
@@ -18,12 +19,12 @@ export class Npc extends Entity {
   brain: NpcTypeDef['brain'];
   state: NpcState = 'walk';
   readonly look: { shirt: string; pants: string; skin: string; hair: string };
-  readonly pace = rnd(0.85, 1.15);
+  readonly pace: number;
 
   // pavement wandering
   edge: NavEdge | null = null;
-  side = chance(0.5) ? 1 : -1;
-  lateral = rnd(0.2, 0.9);
+  side: number;
+  lateral: number;
   idleTimer = 0;
   stuckTimer = 0;
   // running away from a scare
@@ -35,7 +36,7 @@ export class Npc extends Entity {
   alertDelay = -1;
   // police: where they last saw the player
   sees = false;
-  senseTimer = rnd(0, 0.2);
+  senseTimer: number;
   lastSeenX = 0;
   lastSeenY = 0;
   path: NavNode[] = [];
@@ -47,18 +48,23 @@ export class Npc extends Entity {
   /** The unit this officer climbed out of. */
   homeVehicle: Vehicle | null = null;
   // presentation + misc
-  walkPhase = rnd(0, 6);
+  walkPhase: number;
   /** Dialog contact shown as a portrait (character id). */
   character = '';
   /** Leaves the world as soon as nobody is looking. */
   fading = false;
 
-  constructor(type: NpcTypeDef) {
+  constructor(type: NpcTypeDef, rng: Rng) {
     super();
     this.type = type;
     this.brain = type.brain;
+    this.pace = rng.range(0.85, 1.15);
+    this.side = rng.chance(0.5) ? 1 : -1;
+    this.lateral = rng.range(0.2, 0.9);
+    this.senseTimer = rng.range(0, 0.2);
+    this.walkPhase = rng.range(0, 6);
     const l = type.look;
-    this.look = { shirt: pick(l.shirts), pants: pick(l.pants), skin: pick(l.skins), hair: pick(l.hairs) };
+    this.look = { shirt: rng.pick(l.shirts), pants: rng.pick(l.pants), skin: rng.pick(l.skins), hair: rng.pick(l.hairs) };
     this.radius = 0.42 * M * (0.92 + l.build * 0.08);
   }
 
@@ -84,7 +90,7 @@ export class Npc extends Entity {
         v.passengers = v.passengers.filter((o) => o !== this);
         const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 0.8 * M), v.y + Math.cos(v.angle) * (v.halfW + 0.8 * M), this.radius + 2);
         this.place(q.x, q.y, v.angle);
-        this.startFlee(v.x, v.y, rnd(6, 10));
+        this.startFlee(v.x, v.y, g.rng.range(6, 10));
         return;
       }
       // riding: glued to the seat
@@ -143,9 +149,9 @@ function wander(n: Npc, g: Game, dt: number): void {
   const t = edgeTarget(n, n.edge);
   const before = dist(n.x, n.y, t.x, t.y);
   if (steer(n, t.x, t.y, n.type.walk * n.pace * M, dt, 1.4 * M)) {
-    n.edge = g.world.pedNav.nextEdge(n.edge, Math.random());
-    if (chance(0.07)) n.idleTimer = rnd(1.5, 5);
-    if (chance(0.1)) n.side = -n.side;
+    n.edge = g.world.pedNav.nextEdge(n.edge, g.rng.next());
+    if (g.rng.chance(0.07)) n.idleTimer = g.rng.range(1.5, 5);
+    if (g.rng.chance(0.1)) n.side = -n.side;
     return;
   }
   // walls in the way? give up on this edge after a while
@@ -153,11 +159,11 @@ function wander(n: Npc, g: Game, dt: number): void {
   if (n.stuckTimer > 1.6) {
     n.stuckTimer = 0;
     n.side = -n.side;
-    n.edge = g.world.pedNav.nextEdge(n.edge, Math.random());
+    n.edge = g.world.pedNav.nextEdge(n.edge, g.rng.next());
   }
 }
 
-function flee(n: Npc, dt: number): void {
+function flee(n: Npc, g: Game, dt: number): void {
   n.fleeTimer -= dt;
   let dx = n.x - n.fleeX,
     dy = n.y - n.fleeY;
@@ -169,7 +175,7 @@ function flee(n: Npc, dt: number): void {
   else n.stuckTimer = Math.max(0, n.stuckTimer - dt);
   if (n.stuckTimer > 0.35) {
     n.stuckTimer = 0;
-    n.fleeTurn = (chance(0.5) ? 1 : -1) * rnd(0.9, 1.6);
+    n.fleeTurn = (g.rng.chance(0.5) ? 1 : -1) * g.rng.range(0.9, 1.6);
   }
   n.fleeTurn = damp(n.fleeTurn, 0, 0.6, dt);
   const c = Math.cos(n.fleeTurn),
@@ -201,7 +207,7 @@ function sense(n: Npc, g: Game, dt: number): number {
 function pathTo(n: Npc, g: Game, tx: number, ty: number, speed: number, dt: number): void {
   n.pathTimer -= dt;
   if (n.pathTimer <= 0) {
-    n.pathTimer = 1.1 + rnd(0, 0.4);
+    n.pathTimer = 1.1 + g.rng.range(0, 0.4);
     const nav = g.world.pedNav;
     const a = nav.nearestNode(n.x, n.y, 80 * M),
       b = nav.nearestNode(tx, ty, 80 * M);
@@ -240,9 +246,9 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   civilian(n, g, dt) {
     if (n.alertDelay >= 0) {
       n.alertDelay -= dt;
-      if (n.alertDelay < 0) n.startFlee(n.fleeX, n.fleeY, rnd(6, 10));
+      if (n.alertDelay < 0) n.startFlee(n.fleeX, n.fleeY, g.rng.range(6, 10));
     }
-    if (n.state === 'flee') flee(n, dt);
+    if (n.state === 'flee') flee(n, g, dt);
     else {
       n.state = 'walk';
       wander(n, g, dt);
