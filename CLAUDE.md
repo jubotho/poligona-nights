@@ -82,7 +82,7 @@ docs stay in English; credits for map data and imagery stay as their owners writ
    in the pre-commit hook (`.githooks/`, set up by `npm install`); never bypass it.
    Before committing anything that touches gameplay, rendering or `src/data/`, also run
    `npm run smoke`: it plays the core loop in headless Chromium (start in your car, a car
-   through a pedestrian, an arrest, payphone → mission, hospital, first and third person,
+   through a pedestrian, an arrest, payphone → mission, hospital, a taxi drop-off, first and third person,
    map, pause, a minute of traffic, then a phone with real touches) and fails on
    any console error. Add a smoke step when you add a feature the player must be able
    to do.

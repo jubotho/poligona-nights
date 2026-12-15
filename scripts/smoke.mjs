@@ -219,6 +219,43 @@ try {
   check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
 
+  // ---- the taxi job on the real map: steal the cab, pick Doncho up at Gabco, then park at
+  // „Лигурия“ and get out (F): Doncho climbs out with you and that is the drop-off
+  const back = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
+  const cabRun = await game(() => {
+    const g = window.__game, qs = g.quests;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const park = (x, y, angle) => Object.assign(g.player.vehicle, { x, y, px: x, py: y, angle, pangle: angle, vx: 0, vy: 0, speed: 0 });
+    qs.completed.add('tsarigradsko_boost');
+    if (!qs.start('yellow_cab_hustle')) return { stage: 'start' };
+    run(5);
+    const cab = g.vehicles.find((v) => v.tag === 'cab_spare');
+    g.player.place(cab.x + 3 * 14, cab.y, 0);
+    g.vehicleUse.enter(cab);
+    run(30);
+    if (qs.active?.index !== 1) return { stage: 'steal' };
+    const gabco = g.world.resolveAnchor(qs.active.def.steps[1].at);
+    park(gabco.x, gabco.y, gabco.angle);
+    for (let i = 0; i < 1200 && !g.player.vehicle.passengers.length; i++) run(1);
+    if (qs.active?.index !== 2 || !g.player.vehicle.passengers.length) return { stage: 'pick up' };
+    const drop = g.world.resolveAnchor(qs.active.def.steps[3].at);
+    park(drop.x, drop.y, drop.angle);
+    run(3);
+    return { stage: 'parked', drop: drop.label };
+  });
+  check('taxi job: cab stolen, Doncho on board, parked at the drop-off', cabRun.stage === 'parked', JSON.stringify(cabRun));
+  await page.keyboard.press('f');
+  await until(() => !window.__game.player.vehicle);
+  const dropOff = await game(() => {
+    const g = window.__game;
+    g.quests.active.timer = 0.05; // the gang cars' 40 s chase, skipped
+    for (let i = 0; i < 10; i++) g.step(1 / 60);
+    return { done: g.quests.completed.has('yellow_cab_hustle'), banner: g.messages.banner?.title ?? '', quest: g.quests.active?.def.id ?? '' };
+  });
+  check('taxi job: getting out at „Лигурия“ drops Doncho off', dropOff.done && dropOff.banner === 'МИСИЯТА Е ИЗПЪЛНЕНА', JSON.stringify(dropOff));
+  // back where the hospital left you, nobody after you (the stolen cab put the police on you)
+  await game((p) => { window.__game.wanted.clear(); window.__game.player.place(p.x, p.y, 0); }, back);
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');

@@ -235,6 +235,29 @@ describe('QuestSystem state machine', () => {
     expect(qs.active).toBeNull();
   });
 
+  it('DELIVER_VEHICLE also counts when you got out of the car in the spot, the passenger with you', () => {
+    const qs = new QuestSystem(host, [
+      quest('q', [{ type: 'DELIVER_VEHICLE', tag: 'cab', withNpc: 'courier', at: at(3, 0), radius: 8, text: 'Drop at {place}' }]),
+    ]);
+    qs.start('q');
+    host.moveTo(3, 0);
+    // the car is still down the road: walking there is not a delivery
+    host.entities.set('cab', { exists: true, alive: true, x: 3000 + 20 * M, y: 0 });
+    host.entities.set('courier', { exists: true, alive: true, x: 3000 + 2 * M, y: 0 });
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.bringCar);
+    // parked in the spot, but the passenger is lost somewhere
+    host.entities.set('cab', { exists: true, alive: true, x: 3000 + 3 * M, y: 0 });
+    host.entities.set('courier', { exists: true, alive: true, x: 0, y: 0 });
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.passenger);
+    // he climbed out beside you
+    host.entities.set('courier', { exists: true, alive: true, x: 3000 + 2 * M, y: 0 });
+    tick(qs);
+    expect(qs.active).toBeNull();
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
   it('TALK_TO_NPC offers the dialog for the tagged NPC and advances when it ends', () => {
     const qs = new QuestSystem(host, [
       quest('q', [{ type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'confront', text: 'talk', onDone: [{ do: 'dismiss', tag: 'kiro' }] }, { type: 'SURVIVE_TIMER', seconds: 30, text: 'wait' }]),

@@ -77,7 +77,12 @@ const MALL_LOT: AnchorSpec = { kind: 'landmark', name: 'Electrip - The Mall outd
 const ANDY_YARD: AnchorSpec = { kind: 'road', name: 'Иван Абаджиев', t: 0.22, snap: 'yard', fallback: rel(0.45, 0.45, 'yard') };
 const GABCO: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'road', fallback: rel(0.3, 0.3) };
 const GABCO_CURB: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb', fallback: rel(0.3, 0.3, 'curb') };
-const LIGURIA: AnchorSpec = { kind: 'landmark', name: 'Liguria', label: '„Лигурия“', snap: 'road', fallback: rel(0.08, 0.8) };
+// on ul. Usmivka in front of the restaurant's block: the road nearest to the restaurant is a
+// lane behind the block that runs under a grove, where Google's city is a wall of trees
+const LIGURIA: AnchorSpec = {
+  kind: 'near', of: { kind: 'landmark', name: 'Liguria', snap: 'none' }, dist: 24, bearing: 223, snap: 'road',
+  label: '„Лигурия“', fallback: rel(0.08, 0.8),
+};
 const CAB_SPOT: AnchorSpec = { kind: 'landmark', name: 'McDonald', snap: 'yard', fallback: rel(0.25, 0.72, 'yard') };
 const KIRO_YARD: AnchorSpec = { kind: 'road', name: 'Петър Протич', t: 0.72, snap: 'yard', fallback: rel(0.55, 0.52, 'yard') };
 const KIRO_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 7, bearing: 40, snap: 'none' };

@@ -172,12 +172,15 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       if (!step.at) return true;
       const p = host.questPlayer();
       const a = host.resolveAnchor(step.at);
-      if (!near(ctx, a.x, a.y, step.radius ?? 7)) return false;
-      if (step.tag && p.vehicleTag !== step.tag) {
-        ctx.q.hint = TEXT.mission.hints.bringCar;
+      const inSpot = (o: TaggedState): boolean => o.exists && o.alive && Math.hypot(o.x - a.x, o.y - a.y) <= (step.radius ?? 7) * PX_PER_M;
+      // Out of the car, it still counts once the car stands in the spot: getting out there is
+      // what "drop him off" means to a player (the passenger climbs out with you).
+      const out = !!step.tag && p.vehicleTag !== step.tag;
+      if (!inSpot(out ? host.tagged(step.tag!) : { exists: true, alive: true, x: p.x, y: p.y })) {
+        if (out) ctx.q.hint = TEXT.mission.hints.bringCar;
         return false;
       }
-      if (step.withNpc && !host.passengerTags().includes(step.withNpc)) {
+      if (step.withNpc && !(out ? inSpot(host.tagged(step.withNpc)) : host.passengerTags().includes(step.withNpc))) {
         ctx.q.hint = TEXT.mission.hints.passenger;
         return false;
       }
@@ -185,7 +188,7 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
         ctx.q.hint = TEXT.mission.hints.loseCops;
         return false;
       }
-      if (p.speed > 4 * PX_PER_M) {
+      if (!out && p.speed > 4 * PX_PER_M) {
         ctx.q.hint = TEXT.mission.hints.stop;
         return false;
       }
