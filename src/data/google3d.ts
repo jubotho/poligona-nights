@@ -25,6 +25,12 @@ export const GOOGLE_3D = {
     errorTarget: 10,
     memory: { minTiles: 2500, maxTiles: 4000, minBytes: 0.2e9, maxBytes: 0.3e9 },
     decode: { jobs: 16, dracoThreads: 4 },
+    /**
+     * The ground (`terrain` below) over the same square in cells of 4 m, not 2 m: a
+     * quarter of the work for each measurement, and the overhead camera keeps coarser
+     * tiles round the player. Measured at most once a second.
+     */
+    terrain: { texels: 160, detail: 320, edge: 16, bump: 2, every: 1 },
   },
   /**
    * Days the player's browser keeps a downloaded tile before fetching it again
@@ -35,7 +41,8 @@ export const GOOGLE_3D = {
   /**
    * The real ground everything we draw stands on (render/three/TerrainMap.ts): the city
    * seen from straight above, `size` metres square round the player, in `texels`²
-   * heights, taken every `every` seconds and kept. It moves with the player in steps of
+   * heights, taken at most every `every` seconds when tiles have come in or the player
+   * has moved on, and kept. It moves with the player in steps of
    * `step` metres (a whole number of texels), so every measurement lands on the same
    * cells. Tiles round the player are kept loaded as sharp as `detail` pixels across
    * `size` would need.

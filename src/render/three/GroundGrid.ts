@@ -51,14 +51,19 @@ export class GroundGrid {
   merge(i0: number, j0: number, w: number, h: Float32Array, e: Float32Array): number {
     let changed = 0;
     for (let r = 0; r < w; r++) {
-      for (let q = 0; q < w; q++) {
-        const err = e[r * w + q]!;
-        const c = this.chunk(i0 + q, j0 + r, true)!;
-        const k = this.at(i0 + q, j0 + r);
-        if (!(err < c.e[k]! * 0.9)) continue;
-        c.e[k] = err;
-        c.h[k] = h[r * w + q]!;
-        changed++;
+      const j = j0 + r;
+      // a row crosses a chunk border every CHUNK cells: look the chunk up once per run
+      for (let q = 0; q < w; ) {
+        const i = i0 + q;
+        const c = this.chunk(i, j, true)!;
+        const end = Math.min(w, q + CHUNK - (i - Math.floor(i / CHUNK) * CHUNK));
+        for (let k = this.at(i, j); q < end; q++, k++) {
+          const err = e[r * w + q]!;
+          if (!(err < c.e[k]! * 0.9)) continue;
+          c.e[k] = err;
+          c.h[k] = h[r * w + q]!;
+          changed++;
+        }
       }
     }
     return changed;

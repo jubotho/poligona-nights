@@ -80,7 +80,7 @@ export class GoogleTiles3D {
     turn.rotation.y = Math.PI;
     turn.add(tiles.group);
     this.group.add(turn);
-    this.terrain = new TerrainMap(tiles, this.group, renderer);
+    this.terrain = new TerrainMap(tiles, this.group, renderer, TOUCH_FIRST ? { ...GOOGLE_3D.terrain, ...GOOGLE_3D.phone.terrain } : GOOGLE_3D.terrain);
     // the tiles are photographs: lit by nothing, shadowing nothing of ours
     tiles.addEventListener('load-model', (e: { scene: THREE.Object3D; tile: { geometricError?: number } }) => {
       const error = e.tile.geometricError ?? 1e3;
