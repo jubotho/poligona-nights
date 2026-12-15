@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**Licences are the owner's, not ours.** "спри да се занимаваш с тези лицензи, вече си
+плащаме на cesium и нямаме проблеми с тях… остави това на мен". Asked about the
+multiplayer stack, the answer kept adding caveats about Google's terms and the imagery.
+The owner pays for Cesium ion and handles every licence and terms-of-use question:
+agents never research, raise or warn about them, nor plan steps around them. Rules
+already written (keys never committed, attribution shown, imagery git-ignored) stay
+until the owner changes them.
+
 **Money comes by itself, the police take half; Shift runs, Space jumps.** "много трудно
 се изкарват пари", "давай по 5 долара на секунда до 5000 долара", "ако полицията те хване
 - губиш половината си пари", "със шифт - тичане", "спейс - подскача, вместо да прави това

@@ -57,6 +57,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   asked. Google's trees stay as they are.
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
   smoke phone step); a phone plays in third person only.
+- **Licences are the owner's.** Licences and terms of use (Cesium ion, Google's tiles,
+  the imagery, any data) are the owner's to handle: never research, raise or warn
+  about them, nor add steps for them to a plan. The rules below stay as written until
+  the owner changes them.
 
 ## Non-negotiable engine rules
 
