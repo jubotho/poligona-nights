@@ -248,7 +248,7 @@ export class Actors3D {
     const marker = playing && !this.space ? g.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
     if (marker) {
-      const color = marker.label === TEXT.gps.waypoint ? CYAN : PINK;
+      const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
       const mx = marker.x * S,
         mz = marker.y * S;

@@ -107,6 +107,7 @@ export const TEXT = {
     objective: 'ЦЕЛ',
     waypoint: 'ТОЧКА',
     payphone: 'ТЕЛЕФОН',
+    job: 'ПОРЪЧКА',
     reached: 'Стигна до точката',
   },
 

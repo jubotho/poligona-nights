@@ -103,12 +103,13 @@ export const ENCOUNTERS = {
   giveUp: { base: 300, perKm: 240 },
   /** Metres kept from payphones and doors, so that F there still answers or goes in. */
   clear: 14,
-  /** Shown on the minimap only this close, in metres: you come across them, the map does not lead you. */
-  minimap: 70,
 };
 
-/** The mark over someone who has a job for you, in 3D and on the minimap. */
-export const JOB_MARK = { color: '#ffd23a' };
+/**
+ * The mark over someone who has a job for you (3D and minimap), and the colour of the
+ * side line: the blue arrow to the nearest job, its beacon and its marker on the maps.
+ */
+export const JOB_MARK = { color: '#ffd23a', side: '#3d8bff' };
 
 /**
  * The word a kind of place is called by, put before its mapped name in the lines

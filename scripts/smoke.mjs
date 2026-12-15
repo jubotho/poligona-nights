@@ -431,13 +431,17 @@ try {
     const job = g.encounters.meet(8, 60, false, 'lost_thing');
     const n = job && g.npcs.find((o) => o.alive && o.hails);
     if (!n) return { job: !!job };
+    // the blue arrow leads to them from afar
+    g.player.place(n.x + 60 * 14, n.y, Math.PI);
+    const far = g.gps.side();
+    const arrow = far?.label === 'ПОРЪЧКА' && Math.hypot(far.x - n.x, far.y - n.y) < 1;
     g.player.place(n.x + 2 * 14, n.y, Math.PI);
     g.player.lookYaw = Math.PI;
-    return { job: true, id: job.quest.id, giver: n.character, talk: n.talk };
+    return { job: true, id: job.quest.id, giver: n.character, talk: n.talk, arrow };
   });
   await steps(3);
   const hail = await game(() => window.__game.interaction.prompt);
-  check('someone with a job stands on the street, a mark over their head', met.job && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
+  check('someone with a job stands on the street, a mark over their head, a blue arrow to them', met.job && met.arrow && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
   await page.waitForTimeout(400);
   await shot('3d-job');
   await page.keyboard.press('f');
@@ -449,9 +453,10 @@ try {
   }
   const took = await game(() => {
     const g = window.__game, q = g.quests.active, m = g.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
-    return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk };
+    const side = g.gps.side(), main = g.gps.main();
+    return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk, blue: !!side?.side && side.x === m?.x, red: !!main };
   });
-  check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item, JSON.stringify(took));
+  check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item && took.blue && !took.red, JSON.stringify(took));
   const found = await game(() => {
     const g = window.__game, q = g.quests.active, pk = g.pickups.find((p) => p.active && p.tag.startsWith(q.def.id));
     g.player.place(pk.x, pk.y, 0);

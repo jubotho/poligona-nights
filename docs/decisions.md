@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**A blue arrow to the nearest job, beside the red one.** "имам червена стрелка за
+МЕЙН quest линията ми, това е супер; може ли да имам СИНЯ стрелка за НАЙ-близкия side
+quest?" The red arrow keeps the main line (a story objective, your waypoint, a ringing
+payphone); a blue one, inside it, points at the nearest person with a job, or at the
+objective of the job being done, whose beacon and map marker are blue too. This
+replaces "the map does not lead you there" in the entry below: people with a job now
+show on the minimap at any distance (held at its rim).
+
 **Jobs on the street, made up from the real map.** Asked "трябва да имаме повече
 quest-ове… можем ли да генерираме „автоматично“ куестове, за да има и рандом елемент,
 но да са добри?", the owner heard the options (hand-written missions, templates filled
@@ -23,8 +31,8 @@ in from the map, a director of small scenes, a language model) and added: "ще 
 jobs are templates (`src/data/jobs.ts`) filled in with real mapped places of the
 district (blocks, stops, pharmacies, parcel lockers) from the game's seed. Someone
 appears out of sight with a mark over their head; you come across them, the map does
-not lead you there (the minimap shows them only up close), never during a quest, and
-you may say no. A language model writing missions waits for free conversations.
+not lead you there (the minimap shows them only up close; replaced the same day by the
+blue arrow above), never during a quest, and you may say no. A language model writing missions waits for free conversations.
 
 **Real sports cars, faster than the M5 and louder.** The owner asked for "нови и
 по-яки коли… вдъхнови се от разни яки спортни моделчета… реалистично", that "вдигат

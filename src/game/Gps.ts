@@ -4,7 +4,10 @@ import type { Vec2 } from '../core/math';
 import type { Game } from '../Game';
 import type { QuestMarker } from '../systems/QuestSystem';
 
-/** The GPS: what the arrow points at, the route to it, the player's waypoint and street name. */
+/** Where an arrow points; `side`: a job's (the blue arrow), not the main line's (the red one). */
+export type GpsTarget = QuestMarker & { label: string; side: boolean };
+
+/** The GPS: what the arrows point at, the route, the player's waypoint and street name. */
 export class Gps {
   waypoint: Vec2 | null = null;
   path: Vec2[] = [];
@@ -24,17 +27,53 @@ export class Gps {
     this.routeTimer = 0;
   }
 
-  /** Where the GPS arrow points: mission objective → custom waypoint → ringing phone. */
-  target(): (QuestMarker & { label: string }) | null {
+  /** What the route and the beacon lead to: the main line first, else the job being done. */
+  target(): GpsTarget | null {
+    return this.main() ?? this.job();
+  }
+
+  /** The main line (the red arrow): story objective → custom waypoint → ringing phone. */
+  main(): GpsTarget | null {
     const g = this.g;
-    const m = g.quests.marker();
-    if (m) return { ...m, label: TEXT.gps.objective };
-    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint };
-    if (!g.quests.active) {
-      const ph = g.payphones.find((q) => q.ringing);
-      if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone };
+    const q = g.quests.active;
+    if (q && g.quests.story(q.def.id)) {
+      const m = g.quests.marker();
+      if (m) return { ...m, label: TEXT.gps.objective, side: false };
+    }
+    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint, side: false };
+    if (!q) {
+      const ph = g.payphones.find((p) => p.ringing);
+      if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone, side: false };
     }
     return null;
+  }
+
+  /** The side line (the blue arrow): the job being done, else the nearest person with one. */
+  side(): GpsTarget | null {
+    const g = this.g;
+    const job = this.job();
+    if (job || g.quests.active) return job;
+    const f = g.focus();
+    let best: GpsTarget | null = null,
+      bestD = Infinity;
+    for (const n of g.npcs) {
+      if (!n.alive || !n.hails) continue;
+      const d = dist(n.x, n.y, f.x, f.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: n.x, y: n.y, radius: 0, kind: 'person', label: TEXT.gps.job, side: true };
+      }
+    }
+    return best;
+  }
+
+  /** The objective of a job (not a story mission) being done. */
+  private job(): GpsTarget | null {
+    const g = this.g;
+    const q = g.quests.active;
+    if (!q || g.quests.story(q.def.id)) return null;
+    const m = g.quests.marker();
+    return m && { ...m, label: TEXT.gps.job, side: true };
   }
 
   /** A click on the map drops a waypoint, or clears the one under the cursor. */

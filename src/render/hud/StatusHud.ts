@@ -1,6 +1,8 @@
 import { TEXT } from '../../data/text';
 import { M, TAU, clamp, clamp01, dist } from '../../core/math';
 import { getCharacter } from '../../data/characters';
+import { JOB_MARK } from '../../data/jobs';
+import type { GpsTarget } from '../../game/Gps';
 import { MAX_STARS } from '../../data/wanted';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Game } from '../../Game';
@@ -256,10 +258,16 @@ export class StatusHud {
     this.k.text(c, text, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
   }
 
-  /** Directional arrow orbiting the player, pointing at the active objective. */
+  /** Arrows orbiting the player: red to the main line, blue (inside it) to the nearest job. */
   gpsArrow(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const t = g.gps.target();
-    if (!t || g.dialog.active || g.player.dead) return;
+    if (g.dialog.active || g.player.dead) return;
+    const main = g.gps.main();
+    if (main) this.arrow(c, g, w, h, main, PINK, 1);
+    const side = g.gps.side();
+    if (side) this.arrow(c, g, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
+  }
+
+  private arrow(c: CanvasRenderingContext2D, g: Game, w: number, h: number, t: GpsTarget, color: string, scale: number): void {
     const f = g.focus();
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
@@ -267,13 +275,13 @@ export class StatusHud {
     // the arrow circles the screen centre; "up" is straight ahead, where you look
     const s = { x: w / 2, y: h / 2 };
     const ang = Math.atan2(t.y - f.y, t.x - f.x) - g.player.lookYaw - Math.PI / 2;
-    const R = Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3;
+    const R = (Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3) * scale;
     const ax = s.x + Math.cos(ang) * R,
       ay = s.y + Math.sin(ang) * R;
     c.save();
     c.translate(ax, ay);
     c.rotate(ang);
-    c.fillStyle = PINK;
+    c.fillStyle = color;
     c.strokeStyle = 'rgba(8,6,20,0.9)';
     c.lineWidth = 3;
     c.beginPath();
