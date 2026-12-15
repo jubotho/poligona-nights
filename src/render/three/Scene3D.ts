@@ -6,6 +6,7 @@ import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import { newSky, skyAt, sunDirection } from '../../systems/DayClock';
+import type { QualityLevel } from '../../data/quality';
 import type { ViewDef } from '../../data/views';
 import type { Room } from '../../world/RoomPlacement';
 import { Actors3D } from './Actors3D';
@@ -40,6 +41,8 @@ export class Scene3D {
   readonly camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.12, 700);
   /** The view the camera was last set up for, and what its rig reported. */
   private viewDef: ViewDef | null = null;
+  /** The quality step the view is drawn at (set by the Renderer). */
+  private quality: QualityLevel = { pixelRatio: 1, errorTarget: 20, distance: 1 };
   private rig: RigFrame = { body: true };
   /** The sky dome (sun, clouds, moon, stars) and the light of the hour, from the clock. */
   private sky = new Sky3D(DAY_CYCLE.clouds.cover, DAY_CYCLE.clouds.wind);
@@ -196,15 +199,27 @@ export class Scene3D {
   }
 
   // ------------------------------------------------------------------- views
-  /** Lens, clipping, sky and fog for a view. */
+  /**
+   * Lens, clipping, sky and fog for a view, drawn as far as the quality step allows.
+   * What the player could see (`sees`, `bounds`) keeps the view's whole distance: the
+   * game is the same on every step, only the fog comes closer.
+   */
   private setView(view: ViewDef): void {
     this.viewDef = view;
     const c = this.camera;
+    const d = view.drawDistance * this.quality.distance;
     c.fov = view.fov;
-    c.far = view.drawDistance * 1.6;
+    c.far = d * 1.6;
     c.updateProjectionMatrix();
-    this.fog.near = view.drawDistance * 0.3;
-    this.fog.far = view.drawDistance;
+    this.fog.near = d * 0.3;
+    this.fog.far = d;
+  }
+
+  /** How sharp and how far the view is drawn (src/data/quality.ts). */
+  setQuality(q: QualityLevel): void {
+    this.quality = q;
+    this.google?.setDetail(q.errorTarget);
+    if (this.viewDef) this.setView(this.viewDef);
   }
 
   // ------------------------------------------------------------------- rooms

@@ -2,11 +2,8 @@
  * How Google's Photorealistic 3D Tiles are loaded (render/three/GoogleTiles3D.ts).
  */
 export const GOOGLE_3D = {
-  /**
-   * How sharp the city is: the screen-space error, in pixels, tiles are refined down to.
-   * Lower is sharper and downloads more; Google's recommended setting is 20.
-   */
-  errorTarget: 6,
+  // How sharp the city is (`errorTarget`) depends on how fast the device draws: QUALITY
+  // in src/data/quality.ts.
   /** Tiles kept in memory before the least recently seen are dropped. */
   memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.6e9, maxBytes: 0.9e9 },
   /**
@@ -17,12 +14,11 @@ export const GOOGLE_3D = {
    */
   decode: { jobs: 48, dracoThreads: 8 },
   /**
-   * On a phone or tablet (src/core/Device.ts): a little less sharp and far less memory,
+   * On a phone or tablet (src/core/Device.ts): far less memory,
    * or the browser closes the page (an iPhone allows a tab well under a gigabyte). Only
    * what is held in memory shrinks: the browser's tile cache (`cacheDays`) is the same.
    */
   phone: {
-    errorTarget: 10,
     memory: { minTiles: 2500, maxTiles: 4000, minBytes: 0.2e9, maxBytes: 0.3e9 },
     decode: { jobs: 16, dracoThreads: 4 },
     /**

@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-15
 
+**Smooth on a phone first; the frame rate always on screen.** "за телефон е доста
+по-зле"; the owner asked for the ground measurement off the game's thread, fewer draw
+calls for people and cars, then a quality that adapts to the phone, and: "винаги
+показвай фпс-тата някъде на екрана, прозрачно, но е удобно да се виждат дори и на
+мобилно". The engine stays Three.js: Google's city costs the same in any browser
+engine, and what was slow was ours. The view steps down a ladder of quality
+(`src/data/quality.ts`: resolution, Google's detail, fog distance) when frames are
+slow and back up when fast; the game itself is the same on every step. The frame rate
+(and the step, once it has stepped down) is drawn faint: under the minimap's street
+plate on a phone, in the bottom-right corner on a computer.
+
 **Two burger restaurants on Цариградско you can walk into.** "искам да мога да вляза в
 мак доналдсите, те са два на Цариградско шосе… максимално ралистизно… поейки, маси,
 каси поръчки, даже истинско меню". Both stand where the real ones are, with tills,

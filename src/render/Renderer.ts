@@ -1,5 +1,8 @@
 import { TOUCH_FIRST } from '../core/Device';
 import { TOUCH } from '../data/phone';
+import { QUALITY, QUALITY_STEPS } from '../data/quality';
+import type { QualityLevel } from '../data/quality';
+import { QualityGovernor } from './QualityGovernor';
 import type { Game } from '../Game';
 import type { WorldMap } from '../world/WorldMap';
 import { HudRenderer } from './HudRenderer';
@@ -24,6 +27,12 @@ export class Renderer {
   h = 720;
   /** Counters for debugging / automated checks. */
   stats = { vehicles: 0, npcs: 0 };
+  /** The quality ladder of this device, and the step the view is drawn at. */
+  readonly levels: QualityLevel[] = TOUCH_FIRST ? QUALITY.phone : QUALITY.computer;
+  private readonly governor = new QualityGovernor(QUALITY_STEPS, this.levels.length);
+  /** `?quality=N` holds a step (testing); null: the governor picks. */
+  private readonly held: number | null;
+  private lastFrame = -1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -36,7 +45,20 @@ export class Renderer {
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
     this.hud = new HudRenderer(new MapLayer(world, this.imagery), world);
     this.scene = new Scene3D(canvas, world);
+    const q = new URLSearchParams(location.search).get('quality');
+    this.held = q === null || q === '' || !Number.isFinite(Number(q)) ? null : Math.max(0, Math.min(this.levels.length - 1, Math.round(Number(q))));
+    this.governor.level = this.held ?? 0;
+    this.scene.setQuality(this.quality);
     this.resize();
+  }
+
+  /** The quality step the view is drawn at now. */
+  get quality(): QualityLevel {
+    return this.levels[this.governor.level]!;
+  }
+
+  get qualityStep(): number {
+    return this.governor.level;
   }
 
   resize(): void {
@@ -48,12 +70,25 @@ export class Renderer {
     this.canvas.height = Math.round(this.h * this.dpr);
     this.canvas.style.width = this.w + 'px';
     this.canvas.style.height = this.h + 'px';
-    this.scene.resize(this.w, this.h, this.dpr);
+    // the 3D view as sharp as the quality step allows; the HUD stays sharp
+    this.scene.resize(this.w, this.h, Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
+  }
+
+  /** Judges this frame's speed; on a new quality step, draws at it from now on. */
+  private pace(g: Game): void {
+    const now = performance.now();
+    const dt = this.lastFrame < 0 ? 0 : (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    const judge = this.held === null && g.state === 'playing' && !document.hidden;
+    if (!this.governor.frame(dt, judge)) return;
+    this.scene.setQuality(this.quality);
+    this.resize();
   }
 
   render(g: Game, alpha: number, fps: number): void {
     const ctx = this.ctx;
     const s3 = this.scene;
+    this.pace(g);
     g.camera.resize(this.w, this.h);
     this.imagery?.beginFrame();
     s3.render(g, alpha);
@@ -70,7 +105,7 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     drawPopups(ctx, g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.hud.draw(ctx, g, this.w, this.h, fps);
+    this.hud.draw(ctx, g, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length });
     this.stats.vehicles = s3.stats.vehicles;
     this.stats.npcs = s3.stats.npcs;
   }

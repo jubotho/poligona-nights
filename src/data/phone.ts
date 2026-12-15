@@ -85,7 +85,10 @@ export const TOUCH = {
    * inset on both sides, which pushed the steering and the pedals far from the edges.
    */
   thumbInset: 0,
-  /** The sharpest the screen is drawn (device pixels per CSS pixel; a computer allows 2). */
+  /**
+   * The sharpest the HUD is drawn (device pixels per CSS pixel; a computer allows 2).
+   * The 3D view's own sharpness follows the device's speed: QUALITY in src/data/quality.ts.
+   */
   pixelRatio: 1.5,
 };
 

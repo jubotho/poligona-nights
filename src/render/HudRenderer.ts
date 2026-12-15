@@ -9,6 +9,7 @@ import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
 import { TouchPad } from './hud/TouchPad';
 import { TOUCH } from '../data/phone';
+import { TEXT } from '../data/text';
 import type { MapLayer } from './hud/MapLayer';
 
 /**
@@ -34,7 +35,8 @@ export class HudRenderer {
     this.pad = new TouchPad(this.k);
   }
 
-  draw(c: CanvasRenderingContext2D, g: Game, w: number, h: number, fps: number): void {
+  /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
+  draw(c: CanvasRenderingContext2D, g: Game, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
     const k = this.k;
     k.t = g.uiTime;
     const touch = g.ui.touch;
@@ -77,11 +79,21 @@ export class HudRenderer {
     s.banner(c, g, w, h);
     if (g.life.downKind) s.down(c, g, w, h);
     if (g.state === 'paused') this.menus.pause(c, g, w, h);
-    if (!touch) {
-      c.globalAlpha = 0.4;
-      k.text(c, `${fps.toFixed(0)} fps`, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);
-      c.globalAlpha = 1;
-    }
+    this.fps(c, g, w, h, perf);
     this.pad.rotate(c, g, w, h);
+  }
+
+  /**
+   * Frames a second, faint, always: on a computer in the bottom-right corner; on a
+   * phone under the minimap's street plate, clear of the thumbs and the notch.
+   */
+  private fps(c: CanvasRenderingContext2D, g: Game, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
+    const k = this.k;
+    const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps);
+    const r = g.ui.minimapRect;
+    c.globalAlpha = k.touch ? 0.6 : 0.45;
+    if (k.touch && r) k.text(c, text, r.x + 2, r.y + r.h + 14 * k.u, `600 ${11 * k.u}px ${MONO}`, '#ffffff', 'left', true);
+    else k.text(c, text, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);
+    c.globalAlpha = 1;
   }
 }

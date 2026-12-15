@@ -65,7 +65,6 @@ export class GoogleTiles3D {
     tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true, useRecommendedSettings: false }));
     // sharper than Google's default: the city is seen from the street, not from the air
     const profile = TOUCH_FIRST ? GOOGLE_3D.phone : GOOGLE_3D;
-    tiles.errorTarget = profile.errorTarget;
     const mem = profile.memory;
     Object.assign(tiles.lruCache, { minSize: mem.minTiles, maxSize: mem.maxTiles, minBytesSize: mem.minBytes, maxBytesSize: mem.maxBytes });
     keepTilesInBrowser();
@@ -102,6 +101,11 @@ export class GoogleTiles3D {
         : 'position:fixed;right:10px;bottom:30px;text-align:right;max-width:46vw;font:600 11px/1.3 Arial,sans-serif;') +
       'z-index:5;pointer-events:none;color:#fff;text-shadow:0 1px 2px #000';
     document.body.appendChild(a);
+  }
+
+  /** How sharp the city is: the screen-space error tiles are refined to (pixels). */
+  setDetail(errorTarget: number): void {
+    this.tiles.errorTarget = errorTarget;
   }
 
   /** Per frame, after the camera has moved; (x, z) is the player, metres. */

@@ -94,8 +94,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    open the page with `?google=off`. The browser keeps tiles for `cacheDays` (30)
    days (`public/google-tiles-sw.js`), phones too: a phone may hold fewer tiles in
    memory (`GOOGLE_3D.phone`), never a shorter cache. Never serve or store the tiles
-   anywhere else, never trace or reuse them, always show the attribution. How sharp
-   they are: `src/data/google3d.ts`.
+   anywhere else, never trace or reuse them, always show the attribution. How they load:
+   `src/data/google3d.ts`; how sharp they are: `QUALITY` in `src/data/quality.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
    hook (`.githooks/`, set up by `npm install`); never bypass it. Before committing
    anything that touches gameplay, rendering or `src/data/`, run `npm run smoke` too.
@@ -150,6 +150,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts`, `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else); materials that differ only in colour share a `family` and merge into one draw call per car (`mergeStatic.ts`) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts` |
+| how sharp and how far the view is drawn, and when it steps down on a slow device (resolution, Google's detail, fog distance) | `QUALITY` / `QUALITY_STEPS` in `src/data/quality.ts`; picked each frame by `render/QualityGovernor.ts` (view only: the game is the same on every step). The frame rate and the step are always on screen, faint |
 | a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement, the devices it is offered on) |
 | a phone's on-screen button (the command it gives, when it shows, where it sits) or the stick / look / HUD size on a phone | one entry in `TOUCH_BUTTONS` / `TOUCH_STICK` / `TOUCH` in `src/data/phone.ts`; laid out and fed by `game/TouchControls.ts`, drawn by `render/hud/TouchPad.ts` |
 | a new source of input (on-screen controls, a pad, later a network peer) | feed the commands of `InputManager` (`hold` / `tap` / `stick` / `turn` / `zoom`); `PlayerControls` reads only commands and never asks which device gave them. Phone or computer is decided once in `core/Device.ts` (`?touch=1` to try the phone on a computer) |

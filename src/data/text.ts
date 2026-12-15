@@ -69,6 +69,8 @@ export const TEXT = {
     kmh: 'КМ/Ч',
     reverse: 'НАЗАД',
     north: 'С',
+    /** Frames a second, and the quality step when the view has stepped down (1 is the sharpest). */
+    fps: (fps: number, step: number, steps: number): string => `${Math.round(fps)} fps` + (step > 0 ? ` · качество ${step + 1}/${steps}` : ''),
     ringing: (place: string): string => `Звъни телефон до ${place}`,
     hospital: 'В БОЛНИЦАТА',
     hospitalSub: 'Нищо, което лекарите да не могат да оправят.',
