@@ -24,6 +24,8 @@ export interface ProfileFit {
   /** Front-most / rear-most point of the body at a height. */
   noseX: (y: number) => number;
   tailX: (y: number) => number;
+  /** Top of the painted body above model x (the bonnet, the window line, the boot or engine deck). */
+  topAt: (x: number) => number;
 }
 
 /** Rounding of the edges: across the flanks (shoulders) and around the outline. */
@@ -231,5 +233,6 @@ export function buildProfiledBody(
     beltY: topAtX(p.body, L, cowlX - 0.02),
     noseX: (y) => Math.max(-L / 2, ...crossingsAtY(p.body, L, y)) + BODY_BEVEL.around,
     tailX: (y) => Math.min(L / 2, ...crossingsAtY(p.body, L, y)) - BODY_BEVEL.around,
+    topAt: (x) => topAtX(p.body, L, x) + BODY_BEVEL.around * 0.5,
   };
 }

@@ -1,4 +1,6 @@
-import { clamp, clamp01, lerp } from './math';
+import type { EngineVoice } from '../data/vehicles';
+import { EngineSound } from './EngineSound';
+import { clamp, clamp01 } from './math';
 
 /**
  * Fully procedural sound: every effect is synthesised with the Web Audio API,
@@ -14,10 +16,7 @@ export class AudioSynth {
   muted = false;
 
   // continuous voices
-  private engOsc1!: OscillatorNode;
-  private engOsc2!: OscillatorNode;
-  private engFilter!: BiquadFilterNode;
-  private engGain!: GainNode;
+  private engine!: EngineSound;
   private skidGain!: GainNode;
   private skidFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
@@ -58,24 +57,8 @@ export class AudioSynth {
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
-    // engine: detuned saw + square sub through a low-pass that opens with RPM
-    this.engFilter = ctx.createBiquadFilter();
-    this.engFilter.type = 'lowpass';
-    this.engFilter.frequency.value = 300;
-    this.engFilter.Q.value = 2;
-    this.engGain = ctx.createGain();
-    this.engGain.gain.value = 0;
-    this.engOsc1 = ctx.createOscillator();
-    this.engOsc1.type = 'sawtooth';
-    this.engOsc2 = ctx.createOscillator();
-    this.engOsc2.type = 'square';
-    const sub = ctx.createGain();
-    sub.gain.value = 0.5;
-    this.engOsc1.connect(this.engFilter);
-    this.engOsc2.connect(sub).connect(this.engFilter);
-    this.engFilter.connect(this.engGain).connect(this.master);
-    this.engOsc1.start();
-    this.engOsc2.start();
+    // the player's engine (EngineSound.ts)
+    this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
 
     // tyre screech: band-passed noise loop
     const skidSrc = ctx.createBufferSource();
@@ -300,19 +283,10 @@ export class AudioSynth {
     [392, 330, 262, 196].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.32, 0.09, this.sfx, i * 0.2, 0.02));
   }
   // ------------------------------------------------------------- continuous
-  /** RPM-modulated engine hum. `rpm` 0..1, `load` 0..1 (throttle). */
-  setEngine(on: boolean, rpm = 0, load = 0, voice = { idle: 60, range: 150, rough: 0.4 }): void {
+  /** The player's engine. `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. */
+  setEngine(on: boolean, rpm = 0, load = 0, voice: EngineVoice = { idle: 60, range: 150, rough: 0.4 }, gear = 0): void {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    if (!on) {
-      this.engGain.gain.setTargetAtTime(0, t, 0.08);
-      return;
-    }
-    const f = voice.idle + voice.range * clamp01(rpm);
-    this.engOsc1.frequency.setTargetAtTime(f, t, 0.04);
-    this.engOsc2.frequency.setTargetAtTime(f * 0.5 * (1 + voice.rough * 0.012), t, 0.04);
-    this.engFilter.frequency.setTargetAtTime(lerp(260, 1500, clamp01(rpm * 0.7 + load * 0.3)) * (0.8 + voice.rough * 0.5), t, 0.05);
-    this.engGain.gain.setTargetAtTime(0.055 + 0.05 * load + 0.03 * rpm, t, 0.05);
+    this.engine.set(on, rpm, load, gear, voice);
   }
 
   /** Filtered-noise tyre screech while drifting. */

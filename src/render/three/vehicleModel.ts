@@ -8,6 +8,7 @@ import { buildFace } from './carFace';
 import { batchable } from './Batches';
 import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
+import { SPORT_PARTS } from './sportParts';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -39,6 +40,8 @@ export interface FeatureCtx {
   /** Front-most / rear-most point of the body at a height (the bumper ends for box bodies). */
   noseX: (y: number) => number;
   tailX: (y: number) => number;
+  /** Top of the body above model x (bonnet, window line, boot or engine deck). */
+  topAt: (x: number) => number;
   /** Wheel pivots (front pair steer); each wheel's outer side faces ±z by `side`. */
   wheels: { pivot: THREE.Object3D; side: number; radius: number }[];
 }
@@ -48,6 +51,7 @@ export interface FeatureCtx {
  * are ignored.
  */
 export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
+  ...SPORT_PARTS,
   taxiSign: (c) => {
     box(c.group, mat('#ffd84a', 0.8), 0.28, 0.16, 0.5, c.cabinX, c.roofY + 0.1, 0);
   },
@@ -238,7 +242,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
     const span = (xe - xs) * 0.8;
     fit = {
       roofY: roofY + 0.04, roof0: cabinX - span / 2, roof1: cabinX + span / 2, cowlX: xe, beltY: 0.88 * tall,
-      frontY: 0.66 * tall, rearY: 0.7 * tall, noseX: () => L / 2, tailX: () => -L / 2,
+      frontY: 0.66 * tall, rearY: 0.7 * tall, noseX: () => L / 2, tailX: () => -L / 2, topAt: () => 0.88 * tall,
     };
   }
   // the dark lower band of the bumpers, kept inside rounded corners

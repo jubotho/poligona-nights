@@ -35,8 +35,8 @@ export interface VehicleDef {
   driver: string;
   crew: string[];
   siren: boolean;
-  /** Engine voice: idle pitch (Hz), pitch gained at the redline, and harshness 0..1. */
-  engine: { idle: number; range: number; rough: number };
+  /** How the engine sounds (voiced by core/AudioSynth.ts) and how many gears it pulls through. */
+  engine: EngineVoice;
   style: {
     /** Cabin position along the body, 0 = rear bumper, 1 = front bumper. */
     cabinStart: number;
@@ -94,13 +94,35 @@ export interface CarFace {
   tails: { width: number; height: number; bar?: boolean };
 }
 
+/**
+ * An engine's voice. `idle` is the pitch (Hz) at idle and `range` the pitch it gains at
+ * the redline; the optional rest is what makes a sports car sound like one.
+ */
+export interface EngineVoice {
+  idle: number;
+  range: number;
+  /** Harshness 0..1: a rough diesel to a smooth six. */
+  rough: number;
+  /** Gears the note climbs through on the way to the top speed (4 when omitted). */
+  gears?: number;
+  /** The uneven lope of a big V8 at low revs, 0..1. */
+  burble?: number;
+  /** Turbo whistle under load, 0..1. */
+  whine?: number;
+  /** Pops and crackles from the exhaust on lifting off and on upshifts, 0..1. */
+  crackle?: number;
+  /** Loudness against an ordinary car (1). */
+  loud?: number;
+}
+
 export interface BodyShape {
   /**
    * Rear end: hatch (short raked tailgate), estate (long roof, upright tailgate),
    * liftback (long sloping rear window over a short deck), sedan (separate boot),
-   * suv (tall, upright tailgate).
+   * suv (tall, upright tailgate), coupe (two long doors under a low roof; with a `deck`
+   * the deck is a boot or, behind a short bonnet, the engine cover of a mid-engined car).
    */
-  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv';
+  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv' | 'coupe';
   /** Bottom of the body sides above the road. */
   ground: number;
   /** Top of the nose, where the bonnet starts. */
@@ -129,6 +151,8 @@ export interface BodyShape {
   corner?: number;
   /** Heights of the head lamps and the tail lamps. */
   lamps: { front: number; rear: number };
+  /** Wheel radius (m) when it is not the usual one for the body's height (big wheels under a low sports car). */
+  wheel?: number;
 }
 
 /** The game's own vehicles: the family car, taxis, services, response units. */

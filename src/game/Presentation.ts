@@ -25,7 +25,7 @@ export class Presentation {
       return;
     }
     if (v && !v.wreck) {
-      a.setEngine(true, v.rpm, Math.abs(v.input.throttle), v.def.engine);
+      a.setEngine(true, v.rpm, Math.abs(v.input.throttle), v.def.engine, v.gear);
       a.setSkid(v.skid * clamp01(Math.hypot(v.vx, v.vy) / (8 * M)));
     } else {
       a.setEngine(false);

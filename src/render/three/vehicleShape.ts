@@ -33,6 +33,7 @@ export function sideProfile(def: VehicleDef): SideProfile | null {
 
 /** Wheel radius (m): bigger under taller bodies. */
 export function wheelRadius(def: VehicleDef): number {
+  if (def.style.shape?.wheel) return def.style.shape.wheel;
   return 0.34 * Math.sqrt((def.style.height ?? 1.4) / 1.4);
 }
 
@@ -45,7 +46,7 @@ function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
   const glassFoot = s.deck > 0 ? s.deck : s.kind === 'estate' || s.kind === 'suv' ? 0.06 : 0.09;
   const roofRear = glassFoot + s.rearWindow;
   // the roof drops a little toward the back, more on saloons
-  const drop = s.kind === 'sedan' || s.kind === 'liftback' ? 0.09 : s.kind === 'hatch' ? 0.05 : 0.03;
+  const drop = s.kind === 'coupe' ? 0.12 : s.kind === 'sedan' || s.kind === 'liftback' ? 0.09 : s.kind === 'hatch' ? 0.05 : 0.03;
   const top = H - 0.045;
   const rearTop = top - drop;
   const beltAt = (x: number): number => b + (s.beltRise * (cowl - x)) / (cowl - glassFoot);
@@ -82,8 +83,9 @@ function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
   };
   // A-pillar along the windscreen edge
   pillar(cowl - 0.1, cowl, aTop - 0.03, aTop + 0.04, 'body');
-  // B-pillar between the doors
-  const xB = aTop - (aTop - roofRear) * 0.44;
+  // B-pillar between the doors; a coupe's one long door ends further back
+  const coupe = s.kind === 'coupe';
+  const xB = aTop - (aTop - roofRear) * (coupe ? 0.68 : 0.44);
   pillar(xB - 0.04, xB + 0.04, xB - 0.05, xB + 0.03, s.pillars.b);
   // C-pillar at the back, slanting with the rear window
   const cw = s.pillars.cWidth;
@@ -93,7 +95,7 @@ function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
     pillar(xq, xq + 0.05, xq + 0.01, xq + 0.06, s.pillars.quarter);
   }
   // door seams and handles: front door from the A-pillar to the B-pillar, rear door to above the rear arch
-  const r = 0.34 * Math.sqrt(H / 1.4);
+  const r = s.wheel ?? 0.34 * Math.sqrt(H / 1.4);
   const frontArchRear = (L + wb) / 2 - r - 0.05;
   const rearAxle = (L - wb) / 2;
   const seam = '#0b0c0e';
@@ -104,9 +106,9 @@ function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
   const xr = Math.max(glassFoot + cw * 0.6, rearAxle + 0.12);
   line(xf, g + 0.07, beltAt(xf) - 0.03);
   line(xB, g + 0.07, beltAt(xB) - 0.03);
-  line(xr, 2 * r + 0.1, beltAt(xr) - 0.03);
+  if (!coupe) line(xr, 2 * r + 0.1, beltAt(xr) - 0.03);
   const handle = s.chrome ? '#c9ccd0' : '#2c2e32';
-  for (const x of [xB + 0.08, xr + 0.08]) {
+  for (const x of coupe ? [xB + 0.08] : [xB + 0.08, xr + 0.08]) {
     const y = beltAt(x) - 0.11;
     sides.push({ pts: [f(x, y), f(x + 0.19, y), f(x + 0.19, y + 0.035), f(x, y + 0.035)], color: handle, on: 'body' });
   }

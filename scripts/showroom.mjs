@@ -34,6 +34,7 @@ const distance = Number(zoomArg ?? 9);
 const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) => {
   const g = window.__game;
   const home = g.vehicleUse.homeCar;
+  if (g.player.vehicle) g.vehicleUse.leave(true); // a new game starts behind the wheel
   for (const v of g.vehicles) if (v !== home) v.alive = false;
   for (const n of g.npcs) n.alive = false;
   g.vehicles = g.vehicles.filter((v) => v.alive);

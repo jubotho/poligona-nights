@@ -78,6 +78,8 @@ export class Vehicle extends Entity {
   braking = false;
   reversing = false;
   rpm = 0;
+  /** The gear the engine note is in (0 = first), from the speed and the car's `engine.gears`. */
+  gear = 0;
 
   health: number;
   onFire = false;
@@ -247,9 +249,10 @@ export class Vehicle extends Entity {
 
     // pseudo gearbox for the engine note
     const r = clamp01(absVf / (d.maxSpeed * M));
-    const gears = 4;
+    const gears = d.engine.gears ?? 4;
     const g = Math.min(gears - 1, Math.floor(r * gears));
     const inGear = r * gears - g;
+    this.gear = g;
     this.rpm = damp(this.rpm, dead ? 0 : 0.18 + inGear * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, 9, dt);
 
     if (this.hornTimer > 0) this.hornTimer -= dt;

@@ -58,6 +58,7 @@ const BROWSER_EDGE: Record<string, string> = {
 /** Simulation files allowed to use Math.random: they never change the game's state. */
 const UNSEEDED: Record<string, string> = {
   'src/core/AudioSynth.ts': 'noise and pitch of synthesised sounds',
+  'src/core/EngineSound.ts': 'timing and pitch of exhaust pops',
 };
 
 /** Engine files with Cyrillic in code, and why it is not text the player reads. */
@@ -71,7 +72,7 @@ const CYRILLIC: Record<string, string> = {
  * Content ids that are also engine words: a faction (police), brains (civilian,
  * contact), the driver 'player', a pickup effect (cash), a body kind (sedan).
  */
-const ENGINE_WORDS = new Set(['police', 'civilian', 'contact', 'player', 'cash', 'sedan']);
+const ENGINE_WORDS = new Set(['police', 'civilian', 'contact', 'player', 'cash', 'sedan', 'coupe']);
 
 describe('Architecture', () => {
   it('keeps the simulation apart from rendering', () => {
