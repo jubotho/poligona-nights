@@ -24,7 +24,8 @@ export class Session {
     g.time = 0;
     g.resetWorld();
     this.begin();
-    g.messages.page('player', TEXT.notice.welcome);
+    // a phone has the GPS arrow and the ringing banner; the page would cover half its screen
+    if (!g.input.touch) g.messages.page('player', TEXT.notice.welcome);
     g.messages.notify(
       g.input.touch ? TEXT.notice.helpTouch : TEXT.notice.helpKeys,
       '#28e0ff',

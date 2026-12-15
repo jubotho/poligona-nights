@@ -9,6 +9,8 @@ export class AudioSynth {
   private master!: GainNode;
   private sfx!: GainNode;
   private noiseBuf!: AudioBuffer;
+  /** The horn's saturation curve, made once. */
+  private hornCurve?: Float32Array<ArrayBuffer>;
   muted = false;
 
   // continuous voices
@@ -199,13 +201,52 @@ export class AudioSynth {
     this.noise(0.07, 700, sp.vol * 0.5, dest);
     this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
   }
-  horn(x?: number, y?: number): void {
+  /**
+   * A car horn: the two notes of a pair of disc horns (a third apart), each a pair of
+   * slightly detuned saws, driven into saturation for the brassy blare, cut to the band
+   * a horn shouts in and held at full strength, not a decaying beep.
+   */
+  horn(x?: number, y?: number, dur = 0.6): void {
     if (!this.ctx) return;
-    const sp = this.spatial(x, y, 1100);
+    const sp = this.spatial(x, y, 1500);
     if (sp.vol < 0.03) return;
-    const dest = this.out(sp.pan);
-    this.tone('square', 392, 388, 0.32, sp.vol * 0.09, dest, 0, 0.02);
-    this.tone('square', 494, 490, 0.32, sp.vol * 0.09, dest, 0, 0.02);
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const drive = ctx.createGain();
+    drive.gain.value = 0.9;
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = this.hornCurve ??= Float32Array.from({ length: 1024 }, (_, i) => Math.tanh(2.6 * ((i / 1023) * 2 - 1)));
+    shaper.oversample = '2x';
+    const low = ctx.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = 260;
+    const bite = ctx.createBiquadFilter();
+    bite.type = 'peaking';
+    bite.frequency.value = 1500;
+    bite.Q.value = 1.1;
+    bite.gain.value = 7;
+    const top = ctx.createBiquadFilter();
+    top.type = 'lowpass';
+    top.frequency.value = 4200;
+    const env = ctx.createGain();
+    const level = sp.vol * 0.18;
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(level, t + 0.015);
+    env.gain.setValueAtTime(level, t + dur);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+    drive.connect(shaper).connect(low).connect(bite).connect(top).connect(env).connect(this.out(sp.pan));
+    for (const f of [415, 523])
+      for (const cents of [-7, 7]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        const hz = f * 2 ** (cents / 1200);
+        // a horn's diaphragm flares up to pitch in the first few hundredths of a second
+        o.frequency.setValueAtTime(hz * 0.95, t);
+        o.frequency.exponentialRampToValueAtTime(hz, t + 0.04);
+        o.connect(drive);
+        o.start(t);
+        o.stop(t + dur + 0.12);
+      }
   }
   pickup(): void {
     if (!this.ctx) return;

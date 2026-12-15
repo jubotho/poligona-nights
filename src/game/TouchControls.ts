@@ -55,7 +55,7 @@ export class TouchControls {
     }
     if (!L.stick && L.mode === 'foot') {
       const s = Math.min(w, h);
-      const x = L.inset.l + TOUCH_STICK.x * s,
+      const x = L.inset.l * TOUCH.thumbInset + TOUCH_STICK.x * s,
         y = h - L.inset.b - TOUCH_STICK.y * s;
       L.stick = { x, y, kx: x, ky: y, r: TOUCH_STICK.radius * s, active: false };
     }
@@ -77,7 +77,9 @@ export class TouchControls {
     L.buttons.length = 0;
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
-      const cx = def.from[1] === 'l' ? ins.l + def.x * s : w - ins.r - def.x * s;
+      // bottom corners: under the thumbs, clear of the notch anyway
+      const side = def.from[0] === 'b' ? TOUCH.thumbInset : 1;
+      const cx = def.from[1] === 'l' ? ins.l * side + def.x * s : w - ins.r * side - def.x * s;
       const cy = def.from[0] === 't' ? ins.t + def.y * s : h - ins.b - def.y * s;
       const bw = def.w * s,
         bh = def.h * s;

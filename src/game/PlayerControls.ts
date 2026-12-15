@@ -91,7 +91,7 @@ export class PlayerControls {
     if (inp.pressed('interact')) g.interaction.interact();
     if (inp.pressed('action') && !p.vehicle) p.wantDash = true;
     if (inp.pressed('horn') && p.vehicle) {
-      p.vehicle.hornTimer = 0.35;
+      p.vehicle.hornTimer = 0.6;
       g.audio.horn();
       g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
     }

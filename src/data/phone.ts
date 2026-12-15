@@ -46,7 +46,7 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // getting out has to be obvious: big, filled, with a door, away from the pedals
-  { id: 'get_out', action: 'interact', modes: ['car'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.42, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
+  { id: 'get_out', action: 'interact', modes: ['car'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.36, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
@@ -79,6 +79,12 @@ export const TOUCH = {
   hud: { refHeight: 480, min: 0.7, max: 1.2 },
   /** The minimap on a phone, as a part of its size on a computer. */
   minimap: 0.72,
+  /**
+   * How much of the notch's side inset the controls in the bottom corners keep (0..1).
+   * The notch sits mid-side and a thumb at the corner never meets it; iOS reports the
+   * inset on both sides, which pushed the steering and the pedals far from the edges.
+   */
+  thumbInset: 0,
   /** The sharpest the screen is drawn (device pixels per CSS pixel; a computer allows 2). */
   pixelRatio: 1.5,
 };
