@@ -1,4 +1,5 @@
 import type { AnchorSpec } from '../world/WorldMap';
+import type { RoadClass } from '../world/OsmParser';
 
 /** PICKUP REGISTRY — things lying in the world. Add an entry to add a pickup kind. */
 export interface PickupDef {
@@ -24,8 +25,8 @@ export const PICKUPS: PickupDef[] = [
 export interface BusyRoad {
   /** Its real name, as OSM spells it (alternatives with |). */
   name: string;
-  /** Moving cars kept on it within `reach` metres of the player. */
-  cars: number;
+  /** Moving cars per km of lane on it within `reach` metres of the player (instead of its class's `perKm`). */
+  perKm: number;
   reach: number;
 }
 
@@ -69,8 +70,17 @@ export const WORLD_CONFIG = {
     { pickup: 'cash_big', at: { kind: 'landmark', name: 'Rotto', snap: 'curb', fallback: rel(0.15, 0.88) } },
   ] as { pickup: string; at: AnchorSpec }[],
   ambient: {
-    /** Moving cars / parked cars / pedestrians kept alive around the player. */
-    traffic: 8,
+    /**
+     * Moving cars: on the lanes within `reach` metres of the player, `perKm` cars per km of
+     * lane by road class (OSM `highway` → class in `world/osmTags.ts`; a class left out
+     * gets none), on a busy afternoon; the hour of the day scales it (`traffic` in
+     * `timeOfDay.ts`). Dead ends never get any.
+     */
+    traffic: {
+      perKm: { trunk: 7, primary: 11, secondary: 10, tertiary: 10, residential: 9, link: 5 } as Partial<Record<RoadClass, number>>,
+      reach: 150,
+    },
+    /** Parked cars (only without aerial photos: bays over OSM car parks) / pedestrians kept alive around the player. */
     parked: 10,
     pedestrians: 12,
     /**
@@ -81,9 +91,9 @@ export const WORLD_CONFIG = {
     photoParkedMax: 45,
     /**
      * Roads that are never empty, like the real boulevard: while the player is near one,
-     * its own quota of cars drives on it (on top of `traffic`, which fills the rest).
+     * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).
      */
-    busyRoads: [{ name: 'Цариградско шосе', cars: 14, reach: 220 }] as BusyRoad[],
+    busyRoads: [{ name: 'Цариградско шосе', perKm: 6, reach: 220 }] as BusyRoad[],
     /**
      * New cars appear out of sight; on a busy road also in sight, but only this many
      * metres away or more (small, in the haze), so the oncoming lanes fill up too.

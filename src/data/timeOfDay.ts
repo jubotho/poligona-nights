@@ -16,6 +16,8 @@ export interface TimePreset {
   lights: number;
   /** Accent used by the HUD clock chip. */
   accent: string;
+  /** How much of the afternoon's moving traffic is out (1 = all of `WORLD_CONFIG.ambient.traffic`). */
+  traffic: number;
 }
 
 export const TIME_PRESETS: TimePreset[] = [
@@ -23,16 +25,16 @@ export const TIME_PRESETS: TimePreset[] = [
     id: 'day', name: 'Златен софийски следобед', short: 'ДЕН',
     // the sun stands where it stood when the aerial photos were taken, so drawn and photographed shadows agree
     ambient: [255, 255, 255], shadowDir: [-0.8, -0.6], shadowLen: 15,
-    lights: 0, accent: '#ffc233',
+    lights: 0, accent: '#ffc233', traffic: 1,
   },
   {
     id: 'dusk', name: 'Неонов здрач', short: 'ЗДРАЧ',
     ambient: [158, 118, 158], shadowDir: [0.93, -0.36], shadowLen: 20,
-    lights: 1, accent: '#ff7a59',
+    lights: 1, accent: '#ff7a59', traffic: 0.85,
   },
   {
     id: 'night', name: 'Полунощ', short: 'НОЩ',
     ambient: [54, 62, 112], shadowDir: [-0.5, -0.86], shadowLen: 6,
-    lights: 1, accent: '#6f8cff',
+    lights: 1, accent: '#6f8cff', traffic: 0.3,
   },
 ];

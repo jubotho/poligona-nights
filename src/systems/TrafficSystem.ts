@@ -9,28 +9,38 @@ import type { BusyRoad } from '../data/world';
 import { VEHICLES } from '../data/vehicles';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavRoad } from '../world/NavGraph';
+import type { RoadClass } from '../world/OsmParser';
 import type { ParkingSpot } from '../world/WorldMap';
+import { TrafficDensity } from './TrafficDensity';
 import { drivePursuit, driveTraffic } from './VehicleAI';
 
 const SPAWN_MIN = 62 * M;
-const SPAWN_MAX = 135 * M;
-const DESPAWN = 175 * M;
+/** Moving cars out of sight are cleared away this far beyond `traffic.reach`. */
+const DESPAWN_BEYOND = 25 * M;
+/** The lanes round the player are measured again once the player has moved this far. */
+const REMEASURE = 10 * M;
+/** Cars per km of lane → cars per world px of lane. */
+const PER_KM = 1 / (1000 * M);
 
-/** A road that is never empty, its edges, and how many cars drive on it near the player now. */
+/** A road that is never empty, its lanes near the player, and how many cars drive on them now. */
 interface Busy {
   def: BusyRoad;
-  edges: NearPicker<NavEdge>;
+  density: TrafficDensity;
   count: number;
 }
 
 /**
- * Keeps civilian cars flowing along the real road graph around the player, fills
- * parking bays with parked cars, and runs every AI driver's brain. Busy roads
- * (`WORLD_CONFIG.ambient.busyRoads`) get their own quota of cars on top.
+ * Keeps civilian cars flowing along the real road graph around the player, as many
+ * per km of lane as each road class gets (`WORLD_CONFIG.ambient.traffic`, scaled by
+ * the hour of the day), fills parking spots with parked cars, and runs every AI
+ * driver's brain. Busy roads (`ambient.busyRoads`) keep their own count.
  */
 export class TrafficSystem {
-  private trafficEdges: NearPicker<NavEdge>;
+  private readonly density: TrafficDensity;
   private readonly busy: Busy[];
+  private readonly reach = WORLD_CONFIG.ambient.traffic.reach * M;
+  private readonly despawn = this.reach + DESPAWN_BEYOND;
+  private measured = { x: NaN, y: NaN, scale: -1 };
   private readonly busyByRoad = new Map<NavRoad, Busy | null>();
   private parking: NearPicker<ParkingSpot>;
   private spots = new Map<Vehicle, ParkingSpot>();
@@ -43,18 +53,32 @@ export class TrafficSystem {
 
   constructor(private readonly g: Game) {
     // spawn places are looked up around the player, so the size of the map does not matter
-    this.trafficEdges = new NearPicker(
-      g.world.nav.edges.filter((e) => e.traffic),
-      (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }),
-      50 * M,
-    );
     this.parking = new NearPicker(g.world.parkingSpots, (p) => p, 50 * M);
     this.photoSpots = g.world.parkingSpots.some((p) => p.photo);
     this.busy = WORLD_CONFIG.ambient.busyRoads.map((def) => {
       const names = def.name.split('|');
       const edges = g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n)));
-      return { def, edges: new NearPicker(edges, (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }), 50 * M), count: 0 };
+      return { def, density: new TrafficDensity(edges, () => def.perKm * PER_KM, 50 * M), count: 0 };
     });
+    const perKm = WORLD_CONFIG.ambient.traffic.perKm;
+    this.density = new TrafficDensity(
+      g.world.nav.edges.filter((e) => e.traffic && !this.busyOf(e)),
+      (e) => (perKm[e.road.cls as RoadClass] ?? 0) * PER_KM,
+      50 * M,
+    );
+  }
+
+  /** Measure the lanes round the player again when the player moved or the hour changed. */
+  private measure(): void {
+    const f = this.g.focus();
+    const scale = this.g.timePreset.traffic;
+    const m = this.measured;
+    if (scale === m.scale && dist(f.x, f.y, m.x, m.y) < REMEASURE) return;
+    m.x = f.x;
+    m.y = f.y;
+    m.scale = scale;
+    this.density.around(f, this.reach, scale);
+    for (const b of this.busy) b.density.around(f, b.def.reach * M, scale);
   }
 
   /** The busy road an edge belongs to, if any. */
@@ -70,8 +94,14 @@ export class TrafficSystem {
 
   /** Populate the streets around a point without caring about the camera (game start). */
   prefill(): void {
-    for (let i = 0; i < 80; i++) this.trySpawnTraffic(true);
-    for (const b of this.busy) for (let i = 0; i < b.def.cars * 2; i++) this.trySpawnTraffic(true, b);
+    // as many as the streets keep afterwards, so they do not thin out after the first minute
+    this.measure();
+    const fill = (density: TrafficDensity, busy?: Busy): void => {
+      let left = Math.round(density.target);
+      for (let i = 0; i < left * 3 && left > 0; i++) if (this.trySpawnTraffic(true, density, busy)) left--;
+    };
+    fill(this.density);
+    for (const b of this.busy) fill(b.density, b);
     if (this.photoSpots) this.fillPhotoParking(0, true);
     else for (let i = 0; i < 60; i++) this.trySpawnParked(true);
   }
@@ -109,14 +139,14 @@ export class TrafficSystem {
       const ambient = v.brain?.kind === 'traffic';
       if (ambient && v.brain!.faction === 'civ') {
         const gone = v.brain!.state === 'leaving';
-        if ((d > DESPAWN || (gone && d > 45 * M) || v.brain!.waiting > 22) && hidden) {
+        if ((d > this.despawn || (gone && d > 45 * M) || v.brain!.waiting > 22) && hidden) {
           this.remove(v);
           continue;
         }
         // a car on a busy road near the player counts for that road, not for the rest
         const busy = this.busyOf(v.brain!.edge);
         if (busy && d < busy.def.reach * M) busy.count++;
-        else moving++;
+        else if (d < this.reach) moving++;
       } else if (ambient && hidden && d > 60 * M) {
         // police / crews that stood down drive off and vanish
         this.remove(v);
@@ -125,7 +155,7 @@ export class TrafficSystem {
         // parked or abandoned
         const recentlyUsed = g.time - v.lastUsed < 90;
         // photo parking keeps cars only round the player, so the nearest spots always have theirs
-        const far = this.photoSpots && v.parked ? (WORLD_CONFIG.ambient.photoParkedRadius + 30) * M : DESPAWN + 30 * M;
+        const far = this.photoSpots && v.parked ? (WORLD_CONFIG.ambient.photoParkedRadius + 30) * M : this.despawn + 30 * M;
         if (d > far && hidden && !recentlyUsed) {
           this.remove(v);
           continue;
@@ -134,8 +164,9 @@ export class TrafficSystem {
       }
     }
     const cfg = WORLD_CONFIG.ambient;
-    if (moving < cfg.traffic) this.trySpawnTraffic(false);
-    for (const b of this.busy) if (b.count < b.def.cars) this.trySpawnTraffic(false, b);
+    this.measure();
+    if (moving < Math.round(this.density.target)) this.trySpawnTraffic(false, this.density);
+    for (const b of this.busy) if (b.count < Math.round(b.density.target)) this.trySpawnTraffic(false, b.density, b);
     if (this.photoSpots) this.fillPhotoParking(parked, false);
     else if (parked < cfg.parked) this.trySpawnParked(false);
   }
@@ -154,17 +185,16 @@ export class TrafficSystem {
     return true;
   }
 
-  /** A moving car somewhere near the player (on a busy road when one is given). */
-  private trySpawnTraffic(initial: boolean, busy?: Busy): boolean {
+  /** A moving car on the lanes near the player that `density` measured, picked by how many cars each should carry. */
+  private trySpawnTraffic(initial: boolean, density: TrafficDensity, busy?: Busy): boolean {
     const g = this.g;
-    const picker = busy ? busy.edges : this.trafficEdges;
-    if (picker.empty) return false;
     const f = g.focus();
-    const far = busy ? busy.def.reach * M : SPAWN_MAX;
+    const far = busy ? busy.def.reach * M : this.reach;
     for (let tries = 0; tries < 14; tries++) {
-      const e = picker.pick(f.x, f.y, far, () => g.rng.next());
-      if (!e) return false;
-      const t = g.rng.next();
+      const share = density.pick(() => g.rng.next());
+      if (!share) return false;
+      const e = share.edge;
+      const t = share.t0 + (share.t1 - share.t0) * g.rng.next();
       const lane = Math.floor(g.rng.next() * e.lanes);
       const off = laneOffset(e, lane);
       const x = e.from.x + (e.to.x - e.from.x) * t - e.dirY * off,
@@ -175,7 +205,7 @@ export class TrafficSystem {
         // out of sight (and near enough to be kept), or on a busy road far ahead in the haze
         if (g.camera.isVisible(x, y, 8 * M)) {
           if (!busy || d < WORLD_CONFIG.ambient.popInBeyond * M) continue;
-        } else if (d > DESPAWN - 10 * M) continue;
+        } else if (d > this.despawn - 10 * M) continue;
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
       const def = g.rng.weighted(VEHICLES, (v) => v.trafficWeight);
