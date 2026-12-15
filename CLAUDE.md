@@ -104,6 +104,7 @@ serialisable state, seeded randomness) · construction (runtime-mutable, saveabl
 | --- | --- |
 | vehicle / NPC type / character / dialog / quest / pickup / time preset | `src/data/*` only |
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
+| a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | a quest or dialog verb (`{ do: ... }`) | `QUEST_ACTIONS` in `src/game/QuestActions.ts` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |

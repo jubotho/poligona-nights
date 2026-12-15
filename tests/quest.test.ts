@@ -75,7 +75,7 @@ class FakeHost implements QuestHost {
 
 function quest(id: string, steps: QuestDef['steps'], extra: Partial<QuestDef> = {}): QuestDef {
   return {
-    id, title: id, tagline: '', giver: 'vasko', payphone: at(0, 0), requires: [], reward: 1000, offer: 'offer',
+    id, title: id, tagline: '', giver: 'andy', payphone: at(0, 0), requires: [], reward: 1000, offer: 'offer',
     steps, completeText: 'done', failText: 'failed', ...extra,
   };
 }
@@ -91,13 +91,13 @@ describe('QuestSystem state machine', () => {
 
   it('starts a quest, runs onStart actions and reports the objective', () => {
     const qs = new QuestSystem(host, [
-      quest('q', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, text: 'Go to {place}', onStart: [{ do: 'message', from: 'vasko', text: 'hi' }] }]),
+      quest('q', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, text: 'Go to {place}', onStart: [{ do: 'message', from: 'andy', text: 'hi' }] }]),
     ]);
     expect(qs.isAvailable('q')).toBe(true);
     expect(qs.start('q')).toBe(true);
     expect(qs.start('q')).toBe(false); // already running
     expect(host.events).toEqual(['QUEST_STARTED']);
-    expect(host.actions).toEqual([{ do: 'message', from: 'vasko', text: 'hi' }]);
+    expect(host.actions).toEqual([{ do: 'message', from: 'andy', text: 'hi' }]);
     expect(qs.objectiveText()).toBe('Go to Test Street');
     expect(qs.marker()).toEqual({ x: 1000, y: 0, radius: 5 * M, kind: 'place' });
     expect(qs.isAvailable('q')).toBe(false);
@@ -338,17 +338,17 @@ describe('DialogSystem', () => {
   const tree: DialogTree = {
     id: 't', start: 'a',
     nodes: {
-      a: { speaker: 'vasko', text: 'Hello there, friend.', next: 'b' },
+      a: { speaker: 'andy', text: 'Hello there, friend.', next: 'b' },
       b: {
-        speaker: 'vasko', text: 'Deal?',
+        speaker: 'andy', text: 'Deal?',
         choices: [
           { label: 'Yes', tone: 'accept', next: 'yes' },
           { label: 'More money', tone: 'push', next: 'haggle', hideIfFlag: 'haggled' },
           { label: 'No', tone: 'decline', effects: [{ type: 'outcome', value: 'declined' }] },
         ],
       },
-      haggle: { speaker: 'vasko', text: 'Fine.', effects: [{ type: 'bonus', quest: 'q', mult: 1.25 }, { type: 'setFlag', flag: 'haggled', value: true }], next: 'b' },
-      yes: { speaker: 'vasko', text: 'Go.', effects: [{ type: 'startQuest', quest: 'q' }, { type: 'outcome', value: 'accepted' }] },
+      haggle: { speaker: 'andy', text: 'Fine.', effects: [{ type: 'bonus', quest: 'q', mult: 1.25 }, { type: 'setFlag', flag: 'haggled', value: true }], next: 'b' },
+      yes: { speaker: 'andy', text: 'Go.', effects: [{ type: 'startQuest', quest: 'q' }, { type: 'outcome', value: 'accepted' }] },
     },
   };
 

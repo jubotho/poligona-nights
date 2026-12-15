@@ -1,5 +1,7 @@
 import { TAU, shade } from '../core/math';
 import type { CharacterDef } from '../data/characters';
+import { BEARDS, HAIR } from './portraitParts';
+import type { Face } from './portraitParts';
 
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   c.beginPath();
@@ -49,6 +51,7 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
 
   const cx = 50;
   const jw = 21 * p.jaw; // half face width
+  const face: Face = { c, p, cx, jw };
   // shoulders + jacket
   c.fillStyle = p.jacket;
   c.beginPath();
@@ -65,22 +68,24 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
   c.quadraticCurveTo(92, 76, 96, 104);
   c.closePath();
   c.fill();
-  // shirt V and lapels
-  c.fillStyle = p.shirt;
-  c.beginPath();
-  c.moveTo(38, 72);
-  c.lineTo(50, 92);
-  c.lineTo(62, 72);
-  c.closePath();
-  c.fill();
-  c.strokeStyle = shade(p.jacket, -0.4);
-  c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(36, 71);
-  c.lineTo(48, 96);
-  c.moveTo(64, 71);
-  c.lineTo(52, 96);
-  c.stroke();
+  if (p.top !== 'tee') {
+    // shirt V and lapels
+    c.fillStyle = p.shirt;
+    c.beginPath();
+    c.moveTo(38, 72);
+    c.lineTo(50, 92);
+    c.lineTo(62, 72);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = shade(p.jacket, -0.4);
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(36, 71);
+    c.lineTo(48, 96);
+    c.moveTo(64, 71);
+    c.lineTo(52, 96);
+    c.stroke();
+  }
   if (p.extras.includes('chain')) {
     c.strokeStyle = '#e8c44a';
     c.lineWidth = 1.8;
@@ -91,6 +96,23 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
   // neck
   c.fillStyle = shade(p.skin, -0.18);
   c.fillRect(cx - 8.5, 58, 17, 17);
+  if (p.top === 'tee') {
+    // a T-shirt's round neck over the base of the neck
+    c.fillStyle = p.jacket;
+    c.beginPath();
+    c.moveTo(cx - 14, 71.5);
+    c.quadraticCurveTo(cx, 82, cx + 14, 71.5);
+    c.lineTo(cx + 16, 80);
+    c.lineTo(cx - 16, 80);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = shade(p.jacket, 0.25);
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(cx - 13.5, 71.8);
+    c.quadraticCurveTo(cx, 81.5, cx + 13.5, 71.8);
+    c.stroke();
+  }
 
   // long hair behind the head
   if (p.hairStyle === 'long') {
@@ -136,50 +158,42 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
   c.restore();
 
   // beard
-  if (p.beard !== 'none') {
-    const col = shade(p.hair, -0.05);
-    if (p.beard === 'full' || p.beard === 'stubble') {
-      c.fillStyle = col;
-      c.globalAlpha = p.beard === 'stubble' ? 0.28 : 0.95;
-      c.beginPath();
-      c.moveTo(cx - jw + 0.5, 44);
-      c.lineTo(cx - jw + 1, 51);
-      c.quadraticCurveTo(cx - jw * 0.72, 67, cx, 68);
-      c.quadraticCurveTo(cx + jw * 0.72, 67, cx + jw - 1, 51);
-      c.lineTo(cx + jw - 0.5, 44);
-      c.quadraticCurveTo(cx + jw * 0.6, 52, cx + 7, 51);
-      c.lineTo(cx - 7, 51);
-      c.quadraticCurveTo(cx - jw * 0.6, 52, cx - jw + 0.5, 44);
-      c.closePath();
-      c.fill();
-      c.globalAlpha = 1;
-    } else if (p.beard === 'goatee') {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(cx - 6, 55);
-      c.quadraticCurveTo(cx, 52, cx + 6, 55);
-      c.quadraticCurveTo(cx + 5, 67, cx, 68);
-      c.quadraticCurveTo(cx - 5, 67, cx - 6, 55);
-      c.fill();
-    }
-    if (p.beard === 'mustache' || p.beard === 'goatee' || p.beard === 'full') {
-      c.fillStyle = col;
-      c.beginPath();
-      c.moveTo(cx - 9, 53.5);
-      c.quadraticCurveTo(cx - 4, 48.5, cx, 50.5);
-      c.quadraticCurveTo(cx + 4, 48.5, cx + 9, 53.5);
-      c.quadraticCurveTo(cx + 4, 52.5, cx, 53);
-      c.quadraticCurveTo(cx - 4, 52.5, cx - 9, 53.5);
-      c.fill();
+  BEARDS[p.beard](face, shade(p.hair, -0.05));
+
+  if (p.blush) {
+    // rosy cheeks
+    for (const s of [-1, 1]) {
+      const bx = cx + s * jw * 0.56;
+      const g = c.createRadialGradient(bx, 49, 0, bx, 49, 6.5);
+      g.addColorStop(0, `rgba(232,96,96,${0.42 * p.blush})`);
+      g.addColorStop(1, 'rgba(232,96,96,0)');
+      c.fillStyle = g;
+      c.fillRect(bx - 7, 42, 14, 14);
     }
   }
 
-  // mouth: opens while talking
+  // mouth: opens while talking; at rest a smile (if any) keeps the lips closed
   const open = 0.6 + talk * 3.2;
-  c.fillStyle = '#3a1218';
-  c.beginPath();
-  c.ellipse(cx, 57.2, 5.2, open, 0, 0, TAU);
-  c.fill();
+  if (p.smile && talk < 0.05) {
+    const up = 1.6 * p.smile;
+    c.fillStyle = p.lips ?? shade(p.skin, -0.3);
+    c.beginPath();
+    c.moveTo(cx - 5.6, 56.6 - up);
+    c.quadraticCurveTo(cx, 61.4 - up * 0.3, cx + 5.6, 56.6 - up);
+    c.quadraticCurveTo(cx, 58.4, cx - 5.6, 56.6 - up);
+    c.fill();
+    c.strokeStyle = '#3a1218';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(cx - 6, 56.4 - up);
+    c.quadraticCurveTo(cx, 58.6, cx + 6, 56.4 - up);
+    c.stroke();
+  } else {
+    c.fillStyle = '#3a1218';
+    c.beginPath();
+    c.ellipse(cx, 57.2, 5.2, open, 0, 0, TAU);
+    c.fill();
+  }
   if (talk > 0.35) {
     c.fillStyle = '#f2ece2';
     c.fillRect(cx - 3.4, 57.2 - open, 6.8, 1.1);
@@ -211,19 +225,27 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
       c.beginPath();
       c.ellipse(ex, ey, 4.1, 2.5, 0, 0, TAU);
       c.fill();
-      c.fillStyle = '#1b1410';
+      c.fillStyle = p.eyes ?? '#1b1410';
       c.beginPath();
       c.arc(ex + 0.6, ey, 1.9, 0, TAU);
       c.fill();
+      if (p.eyes) {
+        c.fillStyle = '#16100c';
+        c.beginPath();
+        c.arc(ex + 0.6, ey, 0.95, 0, TAU);
+        c.fill();
+      }
       c.fillStyle = 'rgba(255,255,255,0.8)';
       c.fillRect(ex + 0.9, ey - 1.3, 0.9, 0.9);
     }
     // brows: heavier and lower with age / attitude
     c.strokeStyle = shade(p.hair, -0.1);
     c.lineWidth = 2.1;
+    const outer = ey - 6.2 + p.age * 1.6;
+    const inner = outer + (ey - 5.2 + (s === 1 ? 0 : 0.6) - outer) * (p.browTilt ?? 1);
     c.beginPath();
-    c.moveTo(ex - 5 * s - s * 0.5, ey - 5.2 + (s === 1 ? 0 : 0.6));
-    c.lineTo(ex + 4.5 * s, ey - 6.2 + p.age * 1.6);
+    c.moveTo(ex - 5 * s - s * 0.5, inner);
+    c.lineTo(ex + 4.5 * s, outer);
     c.stroke();
   }
   if (p.age > 0.6) {
@@ -257,56 +279,7 @@ export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: n
 
   // hair
   c.fillStyle = p.hair;
-  const top = (depth: number, hairline: number): void => {
-    c.beginPath();
-    c.moveTo(cx - jw - 1.5, hairline + 6);
-    c.quadraticCurveTo(cx - jw - 2, 12 - depth, cx, 11 - depth);
-    c.quadraticCurveTo(cx + jw + 2, 12 - depth, cx + jw + 1.5, hairline + 6);
-    c.quadraticCurveTo(cx + jw * 0.5, hairline - 3, cx, hairline);
-    c.quadraticCurveTo(cx - jw * 0.5, hairline - 3, cx - jw - 1.5, hairline + 6);
-    c.closePath();
-    c.fill();
-  };
-  switch (p.hairStyle) {
-    case 'short': top(1.5, 24); break;
-    case 'buzz':
-      c.globalAlpha = 0.55;
-      top(0, 22);
-      c.globalAlpha = 1;
-      break;
-    case 'slick':
-      top(2, 21);
-      c.strokeStyle = 'rgba(255,255,255,0.18)';
-      c.lineWidth = 1;
-      c.beginPath();
-      for (let i = -2; i <= 2; i++) {
-        c.moveTo(cx + i * 6, 12);
-        c.quadraticCurveTo(cx + i * 7 + 3, 17, cx + i * 8 + 5, 22);
-      }
-      c.stroke();
-      break;
-    case 'long': top(2.5, 24); break;
-    case 'bun':
-      top(2, 23);
-      c.beginPath();
-      c.arc(cx + 2, 8, 9, 0, TAU);
-      c.fill();
-      break;
-    case 'curly':
-      for (let i = 0; i < 11; i++) {
-        const a = Math.PI + (i / 10) * Math.PI;
-        c.beginPath();
-        c.arc(cx + Math.cos(a) * (jw + 1), 24 + Math.sin(a) * 13, 6.2, 0, TAU);
-        c.fill();
-      }
-      top(0, 23);
-      break;
-    case 'bald':
-      // thin ring of hair above the ears
-      c.fillRect(cx - jw - 2.5, 33, 4, 10);
-      c.fillRect(cx + jw - 1.5, 33, 4, 10);
-      break;
-  }
+  HAIR[p.hairStyle](face);
 
   // glasses
   if (p.glasses !== 'none') {

@@ -74,7 +74,7 @@ const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'road'): AnchorSpe
 
 // ---- shared places (real Poligona names; `fallback` keeps them valid on any map) ----
 const MALL_LOT: AnchorSpec = { kind: 'landmark', name: 'Electrip - The Mall outdoor parking', snap: 'yard', fallback: rel(0.42, 0.9, 'yard') };
-const VASKO_YARD: AnchorSpec = { kind: 'road', name: 'Иван Абаджиев', t: 0.22, snap: 'yard', fallback: rel(0.45, 0.45, 'yard') };
+const ANDY_YARD: AnchorSpec = { kind: 'road', name: 'Иван Абаджиев', t: 0.22, snap: 'yard', fallback: rel(0.45, 0.45, 'yard') };
 const GABCO: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'road', fallback: rel(0.3, 0.3) };
 const GABCO_CURB: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb', fallback: rel(0.3, 0.3, 'curb') };
 const LIGURIA: AnchorSpec = { kind: 'landmark', name: 'Liguria', label: '„Лигурия“', snap: 'road', fallback: rel(0.08, 0.8) };
@@ -93,7 +93,7 @@ export const QUESTS: QuestDef[] = [
     id: 'tsarigradsko_boost',
     title: 'Купето от Мола',
     tagline: 'Горещо купе, гръмка аларма и четири ленти булевард.',
-    giver: 'vasko',
+    giver: 'andy',
     // on the pavement of Petar Protich across the street from the Shell station (not under
     // its canopy, which Google's city shows as a solid block)
     payphone: {
@@ -110,17 +110,17 @@ export const QUESTS: QuestDef[] = [
         onStart: [{ do: 'spawnVehicle', tag: 'boost_coupe', vehicle: 'coupe', at: MALL_LOT, color: '#d92b3a' }],
         onDone: [
           { do: 'setWanted', level: 2, mode: 'atLeast', hold: 6 },
-          { do: 'message', from: 'vasko', text: 'Тая аларма пее на всяка патрулка по булеварда. Отърви се от тях, преди да наближиш портата ми.' },
+          { do: 'message', from: 'andy', text: 'Тая аларма пее на всяка патрулка по булеварда. Отърви се от тях, преди да наближиш портата ми.' },
         ],
       },
       { type: 'LOSE_WANTED_LEVEL', text: 'Избягай от полицията — скрий се от погледа им, докато звездите изгаснат', protect: ['boost_coupe'] },
       {
-        type: 'DELIVER_VEHICLE', tag: 'boost_coupe', at: VASKO_YARD, radius: 7, maxWanted: 0, protect: ['boost_coupe'],
-        text: 'Закарай купето в двора на Васко до ул. {place}',
+        type: 'DELIVER_VEHICLE', tag: 'boost_coupe', at: ANDY_YARD, radius: 7, maxWanted: 0, protect: ['boost_coupe'],
+        text: 'Закарай купето в двора на Анди до ул. {place}',
       },
     ],
     completeText: 'Драскотините ще ги излъскам. Ето ти дела — и портата ми винаги е отворена за теб.',
-    failText: 'Купето е за скрап. Васко не си вдига телефона.',
+    failText: 'Купето е за скрап. Анди не си вдига телефона.',
   },
   {
     id: 'yellow_cab_hustle',

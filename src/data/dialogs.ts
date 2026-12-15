@@ -52,38 +52,38 @@ export const DIALOGS: DialogTree[] = [
     start: 'a',
     nodes: {
       a: {
-        speaker: 'vasko',
+        speaker: 'andy',
         text: 'Ти ли караш, все едно те гони трамваят? Добре. На открития паркинг на Мола, точно до Цариградско, стои червено купе. Собственикът е вътре и си купува обувки, дето не може да си позволи.',
         next: 'b',
       },
       b: {
-        speaker: 'vasko',
+        speaker: 'andy',
         text: 'Докарай го в двора ми на Иван Абаджиев. Алармата ще извика полицаите, така че първо се отърви от тях — на сирени портата не я отварям.',
         choices: [
           { label: 'Вътре съм. Смажи портата.', tone: 'accept', next: 'go' },
           { label: 'Цариградско в пиковия час? Още 25% за риска.', tone: 'push', next: 'haggle', hideIfFlag: 'boost_haggled' },
           { label: 'Как да се отърва от патрулките?', tone: 'ask', next: 'intel', hideIfFlag: 'boost_intel' },
-          { label: 'Не днес, Васко.', tone: 'decline', next: 'no' },
+          { label: 'Не днес, Анди.', tone: 'decline', next: 'no' },
         ],
       },
       haggle: {
-        speaker: 'vasko',
+        speaker: 'andy',
         text: 'Ха! И се пазари! Добре — двайсет и пет отгоре. Но една драскотина по портата ми и боята излиза от твоя дял.',
         effects: [{ type: 'bonus', quest: 'tsarigradsko_boost', mult: 1.25 }, { type: 'setFlag', flag: 'boost_haggled', value: true }],
         next: 'b',
       },
       intel: {
-        speaker: 'vasko',
+        speaker: 'andy',
         text: 'Изгубят ли те от поглед, полицаите губят интерес. Мини през дворовете между панелките — патрулките мразят бордюри. Най-добри са дворовете до Спас Капелков. Отбелязах ти ги на картата.',
         effects: [{ type: 'intel', at: YARDS_SHORTCUT, label: 'Пряко през дворовете' }, { type: 'setFlag', flag: 'boost_intel', value: true }],
         next: 'b',
       },
       go: {
-        speaker: 'vasko',
+        speaker: 'andy',
         text: 'Червено купе. Паркингът на Мола. Тръгвай, преди да си е намерил номера.',
         effects: [{ type: 'startQuest', quest: 'tsarigradsko_boost' }, { type: 'outcome', value: 'accepted' }],
       },
-      no: { speaker: 'vasko', text: 'Твоя работа. Телефонът ще звънне пак, като ти порасне куражът.', effects: [{ type: 'outcome', value: 'declined' }] },
+      no: { speaker: 'andy', text: 'Твоя работа. Телефонът ще звънне пак, като ти порасне куражът.', effects: [{ type: 'outcome', value: 'declined' }] },
     },
   },
   // ------------------------------------------------------------ mission 2

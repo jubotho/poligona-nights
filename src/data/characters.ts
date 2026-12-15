@@ -5,13 +5,24 @@
 export interface PortraitSpec {
   skin: string;
   hair: string;
-  hairStyle: 'short' | 'slick' | 'bald' | 'long' | 'bun' | 'buzz' | 'curly';
-  beard: 'none' | 'stubble' | 'full' | 'mustache' | 'goatee';
+  hairStyle: 'short' | 'slick' | 'bald' | 'long' | 'bun' | 'buzz' | 'curly' | 'quiff';
+  beard: 'none' | 'stubble' | 'full' | 'mustache' | 'goatee' | 'vandyke';
   glasses: 'none' | 'shades' | 'round' | 'square';
   hat: 'none' | 'cap' | 'beanie' | 'flatcap' | 'headset';
   hatColor: string;
   jacket: string;
   shirt: string;
+  /** A jacket over a shirt (the default), or a plain T-shirt in the jacket's colour. */
+  top?: 'jacket' | 'tee';
+  /** Iris colour; dark when left out. */
+  eyes?: string;
+  /** A closed-lipped smile at rest (0..1), with the lips in `lips`. */
+  smile?: number;
+  lips?: string;
+  /** Rosy cheeks, 0..1. */
+  blush?: number;
+  /** How far the brows slope down to the nose: 1 a hard look (the default), 0 level, below 0 friendly. */
+  browTilt?: number;
   /** Face proportions: 0.85 (narrow) – 1.2 (wide), and age 0 (young) – 1 (old). */
   jaw: number;
   age: number;
@@ -38,10 +49,12 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
   {
-    id: 'vasko', name: 'Васко „Ключа“', role: 'Шеф на автоморга · Цариградско', color: '#ffb02e',
+    // a real friend of the owner's, drawn after his photo (owner, 2026-12-15); the photo is kept nowhere
+    id: 'andy', name: 'Анди „Играча“', role: 'Има задача за всеки · Полигона', color: '#ffb02e',
     portrait: {
-      skin: '#d9a57a', hair: '#1c1611', hairStyle: 'buzz', beard: 'full', glasses: 'none', hat: 'cap', hatColor: '#b3261e',
-      jacket: '#33475b', shirt: '#1d2733', jaw: 1.18, age: 0.5, extras: ['scar', 'toothpick'], bg: ['#5a3410', '#1a0f08'],
+      skin: '#efc2a3', hair: '#6b4a30', hairStyle: 'quiff', beard: 'vandyke', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#16171b', shirt: '#16171b', top: 'tee', eyes: '#6d5a2a', smile: 0.8, lips: '#c9726c', blush: 0.55,
+      browTilt: -0.3, jaw: 1.12, age: 0.18, extras: [], bg: ['#1e5560', '#0a171b'],
     },
   },
   {

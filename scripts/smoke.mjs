@@ -83,6 +83,15 @@ try {
   });
   check('new game starts playing', start.state === 'playing');
   check('starts behind the wheel on Tsarigradsko shose', start.inCar && /Цариградско/.test(start.street ?? ''), `${start.car} on ${start.street}`);
+  // the menu's background traffic is replaced on a new game: none of it may linger in 3D
+  const ghosts = await game(() => {
+    const a = window.__renderer.scene.actors;
+    const live = new Set([...window.__game.vehicles, ...window.__game.npcs]);
+    return [...a.vehicles.keys(), ...a.people.keys()].filter((e) => !live.has(e)).length;
+  });
+  check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
+  await shot('1-start');
+  // (after the ghost check: these steps run without drawing, the 3D views catch up later)
   // the boulevard is never empty (WORLD_CONFIG.ambient.busyRoads)
   const boulevard = await game(() => {
     const g = window.__game;
@@ -93,14 +102,6 @@ try {
     return { now, later: on() };
   });
   check('Tsarigradsko is busy', boulevard.now >= 8 && boulevard.later >= 8, `${boulevard.now} cars at the start, ${boulevard.later} ten seconds later`);
-  // the menu's background traffic is replaced on a new game: none of it may linger in 3D
-  const ghosts = await game(() => {
-    const a = window.__renderer.scene.actors;
-    const live = new Set([...window.__game.vehicles, ...window.__game.npcs]);
-    return [...a.vehicles.keys(), ...a.people.keys()].filter((e) => !live.has(e)).length;
-  });
-  check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
-  await shot('1-start');
 
   // ---- step out of it (real key)
   await page.keyboard.press('f');
