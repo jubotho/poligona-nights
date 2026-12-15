@@ -14,6 +14,10 @@ the repository is public.
 
 ## 2026-12-15
 
+**Eight minutes of day, three of night.** "направи деня 8мин, а нощта 3минути": the
+day and the night no longer last five minutes each. `dayLength` / `nightLength` in
+`src/data/timeOfDay.ts`; a new game still sees its first sunset within a minute.
+
 **Places you can walk into are easy to find.** "не намирам мак доналдсите… маркирай
 всичко специално на картата… слагай такъв стълб, но син и малко по-нисък, там където
 има нещо специално". Every room behind a door (Пламен's shop, both burger

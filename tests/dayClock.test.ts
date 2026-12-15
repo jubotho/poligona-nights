@@ -7,9 +7,9 @@ const run = (clock: DayClock, seconds: number): void => {
 };
 
 describe('The day', () => {
-  it('lasts five minutes from sunrise to sunset, and the night five more', () => {
-    expect(DAY_CYCLE.dayLength).toBe(300);
-    expect(DAY_CYCLE.nightLength).toBe(300);
+  it('lasts eight minutes from sunrise to sunset, and the night three', () => {
+    expect(DAY_CYCLE.dayLength).toBe(480);
+    expect(DAY_CYCLE.nightLength).toBe(180);
     const clock = new DayClock(() => {});
     clock.set(DAY_CYCLE.sunrise, true);
     run(clock, DAY_CYCLE.dayLength);
