@@ -12,8 +12,8 @@ are no weapons and no blood, the police only arrest, and cars pass through peopl
   aerial photos as ground and rooftops, block numbers on the roofs, street names on
   the road, real facade colours for the blocks listed in `src/data/buildings.ts`,
   and a HOME marker.
-- **Two views of the same game**: a tilted 3D view (default, Three.js) and the
-  original top-down 2D view (Canvas 2D). `V` switches between them.
+- **Third person or first person** (Three.js): a game starts in third person, `V`
+  switches to first person and back. A phone plays in third person only.
 - Vite + TypeScript (strict) + Vitest. One runtime dependency: `three`.
 - Characters, vehicles, effects, UI and all sound are procedural.
 - Real OpenStreetMap geometry (≈700 roads, ≈230 buildings, real street and
@@ -114,7 +114,7 @@ Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
 | `F` or `E` | Get in / out of the nearest vehicle · answer a payphone · talk |
 | `Tab` | Full-screen tactical map — drag to pan, scroll to zoom, click to set a GPS waypoint |
 | `T` | Cycle time of day: Golden Sofia Afternoon → Neon Dusk → Midnight |
-| `V` | Switch between the 3D view and the top-down 2D view (remembered) |
+| `V` | Switch between third and first person (remembered; a game starts in third) |
 | `H` | Horn |
 | `M` | Mute audio |
 | `Esc` / `P` | Pause, controls and stats |

@@ -2,7 +2,9 @@ import type { DeviceKind } from '../core/Device';
 import { VIEWS } from '../data/views';
 import type { ViewDef } from '../data/views';
 
-const KEY = 'poligona-nights-view';
+// v2: games used to start in first person and every browser had remembered it;
+// a new key lets everyone start in third person once, then remembers their V again
+const KEY = 'poligona-nights-view-v2';
 
 /** Which view the player picked (V switches, the choice is remembered). The renderer reads it. */
 export class Views {

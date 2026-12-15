@@ -63,7 +63,7 @@ try {
   await page.reload();
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   const boot = await game(() => ({ state: window.__game.state, view: window.__game.views.current.id }));
-  check('boots to the menu, in first person', boot.state === 'menu' && boot.view === 'eye', `view ${boot.view}`);
+  check('boots to the menu, in third person', boot.state === 'menu' && boot.view === 'shoulder', `view ${boot.view}`);
 
   // ---- new game: behind the wheel of your car on Tsarigradsko shose
   await page.keyboard.press('n');
@@ -218,9 +218,9 @@ try {
   check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
 
-  // ---- the views, map, pause. V: first person ⇄ third person
+  // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
-  await until(() => window.__game.views.current.id === 'shoulder');
+  await until(() => window.__game.views.current.id === 'eye');
   // the mouse turns the view; W walks where you look (yaw set directly: no pointer lock headless)
   const walk = await game(() => {
     const g = window.__game, p = g.player;
@@ -236,13 +236,13 @@ try {
   const walked = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
   const off = Math.abs(Math.atan2(Math.sin(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw), Math.cos(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw)));
   const metres = Math.hypot(walked.x - walk.x, walked.y - walk.y) / 14;
-  check('third person: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
-  await shot('4-third-person');
-  await page.keyboard.press('v');
-  await until(() => window.__game.views.current.id === 'eye');
-  await page.waitForTimeout(600);
-  check('V switches back to first person', (await game(() => window.__game.views.current.id)) === 'eye');
+  check('first person: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
   await shot('4-first-person');
+  await page.keyboard.press('v');
+  await until(() => window.__game.views.current.id === 'shoulder');
+  await page.waitForTimeout(600);
+  check('V switches back to third person', (await game(() => window.__game.views.current.id)) === 'shoulder');
+  await shot('4-third-person');
   await page.keyboard.press('Tab');
   await until(() => window.__game.mapOpen);
   check('Tab opens the map', await game(() => window.__game.mapOpen));

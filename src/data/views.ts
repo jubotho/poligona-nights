@@ -2,7 +2,8 @@ import type { DeviceKind } from '../core/Device';
 
 /**
  * The ways to look at the game. V switches between the views of the device in this
- * order; the choice is remembered. Each view names a camera rig: a behaviour
+ * order; the choice is remembered. A game starts in the device's first view (third
+ * person, owner 2026-12-15). Each view names a camera rig: a behaviour
  * registered in `CAMERA_RIGS` (render/three/CameraRigs.ts). A new view of an
  * existing kind is a new entry here. The mouse (or a finger) turns the view and
  * W (or the stick) walks where you look.
@@ -30,13 +31,13 @@ export interface ViewDef {
 
 export const VIEWS: ViewDef[] = [
   {
+    id: 'shoulder', label: 'Трето лице', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
+    foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 },
+  },
+  {
     id: 'eye', label: 'Първо лице', rig: 'eye', fov: 72, drawDistance: 420, devices: ['computer'],
     // on foot: eye height; in a car: just above the bonnet, by the windscreen
     foot: { back: 0, up: 1.62, side: 0 }, car: { back: -0.6, up: 0.15, side: 0 },
-  },
-  {
-    id: 'shoulder', label: 'Трето лице', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
-    foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 },
   },
   {
     // a phone's small screen: a little further back and wider, the hero in the middle

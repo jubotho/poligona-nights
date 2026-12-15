@@ -146,7 +146,8 @@ name** on the baked map, in bounds, outside walls and reachable by road.
 - **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
   city plus our actors and effects; `CameraRigs`: first / third person); `src/render/hud/`
   is the HUD drawn on the 2D canvas over it. `V` switches the view, saved in
-  localStorage. The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
+  localStorage; a game starts in third person (the device's first view in `views.ts`).
+  The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
 - The simulation is flat, the real district is not: everything drawn in 3D (and the
   camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap` (flat
   without Google's tiles); Google's city never moves. Never place anything at a fixed y.
