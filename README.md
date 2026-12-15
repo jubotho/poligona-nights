@@ -82,7 +82,9 @@ VITE_CESIUM_ION_TOKEN=...
 VITE_GOOGLE_TILES_KEY=...
 ```
 
-Each page load opens one session (Cesium ion's free plan counts them per month).
+Each new session is counted (Cesium ion's free plan has about a thousand a month); the
+browser keeps one for 2.5 hours, so reloading or coming back within that time opens
+none.
 Without a token or key (or with `?google=off`)
 the game plays on a plain ground. The player's browser keeps downloaded tiles for
 30 days (`public/google-tiles-sw.js`); that needs HTTPS (or localhost).

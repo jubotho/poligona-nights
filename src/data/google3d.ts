@@ -56,6 +56,13 @@ export const GOOGLE_3D = {
    */
   cacheDays: 30,
   /**
+   * Hours one session is used for, across page loads and reloads, before a new one is
+   * opened: each new session counts against the plan (Cesium ion's free one has about a
+   * thousand a month). Google keeps a session about three hours; one it refuses sooner is
+   * dropped at once and a new one opened.
+   */
+  sessionHours: 2.5,
+  /**
    * The real ground everything we draw stands on (render/three/TerrainMap.ts): the city
    * seen from straight above, `size` metres square round the player, in `texels`²
    * heights, taken at most every `every` seconds when tiles have come in or the player

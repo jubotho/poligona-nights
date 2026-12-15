@@ -40,7 +40,7 @@ export function wantsGoogleTiles(): boolean {
 function keepTilesInBrowser(): void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   const base = import.meta.env.BASE_URL;
-  navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}`, { scope: base }).catch((err: unknown) => {
+  navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}&hours=${GOOGLE_3D.sessionHours}`, { scope: base }).catch((err: unknown) => {
     console.warn('[google] tile cache unavailable:', err);
   });
   // ask the browser not to clear the cache when space runs low (granted at its discretion,

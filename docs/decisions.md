@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**One session for hours, not one per page load.** "не ми харесва usage-a… вече има 7
+сесии… нали една е 3 часа?". One game opened exactly one session, but every load,
+reload and dev-server refresh opened another. The browser now keeps the session for
+2.5 hours (Google keeps one about three) and drops it at once when Google refuses it.
+Asked to keep the tiles on our own server instead, so as not to fetch them from Cesium:
+not done, because they are still Google's tiles, fetched from Google's servers, and
+may not be stored or served from anywhere but the player's own browser.
+
 **Google's city comes through Cesium ion.** Google's Map Tiles API answered 403: since
 8 July 2025 it refuses Photorealistic 3D Tiles to projects billed in the EEA, and all of
 the owner's projects are. Asked whether there is a way to keep the photorealism, the
