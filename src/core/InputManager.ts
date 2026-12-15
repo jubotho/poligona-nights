@@ -58,7 +58,16 @@ export class InputManager {
   /** Playing on a phone: the screen must not dim (taken at the next lifted finger). */
   private awake = false;
 
-  constructor(private readonly target: HTMLCanvasElement) {
+  /**
+   * `target` is the canvas the keyboard, mouse and fingers are read from; null for an
+   * input with no device of its own (a server's player, a network peer, a test), fed
+   * only through `hold`, `tap`, `stick`, `turn` and `zoom`.
+   */
+  constructor(private readonly target: HTMLCanvasElement | null) {
+    if (!target) {
+      this.touches = null;
+      return;
+    }
     this.touches = this.touch
       ? new TouchInput(target, () => {
           this.gesture();
@@ -84,7 +93,7 @@ export class InputManager {
 
   /** The mouse is captured: it turns the view instead of moving a cursor. */
   get pointerLocked(): boolean {
-    return typeof document !== 'undefined' && document.pointerLockElement === this.target;
+    return this.target !== null && typeof document !== 'undefined' && document.pointerLockElement === this.target;
   }
   /** Play starts: capture the mouse, or on a phone fill the screen. */
   lockPointer(): void {
@@ -92,7 +101,7 @@ export class InputManager {
       this.fullscreenNext = true;
       return;
     }
-    if (this.pointerLocked || !this.target.requestPointerLock) return;
+    if (!this.target || this.pointerLocked || !this.target.requestPointerLock) return;
     try {
       // a promise in newer browsers: a refusal (no user gesture, headless) is not an error here
       const r = this.target.requestPointerLock() as unknown;
@@ -139,7 +148,7 @@ export class InputManager {
     this.mouse.rightDown = false;
   };
   private updateMouse(e: MouseEvent): void {
-    const r = this.target.getBoundingClientRect();
+    const r = this.target!.getBoundingClientRect();
     this.mouse.x = e.clientX - r.left;
     this.mouse.y = e.clientY - r.top;
   }
