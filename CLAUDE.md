@@ -110,8 +110,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 - **Multiplayer, soon.** Several players in one district. Keep simulation apart from
   rendering, input as commands (`InputManager`), seeded randomness, state that can be
-  serialised and sent. It will need a bloodless way to compete (races, tag, chases:
-  nobody is hurt).
+  serialised and sent. The server decides: the same `Game` runs headless in Node on
+  our EC2 in AWS Frankfurt (`eu-central-1`); clients send commands, get snapshots of
+  the world around them 20 or more times a second, predict their own car and smooth
+  the others. It will need a bloodless way to compete (races, tag, chases: nobody is
+  hurt).
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its

@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-16
 
+**Multiplayer: the server decides, on our EC2 in Frankfurt.** Of the options (each
+player in their own world seeing ghosts, the server decides, lockstep, peer to peer)
+the owner chose the server: "Сървърът решава… 20/секунда, може дори да е много", "ще
+го направим на ec2_ка в авс франкфурт, имам такива". Vercel can host the page but not
+a room: its functions drop a WebSocket at their time limit and share no memory.
+
 **Licences are the owner's, not ours.** "спри да се занимаваш с тези лицензи, вече си
 плащаме на cesium и нямаме проблеми с тях… остави това на мен". Asked about the
 multiplayer stack, the answer kept adding caveats about Google's terms and the imagery.
