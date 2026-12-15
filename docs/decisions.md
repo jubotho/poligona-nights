@@ -19,6 +19,11 @@ player in their own world seeing ghosts, the server decides, lockstep, peer to p
 the owner chose the server: "Сървърът решава… 20/секунда, може дори да е много", "ще
 го направим на ec2_ка в авс франкфурт, имам такива". Vercel can host the page but not
 a room: its functions drop a WebSocket at their time limit and share no memory.
+Then: a new machine ("създай нова ec2-ка"), "poligona.signalr.org" from our Route 53
+domains, and "сайта засега да остане във vercel". The machine is `poligona-game`, a
+t4g.small (Amazon Linux, Node 22) with a fixed IP; Caddy gives it https and wss and
+answers `/health`. It opens only ports 80 and 443: we reach it through AWS Session
+Manager (its role), with no SSH keys. First boot: `server/ec2-userdata.sh`.
 
 **Licences are the owner's, not ours.** "спри да се занимаваш с тези лицензи, вече си
 плащаме на cesium и нямаме проблеми с тях… остави това на мен". Asked about the

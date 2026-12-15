@@ -111,7 +111,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Multiplayer, soon.** Several players in one district. Keep simulation apart from
   rendering, input as commands (`InputManager`), seeded randomness, state that can be
   serialised and sent. The server decides: the same `Game` runs headless in Node on
-  our EC2 in AWS Frankfurt (`eu-central-1`); clients send commands, get snapshots of
+  our EC2 in AWS Frankfurt (`poligona-game`, reached as `wss://poligona.signalr.org`,
+  set up by `server/ec2-userdata.sh`; the page stays on Vercel); clients send commands, get snapshots of
   the world around them 20 or more times a second, predict their own car and smooth
   the others. It will need a bloodless way to compete (races, tag, chases: nobody is
   hurt).
