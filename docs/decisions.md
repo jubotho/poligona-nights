@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-15
 
+**Places you can walk into are easy to find.** "не намирам мак доналдсите… маркирай
+всичко специално на картата… слагай такъв стълб, но син и малко по-нисък, там където
+има нещо специално". Every room behind a door (Пламен's shop, both burger
+restaurants, and any added later) has a blue column of light over its door, lower than
+the mission's pink one, and a blue mark with its name on the minimap (held at the
+edge when it is further away) and on the Tab map (`PLACE_MARK` in
+`src/data/interiors.ts`).
+
 **Smooth on a phone first; the frame rate always on screen.** "за телефон е доста
 по-зле"; the owner asked for the ground measurement off the game's thread, fewer draw
 calls for people and cars, then a quality that adapts to the phone, and: "винаги

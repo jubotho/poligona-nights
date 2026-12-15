@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M } from '../../core/math';
 import { facingDir, roomBox, worldToRoom } from '../../world/RoomPlacement';
 import type { Room } from '../../world/RoomPlacement';
+import { PLACE_MARK } from '../../data/interiors';
 import type { WindowDef } from '../../data/interiors';
 import { box, mat } from './parts';
 import { INTERIOR_PROPS } from './roomProps';
@@ -150,12 +151,21 @@ function buildDoorSign(r: Room): THREE.Group {
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: t }));
   plate.position.set(0, 2.55, 0.16);
   o.add(plate);
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#ffc233', transparent: true, opacity: 0.8, depthWrite: false }),
-  );
-  ring.position.set(0, 0.06, 0.9);
-  o.add(ring);
+  // a column of light over the door, and a ring on the pavement in front of it
+  const light = (geo: THREE.BufferGeometry, opacity: number, order: number): THREE.Mesh => {
+    const m = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ color: PLACE_MARK.color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    m.renderOrder = order;
+    o.add(m);
+    return m;
+  };
+  const ring = light(new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2), 0.95, 12);
+  ring.position.set(0, 0.08, 0.9);
+  const column = light(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), 0.3, 44);
+  column.position.set(0, 0, 0.9);
+  column.scale.set(PLACE_MARK.radius, PLACE_MARK.height, PLACE_MARK.radius);
   return o;
 }
 
@@ -181,7 +191,10 @@ export class Rooms3D {
       sign.visible = !here;
       if (!here) {
         frame(sign, r, street(r.outside.x * S, r.outside.y * S));
-        (sign.children[1] as THREE.Mesh).scale.setScalar(1 + 0.15 * Math.sin(time * 4));
+        const [, ring, column] = sign.children as THREE.Mesh[];
+        ring!.scale.setScalar(0.6 + 0.12 * Math.sin(time * 4));
+        const w = PLACE_MARK.radius * (0.85 + 0.08 * Math.sin(time * 3));
+        column!.scale.set(w, PLACE_MARK.height, w);
       }
     }
     for (const [id, g] of this.rooms) g.visible = here?.def.id === id;

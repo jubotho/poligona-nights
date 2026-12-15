@@ -88,9 +88,10 @@ export class Minimap {
       const hp = at(this.world.home.x, this.world.home.y, true);
       this.k.homeIcon(c, hp.x, hp.y, 1);
     }
+    // places you can walk into: always on the minimap, held at its edge when further away
     for (const r of g.indoors.rooms) {
-      const d = at(r.outside.x, r.outside.y, false);
-      if (d.in) this.k.doorIcon(c, d.x, d.y, 0.85);
+      const d = at(r.outside.x, r.outside.y, true);
+      this.k.doorIcon(c, d.x, d.y, d.in ? 1 : 0.7);
     }
     for (const ph of g.payphones) {
       const available = g.quests.isAvailable(ph.questId);

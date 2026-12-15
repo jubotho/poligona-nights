@@ -1,4 +1,5 @@
 import { TAU } from '../../core/math';
+import { PLACE_MARK } from '../../data/interiors';
 /** Shared look of the HUD: fonts, colours, panels, text and small icons. */
 export const DISPLAY = 'Impact, "Arial Narrow Bold", "Helvetica Neue", sans-serif';
 export const UI = '"Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
@@ -110,15 +111,15 @@ export class HudKit {
   /** A place you can walk into (a shop): an orange tile with a shopping bag. */
   doorIcon(c: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
     const r = 7 * scale;
-    c.fillStyle = '#ff8a3d';
-    c.strokeStyle = '#05060c';
+    c.fillStyle = PLACE_MARK.color;
+    c.strokeStyle = '#ffffff';
     c.lineWidth = 1.5;
     rr(c, x - r, y - r, r * 2, r * 2, 3 * scale);
     c.fill();
     c.stroke();
-    c.fillStyle = '#2a1405';
+    c.fillStyle = '#ffffff';
     c.fillRect(x - r * 0.55, y - r * 0.2, r * 1.1, r * 0.85);
-    c.strokeStyle = '#2a1405';
+    c.strokeStyle = '#ffffff';
     c.lineWidth = 1.4 * scale;
     c.beginPath();
     c.arc(x, y - r * 0.2, r * 0.32, Math.PI, 0);

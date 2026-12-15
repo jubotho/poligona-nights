@@ -1,3 +1,4 @@
+import { PLACE_MARK } from '../../data/interiors';
 import { TEXT } from '../../data/text';
 import { M, TAU, dist } from '../../core/math';
 import type { AABB } from '../../core/math';
@@ -180,8 +181,8 @@ export class TacticalMap {
       const x = sx(r.outside.x),
         y = sy(r.outside.y);
       if (!on(x, y)) continue;
-      this.k.doorIcon(c, x, y, 1.3);
-      this.label(c, r.def.label.toUpperCase(), x, y - 15, `800 ${11 * u}px ${UI}`, '#ff8a3d', true);
+      this.k.doorIcon(c, x, y, 1.5);
+      this.label(c, r.def.label.toUpperCase(), x, y - 17, `800 ${12 * u}px ${UI}`, PLACE_MARK.color, true);
     }
     for (const ph of g.payphones) {
       const x = sx(ph.x),

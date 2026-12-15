@@ -236,4 +236,11 @@ export const INTERIORS: InteriorDef[] = [
   shoseBurger('shose_north', { kind: 'landmark', name: "McDonald's", street: 'Петър Протич', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.4, snap: 'none' } }, 'desi', 'shose_north'),
 ];
 
+/**
+ * How a place you can walk into is marked, so the player finds it: a column of
+ * light over its door (lower than the mission's pink one) and the same colour on
+ * the minimap and the Tab map.
+ */
+export const PLACE_MARK = { color: '#3a8bff', height: 18, radius: 1.1 };
+
 export const INTERIOR_BY_ID: Record<string, InteriorDef> = Object.fromEntries(INTERIORS.map((i) => [i.id, i]));
