@@ -86,9 +86,12 @@ export const WORLD_CONFIG = {
     /**
      * Where the aerial photos show parked cars (`public/imagery/cars.json`), every one of
      * them within this many metres gets a car, nearest first, up to `photoParkedMax`.
+     * New ones appear out of sight, or in sight from `photoParkedPopIn` metres out (small,
+     * where Google's photographed city already shows a car), so a street ahead is lined too.
      */
-    photoParkedRadius: 75,
-    photoParkedMax: 45,
+    photoParkedRadius: 120,
+    photoParkedMax: 90,
+    photoParkedPopIn: 80,
     /**
      * Roads that are never empty, like the real boulevard: while the player is near one,
      * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).

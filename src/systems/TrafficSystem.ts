@@ -227,7 +227,7 @@ export class TrafficSystem {
 
   /**
    * Parking from the aerial photos: every spot near the player where a real car stands
-   * gets one, nearest first. New ones only appear out of sight (or at the start).
+   * gets one, nearest first. New ones appear out of sight or far off (or at the start).
    */
   private fillPhotoParking(parked: number, initial: boolean): void {
     const g = this.g;
@@ -239,9 +239,10 @@ export class TrafficSystem {
     let budget = initial ? cfg.photoParkedMax : 3;
     for (const spot of near) {
       if (parked >= cfg.photoParkedMax || budget <= 0) return;
-      if (dist(spot.x, spot.y, f.x, f.y) > reach) return;
+      const d = dist(spot.x, spot.y, f.x, f.y);
+      if (d > reach) return;
       if (spot.used) continue;
-      if (!initial && g.camera.isVisible(spot.x, spot.y, 4 * M)) continue;
+      if (!initial && d < cfg.photoParkedPopIn * M && g.camera.isVisible(spot.x, spot.y, 4 * M)) continue;
       if (!this.clearAt(spot.x, spot.y, 2.0 * M)) continue;
       const def = g.rng.weighted(VEHICLES, (v) => v.parkedWeight);
       if (!def) return;
