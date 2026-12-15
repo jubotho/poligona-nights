@@ -89,8 +89,14 @@ export interface InteriorDef {
   id: string;
   /** Its name as the player reads it: «Влез: При Пламен». */
   label: string;
-  /** The place as mapped; the door goes on the nearest wall of the building it is in. */
+  /** The place as mapped; the door goes on a wall of the building it is in (see `faces`). */
   at: AnchorSpec;
+  /**
+   * Which way the real entrance looks out, as a compass bearing (0 north, 90 east), when
+   * the map alone would pick the wrong wall (a drive-through lane, a loading yard). Read
+   * from the aerial photos or Street View. Left out: the open wall nearest the place.
+   */
+  faces?: number;
   /** Width along the front wall, depth, height (metres); the door's middle this far from the room's left end. */
   room: { w: number; d: number; h: number; door: number };
   windows?: WindowDef[];
@@ -118,19 +124,27 @@ export interface InteriorDef {
  * back, menu boards over them, order kiosks, booths, tables and a window bar. The same
  * room, 16 × 10.5 m, fits both buildings; the door is in the middle of the front.
  */
-function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string): InteriorDef {
+function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string, opts: { faces?: number; w?: number } = {}): InteriorDef {
+  // laid out for a 16 m hall; a narrower one keeps the tills and the kitchen in the middle
+  // and brings what stands by the side walls in (`sx`)
+  const W = opts.w ?? 16,
+    k = (16 - W) / 2;
+  const sx = (x: number): number => (x < -4 ? x + k : x > 4 ? x - k : x);
   const table = (x: number, z: number, w = 0.7, d = 0.7): InteriorProp => ({ kind: 'table', x, z, w, d, h: 0.75, solid: true });
   const chair = (x: number, z: number, face: Facing, color?: string): InteriorProp => ({ kind: 'chair', x, z, w: 0.44, d: 0.44, h: 0.46, face, color });
   const stool = (x: number, z: number): InteriorProp => ({ kind: 'chair', x, z, w: 0.36, d: 0.36, h: 0.76, face: 'door', color: '#2b2d31' });
   const lamp = (x: number, z: number): InteriorProp => ({ kind: 'lamp', x, z, w: 0.4, d: 0.4, h: 0.9, y: 2.3 });
-  return {
+  const barX0 = 1.8,
+    barX1 = W / 2 - 0.6;
+  const def: InteriorDef = {
     id,
     label: 'Шосе Бургер',
     at,
-    room: { w: 16, d: 10.5, h: 3.2, door: 8 },
+    faces: opts.faces,
+    room: { w: W, d: 10.5, h: 3.2, door: W / 2 },
     windows: [
-      { wall: 'front', from: -7.7, to: -0.9, sill: 0.25, head: 2.75 },
-      { wall: 'front', from: 0.9, to: 7.7, sill: 0.25, head: 2.75 },
+      { wall: 'front', from: -W / 2 + 0.3, to: -0.9, sill: 0.25, head: 2.75 },
+      { wall: 'front', from: 0.9, to: W / 2 - 0.3, sill: 0.25, head: 2.75 },
       { wall: 'left', from: 0.6, to: 6.4, sill: 0.25, head: 2.75 },
       { wall: 'right', from: 0.6, to: 4.4, sill: 0.25, head: 2.75 },
     ],
@@ -152,7 +166,7 @@ function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string):
       { kind: 'panel', x: 3.7, z: 9.05, w: 2.9, d: 0.12, h: 3.2, face: 'right', color: '#e6dccb', solid: true },
       { kind: 'logo', x: -7.97, z: 8.6, w: 3.2, d: 0.02, h: 0.8, y: 2.1, face: 'right', lines: ['Шосе Бургер', 'на Цариградско шосе'], color: '#0f5f5c' },
       { kind: 'panel', x: 7.9, z: 8.2, w: 4.4, d: 0.2, h: 2.6, face: 'left', solid: true },
-      { kind: 'soda', x: 5.4, z: 7.45, w: 1.5, d: 0.6, h: 1.75, solid: true },
+      { kind: 'soda', x: 5.6, z: 7.45, w: 1.5, d: 0.6, h: 1.75, solid: true },
       // order here: the kiosks
       { kind: 'kiosk', x: 4.6, z: 5.3, w: 0.55, d: 0.35, h: 1.9, lines: ['Поръчай', 'Плащане на касата'], solid: true },
       { kind: 'kiosk', x: 5.6, z: 5.3, w: 0.55, d: 0.35, h: 1.9, lines: ['Поръчай', 'Плащане на касата'], solid: true },
@@ -168,8 +182,6 @@ function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string):
       chair(-3.9, 3.95, 'back', '#ff8a1f'), chair(-3.3, 3.95, 'back', '#ff8a1f'), chair(-3.9, 5.25, 'door', '#ff8a1f'), chair(-3.3, 5.25, 'door', '#ff8a1f'),
       lamp(-3.6, 2.2), lamp(-3.6, 4.6),
       // the window bar on the right, stools looking out at the boulevard
-      { kind: 'table', x: 4.6, z: 0.45, w: 5.6, d: 0.5, h: 1.05, color: '#c79a6a', solid: true },
-      stool(2.4, 1.0), stool(3.5, 1.0), stool(4.6, 1.0), stool(5.7, 1.0), stool(6.8, 1.0),
       // round tables by the side window
       table(3.4, 3.0, 0.8, 0.8), table(6.9, 2.8, 0.8, 0.8),
       chair(2.7, 3.0, 'right'), chair(4.1, 3.0, 'left'), chair(6.9, 2.1, 'back'), chair(6.9, 3.5, 'door'),
@@ -193,6 +205,12 @@ function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string):
       { npc: 'civilian', x: -4.9, z: 3.4, face: 'left' },
     ],
   };
+  def.props = def.props.map((p) => ({ ...p, x: sx(p.x) }));
+  def.staff = def.staff.map((st) => ({ ...st, x: sx(st.x) }));
+  // the window bar runs from the door's side to the right wall, a stool every 1.1 m
+  def.props.push({ kind: 'table', x: (barX0 + barX1) / 2, z: 0.45, w: barX1 - barX0, d: 0.5, h: 1.05, color: '#c79a6a', solid: true });
+  for (let x = barX0 + 0.6; x < barX1 - 0.2; x += 1.1) def.props.push(stool(x, 1.0));
+  return def;
 }
 
 export const INTERIORS: InteriorDef[] = [
@@ -233,7 +251,8 @@ export const INTERIORS: InteriorDef[] = [
     staff: [{ npc: 'shopkeeper', character: 'plamen', x: 2.0, z: 4.05, face: 'door', shop: 'plamen' }],
   },
   shoseBurger('shose_south', { kind: 'landmark', name: "McDonald's", street: 'Цариградско шосе', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.45, snap: 'none' } }, 'kaloyan', 'shose_south'),
-  shoseBurger('shose_north', { kind: 'landmark', name: "McDonald's", street: 'Петър Протич', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.4, snap: 'none' } }, 'desi', 'shose_north'),
+  // by Shell: the drive-through lane runs along the north-west wall, the way in is from the car park
+  shoseBurger('shose_north', { kind: 'landmark', name: "McDonald's", street: 'Петър Протич', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.4, snap: 'none' } }, 'desi', 'shose_north', { faces: 225, w: 14 }),
 ];
 
 /**
@@ -241,6 +260,15 @@ export const INTERIORS: InteriorDef[] = [
  * light over its door (lower than the mission's pink one) and the same colour on
  * the minimap and the Tab map.
  */
-export const PLACE_MARK = { color: '#3a8bff', height: 18, radius: 1.1 };
+export const PLACE_MARK = {
+  color: '#3a8bff',
+  /** The column: height and radius (metres), how bright. */
+  height: 18,
+  radius: 1.1,
+  opacity: 0.3,
+  /** It fades out as you come closer than `fadeTo` and is gone at `fadeFrom` (metres): at the door it would fill the view. */
+  fadeFrom: 5,
+  fadeTo: 14,
+};
 
 export const INTERIOR_BY_ID: Record<string, InteriorDef> = Object.fromEntries(INTERIORS.map((i) => [i.id, i]));

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { M } from '../../core/math';
 import { facingDir, roomBox, worldToRoom } from '../../world/RoomPlacement';
+import { DOOR_OUT } from '../../world/RoomPlacement';
 import type { Room } from '../../world/RoomPlacement';
 import { PLACE_MARK } from '../../data/interiors';
 import type { WindowDef } from '../../data/interiors';
 import { box, mat } from './parts';
+import { CITY_CUT } from './cityCut';
 import { INTERIOR_PROPS } from './roomProps';
 import { S, makeCanvas } from './util';
 import type { Ground } from './util';
@@ -134,24 +136,109 @@ function buildRoom(r: Room): THREE.Group {
   return o;
 }
 
-/** The plate over the door, seen from the street. */
-function buildDoorSign(r: Room): THREE.Group {
-  const o = new THREE.Group();
-  const cv = makeCanvas(512, 128);
+/** A lit sign: `text` in white on `bg`, `w` × `h` metres, facing +Z, its bottom on y = 0. */
+function litSign(text: string, bg: string, w: number, h: number): THREE.Mesh {
+  const W = 1024,
+    H = Math.round((W * h) / w);
+  const cv = makeCanvas(W, H);
   const c = cv.getContext('2d')!;
-  c.fillStyle = r.def.look.sign ?? r.def.look.door;
-  c.fillRect(0, 0, 512, 128);
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(255,255,255,0.85)';
+  c.lineWidth = H * 0.05;
+  c.strokeRect(H * 0.06, H * 0.06, W - H * 0.12, H - H * 0.12);
   c.fillStyle = '#ffffff';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = 'bold 64px sans-serif';
-  c.fillText(r.def.label, 256, 68);
+  let size = H * 0.56;
+  c.font = `bold ${size}px sans-serif`;
+  while (c.measureText(text).width > W * 0.88 && size > 8) c.font = `bold ${(size *= 0.92)}px sans-serif`;
+  c.fillText(text, W / 2, H * 0.54);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: t }));
-  plate.position.set(0, 2.55, 0.16);
-  o.add(plate);
-  // a column of light over the door, and a ring on the pavement in front of it
+  t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+  m.position.y = h / 2;
+  return m;
+}
+
+/** The name high over the door, turning to face you, so the place is found from far away. */
+function farLabel(text: string, bg: string): THREE.Sprite {
+  const cv = makeCanvas(512, 128);
+  const c = cv.getContext('2d')!;
+  c.fillStyle = bg;
+  c.beginPath();
+  c.roundRect(4, 4, 504, 120, 28);
+  c.fill();
+  c.lineWidth = 6;
+  c.strokeStyle = '#ffffff';
+  c.stroke();
+  c.fillStyle = '#ffffff';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  let size = 64;
+  c.font = `bold ${size}px sans-serif`;
+  while (c.measureText(text).width > 460 && size > 8) c.font = `bold ${(size *= 0.92)}px sans-serif`;
+  c.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+  s.scale.set(6, 1.5, 1);
+  s.renderOrder = 46;
+  return s;
+}
+
+/** What stands outside a place you can walk into: its own entrance and the marks to find it by. */
+interface Entrance {
+  group: THREE.Group;
+  ring: THREE.Mesh;
+  column: THREE.Mesh;
+  label: THREE.Sprite;
+}
+
+/**
+ * The entrance seen from the street: a glass porch of ours in front of the
+ * photographed wall (Google's city is a skin seen from the air, smeared under eaves
+ * and up close), its door, an awning in the place's colour and a lit sign with its
+ * name; the ring you stand on to go in, a column of light and the name high above.
+ * Local +Z points out of the building.
+ */
+function buildEntrance(r: Room): Entrance {
+  const o = new THREE.Group();
+  const def = r.def;
+  const colour = def.look.sign ?? def.look.door;
+  const frameMat = mat('#24272b'),
+    glassMat = new THREE.MeshLambertMaterial({ color: '#bcd7e6', transparent: true, opacity: 0.38, depthWrite: false });
+  // the porch: 2.2 m wide, 1.3 m deep, glass on three sides, the door in front
+  const PW = 2.2,
+    PD = 1.3,
+    PH = 2.5;
+  for (const sx of [-1, 1]) {
+    box(o, frameMat, 0.08, PH, 0.08, (sx * PW) / 2, PH / 2, PD);
+    box(o, frameMat, 0.08, PH, 0.08, (sx * PW) / 2, PH / 2, 0.05);
+    const side = box(o, glassMat, 0.02, PH - 0.1, PD - 0.1, (sx * PW) / 2, PH / 2, PD / 2 + 0.02);
+    side.renderOrder = 3;
+    // the fixed glass either side of the door
+    const pane = box(o, glassMat, PW / 2 - 0.55, PH - 0.1, 0.02, sx * (PW / 4 + 0.27), PH / 2, PD);
+    pane.renderOrder = 3;
+  }
+  box(o, frameMat, 0.06, DOOR_H, 0.06, -0.5, DOOR_H / 2, PD);
+  box(o, frameMat, 0.06, DOOR_H, 0.06, 0.5, DOOR_H / 2, PD);
+  box(o, frameMat, PW, 0.1, 0.1, 0, PH, PD);
+  box(o, frameMat, 1.0, 0.08, 0.08, 0, DOOR_H, PD);
+  const door = box(o, glassMat, 0.94, DOOR_H - 0.06, 0.03, 0, DOOR_H / 2, PD + 0.02);
+  door.renderOrder = 3;
+  box(o, mat('#c9ced4'), 0.04, 0.6, 0.05, 0.36, 1.05, PD + 0.06);
+  box(o, mat('#3a3d42'), PW, 0.04, PD, 0, 0.02, PD / 2);
+  // the awning, and the sign on it
+  box(o, mat(colour), PW + 0.6, 0.12, PD + 0.6, 0, PH + 0.06, PD / 2 + 0.1);
+  // the sign stands on the awning's front edge, well clear of the photographed wall behind
+  const sign = litSign(def.label, colour, 3.8, 0.85);
+  sign.position.set(0, PH + 0.12, PD + 0.35);
+  o.add(sign);
+  box(o, frameMat, 3.8, 0.85, 0.06, 0, PH + 0.12 + 0.425, PD + 0.31);
+
+  // the ring you stand on to go in, the column of light, the name over it
   const light = (geo: THREE.BufferGeometry, opacity: number, order: number): THREE.Mesh => {
     const m = new THREE.Mesh(
       geo,
@@ -162,12 +249,19 @@ function buildDoorSign(r: Room): THREE.Group {
     return m;
   };
   const ring = light(new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2), 0.95, 12);
-  ring.position.set(0, 0.08, 0.9);
-  const column = light(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), 0.3, 44);
-  column.position.set(0, 0, 0.9);
-  column.scale.set(PLACE_MARK.radius, PLACE_MARK.height, PLACE_MARK.radius);
-  return o;
+  ring.position.set(0, 0.08, DOOR_OUT);
+  const column = light(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), PLACE_MARK.opacity, 44);
+  column.position.set(0, 0, DOOR_OUT);
+  const label = farLabel(def.label, colour);
+  label.position.set(0, PLACE_MARK.height + 1.2, DOOR_OUT);
+  o.add(label);
+  return { group: o, ring, column, label };
 }
+
+/** Only an entrance this close to the camera clears the city in front of it (metres). */
+const CUT_REACH = 80;
+const _eye = new THREE.Vector3();
+const _at = new THREE.Vector3();
 
 /**
  * The rooms of data/interiors.ts in 3D: the one the player is in, drawn instead of
@@ -178,24 +272,42 @@ function buildDoorSign(r: Room): THREE.Group {
 export class Rooms3D {
   readonly group = new THREE.Group();
   private rooms = new Map<string, THREE.Group>();
-  private signs = new Map<string, THREE.Group>();
+  private signs = new Map<string, Entrance>();
 
   /** `floor`: the height the room the player is in stands at; `street`: the ground outside. */
-  sync(rooms: readonly Room[], here: Room | null, floor: number, street: Ground, time: number): void {
+  sync(rooms: readonly Room[], here: Room | null, floor: number, street: Ground, time: number, camera: THREE.Camera): void {
+    camera.getWorldPosition(_eye);
+    // the photographed city steps aside in front of the nearest entrance (cityCut.ts)
+    const cut = CITY_CUT.uniforms;
+    cut.uCutOn.value = 0;
+    let nearest = CUT_REACH;
     for (const r of rooms) {
-      let sign = this.signs.get(r.def.id);
-      if (!sign) {
-        this.signs.set(r.def.id, (sign = buildDoorSign(r)));
-        this.group.add(sign);
+      const d = Math.hypot(r.x * S - _eye.x, r.y * S - _eye.z);
+      if (here || d >= nearest) continue;
+      nearest = d;
+      cut.uCutOn.value = 1;
+      cut.uCutPos.value.set(r.x * S, street(r.outside.x * S, r.outside.y * S), r.y * S);
+      cut.uCutOut.value.set(-r.ix, -r.iy);
+    }
+    for (const r of rooms) {
+      let e = this.signs.get(r.def.id);
+      if (!e) {
+        this.signs.set(r.def.id, (e = buildEntrance(r)));
+        this.group.add(e.group);
       }
-      sign.visible = !here;
-      if (!here) {
-        frame(sign, r, street(r.outside.x * S, r.outside.y * S));
-        const [, ring, column] = sign.children as THREE.Mesh[];
-        ring!.scale.setScalar(0.6 + 0.12 * Math.sin(time * 4));
-        const w = PLACE_MARK.radius * (0.85 + 0.08 * Math.sin(time * 3));
-        column!.scale.set(w, PLACE_MARK.height, w);
-      }
+      e.group.visible = !here;
+      if (here) continue;
+      frame(e.group, r, street(r.outside.x * S, r.outside.y * S));
+      e.ring.scale.setScalar(0.6 + 0.12 * Math.sin(time * 4));
+      // the column and the name show the way from afar and step aside when you are there
+      e.column.getWorldPosition(_at);
+      const d = Math.hypot(_at.x - _eye.x, _at.z - _eye.z);
+      const near = Math.min(1, Math.max(0, (d - PLACE_MARK.fadeFrom) / (PLACE_MARK.fadeTo - PLACE_MARK.fadeFrom)));
+      const w = PLACE_MARK.radius * (0.85 + 0.08 * Math.sin(time * 3));
+      e.column.scale.set(w, PLACE_MARK.height, w);
+      (e.column.material as THREE.MeshBasicMaterial).opacity = PLACE_MARK.opacity * near;
+      e.column.visible = near > 0.01;
+      e.label.visible = near > 0.5;
     }
     for (const [id, g] of this.rooms) g.visible = here?.def.id === id;
     if (!here) return;

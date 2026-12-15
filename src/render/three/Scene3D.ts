@@ -68,6 +68,9 @@ export class Scene3D {
   private floor: number | null = null;
   /** The ground of the street: Google's, or flat without the tiles. */
   private readonly street: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
+  /** The photographed city in the camera's way (view only); nothing indoors or without it. */
+  private readonly obstacle = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null =>
+    this.google && this.google.group.visible ? this.google.hit(ax, ay, az, bx, by, bz) : null;
   /** The real ground under a point; in a room, its floor. */
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
 
@@ -249,7 +252,7 @@ export class Scene3D {
 
     // the view's rig places the camera
     const c = this.camera;
-    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c, ground: this.ground }, this.rig);
+    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c, ground: this.ground, obstacle: this.obstacle }, this.rig);
     if (here && this.floor !== null) {
       const p0 = g.player;
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);
@@ -266,7 +269,7 @@ export class Scene3D {
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(g, alpha, g.uiTime, g.clock.lights > 0.5, this.ground);
     this.fx.sync(g.fx, this.ground);
-    this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime);
+    this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime, c);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
     // the matrices once, for the batches and the render alike
     this.scene.updateMatrixWorld();

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import type { SkyState } from '../../systems/DayClock';
 import type { NightEvents } from './nightSky';
+import { CITY_CUT, CITY_CUT_COMMON, CITY_CUT_FRAGMENT } from './cityCut';
 import { LAMP_GLSL } from './StreetLights3D';
 
 /**
@@ -323,15 +324,16 @@ export class Sky3D {
    */
   tint(material: THREE.Material, lamps: Record<string, { value: unknown }>): void {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms, lamps);
+      Object.assign(shader.uniforms, this.uniforms, lamps, CITY_CUT.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}\n${CITY_CUT_COMMON}`)
         .replace(
           '#include <fog_fragment>',
-          /* glsl */ `gl_FragColor.rgb *= uCity + lampLight(vCityDir + cameraPosition);
+          /* glsl */ `${CITY_CUT_FRAGMENT}
+gl_FragColor.rgb *= uCity + lampLight(vCityDir + cameraPosition);
 #ifdef USE_FOG
   vec3 cd = normalize(vCityDir);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vec3(cd.x, clamp(cd.y, 0.0, 0.08), cd.z))), smoothstep(fogNear, fogFar, vFogDepth));

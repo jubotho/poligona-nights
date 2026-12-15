@@ -199,12 +199,20 @@ and reachable by road).
   (flat without Google's tiles); Google's city never moves. Never place anything at a
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
   correct it), and smoothed: re-measuring all the time shakes the whole view.
+- **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
+  the third-person camera stops in front of its walls, eaves and trees
+  (`GoogleTiles3D.hit`, `obstacle` in a rig's context), and what comes within
+  `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in the sky's tint).
 - **Rooms.** A room behind a door stays where it really is, inside the real building
-  (`world/RoomPlacement.ts` puts its door on the nearest wall of the mapped place), so
+  (`world/RoomPlacement.ts` puts its door on the wall of the mapped place that holds the
+  room, opens onto open pavement and is nearest the place and a street; `faces` in its
+  data when the real entrance is elsewhere; you stand 2.4 m out to go in), so
   the map, the GPS and the street keep working. `indoor` on an entity names the room it is
   in ('' = the street): the physics keeps it within that room's walls and furniture, only
   people in the same place meet or are drawn, and the 3D view hides Google's city and
-  draws the room (`render/three/Room3D.ts`). Going in and out, and the people who work
+  draws the room (`render/three/Room3D.ts`). Outside, each door gets an entrance of ours
+  (a glass porch, an awning, a lit sign with its `label`), and Google's city is cleared
+  from a small box in front of the nearest one (`render/three/cityCut.ts`). Going in and out, and the people who work
   there, are `game/Indoors.ts`; the cars the player buys are `game/Garage.ts`, kept in the save.
 - The 3D view installs `camera.projector`. Gameplay code goes through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view

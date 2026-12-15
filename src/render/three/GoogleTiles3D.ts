@@ -103,6 +103,27 @@ export class GoogleTiles3D {
     document.body.appendChild(a);
   }
 
+  /**
+   * How far along the segment a → b (metres, the scene's frame) the photographed city
+   * first stands in the way, 0..1; null when nothing does. For the view only (the
+   * camera keeping out of walls, eaves and trees): the game's walls stay the map's.
+   */
+  hit(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
+    const dir = this.ray.ray.direction.set(bx - ax, by - ay, bz - az);
+    const len = dir.length();
+    if (len < 1e-3) return null;
+    dir.multiplyScalar(1 / len);
+    this.ray.ray.origin.set(ax, ay, az);
+    this.ray.near = 0;
+    this.ray.far = len;
+    this.hits.length = 0;
+    this.ray.intersectObject(this.tiles.group, true, this.hits);
+    const h = this.hits[0];
+    return h ? h.distance / len : null;
+  }
+  private readonly ray = Object.assign(new THREE.Raycaster(), { firstHitOnly: true });
+  private readonly hits: THREE.Intersection[] = [];
+
   /** How sharp the city is: the screen-space error tiles are refined to (pixels). */
   setDetail(errorTarget: number): void {
     this.tiles.errorTarget = errorTarget;

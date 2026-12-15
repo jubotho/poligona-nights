@@ -2,6 +2,19 @@
  * How Google's Photorealistic 3D Tiles are loaded (render/three/GoogleTiles3D.ts).
  */
 export const GOOGLE_3D = {
+  /**
+   * The city fades out (dithered) where it comes closer to the lens than `to` metres and is
+   * gone under `from`: up close it is a skin photographed from the air, smeared under
+   * eaves and in hedges, and from inside it is see-through.
+   */
+  nearFade: { from: 0.6, to: 1.8, /** what lies this far under the lens (the street at your feet) never fades */ below: 1.0 },
+  /**
+   * The city is cleared from a box in front of the nearest entrance of ours (metres from
+   * the middle of its door on the mapped wall): `into` behind the wall, `out` in front,
+   * `half` either side, from `below` under the door's floor to `up` over it. A coarse tile
+   * would swallow the porch and its sign; the game's walls stay the map's either way.
+   */
+  entrancePocket: { into: 0.3, out: 3.4, half: 2.4, up: 4.0, below: 0.5 },
   // How sharp the city is (`errorTarget`) depends on how fast the device draws: QUALITY
   // in src/data/quality.ts.
   /** Tiles kept in memory before the least recently seen are dropped. */

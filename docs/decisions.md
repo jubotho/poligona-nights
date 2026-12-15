@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-15
 
+**Doors on open pavement, with an entrance and a sign of ours; Google's city steps
+aside up close.** "синия стълб е ВЪВ УЖ нещо, през което не трябва да можеш да минеш",
+"тези странични черни текстури са много грозни", "има ли как да сложим видим надпис…",
+and the problem is there in first person too. So: a door goes on the wall that opens
+onto pavement and faces a street (the McDonald's by Shell faces its car park, read from
+the aerial photo, because its drive-through lane runs along the other wall); every door
+gets our own glass porch, awning and lit sign with the place's name (ours, never a
+brand's: the real logo is already in Google's photographed city); the camera never goes
+inside Google's city, and what comes right up to the lens fades out instead of showing
+its smeared, see-through skin. The walls you walk into stay the map's: the same for
+every player, and Google's tiles are never traced (rule 8).
+
 **Eight minutes of day, three of night.** "направи деня 8мин, а нощта 3минути": the
 day and the night no longer last five minutes each. `dayLength` / `nightLength` in
 `src/data/timeOfDay.ts`; a new game still sees its first sunset within a minute.

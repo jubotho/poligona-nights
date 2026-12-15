@@ -1,6 +1,7 @@
 import { M, closestT, pointInPolygon } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { Facing, InteriorDef, InteriorProp } from '../data/interiors';
+import type { Building } from './OsmParser';
 import type { WorldMap } from './WorldMap';
 
 /** A footprint in a room's frame (metres): `x` along the front wall, `z` in. */
@@ -74,31 +75,107 @@ export function roomAngle(r: Room, lx: number, lz: number): number {
   return Math.atan2(r.ry * lx + r.iy * lz, r.rx * lx + r.ix * lz);
 }
 
-/** The nearest wall of a solid building to a point: the point on it and the way into the building. */
-function nearestWall(world: WorldMap, x: number, y: number, reach: number): { x: number; y: number; ix: number; iy: number } | null {
-  let best: { x: number; y: number; ix: number; iy: number } | null = null,
+/** How far in front of the mapped wall you stand to go in: the photographed city's walls are a metre or two off the map's. */
+export const DOOR_OUT = 2.4;
+const OUT = DOOR_OUT;
+/** The doorway is kept this far from the wall's ends (metres). */
+const END_GAP = 0.9;
+
+interface Doorway {
+  x: number;
+  y: number;
+  ix: number;
+  iy: number;
+  score: number;
+}
+
+/** The building a point is in, or the one whose wall is nearest to it. */
+function buildingAt(world: WorldMap, x: number, y: number, reach: number): Building | null {
+  let best: Building | null = null,
     bestD = reach;
   for (const b of world.buildingGrid.query(x - reach, y - reach, x + reach, y + reach)) {
     if (b.canopy) continue;
-    const pts = b.pts;
-    for (let i = 0, n = pts.length; i < n; i++) {
-      const a = pts[i]!,
-        c = pts[(i + 1) % n]!;
+    if (pointInPolygon(x, y, b.pts)) return b;
+    for (let i = 0, n = b.pts.length; i < n; i++) {
+      const a = b.pts[i]!,
+        c = b.pts[(i + 1) % n]!;
       const t = closestT(x, y, a.x, a.y, c.x, c.y);
-      const px = a.x + (c.x - a.x) * t,
-        py = a.y + (c.y - a.y) * t;
-      const d = Math.hypot(px - x, py - y);
-      const len = Math.hypot(c.x - a.x, c.y - a.y);
-      if (d >= bestD || len < 1e-6) continue;
-      // the normal of the wall that points into this building
-      let nx = -(c.y - a.y) / len,
-        ny = (c.x - a.x) / len;
-      if (!pointInPolygon(px + nx * 0.5 * M, py + ny * 0.5 * M, pts)) {
-        nx = -nx;
-        ny = -ny;
+      const d = Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y);
+      if (d < bestD) {
+        bestD = d;
+        best = b;
       }
-      bestD = d;
-      best = { x: px, y: py, ix: nx, iy: ny };
+    }
+  }
+  return best;
+}
+
+/** Nothing mapped stands within `r` of a point: no building, no canopy (a petrol station's roof). */
+function clearOfBuildings(world: WorldMap, x: number, y: number, r: number): boolean {
+  for (const b of world.buildingGrid.query(x - r, y - r, x + r, y + r)) {
+    if (pointInPolygon(x, y, b.pts)) return false;
+    for (let i = 0, n = b.pts.length; i < n; i++) {
+      const a = b.pts[i]!,
+        c = b.pts[(i + 1) % n]!;
+      const t = closestT(x, y, a.x, a.y, c.x, c.y);
+      if (Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y) < r) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Where on a building's walls the room's door goes. Every stretch of wall is tried:
+ * the room must fit inside the building, the pavement in front of the door must be
+ * open (no other building or canopy, where the photographed city's roofs and eaves
+ * would hang over you), and the door should face a street or a footpath and be near
+ * the mapped place. The best of these wins; deterministic, from the map alone.
+ */
+function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: number, ay: number): Doorway | null {
+  const box = roomBox(def);
+  let best: Doorway | null = null;
+  const pts = b.pts;
+  for (let i = 0, n = pts.length; i < n; i++) {
+    const a = pts[i]!,
+      c = pts[(i + 1) % n]!;
+    const len = Math.hypot(c.x - a.x, c.y - a.y) / M;
+    if (len < 2 * END_GAP + 1) continue;
+    const ux = (c.x - a.x) / (len * M),
+      uy = (c.y - a.y) / (len * M);
+    let ix = -uy,
+      iy = ux;
+    const mx = (a.x + c.x) / 2,
+      my = (a.y + c.y) / 2;
+    if (!pointInPolygon(mx + ix * 0.5 * M, my + iy * 0.5 * M, pts)) {
+      ix = -ix;
+      iy = -iy;
+    }
+    for (let s = END_GAP; s <= len - END_GAP + 1e-6; s += 0.5) {
+      const x = a.x + ux * s * M,
+        y = a.y + uy * s * M;
+      const room = { def, x, y, rx: -iy, ry: ix, ix, iy } as Room;
+      // the whole room inside the building (its outline sampled every metre or so)
+      let fits = true;
+      for (let k = 0; k <= 8 && fits; k++)
+        for (let m = 0; m <= 8 && fits; m++) {
+          const lx = box.x0 + 0.15 + ((box.x1 - box.x0 - 0.3) * k) / 8,
+            lz = 0.15 + ((box.z1 - 0.3) * m) / 8;
+          if (k > 0 && k < 8 && m > 0 && m < 8) continue;
+          const p = roomToWorld(room, lx, lz);
+          fits = pointInPolygon(p.x, p.y, pts);
+        }
+      if (!fits) continue;
+      const out = roomToWorld(room, 0, -OUT);
+      const open = clearOfBuildings(world, out.x, out.y, 1.2 * M);
+      const road = world.nearestRoad(out.x, out.y, 40 * M);
+      let score = Math.hypot(x - ax, y - ay) / M + (road ? road.dist / M : 40) * 0.5 + (open ? 0 : 60);
+      if (def.faces !== undefined) {
+        // the outward way as a compass bearing (world x east, y south)
+        const bearing = (Math.atan2(-ix, iy) * 180) / Math.PI;
+        const off = Math.abs(((bearing - def.faces + 540) % 360) - 180);
+        score += off > 45 ? 200 + off : off * 0.2;
+      }
+      if (!best || score < best.score) best = { x, y, ix, iy, score };
     }
   }
   return best;
@@ -106,23 +183,17 @@ function nearestWall(world: WorldMap, x: number, y: number, reach: number): { x:
 
 export function placeRoom(world: WorldMap, def: InteriorDef): Room {
   const spot = world.locate(def.at)?.p ?? world.resolveAnchor(def.at);
-  const wall = nearestWall(world, spot.x, spot.y, 25 * M);
-  let x = spot.x,
-    y = spot.y,
-    ix = 1,
-    iy = 0;
-  if (wall) ({ x, y, ix, iy } = wall);
-  else {
+  const b = buildingAt(world, spot.x, spot.y, 25 * M);
+  let door = b ? chooseDoorway(world, b, def, spot.x, spot.y) : null;
+  if (!door) {
     // no building here (the procedural map): the room goes in the way the anchor faces
     const a = world.resolveAnchor(def.at);
-    x = a.x;
-    y = a.y;
-    ix = Math.cos(a.angle);
-    iy = Math.sin(a.angle);
+    door = { x: a.x, y: a.y, ix: Math.cos(a.angle), iy: Math.sin(a.angle), score: 0 };
   }
+  const { x, y, ix, iy } = door;
   const room: Room = { def, x, y, rx: -iy, ry: ix, ix, iy, inside: { x, y, angle: 0 }, outside: { x, y, angle: 0 }, solids: [] };
   const inP = roomToWorld(room, 0, 0.9),
-    outP = roomToWorld(room, 0, -0.9);
+    outP = roomToWorld(room, 0, -OUT);
   room.inside = { x: inP.x, y: inP.y, angle: Math.atan2(iy, ix) };
   room.outside = { x: outP.x, y: outP.y, angle: Math.atan2(-iy, -ix) };
   room.solids = def.props.filter((p) => p.solid).map(footprint);
