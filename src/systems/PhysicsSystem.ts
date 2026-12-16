@@ -8,6 +8,7 @@ import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Player } from '../entities/Player';
 import { Vehicle } from '../entities/Vehicle';
+import type { Building } from '../world/OsmParser';
 import type { Contact } from '../world/WorldMap';
 
 interface Manifold {
@@ -199,6 +200,7 @@ export class PhysicsSystem {
         const rt = rx * ty - ry * tx;
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
+        this.reportHit(v, c.building, -vn);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
         if (-vn > 4 * M && !this.predicting) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
       }
@@ -206,18 +208,29 @@ export class PhysicsSystem {
     }
   }
 
+  /** Multiple impulses against the same obstacle can belong to a single knock. */
+  private readonly hits = new WeakMap<Vehicle, WeakMap<Vehicle | Building, number>>();
+
+  private reportHit(car: Vehicle, obstacle: Vehicle | Building | null, speed: number): void {
+    if (this.predicting || !obstacle || speed < 2.5 * M) return;
+    const driver = this.g.driverOf(car);
+    if (!driver) return;
+    let recent = this.hits.get(car);
+    if (!recent) {
+      recent = new WeakMap();
+      this.hits.set(car, recent);
+    }
+    if (this.g.time < (recent.get(obstacle) ?? 0)) return;
+    recent.set(obstacle, this.g.time + 0.18);
+    driver.bus.emit('VEHICLE_HIT', { vehicle: car, speed: speed / M });
+  }
+
   /** `other`: the car it hit, whose driver (a player too) feels it as well. */
   private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean, other: Vehicle | null = null): void {
     const g = this.g;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
-    if (ms < 2.5) return;
-    // A prior crash can mute the sound, but each driver still feels this impact.
-    if (!this.predicting) {
-      g.driverOf(v)?.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
-      if (other) g.driverOf(other)?.bus.emit('VEHICLE_HIT', { vehicle: other, speed: ms });
-    }
-    if (v.impactCooldown > 0) return;
+    if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
     const k = clamp(ms / 16, 0.15, 1);
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
@@ -338,6 +351,8 @@ export class PhysicsSystem {
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);
+    this.reportHit(a, b, impact);
+    this.reportHit(b, a, impact);
     this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : null);
     if (impact > 3.5 * M) {
       const base = (impact / M - 3.5) * 1.3 + 1;

@@ -154,6 +154,21 @@ describe('the simulation without a browser', () => {
     return { g, a, b, ca, cb };
   }
 
+  it('counts the impulses of a single sideways slide into a wall as one knock', () => {
+    const { g, a, ca } = fragileLoads();
+    const wall = ca.x + ca.halfW + 0.05 * M;
+    // A flat wall just beside the car. Its front and rear can both hit it.
+    g.world.circleVsBuildings = (x, y, r, contact) => {
+      if (x + r <= wall || x > wall + r) return false;
+      Object.assign(contact, { nx: -1, ny: 0, depth: x + r - wall, building: g.world.buildings[0]! });
+      return true;
+    };
+    ca.place(ca.x, ca.y, (85 * Math.PI) / 180);
+    ca.vx = 12 * M;
+    for (let i = 0; i < 8; i++) g.step(1 / 60);
+    expect(a.quests.active?.knocks).toBe(1);
+  });
+
   it('counts both impacts in a pile-up regardless of which driver joined first', () => {
     for (const reverse of [false, true]) {
       const { g, a, b, ca } = fragileLoads();
