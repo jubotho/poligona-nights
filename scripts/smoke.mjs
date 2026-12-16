@@ -774,9 +774,18 @@ async function sharedChecks() {
       const m = { nx: 0, ny: 0, depth: 0 };
       return g.physics.obbOverlap(box(v, grow), box(bobi, grow), m) ? m.depth : 0;
     };
-    const stood = { x: bobi.x, y: bobi.y };
+    let stood = { x: bobi.x, y: bobi.y };
     let touched = -1, pushed = -1, deepest = 0, gapAtPush = -1, stuck = 0, backUntil = 0;
     const t0 = performance.now();
+    // a knock can last one step, between two frames: the physics tells of each one felt here
+    const told = g.physics.onKnock;
+    g.physics.onKnock = (x, y) => {
+      told?.(x, y);
+      // on Боби's car itself (within 30 cm of its sides), not a kerb beside it
+      const c = Math.cos(bobi.angle), sn = Math.sin(bobi.angle), dx = x - bobi.x, dy = y - bobi.y;
+      const on = Math.abs(dx * c + dy * sn) < bobi.halfL + 0.3 * 14 && Math.abs(-dx * sn + dy * c) < bobi.halfW + 0.3 * 14;
+      if (touched < 0 && on) touched = performance.now() - t0;
+    };
     while (performance.now() - t0 < 30000) {
       await new Promise((r) => requestAnimationFrame(r));
       const t = performance.now() - t0;
@@ -795,6 +804,8 @@ async function sharedChecks() {
       inp.hold('left', go && (back ? d > 0 : d < -0.05));
       inp.hold('right', go && (back ? d < 0 : d > 0.05));
       deepest = Math.max(deepest, depth());
+      // a push counts from where Боби's car stood as the two came within 30 cm (the server may part them a few cm early)
+      if (touched < 0 && depth(0.3 * 14) === 0) stood = { x: bobi.x, y: bobi.y };
       if (touched < 0 && depth(0.05 * 14) > 0) touched = t;
       if (pushed < 0 && Math.hypot(bobi.x - stood.x, bobi.y - stood.y) > 0.02 * 14) {
         pushed = t;
@@ -803,6 +814,7 @@ async function sharedChecks() {
       if (touched >= 0 && t - touched > 1500) break;
     }
     for (const k of ['up', 'down', 'left', 'right']) inp.hold(k, false);
+    g.physics.onKnock = told;
     return { touched, lag: pushed < 0 || touched < 0 ? null : Math.round(pushed - touched), deep: deepest / 14, gapAtPush, moved: Math.hypot(bobi.x - stood.x, bobi.y - stood.y) / 14 };
   });
   check(
