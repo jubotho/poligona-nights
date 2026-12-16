@@ -74,6 +74,12 @@ fastest car in the game: it stays the fastest common one, and the player's alone
 engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all data
 (`EngineVoice`).
 
+**The game's own domain: poligona.net.** "merge + forward everything to domain I just
+registered… poligona.net, subdomains etc related to the game only". `main` is
+poligona.net (www. forwards to it), `multiplayer` mp.poligona.net; the addresses on
+signalr.org answer the same until poligona.net reaches the machine, then forward to it.
+The `server` branch is merged into `main`, and Vercel is no longer used.
+
 **Google's tiles kept on our server, and the whole site on our EC2.** "искам да помислим
 как да кешираме server side 3D tiles… ключа не може да седи във фронт енд-а и целия сайт да
 преместим от vercel на ec2-ката". Of the ways offered (a proxy that keeps nothing, a cache

@@ -89,6 +89,15 @@ while read -r branch port; do
   deploy_site "$branch" "$port" </dev/null || echo "site $branch not deployed" >&2
 done < <(jq -r '.sites[] | "\(.branch) \(.port)"' "$SITES")
 
+# a site taken off the list stops
+for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do
+  branch=${unit#poligona@}
+  branch=${branch%.service}
+  if ! jq -e --arg b "$branch" 'any(.sites[]; .branch == $b)' "$SITES" >/dev/null; then
+    systemctl disable --now --quiet "$unit" && echo "stopped $branch: no longer a site"
+  fi
+done
+
 node "$BASE/control/server/deploy/caddyfile.mjs" "$SITES" > /etc/caddy/Caddyfile.new
 if cmp -s /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile; then
   rm /etc/caddy/Caddyfile.new

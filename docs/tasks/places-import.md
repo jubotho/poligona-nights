@@ -12,7 +12,7 @@ Status: prepared, not started. Owner's request (2026-12-16): "с пълната 
 The game (browser, phone, and later the headless server game) never calls Google
 Places, Overpass, Wikimedia or any other source for place data or photos. Only the
 import, on our server, talks to them; it keeps what they sent; players get it all
-from `poligona.signalr.org` (`/api/places/...`, `/photos/...`). A thousand players
+from `poligona.net` (`/api/places/...`, `/photos/...`). A thousand players
 cost the same as one: each place is paid for once, not per player or per game.
 (Google's 3D city is the multiplayer session's: its server tile cache, rule 8.)
 

@@ -111,7 +111,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 ## Planned (design for it, don't build it until asked)
 
 - **Multiplayer, soon,** built on the branch `multiplayer` (tried on its own site,
-  mp.poligona.signalr.org, once listed in `server/deploy/sites.json`; merged into `main`
+  mp.poligona.net; merged into `main`
   when it works; `main` keeps working meanwhile). One
   shared district for family and friends: a player types a name and is in, no
   accounts; the name floats over their hero and their car. The street, the cars and
@@ -192,7 +192,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
-| a site of the game (a branch on its own address: `main` on poligona.signalr.org, a branch to try on a sub-domain) | one entry in `server/deploy/sites.json` (branch, host, port) plus its DNS name in Route 53; the machine builds it on the next push (`server/deploy/deploy.sh`) |
+| a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
 | something the game server answers (tiles, later the rooms, places) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 

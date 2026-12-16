@@ -1,7 +1,11 @@
 {
   "repo": "https://github.com/jubotho/poligona-nights.git",
   "sites": [
-    { "branch": "server", "host": "dev.poligona.signalr.org", "port": 8082 }
+    { "branch": "main", "host": "poligona.net", "aliases": ["poligona.signalr.org", "dev.poligona.signalr.org"], "port": 8080 },
+    { "branch": "multiplayer", "host": "mp.poligona.net", "aliases": ["mp.poligona.signalr.org"], "port": 8081 }
+  ],
+  "redirects": [
+    { "from": "www.poligona.net", "to": "poligona.net" }
   ],
   "data": "/var/lib/poligona",
   "imageryBucket": "poligona-game-imagery-6de9ad",

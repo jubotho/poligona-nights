@@ -13,7 +13,7 @@ setcap cap_net_bind_service=+ep /usr/local/bin/caddy
 
 mkdir -p /etc/caddy
 cat > /etc/caddy/Caddyfile <<'EOF'
-poligona.signalr.org {
+poligona.net {
 	encode gzip
 	handle /health {
 		respond "ok" 200
