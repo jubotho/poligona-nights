@@ -69,6 +69,14 @@ const CYRILLIC: Record<string, string> = {
   'src/world/ProceduralMap.ts': 'street names of the fallback map (debt: should move to src/data)',
 };
 
+/** Code that asks Overpass itself: the fallback for a missing baked map (rule 7). */
+const OVERPASS_FALLBACK: Record<string, string> = {
+  'src/world/MapLoader.ts': 'asks Overpass once when public/poligona_map.json is missing',
+};
+const OVERPASS = /overpass[-.\w]*\.(de|systems|coffee|ru|fr)\b|\/api\/interpreter/;
+/** Where places and their photos come from; only our server's import may ask them. */
+const PLACE_SOURCES = /places\.googleapis\.com|maps\.googleapis\.com|googleusercontent\.com|wikimedia\.org|wikidata\.org/;
+
 /**
  * Content ids that are also engine words: a faction (police), brains (civilian,
  * contact), the driver 'player', a pickup effect (cash), a body kind (sedan).
@@ -108,6 +116,14 @@ describe('Architecture', () => {
     }
   });
 
+  it('takes places and their photos only from our server: the page never asks a source', () => {
+    for (const f of ALL) {
+      const text = code(f);
+      expect(text, `${f}: places come from our server (/api/places, /photos), scripts/places/ alone asks the sources`).not.toMatch(PLACE_SOURCES);
+      if (!OVERPASS_FALLBACK[f]) expect(text, `${f}: OSM comes from the baked map or our server, never Overpass`).not.toMatch(OVERPASS);
+    }
+  });
+
   it('keeps words the player reads in src/data', () => {
     for (const f of ENGINE) {
       if (CYRILLIC[f]) continue;
@@ -128,7 +144,7 @@ describe('Architecture', () => {
   });
 
   it('lists only exceptions that are still needed', () => {
-    const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR]];
+    const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR], [OVERPASS_FALLBACK, OVERPASS]];
     for (const [list, rule] of lists) {
       for (const f of Object.keys(list)) {
         expect(ALL, `${f} still exists`).toContain(f);
