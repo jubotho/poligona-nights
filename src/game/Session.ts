@@ -1,5 +1,6 @@
 import { TEXT } from '../data/text';
 import { SaveSystem, emptyStats } from '../core/SaveSystem';
+import type { SaveData } from '../core/SaveSystem';
 import { DAY_CYCLE } from '../data/timeOfDay';
 import type { Slot } from './Slot';
 
@@ -52,16 +53,21 @@ export class Session {
       g.resetWorld();
     }
     s.reset();
-    const p = s.player;
-    p.cash = save.cash;
-    s.displayCash = p.cash;
-    s.quests.completed = new Set(save.completedQuests);
-    s.flags = save.flags;
-    s.stats = save.stats;
+    this.restore(save);
     s.audio.setMuted(save.muted);
-    s.garage.restore(save.garage);
     this.begin();
     s.messages.notify(TEXT.notice.restored, '#7ee081');
+  }
+
+  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their cars. */
+  restore(save: SaveData): void {
+    const s = this.s;
+    s.player.cash = Math.max(0, Math.round(save.cash));
+    s.displayCash = s.player.cash;
+    s.quests.completed = new Set(save.completedQuests.filter((q) => typeof q === 'string'));
+    s.flags = save.flags;
+    s.stats = save.stats;
+    s.garage.restore(save.garage);
   }
 
   save(): void {

@@ -1,3 +1,4 @@
+import { VEHICLE_BY_ID } from '../data/vehicles';
 import type { Spot } from '../world/RoomPlacement';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Slot } from './Slot';
@@ -37,13 +38,18 @@ export class Garage {
     return v;
   }
 
+  /** In the shared world the cars live on the game server: what it says they are (what the browser saves). */
+  told: GarageCar[] | null = null;
+
   snapshot(): GarageCar[] {
+    if (this.told) return this.told;
     return this.cars.filter((v) => v.alive && !v.wreck).map((v) => ({ vehicle: v.def.id, color: v.color, x: Math.round(v.x), y: Math.round(v.y), angle: v.angle }));
   }
 
   restore(list: GarageCar[]): void {
-    for (const c of list) {
-      if (!this.s.g.world.inBounds(c.x, c.y)) continue;
+    // a save may come from the network: only real cars, in the district, not too many
+    for (const c of list.slice(0, 24)) {
+      if (!c || !VEHICLE_BY_ID[c.vehicle] || typeof c.color !== 'string' || c.color.length > 32 || !Number.isFinite(c.angle) || !this.s.g.world.inBounds(c.x, c.y)) continue;
       this.give(c.vehicle, c, c.color);
     }
   }
