@@ -33,6 +33,15 @@ export function freeName(name: string, taken: Set<string>): string {
   return out;
 }
 
+/** The same keys held and the same stick (where the player looks may differ: the newest look is taken). */
+function sameKeys(a: StepCmd, b: StepCmd): boolean {
+  if (!Array.isArray(a.held) || !Array.isArray(b.held) || a.held.length !== b.held.length) return false;
+  for (const k of a.held) if (!b.held.includes(k)) return false;
+  const [ax, ay] = Array.isArray(a.stick) ? a.stick : [0, 0],
+    [bx, by] = Array.isArray(b.stick) ? b.stick : [0, 0];
+  return Math.abs(ax - bx) < 0.05 && Math.abs(ay - by) < 0.05;
+}
+
 /**
  * One player's place at the game server: their slot in the shared world, the commands
  * they sent and the server has yet to play (one per fixed step, in order, so their car
@@ -55,6 +64,14 @@ export class Seat {
   private starved = 0;
   /** This seat paused its player for going quiet (and will un-pause them). */
   private quiet = false;
+  /** The fewest commands left waiting after a step, over the steps counted in `watched`. */
+  private fewest = Infinity;
+  private watched = 0;
+
+  /** Steps of commands waiting to be played: input the player has given and not yet seen answered. */
+  get waiting(): number {
+    return this.queue.length;
+  }
 
   /** A message from the player's browser. 'refused' when the world cannot take them. */
   receive(g: Game, msg: ClientMsg, taken: Set<string>): 'joined' | 'refused' | 'name' | null {
@@ -92,8 +109,9 @@ export class Seat {
   /** Before each step of the world: play this player's next step of commands (or hold the last). */
   beforeStep(): void {
     const s = this.slot;
-    const next = this.queue.shift();
+    let next = this.queue.shift();
     if (!s) return;
+    if (next) next = this.drain(s, next);
     if (!next) {
       // nothing to tie what was done to: play it now
       this.play(s, Infinity);
@@ -129,6 +147,32 @@ export class Seat {
       p.aimX = ax!;
       p.aimY = ay!;
     }
+  }
+
+  /**
+   * The queue is kept short. A browser sends one step of commands a step and one is
+   * played a step, so what a stall leaves waiting would wait for good, and each waiting
+   * step is input felt a step later. When more than `NET.commandTarget` have been left
+   * waiting through every one of `NET.commandDrain` steps (a pile, not the bunches an
+   * uneven line or a slow page sends), `next` is let go by for the one after it, if that
+   * one holds the same keys and neither step carries a one-off action. A jump needs
+   * every step through landing, or a second jump can arrive while still in the air.
+   */
+  private drain(s: Slot, next: { seq: number; cmd: StepCmd }): { seq: number; cmd: StepCmd } {
+    this.fewest = Math.min(this.fewest, this.queue.length);
+    if (++this.watched < NET.commandDrain) return next;
+    const after = this.queue[0];
+    if (this.fewest <= NET.commandTarget || !after) {
+      this.fewest = Infinity;
+      this.watched = 0;
+      return next;
+    }
+    if (s.player.airborne || (this.intents.length && this.intents[0]!.at <= after.seq)) return next;
+    if (!sameKeys(next.cmd, after.cmd)) return next;
+    this.fewest = Infinity;
+    this.watched = 0;
+    this.queue.shift();
+    return after;
   }
 
   /** Play what the player did before step `upTo`. */
