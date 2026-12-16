@@ -37,8 +37,12 @@ export type ServerMsg =
   | { t: 'refused'; reason: 'full' | 'name' }
   | Snapshot;
 
-/** A vehicle as it moves: [id, x, y, angle, vx, vy, steerAngle, flags, health, skid, driverSlot]. */
-export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number];
+/**
+ * A vehicle as it moves: [id, x, y, angle, vx, vy, steerAngle, flags, health, skid,
+ * driverSlot, spin, throttle, steer, brake]: everything its physics moves from, and the
+ * controls it is driven with, so a browser can move it on ahead of the server.
+ */
+export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 /** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
 export type VehicleNew = [number, string, string, string, number, number, number];
 /** A person as they move: [id, x, y, angle, flags, vehicleId, indoor]. */
