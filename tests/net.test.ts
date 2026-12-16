@@ -2,9 +2,10 @@
 // snapshots straight back. The game server (server/sharedWorld.ts) does the same over /ws.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
+import { SaveSystem } from '../src/core/SaveSystem';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { SharedClient } from '../src/net/SharedClient';
@@ -170,4 +171,53 @@ describe('the shared world', () => {
     expect(bobi).toBeTruthy();
     expect(Math.hypot(bobi!.player.x - other.slot!.player.x, bobi!.player.y - other.slot!.player.y)).toBeLessThan(1 * 14);
   });
+
+  it('a browser saves nothing until the server has told what the player has', () => {
+    const g = sharedWorld();
+    const seat = new Seat();
+    const brought = { version: 1, savedAt: 1, cash: 20000, completedQuests: ['intro'], flags: {}, stats: {}, hour: 12, day: 1, muted: false, garage: [] };
+    seat.receive(g, { t: 'join', name: 'Ана', save: brought as never, touch: false }, new Set());
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: () => {} } as unknown as NetClient;
+    const client = new SharedClient(c, me, net, () => 0);
+    const saved: { cash: number; completedQuests: string[] }[] = [];
+    const spy = vi.spyOn(SaveSystem, 'save').mockImplementation((d) => (saved.push(d), true));
+    try {
+      // the line drops (or the player leaves, pauses, closes the tab) before the first snapshot
+      me.session.save();
+      expect(saved.length).toBe(0);
+      for (const h of handlers) h(seat.snapshot(g, news())!);
+      expect(client.ready).toBe(true);
+      me.session.save();
+      expect(saved.length).toBe(1);
+      expect(saved[0]!.cash).toBe(seat.slot!.player.cash);
+      expect(saved[0]!.cash).toBeGreaterThanOrEqual(20000);
+      expect(saved[0]!.completedQuests).toEqual(['intro']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a car bought is told with the money it cost, in the same snapshot', () => {
+    const g = sharedWorld();
+    const seat = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    const s = seat.slot!;
+    expect(seat.snapshot(g, news())!.me.garage).toEqual([]);
+    expect(seat.snapshot(g, news())!.me.garage).toBeUndefined();
+    // bought between two snapshots, far from the one in sixty that tells where the cars stand
+    const cash = s.player.cash;
+    s.player.cash -= 100;
+    const car = s.garage.give(s.player.vehicle!.def.id, { x: s.player.x + 6 * 14, y: s.player.y, angle: 0 });
+    const next = seat.snapshot(g, news())!;
+    expect(next.me.life[5]).toBe(cash - 100);
+    expect(next.me.garage?.map((c) => c.vehicle)).toEqual([car.def.id]);
+    // and one that burns out is gone from what the browser saves at once too
+    car.wreck = true;
+    expect(seat.snapshot(g, news())!.me.garage).toEqual([]);
+  });
 });
+

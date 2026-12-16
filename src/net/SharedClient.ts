@@ -55,6 +55,8 @@ export class SharedClient {
     private readonly clock: () => number,
   ) {
     this.mirror = new Mirror(g, me);
+    // this page's hero is empty until the server says what they have: nothing to save yet
+    me.session.hold = true;
     // what the player does between steps belongs before the next one (`seq`)
     me.controls.intend = (it) => {
       this.intents.push([this.seq, it]);
@@ -197,5 +199,6 @@ export class SharedClient {
     for (const [x, y, r] of snap.booms) g.fx.explosionFx(x, y, r);
     for (const [text, x, y, color, size] of snap.pops) g.fx.popup(text, x, y, color, size);
     this.ready = true;
+    s.session.hold = false;
   }
 }

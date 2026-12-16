@@ -175,9 +175,11 @@ export class Snapshots {
     const completed = [...s.quests.completed];
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;
-    // what the browser saves: now and then is enough
-    if (this.count++ % 60 === 0) {
-      if (!this.sameJson('stats', s.stats)) me.stats = s.stats;
+    // what the browser saves: a car bought or burnt out goes with the money it cost, in
+    // the same snapshot; where the cars stand and the stats now and then is enough
+    const often = this.count++ % 60 === 0;
+    if (often && !this.sameJson('stats', s.stats)) me.stats = s.stats;
+    if (!this.same('roster', s.garage.roster()) || often) {
       const garage = s.garage.snapshot();
       if (!this.sameJson('garage', garage)) me.garage = garage;
     }

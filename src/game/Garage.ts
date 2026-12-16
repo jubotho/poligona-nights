@@ -46,6 +46,13 @@ export class Garage {
     return this.cars.filter((v) => v.alive && !v.wreck).map((v) => ({ vehicle: v.def.id, color: v.color, x: Math.round(v.x), y: Math.round(v.y), angle: v.angle }));
   }
 
+  /** Which cars these are, not where they stand: it changes when one is bought or burns out. */
+  roster(): string {
+    let ids = '';
+    for (const v of this.cars) if (v.alive && !v.wreck) ids += `${v.id},`;
+    return ids;
+  }
+
   restore(list: GarageCar[]): void {
     // a save may come from the network: only real cars, in the district, not too many
     for (const c of list.slice(0, 24)) {

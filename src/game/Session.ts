@@ -10,6 +10,12 @@ const AUTOSAVE_EVERY = 25;
 /** Starting, continuing and saving a game. */
 export class Session {
   hasSave = SaveSystem.exists();
+  /**
+   * Nothing is saved while this holds: a browser that has joined the shared world knows
+   * nothing of this player yet, until the server's first snapshot tells what they have.
+   * Saving before that would write an empty hero over their progress.
+   */
+  hold = false;
   private sinceSave = 0;
 
   constructor(private readonly s: Slot) {}
@@ -71,6 +77,7 @@ export class Session {
   }
 
   save(): void {
+    if (this.hold) return;
     const s = this.s;
     const p = s.player;
     this.hasSave = SaveSystem.save({
