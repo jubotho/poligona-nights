@@ -111,7 +111,7 @@ export class Seat {
     const s = this.slot;
     let next = this.queue.shift();
     if (!s) return;
-    if (next) next = this.drain(next);
+    if (next) next = this.drain(s, next);
     if (!next) {
       // nothing to tie what was done to: play it now
       this.play(s, Infinity);
@@ -155,10 +155,10 @@ export class Seat {
    * step is input felt a step later. When more than `NET.commandTarget` have been left
    * waiting through every one of `NET.commandDrain` steps (a pile, not the bunches an
    * uneven line or a slow page sends), `next` is let go by for the one after it, if that
-   * one holds the same keys: nothing the player did is lost, and what they did at that
-   * step (`intents`) is still played, tied to the step number.
+   * one holds the same keys and neither step carries a one-off action. A jump needs
+   * every step through landing, or a second jump can arrive while still in the air.
    */
-  private drain(next: { seq: number; cmd: StepCmd }): { seq: number; cmd: StepCmd } {
+  private drain(s: Slot, next: { seq: number; cmd: StepCmd }): { seq: number; cmd: StepCmd } {
     this.fewest = Math.min(this.fewest, this.queue.length);
     if (++this.watched < NET.commandDrain) return next;
     const after = this.queue[0];
@@ -167,7 +167,7 @@ export class Seat {
       this.watched = 0;
       return next;
     }
-    // more than enough wait, and have for a while: skip this one when the next asks the same
+    if (s.player.airborne || (this.intents.length && this.intents[0]!.at <= after.seq)) return next;
     if (!sameKeys(next.cmd, after.cmd)) return next;
     this.fewest = Infinity;
     this.watched = 0;

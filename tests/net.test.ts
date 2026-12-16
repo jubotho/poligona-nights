@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
+import { M } from '../src/core/math';
 import { InputManager } from '../src/core/InputManager';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
@@ -248,6 +249,34 @@ describe('the shared world', () => {
     }
   });
 
+  it.each([12, 24])('keeps the first jump after landing when commands pile up after step %i', (stall) => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.slot!.vehicleUse.leave(true);
+    const p = a.slot!.player;
+    const send = (seq: number): void => {
+      a.receive(g, { t: 'cmd', seq, steps: [step([])], intents: seq === 7 || seq === 37 ? [[seq, { do: 'jump' }]] : [] }, new Set());
+    };
+    const tick = (seq: number): void => {
+      send(seq);
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    };
+    for (let seq = 1; seq <= stall; seq++) tick(seq);
+    expect(p.airborne).toBe(true);
+    // Six extra commands. The first drain falls either mid-air or on landing.
+    for (let seq = stall + 1; seq <= stall + 6; seq++) send(seq);
+    for (let seq = stall + 7; seq <= 42; seq++) tick(seq);
+    expect(a.snapshot(g, news())!.ack).toBe(36);
+    expect(p.airborne).toBe(false);
+    for (let seq = 43; seq <= 49; seq++) tick(seq);
+    expect(p.z / M).toBeGreaterThan(0.3);
+    for (let seq = 50; seq <= 160; seq++) tick(seq);
+    expect(a.waiting).toBeLessThanOrEqual(1);
+  });
+
   it('after a stall the commands that piled up do not wait for good: input delay comes back down', () => {
     const g = sharedWorld();
     const a = new Seat();
@@ -264,7 +293,9 @@ describe('the shared world', () => {
       a.beforeStep();
       g.step(1 / 60);
       a.afterStep();
-      horns += a.sound.take().filter((c) => c[0] === 'horn').length;
+      const played = a.sound.take().filter((c) => c[0] === 'horn').length;
+      expect(played).toBeLessThanOrEqual(1);
+      horns += played;
     };
     // a steady line: one comes, one is played, none waits
     for (let i = 0; i < 60; i++) {
@@ -278,7 +309,7 @@ describe('the shared world', () => {
     const waited: number[] = [];
     horns = 0;
     for (let i = 0; i < 3 * 60; i++) {
-      // a horn at each of the next forty steps: whichever the server lets go by, its horn still sounds
+      // a horn at each of the next forty steps: the queue can shrink again after the last horn
       send(1, i < 40);
       tick();
       waited.push(a.waiting);
