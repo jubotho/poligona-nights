@@ -277,7 +277,8 @@ and reachable by road).
   observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
   free of DOM / Game imports so they are unit-testable against a fake host.
 - **Hosting.** The page, the tiles and the game server all live on one machine
-  (`poligona-game`, AWS Frankfurt, Session Manager only), deployed by pushing a branch
+  (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
+  Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
 - `window.__game` / `window.__renderer` expose the running game for debugging and
   browser automation; `__game.step(1 / 60)` in a loop fast-forwards the simulation.
@@ -298,7 +299,7 @@ and reachable by road).
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080) |
-| `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=…`) |
+| `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
 
 ## Keeping this file
 

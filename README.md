@@ -88,7 +88,8 @@ needs HTTPS or localhost). With `?google=off` the game plays on a plain ground.
 ### The game server (AWS EC2, Frankfurt)
 
 Everything is served by one machine, `poligona-game` (t4g.small, Amazon Linux,
-Node 22), reached through AWS Session Manager (no SSH). Caddy gives each site https
+Node 22), in the game's own AWS account (AWS CLI profile `poligona`), reached through
+AWS Session Manager (no SSH). Caddy gives each site https
 and serves its page; a Node server per site (`npm run build:server`,
 `dist-server/main.js`) answers the tiles (and later the game). Sites are branches,
 listed in `server/deploy/sites.json` (branch, host, port).
@@ -99,11 +100,17 @@ listed in `server/deploy/sites.json` (branch, host, port).
   `poligona-deploy`). `journalctl -u poligona-deploy` shows the builds.
 - **The token** is in AWS Parameter Store (`/poligona/cesium-ion-token`, encrypted);
   the machine reads it, the page never has it.
-- **The aerial photos** are not in git: `AWS_PROFILE=… npm run push-imagery` puts the
+- **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
   within the hour.
-- **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy), then
-  `CONTROL_BRANCH=main bash server/deploy/install.sh` from a checkout of the repo.
+- **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy). Before the
+  first deploy bring over what lives only on the disk: the places store
+  (`/var/lib/poligona/places`, the import's paid answers: `aws s3 sync` from the old
+  disk to the bucket's `places/` and back down) and Caddy's certificates
+  (`/var/lib/caddy/.local/share/caddy`, or Caddy asks for new ones before the DNS
+  points at it). Then `CONTROL_BRANCH=main bash server/deploy/install.sh` from a
+  checkout of the repo. To keep the address (the DNS and the Google key's IP
+  restriction), move its Elastic IP to the new machine.
 
 ### The places store
 
