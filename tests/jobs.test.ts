@@ -9,7 +9,7 @@ import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import { ACTIONS } from '../src/game/Actions';
-import { JOB_ACCEPTED, makeJob } from '../src/systems/JobGenerator';
+import { JOB_ACCEPTED, jobOdds, makeJob } from '../src/systems/JobGenerator';
 import type { Job } from '../src/systems/JobGenerator';
 import { STEP_HANDLERS } from '../src/systems/QuestSystem';
 import { parseOsm } from '../src/world/OsmParser';
@@ -192,3 +192,17 @@ describe('Jobs on the street', () => {
 });
 
 const label = (id: string, vi: number): string => `${id}/${vi}`;
+
+describe('When a job is met', () => {
+  const base = JOB_TEMPLATES[0]!;
+  it('keeps to its parts of the day and its hours, past midnight too', () => {
+    const night = { ...base, weight: 2, hours: [20, 7] as [number, number] };
+    expect(jobOdds(night, 'night', 23)).toBe(2);
+    expect(jobOdds(night, 'night', 3)).toBe(2);
+    expect(jobOdds(night, 'day', 12)).toBe(0);
+    expect(jobOdds({ ...night, offHours: 0.25 }, 'day', 12)).toBe(0.5);
+    expect(jobOdds({ ...base, weight: 1, phases: ['day'] }, 'night', 12)).toBe(0);
+    expect(jobOdds({ ...base, weight: 1, hours: [7, 11] }, 'sunrise', 7)).toBe(1);
+    expect(jobOdds({ ...base, weight: 1, hours: [7, 11] }, 'day', 11)).toBe(0);
+  });
+});

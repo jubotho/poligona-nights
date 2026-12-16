@@ -5,6 +5,7 @@ import type { DialogTree } from '../data/dialogs';
 import { ENCOUNTERS } from '../data/jobs';
 import type { JobPlace, JobSpot, JobTemplate, JobVariant } from '../data/jobs';
 import type { QuestDef, QuestStepDef } from '../data/quests';
+import type { PhaseId } from '../data/timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Place } from '../world/Places';
 
@@ -35,6 +36,14 @@ export interface Job {
 const DETOUR = 1.3;
 
 const isSpot = (d: JobPlace | JobSpot): d is JobSpot => 'around' in d;
+const inHours = ([from, to]: [number, number], hour: number): boolean => (from <= to ? hour >= from && hour < to : hour >= from || hour < to);
+
+/** How likely meeting this job is now (its weight, by the part of the day and the hour); 0: not now. */
+export function jobOdds(t: JobTemplate, phase: PhaseId, hour: number): number {
+  if (t.phases && !t.phases.includes(phase)) return 0;
+  if (t.hours && !inHours(t.hours, hour)) return t.weight * (t.offHours ?? 0);
+  return t.weight;
+}
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /**
@@ -71,12 +80,14 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
   // ---- the way the player goes: pay and time grow with it
   let km = 0,
     from = at;
-  for (const s of v.steps) {
+  const legKm = v.steps.map((s) => {
     const to = typeof s.at === 'string' ? spots[s.at.slice(1)] : undefined;
-    if (!to) continue;
-    km += (Math.hypot(to.x - from.x, to.y - from.y) / M / 1000) * DETOUR;
+    if (!to) return 0;
+    const d = (Math.hypot(to.x - from.x, to.y - from.y) / M / 1000) * DETOUR;
+    km += d;
     from = to;
-  }
+    return d;
+  });
   const reward = Math.round(((t.reward.base + t.reward.perKm * km) * (v.pay ?? 1)) / 10) * 10;
   const timed = v.limit ?? ENCOUNTERS.giveUp;
   const limit = Math.round((timed.base + timed.perKm * km) / 5) * 5;
@@ -107,12 +118,16 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, e]) => [k, write(e, k)]));
     return x;
   };
-  const steps = write(v.steps, 'steps') as QuestStepDef[];
+  const steps = (write(v.steps, 'steps') as (QuestStepDef & { leg?: { base: number; perKm: number } })[]).map((s, i) => {
+    const { leg, ...step } = s;
+    return leg ? { ...step, within: Math.round((leg.base + leg.perKm * legKm[i]!) / 5) * 5 } : step;
+  });
   if (missing) return null;
 
   const quest: QuestDef = {
     id, title: line(t.title), tagline: line(t.tagline), giver: character.id, reward, steps,
     completeText: line(v.completeText), failText: line(t.failText), limit,
+    ...(t.fragile ? { fragile: t.fragile } : {}),
   };
   const offerId = `${id}.offer`;
   const offer: DialogTree = {

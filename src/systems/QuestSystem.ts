@@ -22,8 +22,8 @@ export interface QuestHost {
   bus: EventBus<GameEvents>;
   resolveAnchor(spec: AnchorSpec): ResolvedAnchor;
   runAction(action: Action): void;
-  /** Player body: on foot or the vehicle being driven. Speed in px/s. */
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string };
+  /** Player body: on foot or the vehicle being driven. Speed in px/s; `look`: the way the player looks (radians). */
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look?: number };
   wantedLevel(): number;
   /** State of the first entity carrying `tag` (vehicle, NPC or pickup). */
   tagged(tag: string): TaggedState;
@@ -45,10 +45,17 @@ export interface QuestMarker {
 export interface ActiveQuest {
   def: QuestDef;
   index: number;
-  /** Countdown for SURVIVE_TIMER. */
+  /** Countdown for SURVIVE_TIMER, WAIT_AT and LOOK_AT. */
   timer: number;
   /** Seconds left of the quest's `limit` (Infinity without one). */
   left: number;
+  /** Seconds left of the current step's `within` (Infinity without one). */
+  legLeft: number;
+  /** Knocks taken while carrying something fragile. */
+  knocks: number;
+  /** A warning shown under the objective for `warn` more seconds. */
+  warn: number;
+  warnText: string;
   /** Seconds spent in the current step. */
   stepTime: number;
   /** Set by event hooks; the next update advances the chain. */
@@ -76,11 +83,21 @@ const near = (ctx: StepCtx, x: number, y: number, radiusM: number): boolean => {
   const p = ctx.host.questPlayer();
   return Math.hypot(p.x - x, p.y - y) <= radiusM * PX_PER_M;
 };
+/** Seconds a step that holds the player still lasts when its data gives none. */
+const HOLD: Partial<Record<QuestStepType, number>> = { WAIT_AT: 5, LOOK_AT: 1.5 };
+const holdFor = (step: QuestStepDef): number => step.seconds ?? HOLD[step.type] ?? 0;
+/** How far off the way to a place the player may look and still be looking at it (radians). */
+const LOOK_CONE = 0.45;
 const tooHot = (ctx: StepCtx): boolean => ctx.step.maxWanted !== undefined && ctx.host.wantedLevel() > ctx.step.maxWanted;
 const placeMarker = (ctx: StepCtx): QuestMarker | null => {
   if (!ctx.step.at) return null;
   const a = ctx.host.resolveAnchor(ctx.step.at);
   return { x: a.x, y: a.y, radius: (ctx.step.radius ?? 6) * PX_PER_M, kind: 'place' };
+};
+/** The ring to search: round `at`, as wide as the step's radius (25 m without one). */
+const searchMarker = (ctx: StepCtx): QuestMarker | null => {
+  const m = placeMarker(ctx);
+  return m && { ...m, radius: (ctx.step.radius ?? 25) * PX_PER_M };
 };
 
 /**
@@ -140,6 +157,7 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       return false;
     },
     marker(ctx) {
+      if (ctx.step.search) return searchMarker(ctx);
       const s = ctx.host.tagged(ctx.step.tag ?? '');
       if (s.exists && s.alive) return { x: s.x, y: s.y, radius: 0, kind: 'vehicle' };
       return placeMarker(ctx);
@@ -211,15 +229,53 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
   FIND_ITEM: {
     // somewhere round `at`: the ring shows where to look, not where it lies
     check: () => false,
-    marker(ctx) {
-      const m = placeMarker(ctx);
-      return m && { ...m, radius: (ctx.step.radius ?? 25) * PX_PER_M };
-    },
+    marker: searchMarker,
     events: {
       PICKUP_COLLECTED(ctx, e) {
         if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
       },
     },
+  },
+  WAIT_AT: {
+    check(ctx, dt) {
+      const { step, host, q } = ctx;
+      if (!step.at) return true;
+      const a = host.resolveAnchor(step.at);
+      if (!near(ctx, a.x, a.y, step.radius ?? 8)) {
+        q.timer = holdFor(step);
+        return false;
+      }
+      if (host.questPlayer().speed > 4 * PX_PER_M) {
+        q.hint = TEXT.mission.hints.stop;
+        q.timer = holdFor(step);
+        return false;
+      }
+      q.hint = TEXT.mission.hints.stay;
+      q.timer -= dt;
+      return q.timer <= 0;
+    },
+    marker: placeMarker,
+  },
+  LOOK_AT: {
+    check(ctx, dt) {
+      const { step, host, q } = ctx;
+      if (!step.at) return true;
+      const a = host.resolveAnchor(step.at);
+      const p = host.questPlayer();
+      if (!near(ctx, a.x, a.y, step.radius ?? 30)) {
+        q.timer = holdFor(step);
+        return false;
+      }
+      const off = Math.atan2(a.y - p.y, a.x - p.x) - (p.look ?? Math.atan2(a.y - p.y, a.x - p.x));
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > LOOK_CONE) {
+        q.hint = TEXT.mission.hints.look;
+        q.timer = holdFor(step);
+        return false;
+      }
+      q.timer -= dt;
+      return q.timer <= 0;
+    },
+    marker: placeMarker,
   },
   SURVIVE_TIMER: {
     check(ctx, dt) {
@@ -270,11 +326,26 @@ export class QuestSystem {
         if (e.vehicle.tag && this.protects(e.vehicle.tag)) this.fail(TEXT.mission.carLost);
       }),
     );
+    this.unsub.push(bus.on('VEHICLE_HIT', (e) => this.knocked(e.vehicle.driver === 'player', e.speed)));
   }
 
   dispose(): void {
     for (const u of this.unsub) u();
     this.unsub.length = 0;
+  }
+
+  /** A knock of a car: counts against a fragile load when it is the player's and hard enough. */
+  private knocked(player: boolean, speed: number): void {
+    const q = this.active;
+    const f = q?.def.fragile;
+    if (!q || !f || !player || speed < f.speed) return;
+    q.knocks++;
+    if (q.knocks > f.knocks) {
+      this.fail(TEXT.mission.broken);
+      return;
+    }
+    q.warn = 2.5;
+    q.warnText = TEXT.mission.hints.careful(f.knocks - q.knocks);
   }
 
   private protects(tag: string): boolean {
@@ -326,7 +397,10 @@ export class QuestSystem {
   start(id: string): boolean {
     const def = this.byId(id);
     if (!def || !this.isAvailable(id)) return false;
-    this.active = { def, index: 0, timer: 0, left: def.limit ?? Infinity, stepTime: 0, done: false, hint: '' };
+    this.active = {
+      def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
+      stepTime: 0, done: false, hint: '',
+    };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
     return true;
@@ -342,7 +416,8 @@ export class QuestSystem {
     q.done = false;
     q.hint = '';
     q.stepTime = 0;
-    q.timer = step.seconds ?? 0;
+    q.timer = holdFor(step);
+    q.legLeft = step.within ?? Infinity;
     for (const a of step.onStart ?? []) this.host.runAction(a);
   }
 
@@ -354,9 +429,14 @@ export class QuestSystem {
     q.stepTime += dt;
     q.hint = '';
     q.left -= dt;
-    if (q.left <= 0) {
+    q.legLeft -= dt;
+    if (q.left <= 0 || q.legLeft <= 0) {
       this.fail(TEXT.mission.tooLate);
       return;
+    }
+    if (q.warn > 0) {
+      q.warn -= dt;
+      q.hint = q.warnText;
     }
     if (q.done || STEP_HANDLERS[ctx.step.type].check(ctx, dt)) this.advance();
   }
@@ -414,8 +494,9 @@ export class QuestSystem {
     let text = step.text;
     if (text.includes('{place}')) text = text.replace('{place}', step.at ? this.host.resolveAnchor(step.at).label : '');
     if (text.includes('{time}')) {
-      // the step's own countdown, else what is left of the quest's
-      const s = Math.max(0, Math.ceil(step.seconds !== undefined || q.left === Infinity ? q.timer : q.left));
+      // the step's time of its own, else its countdown, else what is left of the quest's
+      const left = q.legLeft !== Infinity ? q.legLeft : step.seconds !== undefined || q.left === Infinity ? q.timer : q.left;
+      const s = Math.max(0, Math.ceil(left));
       text = text.replace('{time}', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
     }
     return text;

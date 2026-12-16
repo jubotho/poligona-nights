@@ -7,6 +7,8 @@ export interface GameEvents {
   VEHICLE_STOLEN: { vehicle: Vehicle; hijacked: boolean };
   VEHICLE_EXITED: { vehicle: Vehicle };
   VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean };
+  /** A vehicle knocked into something (a wall, a kerb post, another car), at `speed` metres a second. */
+  VEHICLE_HIT: { vehicle: Vehicle; speed: number };
   NPC_TALKED: { npc: Npc };
   CRIME_COMMITTED: { crime: string; x: number; y: number };
   WANTED_CHANGED: { level: number; previous: number };

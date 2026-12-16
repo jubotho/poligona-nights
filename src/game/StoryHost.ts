@@ -36,10 +36,10 @@ export class StoryHost implements QuestHost, DialogHost {
   wantedLevel(): number {
     return this.g.wanted.level;
   }
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string } {
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look: number } {
     const v = this.g.player.vehicle;
     const b = v ?? this.g.player;
-    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '' };
+    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.g.player.lookYaw };
   }
   tagged(tag: string): TaggedState {
     const g = this.g;

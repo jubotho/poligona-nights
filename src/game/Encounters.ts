@@ -3,7 +3,7 @@ import { ENCOUNTERS, JOB_TEMPLATES } from '../data/jobs';
 import type { JobTemplate } from '../data/jobs';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
-import { JOB_ACCEPTED, makeJob } from '../systems/JobGenerator';
+import { JOB_ACCEPTED, jobOdds, makeJob } from '../systems/JobGenerator';
 import type { Job } from '../systems/JobGenerator';
 import { Places } from '../world/Places';
 import type { Place } from '../world/Places';
@@ -109,12 +109,12 @@ export class Encounters {
     const g = this.g;
     if (this.meeting || g.quests.active) return null;
     const f = g.focus();
-    const phase = g.clock.phase.id;
-    const open = JOB_TEMPLATES.filter((t) => (template ? t.id === template : !t.phases || t.phases.includes(phase)));
+    const odds = (t: JobTemplate): number => (template ? (t.id === template ? 1 : 0) : jobOdds(t, g.clock.phase.id, g.clock.hour));
+    const open = JOB_TEMPLATES.filter((t) => odds(t) > 0);
     const ok = (pl: Place): boolean => this.clear(pl) && !(hidden && g.camera.isVisible(pl.x, pl.y, 3 * M));
     const rnd = (): number => g.rng.next();
     for (let i = 0; i < 4 && open.length; i++) {
-      const t: JobTemplate = g.rng.weighted(open, (o) => o.weight)!;
+      const t: JobTemplate = g.rng.weighted(open, odds)!;
       const at = this.places.near(t.giver.at, f.x, f.y, min, max, rnd, { ok }) ?? this.places.beside(t.giver.at, f.x, f.y, min, max, rnd, ok);
       const job = at && makeJob(t, at, this.places, g.rng, `job${++this.serial}`);
       if (!job) continue;

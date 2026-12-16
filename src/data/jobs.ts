@@ -24,7 +24,11 @@ export type Templated<T> = T extends AnchorSpec
     : T extends object
       ? { [K in keyof T]: Templated<T[K]> }
       : T;
-export type JobStep = Templated<QuestStepDef>;
+/**
+ * A quest step written with slots; `leg` gives it time of its own (its `within`):
+ * `base` seconds plus `perKm` for each kilometre from the place of the step before.
+ */
+export type JobStep = Templated<QuestStepDef> & { leg?: { base: number; perKm: number } };
 
 /** One of the mapped places of these kinds, between `min` and `max` metres from another place of the job. */
 export interface JobPlace {
@@ -70,6 +74,12 @@ export interface JobTemplate {
   weight: number;
   /** Parts of the day it is met in; all of them when left out. */
   phases?: PhaseId[];
+  /** Hours it is met in, `[from, to)` on the game clock (`[20, 7]` runs past midnight). */
+  hours?: [number, number];
+  /** Its odds outside `hours`, times `weight` (0 when left out: never). */
+  offHours?: number;
+  /** What the player carries breaks after this many knocks (`QuestDef.fragile`). */
+  fragile?: { knocks: number; speed: number };
   /** Who asks (an NPC type and the character who speaks), and the kinds of places they stand at. */
   giver: { who: { npc: string; character: string }[]; at: string[] };
   places: Record<string, JobPlace | JobSpot>;

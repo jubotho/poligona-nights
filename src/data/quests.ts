@@ -8,7 +8,11 @@ import type { Action } from './actions';
  */
 export type QuestStepType =
   | 'GO_TO_LOCATION' | 'TALK_TO_NPC' | 'STEAL_VEHICLE'
-  | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER' | 'FIND_ITEM';
+  | 'LOSE_WANTED_LEVEL' | 'DELIVER_VEHICLE' | 'SURVIVE_TIMER' | 'FIND_ITEM'
+  /** Stay at `at` (within `radius`, standing still) for `seconds`. */
+  | 'WAIT_AT'
+  /** Come within `radius` of `at` and look at it for `seconds` (check a lamp, a bin, a shop window). */
+  | 'LOOK_AT';
 
 
 export interface QuestStepDef {
@@ -18,14 +22,21 @@ export interface QuestStepDef {
   at?: AnchorSpec;
   /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
   radius?: number;
+  /**
+   * The ring round `at` shows where to look, not where the thing is (FIND_ITEM always;
+   * STEAL_VEHICLE: a car parked somewhere in the ring, found by walking round).
+   */
+  search?: boolean;
   /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
   tag?: string;
   /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
   vehicleType?: string;
   /** TALK_TO_NPC: dialog tree to run. */
   dialog?: string;
-  /** SURVIVE_TIMER. */
+  /** SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look. */
   seconds?: number;
+  /** Seconds for this step alone (`{time}` shows them): it fails when they run out. */
+  within?: number;
   orWantedCleared?: boolean;
   /** Arrival only counts while the wanted level is at most this. */
   maxWanted?: number;
@@ -56,6 +67,11 @@ export interface QuestDef {
   failText: string;
   /** Seconds for the whole quest: it fails when they run out (`{time}` shows them). */
   limit?: number;
+  /**
+   * The player carries something that breaks (jars, a cake): each knock of the car they
+   * drive at `speed` metres a second or more counts, and the `knocks + 1`th fails it.
+   */
+  fragile?: { knocks: number; speed: number };
 }
 
 /** A story mission: offered on a payphone, unlocked by the missions before it. */

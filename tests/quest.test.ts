@@ -31,7 +31,7 @@ const fakeVehicle = (tag: string, type: string): Vehicle => ({ tag, def: { id: t
 /** Minimal world: anchors map `rel` (u, v) to (u, v) × 1000 px. */
 class FakeHost implements QuestHost {
   bus = new EventBus<GameEvents>();
-  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '' };
+  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0 };
   wanted = 0;
   actions: Action[] = [];
   entities = new Map<string, TaggedState>();
@@ -395,6 +395,77 @@ describe('QuestSystem state machine', () => {
     tick(qs);
     expect(host.ended[0]!.result).toBe('completed');
   });
+
+  it('WAIT_AT holds the player still in the spot for its seconds, and starts over when they leave', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'WAIT_AT', at: at(1, 0), radius: 8, seconds: 2, text: 'wait {time}' }])]);
+    qs.start('q');
+    tick(qs, 60);
+    expect(qs.objectiveText()).toBe('wait 0:02'); // not there yet: the clock does not run
+    host.moveTo(1, 0);
+    tick(qs, 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.stay);
+    host.player.speed = 10 * M;
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.stop);
+    host.player.speed = 0;
+    tick(qs, 110);
+    expect(host.ended).toEqual([]); // stopping again started it over
+    tick(qs, 15);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
+  it('LOOK_AT is done once the player is close and looks at the place', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'LOOK_AT', at: at(1, 0), radius: 30, seconds: 1, text: 'check' }])]);
+    qs.start('q');
+    host.moveTo(1, 0);
+    host.player.x -= 20 * M; // 20 m west of it
+    host.player.look = Math.PI; // looking west, away from it
+    tick(qs, 90);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.look);
+    host.player.look = 0.2; // east, nearly at it
+    tick(qs, 65);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
+  it('fails a step whose own time runs out, and shows that time', () => {
+    const qs = new QuestSystem(host, [
+      quest('q', [
+        { type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, within: 30, text: 'Go, {time}' },
+        { type: 'GO_TO_LOCATION', at: at(2, 0), radius: 5, text: 'Back' },
+      ], { limit: 300 }),
+    ]);
+    qs.start('q');
+    expect(qs.objectiveText()).toBe('Go, 0:30'); // the step's time, not the quest's
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(qs.objectiveText()).toBe('Back');
+    tick(qs, 60 * 40);
+    expect(host.ended).toEqual([]); // the next step has no time of its own
+    const q2 = new QuestSystem(new FakeHost(), [quest('q2', [{ type: 'GO_TO_LOCATION', at: at(1, 0), within: 30, text: 'x' }])]);
+    q2.start('q2');
+    for (let i = 0; i < 60 * 31; i++) q2.update(1 / 60);
+    expect(q2.active).toBeNull();
+  });
+
+  it('breaks a fragile load on the knock after the ones it can take', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'GO_TO_LOCATION', at: at(5, 0), text: 'carry' }], { fragile: { knocks: 1, speed: 4 } })]);
+    qs.start('q');
+    const car = { driver: 'player' } as unknown as Vehicle;
+    host.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 3 }); // a nudge does not count
+    host.bus.emit('VEHICLE_HIT', { vehicle: { driver: 'ai' } as unknown as Vehicle, speed: 9 }); // nor someone else's crash
+    host.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6 });
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.careful(0));
+    host.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6 });
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.broken });
+  });
+
+  it('STEAL_VEHICLE with search rings where the car may be, not the car itself', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'STEAL_VEHICLE', at: at(1, 1), radius: 40, search: true, tag: 'car', text: 'find it' }])]);
+    qs.start('q');
+    host.entities.set('car', { exists: true, alive: true, x: 1010, y: 990 });
+    expect(qs.marker()).toEqual({ x: 1000, y: 1000, radius: 40 * M, kind: 'place' });
+  });
 });
 
 describe('DialogSystem', () => {
@@ -508,7 +579,7 @@ describe('Mission content', () => {
       }
     });
     // between them the missions exercise every objective type (a lost thing is a job's)
-    expect([...used, 'FIND_ITEM'].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
+    expect([...used, 'FIND_ITEM', 'WAIT_AT', 'LOOK_AT'].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 
   it('only references registered vehicles, NPC types, pickups and characters', () => {
