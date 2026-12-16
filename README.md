@@ -105,6 +105,36 @@ listed in `server/deploy/sites.json` (branch, host, port).
 - **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy), then
   `CONTROL_BRANCH=main bash server/deploy/install.sh` from a checkout of the repo.
 
+### The places store
+
+Every real place of the area (OSM's every tag, Google's photos, hours, phones and
+websites, Commons' photos) is imported once on the server into one SQLite file and
+served by it: `/api/places/near?x=&y=&r=&kind=&group=`, `/api/places/place/<id>`,
+`/api/places/all?page=`, `/api/places/meta` (`server/places.ts`), photos at
+`/photos/<id>-<n>-<320|1024>.webp`. The page never asks Google, Overpass or Wikimedia.
+What the store holds: `docs/places-store.md`.
+
+- **Where:** `/var/lib/poligona/places/places.sqlite`, every answer the sources gave in
+  `places/raw/` beside it (never asked again; `raw/log.jsonl` lists every call), the
+  photos in `/var/lib/poligona/photos`; the photos, `raw/` (Google's originals with it)
+  and the store also in the imagery bucket (`photos/`, `places/`).
+- **A run** (as `poligona`, on the machine; Google's key works only from there):
+
+  ```bash
+  sudo systemd-run --unit poligona-places-import --uid poligona --gid poligona --working-directory /tmp \
+    /usr/bin/node --no-warnings /opt/poligona/sites/main/current/server/places/main.js \
+    --data /var/lib/poligona --budget 6000 --upload --summary /var/lib/poligona/places/summary.md
+  journalctl -u poligona-places-import -f
+  ```
+
+  It stops at `--budget` calls and when this month's Google calls would cost more than
+  `--dollars` (20) above the free ones; the next run goes on from there. `--refresh` asks
+  again what is older than `refreshMonths`; `--offline` rebuilds the store from `raw/`.
+  Overpass refuses AWS addresses at times: then fetch OSM's answer elsewhere
+  (`npm run fetch-places -- --no-google`) and copy `places/raw/osm/overpass.json` over.
+- **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
+  run with `--offline`.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server with hot reload |
