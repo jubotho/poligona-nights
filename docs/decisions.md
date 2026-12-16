@@ -77,7 +77,7 @@ engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all da
 **The game's own domain: poligona.net.** "merge + forward everything to domain I just
 registered… poligona.net, subdomains etc related to the game only". `main` is
 poligona.net (www. forwards to it), `multiplayer` mp.poligona.net; the addresses on
-signalr.org forward to poligona.net.
+signalr.org used before it are gone ("премахни ги").
 The `server` branch is merged into `main`, and Vercel is no longer used.
 
 **Google's tiles kept on our server, and the whole site on our EC2.** "искам да помислим
