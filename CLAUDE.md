@@ -311,6 +311,7 @@ and reachable by road).
   Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
+  (and `window.__client`, this browser's side of the shared world)
   expose the running game for debugging and browser automation; `__game.step(1 / 60)`
   in a loop fast-forwards the simulation.
 

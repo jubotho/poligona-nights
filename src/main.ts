@@ -23,6 +23,8 @@ declare global {
     /** The player at this browser: their hero, quests, police, messages, view. */
     __me?: Slot;
     __renderer?: Renderer;
+    /** In the shared world: this browser's side of it (what it moves on ahead, what the server last said). */
+    __client?: SharedClient;
   }
 }
 
@@ -53,6 +55,7 @@ async function boot(): Promise<void> {
       cur = next;
       window.__game = next.game;
       window.__me = next.me;
+      window.__client = next.client;
     });
     return true;
   };
@@ -76,7 +79,9 @@ async function boot(): Promise<void> {
   let acc = 0;
   let fps = 60;
   const frame = (now: number): void => {
-    const real = Math.min(0.25, (now - last) / 1000);
+    // never backwards: a frame's time can be earlier than the clock read before it (a page
+    // just opened, a tab coming back), and time owed would stop the game until it is paid
+    const real = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
