@@ -15,13 +15,14 @@ import { playCues } from './SoundCues';
 const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run'];
 /** Seconds between saves of what the server says this player has. */
 const SAVE_EVERY = 20;
-const STEP = 1 / 60;
-
-/** What is left of a correction in the view shrinks by `k` each step. */
-function glide(e: Entity, k: number): void {
+/** What is left of a correction in the view shrinks by `k` each step, by `most` at most: a long glide takes its time. */
+function glide(e: Entity, k: number, most: number): void {
   if (e.ox === 0 && e.oy === 0 && e.oa === 0) return;
-  e.ox = Math.abs(e.ox) < 0.05 ? 0 : e.ox * k;
-  e.oy = Math.abs(e.oy) < 0.05 ? 0 : e.oy * k;
+  const far = Math.hypot(e.ox, e.oy);
+  const left = far - Math.min(far * (1 - k), most);
+  const f = far > 0 && left >= 0.05 ? left / far : 0;
+  e.ox *= f;
+  e.oy *= f;
   e.oa = Math.abs(e.oa) < 0.0005 ? 0 : e.oa * k;
 }
 
@@ -41,6 +42,9 @@ export class SharedClient {
   private pending: StepCmd[] = [];
   private intents: [number, Intent][] = [];
   private readonly prediction: Prediction;
+  /** The newest snapshot not yet gone back to, and whether the player's own body changed since. */
+  private told: Snapshot | null = null;
+  private jumped = false;
   private sinceSave = 0;
 
   constructor(
@@ -79,6 +83,13 @@ export class SharedClient {
     });
     const seq = this.seq++;
 
+    // the server's latest word first: once a step, however many snapshots came since the last
+    if (this.told) {
+      this.prediction.rewind(this.told, dt, this.jumped);
+      this.told = null;
+      this.jumped = false;
+    }
+
     if (free) s.controls.drive();
     else {
       // as the server has it (`Slot.drive`): out of the action the hero stands, the car brakes
@@ -91,10 +102,12 @@ export class SharedClient {
     }
     this.prediction.step(seq, dt);
 
-    // corrections glide away in the view
-    const k = Math.exp(-NET.correctRate * dt);
-    for (const v of g.vehicles) glide(v, k);
-    for (const o of g.slots) glide(o.player, k);
+    // corrections glide away in the view, and never show two cars inside each other
+    const k = Math.exp(-NET.correctRate * dt),
+      most = NET.glideSpeed * M * dt;
+    for (const v of g.vehicles) glide(v, k, most);
+    for (const o of g.slots) glide(o.player, k, most);
+    this.prediction.settle();
 
     g.time += dt;
     g.carDamage.updateLooks(dt);
@@ -125,13 +138,14 @@ export class SharedClient {
     const p = s.player;
     const told = this.mirror.vehicle(snap.me.body[8]);
     // got in or out, or a new hero: no glide from what was shown
-    const jump = !this.ready || hero !== p || before !== told;
+    if (!this.ready || hero !== p || before !== told) this.jumped = true;
     p.vehicle = told;
     // what the server took away is gone here too (nothing else sweeps this game)
     if (g.vehicles.some((v) => !v.alive)) g.vehicles = g.vehicles.filter((v) => v.alive);
     if (g.npcs.some((n) => !n.alive)) g.npcs = g.npcs.filter((n) => n.alive);
 
-    this.prediction.rewind(snap, STEP, jump);
+    // the next step goes back to it and plays on from there (`step`): only the newest counts
+    this.told = snap;
 
     // a knock felt here as it happened is not heard again; one not seen coming is heard, and felt when it is this player's
     const cues = snap.cues.filter((c) => {

@@ -21,14 +21,24 @@ export const NET = {
    * in the past past `release`. At most `max` of them, the soonest to touch first (the gap
    * left after `horizon` seconds of closing in: a car coming at you outranks a parked one
    * beside you; one already moved on here counts `stay` metres nearer, so cars near the
-   * cut do not flap in and out); a phone moves fewer (`phoneMax`). A line so slow that
-   * more than `replayMax` steps wait for the server's word takes it as it is.
+   * cut do not flap in and out); a phone moves fewer (`phoneMax`). The same gap decides
+   * who is near: a car closing fast is taken from further out, with time to glide in. A
+   * line so slow that more than `replayMax` steps wait for the server's word takes it as
+   * it is.
    */
   predict: { radius: 80, release: 110, max: 32, phoneMax: 16, horizon: 1, stay: 10, replayMax: 90 },
   /** A correction past this (metres) is a jump to where the server says, not a glide. */
   snapMetres: 6,
+  /**
+   * A car passing between the past it is drawn in far off and the present it is moved on
+   * in near the player changes its time, not its place: at speed that is many metres, and
+   * it glides them all (up to this, metres) and never jumps.
+   */
+  handoffSnap: 40,
   /** How fast a correction glides away in the view (per second). */
   correctRate: 10,
+  /** The most a glide adds to how fast a thing seems to move (m/s): a long one takes its time. */
+  glideSpeed: 12,
   /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
   commandQueue: 8,
 };

@@ -4,6 +4,7 @@ import type { Entity } from '../entities/Entity';
 import type { DriveInput, Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+import type { Box, Manifold } from '../systems/PhysicsSystem';
 import type { Mirror } from './Mirror';
 import type { Snapshot, VehicleRow } from './protocol';
 
@@ -35,12 +36,14 @@ interface Counters {
   hornTimer: number;
 }
 
-/** Where something was shown, to glide from there to where it now is. */
+/** Where something was shown (to glide from there to where it now is) and where it was (to tell how far it was put right). */
 interface Shown {
   e: Entity;
   x: number;
   y: number;
   a: number;
+  wasX: number;
+  wasY: number;
 }
 
 /**
@@ -62,6 +65,12 @@ export class Prediction {
   private readonly shown: Shown[] = [];
   private knocks: Knock[] = [];
   private seq = 0;
+  /** Cars that came into the group at the last rewind, out of the past they were drawn in. */
+  private readonly fresh = new Set<Vehicle>();
+  private readonly boxA: Box = { x: 0, y: 0, angle: 0, halfL: 0, halfW: 0 };
+  private readonly boxB: Box = { x: 0, y: 0, angle: 0, halfL: 0, halfW: 0 };
+  private readonly seen: Manifold = { nx: 0, ny: 0, depth: 0 };
+  private readonly real: Manifold = { nx: 0, ny: 0, depth: 0 };
 
   constructor(
     private readonly g: Game,
@@ -116,7 +125,7 @@ export class Prediction {
     this.shown.length = 0;
     const bodies: Entity[] = [...this.group];
     if (!p.vehicle) bodies.push(p);
-    for (const e of bodies) this.shown.push({ e, x: e.x + e.ox, y: e.y + e.oy, a: e.angle + e.oa });
+    for (const e of bodies) this.shown.push({ e, x: e.x + e.ox, y: e.y + e.oy, a: e.angle + e.oa, wasX: e.x, wasY: e.y });
 
     // the server's word
     for (const v of this.group) {
@@ -125,11 +134,14 @@ export class Prediction {
     }
     if (!p.vehicle) {
       const [, x, y, angle, vx, vy, z, vz] = snap.me.body;
+      // a jump goes on from the height it was last drawn from (`place` would start it at the ground)
+      const pz = p.pz;
       p.place(x, y, angle);
       p.vx = vx;
       p.vy = vy;
       p.z = z;
       p.vz = vz;
+      p.pz = pz;
     }
 
     // and the steps since, again (what only the view and the sound count goes on from where it was)
@@ -158,13 +170,17 @@ export class Prediction {
       c.v.hornTimer = c.hornTimer;
     }
 
-    // what moved from where it was shown glides there (the first time, or far: jumps)
+    // what moved from where it was shown glides there. It jumps when the server put it
+    // right by a lot (a glide still under way does not count: only how far this word moved
+    // it), and the player's own body when it is new or got in or out.
     for (const s of this.shown) {
       const e = s.e;
       const dx = s.x - e.x,
         dy = s.y - e.y;
       const mine = e === p || e === p.vehicle;
-      const near = !(jump && mine) && !late && Math.hypot(dx, dy) < NET.snapMetres * M;
+      // a car just taken from the past into the present changed its time, not its place: it glides further
+      const reach = (this.fresh.has(e as Vehicle) ? NET.handoffSnap : NET.snapMetres) * M;
+      const near = !(jump && mine) && !late && Math.hypot(s.wasX - e.x, s.wasY - e.y) < reach && Math.hypot(dx, dy) < NET.handoffSnap * M;
       e.ox = near ? dx : 0;
       e.oy = near ? dy : 0;
       e.oa = near ? angleDiff(e.angle, s.a) : 0;
@@ -187,7 +203,45 @@ export class Prediction {
     }
   }
 
-  /** The cars moved on here: the player's own, then the nearest (kept a little further than taken), each with its trailer or tractor. */
+  /**
+   * What is shown never has two cars inside each other when they are not. Each car glides
+   * from where it was shown on its own; when a correction changes how a knock went, two
+   * glides can cross. Then both are pushed apart along the line of the overlap, by what
+   * the view adds to how deep the cars really are in each other. Each step, after the glide.
+   */
+  settle(): void {
+    const cars = this.group;
+    const physics = this.g.physics;
+    for (let i = 0; i < cars.length; i++) {
+      const a = cars[i]!;
+      for (let k = i + 1; k < cars.length; k++) {
+        const b = cars[k]!;
+        if (a.ox === 0 && a.oy === 0 && a.oa === 0 && b.ox === 0 && b.oy === 0 && b.oa === 0) continue;
+        const reach = a.radius + b.radius;
+        if (Math.abs(a.x + a.ox - b.x - b.ox) > reach || Math.abs(a.y + a.oy - b.y - b.oy) > reach) continue;
+        if (!physics.obbOverlap(shown(a, this.boxA), shown(b, this.boxB), this.seen)) continue;
+        const really = physics.obbOverlap(a, b, this.real) ? this.real.depth : 0;
+        const d = (this.seen.depth - really) / 2;
+        if (d <= 0) continue;
+        a.ox -= this.seen.nx * d;
+        a.oy -= this.seen.ny * d;
+        b.ox += this.seen.nx * d;
+        b.oy += this.seen.ny * d;
+      }
+    }
+  }
+
+  /** A car with the one it is coupled to (its trailer or its tractor), when the server has told of it. */
+  private rig(v: Vehicle): Vehicle[] {
+    const o = this.mirror.vehicle(v.trailerId || v.towedById);
+    return o && o.alive && this.mirror.row(o) ? [v, o] : [v];
+  }
+
+  /**
+   * The cars moved on here: the player's own rig, then the soonest to touch (kept a little
+   * longer than taken), a tractor and its trailer together or not at all, never more than
+   * the budget.
+   */
   private choose(): void {
     const p = this.me.player;
     const mine = p.vehicle;
@@ -204,30 +258,43 @@ export class Prediction {
       const dx = v.x - f.x,
         dy = v.y - f.y;
       const d = Math.hypot(dx, dy);
-      if (d >= (was.has(v) ? keep : take)) continue;
-      // how fast the two close in, along the line between them
+      // the gap left after a moment of closing in, along the line between them: a car
+      // coming fast is near from further out, and has the time to glide into the present
       const closing = d > 0 ? -((v.vx - f.vx) * dx + (v.vy - f.vy) * dy) / d : 0;
+      const gap = d - Math.max(0, closing) * t;
+      if (gap >= (was.has(v) ? keep : take)) continue;
       // one already here keeps its place against one a little nearer, so none flap in and out
-      near.push([v, d - Math.max(0, closing) * t - (was.has(v) ? stay : 0)]);
+      near.push([v, gap - (was.has(v) ? stay : 0)]);
     }
     near.sort((a, b) => a[1] - b[1]);
     const next = new Set<Vehicle>();
-    if (mine) next.add(mine);
+    if (mine) for (const o of this.rig(mine)) next.add(o);
     for (const [v] of near) {
       if (next.size >= max) break;
-      next.add(v);
-    }
-    // a trailer goes with its tractor
-    for (const v of [...next]) {
-      for (const o of this.g.vehicles) if (o.alive && this.mirror.row(o) && ((v.trailerId && o.id === v.trailerId) || (v.towedById && o.id === v.towedById))) next.add(o);
+      if (next.has(v)) continue;
+      const rig = this.rig(v);
+      if (next.size + rig.length > max) continue; // a rig that does not fit whole stays out; a single car after it may fit
+      for (const o of rig) next.add(o);
     }
     for (const v of was) if (!next.has(v) && v.alive) this.mirror.release(v);
     this.group.length = 0;
+    this.fresh.clear();
     for (const v of next) {
       this.group.push(v);
       this.mirror.ahead.add(v);
+      if (!was.has(v)) this.fresh.add(v);
     }
   }
+}
+
+/** Where a car is shown: where it is, plus what is left of its glide. */
+function shown(v: Vehicle, out: Box): Box {
+  out.x = v.x + v.ox;
+  out.y = v.y + v.oy;
+  out.angle = v.angle + v.oa;
+  out.halfL = v.halfL;
+  out.halfW = v.halfW;
+  return out;
 }
 
 /** A car as the server last told it: where, how it moves, the controls it is driven with. */

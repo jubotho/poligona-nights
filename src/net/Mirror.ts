@@ -365,7 +365,8 @@ export class Mirror {
       const was = this.released.get(o as Vehicle);
       if (was) {
         this.released.delete(o as Vehicle);
-        const near = Math.hypot(was.x - o.x, was.y - o.y) < NET.snapMetres * M;
+        // a change of time, not of place: it glides however fast the car goes
+        const near = Math.hypot(was.x - o.x, was.y - o.y) < NET.handoffSnap * M;
         o.ox = near ? was.x - o.x : 0;
         o.oy = near ? was.y - o.y : 0;
         o.oa = near ? angleDiff(o.angle, was.a) : 0;

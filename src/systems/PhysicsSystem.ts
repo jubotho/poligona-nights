@@ -11,10 +11,19 @@ import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
 import type { Contact } from '../world/WorldMap';
 
-interface Manifold {
+export interface Manifold {
   nx: number;
   ny: number;
   depth: number;
+}
+
+/** A car's box on the ground: where, which way, how long and wide. */
+export interface Box {
+  x: number;
+  y: number;
+  angle: number;
+  halfL: number;
+  halfW: number;
 }
 
 /**
@@ -283,7 +292,7 @@ export class PhysicsSystem {
   }
 
   /** Separating-axis test between two oriented boxes. Normal points from A to B. */
-  private obbOverlap(a: Vehicle, b: Vehicle, out: Manifold): boolean {
+  obbOverlap(a: Box, b: Box, out: Manifold): boolean {
     const ca = Math.cos(a.angle),
       sa = Math.sin(a.angle),
       cb = Math.cos(b.angle),

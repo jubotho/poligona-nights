@@ -139,6 +139,17 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
+- **A player's commands wait on the server for good.** `net/Seat.ts` plays one command a
+  step and the browser sends one a step: after a stall the ones that piled up (to
+  `NET.commandQueue`) never drain, so input delay only grows in a session, and every
+  waiting step is one more a browser plays again and runs other cars on old controls.
+- **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
+  turn of theirs is seen a round trip late, as a glide.
+- **A replay plays derived inputs, not the commands.** `Prediction` keeps what
+  `PlayerControls.drive` made of the keys, so getting in or out of a car (or a
+  conversation opening) is put right a round trip later, and `SharedClient.step` repeats
+  the out-of-action branch of `Slot.drive` by hand. Keeping the `StepCmd` and running
+  the same `drive` on it would end both.
 - **Shared clock, single owners.** In the shared world a quest's `setTime` action moves
   the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
 - **The shared world trusts the browser's save** (cash, garage, missions brought along
@@ -285,11 +296,14 @@ and reachable by road).
   gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
   controls it is driven with. The browser (`net/SharedClient.ts`, in place of
   `Game.step`) moves its own car or hero and the cars near it (`NET.predict`) on ahead,
-  in the present, with the server's own physics (`PhysicsSystem.predictGroup`: no damage,
-  knocks felt and heard at once); each snapshot puts them back where the server had them
-  and plays this player's steps since again (`net/Prediction.ts`), and what that moves
-  glides away in the view (`ox/oy/oa` on an `Entity`). `net/Mirror.ts` draws everything
-  further a moment in the past, names over the players (`render/three/NameTags3D.ts`).
+  in the present, with the server's own physics: `PhysicsSystem.predictGroup` runs the
+  very routines `step` runs (`moveCars`, `meetCars`), only with no damage and with the
+  knocks felt and heard at once, so change how cars move there and nowhere else. Once a
+  step the newest snapshot puts those cars back where the server had them and this
+  player's steps since are played again (`net/Prediction.ts`); what that moves glides
+  away in the view (`ox/oy/oa` on an `Entity`), never drawn inside another car.
+  `net/Mirror.ts` draws everything further a moment in the past, names over the players
+  (`render/three/NameTags3D.ts`); a car passing between the two glides, never jumps.
   Progress stays in the browser's save, brought along on joining; only the server moves
   the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine
