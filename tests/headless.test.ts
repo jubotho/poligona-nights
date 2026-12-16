@@ -129,7 +129,7 @@ describe('the simulation without a browser', () => {
     expect(b.player.vehicle).toBe(car);
   });
 
-  it('a knock reaches the fragile load of whoever drives a car in it, and nobody else', () => {
+  function fragileLoads() {
     const g = headlessWorld(5);
     g.shared = true;
     const a = join(g);
@@ -151,6 +151,36 @@ describe('the simulation without a browser', () => {
       s.quests.offer(jar);
       expect(s.quests.start(jar.id)).toBe(true);
     }
+    return { g, a, b, ca, cb };
+  }
+
+  it('counts both impacts in a pile-up regardless of which driver joined first', () => {
+    for (const reverse of [false, true]) {
+      const { g, a, b, ca } = fragileLoads();
+      const [front, rear] = reverse ? [b, a] as const : [a, b] as const;
+      const at = { x: ca.x, y: ca.y, angle: ca.angle };
+      const c = Math.cos(at.angle), s = Math.sin(at.angle);
+      const drive = (slot: Slot, metres: number, speed: number): void => {
+        const car = slot.player.vehicle!;
+        car.place(at.x + c * metres * M, at.y + s * metres * M, at.angle);
+        car.vx = c * speed * M;
+        car.vy = s * speed * M;
+        car.speed = speed * M;
+      };
+      // The leading driver hits a parked car, then gets rear-ended during the sound cooldown.
+      drive(front, 0, 12);
+      drive(rear, -ca.def.length - 0.65, 24);
+      const d = (ca.def.length + 0.1) * M;
+      g.spawnVehicle('m5', at.x + c * d, at.y + s * d, at.angle);
+      g.rebuildGrids();
+      for (let i = 0; i < 5; i++) g.step(1 / 60);
+      expect(front.quests.active).toBeNull();
+      expect(rear.quests.active?.knocks).toBe(1);
+    }
+  });
+
+  it('a knock reaches the fragile load of whoever drives a car in it, and nobody else', () => {
+    const { g, a, b, ca, cb } = fragileLoads();
     // the bystander sits in their car, far from it all
     cb.place(ca.x + 300 * M, ca.y);
     b.player.place(cb.x, cb.y);
