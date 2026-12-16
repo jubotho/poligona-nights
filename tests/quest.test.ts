@@ -1,4 +1,5 @@
 import { TEXT } from '../src/data/text';
+import { JOB_TEMPLATES } from '../src/data/jobs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -578,8 +579,9 @@ describe('Mission content', () => {
         if (s.dialog) expect(DIALOG_BY_ID[s.dialog]).toBeDefined();
       }
     });
-    // between them the missions exercise every objective type (a lost thing is a job's)
-    expect([...used, 'FIND_ITEM', 'WAIT_AT', 'LOOK_AT'].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
+    // between them the missions and the jobs exercise every objective type
+    for (const t of JOB_TEMPLATES) for (const v of t.variants) for (const s of v.steps) used.add(s.type);
+    expect([...used].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 
   it('only references registered vehicles, NPC types, pickups and characters', () => {

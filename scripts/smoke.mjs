@@ -468,6 +468,77 @@ try {
   });
   check('found and brought back: the job is done and paid', found.done && found.banner === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА' && found.jobs === 1 && !found.hails, JSON.stringify(found));
 
+  // ---- the newer kinds of job: a car found in a search ring (with its keys: no theft), a wait
+  // in the pharmacy, places looked at on a night round
+  const more = await game(() => {
+    const g = window.__game, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const begin = (template) => {
+      if (g.player.vehicle) g.vehicleUse.leave(true);
+      g.wanted.clear();
+      const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+      g.player.place(home.x, home.y, 0);
+      g.encounters.reset();
+      const job = g.encounters.meet(8, 60, false, template);
+      return job && g.quests.start(job.quest.id) ? job : null;
+    };
+    const type = () => g.quests.active?.def.steps[g.quests.active.index].type ?? '';
+    const out = {};
+    // Sasho's car, parked somewhere in the ring
+    let job = begin('lost_car');
+    const ring = g.quests.marker();
+    const car = job && g.vehicles.find((v) => v.tag === job.quest.id + '.car');
+    out.car = { ring: ring ? ring.radius / M : 0, hidden: !!car && Math.hypot(car.x - ring.x, car.y - ring.y) > 1 };
+    if (car) {
+      g.player.place(car.x + 3 * M, car.y, 0);
+      g.vehicleUse.enter(car);
+      run(5);
+      out.car.wanted = g.wanted.level;
+      out.car.next = type();
+      const back = g.quests.marker();
+      car.x = back.x; car.y = back.y; car.vx = car.vy = 0;
+      run(10);
+      out.car.done = !g.quests.active;
+    }
+    // Bobi's syrup: get there, wait at the till, bring it back
+    job = begin('night_pharmacy');
+    if (job) {
+      let m = g.quests.marker();
+      g.player.place(m.x, m.y, 0);
+      run(5);
+      out.pharmacy = { wait: type() };
+      run(60 * 4.5);
+      out.pharmacy.back = type();
+      m = g.quests.marker();
+      g.player.place(m.x, m.y, 0);
+      run(5);
+      out.pharmacy.done = !g.quests.active;
+    }
+    // Zhoro's night round: stand near each place and look at it
+    job = begin('street_check');
+    if (job) {
+      out.round = { looked: 0 };
+      for (let k = 0; k < 3 && type() === 'LOOK_AT'; k++) {
+        const m = g.quests.marker();
+        g.player.place(m.x - 12 * M, m.y, 0);
+        g.player.lookYaw = Math.PI; // away from it: nothing
+        run(60 * 2.5);
+        const stuck = type() === 'LOOK_AT' && g.quests.active.index === k;
+        g.player.lookYaw = 0; // at it
+        run(60 * 2.5);
+        if (stuck) out.round.looked++;
+      }
+      const m = g.quests.marker();
+      g.player.place(m.x, m.y, 0);
+      run(5);
+      out.round.done = !g.quests.active;
+    }
+    return out;
+  });
+  check('a lost car: a ring to search, its keys (no theft), driven back to its owner', more.car?.ring > 20 && more.car.hidden && more.car.wanted === 0 && more.car.next === 'DELIVER_VEHICLE' && more.car.done, JSON.stringify(more.car));
+  check('the night pharmacy: a wait at the till, then back with the syrup', more.pharmacy?.wait === 'WAIT_AT' && more.pharmacy.back === 'GO_TO_LOCATION' && more.pharmacy.done, JSON.stringify(more.pharmacy));
+  check('the night round: three places looked at (not looked away from), then reported', more.round?.looked === 3 && more.round.done, JSON.stringify(more.round));
+
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
     const g = window.__game, M = 14;

@@ -18,6 +18,7 @@ export const ACTIONS: { [K in ActionVerb]: (g: Game, a: ActionOf<K>) => void } =
     g.clearSpot(at.x, at.y);
     const v = g.spawnVehicle(a.vehicle, at.x, at.y, at.angle, { color: a.color, tag: a.tag });
     v.persistent = true;
+    if (a.keys) v.playerOwned = true;
   },
   spawnNpc(g, a) {
     const at = g.world.resolveAnchor(a.at);

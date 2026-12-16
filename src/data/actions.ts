@@ -10,7 +10,8 @@ import type { AnchorSpec } from '../world/WorldMap';
  */
 export type Action =
   // ---- the world
-  | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string }
+  /** `keys`: the player was given its keys, so getting in is not stealing it. */
+  | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string; keys?: boolean }
   | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string }
   | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec }
   /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */

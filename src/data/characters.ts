@@ -166,6 +166,69 @@ export const CHARACTERS: CharacterDef[] = [
       jacket: '#22325e', shirt: '#dfe6f5', jaw: 1.05, age: 0.45, extras: [], bg: ['#10285a', '#050a17'],
     },
   },
+  {
+    id: 'chicho_gosho', name: 'чичо Гошо', role: 'Пенсионер · чете вестника на спирката', color: '#ffd23a',
+    portrait: {
+      skin: '#e8bd96', hair: '#bdb8ae', hairStyle: 'short', beard: 'mustache', glasses: 'square', hat: 'flatcap', hatColor: '#3d4652',
+      jacket: '#5a5f4a', shirt: '#d8d2c0', smile: 0.45, browTilt: -0.1, jaw: 1.05, age: 0.85, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'lelya_maria', name: 'леля Мария', role: 'Дошла от село · с касетка буркани', color: '#ffd23a',
+    portrait: {
+      skin: '#eec4a0', hair: '#6b4a32', hairStyle: 'bun', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#8a3d3d', shirt: '#e9e0cf', smile: 0.8, blush: 0.6, browTilt: -0.5, jaw: 1.0, age: 0.7, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'bobi', name: 'Боби', role: 'Татко на малката Ния · не е спал от вчера', color: '#ffd23a',
+    portrait: {
+      skin: '#e6b994', hair: '#3a2a1e', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#33404f', shirt: '#9aa7b4', top: 'tee', smile: 0.1, browTilt: -0.6, jaw: 1.0, age: 0.4, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'sasho', name: 'Сашо', role: 'Програмист · снощи се прибра късно', color: '#ffd23a',
+    portrait: {
+      skin: '#f0c6a2', hair: '#2a2420', hairStyle: 'curly', beard: 'goatee', glasses: 'round', hat: 'none', hatColor: '#000000',
+      jacket: '#2b2f38', shirt: '#4f7a5a', top: 'tee', smile: 0.3, browTilt: -0.3, jaw: 0.95, age: 0.3, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'baba_stefka', name: 'баба Стефка', role: 'Пенсионерка · с пазарската количка', color: '#ffd23a',
+    portrait: {
+      skin: '#efc8a6', hair: '#cfc9c0', hairStyle: 'curly', beard: 'none', glasses: 'round', hat: 'none', hatColor: '#000000',
+      jacket: '#4d6a7b', shirt: '#efe6d6', smile: 0.75, blush: 0.5, browTilt: -0.5, jaw: 0.92, age: 0.95, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'niki', name: 'Ники', role: 'Студент · с тонколоната под мишница', color: '#ffd23a',
+    portrait: {
+      skin: '#e8b98f', hair: '#c79a4a', hairStyle: 'quiff', beard: 'none', glasses: 'none', hat: 'cap', hatColor: '#d94a2b',
+      jacket: '#1f7a6a', shirt: '#f2f2f2', top: 'tee', smile: 0.9, browTilt: -0.4, jaw: 0.95, age: 0.15, extras: ['earring'], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'bai_stoyan', name: 'бай Стоян', role: 'Механик · кабелите винаги са в багажника', color: '#ffd23a',
+    portrait: {
+      skin: '#d9a77e', hair: '#4a4640', hairStyle: 'buzz', beard: 'full', glasses: 'none', hat: 'cap', hatColor: '#2d3e63',
+      jacket: '#2d3e63', shirt: '#c9c2b2', smile: 0.55, browTilt: 0.1, jaw: 1.15, age: 0.6, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'kristina', name: 'Кристина', role: 'Бърза за офиса · с лаптоп чанта', color: '#ffd23a',
+    portrait: {
+      skin: '#f2cdb0', hair: '#7a3b22', hairStyle: 'long', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#1e2a3a', shirt: '#e8e2f0', smile: 0.5, blush: 0.3, browTilt: -0.2, jaw: 0.9, age: 0.3, extras: ['earring'], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'zhoro', name: 'Жоро', role: 'Кварталният активист · снима всичко', color: '#ffd23a',
+    portrait: {
+      skin: '#e4b48e', hair: '#1c1a18', hairStyle: 'slick', beard: 'vandyke', glasses: 'square', hat: 'beanie', hatColor: '#3b5a2a',
+      jacket: '#5a3b2a', shirt: '#d9d0bc', smile: 0.6, browTilt: -0.3, jaw: 1.0, age: 0.45, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
 ];
 
 export const CHARACTER_BY_ID: Record<string, CharacterDef> = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
