@@ -6,9 +6,16 @@
  *
  * Tokens, keys and sessions are the server's business: the page never sees them.
  * A tile older than N days is asked for again; old tiles are swept out daily.
+ *
+ * The tilesets kept here (the .json files) name the tiles below them, and our server
+ * fetches only tiles that a tileset on its own disk names. When that disk is new (the
+ * site moved to another machine), a kept tileset names tiles the server has never heard
+ * of: it answers 404 and the city would stay coarse there for good. So a 404 drops every
+ * kept tileset, and the page asks our server for them again on its next load.
  */
-const CACHE = 'poligona-3d-tiles';
-const OLD_CACHES = ['google-3d-tiles', 'google-3d-session'];
+const CACHE = 'poligona-3d-tiles-2';
+// `poligona-3d-tiles`: kept before the site moved to its new machine (2026-12-16)
+const OLD_CACHES = ['google-3d-tiles', 'google-3d-session', 'poligona-3d-tiles'];
 const params = new URL(self.location.href).searchParams;
 const DAYS = Number(params.get('days')) || 30;
 const MAX_AGE = DAYS * 24 * 3600 * 1000;
@@ -45,6 +52,7 @@ async function serve(e, req) {
   const res = await fetch(req);
   // a full disk (a phone) only means this tile is not kept: the game goes on
   if (res.ok) e.waitUntil(store(cache, req.url, res.clone()).catch(() => {}));
+  else if (res.status === 404) e.waitUntil(dropTilesets(cache).catch(() => {}));
   e.waitUntil(sweepDaily(cache).catch(() => {}));
   return res;
 }
@@ -54,6 +62,15 @@ async function store(cache, key, res) {
   headers.set(STAMP, String(Date.now()));
   const body = await res.arrayBuffer();
   await cache.put(key, new Response(body, { status: res.status, statusText: res.statusText, headers }));
+}
+
+let droppedAt = 0;
+
+/** Our server does not know a tile a kept tileset names: forget the kept tilesets. */
+async function dropTilesets(cache) {
+  if (Date.now() - droppedAt < 60_000) return;
+  droppedAt = Date.now();
+  for (const req of await cache.keys()) if (new URL(req.url).pathname.endsWith('.json')) await cache.delete(req);
 }
 
 async function sweepDaily(cache) {
