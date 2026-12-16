@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-16
 
+**Nine more jobs from the owner's list.** The owner sent ten job ideas ("Спирката на
+контролата", "Забравеният буркан", "Аварийна аптека", "Къде паркирах снощи?", "Пазарът
+затваря", "Спаси купона", "Пътна помощ с кабели", "Истинската баница", "Разходка на
+кварталния любимец", "Нощен патрул") and then "започни с … по-яките поръчки". Nine are in
+(`src/data/jobs.ts`), with the engine steps they needed (waiting at a place, looking at
+one, a leg's own time, fragile loads, a car to find in a ring, hours of the day). Changed
+to keep the game honest and for children: the nephew does not ride without a ticket, you
+bring him the card he forgot; the party needs ice, coals and soft drinks, never
+alcohol. The dog walk waits for a dog in the game (a companion, *Planned*).
+
 **Vans, lorries and now and then a big articulated one.** The owner asked for "модели
 на камиони, бусове, от време на време някой голям тир". Real models people see
 delivering in Sofia (Sprinter, Transit, Crafter, Daily, Transporter; Atego and TGL box
