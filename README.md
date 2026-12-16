@@ -137,6 +137,9 @@ What the store holds: `docs/places-store.md`.
   journalctl -u poligona-places-import -f
   ```
 
+  The machine runs it by itself on the 2nd of each month with `--dollars 0`
+  (`poligona-places-monthly.timer`, from `install.sh`): only Google's free calls, so each
+  month brings hours, phones and photos for about a thousand more places at no cost.
   It stops at `--budget` calls and when this month's Google calls would cost more than
   `--dollars` (20) above the free ones; the next run goes on from there. `--refresh` asks
   again what is older than `refreshMonths`; `--offline` rebuilds the store from `raw/`.

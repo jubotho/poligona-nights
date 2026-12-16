@@ -73,8 +73,38 @@ OnUnitInactiveSec=1min
 WantedBy=timers.target
 EOF
 
+# the places import once a month, within Google's free calls only (--dollars 0): each
+# month's free details and photos come in by themselves; a run by hand may spend more
+# (README, *The places store*). Its own unit name, so a run by hand (systemd-run
+# --unit poligona-places-import) never collides with it.
+cat > /etc/systemd/system/poligona-places-monthly.service <<'EOF'
+[Unit]
+Description=Poligona Nights: the places import, within Google's free monthly calls
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=poligona
+Group=poligona
+WorkingDirectory=/tmp
+ExecStart=/usr/bin/node --no-warnings /opt/poligona/sites/main/current/server/places/main.js --data /var/lib/poligona --budget 6000 --dollars 0 --upload --summary /var/lib/poligona/places/summary.md
+TimeoutStartSec=6h
+EOF
+
+cat > /etc/systemd/system/poligona-places-monthly.timer <<'EOF'
+[Unit]
+Description=Poligona Nights: the places import on the 2nd of each month
+
+[Timer]
+OnCalendar=*-*-02 03:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
 # secrets.env is read by the servers' user through systemd (root), never by the page
 touch /etc/poligona/secrets.env && chmod 600 /etc/poligona/secrets.env
 systemctl daemon-reload
-systemctl enable --now poligona-deploy.timer
+systemctl enable --now poligona-deploy.timer poligona-places-monthly.timer
 echo "installed; first deploy within a minute (journalctl -u poligona-deploy -f)"

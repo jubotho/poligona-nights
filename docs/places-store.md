@@ -280,9 +280,10 @@ The store was gathered in December 2026: one Overpass query, then Google's grid
 for details and photos used up, **$0** paid. Everything asked is kept in `raw/` and never
 asked again; rebuilding the store (`--offline`) costs nothing.
 
-- **January:** the same command (README, *The places store*) with `--dollars 0` takes the
-  next month's free details and photos: hours, phones and photos for about a thousand
-  more places, at no cost. With `--dollars 20` (the default), about 1,000 more of each.
+- **Each month:** the machine runs the import by itself on the 2nd with `--dollars 0`
+  (`poligona-places-monthly.timer`): that month's free details and photos, hours, phones
+  and photos for about a thousand more places, at no cost. A run by hand with
+  `--dollars 20` (the default) takes about 1,000 more of each.
 - **Places with no kind (`place`):** Google gives them no type and their name says
   nothing (`NAME_KINDS`); they keep only their name.
 - **The review list:** pairs whose names only partly agree or that stand further apart
