@@ -18,9 +18,9 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 2. Does the task fit an extension point in the table below? If not, the engine needs a
    new one first: a registry, a step kind, a brain, a verb, a data field, a new module
    instead of a bigger one. Make that its own verified commit, then build on top.
-3. Does it bring a *Planned* feature closer, or make it harder? Multiplayer is next:
-   nothing new may assume a single player, unseeded randomness, or state that cannot
-   be serialised.
+3. Does it bring a *Planned* feature closer, or make it harder? The game is played by
+   several people at once (the shared world): nothing new may assume a single player,
+   unseeded randomness, or state that cannot be serialised.
 
 **While you work**
 - Content is data (`src/data/`); engine code reads registries and never names content.
@@ -121,10 +121,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Planned (design for it, don't build it until asked)
 
-- **Multiplayer** (the *shared world* below) lives on the branch `multiplayer`, tried
-  on mp.poligona.net and merged into `main` when it works. Next for it: a bloodless way
-  to compete (races, tag, chases: nobody is hurt) and cooperative missions, so a quest
-  must be able to belong to several players.
+- **More to do together** in the shared world (below, on poligona.net): a bloodless
+  way to compete (races, tag, chases: nobody is hurt) and cooperative missions, so a
+  quest must be able to belong to several players. A change to how the shared world
+  works is a pull request into the branch `multiplayer` (tried on mp.poligona.net) for
+  the owner's own review, and is merged into `main` when the owner says it works.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its

@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-17
 
+**The shared world is on poligona.net.** The owner tried the merged work on
+mp.poligona.net (the rollback of nearby cars, the save and garage fixes, the command
+queue, the fragile loads) and said "работи добре, слей в main". `main` now offers playing
+alone or the shared world. The branch `multiplayer` and mp.poligona.net stay as the
+place where the next change to the shared world is tried first.
+
 **One accident can cost a fragile load two knocks.** After the review a knock is counted
 for each thing a car hits (one a moment for each car or wall), so a driver who hits a
 parked car and is run into from behind at once has had two, and a load that takes one
