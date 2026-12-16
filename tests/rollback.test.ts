@@ -111,6 +111,10 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
       client.frame(DT);
       serve();
     },
+    /** The server goes on for `n` steps while the browser's page draws no frame. */
+    stall(n: number): void {
+      for (let i = 0; i < n; i++) serve();
+    },
     /** What Боби holds from now on. */
     hold: (h: StepCmd['held']): void => void (held = h),
     /** The browser's copy of a car of the server's. */
@@ -218,6 +222,19 @@ describe('what a player sees while their browser runs ahead of the server', () =
     expect(l.a.player.z).toBe(0);
     // no drop towards the ground in the middle of the jump (one step of a jump is under 10 cm)
     expect(roughest / M).toBeLessThan(0.12);
+  });
+
+  it('a page whose frames come slowly still has its own standing car where the server has it', () => {
+    const l = line(2, () => {});
+    const own = l.a.player.vehicle!;
+    for (let i = 0; i < 40; i++) {
+      // five frames a second, as a headless page under load: many snapshots between two steps
+      l.stall(11);
+      l.tick();
+      const car = l.me.player.vehicle!;
+      expect(car.id).toBe(own.id);
+      expect(Math.hypot(car.x - own.x, car.y - own.y) / M, `frame ${i}`).toBeLessThan(0.1);
+    }
   });
 
   it('a tractor and its trailer are moved on together or not at all, within the budget: a phone too', () => {

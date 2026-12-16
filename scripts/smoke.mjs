@@ -760,66 +760,86 @@ async function sharedChecks() {
   });
   check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
 
-  // Ана drives into Боби's standing car: on her screen it moves as they touch, not a round trip later
+  // Ана drives into Боби's standing car: on her screen it moves in the step they touch, not a round trip later.
+  // Counted in steps of the simulation (a headless page's frames are slow and uneven), on the cars as they are drawn.
   const knock = await a.p.evaluate(async () => {
-    const g = window.__game, inp = window.__me.input;
+    const g = window.__game, inp = window.__me.input, physics = g.physics;
     const bobi = g.slots.find((s) => s.name === 'Боби')?.player.vehicle, v = window.__me.player.vehicle;
-    if (!bobi || !v) return null;
-    const box = (o, grow = 0) => ({ x: o.x, y: o.y, angle: o.angle, halfL: o.halfL + grow, halfW: o.halfW + grow });
-    const gap = () => {
-      for (let cm = 0; cm < 2000; cm += 5) if (depth(cm / 100 * 14) > 0) return cm / 100;
-      return 20;
-    };
+    if (!bobi || !v) return { why: 'no cars' };
+    const box = (o, grow = 0) => ({ x: o.x + o.ox, y: o.y + o.oy, angle: o.angle + o.oa, halfL: o.halfL + grow, halfW: o.halfW + grow });
     const depth = (grow = 0) => {
       const m = { nx: 0, ny: 0, depth: 0 };
-      return g.physics.obbOverlap(box(v, grow), box(bobi, grow), m) ? m.depth : 0;
+      return physics.obbOverlap(box(v, grow), box(bobi, grow), m) ? m.depth : 0;
     };
-    let stood = { x: bobi.x, y: bobi.y };
-    let touched = -1, pushed = -1, deepest = 0, gapAtPush = -1, stuck = 0, backUntil = 0;
-    const t0 = performance.now();
-    // a knock can last one step, between two frames: the physics tells of each one felt here
-    const told = g.physics.onKnock;
-    g.physics.onKnock = (x, y) => {
+    // the touch itself is the physics' (the two boxes within a centimetre); what it does is judged as drawn
+    const touching = () => {
+      const m = { nx: 0, ny: 0, depth: 0 };
+      const grown = (o) => ({ x: o.x, y: o.y, angle: o.angle, halfL: o.halfL + 0.07, halfW: o.halfW + 0.07 });
+      return physics.obbOverlap(grown(v), grown(bobi), m);
+    };
+    const drawn = () => ({ x: bobi.x + bobi.ox, y: bobi.y + bobi.oy });
+    const far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) / 14;
+    // where Боби's car was drawn at each step of the present
+    const trail = [];
+    let step = 0, touched = -1, pushed = -1, deepest = 0, knocked = false, base = null, stoodStill = 0;
+    // the physics tells of each knock felt here: on Боби's car itself (within 30 cm of its sides), not a kerb beside it
+    const told = physics.onKnock;
+    physics.onKnock = (x, y) => {
       told?.(x, y);
-      // on Боби's car itself (within 30 cm of its sides), not a kerb beside it
       const c = Math.cos(bobi.angle), sn = Math.sin(bobi.angle), dx = x - bobi.x, dy = y - bobi.y;
-      const on = Math.abs(dx * c + dy * sn) < bobi.halfL + 0.3 * 14 && Math.abs(-dx * sn + dy * c) < bobi.halfW + 0.3 * 14;
-      if (touched < 0 && on) touched = performance.now() - t0;
+      if (Math.abs(dx * c + dy * sn) < bobi.halfL + 0.3 * 14 && Math.abs(-dx * sn + dy * c) < bobi.halfW + 0.3 * 14) knocked = true;
     };
-    while (performance.now() - t0 < 30000) {
+    // after each step of the present (not one played again): do they touch, has Боби's car been shoved
+    const predict = physics.predictGroup;
+    physics.predictGroup = (cars, hero, dt, feel) => {
+      predict.call(physics, cars, hero, dt, feel);
+      if (!feel) return;
+      trail[step] = drawn();
+      deepest = Math.max(deepest, depth());
+      if (touched < 0 && step > 40 && (knocked || touching())) {
+        touched = step;
+        // shoved from where it stood a moment before the touch; and it did stand there, well before
+        base = trail[step - 4];
+        stoodStill = far(trail[step - 10], trail[step - 40]);
+        for (let k = step - 3; k < step && pushed < 0; k++) if (far(trail[k], base) > 0.03) pushed = k;
+      }
+      knocked = false;
+      if (touched >= 0 && pushed < 0 && far(trail[step], base) > 0.03) pushed = step;
+      step++;
+    };
+    // back off to a run-up with the nose on Боби's car, then drive straight into it
+    let stuck = 0, charge = false, since = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 40000) {
       await new Promise((r) => requestAnimationFrame(r));
       const t = performance.now() - t0;
       let d = Math.atan2(bobi.y - v.y, bobi.x - v.x) - v.angle;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      const go = touched < 0 || t - touched < 300;
-      // held against a wall: back off a moment, then try again
+      const dist = Math.hypot(bobi.x - v.x, bobi.y - v.y) / 14;
+      if (!charge && ((dist > 22 && Math.abs(d) < 0.2) || t - since > 7000)) [charge, since] = [true, t];
+      // held against a wall, or driven past: the other way for a while
       stuck = touched < 0 && Math.abs(v.speed) < 0.5 * 14 ? stuck + 1 : 0;
-      if (stuck > 60) {
-        backUntil = t + 1200;
-        stuck = 0;
-      }
-      const back = touched < 0 && (t < backUntil || (Math.abs(d) > 1.2 && Math.hypot(bobi.x - v.x, bobi.y - v.y) < 25 * 14));
-      inp.hold('down', back);
-      inp.hold('up', go && !back);
-      inp.hold('left', go && (back ? d > 0 : d < -0.05));
-      inp.hold('right', go && (back ? d < 0 : d > 0.05));
-      deepest = Math.max(deepest, depth());
-      // a push counts from where Боби's car stood as the two came within 30 cm (the server may part them a few cm early)
-      if (touched < 0 && depth(0.3 * 14) === 0) stood = { x: bobi.x, y: bobi.y };
-      if (touched < 0 && depth(0.05 * 14) > 0) touched = t;
-      if (pushed < 0 && Math.hypot(bobi.x - stood.x, bobi.y - stood.y) > 0.02 * 14) {
-        pushed = t;
-        gapAtPush = gap();
-      }
-      if (touched >= 0 && t - touched > 1500) break;
+      if (touched < 0 && (stuck > 60 || (charge && Math.abs(d) > 1.5 && t - since > 1500))) [charge, since, stuck] = [!charge, t, 0];
+      const go = touched < 0 || step - touched < 18;
+      inp.hold('down', go && !charge);
+      inp.hold('up', go && charge);
+      inp.hold('left', go && (charge ? d < -0.03 : d > 0.03));
+      inp.hold('right', go && (charge ? d > 0.03 : d < -0.03));
+      if (touched >= 0 && step - touched > 90) break;
     }
     for (const k of ['up', 'down', 'left', 'right']) inp.hold(k, false);
-    g.physics.onKnock = told;
-    return { touched, lag: pushed < 0 || touched < 0 ? null : Math.round(pushed - touched), deep: deepest / 14, gapAtPush, moved: Math.hypot(bobi.x - stood.x, bobi.y - stood.y) / 14 };
+    physics.onKnock = told;
+    physics.predictGroup = predict;
+    if (touched < 0) return { why: "Ана never reached Боби's car" };
+    return { lagSteps: pushed < 0 ? null : pushed - touched, deep: +(deepest / 14).toFixed(3), shoved: +far(drawn(), base).toFixed(2), stoodStill: +stoodStill.toFixed(3) };
   });
   check(
-    "shared world: a knock moves the other car on your screen at once, the cars never sink in",
-    !!knock && knock.touched >= 0 && knock.lag !== null && knock.lag < 60 && knock.deep < 0.6,
+    'shared world: a knock shoves the other car on your screen in the step they touch, and they are never drawn inside each other',
+    // shoved no more than 3 steps after the touch (the old way: 9 to 19 steps late), really shoved, and never
+    // drawn deep in the other car. Early is no fault here: a headless page with a software GPU makes some 35
+    // steps a second, so the server (60) drives on with the keys last held and is ahead of it; how exact the
+    // browser is on a line that keeps up is tests/rollback.test.ts and tests/net.test.ts
+    !knock.why && knock.lagSteps !== null && knock.lagSteps >= -12 && knock.lagSteps <= 3 && knock.shoved > 0.3 && knock.deep < 0.6,
     JSON.stringify(knock),
   );
 
@@ -827,16 +847,19 @@ async function sharedChecks() {
     const v = window.__game.slots.find((s) => s.name === 'Ана')?.player.vehicle;
     return v ? { x: v.x, y: v.y } : null;
   });
-  await a.p.evaluate(() => window.__me.input.hold('up'));
-  await a.p.waitForTimeout(3000);
-  await a.p.evaluate(() => window.__me.input.hold('up', false));
+  // backing away from the crash
+  await a.p.evaluate(() => window.__me.input.hold('down'));
+  // the name is read while the car is still near (a name is not drawn from far off)
+  await a.p.waitForTimeout(700);
+  const tags = await b.p.evaluate(() => window.__renderer.scene.tags.group.children.filter((c) => c.visible).length);
+  await a.p.waitForTimeout(2300);
+  await a.p.evaluate(() => window.__me.input.hold('down', false));
   await b.p.waitForTimeout(500);
-  const watched = await b.p.evaluate((from) => {
+  const watched = await b.p.evaluate(({ from, tags }) => {
     const ana = window.__game.slots.find((s) => s.name === 'Ана');
     const v = ana?.player.vehicle;
-    const tags = window.__renderer.scene.tags.group.children.filter((c) => c.visible).length;
     return { moved: v && from ? Math.hypot(v.x - from.x, v.y - from.y) / 14 : 0, tags };
-  }, from);
+  }, { from, tags });
   await b.p.screenshot({ path: `${outDir}/9-shared-world.jpg`, type: 'jpeg', quality: 80 });
   check('shared world: one drives, the other sees the car go, with the name over it', watched.moved > 8 && watched.tags >= 1, `${watched.moved.toFixed(1)} m, ${watched.tags} names`);
 
