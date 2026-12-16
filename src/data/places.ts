@@ -158,6 +158,28 @@ export const GOOGLE_KINDS: Record<string, string> = {
   service: 'company',
 };
 
+/**
+ * A place Google gives no kind (only `point_of_interest`) takes one from how its name,
+ * read in Bulgarian, begins ("Автосервиз Иванов" → car_repair); a name with a legal form
+ * in it (`READING.legalForms`, "Калиман ЕООД") is a firm. Longest beginning first.
+ */
+export const NAME_KINDS: Record<string, string> = {
+  'магазин': 'yes', 'радио': 'studio', 'телевизия': 'studio', 'студио': 'studio', 'издателство': 'publisher',
+  'барбър': 'hairdresser', 'бръснарница': 'hairdresser', 'фризьор': 'hairdresser', 'салон за красота': 'beauty',
+  'йога': 'fitness_centre', 'фитнес': 'fitness_centre', 'автосервиз': 'car_repair', 'автомивка': 'car_wash',
+  'счетоводн': 'accountant', 'адвокат': 'lawyer', 'кафе': 'cafe', 'ресторант': 'restaurant', 'механа': 'restaurant',
+  'пицария': 'restaurant', 'бар ': 'bar', 'аптека': 'pharmacy', 'дентал': 'dentist', 'зъболекар': 'dentist',
+  'стоматолог': 'dentist', 'д р ': 'doctors', 'ветеринар': 'veterinary', 'хотел': 'hotel', 'апартамент': 'apartment',
+  'школа': 'education', 'училище': 'school', 'детска градина': 'kindergarten', 'детски център': 'childcare',
+  'склад': 'storage_rental', 'фирма': 'company', 'строителн': 'construction_company', 'транспорт': 'logistics',
+  'спедиция': 'logistics', 'недвижими имоти': 'estate_agent', 'агенция за недвижими': 'estate_agent',
+  'застрахов': 'insurance', 'печатница': 'copyshop', 'посолство': 'diplomatic', 'институт': 'research_institute',
+  'лаборатория': 'laboratory', 'клиника': 'clinic', 'медицински център': 'centre', 'шивашко': 'tailor',
+  'ключар': 'locksmith', 'химическо чистене': 'dry_cleaning', 'пералня': 'laundry', 'цветя': 'florist',
+  'цветарски': 'florist', 'фурна': 'bakery', 'пекарна': 'bakery', 'сладкарница': 'pastry', 'кетъринг': 'caterer',
+  'завод': 'manufacturer', 'производств': 'manufacturer',
+};
+
 /** Google types too broad to name a kind while a narrower one is there (`service` + `real_estate_agency`). */
 export const GOOGLE_BROAD_TYPES = ['service', 'store', 'health', 'finance', 'food', 'lodging', 'transit_stop', 'supplier'];
 

@@ -4,7 +4,7 @@
  * Google knows becomes a record of its own (`g<placeId>`).
  */
 import { PLACE_KINDS } from '../../src/data/placeKinds';
-import { BRAND_NAMES, GOOGLE_BROAD_TYPES, GOOGLE_KINDS, GOOGLE_SKIP_TYPES } from '../../src/data/places';
+import { BRAND_NAMES, GOOGLE_BROAD_TYPES, GOOGLE_KINDS, GOOGLE_SKIP_TYPES, NAME_KINDS, READING } from '../../src/data/places';
 import { PX_PER_METER, project } from '../../src/world/GeoProjection';
 import { formatHours, fromGooglePeriods, parseOsmHours, type WeekHours } from '../../src/world/openingHours';
 import type { PlacePhoto, PlaceRecord } from '../../src/world/placeRecord';
@@ -57,12 +57,24 @@ export function googleKind(g: GooglePlace): string | null {
   if (g.primaryType && SKIP.has(g.primaryType)) return null;
   const types = [g.primaryType, ...(g.types ?? [])].filter((t): t is string => !!t);
   if (types.length && types.every((t) => SKIP.has(t) || t === 'point_of_interest' || t === 'establishment')) {
-    return types.some((t) => SKIP.has(t)) ? null : 'place';
+    return types.some((t) => SKIP.has(t)) ? null : (kindByName(g.displayName?.text ?? '') ?? 'place');
   }
   // the narrowest type Google gives, the broad ones only when there is nothing else
   for (const t of types) if (GOOGLE_KINDS[t] && !BROAD.has(t)) return GOOGLE_KINDS[t];
   for (const t of types) if (GOOGLE_KINDS[t]) return GOOGLE_KINDS[t];
-  return 'place';
+  return kindByName(g.displayName?.text ?? '') ?? 'place';
+}
+
+const NAME_STARTS = Object.keys(NAME_KINDS).sort((a, b) => b.length - a.length);
+const LEGAL_FORMS = new Set([...READING.legalForms, 'eood', 'ood', 'ead', 'jsc', 'gmbh', 'inc']);
+
+/** The kind a name says (`NAME_KINDS`): how it begins, read in Bulgarian, or a legal form in it. */
+export function kindByName(name: string): string | null {
+  const said = ` ${toBulgarian(name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const start = NAME_STARTS.find((w) => said.startsWith(` ${w}`));
+  if (start) return NAME_KINDS[start]!;
+  const words = new Set([...said.split(' '), ...name.toLowerCase().split(/[^\p{L}]+/u)]);
+  return [...LEGAL_FORMS].some((f) => words.has(f)) ? 'company' : null;
 }
 
 const inside = (b: BBox, lat: number, lon: number): boolean => lat >= b.south && lat <= b.north && lon >= b.west && lon <= b.east;

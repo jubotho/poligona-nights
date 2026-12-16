@@ -11,7 +11,8 @@ import { readStore } from '../scripts/places/store';
 import { summary } from '../scripts/places/summary';
 import MAP_AREA from '../src/data/mapArea.json';
 import { PLACE_KINDS } from '../src/data/placeKinds';
-import { GOOGLE_KINDS } from '../src/data/places';
+import { GOOGLE_KINDS, NAME_KINDS } from '../src/data/places';
+import { googleKind, kindByName } from '../scripts/places/build';
 import { formatHours, fromGooglePeriods, isOpenAt, parseOsmHours } from '../src/world/openingHours';
 import { hasLatin, normalName, toBulgarian } from '../src/world/translit';
 import { cwebp, fakeSources, gp, near, NO_GAP, osm, png } from './placesFixture';
@@ -130,6 +131,17 @@ describe('OSM ↔ Google', () => {
   });
   it('maps every Google kind to a kind that has its Bulgarian word', () => {
     for (const [type, kind] of Object.entries(GOOGLE_KINDS)) expect(PLACE_KINDS[kind], `${type} → ${kind}`).toBeDefined();
+    for (const [start, kind] of Object.entries(NAME_KINDS)) expect(PLACE_KINDS[kind], `${start} → ${kind}`).toBeDefined();
+  });
+  it('gives a place Google does not type the kind its name says', () => {
+    expect(kindByName('Автосервиз "Bosch"')).toBe('car_repair');
+    expect(kindByName('Детска градина 17')).toBe('kindergarten');
+    expect(kindByName('Калиман ЕООД')).toBe('company');
+    expect(kindByName('M3D EOOD')).toBe('company');
+    expect(kindByName('Бараката')).toBeNull(); // "бар " only as a whole word
+    expect(kindByName('Тварт')).toBeNull();
+    const untyped = { id: 'x', displayName: { text: 'Автосервиз Иванов' }, types: ['point_of_interest', 'establishment'], location: { latitude: 0, longitude: 0 } };
+    expect(googleKind(untyped as Parameters<typeof googleKind>[0])).toBe('car_repair');
   });
   it('covers the whole area with its grid', () => {
     const cells = topCells(MAP_AREA.bbox, 600);
