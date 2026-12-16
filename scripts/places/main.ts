@@ -28,7 +28,7 @@ import { buildRecords, googleKind, lacksDetails } from './build';
 import { Calls, type Source } from './calls';
 import { Commons, commonsFileOf } from './commons';
 import { Google, type GoogleDetails, type GooglePlace } from './google';
-import { matchPlaces, osmGroup } from './match';
+import { matchPlaces, metres, osmGroup } from './match';
 import { fetchOsm, osmPlaces, type OsmPlace } from './osm';
 import { photoName, resizePhoto } from './photos';
 import { writeStore } from './store';
@@ -106,7 +106,33 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
     return o ? o.id : `g${gid}`;
   };
 
-  // 3. photos, the first thing Google adds: Commons first where OSM names an image (free), else Google's first
+  // Google's places in the order money is spent on them: those OSM has first, then
+  // Google's own by how much a job can make of them (PLACES_IMPORT.googleOrder), nearest
+  // the home district first
+  const home = { lat: (MAP_AREA.home.south + MAP_AREA.home.north) / 2, lon: (MAP_AREA.home.west + MAP_AREA.home.east) / 2 };
+  const rank = (gid: string): number => {
+    const p = google.get(gid)!;
+    const kind = googleKind(p) ?? 'place';
+    const group = osmGroup(kind, 'google');
+    const order = PLACES_IMPORT.googleOrder as readonly string[];
+    const g = group && order.includes(group) ? order.indexOf(group) : order.length;
+    return g * 100_000 + metres(home.lat, home.lon, p.location.latitude, p.location.longitude);
+  };
+  const theirs = [...googleOf.entries()].filter(([, o]) => !o).map(([gid]) => gid).sort((a, b) => rank(a) - rank(b));
+  const ours = [...googleOf.entries()].filter(([, o]) => o).map(([gid]) => gid);
+
+  // 3. details (hours, phone, website, rating) where OSM lacks one, for the places OSM has
+  const details = new Map<string, GoogleDetails>();
+  const detailsOf = async (gids: string[]): Promise<void> => {
+    for (const gid of gids) {
+      if (!lacksDetails(googleOf.get(gid) ?? null)) continue;
+      const d = await g.details(gid, refreshDays);
+      if (d) details.set(gid, d);
+    }
+  };
+  if (opt.google) await detailsOf(ours);
+
+  // 4. photos: Commons first where OSM names an image (free), else Google's first
   const photos = new Map<string, PlacePhoto[]>();
   const commons = new Commons(calls);
   const addPhoto = async (id: string, original: string, author: string, source: PlacePhoto['source']): Promise<void> => {
@@ -126,9 +152,7 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
     if (p) await addPhoto(o.id, p.file, p.author, 'commons');
   }
   if (opt.google) {
-    // matched places first, then Google's own
-    const order = [...googleOf.entries()].sort((a, b) => Number(!a[1]) - Number(!b[1]));
-    for (const [gid] of order) {
+    for (const gid of [...ours, ...theirs]) {
       const id = recordId(gid);
       const place = google.get(gid)!;
       const want = PLACES_IMPORT.photosPerPlace - (photos.get(id)?.length ?? 0);
@@ -137,20 +161,11 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
         if (file) await addPhoto(id, file, ph.authorAttributions?.map((a) => a.displayName).filter(Boolean).join(', ') || 'Google', 'google');
       }
     }
+    // 5. then the details of Google's own places, while the month's money lasts
+    await detailsOf(theirs);
   }
 
-  // 4. details (hours, phone, website, rating) for what OSM lacks: matched places first
-  const details = new Map<string, GoogleDetails>();
-  if (opt.google) {
-    const order = [...googleOf.entries()].sort((a, b) => Number(!a[1]) - Number(!b[1]));
-    for (const [gid, o] of order) {
-      if (!lacksDetails(o)) continue;
-      const d = await g.details(gid, refreshDays);
-      if (d) details.set(gid, d);
-    }
-  }
-
-  // 5. the store
+  // 6. the store
   const records = buildRecords({ bbox, osm, google, matches, details, photos, updated: new Date().toISOString().slice(0, 10) });
   const db = join(opt.data, 'places', 'places.sqlite');
   const meta = {
@@ -198,9 +213,9 @@ if (isMain) {
     google: !flag('no-google'),
   })
     .then((r) => {
-      if (flag('upload')) upload(data);
       const out = arg('summary');
       if (out) writeFileSync(out, summary(r.db));
+      if (flag('upload')) upload(data);
     })
     .catch((e: unknown) => {
       console.error(e);

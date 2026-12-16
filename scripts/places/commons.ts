@@ -3,6 +3,7 @@
  * an `image` on Commons, or the place's own `wikidata` item with an image). Each answer
  * and each file is kept in `raw/commons/`.
  */
+import { createHash } from 'node:crypto';
 import { PLACES_IMPORT } from '../../src/data/places';
 import { Refused, type Calls } from './calls';
 import { USER_AGENT } from './osm';
@@ -24,7 +25,8 @@ export function commonsFileOf(tags: Record<string, string>): string | null {
   return null;
 }
 
-const safe = (s: string): string => s.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120);
+/** A file name for a Commons title: its Latin letters and a hash, so Cyrillic titles do not collide. */
+const safe = (s: string): string => `${s.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80)}-${createHash('sha1').update(s).digest('hex').slice(0, 10)}`;
 
 export interface CommonsPhoto {
   file: string;

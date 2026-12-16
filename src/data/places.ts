@@ -33,6 +33,11 @@ export const PLACES_IMPORT = {
   photoWidths: [320, 1024],
   /** The width the original is asked for (what is kept in S3). */
   photoOriginalWidth: 2048,
+  /**
+   * Google's own places (those OSM does not have) are paid for in this order of their
+   * kind group (then nearest the home district first), while the month's money lasts.
+   */
+  googleOrder: ['food', 'shop', 'health', 'service', 'leisure', 'sight', 'pet', 'car', 'money', 'post', 'education', 'stay', 'public', 'transport', 'office'],
   /** Calls per run when `--budget` is not given (all sources together). */
   defaultBudget: 4000,
   /** What a month of Google calls may cost above the free calls, in dollars (`--dollars`). */
