@@ -1,6 +1,7 @@
 # Task: every real place, in full, on our server
 
-Status: prepared, not started. Owner's request (2026-12-16): "с пълната информация от
+Status: built (2026-12-16): steps 1–5 are on `main` and the store is on the server
+(`docs/places-store.md`); step 0 and the game reading the store are the jobs work's. Owner's request (2026-12-16): "с пълната информация от
 данните да измисля начин да генерираме яки куестове … изтегли всичко, вкл снимките …
 ако имаме снимки и телефони … може да е полезно дори в истинския живот … за куестовете
 можем да показваме истинска снимка … място ще имаме колкото си искаме … можем да правим

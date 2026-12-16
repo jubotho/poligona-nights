@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-16
 
+**The game server in its own AWS account.** "we need to migrate from current aws account to a
+new one", with the profile `poligona`. The machine, its bucket, its role and its
+secrets moved to the game's own account; the Elastic IP moved with them, so the DNS of
+poligona.net and the Google key's IP restriction stayed as they were, and the places
+store and the certificates were copied from the old disk. Every AWS command for the
+game uses `AWS_PROFILE=poligona`.
+
 **Nine more jobs from the owner's list.** The owner sent ten job ideas ("Спирката на
 контролата", "Забравеният буркан", "Аварийна аптека", "Къде паркирах снощи?", "Пазарът
 затваря", "Спаси купона", "Пътна помощ с кабели", "Истинската баница", "Разходка на

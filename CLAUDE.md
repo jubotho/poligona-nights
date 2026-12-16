@@ -94,12 +94,14 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    attribution on the menu and the map. Characters,
    vehicles, effects and UI are drawn in code; all sound is Web Audio synthesis
    (`src/core/AudioSynth.ts`): no `<audio>`, no sprite sheets.
-7. **Never hammer Overpass or the imagery server.** OSM is baked once into
-   `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once into
-   `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline` rebuilds
-   from them). The game loads only local files; live Overpass and the procedural map
-   are fallbacks for a missing map file. Never fetch from module top level, HMR
-   handlers or tests.
+7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
+   baked once into `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once
+   into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`
+   rebuilds from them). Real places come only from our server's places import (`npm run
+   fetch-places`, on the machine): every answer kept in its `raw/` and never asked again,
+   a call budget a run and a Google dollar cap a month. The game loads only local files
+   and our server; live Overpass and the procedural map are fallbacks for a missing map
+   file. Never fetch from module top level, HMR handlers or tests.
 8. **Google's 3D Tiles** (`render/three/GoogleTiles3D.ts`) come only from our server:
    the page asks `/v1/3dtiles/…` on its own site and never holds a token or key
    (`tests/architecture.test.ts`). The server (`server/tiles.ts`; in development Vite's
@@ -196,9 +198,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
 | a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
+| a real place's data (what the import asks each source, kind groups and Google's types, matching, the call budget, Latin names read in Bulgarian: `BRAND_NAMES` / `READING`) | `src/data/places.ts`; the import is `scripts/places/` (OSM, then Google, then Commons; `npm run fetch-places`, on the server), a place is `PlaceRecord` (`world/placeRecord.ts`, hours `world/openingHours.ts`), served read-only by `server/places.ts` at `/api/places/...`, its photos at `/photos/...`; its kind's word and group: `PLACE_KINDS` (`src/data/placeKinds.ts`); what the store holds: `docs/places-store.md` |
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
-| something the game server answers (tiles, later the rooms, places) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
+| something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
@@ -286,7 +289,8 @@ and reachable by road).
   Progress stays in the browser's save, brought along on joining; only the server moves
   the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine
-  (`poligona-game`, AWS Frankfurt, Session Manager only), deployed by pushing a branch
+  (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
+  Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
   expose the running game for debugging and browser automation; `__game.step(1 / 60)`
@@ -299,6 +303,7 @@ and reachable by road).
 | `npm run dev` | Vite dev server (http://localhost:5173) |
 | `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
 | `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map), parked cars and tree crowns into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run fetch-places` | The places import into `server/.cache/places/` (on the server: README, *The places store*; `-- --offline` rebuilds from `raw/`, `-- --budget N`) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
@@ -307,7 +312,7 @@ and reachable by road).
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
-| `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=…`) |
+| `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
 
 ## Keeping this file
 

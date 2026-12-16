@@ -7,7 +7,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CONTROL_BRANCH=${CONTROL_BRANCH:-main}
 
-dnf install -y -q jq git
+# libwebp-tools: cwebp, which the places import resizes the place photos with
+dnf install -y -q jq git libwebp-tools
 id poligona >/dev/null 2>&1 || useradd --system --home /opt/poligona --create-home --shell /sbin/nologin poligona
 id poligona-build >/dev/null 2>&1 || useradd --system --home /var/lib/poligona-build --create-home --shell /sbin/nologin poligona-build
 # /opt/poligona is root's: the servers' user may read it, not write it

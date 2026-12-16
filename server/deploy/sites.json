@@ -8,6 +8,6 @@
     { "from": "www.poligona.net", "to": "poligona.net" }
   ],
   "data": "/var/lib/poligona",
-  "imageryBucket": "poligona-game-imagery-6de9ad",
+  "imageryBucket": "poligona-game-imagery-f3dcef",
   "tokenParameter": "/poligona/cesium-ion-token"
 }

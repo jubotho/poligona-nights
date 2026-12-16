@@ -1,6 +1,6 @@
 // Prints Caddy's config for every site in sites.json: the page from its branch's last
-// build, the tiles (and later the game) from its Node server, the aerial photos from
-// the shared data folder; a site answers on its host and its aliases. Each redirect
+// build, the tiles, the places (and later the game) from its Node server, the aerial
+// photos and the place photos from the shared data folder; a site answers on its host and its aliases. Each redirect
 // sends a host for good to another, keeping the path. Run by deploy.sh:
 //   node caddyfile.mjs sites.json
 import { readFileSync } from 'node:fs';
@@ -15,6 +15,11 @@ const blocks = cfg.sites.map(
 	}
 	handle /imagery/* {
 		root * ${cfg.data}
+		file_server
+	}
+	handle /photos/* {
+		root * ${cfg.data}
+		header Cache-Control "public, max-age=2592000"
 		file_server
 	}
 	handle /assets/* {

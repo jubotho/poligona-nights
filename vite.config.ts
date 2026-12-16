@@ -3,12 +3,14 @@ import type { Connect, Plugin } from 'vite';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { GOOGLE_3D } from './src/data/google3d';
+import { PlaceStore } from './server/places';
 import { TileCache } from './server/tiles';
 
 /**
- * In development (and `vite preview`) Vite's own server answers `/v1/3dtiles/…` the way
- * the game server does (server/tiles.ts): the token stays in `.env.local` on this
- * machine and the tiles in server/.cache/tiles.
+ * In development (and `vite preview`) Vite's own server answers `/v1/3dtiles/…` and
+ * `/api/places/…` the way the game server does (server/tiles.ts, server/places.ts): the
+ * token stays in `.env.local` on this machine, the tiles in server/.cache/tiles, the
+ * places store (npm run fetch-places) in server/.cache/places.
  */
 function tilesFromOurServer(env: Record<string, string>): Plugin {
   const tiles = new TileCache({
@@ -21,8 +23,15 @@ function tilesFromOurServer(env: Record<string, string>): Plugin {
     sessionHours: GOOGLE_3D.server.sessionHours,
     browserDays: GOOGLE_3D.cacheDays,
   });
+  // the places store the import writes here (npm run fetch-places), and its photos
+  const places = new PlaceStore({
+    db: fileURLToPath(new URL('./server/.cache/places/places.sqlite', import.meta.url)),
+    photosDir: fileURLToPath(new URL('./server/.cache/photos', import.meta.url)),
+  });
   const use: Connect.NextHandleFunction = (req, res, next) => {
-    tiles.handle(req, res).then((done) => done || next(), next);
+    tiles
+      .handle(req, res)
+      .then(async (done) => done || (await places.handle(req, res)) || next(), next);
   };
   return {
     name: 'poligona-tiles',

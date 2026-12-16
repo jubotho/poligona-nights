@@ -3,12 +3,13 @@
 # sites.json (read from the control branch, /etc/poligona/deploy.env): fetch its branch
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
-# Parameter Store, and bring the aerial photos down from S3 (hourly).
+# Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
 #
 # Who may write what: root alone writes the control checkout (/opt/poligona/control,
 # where this script lives) and /etc/poligona; `poligona-build` fetches and builds the
-# branches (npm and every dependency run as it); `poligona` runs the servers and writes
-# only the tile cache. Neither can change what root runs.
+# branches (npm and every dependency run as it); `poligona` runs the servers and the
+# places import, and writes only the tile cache, the places store and the place photos.
+# Neither can change what root runs.
 set -euo pipefail
 BASE=/opt/poligona
 CONTROL_BRANCH=${CONTROL_BRANCH:-main}
@@ -23,7 +24,7 @@ git -C "$BASE/control" reset --quiet --hard FETCH_HEAD
 SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
-install -d -o poligona -g poligona "$DATA/tiles"
+install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos"
 install -d "$DATA/imagery"
 install -d -o poligona-build -g poligona-build "$BASE/sites"
 
@@ -47,7 +48,7 @@ deploy_site() { # branch port
     echo "skipping site '$branch' (port '$port'): a branch name of letters, digits, . _ - only" >&2
     return 1
   fi
-  printf 'PORT=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA" > "/etc/poligona/$branch.env"
+  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "/etc/poligona/$branch.env"
   if [ ! -d "$dir/repo/.git" ]; then
     builder mkdir -p "$dir"
     builder git clone --quiet --branch "$branch" --single-branch "$REPO" "$dir/repo"
@@ -112,4 +113,7 @@ fi
 stamp=$DATA/imagery/.synced
 if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mmin +60)" ]; then
   aws s3 sync --quiet --delete --exclude .synced "s3://$(jq -r .imageryBucket "$SITES")/imagery" "$DATA/imagery" && touch "$stamp" || echo "imagery not synced" >&2
+  # the place photos (the places import puts them on this disk and in S3): S3 fills in
+  # what a new disk lacks, never deletes what the import has just made
+  runuser -u poligona -- aws s3 sync --quiet "s3://$(jq -r .imageryBucket "$SITES")/photos" "$DATA/photos" || echo "place photos not synced" >&2
 fi

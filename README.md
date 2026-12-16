@@ -88,7 +88,8 @@ needs HTTPS or localhost). With `?google=off` the game plays on a plain ground.
 ### The game server (AWS EC2, Frankfurt)
 
 Everything is served by one machine, `poligona-game` (t4g.small, Amazon Linux,
-Node 22), reached through AWS Session Manager (no SSH). Caddy gives each site https
+Node 22), in the game's own AWS account (AWS CLI profile `poligona`), reached through
+AWS Session Manager (no SSH). Caddy gives each site https
 and serves its page; a Node server per site (`npm run build:server`,
 `dist-server/main.js`) answers the tiles and runs the shared world (`/ws`). Sites are branches,
 listed in `server/deploy/sites.json` (branch, host, port).
@@ -99,14 +100,50 @@ listed in `server/deploy/sites.json` (branch, host, port).
   `poligona-deploy`). `journalctl -u poligona-deploy` shows the builds.
 - **The token** is in AWS Parameter Store (`/poligona/cesium-ion-token`, encrypted);
   the machine reads it, the page never has it.
-- **The aerial photos:** `AWS_PROFILE=… npm run push-imagery` puts the baked
-  `public/imagery/` in the server's S3 bucket, and the machine brings them down within
-  the hour (the shared world reads its parked cars from them too).
+- **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
+  baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
+  within the hour (the shared world reads its parked cars from them too).
 - **Trying the shared world locally:** `npm run build:server && npm run server` in one
   terminal, `npm run dev` in another (it forwards `/ws` to port 8080), then ОБЩ СВЯТ in
   the menu of two tabs.
-- **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy), then
-  `CONTROL_BRANCH=main bash server/deploy/install.sh` from a checkout of the repo.
+- **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy). Before the
+  first deploy bring over what lives only on the disk: the places store
+  (`/var/lib/poligona/places`, the import's paid answers: `aws s3 sync` from the old
+  disk to the bucket's `places/` and back down) and Caddy's certificates
+  (`/var/lib/caddy/.local/share/caddy`, or Caddy asks for new ones before the DNS
+  points at it). Then `CONTROL_BRANCH=main bash server/deploy/install.sh` from a
+  checkout of the repo. To keep the address (the DNS and the Google key's IP
+  restriction), move its Elastic IP to the new machine.
+
+### The places store
+
+Every real place of the area (OSM's every tag, Google's photos, hours, phones and
+websites, Commons' photos) is imported once on the server into one SQLite file and
+served by it: `/api/places/near?x=&y=&r=&kind=&group=`, `/api/places/place/<id>`,
+`/api/places/all?page=`, `/api/places/meta` (`server/places.ts`), photos at
+`/photos/<id>-<n>-<320|1024>.webp`. The page never asks Google, Overpass or Wikimedia.
+What the store holds: `docs/places-store.md`.
+
+- **Where:** `/var/lib/poligona/places/places.sqlite`, every answer the sources gave in
+  `places/raw/` beside it (never asked again; `raw/log.jsonl` lists every call), the
+  photos in `/var/lib/poligona/photos`; the photos, `raw/` (Google's originals with it)
+  and the store also in the imagery bucket (`photos/`, `places/`).
+- **A run** (as `poligona`, on the machine; Google's key works only from there):
+
+  ```bash
+  sudo systemd-run --unit poligona-places-import --uid poligona --gid poligona --working-directory /tmp \
+    /usr/bin/node --no-warnings /opt/poligona/sites/main/current/server/places/main.js \
+    --data /var/lib/poligona --budget 6000 --upload --summary /var/lib/poligona/places/summary.md
+  journalctl -u poligona-places-import -f
+  ```
+
+  It stops at `--budget` calls and when this month's Google calls would cost more than
+  `--dollars` (20) above the free ones; the next run goes on from there. `--refresh` asks
+  again what is older than `refreshMonths`; `--offline` rebuilds the store from `raw/`.
+  Overpass refuses AWS addresses at times: then fetch OSM's answer elsewhere
+  (`npm run fetch-places -- --no-google`) and copy `places/raw/osm/overpass.json` over.
+- **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
+  run with `--offline`.
 
 | Command | What it does |
 | --- | --- |
