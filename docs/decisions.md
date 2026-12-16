@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**Vans, lorries and now and then a big articulated one.** The owner asked for "модели
+на камиони, бусове, от време на време някой голям тир". Real models people see
+delivering in Sofia (Sprinter, Transit, Crafter, Daily, Transporter; Atego and TGL box
+lorries; Actros and Volvo FH with a 13.6 m trailer), from their spec sheets. A trailer
+is a vehicle of its own that follows its tractor round corners, so an articulated
+lorry bends like a real one and its trailer collides and is drawn like any car.
+Lorries keep to the big roads; an articulated one comes along every few minutes.
+
 **Everything comes from our server; Google's place photos, fetched once.** "добави
 Google снимките в задачата с кеширане; общо взето идеята е ВСИЧКО да идва от нашия
 сървър". OSM is the base of the places import; Google Places adds the photos (and

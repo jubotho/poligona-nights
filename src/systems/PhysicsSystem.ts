@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M, clamp } from '../core/math';
+import { Hitches } from './Hitches';
 
 /** A car slower than this (px/s) is solid to people; a faster one passes through them. */
 const SOLID_BELOW = 2 * M;
@@ -17,7 +18,8 @@ interface Manifold {
 /**
  * Collision detection + response:
  *  - circle vs building polygons (closest-point, sliding) for people,
- *  - three circles per car vs building polygons with rigid-body impulses,
+ *  - three circles per car vs building polygons with rigid-body impulses
+ *    (a trailer only follows its tractor: systems/Hitches.ts),
  *  - OBB vs OBB (separating axis theorem) for car-vs-car impulses,
  *  - people out of standing cars (moving cars pass through them: nobody gets hurt).
  */
@@ -38,7 +40,7 @@ export class PhysicsSystem {
 
     // ---- vehicles: integrate, then walls
     for (const v of g.vehicles) {
-      if (!v.alive) continue;
+      if (!v.alive || v.towedById) continue; // trailers follow their tractor (below)
       const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
       if (!moving) {
         v.skid = 0;
@@ -52,6 +54,7 @@ export class PhysicsSystem {
       v.update(dt);
       this.vehicleVsWorld(v);
     }
+    g.hitches.follow(dt);
     g.rebuildGrids();
 
     // ---- vehicles vs vehicles
@@ -61,7 +64,7 @@ export class PhysicsSystem {
       this.nearV.length = 0;
       g.vehicleGrid.queryRadius(a.x, a.y, a.radius + 4 * M, this.nearV);
       for (const b of this.nearV) {
-        if (b === a || !b.alive) continue;
+        if (b === a || !b.alive || Hitches.coupled(a, b)) continue;
         const bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
         if (bAwake && b.id < a.id) continue; // awake pairs are handled once
         this.vehicleVsVehicle(a, b);

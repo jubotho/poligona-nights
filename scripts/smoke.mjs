@@ -468,6 +468,48 @@ try {
   });
   check('found and brought back: the job is done and paid', found.done && found.banner === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА' && found.jobs === 1 && !found.hails, JSON.stringify(found));
 
+  // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
+  await game(() => {
+    const g = window.__game, M = 14;
+    const f = g.focus();
+    const tractor = g.spawnVehicle('actros', f.x, f.y, 0);
+    for (const o of g.vehicles) if (o !== tractor && o.towedById !== tractor.id && Math.hypot(o.x - tractor.x, o.y - tractor.y) < 40 * M) o.alive = false;
+    if (g.player.vehicle) g.vehicleUse.leave(true);
+    g.vehicleUse.enter(tractor);
+    window.__artic = { tractor, trailerId: tractor.trailerId, from: { x: f.x, y: f.y }, worst: 0, bend: 0 };
+  });
+  const haul = (n) => game((n) => {
+    const g = window.__game, M = 14, a = window.__artic, t = a.tractor;
+    const trailer = g.vehicles.find((v) => v.towedById === t.id);
+    for (let i = 0; i < n && trailer; i++) {
+      g.step(1 / 60);
+      const h = t.localToWorld(-t.def.tows.at * M, 0), p = trailer.localToWorld(trailer.halfL - trailer.def.towed.kingpin * M, 0);
+      a.worst = Math.max(a.worst, Math.hypot(h.x - p.x, h.y - p.y) / M);
+      a.bend = Math.max(a.bend, Math.abs(Math.atan2(Math.sin(t.angle - trailer.angle), Math.cos(t.angle - trailer.angle))));
+    }
+    return !!trailer;
+  }, n);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(100);
+  await haul(150);
+  await page.keyboard.down('d');
+  await page.waitForTimeout(100);
+  const hasTrailer = await haul(200);
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  const artic = await game(() => {
+    const g = window.__game, a = window.__artic, t = a.tractor;
+    const out = { driving: g.player.vehicle === t, metres: Math.hypot(t.x - a.from.x, t.y - a.from.y) / 14, worst: a.worst, bend: a.bend };
+    g.vehicleUse.leave(true);
+    t.alive = false;
+    return out;
+  });
+  artic.trailer = hasTrailer;
+  await steps(2);
+  const trailerGone = await game(() => !window.__game.vehicles.some((v) => v.id === window.__artic.trailerId));
+  check('drives an articulated lorry: the trailer follows round the corner', artic.driving && artic.trailer && artic.metres > 10 && artic.worst < 0.1 && artic.bend > 0.15, JSON.stringify(artic));
+  check('the trailer goes with its tractor', trailerGone);
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__game.views.current.id === 'eye');

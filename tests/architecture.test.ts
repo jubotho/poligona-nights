@@ -73,7 +73,7 @@ const CYRILLIC: Record<string, string> = {
  * Content ids that are also engine words: a faction (police), brains (civilian,
  * contact), the driver 'player', a pickup effect (cash), a body kind (sedan).
  */
-const ENGINE_WORDS = new Set(['police', 'civilian', 'contact', 'player', 'cash', 'sedan', 'coupe']);
+const ENGINE_WORDS = new Set(['police', 'civilian', 'contact', 'player', 'cash', 'sedan', 'coupe', 'van']);
 
 describe('Architecture', () => {
   it('keeps the simulation apart from rendering', () => {

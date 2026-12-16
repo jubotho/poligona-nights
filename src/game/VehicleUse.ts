@@ -28,7 +28,7 @@ export class VehicleUse {
     let best: Vehicle | null = null,
       bestD = maxDist;
     for (const v of this.g.vehicleGrid.queryRadius(p.x, p.y, maxDist + 6 * M)) {
-      if (!v.alive || v.wreck || v.onFire) continue;
+      if (!v.alive || v.wreck || v.onFire || v.towedById) continue; // a trailer has no seat
       const c = Math.cos(v.angle),
         s = Math.sin(v.angle);
       const lx = (p.x - v.x) * c + (p.y - v.y) * s,

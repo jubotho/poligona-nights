@@ -21,14 +21,22 @@ describe('vehicle body shapes', () => {
         expect(y).toBeLessThanOrEqual(H + 0.001);
       }
     }
-    const m = p.marks;
-    // rear window foot < roof back < windscreen top < windscreen foot
-    expect(m.glassRear).toBeLessThan(m.roofRear);
-    expect(m.roofRear).toBeLessThan(m.roofFront);
-    expect(m.roofFront).toBeLessThan(m.cowl);
-    // the glass sits on the window line, the roof on the glass
-    expect(Math.min(...p.glass.map(([, y]) => y))).toBeGreaterThanOrEqual(def.style.shape!.belt - 0.001);
-    expect(Math.max(...p.roof.map(([, y]) => y))).toBeGreaterThan(Math.max(...p.glass.map(([, y]) => y)));
+    const kind = def.style.shape!.kind;
+    if (kind !== 'truck' && kind !== 'trailer') {
+      const m = p.marks;
+      // rear window foot < roof back < windscreen top < windscreen foot
+      expect(m.glassRear).toBeLessThan(m.roofRear);
+      expect(m.roofRear).toBeLessThan(m.roofFront);
+      expect(m.roofFront).toBeLessThan(m.cowl);
+    }
+    if (p.glass.length) {
+      // the glass sits on the window line, the roof (or a van's high roof) on the glass
+      expect(Math.min(...p.glass.map(([, y]) => y))).toBeGreaterThanOrEqual(def.style.shape!.belt - 0.001);
+      const lid = p.roof.length ? p.roof : (p.parts ?? []).flatMap((q) => q.pts);
+      expect(Math.max(...lid.map(([, y]) => y))).toBeGreaterThan(Math.max(...p.glass.map(([, y]) => y)));
+    }
+    // every wheel sits under the body
+    for (const a of def.style.axles ?? []) expect(Math.abs(a)).toBeLessThan(def.length / 2);
     // the wheels fit under the body: the wheelbase is shorter than the car
     expect(def.style.wheelbase ?? def.length * 0.6).toBeLessThan(def.length * 0.75);
   });

@@ -1,4 +1,6 @@
+import type { RoadClass } from '../world/OsmParser';
 import { SOFIA_CARS } from './sofiaCars';
+import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 
 /**
  * VEHICLE REGISTRY — add an entry here to add a vehicle. Physics, AI, audio and the
@@ -37,6 +39,12 @@ export interface VehicleDef {
   siren: boolean;
   /** How the engine sounds (voiced by core/AudioSynth.ts) and how many gears it pulls through. */
   engine: EngineVoice;
+  /** Road classes it is sent onto in traffic (any when omitted): lorries keep to the big roads. */
+  roads?: RoadClass[];
+  /** A tractor unit: the trailer (a vehicle id) it pulls, coupled `at` metres behind its centre. */
+  tows?: { trailer: string; at: number };
+  /** A trailer: coupled to its tractor unit `kingpin` metres behind its own front. Never driven or parked on its own. */
+  towed?: { kingpin: number };
   style: {
     /** Cabin position along the body, 0 = rear bumper, 1 = front bumper. */
     cabinStart: number;
@@ -51,6 +59,8 @@ export interface VehicleDef {
     height?: number;
     /** Distance between the axles in metres (60 % of the length when omitted). */
     wheelbase?: number;
+    /** Every axle, metres ahead of the centre (behind: negative), when not just two `wheelbase` apart; those ahead steer. */
+    axles?: number[];
     /** The real body shape; without one the 3D body is built from boxes. */
     shape?: BodyShape;
     /** What the front and back look like: grille, intake, lamps (how a make is recognised). */
@@ -120,9 +130,12 @@ export interface BodyShape {
    * Rear end: hatch (short raked tailgate), estate (long roof, upright tailgate),
    * liftback (long sloping rear window over a short deck), sedan (separate boot),
    * suv (tall, upright tailgate), coupe (two long doors under a low roof; with a `deck`
-   * the deck is a boot or, behind a short bonnet, the engine cover of a mid-engined car).
+   * the deck is a boot or, behind a short bonnet, the engine cover of a mid-engined car),
+   * van (a cab with windows, then a tall cargo body to the roof), truck (a flat-fronted cab
+   * over the engine, then its `cargo` box or, without one, the bare chassis of a tractor
+   * unit), trailer (only a `cargo` box on wheels at the back).
    */
-  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv' | 'coupe';
+  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv' | 'coupe' | 'van' | 'truck' | 'trailer';
   /** Bottom of the body sides above the road. */
   ground: number;
   /** Top of the nose, where the bonnet starts. */
@@ -153,6 +166,17 @@ export interface BodyShape {
   lamps: { front: number; rear: number };
   /** Wheel radius (m) when it is not the usual one for the body's height (big wheels under a low sports car). */
   wheel?: number;
+  /**
+   * A van's or a truck's cab: how far its side windows reach back from the windscreen
+   * (a glazed minibus: nearly the whole length), a truck cab's length and roof height,
+   * and the top of its windscreen (`glass`: the whole height when omitted on a van, a metre above the window line on a truck).
+   */
+  cab?: { windows: number; length?: number; height?: number; glass?: number };
+  /**
+   * A truck's or a trailer's cargo box: its floor and its top above the road, and the
+   * colour of its sides (the vehicle's paint when omitted).
+   */
+  cargo?: { floor: number; top: number; color?: string };
 }
 
 /** The game's own vehicles: the family car, taxis, services, response units. */
@@ -213,10 +237,10 @@ const BASE: VehicleDef[] = [
     length: 5.4, width: 2.05, mass: 2200, maxSpeed: 27, reverseSpeed: 7, accel: 5.8, brake: 14,
     grip: 20, driftGrip: 6, steer: 0.5, health: 190,
     colors: ['#e9e6dc', '#c7ccd1', '#3d5f8a', '#8e2f2f', '#4a4f55'],
-    trafficWeight: 2.2, parkedWeight: 2, driver: 'civilian', crew: [], siren: false,
-    engine: { idle: 46, range: 105, rough: 0.7 },
-    style: { cabinStart: 0.72, cabinEnd: 0.9, corner: 0.2, taper: 0.05, roof: 'body', glass: '#1b242e', trim: '#2a2a2a' },
-    features: ['cargo', 'roofRibs'],
+    trafficWeight: 0.6, parkedWeight: 0.6, driver: 'civilian', crew: [], siren: false,
+    engine: { idle: 46, range: 105, rough: 0.7, gears: 6 },
+    style: { cabinStart: 0.72, cabinEnd: 0.9, corner: 0.2, taper: 0.05, roof: 'body', glass: '#1b242e', trim: '#2a2a2a', height: 2.5, wheelbase: 3.3, shape: PANEL_VAN, face: PANEL_VAN_FACE },
+    features: ['mirrors'],
   },
   {
     id: 'police', name: 'Полицейска кола',
@@ -240,8 +264,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars Sofia drives (sofiaCars.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS];
+/** Every vehicle: the game's own plus the real cars, vans and lorries Sofia drives (sofiaCars.ts, sofiaTrucks.ts). */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

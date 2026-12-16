@@ -133,6 +133,14 @@ function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): boolean
 const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false };
 
 /** Ambient traffic: follow lanes of the road graph, keep gaps, yield at junctions. */
+/** The edge to drive on after `e`: a lorry keeps to its road classes where it can (`roads` in its data). */
+function nextLane(v: Vehicle, g: Game, e: NavEdge): NavEdge | null {
+  const r = g.rng.next();
+  const roads = v.def.roads as readonly string[] | undefined;
+  const nav = g.world.nav;
+  return (roads && nav.nextEdge(e, r, (o) => o.traffic && o.to !== e.from && roads.includes(o.road.cls))) || nav.nextEdge(e, r, (o) => o.traffic);
+}
+
 export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   const b = v.brain!;
   const nav = g.world.nav;
@@ -147,7 +155,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     b.lane = Math.min(b.lane, b.edge.lanes - 1);
   }
   let e: NavEdge = b.edge;
-  if (!b.next) b.next = nav.nextEdge(e, g.rng.next(), (o) => o.traffic);
+  if (!b.next) b.next = nextLane(v, g, e);
   let s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
   let remaining = e.length - s;
 
@@ -161,7 +169,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     } else {
       b.edge = e = n;
       b.lane = e.lanes > 1 && g.rng.next() < 0.25 ? Math.floor(g.rng.next() * e.lanes) : Math.min(b.lane, e.lanes - 1);
-      b.next = nav.nextEdge(e, g.rng.next(), (o) => o.traffic);
+      b.next = nextLane(v, g, e);
       s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
       remaining = e.length - s;
     }

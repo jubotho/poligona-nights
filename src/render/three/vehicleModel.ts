@@ -9,6 +9,7 @@ import { batchable } from './Batches';
 import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 import { SPORT_PARTS } from './sportParts';
+import { HEAVY_PARTS } from './heavyParts';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -52,6 +53,7 @@ export interface FeatureCtx {
  */
 export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   ...SPORT_PARTS,
+  ...HEAVY_PARTS,
   taxiSign: (c) => {
     box(c.group, mat('#ffd84a', 0.8), 0.28, 0.16, 0.5, c.cabinX, c.roofY + 0.1, 0);
   },
@@ -214,7 +216,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   group.add(batchable(contactShadow(L, W), 'same'));
   if (prof) {
     // the real car's side view, rounded from above, with arches cut round the wheels
-    const arches = [-1, 1].map((fx) => ({ f: 0.5 + (fx * axle) / L, y: wheelR, r: wheelR + 0.05 }));
+    const arches = (st.axles ?? [axle, -axle]).map((ax) => ({ f: 0.5 + ax / L, y: wheelR, r: wheelR + 0.05 }));
     const f = buildProfiledBody(group, def, prof, arches, bodyMat, glass, roofMat);
     form = f.form;
     fit = { ...f, frontY: prof.lamps.front, rearY: prof.lamps.rear };
@@ -245,28 +247,28 @@ export function buildVehicle(v: Vehicle): VehicleView {
       frontY: 0.66 * tall, rearY: 0.7 * tall, noseX: () => L / 2, tailX: () => -L / 2, topAt: () => 0.88 * tall,
     };
   }
-  // the dark lower band of the bumpers, kept inside rounded corners
+  // the dark lower band of the bumpers, kept inside rounded corners; the number plates
   const bandW = form ? 2 * (W / 2 - form.rc) + 0.1 : W * 0.98;
+  const plate = plateMaterial(v.id);
+  const front = prof?.ends ? prof.ends.front : { bumper: 0.36, plate: 0.46 };
   for (const end of [-1, 1]) {
-    const y = prof ? 0.36 : 0.4 * tall;
+    const e = !prof ? null : end > 0 ? front : (prof.ends?.rear ?? { bumper: 0.36, plate: Math.max(0.55, fit.rearY - 0.28) });
+    if (prof && !e) continue; // a trailer's front: nothing there
+    const y = e ? e.bumper : 0.4 * tall;
     const tuck = prof ? 0.04 : 0;
     box(group, trimMaterial(st.trim), 0.12, prof ? 0.13 : 0.2 * tall, bandW, end > 0 ? fit.noseX(y) - tuck : fit.tailX(y) + tuck, y, 0);
-  }
-  // number plates, front and back
-  const plate = plateMaterial(v.id);
-  for (const end of [-1, 1]) {
-    const y = prof ? (end > 0 ? 0.46 : Math.max(0.55, fit.rearY - 0.28)) : 0.45 * tall;
+    const py = e ? e.plate : 0.45 * tall;
     const p = batchable(new THREE.Mesh(PLATE, plate), 'same');
-    p.position.set(end > 0 ? fit.noseX(y) + 0.012 : fit.tailX(y) - 0.012, y, 0);
+    p.position.set(end > 0 ? fit.noseX(py) + 0.012 : fit.tailX(py) - 0.012, py, 0);
     p.rotation.y = (end * Math.PI) / 2;
     group.add(p);
   }
-  // wheels: tyres and rims on pivots, the front pair following the steering
+  // wheels: tyres and rims on pivots, those ahead of the middle following the steering
   const wheels: FeatureCtx['wheels'] = [];
-  for (const fx of [-1, 1]) {
+  for (const ax of st.axles ?? [axle, -axle]) {
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(fx * axle, wheelR, side * (W / 2 - 0.1));
+      pivot.position.set(ax, wheelR, side * (W / 2 - 0.1));
       const k = wheelR / 0.34;
       const tyre = batchable(new THREE.Mesh(WHEEL, RUBBER), 'same');
       tyre.scale.set(k, k, 1);
@@ -275,7 +277,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
       pivot.add(tyre, rim);
       group.add(pivot);
       wheels.push({ pivot, side, radius: wheelR });
-      if (fx > 0) view.steer.push(pivot);
+      if (ax > 0) view.steer.push(pivot);
     }
   }
   // lamps: sized by the car's face, wrapped round rounded corners; lit states switch per frame
@@ -292,12 +294,12 @@ export function buildVehicle(v: Vehicle): VehicleView {
   for (const side of [-1, 1]) {
     const hz = face ? side * (W / 2 - hw / 2 - 0.06) : side * W * 0.32;
     const tz = face ? side * (W / 2 - tw / 2 - 0.05) : side * W * 0.32;
-    view.heads.push(lamp(HEAD_OFF, 1, hw, face?.lamps.height ?? 0.14, fit.frontY, hz));
+    if (front) view.heads.push(lamp(HEAD_OFF, 1, hw, face?.lamps.height ?? 0.14, fit.frontY, hz));
     view.tails.push(lamp(TAIL_OFF, -1, tw, face?.tails.height ?? 0.13, fit.rearY, tz));
   }
   if (face?.tails.bar) view.tails.push(batchable(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0), 'same'));
   const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
-  if (face) buildFace(ctx, face);
+  if (face && front) buildFace(ctx, face);
   for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);
   // dozens of parts, a handful of draw calls: only what changes per frame stays apart;
   // tyres, rims, lamps, plates and the shadow are drawn with every other car's (Batches.ts)

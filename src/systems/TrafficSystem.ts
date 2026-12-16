@@ -11,6 +11,7 @@ import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavRoad } from '../world/NavGraph';
 import type { RoadClass } from '../world/OsmParser';
 import type { ParkingSpot } from '../world/WorldMap';
+import { Hitches } from './Hitches';
 import { TrafficDensity } from './TrafficDensity';
 import { drivePursuit, driveTraffic } from './VehicleAI';
 
@@ -128,9 +129,10 @@ export class TrafficSystem {
       parked = 0;
     for (const b of this.busy) b.count = 0;
     for (const v of g.vehicles) {
-      if (!v.alive) continue;
+      if (!v.alive || v.towedById) continue; // a trailer comes and goes with its tractor (Hitches)
       const d = dist(v.x, v.y, f.x, f.y);
-      const hidden = !g.camera.isVisible(v.x, v.y, v.radius + 2 * M);
+      const trailer = v.trailerId ? g.hitches.trailerOf(v) : null;
+      const hidden = !g.camera.isVisible(v.x, v.y, v.radius + 2 * M) && !(trailer && g.camera.isVisible(trailer.x, trailer.y, trailer.radius + 2 * M));
       if (v.wreck) {
         if ((v.wreckTime > 40 && hidden) || v.wreckTime > 120) this.remove(v);
         continue;
@@ -210,7 +212,12 @@ export class TrafficSystem {
       if (!this.clearAt(x, y, 5 * M)) continue;
       const def = g.rng.weighted(VEHICLES, (v) => v.trafficWeight);
       if (!def) return false;
-      const v = g.spawnVehicle(def.id, x, y, Math.atan2(e.dirY, e.dirX));
+      // lorries keep to the big roads, and a trailer needs room behind its tractor
+      if (def.roads && !(def.roads as readonly string[]).includes(e.road.cls)) continue;
+      const angle = Math.atan2(e.dirY, e.dirX);
+      const behind = Hitches.trailerSpot(def, x, y, angle);
+      if (behind && (!this.clearAt(behind.x, behind.y, 7 * M) || (!initial && g.camera.isVisible(behind.x, behind.y, 8 * M)))) continue;
+      const v = g.spawnVehicle(def.id, x, y, angle);
       v.driver = 'ai';
       v.driverType = def.driver;
       v.brain = makeBrain('traffic');

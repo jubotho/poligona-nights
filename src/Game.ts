@@ -33,6 +33,7 @@ import { VehicleUse } from './game/VehicleUse';
 import { Views } from './game/Views';
 import { DialogSystem } from './systems/DialogSystem';
 import { FxSystem } from './systems/FxSystem';
+import { Hitches } from './systems/Hitches';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { QuestSystem } from './systems/QuestSystem';
@@ -72,6 +73,8 @@ export class Game {
 
   // ---- world systems
   readonly physics: PhysicsSystem;
+  /** Trailers coupled to their tractor units (articulated lorries). */
+  readonly hitches: Hitches;
   readonly traffic: TrafficSystem;
   readonly peds: PedestrianSystem;
   readonly wanted: WantedSystem;
@@ -144,6 +147,7 @@ export class Game {
     this.session = new Session(this);
     this.presentation = new Presentation(this);
     this.story = new StoryHost(this);
+    this.hitches = new Hitches(this);
     this.physics = new PhysicsSystem(this);
     this.wanted = new WantedSystem(this);
     this.traffic = new TrafficSystem(this);
@@ -291,12 +295,18 @@ export class Game {
     v.tag = opts.tag ?? '';
     this.vehicles.push(v);
     this.vehicleGrid.insert(v, x - v.radius, y - v.radius, x + v.radius, y + v.radius);
+    this.hitches.attachTrailer(v);
     return v;
   }
 
   /** Make room for a scripted car: ambient cars on the spot are removed. */
   clearSpot(x: number, y: number): void {
-    for (const o of this.vehicleGrid.queryRadius(x, y, 8 * M)) if (dist(o.x, o.y, x, y) < 5.5 * M && o.driver !== 'player' && !o.persistent) o.alive = false;
+    for (const o of this.vehicleGrid.queryRadius(x, y, 12 * M)) {
+      if (dist(o.x, o.y, x, y) > Math.max(5.5 * M, o.halfL)) continue;
+      // a lorry goes as one: clearing its trailer takes its tractor (and the trailer follows it)
+      const v = o.towedById ? (this.vehicles.find((t) => t.id === o.towedById) ?? o) : o;
+      if (v.driver !== 'player' && !v.persistent) v.alive = false;
+    }
   }
 
   spawnNpc(typeId: string, x: number, y: number, opts: { angle?: number; tag?: string; character?: string } = {}): Npc {

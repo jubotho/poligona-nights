@@ -209,30 +209,46 @@ export function buildProfiledBody(
     }
     return g;
   };
-  add(formed(`${def.id}:body`, () => extruded(`${def.id}:body`, cutArches(p.body, L, arches), L, W, BODY_BEVEL), true), bodyMat);
-  add(formed(`${def.id}:glass`, () => extruded(`${def.id}:glass`, p.glass, L, gw, GLASS_BEVEL), false), glassMat);
-  add(formed(`${def.id}:roof`, () => extruded(`${def.id}:roof`, p.roof, L, gw + 0.02, GLASS_BEVEL), false), roofMat);
+  const flanks = !p.straight;
+  add(formed(`${def.id}:body`, () => extruded(`${def.id}:body`, cutArches(p.body, L, arches), L, W, BODY_BEVEL), flanks), bodyMat);
+  if (p.glass.length) add(formed(`${def.id}:glass`, () => extruded(`${def.id}:glass`, p.glass, L, gw, GLASS_BEVEL), false), glassMat);
+  if (p.roof.length) add(formed(`${def.id}:roof`, () => extruded(`${def.id}:roof`, p.roof, L, gw + 0.02, GLASS_BEVEL), false), roofMat);
+  // more slabs: a cargo box, a chassis, an underframe
+  p.parts?.forEach((part, i) => {
+    const m = part.color === 'body' ? bodyMat : trimMaterial(part.color);
+    add(formed(`${def.id}:part${i}`, () => extruded(`${def.id}:part${i}`, part.pts, L, W * part.width, BODY_BEVEL), false), m);
+  });
   p.sides.forEach((s, i) => {
     const m = s.color === 'body' ? bodyMat : trimMaterial(s.color === 'trim' ? def.style.trim : s.color);
     const onBody = s.on === 'body';
     for (const side of [-1, 1]) {
       const z = side * (onBody ? W / 2 + 0.004 : gw / 2 + 0.012);
-      const g = formed(`${def.id}:side${i}:${side}`, () => extruded(`${def.id}:side${i}`, s.pts, L, 0.02, null).clone().translate(0, 0, z), onBody);
+      const g = formed(`${def.id}:side${i}:${side}`, () => extruded(`${def.id}:side${i}`, s.pts, L, 0.02, null).clone().translate(0, 0, z), onBody && flanks);
       add(g, m, false);
     }
   });
 
-  const roofXs = p.roof.map(([f]) => (f - 0.5) * L);
-  const cowlX = Math.max(...p.glass.map(([f]) => (f - 0.5) * L));
+  // the outline of everything solid along the body: the body and its extra slabs
+  const outlines = [p.body, ...(p.parts ?? []).map((q) => q.pts)];
+  const at = (y: number): number[] => outlines.flatMap((o) => crossingsAtY(o, L, y));
+  const roofPts = p.roof.length ? p.roof : p.body;
+  const roofXs = roofPts.map(([f]) => (f - 0.5) * L);
+  const cowlX = Math.max(...(p.glass.length ? p.glass : p.body).map(([f]) => (f - 0.5) * L));
   return {
     form,
-    roofY: Math.max(...p.roof.map(([, y]) => y)) + GLASS_BEVEL.around,
+    roofY: Math.max(...outlines.flat().map(([, y]) => y), ...roofPts.map(([, y]) => y)) + GLASS_BEVEL.around,
     roof0: Math.min(...roofXs),
     roof1: Math.max(...roofXs),
     cowlX,
     beltY: topAtX(p.body, L, cowlX - 0.02),
-    noseX: (y) => Math.max(-L / 2, ...crossingsAtY(p.body, L, y)) + BODY_BEVEL.around,
-    tailX: (y) => Math.min(L / 2, ...crossingsAtY(p.body, L, y)) - BODY_BEVEL.around,
-    topAt: (x) => topAtX(p.body, L, x) + BODY_BEVEL.around * 0.5,
+    noseX: (y) => {
+      const xs = at(y);
+      return xs.length ? Math.max(...xs) + BODY_BEVEL.around : L / 2;
+    },
+    tailX: (y) => {
+      const xs = at(y);
+      return xs.length ? Math.min(...xs) - BODY_BEVEL.around : -L / 2;
+    },
+    topAt: (x) => Math.max(...outlines.map((o) => topAtX(o, L, x))) + BODY_BEVEL.around * 0.5,
   };
 }

@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Game } from '../../Game';
 import { M } from '../../core/math';
 import type { RigKind, ViewDef } from '../../data/views';
+import { Hitches } from '../../systems/Hitches';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -49,12 +50,15 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     // the point the camera orbits: over the right shoulder, or above the car
     const ox = px - fz * place.side,
       oz = pz + fx * place.side;
-    const oy = ground(px, pz) + place.up + (car ? 0 : p.rz(alpha) * S);
+    // a van, a lorry and its trailer: the camera rises over the roof and stands back past the load
+    const tall = car ? Math.max(0, (car.def.style.height ?? 1.5) - 1.5) * 1.2 : 0;
+    const long = car ? Math.max(0, Hitches.reachBehind(car.def) - 2.4) : 0;
+    const oy = ground(px, pz) + place.up + tall + (car ? 0 : p.rz(alpha) * S);
     const dx = Math.cos(pitch) * fx,
       dy = Math.sin(pitch),
       dz = Math.cos(pitch) * fz;
     // pull in when a wall stands between the hero and the camera
-    let back = place.back;
+    let back = place.back + long;
     const hit = g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
     if (hit) back = Math.max(0.3, back * hit.t - WALL_GAP);
     // and when the photographed city does (its walls, eaves, trees are not the map's):
@@ -80,7 +84,15 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     const yaw = p.lookYaw + g.camera.shakeYaw,
       pitch = p.lookPitch + g.camera.shakePitch;
     let x: number, y: number, z: number;
-    if (car) {
+    const cab = car?.def.style.shape?.cab;
+    if (car && cab) {
+      // a van's or a lorry's cab: in the driver's seat, behind the windscreen
+      const a = car.rangle(alpha);
+      const ahead = car.def.length / 2 - cab.windows * 0.55;
+      x = car.rx(alpha) * S + Math.cos(a) * ahead;
+      z = car.ry(alpha) * S + Math.sin(a) * ahead;
+      y = ground(x, z) + car.def.style.shape!.belt + 0.7;
+    } else if (car) {
       // on the roof by the windscreen, looking over the bonnet
       const a = car.rangle(alpha);
       x = car.rx(alpha) * S - Math.cos(a) * view.car.back;

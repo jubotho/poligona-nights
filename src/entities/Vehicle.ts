@@ -105,6 +105,11 @@ export class Vehicle extends Entity {
   parked = false;
   /** Never despawned by the ambient systems (quest vehicles). */
   persistent = false;
+  /** Ids of the trailer it pulls and of the tractor unit pulling it (0: none), kept by systems/Hitches.ts. */
+  trailerId = 0;
+  towedById = 0;
+  /** A trailer behind a driven tractor: on the road like a driven car (lights, giving way), set by Hitches. */
+  hauled = false;
   /** Sim time the player last touched it. */
   lastUsed = -999;
   /** Surface modifier set by the physics system: 1 = tarmac. */
@@ -126,8 +131,9 @@ export class Vehicle extends Entity {
     this.health = def.health;
   }
 
+  /** Someone drives it, or it is a trailer behind a driven tractor. */
   get occupied(): boolean {
-    return this.driver !== 'none';
+    return this.driver !== 'none' || this.hauled;
   }
   get healthFrac(): number {
     return clamp01(this.health / this.def.health);

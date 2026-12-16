@@ -1,4 +1,5 @@
 import type { BodyShape, VehicleDef } from '../../data/vehicles';
+import { HEAVY_KINDS, heavyProfile } from './heavyShape';
 
 /** A point of a side silhouette: [fraction of the length from the rear bumper (0) to the front (1), metres above the road]. */
 export type ProfilePoint = [number, number];
@@ -20,6 +21,15 @@ export interface SideProfile {
   lamps: { front: number; rear: number };
   /** Along the body (fractions): foot of the rear window, roof panel, foot of the windscreen. */
   marks: { glassRear: number; roofRear: number; roofFront: number; cowl: number };
+  /** More slabs across the body: a truck's cargo box and chassis, a trailer's underframe (`width`: fraction of the body's). */
+  parts?: { pts: ProfilePoint[]; color: string; width: number }[];
+  /** Flat flanks, as on vans and trucks (cars' sides curve). */
+  straight?: boolean;
+  /**
+   * Heights of the dark bumper band and the number plate at each end (cars: 0.36 and
+   * by the lamps); no front end: a trailer has no lamps, plate or bumper there.
+   */
+  ends?: { front: { bumper: number; plate: number } | null; rear: { bumper: number; plate: number } };
 }
 
 const cache = new WeakMap<VehicleDef, SideProfile | null>();
@@ -27,7 +37,12 @@ const cache = new WeakMap<VehicleDef, SideProfile | null>();
 /** The side silhouette of a vehicle with a `style.shape`, or null for box-built ones. */
 export function sideProfile(def: VehicleDef): SideProfile | null {
   let p = cache.get(def);
-  if (p === undefined) cache.set(def, (p = def.style.shape ? build(def.style.shape, def.length, def.style.height ?? 1.45, def.style.wheelbase ?? def.length * 0.6) : null));
+  if (p === undefined) {
+    const s = def.style.shape;
+    const args = [def.length, def.style.height ?? 1.45, def.style.wheelbase ?? def.length * 0.6] as const;
+    p = !s ? null : HEAVY_KINDS.has(s.kind) ? heavyProfile(s, ...args, wheelRadius(def), def.style.axles) : build(s, ...args);
+    cache.set(def, p);
+  }
   return p;
 }
 
