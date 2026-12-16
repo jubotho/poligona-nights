@@ -131,7 +131,7 @@ export function toBulgarian(name: string, overrides: Record<string, string> = BR
       out.push(
         word
           .split(/([.-])/)
-          .map((w) => (hasLatin(w) ? caseLike(w, transliterateWord(w)) : w))
+          .map((w) => (hasLatin(w) ? caseLike(w, overrides[w.toLowerCase()] ?? transliterateWord(w)) : w))
           .join(''),
       );
     }

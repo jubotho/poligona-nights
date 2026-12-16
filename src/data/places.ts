@@ -132,19 +132,41 @@ export const GOOGLE_KINDS: Record<string, string> = {
   movie_theater: 'cinema', event_venue: 'events_venue', amusement_center: 'amusement_arcade', school: 'school',
   primary_school: 'school', secondary_school: 'school', university: 'university', library: 'library',
   preschool: 'kindergarten', child_care_agency: 'childcare', language_school: 'language_school', driving_school: 'training',
-  educational_institution: 'education', lodging: 'hotel', hotel: 'hotel', motel: 'hotel', guest_house: 'guest_house',
+  educational_institution: 'education', hotel: 'hotel', motel: 'hotel', guest_house: 'guest_house',
   bed_and_breakfast: 'guest_house', museum: 'museum', real_estate_agency: 'estate_agent', lawyer: 'lawyer',
   travel_agency: 'travel_agency', corporate_office: 'company', consultant: 'consulting',
   telecommunications_service_provider: 'telecommunication', moving_company: 'moving_company',
   community_center: 'community_centre', cultural_center: 'community_centre', local_government_office: 'government',
   city_hall: 'government', government_office: 'government', funeral_home: 'funeral_directors', casino: 'casino',
+  // flats let by the night: almost every `lodging` of the district (a hotel says `hotel` first)
+  private_guest_room: 'guest_house', lodging: 'apartment',
+  // firms and trades, most of the district's offices
+  manufacturer: 'manufacturer', wholesaler: 'wholesale', supplier: 'wholesale', finance: 'financial',
+  transportation_service: 'logistics', shipping_service: 'logistics', general_contractor: 'construction_company',
+  roofing_contractor: 'roofer', plumber: 'plumber', electrician: 'electrician', locksmith: 'locksmith',
+  association_or_organization: 'association', non_profit_organization: 'ngo', research_institute: 'research_institute',
+  academic_department: 'university', business_center: 'business_centre', coworking_space: 'coworking_space',
+  storage: 'storage_rental', art_studio: 'studio', television_studio: 'studio', catering_service: 'caterer',
+  meal_delivery: 'fast_food', food_delivery: 'fast_food', tanning_studio: 'beauty', pet_care: 'pet_grooming',
+  medical_lab: 'laboratory', health: 'centre', taxi_service: 'taxi', chauffeur_service: 'taxi',
+  // the street, sport and sights
+  sports_school: 'sports_school', sports_activity_location: 'sports_centre', athletic_field: 'pitch',
+  shopping_mall: 'mall', church: 'place_of_worship', place_of_worship: 'place_of_worship', park: 'park',
+  garden: 'garden', tourist_attraction: 'attraction', sculpture: 'artwork', police: 'police',
+  transit_station: 'station', bus_stop: 'bus_stop', transit_stop: 'bus_stop', tram_stop: 'tram_stop',
+  // a firm Google knows only as one that serves (cleaning, painting, letting…)
+  service: 'company',
 };
+
+/** Google types too broad to name a kind while a narrower one is there (`service` + `real_estate_agency`). */
+export const GOOGLE_BROAD_TYPES = ['service', 'store', 'health', 'finance', 'food', 'lodging', 'transit_stop', 'supplier'];
 
 /** Google types that are not a place of their own (streets, areas, addresses): never kept. */
 export const GOOGLE_SKIP_TYPES = [
   'route', 'street_address', 'premise', 'subpremise', 'political', 'locality', 'sublocality', 'sublocality_level_1',
   'neighborhood', 'postal_code', 'plus_code', 'geocode', 'intersection', 'administrative_area_level_1',
   'administrative_area_level_2', 'country', 'colloquial_area', 'apartment_building', 'apartment_complex', 'housing_complex',
+  'condominium_complex',
 ];
 
 /**
@@ -172,7 +194,7 @@ export const READING = {
     a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у', A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х',
   } as Record<string, string>,
   /** Words left out when two names are compared (legal forms). */
-  legalForms: ['еоод', 'оод', 'ад', 'ет', 'еад', 'сд', 'кд', 'ltd', 'llc'],
+  legalForms: ['еоод', 'оод', 'ад', 'ет', 'еад', 'зад', 'сд', 'кд', 'ltd', 'llc'],
 };
 
 /**
@@ -241,4 +263,40 @@ export const BRAND_NAMES: Record<string, string> = {
   antique: 'антик', sandwiches: 'сандвичи', computers: 'компютърс', machinery: 'машинъри', practice: 'практис', burger: 'бургер',
   burgers: 'бургери', donuts: 'донъти', sushi: 'суши', wok: 'уок', beer: 'бира', wine: 'вино', kitchen: 'кичън', bowling: 'боулинг',
   tea: 'тий', eat: 'ийт', puzzle: 'пъзел', leather: 'ледър', print: 'принт', copy: 'копи', phone: 'фон', mobile: 'мобайл', tech: 'тек', pet: 'пет', planet: 'планет', vet: 'вет', dent: 'дент',
+  // legal forms and the district's own names as their owners spell them in Latin
+  eood: 'ЕООД', ood: 'ООД', ead: 'ЕАД', ad: 'АД', et: 'ЕТ', jsc: 'АД', llc: 'ООД', inc: 'инк', 'inc.': 'инк.', limited: 'лимитид',
+  mladost: 'Младост', drujba: 'Дружба', druzhba: 'Дружба', tsarigradsko: 'Цариградско', shose: 'шосе', iztok: 'Изток',
+  poligona: 'Полигона', bulbank: 'Булбанк', 'western union': 'Уестърн Юниън', moneygram: 'МъниГрам', dhl: 'ДХЛ',
+  'easy pay': 'ИзиПей', bosch: 'Бош', vip: 'ВИП', atm: 'АТМ', ai: 'ЕйАй', it: 'ИТ', wifi: 'уайфай',
+  // more English words of the district's names (flats let by the night, firms, studios)
+  apartment: 'апартамент', apartments: 'апартаменти', bedroom: 'бедрум', airport: 'еърпорт', near: 'нийр', to: 'ту',
+  with: 'уит', from: 'фром', for: 'фор', your: 'йор', all: 'ол', no: 'но', at: 'ат', an: 'ан', two: 'ту', three: 'сри',
+  station: 'стейшън', stations: 'стейшънс', cozy: 'кози', cosy: 'кози', modern: 'модърн', next: 'некст', free: 'фрий',
+  business: 'бизнес', view: 'вю', green: 'грийн', flat: 'флет', space: 'спейс', spacious: 'спейшъс', locker: 'локър',
+  rent: 'рент', rental: 'рентъл', engineering: 'инженеринг', consulting: 'консултинг', consult: 'консулт', global: 'глобъл',
+  close: 'клоуз', area: 'еърия', balcony: 'балкон', system: 'систем', systems: 'системс', easy: 'изи', pay: 'пей',
+  technology: 'текнолоджи', photography: 'фотографи', photo: 'фото', now: 'нау', barber: 'барбър', barbershop: 'барбършоп',
+  medical: 'медикъл', med: 'мед', stop: 'стоп', non: 'нон', therapy: 'терапи', fashion: 'фешън', expo: 'експо',
+  tobacco: 'тобако', alcohol: 'алкохол', sunny: 'съни', comfort: 'комфорт', digital: 'диджитъл', terrace: 'терас',
+  max: 'макс', building: 'билдинг', company: 'къмпани', pro: 'про', drive: 'драйв', bulgarian: 'бългериън',
+  federation: 'федерейшън', co: 'ко', broker: 'брокер', brokers: 'брокерс', private: 'прайвит', paid: 'пейд', loft: 'лофт',
+  management: 'мениджмънт', rooms: 'румс', transport: 'транспорт', kilometers: 'километра', key: 'кий', stay: 'стей',
+  estate: 'истейт', real: 'риъл', truck: 'трък', coworking: 'коуъркинг', hub: 'хъб', yoga: 'йога', playground: 'плейграунд',
+  cars: 'карс', family: 'фемили', beyond: 'бийонд', tools: 'тулс', glow: 'глоу', skin: 'скин', mirror: 'мирър',
+  project: 'проджект', homey: 'хоуми', residence: 'резидънс', international: 'интернешънъл', grand: 'гранд',
+  amazing: 'амейзинг', urban: 'ърбън', natural: 'нечуръл', neo: 'нео', lake: 'лейк', spot: 'спот', pure: 'пюър',
+  garage: 'гараж', travel: 'травъл', creative: 'криейтив', sky: 'скай', skyway: 'скайуей', dream: 'дрийм', wedding: 'уединг',
+  infinity: 'инфинити', plus: 'плюс', solution: 'солюшън', sales: 'сейлс', gift: 'гифт', gifts: 'гифтс', finance: 'файненс',
+  golden: 'голдън', publishing: 'пъблишинг', kindergarten: 'киндергартън', motors: 'моторс', automation: 'аутомейшън',
+  team: 'тийм', expert: 'експерт', location: 'локейшън', security: 'секюрити', marketing: 'маркетинг',
+  advertising: 'адвъртайзинг', access: 'аксес', studios: 'студиос', sports: 'спортс', gallery: 'галъри', spa: 'спа',
+  level: 'левъл', air: 'еър', double: 'дабъл', single: 'сингъл', inter: 'интер', event: 'ивент', events: 'ивентс',
+  district: 'дистрикт', newly: 'нюли', renovated: 'реновейтид', factory: 'фактъри', massage: 'масаж', salt: 'солт',
+  tattoo: 'тату', doctor: 'доктор', american: 'американ', football: 'футбол', grooming: 'груминг', electric: 'електрик',
+  live: 'лайв', handmade: 'хендмейд', high: 'хай', casa: 'каса', net: 'нет', bitcoin: 'биткойн', wellness: 'уелнес',
+  image: 'имидж', label: 'лейбъл', insurance: 'иншурънс', general: 'дженерал', training: 'трейнинг',
+  communications: 'комюникейшънс', dine: 'дайн', radio: 'радио', news: 'нюз', aviation: 'ейвиейшън', speak: 'спийк',
+  very: 'вери', stylish: 'стайлиш', guests: 'гости', guest: 'гост', away: 'ъуей',
+  creation: 'криейшън', ghost: 'гоуст', secret: 'сикрет', financial: 'файненшъл', quality: 'куолити', select: 'селект',
+  excellent: 'екселънт', direct: 'директен', panoramic: 'панорамен', cargo: 'карго', trans: 'транс', welcome: 'уелкъм',
 };

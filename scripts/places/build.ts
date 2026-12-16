@@ -4,7 +4,7 @@
  * Google knows becomes a record of its own (`g<placeId>`).
  */
 import { PLACE_KINDS } from '../../src/data/placeKinds';
-import { BRAND_NAMES, GOOGLE_KINDS, GOOGLE_SKIP_TYPES } from '../../src/data/places';
+import { BRAND_NAMES, GOOGLE_BROAD_TYPES, GOOGLE_KINDS, GOOGLE_SKIP_TYPES } from '../../src/data/places';
 import { PX_PER_METER, project } from '../../src/world/GeoProjection';
 import { formatHours, fromGooglePeriods, parseOsmHours, type WeekHours } from '../../src/world/openingHours';
 import type { PlacePhoto, PlaceRecord } from '../../src/world/placeRecord';
@@ -36,6 +36,7 @@ const PRICE: Record<string, number> = {
 };
 const CLOSED: Record<string, string> = { CLOSED_PERMANENTLY: 'permanently', CLOSED_TEMPORARILY: 'temporarily' };
 const SKIP = new Set(GOOGLE_SKIP_TYPES);
+const BROAD = new Set(GOOGLE_BROAD_TYPES);
 
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 const r7 = (n: number): number => Math.round(n * 1e7) / 1e7;
@@ -58,6 +59,8 @@ export function googleKind(g: GooglePlace): string | null {
   if (types.length && types.every((t) => SKIP.has(t) || t === 'point_of_interest' || t === 'establishment')) {
     return types.some((t) => SKIP.has(t)) ? null : 'place';
   }
+  // the narrowest type Google gives, the broad ones only when there is nothing else
+  for (const t of types) if (GOOGLE_KINDS[t] && !BROAD.has(t)) return GOOGLE_KINDS[t];
   for (const t of types) if (GOOGLE_KINDS[t]) return GOOGLE_KINDS[t];
   return 'place';
 }

@@ -46,6 +46,11 @@ describe('Bulgarian names', () => {
   it('compares names across sources and alphabets', () => {
     expect(normalName('„Лидл“ ЕООД')).toBe(normalName('Lidl'));
     expect(nameAgreement({ name: 'Марешки' }, 'Аптеки Марешки')).toBe(2);
+    expect(nameAgreement({ name: 'Luxor' }, 'Луксор')).toBe(4);
+    expect(nameAgreement({ name: 'Box Now' }, 'BoxNow')).toBe(4);
+    expect(nameAgreement({ name: 'Армеец' }, 'ЗАД "Армеец" АД')).toBe(4);
+    expect(nameAgreement({ name: 'Институт по микробиология' }, 'Институт по микробиология „Стефан Ангелов“ – БАН')).toBe(3);
+    expect(nameAgreement({ name: 'Kaufland' }, 'СПИДИ - СОФИЯ - КАУФЛАНД (АВТОМАТ)')).toBe(2);
     expect(nameAgreement({ name: 'Кафе Ретро' }, 'Retro')).toBe(2);
     expect(nameAgreement({ brand: 'Shell' }, 'Shell Младост')).toBe(2);
     expect(nameAgreement({ name: 'Зелен ресторант' }, 'Зелен бар')).toBe(1);
@@ -98,18 +103,24 @@ describe('OSM ↔ Google', () => {
       osm('n3', 'cafe', 'amenity', near(400, 0), { name: 'Ретро' }),
       osm('n4', 'bakery', 'shop', near(600, 0), { name: 'Хлебница' }),
       osm('w5', 'block', 'addr:housenumber', near(800, 0), { building: 'yes' }),
+      osm('n6', 'research', 'office', near(1000, 0), { name: 'Институт по микробиология' }),
+      osm('n7', 'cafe', 'amenity', near(1200, 0), { name: 'Нова' }),
     ];
     const g = [
       gp('A', 'Аптеки Марешки', ['pharmacy', 'store'], near(0, 15)),
       gp('B', 'Лидл', ['supermarket', 'grocery_store'], near(200, 30)),
-      gp('C', 'Retro', ['cafe'], near(400, 60)), // too far for sure
-      gp('D', 'Хлебница', ['bank'], near(600, 10)), // the wrong kind
+      gp('C', 'Retro Lounge', ['cafe'], near(400, 60)), // too far for a name that only begins alike
+      gp('D', 'Банка Хлебница', ['bank'], near(600, 10)), // the wrong kind, and only holds the name
+      gp('F', 'Институт по микробиология „Стефан Ангелов“ – БАН', ['research_institute'], near(1000, 5)), // its own kind, one place
+      gp('G', 'Нова', ['cafe', 'restaurant'], near(1200, 70)), // the same name and kind, a little further
       gp('E', 'Марешки', ['pharmacy'], near(0, 300)), // another branch, far away
     ];
     const m = matchPlaces(o, g);
-    expect([...m.pairs]).toEqual([
+    expect([...m.pairs].sort()).toEqual([
       ['n1', 'A'],
       ['n2', 'B'],
+      ['n6', 'F'],
+      ['n7', 'G'],
     ]);
     expect(m.review.map((r) => [r.osm, r.google])).toEqual([
       ['n4', 'D'],

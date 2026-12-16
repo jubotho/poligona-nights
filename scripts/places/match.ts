@@ -2,7 +2,10 @@
  * OSM ↔ Google: one place when they are of one kind group (an OSM kind's `group` in
  * `PLACE_KINDS`, Google's types in `GOOGLE_GROUPS`), within
  * `matchMeters`, and their names agree once both are read in Bulgarian and boiled down
- * (`normalName`), or Google's name holds OSM's brand. Pairs that nearly agree (names
+ * (`normalName`), or Google's name holds OSM's brand. A name that is the other's, or
+ * begins with it ("Институт по микробиология" / "… „Стефан Ангелов“ – БАН"), is one place
+ * within `matchMeters` whatever the kinds say (each side types a place its own way), and
+ * an equal name of one kind group within `reviewMeters`. Pairs that nearly agree (names
  * agree but the kinds or the distance do not quite, or names only half agree) go to a
  * review list, not into the store. Each place is matched at most once, nearest first.
  */
@@ -41,12 +44,17 @@ function words(s: string): Set<string> {
   return new Set(s.split(' ').filter((w) => w.length > 1));
 }
 
-/** How two names relate: 2 they agree, 1 half their words are shared, 0 not. */
-export function nameAgreement(osm: { name?: string; brand?: string }, google: string): 0 | 1 | 2 {
+/**
+ * How two names relate: 4 they are one, 3 one begins with the other (whole words),
+ * 2 one holds the other (or Google's holds OSM's brand), 1 half their words are shared, 0 not.
+ */
+export function nameAgreement(osm: { name?: string; brand?: string }, google: string): 0 | 1 | 2 | 3 | 4 {
   const a = norm(osm.name);
   const g = norm(google);
   const b = norm(osm.brand);
   if (!g) return 0;
+  if (a && (a === g || a.replaceAll(' ', '') === g.replaceAll(' ', ''))) return 4;
+  if (a && Math.min(a.length, g.length) >= 4 && (g.startsWith(`${a} `) || a.startsWith(`${g} `))) return 3;
   if (a && (a === g || (Math.min(a.length, g.length) >= 4 && (g.includes(a) || a.includes(g))))) return 2;
   if (b && b.length >= 2 && (g === b || (b.length >= 3 && ` ${g} `.includes(` ${b} `)))) return 2;
   if (!a) return 0;
@@ -95,8 +103,9 @@ export function matchPlaces(osm: OsmPlace[], google: GooglePlace[]): Matches {
           const names = nameAgreement(o.tags, g.displayName?.text ?? '');
           if (!names) continue;
           const sameGroup = googleGroups(g.types).has(group);
-          if (names === 2 && sameGroup && d <= PLACES_IMPORT.matchMeters) sure.push({ o, g, d });
-          else if (names === 2 && (sameGroup || d <= PLACES_IMPORT.matchMeters))
+          const close = d <= PLACES_IMPORT.matchMeters;
+          if ((names >= 2 && sameGroup && close) || (names >= 3 && close) || (names === 4 && sameGroup)) sure.push({ o, g, d });
+          else if (names >= 2 && (sameGroup || close))
             unsure.push({ o, g, d, why: sameGroup ? 'names agree, further than the match distance' : 'names agree, kinds differ' });
           else if (names === 1 && sameGroup && d <= PLACES_IMPORT.matchMeters) unsure.push({ o, g, d, why: 'names half agree' });
         }
