@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-16
 
+**Changes to the shared world go through a pull request and the owner's own review.**
+"искам да го направиш на pull request с обяснение на проблема и решението / искам аз да
+пусна независимо review / това е ДОСТА важна тема", and after reading the reviews:
+"multiplayer-a е страшно основен за играта". A change to how the shared world works is
+opened as a pull request into `multiplayer`, with the problem and the solution explained
+(a short summary in Bulgarian first), and waits for the owner's independent review; what
+the review finds is fixed before it is merged, older faults it turns up as pull requests of
+their own. The first such review (two reviewers) found the design right and listed what
+this file's next entry had left wrong; all of it was fixed.
+
 **Knocks between cars happen in the browser at once: the full rollback, no shortcut.**
 The owner saw that hitting another car in the shared world looked like driving into it
 and then, about half a second later, the car moving ("изглежда сякаш влизам в другата
