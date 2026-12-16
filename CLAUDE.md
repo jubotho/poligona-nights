@@ -120,8 +120,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Multiplayer, soon,** built on the branch `multiplayer` (tried on its own site,
   mp.poligona.net; merged into `main`
   when it works; `main` keeps working meanwhile). One
-  shared district for family and friends: a player types a name and is in, no
-  accounts; the name floats over their hero and their car. The street, the cars and
+  shared district for family and friends: the menu offers playing alone (as today) or
+  the shared world, one for everyone, never rooms; a player types a name and is in, no
+  accounts; the name floats over their hero and their car. Progress stays in the
+  browser's save; players' cars collide like any cars. The street, the cars and
   the hour are shared, the missions each player's own for now; cooperative missions
   are sure to come, so a quest must be able to belong to several players. Keep simulation apart from
   rendering, input as commands (`InputManager`), seeded randomness, state that can be
@@ -147,8 +149,6 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **One player.** `Game.player` is a single `Player`, read in about 70 places;
   controls, camera, GPS, HUD, quests (one at a time) and the people who stop you with
   a job (`game/Encounters.ts`) assume it. Multiplayer needs players by id.
-- **Entity ids** come from a module-level counter (`entities/Entity.ts`): two games in
-  one process, or a game loaded from a save, share it. They belong to the `Game`.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.

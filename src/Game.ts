@@ -64,7 +64,7 @@ export class Game {
   readonly npcGrid = new SpatialHashGrid<Npc>(14 * M);
 
   // ---- live entities
-  player = new Player();
+  player: Player;
   vehicles: Vehicle[] = [];
   npcs: Npc[] = [];
   pickups: Pickup[] = [];
@@ -117,7 +117,8 @@ export class Game {
   readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null };
   /** Cash counter shown in the HUD, easing toward the real amount. */
   displayCash = 0;
-  private nextPickupId = 1;
+  /** The next id for an entity or a pickup: ids are this game's own (see `Entity.id`). */
+  private nextId = 1;
   private target: PlayerTarget = { x: 0, y: 0, vx: 0, vy: 0, inVehicle: false };
 
   constructor(
@@ -128,6 +129,7 @@ export class Game {
     readonly seed: number,
   ) {
     this.rng = new Rng(seed);
+    this.player = new Player(this.newId());
     this.clock = new DayClock((ph) => {
       this.bus.emit('TIME_OF_DAY_CHANGED', { phase: ph.id });
       if (this.state === 'playing') this.messages.notify(ph.name, ph.accent);
@@ -180,7 +182,7 @@ export class Game {
     this.income.reset();
     this.garage.reset();
 
-    const p = (this.player = new Player());
+    const p = (this.player = new Player(this.newId()));
     const start = this.world.resolveAnchor(WORLD_CONFIG.playerStart);
     p.place(start.x, start.y, start.angle);
     p.lookYaw = start.angle;
@@ -281,6 +283,11 @@ export class Game {
     return t;
   }
 
+  /** A fresh id for something new in this game's world. */
+  newId(): number {
+    return this.nextId++;
+  }
+
   rebuildGrids(): void {
     this.vehicleGrid.clear();
     for (const v of this.vehicles) if (v.alive) this.vehicleGrid.insert(v, v.x - v.radius, v.y - v.radius, v.x + v.radius, v.y + v.radius);
@@ -290,7 +297,7 @@ export class Game {
 
   spawnVehicle(defId: string, x: number, y: number, angle: number, opts: { color?: string; tag?: string } = {}): Vehicle {
     const def = getVehicle(defId);
-    const v = new Vehicle(def, opts.color ?? this.rng.pick(def.colors));
+    const v = new Vehicle(this.newId(), def, opts.color ?? this.rng.pick(def.colors));
     v.place(x, y, angle);
     v.tag = opts.tag ?? '';
     this.vehicles.push(v);
@@ -310,7 +317,7 @@ export class Game {
   }
 
   spawnNpc(typeId: string, x: number, y: number, opts: { angle?: number; tag?: string; character?: string } = {}): Npc {
-    const n = new Npc(getNpcType(typeId), this.rng);
+    const n = new Npc(this.newId(), getNpcType(typeId), this.rng);
     const p = this.world.pushOutOfBuildings(x, y, n.radius + 2);
     n.place(p.x, p.y, opts.angle ?? this.rng.range(0, Math.PI * 2));
     n.tag = opts.tag ?? '';
@@ -324,7 +331,7 @@ export class Game {
     const def = PICKUP_BY_ID[defId];
     if (!def) return null;
     const pk: Pickup = {
-      id: this.nextPickupId++, def, x, y, tag: opts.tag ?? '', active: true, respawnAt: Infinity,
+      id: this.newId(), def, x, y, tag: opts.tag ?? '', active: true, respawnAt: Infinity,
       expiresAt: opts.expires ? this.time + opts.expires : Infinity, amount: opts.amount ?? 0, born: this.time,
     };
     this.pickups.push(pk);

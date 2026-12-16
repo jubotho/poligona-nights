@@ -24,6 +24,16 @@ to keep the game honest and for children: the nephew does not ride without a tic
 bring him the card he forgot; the party needs ice, coals and soft drinks, never
 alcohol. The dog walk waits for a dog in the game (a companion, *Planned*).
 
+**Multiplayer: solo or the shared world, progress in the browser, cars collide as
+now.** Asked where each player's progress lives, what happens when two players' cars
+meet and what poligona.net offers once multiplayer is merged, the owner chose:
+progress stays in the browser as it is today ("В браузъра, както сега"), so a player
+brings their save into the shared world and keeps what they earn there on their
+device; cars of players collide like any cars, damage and fire included ("Блъскат се,
+като сега"); and the menu offers both "Сам или Общ Свят <-- Общ Свят е само един за
+всички, няма стаи": playing alone stays as it is (with pause), the shared world is
+one for everyone, never rooms.
+
 **Vans, lorries and now and then a big articulated one.** The owner asked for "модели
 на камиони, бусове, от време на време някой голям тир". Real models people see
 delivering in Sofia (Sprinter, Transit, Crafter, Daily, Transporter; Atego and TGL box

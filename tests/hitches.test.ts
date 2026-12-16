@@ -9,9 +9,10 @@ import { Hitches } from '../src/systems/Hitches';
 function rig(): { g: Game; hitches: Hitches; vehicles: Vehicle[] } {
   const vehicles: Vehicle[] = [];
   const g = { vehicles } as unknown as Game;
+  let ids = 1;
   const hitches = new Hitches(g);
   (g as unknown as { spawnVehicle: Game['spawnVehicle'] }).spawnVehicle = (id, x, y, angle) => {
-    const v = new Vehicle(VEHICLE_BY_ID[id]!, '#ffffff');
+    const v = new Vehicle(ids++, VEHICLE_BY_ID[id]!, '#ffffff');
     v.place(x, y, angle);
     vehicles.push(v);
     hitches.attachTrailer(v);

@@ -1,7 +1,6 @@
 import { angleLerp, lerp } from '../core/math';
 import type { PickupDef } from '../data/world';
 
-let nextId = 1;
 export type EntityKind = 'player' | 'vehicle' | 'npc';
 
 /**
@@ -9,7 +8,11 @@ export type EntityKind = 'player' | 'vehicle' | 'npc';
  * at the start of the current fixed step so the renderer can interpolate.
  */
 export abstract class Entity {
-  readonly id = nextId++;
+  /**
+   * Unique within its game (handed out by `Game.newId`), so a snapshot can name it and
+   * two games in one process (the game server) never mix theirs up.
+   */
+  constructor(readonly id: number) {}
   abstract readonly kind: EntityKind;
   x = 0;
   y = 0;

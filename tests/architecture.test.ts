@@ -62,6 +62,15 @@ const UNSEEDED: Record<string, string> = {
   'src/core/EngineSound.ts': 'timing and pitch of exhaust pops',
 };
 
+/**
+ * Simulation files with module-level variables, and why they hold no game state. State
+ * belongs to a `Game` (the game server runs one game for everyone, tests run many).
+ */
+const MODULE_STATE: Record<string, string> = {
+  'src/core/Device.ts': "the browser's screen wake lock",
+  'src/world/osmGeometry.ts': 'ids for nodes made while parsing the map, which every game shares read-only',
+};
+
 /** Engine files with Cyrillic in code, and why it is not text the player reads. */
 const CYRILLIC: Record<string, string> = {
   'src/world/OsmParser.ts': 'recognises "бл. 55" block numbers in OSM data',
@@ -100,6 +109,13 @@ describe('Architecture', () => {
     }
   });
 
+  it('keeps game state in the Game, never in module variables', () => {
+    for (const f of SIMULATION) {
+      if (MODULE_STATE[f]) continue;
+      expect(code(f), `${f}: keep state on the Game (ids: Game.newId)`).not.toMatch(/^(export )?let /m);
+    }
+  });
+
   it('never puts a tiles token or key in the page: it asks only our server', () => {
     const page = [...sources('src'), 'public/google-tiles-sw.js'];
     for (const f of page) {
@@ -128,7 +144,7 @@ describe('Architecture', () => {
   });
 
   it('lists only exceptions that are still needed', () => {
-    const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR]];
+    const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR], [MODULE_STATE, /^(export )?let /m]];
     for (const [list, rule] of lists) {
       for (const f of Object.keys(list)) {
         expect(ALL, `${f} still exists`).toContain(f);

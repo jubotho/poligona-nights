@@ -119,8 +119,8 @@ export class Vehicle extends Entity {
   smokeTimer = 0;
   impactCooldown = 0;
 
-  constructor(def: VehicleDef, color: string) {
-    super();
+  constructor(id: number, def: VehicleDef, color: string) {
+    super(id);
     this.def = def;
     this.color = color;
     this.halfL = (def.length * M) / 2;

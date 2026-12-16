@@ -5,7 +5,7 @@ import { Vehicle } from '../src/entities/Vehicle';
 
 /** Flat out from a standstill: the time to 100 km/h and the speed after 30 s (km/h). */
 function flatOut(id: string): { to100: number; top: number; gears: Set<number> } {
-  const v = new Vehicle(VEHICLE_BY_ID[id]!, '#ffffff');
+  const v = new Vehicle(1, VEHICLE_BY_ID[id]!, '#ffffff');
   v.driver = 'player';
   v.input.throttle = 1;
   let to100 = Infinity;

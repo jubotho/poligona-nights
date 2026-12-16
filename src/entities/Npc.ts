@@ -58,8 +58,8 @@ export class Npc extends Entity {
   /** Has a job for the player: a mark over their head (game/Encounters.ts). */
   hails = false;
 
-  constructor(type: NpcTypeDef, rng: Rng) {
-    super();
+  constructor(id: number, type: NpcTypeDef, rng: Rng) {
+    super(id);
     this.type = type;
     this.brain = type.brain;
     this.pace = rng.range(0.85, 1.15);
