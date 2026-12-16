@@ -211,9 +211,14 @@ export class PhysicsSystem {
     const g = this.g;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
-    if (ms < 2.5 || v.impactCooldown > 0) return;
+    if (ms < 2.5) return;
+    // A prior crash can mute the sound, but each driver still feels this impact.
+    if (!this.predicting) {
+      g.driverOf(v)?.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
+      if (other) g.driverOf(other)?.bus.emit('VEHICLE_HIT', { vehicle: other, speed: ms });
+    }
+    if (v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
-    g.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
     const k = clamp(ms / 16, 0.15, 1);
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);

@@ -8,6 +8,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
 import { QUESTS } from '../src/data/quests';
+import type { StoryQuestDef } from '../src/data/quests';
 import { Game } from '../src/Game';
 import type { Slot } from '../src/game/Slot';
 import { parseOsm } from '../src/world/OsmParser';
@@ -127,4 +128,85 @@ describe('the simulation without a browser', () => {
     run(g, 1);
     expect(b.player.vehicle).toBe(car);
   });
+
+  function fragileLoads() {
+    const g = headlessWorld(5);
+    g.shared = true;
+    const a = join(g);
+    const b = join(g);
+    // nobody else on the road, and nobody comes
+    const ca = a.player.vehicle!,
+      cb = b.player.vehicle!;
+    g.vehicles = g.vehicles.filter((v) => v === ca || v === cb);
+    g.npcs = [];
+    (g.traffic as { update: unknown }).update = () => {};
+    (g.peds as { update: unknown }).update = () => {};
+    // both carry something that takes one knock
+    const jar: StoryQuestDef = {
+      id: 'test_jar', title: 'jar', tagline: '', giver: QUESTS[0]!.giver, payphone: { kind: 'rel', u: 0.5, v: 0.5 }, requires: [], reward: 0, offer: '',
+      steps: [{ type: 'GO_TO_LOCATION', at: { kind: 'rel', u: 0.9, v: 0.9 }, text: 'carry' }], completeText: '', failText: '', fragile: { knocks: 1, speed: 4.5 },
+    };
+    for (const s of [a, b]) {
+      s.state = 'playing';
+      s.quests.offer(jar);
+      expect(s.quests.start(jar.id)).toBe(true);
+    }
+    return { g, a, b, ca, cb };
+  }
+
+  it('counts both impacts in a pile-up regardless of which driver joined first', () => {
+    for (const reverse of [false, true]) {
+      const { g, a, b, ca } = fragileLoads();
+      const [front, rear] = reverse ? [b, a] as const : [a, b] as const;
+      const at = { x: ca.x, y: ca.y, angle: ca.angle };
+      const c = Math.cos(at.angle), s = Math.sin(at.angle);
+      const drive = (slot: Slot, metres: number, speed: number): void => {
+        const car = slot.player.vehicle!;
+        car.place(at.x + c * metres * M, at.y + s * metres * M, at.angle);
+        car.vx = c * speed * M;
+        car.vy = s * speed * M;
+        car.speed = speed * M;
+      };
+      // The leading driver hits a parked car, then gets rear-ended during the sound cooldown.
+      drive(front, 0, 12);
+      drive(rear, -ca.def.length - 0.65, 24);
+      const d = (ca.def.length + 0.1) * M;
+      g.spawnVehicle('m5', at.x + c * d, at.y + s * d, at.angle);
+      g.rebuildGrids();
+      for (let i = 0; i < 5; i++) g.step(1 / 60);
+      expect(front.quests.active).toBeNull();
+      expect(rear.quests.active?.knocks).toBe(1);
+    }
+  });
+
+  it('a knock reaches the fragile load of whoever drives a car in it, and nobody else', () => {
+    const { g, a, b, ca, cb } = fragileLoads();
+    // the bystander sits in their car, far from it all
+    cb.place(ca.x + 300 * M, ca.y);
+    b.player.place(cb.x, cb.y);
+    /** A standing car 12 m ahead of the first player's, and theirs driven into it at 12 m/s. */
+    const crash = (): void => {
+      const c = Math.cos(ca.angle),
+        sn = Math.sin(ca.angle);
+      g.spawnVehicle('m5', ca.x + c * 12 * M, ca.y + sn * 12 * M, ca.angle + 1.2);
+      ca.vx = c * 12 * M;
+      ca.vy = sn * 12 * M;
+      ca.speed = 12 * M;
+      g.rebuildGrids();
+      for (let i = 0; i < 90; i++) {
+        g.step(1 / 60);
+        for (const s of g.slots) s.input.endFrame();
+      }
+    };
+    crash();
+    // the driver is warned once; the bystander's load has felt nothing
+    expect(a.quests.active?.knocks).toBe(1);
+    expect(b.quests.active?.knocks).toBe(0);
+    ca.health = ca.def.health;
+    crash();
+    // the second knock breaks it: the job is over for the driver, and only for them
+    expect(a.quests.active).toBeNull();
+    expect(b.quests.active?.knocks).toBe(0);
+  });
 });
+
