@@ -25,10 +25,27 @@ export const TEXT = {
     newGame: 'НОВА ИГРА',
     newGameKey: 'НОВА ИГРА  [N]',
     pressEnter: 'НАТИСНИ ENTER',
+    /** Play with everyone in the one shared world (the buttons above play alone). */
+    shared: 'ОБЩ СВЯТ',
     worldStats: (roads: number | string, buildings: number | string, junctions: number | string, baked: boolean): string =>
       `${roads} улици · ${buildings} сгради · ${junctions} кръстовища — ${baked ? 'запазена карта от OpenStreetMap' : 'карта на живо'}`,
   },
 
+  /** The shared world: the name to play under, joining, the line to the server. */
+  net: {
+    title: 'ОБЩ СВЯТ',
+    ask: 'С какво име да те виждат другите?',
+    placeholder: 'Твоето име',
+    join: 'ВЛЕЗ',
+    back: 'НАЗАД',
+    connecting: 'Свързване с общия свят…',
+    unreachable: 'Общият свят не отговаря. Опитай пак след малко.',
+    full: 'Общият свят е пълен. Опитай пак след малко.',
+    badName: 'Напиши име, с което да те виждат.',
+    joined: (name: string): string => `Ти си в общия свят като ${name}`,
+    lost: 'Връзката с общия свят прекъсна.',
+    pausedNote: 'Светът не спира: докато си в паузата, героят ти стои.',
+  },
   pause: {
     title: 'ПАУЗА',
     controls: 'УПРАВЛЕНИЕ',
@@ -37,6 +54,8 @@ export const TEXT = {
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
+    /** The shared world: back to the menu (and playing alone). */
+    leave: 'ИЗЛЕЗ',
     saved: 'Играта се записва сама (пари, мисии, статистика).',
     stats: {
       missions: 'Изпълнени мисии',

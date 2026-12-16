@@ -47,7 +47,7 @@ deploy_site() { # branch port
     echo "skipping site '$branch' (port '$port'): a branch name of letters, digits, . _ - only" >&2
     return 1
   fi
-  printf 'PORT=%s\n' "$port" > "/etc/poligona/$branch.env"
+  printf 'PORT=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA" > "/etc/poligona/$branch.env"
   if [ ! -d "$dir/repo/.git" ]; then
     builder mkdir -p "$dir"
     builder git clone --quiet --branch "$branch" --single-branch "$REPO" "$dir/repo"

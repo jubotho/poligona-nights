@@ -1,0 +1,173 @@
+// The shared world without sockets: a browser's messages go straight into a `Seat`, the
+// snapshots straight back. The game server (server/sharedWorld.ts) does the same over /ws.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { AudioSynth } from '../src/core/AudioSynth';
+import { InputManager } from '../src/core/InputManager';
+import type { NetClient } from '../src/net/NetClient';
+import type { ClientMsg, ServerMsg } from '../src/net/protocol';
+import { SharedClient } from '../src/net/SharedClient';
+import { Game } from '../src/Game';
+import type { StepCmd } from '../src/net/protocol';
+import { Seat, cleanName, freeName } from '../src/net/Seat';
+import { parseOsm } from '../src/world/OsmParser';
+import type { OsmData } from '../src/world/OsmParser';
+import { WorldMap } from '../src/world/WorldMap';
+
+const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
+
+function sharedWorld(): Game {
+  const g = new Game(world, new AudioSynth(), 9);
+  g.shared = true;
+  g.resetWorld();
+  return g;
+}
+
+const step = (held: StepCmd['held']): StepCmd => ({ held, stick: [0, 0], look: [0, 0, 0, 0] });
+const news = () => ({ cues: [], booms: [], pops: [] });
+
+/** Run the world for `seconds`, each seat sending `held` every step. */
+function run(g: Game, seats: Seat[], seconds: number, held: StepCmd['held'][]): void {
+  let seq = 1;
+  for (let i = 0; i < seconds * 60; i++) {
+    seats.forEach((s, k) => s.receive(g, { t: 'cmd', seq, steps: [step(held[k] ?? [])], intents: [] }, new Set()));
+    seq++;
+    for (const s of seats) s.beforeStep();
+    g.uiTime += 1 / 60;
+    g.step(1 / 60);
+    for (const s of seats) s.afterStep();
+  }
+}
+
+describe('the shared world', () => {
+  it('cleans names and keeps them apart', () => {
+    expect(cleanName('  Ива‮\u0000  Петрова  ')).toBe('Ива Петрова');
+    expect(cleanName('x'.repeat(40)).length).toBeLessThanOrEqual(18);
+    expect(cleanName(42)).toBe('');
+    expect(freeName('Иво', new Set(['иво', 'иво 2']))).toBe('Иво 3');
+  });
+
+  it('takes two players by name; each drives their own car by the commands they send', () => {
+    const g = sharedWorld();
+    const a = new Seat(), b = new Seat();
+    expect(a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set())).toBe('joined');
+    expect(b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']))).toBe('joined');
+    const ca = a.slot!.player.vehicle!, cb = b.slot!.player.vehicle!;
+    expect(ca).toBeTruthy();
+    expect(cb).toBeTruthy();
+    expect(ca).not.toBe(cb);
+    expect(Math.hypot(ca.x - cb.x, ca.y - cb.y)).toBeGreaterThan(3 * 14);
+    const a0 = { x: ca.x, y: ca.y }, b0 = { x: cb.x, y: cb.y };
+    run(g, [a, b], 3, [['up'], []]);
+    expect(Math.hypot(ca.x - a0.x, ca.y - a0.y)).toBeGreaterThan(5 * 14);
+    expect(Math.hypot(cb.x - b0.x, cb.y - b0.y)).toBeLessThan(1 * 14);
+  });
+
+  it('a snapshot tells a player the world around them and only what is theirs', () => {
+    const g = sharedWorld();
+    const a = new Seat(), b = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
+    run(g, [a, b], 1, [['up'], []]);
+    const s1 = a.snapshot(g, news())!;
+    expect(s1.me.body[0]).toBe(a.slot!.player.id);
+    expect(s1.p.map((p) => p[2])).toEqual(['Боби']);
+    expect(s1.v.some((v) => v[0] === a.slot!.player.vehicle!.id)).toBe(true);
+    expect(s1.vNew.length).toBeGreaterThan(0);
+    expect(s1.ack).toBe(60);
+    // the second snapshot describes only what is new; parked cars that did not move are not repeated
+    const s2 = a.snapshot(g, news())!;
+    expect(s2.vNew.length).toBe(0);
+    expect(s2.v.length).toBeLessThan(s1.v.length);
+    expect(JSON.stringify(s2).length).toBeLessThan(JSON.stringify(s1).length / 2);
+  });
+
+  it('a message of the wrong shape is dropped, never stops the world', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    const bad = [null, 7, 'x', [], { t: 'cmd', seq: 1, steps: [null, 3, 'x'], intents: [null, [1], [1, { do: 'choose', i: 'x' }]] }];
+    for (const m of bad) expect(() => a.receive(g, m as never, new Set())).not.toThrow();
+    a.receive(g, { t: 'join', name: 'Ана', save: { version: 1, cash: 10, flags: 'x', stats: 'y', completedQuests: [1, 'q1'] }, touch: false } as never, new Set());
+    for (const m of bad) expect(() => a.receive(g, m as never, new Set())).not.toThrow();
+    expect(() => run(g, [a], 2, [['up']])).not.toThrow();
+    expect(a.slot!.flags).toEqual({});
+    expect(Number.isFinite(a.slot!.stats.distanceDriven)).toBe(true);
+  });
+
+  it('a page that goes quiet lets go of its keys: the car rolls to a stop', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    run(g, [a], 2, [['up']]);
+    for (let i = 0; i < 6 * 60; i++) {
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    }
+    expect(Math.abs(a.slot!.player.vehicle!.speed)).toBeLessThan(0.5 * 14);
+  });
+
+  it('a save brought along gives the player their money and missions', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    const save = { version: 1, cash: 12345, completedQuests: ['q1'], flags: { x: 1 }, stats: {}, muted: false, garage: [], savedAt: 0 };
+    a.receive(g, { t: 'join', name: 'Ана', save: save as never, touch: false }, new Set());
+    expect(a.slot!.player.cash).toBe(12345);
+    expect(a.slot!.quests.completed.has('q1')).toBe(true);
+  });
+
+  it('a browser moves its own car ahead of the server and draws the world and the others as told', () => {
+    const g = sharedWorld();
+    const seat = new Seat(), other = new Seat();
+    other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set(['боби']));
+
+    // the browser: its own game, nothing in it but what the server tells
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const input = new InputManager(null);
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    let clock = 0;
+    const client = new SharedClient(c, me, net, () => clock);
+    // the browser's game holds nothing of its own street, only what the server sends
+    expect(c.vehicles.length + c.npcs.length + c.pickups.length).toBe(0);
+    const deliver = (): void => {
+      const snap = seat.snapshot(g, news());
+      if (snap) for (const h of handlers) h(snap);
+    };
+    deliver();
+    expect(client.ready).toBe(true);
+    expect(me.player.vehicle?.id).toBe(seat.slot!.player.vehicle!.id);
+
+    const start = { x: seat.slot!.player.vehicle!.x, y: seat.slot!.player.vehicle!.y };
+    input.hold('up');
+    for (let i = 0; i < 4 * 60; i++) {
+      clock += 1 / 60;
+      client.step(1 / 60);
+      client.frame(1 / 60);
+      seat.beforeStep();
+      other.beforeStep();
+      g.uiTime += 1 / 60;
+      g.step(1 / 60);
+      seat.afterStep();
+      other.afterStep();
+      if (i % 2 === 1) deliver();
+    }
+    const mine = me.player.vehicle!, theirs = seat.slot!.player.vehicle!;
+    expect(Math.hypot(theirs.x - start.x, theirs.y - start.y)).toBeGreaterThan(15 * 14);
+    // the browser's car is where the server's is (give or take what one step apart makes)
+    expect(Math.hypot(mine.x - theirs.x, mine.y - theirs.y)).toBeLessThan(2 * 14);
+    expect(c.vehicles.length).toBeGreaterThan(5);
+    // the cash the server counts (one snapshot behind), and the counter on screen
+    expect(Math.abs(me.player.cash - seat.slot!.player.cash)).toBeLessThan(20);
+    expect(Math.abs(me.displayCash - me.player.cash)).toBeLessThan(20);
+    const bobi = c.slots.find((s) => s.name === 'Боби');
+    expect(bobi).toBeTruthy();
+    expect(Math.hypot(bobi!.player.x - other.slot!.player.x, bobi!.player.y - other.slot!.player.y)).toBeLessThan(1 * 14);
+  });
+});

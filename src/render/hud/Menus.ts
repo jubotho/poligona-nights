@@ -87,6 +87,8 @@ export class Menus {
     } else {
       this.button(c, me, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
     }
+    by += bh + 12 * u;
+    this.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
     by += bh + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
     else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
@@ -146,9 +148,11 @@ export class Menus {
     const bw = (pw - 36 * u) / 4,
       bh = 48 * u;
     this.button(c, me, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
-    this.button(c, me, 'time', me.g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
+    // the hour is everyone's in the shared world, and a new game there is leaving it
+    if (!me.g.shared) this.button(c, me, 'time', me.g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
     this.button(c, me, 'mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
-    this.button(c, me, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
-    this.k.text(c, TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    if (me.g.shared) this.button(c, me, 'leave', TEXT.pause.leave, x + (bw + 12 * u) * 3, by, bw, bh, false);
+    else this.button(c, me, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
+    this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }

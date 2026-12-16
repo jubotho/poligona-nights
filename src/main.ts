@@ -3,8 +3,13 @@ import { Game } from './Game';
 import type { Slot } from './game/Slot';
 import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
+import { SaveSystem } from './core/SaveSystem';
+import { NetClient } from './net/NetClient';
+import { SharedClient } from './net/SharedClient';
+import { askName } from './render/JoinForm';
 import { Renderer } from './render/Renderer';
 import { loadWorldMap } from './world/MapLoader';
+import type { WorldMap } from './world/WorldMap';
 
 /** Simulation always advances in exactly these steps (60 Hz). */
 const STEP = 1 / 60;
@@ -36,17 +41,29 @@ async function boot(): Promise<void> {
   const game = new Game(world, audio, seed);
   const me = game.addSlot({ input, audio });
   me.camera.projector = renderer.scene.projector;
+  /** What this page plays: the game alone, or the shared world (then `client` stands in for its steps). */
+  let cur: { game: Game; me: typeof me; client: SharedClient | null } = { game, me, client: null };
   window.__game = game;
   window.__me = me;
   window.__renderer = renderer;
+  me.controls.menuHook = (choice) => {
+    if (choice !== 'shared') return false;
+    input.unlockPointer();
+    void joinShared(world, input, audio, renderer, (next) => {
+      cur = next;
+      window.__game = next.game;
+      window.__me = next.me;
+    });
+    return true;
+  };
   window.addEventListener('resize', () => renderer.resize());
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    me.messages.notify(TEXT.notice.view(me.views.next().label), '#28e0ff');
+    cur.me.messages.notify(TEXT.notice.view(cur.me.views.next().label), '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
-    if (me.state !== 'menu') me.session.save();
+    if (cur.me.state !== 'menu') cur.me.session.save();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.quiet();
@@ -63,22 +80,78 @@ async function boot(): Promise<void> {
     last = now;
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
+    const { me, client } = cur;
     me.controls.frame(real);
     input.endFrame();
     acc += real;
     let steps = 0;
     while (acc >= STEP && steps < MAX_STEPS) {
-      game.step(STEP);
+      if (client) client.step(STEP);
+      else cur.game.step(STEP);
       acc -= STEP;
       steps++;
     }
     if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
+    client?.frame(real);
     audio.update(real);
     canvas.style.cursor = me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
     renderer.render(me, acc / STEP, fps);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * Into the shared world: a name, the line to the game server, and a game of this page's
+ * own that only shows what the server says (`SharedClient`). Leaving it reloads the page.
+ */
+async function joinShared(world: WorldMap, input: InputManager, audio: AudioSynth, renderer: Renderer, play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void): Promise<void> {
+  let error = '';
+  for (;;) {
+    const name = await askName(error);
+    if (!name) return;
+    const net = new NetClient();
+    if (!(await net.opened())) {
+      error = TEXT.net.unreachable;
+      continue;
+    }
+    const answer = await new Promise<'welcome' | 'full' | 'name' | 'closed'>((done) => {
+      net.onMessage((m) => {
+        if (m.t === 'welcome') done('welcome');
+        else if (m.t === 'refused') done(m.reason);
+      });
+      void net.closed().then(() => done('closed'));
+      net.send({ t: 'join', name, save: SaveSystem.load(), touch: input.touch });
+    });
+    if (answer !== 'welcome') {
+      net.close();
+      error = answer === 'full' ? TEXT.net.full : answer === 'name' ? TEXT.net.badName : TEXT.net.unreachable;
+      continue;
+    }
+    const game = new Game(world, audio, 1);
+    game.shared = true;
+    const me = game.addSlotAsIs({ input, audio, name });
+    me.camera.projector = renderer.scene.projector;
+    me.state = 'playing';
+    me.session.hasSave = true;
+    me.controls.menuHook = (choice) => {
+      if (choice !== 'leave') return false;
+      me.session.save();
+      location.reload();
+      return true;
+    };
+    const client = new SharedClient(game, me, net, () => performance.now() / 1000);
+    me.messages.notify(TEXT.net.joined(name), '#28e0ff');
+    void net.closed().then(() => {
+      me.messages.notify(TEXT.net.lost, '#ff4d5e');
+      me.session.save();
+      setTimeout(() => location.reload(), 2500);
+    });
+    audio.unlock();
+    input.lockPointer();
+    play({ game, me, client });
+    return;
+  }
 }
 
 boot().catch((err: unknown) => {

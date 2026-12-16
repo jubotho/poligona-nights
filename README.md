@@ -90,7 +90,7 @@ needs HTTPS or localhost). With `?google=off` the game plays on a plain ground.
 Everything is served by one machine, `poligona-game` (t4g.small, Amazon Linux,
 Node 22), reached through AWS Session Manager (no SSH). Caddy gives each site https
 and serves its page; a Node server per site (`npm run build:server`,
-`dist-server/main.js`) answers the tiles (and later the game). Sites are branches,
+`dist-server/main.js`) answers the tiles and runs the shared world (`/ws`). Sites are branches,
 listed in `server/deploy/sites.json` (branch, host, port).
 
 - **Deploying is a push.** Every minute the machine fetches each listed branch from
@@ -99,9 +99,12 @@ listed in `server/deploy/sites.json` (branch, host, port).
   `poligona-deploy`). `journalctl -u poligona-deploy` shows the builds.
 - **The token** is in AWS Parameter Store (`/poligona/cesium-ion-token`, encrypted);
   the machine reads it, the page never has it.
-- **The aerial photos** are not in git: `AWS_PROFILE=… npm run push-imagery` puts the
-  baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
-  within the hour.
+- **The aerial photos:** `AWS_PROFILE=… npm run push-imagery` puts the baked
+  `public/imagery/` in the server's S3 bucket, and the machine brings them down within
+  the hour (the shared world reads its parked cars from them too).
+- **Trying the shared world locally:** `npm run build:server && npm run server` in one
+  terminal, `npm run dev` in another (it forwards `/ws` to port 8080), then ОБЩ СВЯТ in
+  the menu of two tabs.
 - **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy), then
   `CONTROL_BRANCH=main bash server/deploy/install.sh` from a checkout of the repo.
 

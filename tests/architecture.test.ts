@@ -54,6 +54,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
+  'src/net/NetClient.ts': "the line to the game server: a WebSocket to /ws on the page's own site",
 };
 
 /** Simulation files allowed to use Math.random: they never change the game's state. */

@@ -2,6 +2,8 @@ import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
+import type { Intent } from './Intents';
+import { playIntent } from './Intents';
 import type { Slot } from './Slot';
 import { hitRect } from './types';
 
@@ -15,8 +17,19 @@ import { hitRect } from './types';
 export class PlayerControls {
   /** Seconds since the mouse last turned the view (a car's camera swings back behind it). */
   private idleLook = 99;
+  /** Out of the action as last told (`halt`): only the shared world is told. */
+  private halted = false;
+  /**
+   * Where this player's intents go: played at once on their slot, or (the shared world)
+   * sent to the game server. True when it did something.
+   */
+  intend: (it: Intent) => boolean;
+  /** A menu choice the game itself does not handle (the shared world's 'shared'); true = taken. */
+  menuHook: ((choice: string) => boolean) | null = null;
 
-  constructor(private readonly s: Slot) {}
+  constructor(private readonly s: Slot) {
+    this.intend = (it) => playIntent(s, it);
+  }
 
   frame(dtReal: number): void {
     const s = this.s;
@@ -35,6 +48,7 @@ export class PlayerControls {
       let choice = this.clickedButton();
       if (inp.pressed('confirm') || inp.codePressed('Space')) choice = s.session.hasSave ? 'continue' : 'new';
       if (inp.codePressed('KeyN')) choice = 'new';
+      if (choice && this.menuHook?.(choice)) return;
       if (choice === 'continue') s.session.continueGame();
       else if (choice === 'new') s.session.newGame();
       // the click or key that starts play also captures the mouse
@@ -59,16 +73,19 @@ export class PlayerControls {
     if (s.state === 'paused') {
       let choice = this.clickedButton();
       if (inp.pressed('confirm')) choice = 'resume';
+      if (choice && this.menuHook?.(choice)) return;
       if (choice === 'resume') s.state = 'playing';
-      else if (choice === 'new') s.session.newGame();
+      else if (choice === 'new' && !s.g.shared) s.session.newGame();
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
-      else if (choice === 'time') s.g.clock.next();
+      else if (choice === 'time' && !s.g.shared) s.g.clock.next();
       if (choice) s.audio.uiSelect();
+      this.tellHalted();
       return;
     }
 
-    if (inp.pressed('time')) s.g.clock.next();
+    // the hour is everyone's in the shared world: only a player alone may skip it
+    if (inp.pressed('time') && !s.g.shared) s.g.clock.next();
     if (inp.pressed('map') && !s.dialog.active && !s.player.dead) {
       s.mapOpen = !s.mapOpen;
       s.audio.uiMove();
@@ -79,6 +96,7 @@ export class PlayerControls {
         s.audio.quiet();
       }
     }
+    this.tellHalted();
     if (s.mapOpen) {
       this.map();
       return;
@@ -90,19 +108,23 @@ export class PlayerControls {
 
     // ---- gameplay edges
     const p = s.player;
-    if (inp.pressed('interact')) s.interaction.interact();
-    if (inp.pressed('action') && !p.vehicle) p.wantJump = true;
-    if (inp.pressed('horn') && p.vehicle) {
-      p.vehicle.hornTimer = 0.6;
-      s.audio.horn();
-      s.g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
-    }
+    if (inp.pressed('interact')) this.intend({ do: 'interact' });
+    if (inp.pressed('action') && !p.vehicle) this.intend({ do: 'jump' });
+    if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });
     if (!inp.pointerLocked && m.pressed) {
       // a click captures the mouse
       inp.lockPointer();
       inp.consumeClick();
     }
     this.look(dtReal);
+  }
+
+  /** The shared world goes on while a player is paused or on the map: the server hears so, and stops their hero. */
+  private tellHalted(): void {
+    const s = this.s;
+    if (!s.g.shared || s.halted === this.halted) return;
+    this.halted = s.halted;
+    this.intend({ do: 'halt', on: s.halted });
   }
 
   /** The mouse is captured while playing; losing it (Esc) pauses. */
@@ -187,13 +209,13 @@ export class PlayerControls {
     const d = s.dialog;
     const digit = inp.digitPressed();
     if (digit) {
-      if (d.choose(digit - 1)) s.audio.uiSelect();
+      if (this.intend({ do: 'choose', i: digit - 1 })) s.audio.uiSelect();
     } else if (m.pressed) {
       const picked = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
       if (picked >= 0) {
-        if (d.choose(picked)) s.audio.uiSelect();
-      } else d.advance();
-    } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) d.advance();
+        if (this.intend({ do: 'choose', i: picked })) s.audio.uiSelect();
+      } else this.intend({ do: 'advance' });
+    } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) this.intend({ do: 'advance' });
     d.hover = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
     inp.consumeClick();
   }
@@ -218,7 +240,7 @@ export class PlayerControls {
         // a click (not a drag) drops or clears a custom GPS waypoint
         const wx = ui.mapCx + (m.x - s.camera.viewW / 2) / ui.mapZoom,
           wy = ui.mapCy + (m.y - s.camera.viewH / 2) / ui.mapZoom;
-        s.gps.toggleWaypoint(wx, wy, 14 / ui.mapZoom);
+        this.intend({ do: 'waypoint', x: wx, y: wy, r: 14 / ui.mapZoom });
         s.audio.uiSelect();
       }
       ui.mapDrag = null;

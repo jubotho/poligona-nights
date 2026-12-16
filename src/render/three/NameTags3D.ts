@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import type { Slot } from '../../game/Slot';
+import { UI } from '../hud/kit';
+import { S } from './util';
+import type { Ground } from './util';
+
+/** How far a name can be read, metres; how tall it stands on screen (a share of the view's height). */
+const READ_METRES = 450;
+const SCREEN_HEIGHT = 0.035;
+
+interface Tag {
+  sprite: THREE.Sprite;
+  name: string;
+  aspect: number;
+}
+
+function paint(name: string): { tex: THREE.CanvasTexture; aspect: number } {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d')!;
+  const font = `700 44px ${UI}`;
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(name).width) + 44;
+  c.width = w;
+  c.height = 64;
+  ctx.font = font;
+  ctx.fillStyle = 'rgba(8,10,18,0.62)';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, 64, 20);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(name, w / 2, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return { tex, aspect: w / 64 };
+}
+
+/**
+ * The names of the other players in the shared world, floating over their hero, or over
+ * their car while they drive. Always the same size on screen and seen through walls, so a
+ * friend can be found; the viewer's own name is not drawn.
+ */
+export class NameTags3D {
+  readonly group = new THREE.Group();
+  private tags = new Map<Slot, Tag>();
+
+  sync(me: Slot, alpha: number, space: string, ground: Ground): void {
+    const seen = new Set<Slot>();
+    const f = me.focus();
+    for (const s of me.g.slots) {
+      if (s === me || !s.name) continue;
+      seen.add(s);
+      let tag = this.tags.get(s);
+      if (!tag || tag.name !== s.name) {
+        if (tag) this.drop(tag);
+        const { tex, aspect } = paint(s.name);
+        const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true });
+        tag = { sprite: new THREE.Sprite(mat), name: s.name, aspect };
+        tag.sprite.renderOrder = 10;
+        tag.sprite.scale.set(SCREEN_HEIGHT * aspect, SCREEN_HEIGHT, 1);
+        this.tags.set(s, tag);
+        this.group.add(tag.sprite);
+      }
+      const p = s.player;
+      const v = p.vehicle;
+      const x = v ? v.rx(alpha) : p.rx(alpha),
+        y = v ? v.ry(alpha) : p.ry(alpha);
+      const far = Math.hypot(x - f.x, y - f.y) * S > READ_METRES;
+      tag.sprite.visible = !far && p.indoor === space;
+      if (!tag.sprite.visible) continue;
+      const over = v ? (v.def.style.height ?? 1.4) + 0.8 : 2.2 + p.rz(alpha) * S;
+      tag.sprite.position.set(x * S, ground(x * S, y * S) + over, y * S);
+    }
+    for (const [s, tag] of this.tags) {
+      if (seen.has(s)) continue;
+      this.drop(tag);
+      this.tags.delete(s);
+    }
+  }
+
+  private drop(tag: Tag): void {
+    this.group.remove(tag.sprite);
+    tag.sprite.material.map?.dispose();
+    tag.sprite.material.dispose();
+  }
+}

@@ -1,0 +1,159 @@
+import { InputManager } from '../core/InputManager';
+import type { Action } from '../core/InputManager';
+import { parseSave } from '../core/SaveSystem';
+import { clamp } from '../core/math';
+import { NET } from '../data/net';
+import { LOOK_PITCH_LIMIT } from '../data/views';
+import type { Game } from '../Game';
+import { isIntent, playIntent } from '../game/Intents';
+import type { Slot } from '../game/Slot';
+import type { Intent } from '../game/Intents';
+import type { ClientMsg, Snapshot, StepCmd } from './protocol';
+import { Snapshots } from './snapshot';
+import type { WorldNews } from './snapshot';
+import { SoundCues } from './SoundCues';
+
+/** The held commands a player's steps may carry (edges travel as intents). */
+const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run'];
+const IS_HELD = new Set<string>(HELD);
+/** Control characters, invisible marks and the ones that turn text around. */
+const UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g;
+
+/** A name as it will float over a hero: printable, one line, not too long; '' if nothing is left. */
+export function cleanName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.replace(UNPRINTABLE, '').replace(/\s+/g, ' ').trim();
+  return [...s].slice(0, NET.nameMax).join('').trim();
+}
+
+/** `name`, or `name 2`, `name 3`… when someone has it already. */
+export function freeName(name: string, taken: Set<string>): string {
+  let out = name;
+  for (let i = 2; taken.has(out.toLowerCase()); i++) out = `${name} ${i}`;
+  return out;
+}
+
+/**
+ * One player's place at the game server: their slot in the shared world, the commands
+ * they sent and the server has yet to play (one per fixed step, in order, so their car
+ * moves on the server as it moved in their browser), and what they were last told.
+ * Knows nothing of sockets: the server (`server/sharedWorld.ts`) and the tests feed it.
+ */
+export class Seat {
+  slot: Slot | null = null;
+  readonly sound = new SoundCues();
+  private readonly snaps = new Snapshots();
+  private readonly input = new InputManager(null);
+  private queue: { seq: number; cmd: StepCmd }[] = [];
+  /** What the player did, each played just before the step it happened before (so where it happened). */
+  private intents: { at: number; it: Intent }[] = [];
+  /** When the last waypoint was set or cleared (each one plans a route). */
+  private lastWaypoint = -Infinity;
+  /** The last step of commands played: told back in every snapshot (`ack`). */
+  private ack = 0;
+  /** Steps since a command came: a page that went quiet (hidden, the line lost) lets go of its keys. */
+  private starved = 0;
+  /** This seat paused its player for going quiet (and will un-pause them). */
+  private quiet = false;
+
+  /** A message from the player's browser. 'refused' when the world cannot take them. */
+  receive(g: Game, msg: ClientMsg, taken: Set<string>): 'joined' | 'refused' | 'name' | null {
+    // anything can come over the line: take only what has the shape of a message
+    if (!msg || typeof msg !== 'object') return null;
+    if (msg.t === 'join') {
+      if (this.slot) return null;
+      const name = cleanName(msg.name);
+      if (!name) return 'name';
+      if (g.slots.length >= NET.maxPlayers) return 'refused';
+      const s = g.addSlot({ input: this.input, audio: this.sound, name: freeName(name, taken) });
+      const save = parseSave(msg.save);
+      if (save) s.session.restore(save);
+      s.state = 'playing';
+      this.slot = s;
+      return 'joined';
+    }
+    if (msg.t !== 'cmd' || !this.slot) return null;
+    if (!Number.isInteger(msg.seq) || !Array.isArray(msg.steps) || msg.steps.length > 60) return null;
+    msg.steps.forEach((cmd, i) => {
+      if (cmd && typeof cmd === 'object') this.queue.push({ seq: msg.seq + i, cmd });
+    });
+    // a line that lags lets commands pile up: keep only the freshest
+    if (this.queue.length > NET.commandQueue) this.queue.splice(0, this.queue.length - NET.commandQueue);
+    if (Array.isArray(msg.intents)) {
+      for (const pair of msg.intents.slice(0, 8)) {
+        if (!Array.isArray(pair) || !Number.isFinite(pair[0]) || !isIntent(pair[1])) continue;
+        this.intents.push({ at: pair[0], it: pair[1] });
+      }
+      if (this.intents.length > 16) this.intents.splice(0, this.intents.length - 16);
+    }
+    return null;
+  }
+
+  /** Before each step of the world: play this player's next step of commands (or hold the last). */
+  beforeStep(): void {
+    const s = this.slot;
+    const next = this.queue.shift();
+    if (!s) return;
+    if (!next) {
+      // nothing to tie what was done to: play it now
+      this.play(s, Infinity);
+      if (++this.starved === 15) {
+        for (const a of HELD) this.input.hold(a, false);
+        this.input.stick.x = this.input.stick.y = 0;
+        // out of the action until the page speaks again: the hero stands, the car stops
+        if (s.state === 'playing') {
+          s.state = 'paused';
+          this.quiet = true;
+        }
+      }
+      return;
+    }
+    this.starved = 0;
+    if (this.quiet) {
+      this.quiet = false;
+      if (s.state === 'paused') s.state = 'playing';
+    }
+    const { cmd } = next;
+    this.ack = next.seq;
+    this.play(s, next.seq);
+    const held = new Set(Array.isArray(cmd.held) ? cmd.held.filter((a) => IS_HELD.has(a)) : []);
+    for (const a of HELD) this.input.hold(a, held.has(a));
+    const [sx, sy] = Array.isArray(cmd.stick) ? cmd.stick : [0, 0];
+    this.input.stick.x = Number.isFinite(sx) ? clamp(sx, -1, 1) : 0;
+    this.input.stick.y = Number.isFinite(sy) ? clamp(sy, -1, 1) : 0;
+    const [yaw, pitch, ax, ay] = Array.isArray(cmd.look) ? cmd.look : [];
+    const p = s.player;
+    if (Number.isFinite(yaw)) p.lookYaw = yaw!;
+    if (Number.isFinite(pitch)) p.lookPitch = clamp(pitch!, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+    if (Number.isFinite(ax) && Number.isFinite(ay)) {
+      p.aimX = ax!;
+      p.aimY = ay!;
+    }
+  }
+
+  /** Play what the player did before step `upTo`. */
+  private play(s: Slot, upTo: number): void {
+    while (this.intents.length && this.intents[0]!.at <= upTo) {
+      const { it } = this.intents.shift()!;
+      if (it.do === 'waypoint') {
+        if (s.g.time - this.lastWaypoint < 0.25) continue;
+        this.lastWaypoint = s.g.time;
+      }
+      playIntent(s, it);
+    }
+  }
+
+  /** After each step: presses are once (as in the browser, where a frame clears them). */
+  afterStep(): void {
+    this.input.endFrame();
+  }
+
+  snapshot(g: Game, news: WorldNews): Snapshot | null {
+    return this.slot ? this.snaps.build(g, this.slot, this.ack, news, this.sound.take()) : null;
+  }
+
+  leave(g: Game): void {
+    if (this.slot) g.removeSlot(this.slot);
+    this.slot = null;
+  }
+}

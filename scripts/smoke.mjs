@@ -11,7 +11,8 @@
  *
  * Needs the Chromium build that matches playwright-core (`npx playwright-core install chromium`).
  */
-import { mkdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -29,6 +30,16 @@ function check(name, ok, detail = '') {
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+
+// the game server of the shared world (built by `check`), on a port of its own; the page reaches it through Vite's /ws
+const gamePort = 18000 + Math.floor(Math.random() * 2000);
+process.env.GAME_SERVER_PORT = String(gamePort);
+const gameServer = existsSync(`${root}dist-server/main.js`)
+  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles` }, stdio: ['ignore', 'pipe', 'pipe'] })
+  : null;
+let gameLog = '';
+gameServer?.stdout.on('data', (d) => (gameLog += d));
+gameServer?.stderr.on('data', (d) => (gameLog += d));
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, strictPort: false } });
 await server.listen();
@@ -700,12 +711,68 @@ try {
   // the phone gets the (software) GPU to itself
   await page.close();
   await phoneChecks();
+  await sharedChecks();
   check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 } catch (err) {
   check('smoke run', false, String(err?.stack ?? err));
 } finally {
   await browser.close();
   await server.close();
+  gameServer?.kill();
+}
+
+/** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
+async function sharedChecks() {
+  if (!gameServer) return check('shared world: the game server is built', false, 'no dist-server/main.js (npm run check builds it)');
+  const health = async () => {
+    try {
+      return await (await fetch(`http://127.0.0.1:${gamePort}/health`)).json();
+    } catch {
+      return null;
+    }
+  };
+  for (let i = 0; i < 100 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
+  const join = async (name) => {
+    const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    const p = await ctx.newPage();
+    watch(p);
+    await p.goto(game0);
+    await p.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
+    const b = await p.evaluate(() => {
+      const b = window.__me.ui.buttons.find((b) => b.id === 'shared');
+      return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
+    });
+    if (b) await p.mouse.click(b.x, b.y);
+    await p.waitForSelector('form input', { timeout: 5000 }).catch(() => {});
+    await p.fill('form input', name).catch(() => {});
+    await p.keyboard.press('Enter');
+    await p.waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && !!window.__me.player.vehicle, null, { timeout: 20000, polling: 100 }).catch(() => {});
+    return { ctx, p, ok: !!b && (await p.evaluate(() => window.__game.shared && !!window.__me.player.vehicle)) };
+  };
+  const a = await join('Ана');
+  const b = await join('Боби');
+  check('shared world: the menu offers it, a name and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  check('shared world: the server counts both players', (await health())?.players === 2, JSON.stringify(await health()));
+  await b.p.waitForFunction(() => window.__game.slots.some((s) => s.name === 'Ана' && s.player.vehicle), null, { timeout: 5000 }).catch(() => {});
+  const seen = await b.p.evaluate(() => {
+    const ana = window.__game.slots.find((s) => s.name === 'Ана');
+    return ana?.player.vehicle ? { x: ana.player.vehicle.x, y: ana.player.vehicle.y } : null;
+  });
+  check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
+  await a.p.evaluate(() => window.__me.input.hold('up'));
+  await a.p.waitForTimeout(3000);
+  await a.p.evaluate(() => window.__me.input.hold('up', false));
+  await b.p.waitForTimeout(500);
+  const watched = await b.p.evaluate((from) => {
+    const ana = window.__game.slots.find((s) => s.name === 'Ана');
+    const v = ana?.player.vehicle;
+    const tags = window.__renderer.scene.tags.group.children.filter((c) => c.visible).length;
+    return { moved: v && from ? Math.hypot(v.x - from.x, v.y - from.y) / 14 : 0, tags };
+  }, seen);
+  await b.p.screenshot({ path: `${outDir}/9-shared-world.jpg`, type: 'jpeg', quality: 80 });
+  check('shared world: one drives, the other sees the car go, with the name over it', watched.moved > 8 && watched.tags >= 1, `${watched.moved.toFixed(1)} m, ${watched.tags} names`);
+  await a.ctx.close();
+  await b.ctx.close();
 }
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */

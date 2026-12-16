@@ -10,6 +10,7 @@ import type { QualityLevel } from '../../data/quality';
 import type { ViewDef } from '../../data/views';
 import type { Room } from '../../world/RoomPlacement';
 import { Actors3D } from './Actors3D';
+import { NameTags3D } from './NameTags3D';
 import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
@@ -55,6 +56,8 @@ export class Scene3D {
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
+  /** The other players' names over their heads and cars (the shared world). */
+  private readonly tags = new NameTags3D();
   private fx = new Fx3D();
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
@@ -85,7 +88,7 @@ export class Scene3D {
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group, this.tags.group);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
     const tint = (m: THREE.Material): void => this.sky.tint(m, this.lamps.uniforms);
@@ -268,6 +271,7 @@ export class Scene3D {
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground);
+    this.tags.sync(me, alpha, this.actors.space, this.ground);
     this.fx.sync(me.g.fx, this.ground);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);

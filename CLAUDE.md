@@ -119,21 +119,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Planned (design for it, don't build it until asked)
 
-- **Multiplayer, soon,** built on the branch `multiplayer` (tried on its own site,
-  mp.poligona.net; merged into `main`
-  when it works; `main` keeps working meanwhile). One
-  shared district for family and friends: the menu offers playing alone (as today) or
-  the shared world, one for everyone, never rooms; a player types a name and is in, no
-  accounts; the name floats over their hero and their car. Progress stays in the
-  browser's save; players' cars collide like any cars. The street, the cars and
-  the hour are shared, the missions each player's own for now; cooperative missions
-  are sure to come, so a quest must be able to belong to several players. Keep simulation apart from
-  rendering, input as commands (`InputManager`), seeded randomness, state that can be
-  serialised and sent. The server decides: the same `Game` runs headless in Node on
-  our EC2 in AWS Frankfurt (the game server below, `/ws` on each site); clients send commands, get snapshots of
-  the world around them 20 or more times a second, predict their own car and smooth
-  the others. It will need a bloodless way to compete (races, tag, chases: nobody is
-  hurt).
+- **Multiplayer** (the *shared world* below) lives on the branch `multiplayer`, tried
+  on mp.poligona.net and merged into `main` when it works. Next for it: a bloodless way
+  to compete (races, tag, chases: nobody is hurt) and cooperative missions, so a quest
+  must be able to belong to several players.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its
@@ -148,11 +137,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
-- **One home-car spot.** Every player's own car parks at `starterVehicle.at`: two who
-  join get theirs on top of each other. The device's `uiTime` ticks with the first
-  slot's frames, so a headless server never advances it.
-- **Shared clock, single owners.** Any player's `T` key or `setTime` action moves the
-  hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
+- **Shared clock, single owners.** In the shared world a quest's `setTime` action moves
+  the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
+- **The shared world trusts the browser's save** (cash, garage, missions brought along
+  on joining, checked only for shape): fine for family and friends, not for strangers.
+- **A paused player in the shared world** stands still and solid, and the police leave
+  them be: races and tag will need a paused player to be a ghost.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.
@@ -206,6 +196,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
 | a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
+| something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
+| something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, later the rooms, places) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
@@ -283,6 +275,16 @@ and reachable by road).
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
   observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
   free of DOM / Game imports so they are unit-testable against a fake host.
+- **The shared world.** The menu offers playing alone (`g.solo`: it pauses) or the one
+  shared world (`g.shared`: no rooms, no accounts, a name). The game server
+  (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
+  (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s, and
+  gets snapshots of what changed around it (`net/snapshot.ts`). The browser
+  (`net/SharedClient.ts`, in place of `Game.step`) moves its own car or hero ahead with
+  `PhysicsSystem.predict` and glides away the server's correction; `net/Mirror.ts` draws
+  everyone else a moment in the past, names over them (`render/three/NameTags3D.ts`).
+  Progress stays in the browser's save, brought along on joining; only the server moves
+  the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine
   (`poligona-game`, AWS Frankfurt, Session Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
@@ -304,7 +306,7 @@ and reachable by road).
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |
-| `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080) |
+| `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=…`) |
 
 ## Keeping this file

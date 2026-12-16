@@ -1,0 +1,346 @@
+import { AudioSynth } from '../core/AudioSynth';
+import { InputManager } from '../core/InputManager';
+import { Rng, angleLerp, lerp } from '../core/math';
+import type { DialogNode, DialogTree } from '../data/dialogs';
+import { NET } from '../data/net';
+import { getNpcType } from '../data/npcs';
+import type { QuestDef } from '../data/quests';
+import { getVehicle } from '../data/vehicles';
+import { PICKUP_BY_ID } from '../data/world';
+import type { Pickup } from '../entities/Entity';
+import { Npc } from '../entities/Npc';
+import { Player } from '../entities/Player';
+import { Vehicle, makeBrain } from '../entities/Vehicle';
+import type { Game } from '../Game';
+import type { Slot } from '../game/Slot';
+import { NF, PF, VF } from './protocol';
+import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow } from './protocol';
+
+/** Where a thing was at a moment of the server's time. */
+interface Sample {
+  t: number;
+  x: number;
+  y: number;
+  a: number;
+}
+type Moving = { x: number; y: number; angle: number; px: number; py: number; pangle: number };
+
+/** Ids a browser's own things start from, far above the server's. */
+const OWN_IDS = 1_000_000_000;
+
+/**
+ * A browser's picture of the shared world, from the game server's snapshots: the cars,
+ * people, pickups and other players around, and this player's own side (their hero, quest,
+ * conversation, messages, GPS, police). Others are drawn `NET.interpDelay` in the past,
+ * moving smoothly between the snapshots on either side; this player's own body is moved
+ * ahead by `SharedClient` and only corrected from here. Nothing here decides anything.
+ */
+export class Mirror {
+  private readonly vehicles = new Map<number, Vehicle>();
+  private readonly npcs = new Map<number, Npc>();
+  private readonly players = new Map<number, Slot>();
+  private readonly track = new Map<Moving, Sample[]>();
+  private readonly rng = new Rng(1);
+  private quest: QuestDef | null = null;
+  private node: DialogNode | null = null;
+  /** Server time minus this browser's clock (seconds), smoothed. */
+  private offset: number | null = null;
+
+  constructor(
+    readonly g: Game,
+    readonly me: Slot,
+  ) {
+    g.idsFrom(OWN_IDS);
+    // a new Game fills the street of its own accord: here only the server's things stand
+    g.vehicles.length = 0;
+    g.npcs.length = 0;
+    g.pickups = [];
+    g.rebuildGrids();
+  }
+
+  /** The server's time now, as best this browser can tell. */
+  serverNow(now: number): number {
+    return now + (this.offset ?? 0);
+  }
+
+  vehicle(id: number): Vehicle | null {
+    return id ? (this.vehicles.get(id) ?? null) : null;
+  }
+
+  apply(s: Snapshot, now: number): void {
+    const g = this.g;
+    const off = s.time - now;
+    // the newest snapshot that came quickest tells the clock best; drift is followed slowly
+    this.offset = this.offset === null ? off : off > this.offset ? this.offset + (off - this.offset) * 0.05 : off;
+    g.time = s.time;
+    g.clock.set(s.hour, false);
+    g.clock.day = s.day;
+
+    for (const [id, def, color, tag, owner, trailerId, towedById] of s.vNew) {
+      let v = this.vehicles.get(id);
+      if (!v) {
+        v = new Vehicle(id, getVehicle(def), color);
+        this.vehicles.set(id, v);
+        g.vehicles.push(v);
+      }
+      v.tag = tag;
+      v.owner = owner;
+      v.trailerId = trailerId || 0;
+      v.towedById = towedById || 0;
+    }
+    // which car this player is in, before the rows: a car they leave or lose is one of the others again
+    const mine = s.me.body[8];
+    if ((this.me.player.vehicle?.id ?? 0) !== mine) this.me.player.vehicle = this.vehicle(mine);
+    for (const row of s.v) this.vehicleRow(row, s.time);
+    for (const id of s.vGone) this.forget(this.vehicles, id);
+
+    for (const [id, type, look, character, tag, owner] of s.nNew) {
+      let n = this.npcs.get(id);
+      if (!n) {
+        n = new Npc(id, getNpcType(type), this.rng); // never stepped here: its brain only says what it is
+        this.npcs.set(id, n);
+        g.npcs.push(n);
+      }
+      Object.assign(n.look, look);
+      n.character = character;
+      n.tag = tag;
+      n.owner = owner;
+    }
+    for (const row of s.n) this.npcRow(row, s.time);
+    for (const id of s.nGone) this.forget(this.npcs, id);
+
+    this.playerRows(s.p, s.time);
+    this.pickups(s);
+    this.mine(s.me);
+  }
+
+  private forget<T extends Vehicle | Npc>(map: Map<number, T>, id: number): void {
+    const o = map.get(id);
+    if (!o || o === this.me.player.vehicle) return;
+    o.alive = false;
+    map.delete(id);
+    this.track.delete(o);
+  }
+
+  private sample(o: Moving, t: number, x: number, y: number, a: number): void {
+    let list = this.track.get(o);
+    if (!list) {
+      this.track.set(o, (list = []));
+      o.x = o.px = x;
+      o.y = o.py = y;
+      o.angle = o.pangle = a;
+    }
+    list.push({ t, x, y, a });
+    if (list.length > 6) list.shift();
+  }
+
+  private vehicleRow([id, x, y, angle, vx, vy, steer, f, health, skid, driverSlot]: VehicleRow, t: number): void {
+    const v = this.vehicles.get(id);
+    if (!v) return;
+    v.wreck = !!(f & VF.wreck);
+    v.onFire = !!(f & VF.onFire);
+    v.sirenOn = !!(f & VF.siren);
+    v.braking = !!(f & VF.braking);
+    v.input.handbrake = !!(f & VF.handbrake);
+    v.hornTimer = f & VF.horn ? 0.3 : 0;
+    v.parked = !!(f & VF.parked);
+    v.playerOwned = !!(f & VF.playerOwned);
+    v.persistent = !!(f & VF.persistent);
+    v.driverSlot = driverSlot;
+    v.driver = driverSlot ? 'player' : f & VF.ai ? 'ai' : 'none';
+    const unit = f & VF.police ? 'police' : f & VF.crew ? 'gang' : null;
+    if (!unit) v.brain = null;
+    else if (v.brain?.faction !== unit) v.brain = makeBrain('pursuit', unit);
+    v.health = health;
+    // the car this player drives is theirs to move (SharedClient): the rest follow the server
+    if (v === this.me.player.vehicle) {
+      this.track.delete(v);
+      return;
+    }
+    v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
+    v.steerAngle = steer;
+    v.skid = skid;
+    v.vx = vx;
+    v.vy = vy;
+    v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
+    this.sample(v, t, x, y, angle);
+  }
+
+  private npcRow([id, x, y, angle, f, vehicleId, indoor]: NpcRow, t: number): void {
+    const n = this.npcs.get(id);
+    if (!n) return;
+    n.fading = !!(f & NF.fading);
+    n.hails = f & NF.hailsYou ? this.me.id : 0;
+    n.indoor = indoor;
+    n.vehicle = this.vehicle(vehicleId);
+    const moving = !!(f & NF.moving);
+    n.vx = moving ? Math.cos(angle) * (f & NF.running ? 4 : 1.4) * 14 : 0;
+    n.vy = moving ? Math.sin(angle) * (f & NF.running ? 4 : 1.4) * 14 : 0;
+    this.sample(n, t, x, y, angle);
+  }
+
+  /** Every other player: a slot of their own here too, so they are drawn (and named) like this one. */
+  private playerRows(rows: PlayerRow[], t: number): void {
+    const seen = new Set<number>();
+    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor] of rows) {
+      seen.add(slot);
+      let o = this.players.get(slot);
+      if (!o || o.player.id !== heroId) {
+        if (o) this.drop(o);
+        o = this.g.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), name });
+        o.player = new Player(heroId);
+        o.state = 'playing';
+        this.players.set(slot, o);
+      }
+      const h = o.player;
+      o.name = name;
+      h.z = z;
+      h.dead = !!(f & PF.dead);
+      h.moving = !!(f & PF.moving);
+      h.wantRun = !!(f & PF.running);
+      h.indoor = indoor;
+      h.vehicle = this.vehicle(vehicleId);
+      this.sample(h, t, x, y, angle);
+    }
+    for (const [slot, o] of this.players) {
+      if (seen.has(slot)) continue;
+      this.drop(o);
+      this.players.delete(slot);
+      this.track.delete(o.player);
+    }
+  }
+
+  private drop(o: Slot): void {
+    const i = this.g.slots.indexOf(o);
+    if (i >= 0 && o !== this.me) this.g.slots.splice(i, 1);
+    this.track.delete(o.player);
+  }
+
+  private pickups(s: Snapshot): void {
+    const g = this.g;
+    const keep: Pickup[] = [];
+    const had = new Map(g.pickups.map((pk) => [pk.id, pk]));
+    for (const [id, def, x, y, active, tag] of s.k) {
+      const d = PICKUP_BY_ID[def];
+      if (!d) continue;
+      const pk = had.get(id) ?? { id, def: d, x, y, tag, active: true, respawnAt: Infinity, expiresAt: Infinity, amount: 0, born: g.time, owner: 0 };
+      if (!pk.active && active) pk.born = g.time;
+      pk.active = !!active;
+      pk.tag = tag;
+      keep.push(pk);
+    }
+    g.pickups = keep;
+  }
+
+  /** This player's own side, as the server keeps it. */
+  private mine(m: Me): void {
+    const s = this.me;
+    const g = this.g;
+    const h = s.player;
+    const [heroId, , , , , , z, vz] = m.body;
+    if (h.id !== heroId) {
+      // a new hero (the server put this player at the start): take it as it is
+      const fresh = new Player(heroId);
+      fresh.lookYaw = h.lookYaw;
+      fresh.lookPitch = h.lookPitch;
+      s.player = fresh;
+    }
+    const p = s.player;
+    if (!p.vehicle) {
+      p.z = z;
+      p.vz = vz;
+    }
+    [p.health, , p.deadTime, p.hurtFlash, p.invuln, p.cash] = m.life;
+    p.dead = !!m.life[1];
+    p.indoor = m.indoor;
+    s.life.downKind = m.down[0] as typeof s.life.downKind;
+    s.life.respawnTimer = m.down[1];
+    const w = s.wanted;
+    [w.level, w.heat, w.unseen, , w.hold, w.bustProgress] = m.wanted;
+    w.seen = !!m.wanted[3];
+
+    if (m.questDef) this.quest = m.questDef;
+    const q = m.quest;
+    if (q && this.quest?.id === q[0]) {
+      s.quests.active = { def: this.quest, index: q[1], timer: q[2], left: q[3] < 0 ? Infinity : q[3], stepTime: q[4], done: false, hint: q[5] };
+    } else s.quests.active = null;
+
+    if (m.node) this.node = m.node;
+    const d = s.dialog;
+    const dl = m.dialog;
+    if (dl && this.node) {
+      const [treeId, nodeId, shown, offered] = dl;
+      const node = this.node;
+      if (d.tree?.id !== treeId || d.nodeId !== nodeId) {
+        d.tree = { id: treeId, start: nodeId, nodes: { [nodeId]: node } } satisfies DialogTree;
+        d.nodeId = nodeId;
+        d.hover = -1;
+      }
+      d.node = node;
+      d.shown = shown;
+      d.choices = offered.map((i) => node.choices?.[i]).filter((c) => !!c);
+    } else {
+      d.node = null;
+      d.tree = null;
+      d.choices = [];
+    }
+
+    const it = s.interaction;
+    [it.prompt, it.promptX, it.promptY] = m.prompt;
+    it.rings.clear();
+    for (const r of m.rings) it.rings.add(r);
+    s.gps.waypoint = m.gps ? { x: m.gps[0], y: m.gps[1] } : null;
+    s.gps.streetName = m.street;
+    if (m.path) s.gps.path = m.path.map(([x, y]) => ({ x, y }));
+
+    const msg = s.messages;
+    const now = g.uiTime;
+    // the server's lines, then this page's own (the view, the sound, the line itself)
+    const own = msg.toasts.filter((t) => !t.told && now - t.born < 6);
+    msg.toasts = [...m.toasts.map(([text, color, age]) => ({ text, color, born: now - age, told: true })), ...own].slice(-4);
+    const pagerNew = !!m.pager && (!msg.pager || msg.pager.text !== m.pager[1]);
+    msg.pager = m.pager ? { from: m.pager[0], text: m.pager[1], born: now - m.pager[2], life: m.pager[3] } : null;
+    if (pagerNew) s.audio.pager();
+    msg.banner = m.banner ? { title: m.banner[0], subtitle: m.banner[1], color: m.banner[2], born: now - m.banner[3], life: m.banner[4] } : null;
+
+    s.vehicleUse.homeCar = this.vehicle(m.homeCar);
+    if (m.completed) s.quests.completed = new Set(m.completed);
+    if (m.flags) s.flags = m.flags;
+    if (m.stats) s.stats = m.stats;
+    if (m.garage) s.garage.told = m.garage;
+    if (m.intel) s.intel = m.intel;
+  }
+
+  /** Each rendered frame: put everyone else where they were `NET.interpDelay` ago. */
+  place(now: number, dt: number): void {
+    const t = this.serverNow(now) - NET.interpDelay;
+    const mine = this.me.player.vehicle;
+    for (const [o, list] of this.track) {
+      if (o === mine) continue;
+      let a = list[0]!,
+        b = a;
+      for (const smp of list) {
+        if (smp.t <= t) a = smp;
+        if (smp.t >= t) {
+          b = smp;
+          break;
+        }
+        b = smp;
+      }
+      const k = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
+      o.x = o.px = lerp(a.x, b.x, k);
+      o.y = o.py = lerp(a.y, b.y, k);
+      o.angle = o.pangle = angleLerp(a.a, b.a, k);
+    }
+    // legs swing for those who walk; the riders sit where their car is
+    for (const n of this.npcs.values()) {
+      if (n.vx !== 0 || n.vy !== 0) n.walkPhase += dt * (Math.hypot(n.vx, n.vy) > 30 ? 11 : 7.5);
+      if (n.vehicle) n.place(n.vehicle.x, n.vehicle.y, n.vehicle.angle);
+    }
+    for (const o of this.players.values()) {
+      const h = o.player;
+      if (h.moving) h.walkPhase += dt * (h.wantRun ? 11 : 7.5);
+      if (h.vehicle) h.place(h.vehicle.x, h.vehicle.y, h.vehicle.angle);
+    }
+  }
+}

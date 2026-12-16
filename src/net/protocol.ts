@@ -1,0 +1,116 @@
+import type { Action } from '../core/InputManager';
+import type { SaveData, SaveStats } from '../core/SaveSystem';
+import type { DialogNode } from '../data/dialogs';
+import type { QuestDef } from '../data/quests';
+import type { IntelMarker } from '../entities/Entity';
+import type { GarageCar } from '../game/Garage';
+import type { Intent } from '../game/Intents';
+import type { Cue } from './SoundCues';
+
+/**
+ * The messages between a browser and the game server, as JSON over `/ws`. The server
+ * decides everything; a browser sends what its player does and draws what it is told.
+ * Numbers in the rows below are world px and radians unless said.
+ */
+
+/** The held commands of one fixed step (60 a second), in step order. */
+export interface StepCmd {
+  /** Held actions (`InputManager`): up, down, left, right, action, run. */
+  held: Action[];
+  /** A phone's walking stick, -1..1. */
+  stick: [number, number];
+  /** Where the player looks: yaw, pitch; and the point aimed at. */
+  look: [number, number, number, number];
+}
+
+export type ClientMsg =
+  /** Come into the shared world as `name`, with what this browser has saved. */
+  | { t: 'join'; name: string; save: SaveData | null; touch: boolean }
+  /** Steps `seq` .. `seq + steps.length - 1`, and what the player did since the last message. */
+  /** `steps` are for steps `seq`, `seq + 1`…; each intent names the step it happened before. */
+  | { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [step: number, it: Intent][] }
+  /** Still here (a hidden page draws no frames, so sends no steps). */
+  | { t: 'ping' };
+
+export type ServerMsg =
+  | { t: 'welcome'; you: number; name: string }
+  | { t: 'refused'; reason: 'full' | 'name' }
+  | Snapshot;
+
+/** A vehicle as it moves: [id, x, y, angle, vx, vy, steerAngle, flags, health, skid, driverSlot]. */
+export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number];
+/** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
+export type VehicleNew = [number, string, string, string, number, number, number];
+/** A person as they move: [id, x, y, angle, flags, vehicleId, indoor]. */
+export type NpcRow = [number, number, number, number, number, number, string];
+/** A person the first time: [id, type, look, character, tag, owner]. */
+export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string];
+/** A pickup: [id, def, x, y, active, tag]. */
+export type PickupRow = [number, string, number, number, number, string];
+
+/** Bits of `VehicleRow` flags. */
+export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192 } as const;
+/** Bits of `NpcRow` flags. */
+export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16 } as const;
+/** Bits of `PlayerRow` flags. */
+export const PF = { dead: 1, moving: 2, running: 4 } as const;
+
+/** What only this player is told: their hero, their story, their screen. */
+export interface Me {
+  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId]. */
+  body: [number, number, number, number, number, number, number, number, number];
+  /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
+  life: [number, number, number, number, number, number];
+  indoor: string;
+  down: [string, number];
+  wanted: [number, number, number, number, number, number];
+  /** The quest being played: [id, step, timer, left, stepTime, hint]; its def comes once in `questDef`. */
+  quest: [string, number, number, number, number, string] | null;
+  questDef?: QuestDef;
+  /** The conversation: [tree, node, letters shown, the node's choices offered]; the node comes once in `node`. */
+  dialog: [string, string, number, number[]] | null;
+  node?: DialogNode;
+  prompt: [string, number, number];
+  rings: string[];
+  gps: [number, number, number] | null;
+  street: string;
+  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life]. */
+  toasts: [string, string, number][];
+  pager: [string, string, number, number] | null;
+  banner: [string, string, string, number, number] | null;
+  homeCar: number;
+  /** Sent when they change: */
+  path?: [number, number][];
+  completed?: string[];
+  flags?: Record<string, string | number | boolean>;
+  stats?: SaveStats;
+  garage?: GarageCar[];
+  intel?: IntelMarker[];
+}
+
+export interface Snapshot {
+  t: 'snap';
+  /** The server's simulation time (s) and the hour. */
+  time: number;
+  hour: number;
+  day: number;
+  /** The last step of this player's commands the server has played. */
+  ack: number;
+  /** Cars and people that moved or changed since the last snapshot (the rest stand as they were). */
+  v: VehicleRow[];
+  vNew: VehicleNew[];
+  /** Ids out of reach or gone from the world: forget them. */
+  vGone: number[];
+  n: NpcRow[];
+  nNew: NpcNew[];
+  nGone: number[];
+  p: PlayerRow[];
+  k: PickupRow[];
+  me: Me;
+  /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */
+  cues: Cue[];
+  booms: [number, number, number][];
+  pops: [string, number, number, string, number][];
+}
