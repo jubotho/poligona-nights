@@ -51,7 +51,7 @@ function alone(g: Game, a: Slot, b: Slot): void {
  * Ана's browser `lag` steps away from the server each way, Боби's commands arriving at
  * once. `arrange` sets the street on the server before the browser hears of it.
  */
-function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch = false) {
+function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch = false, initialHeld: StepCmd['held'] = []) {
   const g = new Game(world, new AudioSynth(), 9);
   g.shared = true;
   g.resetWorld();
@@ -73,7 +73,7 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
   const down: { at: number; m: ServerMsg }[] = [];
   let t = 0,
     seq = 1,
-    held: StepCmd['held'] = [];
+    held = initialHeld;
   const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => up.push({ at: t + lag, m: structuredClone(m) }) } as unknown as NetClient;
   const client = new SharedClient(c, me, net, () => t / 60);
   const serve = (): void => {
@@ -132,6 +132,35 @@ function depth(g: Game, a: ReturnType<typeof drawn>, b: ReturnType<typeof drawn>
 }
 
 describe('what a player sees while their browser runs ahead of the server', () => {
+  it.each([
+    { distance: 30, left: 0, speed: 0, other: 30, turn: Infinity },
+    { distance: 84, left: 1.8, speed: 42, other: 42, turn: 32 },
+  ])('shows the bumpers meeting at the sound of a knock from $distance m away', ({ distance, left, speed, other, turn }) => {
+    const l = line(6, (g, a, b) => {
+      alone(g, a, b);
+      const car = a.player.vehicle!;
+      put(b.player.vehicle!, car, distance, left, Math.PI, other);
+      put(car, car, 0, 0, 0, speed);
+    }, false, ['up']);
+    const a = l.mine(l.a.player.vehicle!), b = l.mine(l.b.player.vehicle!);
+    let heard = false;
+    l.c.audio.crash = () => { heard = true; };
+    l.input.hold('up');
+    let last: ReturnType<typeof drawn> | undefined;
+    for (let i = 0; i < 60 && !heard; i++) {
+      if (i === turn) l.hold(['up', 'left']);
+      l.tick();
+      const now = drawn(b);
+      // Catch up on approach, without a multi-metre jump at contact.
+      if (last) expect(Math.hypot(now.x - last.x, now.y - last.y) / M).toBeLessThan(1.5);
+      last = now;
+    }
+    expect(heard).toBe(true);
+    const m = { nx: 0, ny: 0, depth: 0 };
+    expect(l.c.physics.obbOverlap(drawn(a), drawn(b), m, 0.3 * M)).toBe(true);
+    expect(Math.abs(m.depth) / M).toBeLessThan(0.3);
+  });
+
   it('two cars that meet after a late turn of the wheel are never drawn inside each other', () => {
     // both at 20 m/s towards each other, Боби 2.5 m to the left: they would pass, until Боби steers in
     const lateTurn = (steerAt: number, settle: boolean): { deepest: number; hit: boolean } => {

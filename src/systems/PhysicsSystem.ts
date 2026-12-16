@@ -291,8 +291,11 @@ export class PhysicsSystem {
     if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);
   }
 
-  /** Separating-axis test between two oriented boxes. Normal points from A to B. */
-  obbOverlap(a: Box, b: Box, out: Manifold): boolean {
+  /**
+   * Separating-axis test between two oriented boxes. Normal points from A to B.
+   * With a positive margin the view can also measure near misses (negative depth).
+   */
+  obbOverlap(a: Box, b: Box, out: Manifold, margin = 0): boolean {
     const ca = Math.cos(a.angle),
       sa = Math.sin(a.angle),
       cb = Math.cos(b.angle),
@@ -308,7 +311,7 @@ export class PhysicsSystem {
       const rb = b.halfL * Math.abs(cb * ax + sb * ay) + b.halfW * Math.abs(-sb * ax + cb * ay);
       const d = dx * ax + dy * ay;
       const overlap = ra + rb - Math.abs(d);
-      if (overlap <= 0) return false;
+      if (overlap <= -margin) return false;
       if (overlap < out.depth) {
         out.depth = overlap;
         const s = d < 0 ? -1 : 1;
