@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-16
 
+**Knocks between cars happen in the browser at once: the full rollback, no shortcut.**
+The owner saw that hitting another car in the shared world looked like driving into it
+and then, about half a second later, the car moving ("изглежда сякаш влизам в другата
+кола и тогава тя се мести, все едно има едни 500мс лаг"). Offered a quick local check, a
+Rocket League-like rollback of the nearby cars, or trusting the browser, they chose the
+whole rollback at once: "защо не направо пълно Б? никой не играе ограта, трябва ни
+финално и правилно решение, нямаме бърза работа". So the browser moves its own car and
+the cars near it in the present with the server's own physics, and on each snapshot puts
+them back where the server had them and plays its steps since again (`net/Prediction.ts`);
+the server still decides everything. Asked whether a ready library solves it ("няма ли
+готови библиотеки, които решават въпроса?"): none does for a browser game with its own car
+physics; what libraries give (rooms, the line, state sync) we already have.
+
 **The game server in its own AWS account.** "we need to migrate from current aws account to a
 new one", with the profile `poligona`. The machine, its bucket, its role and its
 secrets moved to the game's own account; the Elastic IP moved with them, so the DNS of

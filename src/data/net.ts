@@ -15,9 +15,19 @@ export const NET = {
   nameMax: 18,
   /** A player the server has not heard from this long (seconds) is let go. */
   idleTimeout: 20,
-  /** Own body: an error past this (metres) is a jump to where the server says, not a glide. */
+  /**
+   * Cars this near a player's browser (metres) are moved on ahead of the server there, in
+   * the present, so knocks happen at once (`net/Prediction.ts`); they go back to being drawn
+   * in the past past `release`. At most `max` of them, the soonest to touch first (the gap
+   * left after `horizon` seconds of closing in: a car coming at you outranks a parked one
+   * beside you; one already moved on here counts `stay` metres nearer, so cars near the
+   * cut do not flap in and out); a phone moves fewer (`phoneMax`). A line so slow that
+   * more than `replayMax` steps wait for the server's word takes it as it is.
+   */
+  predict: { radius: 80, release: 110, max: 32, phoneMax: 16, horizon: 1, stay: 10, replayMax: 90 },
+  /** A correction past this (metres) is a jump to where the server says, not a glide. */
   snapMetres: 6,
-  /** How fast the own body glides to where the server says (per second). */
+  /** How fast a correction glides away in the view (per second). */
   correctRate: 10,
   /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
   commandQueue: 8,

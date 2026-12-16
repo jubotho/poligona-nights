@@ -1,6 +1,6 @@
 import { AudioSynth } from '../core/AudioSynth';
 import { InputManager } from '../core/InputManager';
-import { Rng, angleLerp, lerp } from '../core/math';
+import { M, Rng, angleDiff, angleLerp, lerp } from '../core/math';
 import type { DialogNode, DialogTree } from '../data/dialogs';
 import { NET } from '../data/net';
 import { getNpcType } from '../data/npcs';
@@ -23,7 +23,7 @@ interface Sample {
   y: number;
   a: number;
 }
-type Moving = { x: number; y: number; angle: number; px: number; py: number; pangle: number };
+type Moving = { x: number; y: number; angle: number; px: number; py: number; pangle: number; ox: number; oy: number; oa: number };
 
 /** Ids a browser's own things start from, far above the server's. */
 const OWN_IDS = 1_000_000_000;
@@ -40,6 +40,12 @@ export class Mirror {
   private readonly npcs = new Map<number, Npc>();
   private readonly players = new Map<number, Slot>();
   private readonly track = new Map<Moving, Sample[]>();
+  /** The server's last word on each car (a row not sent: as it was). */
+  private readonly rows = new Map<Vehicle, VehicleRow>();
+  /** Cars moved on ahead of the server here (`Prediction`), not drawn in the past. */
+  readonly ahead = new Set<Vehicle>();
+  /** Cars just handed back from `ahead`: they glide from where they were shown to the past. */
+  private readonly released = new Map<Vehicle, { x: number; y: number; a: number }>();
   private readonly rng = new Rng(1);
   private quest: QuestDef | null = null;
   private node: DialogNode | null = null;
@@ -65,6 +71,17 @@ export class Mirror {
 
   vehicle(id: number): Vehicle | null {
     return id ? (this.vehicles.get(id) ?? null) : null;
+  }
+
+  /** What the server last said of this car, at the step it last played. */
+  row(v: Vehicle): VehicleRow | undefined {
+    return this.rows.get(v);
+  }
+
+  /** No longer moved on ahead: drawn in the past again, from where it was shown. */
+  release(v: Vehicle): void {
+    this.ahead.delete(v);
+    this.released.set(v, { x: v.x + v.ox, y: v.y + v.oy, a: v.angle + v.oa });
   }
 
   apply(s: Snapshot, now: number): void {
@@ -120,23 +137,32 @@ export class Mirror {
     o.alive = false;
     map.delete(id);
     this.track.delete(o);
+    if (o instanceof Vehicle) {
+      this.rows.delete(o);
+      this.ahead.delete(o);
+      this.released.delete(o);
+    }
   }
 
-  private sample(o: Moving, t: number, x: number, y: number, a: number): void {
+  private sample(o: Moving, t: number, x: number, y: number, a: number, move = true): void {
     let list = this.track.get(o);
     if (!list) {
       this.track.set(o, (list = []));
-      o.x = o.px = x;
-      o.y = o.py = y;
-      o.angle = o.pangle = a;
+      if (move) {
+        o.x = o.px = x;
+        o.y = o.py = y;
+        o.angle = o.pangle = a;
+      }
     }
     list.push({ t, x, y, a });
     if (list.length > 6) list.shift();
   }
 
-  private vehicleRow([id, x, y, angle, vx, vy, steer, f, health, skid, driverSlot]: VehicleRow, t: number): void {
+  private vehicleRow(row: VehicleRow, t: number): void {
+    const [id, x, y, angle, vx, vy, steer, f, health, skid, driverSlot] = row;
     const v = this.vehicles.get(id);
     if (!v) return;
+    this.rows.set(v, row);
     v.wreck = !!(f & VF.wreck);
     v.onFire = !!(f & VF.onFire);
     v.sirenOn = !!(f & VF.siren);
@@ -155,6 +181,11 @@ export class Mirror {
     // the car this player drives is theirs to move (SharedClient): the rest follow the server
     if (v === this.me.player.vehicle) {
       this.track.delete(v);
+      return;
+    }
+    // a car moved on ahead here (`Prediction`) is put where the server says by it, from its row
+    if (this.ahead.has(v)) {
+      this.sample(v, t, x, y, angle, false);
       return;
     }
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
@@ -316,7 +347,7 @@ export class Mirror {
     const t = this.serverNow(now) - NET.interpDelay;
     const mine = this.me.player.vehicle;
     for (const [o, list] of this.track) {
-      if (o === mine) continue;
+      if (o === mine || this.ahead.has(o as Vehicle)) continue;
       let a = list[0]!,
         b = a;
       for (const smp of list) {
@@ -331,6 +362,14 @@ export class Mirror {
       o.x = o.px = lerp(a.x, b.x, k);
       o.y = o.py = lerp(a.y, b.y, k);
       o.angle = o.pangle = angleLerp(a.a, b.a, k);
+      const was = this.released.get(o as Vehicle);
+      if (was) {
+        this.released.delete(o as Vehicle);
+        const near = Math.hypot(was.x - o.x, was.y - o.y) < NET.snapMetres * M;
+        o.ox = near ? was.x - o.x : 0;
+        o.oy = near ? was.y - o.y : 0;
+        o.oa = near ? angleDiff(o.angle, was.a) : 0;
+      }
     }
     // legs swing for those who walk; the riders sit where their car is
     for (const n of this.npcs.values()) {

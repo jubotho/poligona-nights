@@ -282,10 +282,14 @@ and reachable by road).
   shared world (`g.shared`: no rooms, no accounts, a name). The game server
   (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
   (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s, and
-  gets snapshots of what changed around it (`net/snapshot.ts`). The browser
-  (`net/SharedClient.ts`, in place of `Game.step`) moves its own car or hero ahead with
-  `PhysicsSystem.predict` and glides away the server's correction; `net/Mirror.ts` draws
-  everyone else a moment in the past, names over them (`render/three/NameTags3D.ts`).
+  gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
+  controls it is driven with. The browser (`net/SharedClient.ts`, in place of
+  `Game.step`) moves its own car or hero and the cars near it (`NET.predict`) on ahead,
+  in the present, with the server's own physics (`PhysicsSystem.predictGroup`: no damage,
+  knocks felt and heard at once); each snapshot puts them back where the server had them
+  and plays this player's steps since again (`net/Prediction.ts`), and what that moves
+  glides away in the view (`ox/oy/oa` on an `Entity`). `net/Mirror.ts` draws everything
+  further a moment in the past, names over the players (`render/three/NameTags3D.ts`).
   Progress stays in the browser's save, brought along on joining; only the server moves
   the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine

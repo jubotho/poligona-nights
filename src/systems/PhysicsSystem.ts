@@ -37,9 +37,9 @@ export class PhysicsSystem {
 
   /**
    * 'world': the game's own step. 'live': a browser of the shared world moving cars ahead
-   * of the game server (`net/Prediction.ts`): nothing is damaged, only the knocks of
-   * `feel`'s car are seen, heard and felt. 'replay': the same, again over steps already
-   * shown, so nothing at all is seen or heard.
+   * of the game server (`net/Prediction.ts`): nothing is damaged, knocks are seen and
+   * heard (the server's sound of them is not played there), `feel` feels its own car's.
+   * 'replay': the same, again over steps already shown, so nothing is seen or heard.
    */
   private mode: 'world' | 'live' | 'replay' = 'world';
   private feel: Slot | null = null;
@@ -101,6 +101,9 @@ export class PhysicsSystem {
     for (const s of g.slots) this.keepInside(s.player.vehicle ?? s.player);
   }
 
+  /** In a browser of the shared world: told of each knock felt live there, so the server's sound of it is not played again. */
+  onKnock: ((x: number, y: number) => void) | null = null;
+
   /**
    * One step of a few cars (and a hero on foot) the way `step` moves them, for a browser
    * of the shared world that runs ahead of the game server (`net/Prediction.ts`): each
@@ -121,7 +124,8 @@ export class PhysicsSystem {
           v.speed = 0;
           continue;
         }
-        if (v.driver === 'player') v.surface = this.surfaceAt(v);
+        // the ground under a player's car is looked at only once a step, in the present
+        if (v.driver === 'player' && feel) v.surface = this.surfaceAt(v);
         v.update(dt);
         this.vehicleVsWorld(v);
       }
@@ -130,11 +134,12 @@ export class PhysicsSystem {
         const tractor = cars.find((c) => c.id === t.towedById && c.trailerId === t.id);
         if (tractor) this.g.hitches.pull(tractor, t, dt);
       }
-      // pairs once, the way `step` meets them: the awake one first, of two awake the lower id
-      for (let i = 0; i < cars.length; i++) {
-        for (let k = i + 1; k < cars.length; k++) {
-          let a = cars[i]!,
-            b = cars[k]!;
+      // pairs once, the way `step` meets them: in the order of the ids, the awake one first, of two awake the lower id
+      const byId = [...cars].sort((a, b) => a.id - b.id);
+      for (let i = 0; i < byId.length; i++) {
+        for (let k = i + 1; k < byId.length; k++) {
+          let a = byId[i]!,
+            b = byId[k]!;
           if (!a.alive || !b.alive || Hitches.coupled(a, b)) continue;
           const aAwake = a.occupied || Math.abs(a.vx) + Math.abs(a.vy) >= 0.5,
             bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
@@ -155,12 +160,6 @@ export class PhysicsSystem {
       this.mode = 'world';
       this.feel = null;
     }
-  }
-
-  /** One body alone, ahead of the server (until the browser predicts the cars around it too). */
-  predict(body: Vehicle | Player, dt: number): void {
-    if (body instanceof Vehicle) this.predictGroup([body], null, dt, null);
-    else this.predictGroup([], body, dt, null);
   }
 
   /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
@@ -259,9 +258,6 @@ export class PhysicsSystem {
   private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean, other: Vehicle | null = null): void {
     const g = this.g;
     if (this.mode === 'replay') return;
-    // ahead of the server only this player's own knocks: the rest it tells
-    const mine = this.feel?.player.vehicle;
-    if (this.mode === 'live' && (!mine || (v !== mine && other !== mine))) return;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5 || v.impactCooldown > 0) return;
@@ -273,7 +269,9 @@ export class PhysicsSystem {
     if (ms > 9) g.fx.glass(x, y, 5);
     g.audio.crash(k, x, y);
     if (this.mode === 'live') {
-      this.feel?.camera.addTrauma(k * 0.55);
+      this.onKnock?.(x, y);
+      const mine = this.feel?.player.vehicle;
+      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55);
       return;
     }
     g.driverOf(v)?.camera.addTrauma(k * 0.55);

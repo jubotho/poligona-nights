@@ -1,12 +1,12 @@
 import type { Action } from '../core/InputManager';
-import { M, angleDiff } from '../core/math';
+import { M } from '../core/math';
 import { NET } from '../data/net';
-import type { Player } from '../entities/Player';
-import type { Vehicle } from '../entities/Vehicle';
+import type { Entity } from '../entities/Entity';
 import type { Game } from '../Game';
 import type { Intent } from '../game/Intents';
 import type { Slot } from '../game/Slot';
 import { Mirror } from './Mirror';
+import { Prediction } from './Prediction';
 import type { NetClient } from './NetClient';
 import type { Snapshot, StepCmd } from './protocol';
 import { playCues } from './SoundCues';
@@ -15,24 +15,23 @@ import { playCues } from './SoundCues';
 const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run'];
 /** Seconds between saves of what the server says this player has. */
 const SAVE_EVERY = 20;
+const STEP = 1 / 60;
 
-interface Predicted {
-  seq: number;
-  x: number;
-  y: number;
-  a: number;
-  vx: number;
-  vy: number;
+/** What is left of a correction in the view shrinks by `k` each step. */
+function glide(e: Entity, k: number): void {
+  if (e.ox === 0 && e.oy === 0 && e.oa === 0) return;
+  e.ox = Math.abs(e.ox) < 0.05 ? 0 : e.ox * k;
+  e.oy = Math.abs(e.oy) < 0.05 ? 0 : e.oy * k;
+  e.oa = Math.abs(e.oa) < 0.0005 ? 0 : e.oa * k;
 }
 
 /**
  * This browser in the shared world. Instead of stepping the game it sends, each fixed
  * step, what the player holds (and, as they happen, what they do: intents), moves the
- * player's own car or hero ahead at once with the same physics the server will use, and
- * draws everything else as the server's snapshots tell (`Mirror`). When the server's word
- * on the own body comes back (`ack`: the last step it played), the difference from what
- * was predicted for that step is glided away, or jumped when it is large (a crash, being
- * put somewhere).
+ * player and the cars near them on ahead of the server with the server's own physics
+ * (`Prediction`), and draws everything further as the server's snapshots tell (`Mirror`).
+ * Each snapshot puts the near cars back where the server had them and plays the steps
+ * since again, so a knock is felt at once and the server still has the last word.
  */
 export class SharedClient {
   readonly mirror: Mirror;
@@ -41,11 +40,7 @@ export class SharedClient {
   private seq = 1;
   private pending: StepCmd[] = [];
   private intents: [number, Intent][] = [];
-  private history: Predicted[] = [];
-  /** What is still to glide away of the server's corrections (the body ends up `corr` further). */
-  private corr = { x: 0, y: 0, a: 0 };
-  /** Snapshots about steps before this one were predicted for a body since replaced: nothing to compare. */
-  private trustFrom = 0;
+  private readonly prediction: Prediction;
   private sinceSave = 0;
 
   constructor(
@@ -55,18 +50,17 @@ export class SharedClient {
     private readonly clock: () => number,
   ) {
     this.mirror = new Mirror(g, me);
-    // what the player does between steps belongs before the next one (`seq`)
+    this.prediction = new Prediction(g, me, this.mirror);
+    // what the player does between steps belongs before the next one (`seq`); a jump is seen at once
     me.controls.intend = (it) => {
       this.intents.push([this.seq, it]);
+      const p = me.player;
+      if (it.do === 'jump' && !p.vehicle && !p.dead) p.wantJump = true;
       return true;
     };
     net.onMessage((msg) => {
       if (msg.t === 'snap') this.onSnapshot(msg);
     });
-  }
-
-  private body(): Vehicle | Player {
-    return this.me.player.vehicle ?? this.me.player;
   }
 
   /** One fixed step (60 a second), in place of `Game.step`. */
@@ -77,8 +71,6 @@ export class SharedClient {
     const p = s.player;
     const inp = s.input;
     const free = s.state === 'playing' && !s.mapOpen;
-    p.beginStep();
-    p.vehicle?.beginStep();
 
     this.pending.push({
       held: free ? HELD.filter((a) => inp.isDown(a)) : [],
@@ -89,34 +81,20 @@ export class SharedClient {
 
     if (free) s.controls.drive();
     else {
+      // as the server has it (`Slot.drive`): out of the action the hero stands, the car brakes
       p.moveX = p.moveY = 0;
-      if (p.vehicle) p.vehicle.input.throttle = p.vehicle.input.steer = 0;
+      const v = p.vehicle;
+      if (v) {
+        v.input.throttle = v.input.steer = 0;
+        v.input.brake = 1;
+      }
     }
-    const v = p.vehicle;
-    if (v) {
-      g.physics.predict(v, dt);
-      p.x = v.x;
-      p.y = v.y;
-      p.angle = v.angle;
-    } else {
-      p.update(dt);
-      g.physics.predict(p, dt);
-    }
-    const b = this.body();
-    const k = 1 - Math.exp(-NET.correctRate * dt);
-    b.x += this.corr.x * k;
-    b.y += this.corr.y * k;
-    b.angle += this.corr.a * k;
-    this.corr.x -= this.corr.x * k;
-    this.corr.y -= this.corr.y * k;
-    this.corr.a -= this.corr.a * k;
-    if (v) {
-      p.x = v.x;
-      p.y = v.y;
-    }
-    // kept as where the body will be once the gliding is done, so a correction is never counted twice
-    this.history.push({ seq, x: b.x + this.corr.x, y: b.y + this.corr.y, a: b.angle + this.corr.a, vx: b.vx, vy: b.vy });
-    if (this.history.length > 240) this.history.shift();
+    this.prediction.step(seq, dt);
+
+    // corrections glide away in the view
+    const k = Math.exp(-NET.correctRate * dt);
+    for (const v of g.vehicles) glide(v, k);
+    for (const o of g.slots) glide(o.player, k);
 
     g.time += dt;
     g.carDamage.updateLooks(dt);
@@ -146,54 +124,25 @@ export class SharedClient {
     this.mirror.apply(snap, this.clock());
     const p = s.player;
     const told = this.mirror.vehicle(snap.me.body[8]);
-    const changed = !this.ready || hero !== p || before !== told;
+    // got in or out, or a new hero: no glide from what was shown
+    const jump = !this.ready || hero !== p || before !== told;
     p.vehicle = told;
     // what the server took away is gone here too (nothing else sweeps this game)
     if (g.vehicles.some((v) => !v.alive)) g.vehicles = g.vehicles.filter((v) => v.alive);
     if (g.npcs.some((n) => !n.alive)) g.npcs = g.npcs.filter((n) => n.alive);
 
-    // the server's word on the body, at the step it last played
-    const [, bx, by, ba, bvx, bvy] = snap.me.body;
-    let server: { x: number; y: number; a: number; vx: number; vy: number } | null = { x: bx, y: by, a: ba, vx: bvx, vy: bvy };
-    if (told) {
-      const row = snap.v.find((r) => r[0] === told.id);
-      server = row ? { x: row[1], y: row[2], a: row[3], vx: row[4], vy: row[5] } : null;
-    }
-    const at = this.history.find((h) => h.seq === snap.ack);
-    this.history = this.history.filter((h) => h.seq > snap.ack);
-    const b = this.body();
-    if (server && (changed || (snap.ack >= this.trustFrom && (!at || Math.hypot(server.x - at.x, server.y - at.y) > NET.snapMetres * M)))) {
-      // got in or out, was put somewhere, or far off: take the server's word as it is
-      b.x = b.px = server.x;
-      b.y = b.py = server.y;
-      b.angle = b.pangle = server.a;
-      b.vx = server.vx;
-      b.vy = server.vy;
-      this.corr = { x: 0, y: 0, a: 0 };
-      this.history = [];
-      this.trustFrom = this.seq;
-    } else if (server && at && snap.ack >= this.trustFrom) {
-      // off by a little: the steps since then were off by as much, and the body glides there
-      const e = { x: server.x - at.x, y: server.y - at.y, a: angleDiff(at.a, server.a), vx: server.vx - at.vx, vy: server.vy - at.vy };
-      for (const h of this.history) {
-        h.x += e.x;
-        h.y += e.y;
-        h.a += e.a;
-        h.vx += e.vx;
-        h.vy += e.vy;
-      }
-      this.corr.x += e.x;
-      this.corr.y += e.y;
-      this.corr.a += e.a;
-      b.vx += e.vx;
-      b.vy += e.vy;
-    }
-    if (told) {
-      p.x = told.x;
-      p.y = told.y;
-    }
+    this.prediction.rewind(snap, STEP, jump);
 
-    playCues(s.audio, snap.cues);
+    // a knock felt here as it happened is not heard again; one not seen coming is heard, and felt when it is this player's
+    const cues = snap.cues.filter((c) => {
+      if (c[0] !== 'crash') return true;
+      const [, k = 0, x = NaN, y = NaN] = c;
+      if (this.prediction.felt(x, y, snap.ack)) return false;
+      const mine = p.vehicle;
+      if (mine && Math.hypot(x - mine.x, y - mine.y) < Math.max(mine.halfL, mine.halfW) + 2 * M) s.camera.addTrauma(k * 0.55);
+      return true;
+    });
+    playCues(s.audio, cues);
     for (const [x, y, r] of snap.booms) g.fx.explosionFx(x, y, r);
     for (const [text, x, y, color, size] of snap.pops) g.fx.popup(text, x, y, color, size);
     this.ready = true;
