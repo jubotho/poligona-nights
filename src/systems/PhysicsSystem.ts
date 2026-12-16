@@ -26,6 +26,14 @@ interface Manifold {
  *  - people out of standing cars (moving cars pass through them: nobody gets hurt),
  *  for every player (`g.slots`) alike.
  */
+const idOrder = (a: Vehicle, b: Vehicle): number => a.id - b.id;
+
+/** The cars in the order of their ids (as they already are, nearly always: no copy then). */
+function byId(cars: readonly Vehicle[]): readonly Vehicle[] {
+  for (let i = 1; i < cars.length; i++) if (cars[i]!.id < cars[i - 1]!.id) return [...cars].sort(idOrder);
+  return cars;
+}
+
 export class PhysicsSystem {
   private contact: Contact = { nx: 0, ny: 0, depth: 0, building: null };
   private manifold: Manifold = { nx: 0, ny: 0, depth: 0 };
@@ -33,7 +41,6 @@ export class PhysicsSystem {
   private cB: Vec2[] = [];
   private nearV: Vehicle[] = [];
   private nearN: Npc[] = [];
-  private groundTick = 0;
 
   /**
    * 'world': the game's own step. 'live': a browser of the shared world moving cars ahead
@@ -48,37 +55,17 @@ export class PhysicsSystem {
 
   step(dt: number): void {
     const g = this.g;
-    this.groundTick++;
 
-    // ---- vehicles: integrate, then walls
-    for (const v of g.vehicles) {
-      if (!v.alive || v.towedById) continue; // trailers follow their tractor (below)
-      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
-      if (!moving) {
-        v.skid = 0;
-        v.speed = 0;
-        continue;
-      }
-      if (v.driver === 'player' && this.groundTick % 6 === 0) v.surface = this.surfaceAt(v);
-      v.update(dt);
-      this.vehicleVsWorld(v);
-    }
+    // ---- vehicles: integrate, then walls; then each other (the same two routines a browser runs ahead with)
+    const cars = byId(g.vehicles);
+    this.moveCars(cars, dt);
     g.hitches.follow(dt);
     g.rebuildGrids();
-
-    // ---- vehicles vs vehicles
-    for (const a of g.vehicles) {
-      if (!a.alive) continue;
-      if (!a.occupied && Math.abs(a.vx) + Math.abs(a.vy) < 0.5) continue; // asleep: only hit by awake ones
+    this.meetCars(cars, (a) => {
       this.nearV.length = 0;
       g.vehicleGrid.queryRadius(a.x, a.y, a.radius + 4 * M, this.nearV);
-      for (const b of this.nearV) {
-        if (b === a || !b.alive || Hitches.coupled(a, b)) continue;
-        const bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
-        if (bAwake && b.id < a.id) continue; // awake pairs are handled once
-        this.vehicleVsVehicle(a, b);
-      }
-    }
+      return this.nearV.sort(idOrder);
+    });
 
     // ---- people
     for (const s of g.slots) {
@@ -116,38 +103,14 @@ export class PhysicsSystem {
     this.mode = feel ? 'live' : 'replay';
     this.feel = feel;
     try {
-      for (const v of cars) {
-        if (!v.alive || v.towedById) continue;
-        const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
-        if (!moving) {
-          v.skid = 0;
-          v.speed = 0;
-          continue;
-        }
-        // the ground under a player's car is looked at only once a step, in the present
-        if (v.driver === 'player' && feel) v.surface = this.surfaceAt(v);
-        v.update(dt);
-        this.vehicleVsWorld(v);
-      }
-      for (const t of cars) {
+      const group = byId(cars);
+      this.moveCars(group, dt);
+      for (const t of group) {
         if (!t.alive || !t.towedById) continue;
-        const tractor = cars.find((c) => c.id === t.towedById && c.trailerId === t.id);
+        const tractor = group.find((c) => c.id === t.towedById && c.trailerId === t.id);
         if (tractor) this.g.hitches.pull(tractor, t, dt);
       }
-      // pairs once, the way `step` meets them: in the order of the ids, the awake one first, of two awake the lower id
-      const byId = [...cars].sort((a, b) => a.id - b.id);
-      for (let i = 0; i < byId.length; i++) {
-        for (let k = i + 1; k < byId.length; k++) {
-          let a = byId[i]!,
-            b = byId[k]!;
-          if (!a.alive || !b.alive || Hitches.coupled(a, b)) continue;
-          const aAwake = a.occupied || Math.abs(a.vx) + Math.abs(a.vy) >= 0.5,
-            bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
-          if (!aAwake && !bAwake) continue;
-          if (!aAwake || (bAwake && b.id < a.id)) [a, b] = [b, a];
-          this.vehicleVsVehicle(a, b);
-        }
-      }
+      this.meetCars(group, () => group);
       if (hero && !hero.vehicle) {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
@@ -159,6 +122,47 @@ export class PhysicsSystem {
     } finally {
       this.mode = 'world';
       this.feel = null;
+    }
+  }
+
+  /**
+   * Each car's own motion for a step, then the walls. The one routine for the game's own
+   * step and for a browser of the shared world running ahead of it (`predictGroup`), so
+   * the two cannot drift apart; `cars` in the order of their ids.
+   */
+  private moveCars(cars: readonly Vehicle[], dt: number): void {
+    for (const v of cars) {
+      if (!v.alive || v.towedById) continue; // trailers follow their tractor
+      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
+      if (!moving) {
+        v.skid = 0;
+        v.speed = 0;
+        continue;
+      }
+      // the ground under a player's car, where it is at this step (the same on the server, live and played again)
+      if (v.driver === 'player') v.surface = this.surfaceAt(v);
+      v.update(dt);
+      this.vehicleVsWorld(v);
+    }
+  }
+
+  /**
+   * The cars against each other, in one fixed order wherever it runs: the awake ones in
+   * the order of their ids, each against its neighbours (`near`, in the order of their ids
+   * too). A sleeping car is only hit, never the one that hits; two awake ones meet once,
+   * the lower id first. With three or more touching the order decides the outcome, so the
+   * game's step and a browser running ahead share this very loop.
+   */
+  private meetCars(cars: readonly Vehicle[], near: (a: Vehicle) => readonly Vehicle[]): void {
+    for (const a of cars) {
+      if (!a.alive) continue;
+      if (!a.occupied && Math.abs(a.vx) + Math.abs(a.vy) < 0.5) continue; // asleep: only hit by awake ones
+      for (const b of near(a)) {
+        if (b === a || !b.alive || Hitches.coupled(a, b)) continue;
+        const bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
+        if (bAwake && b.id < a.id) continue; // awake pairs are handled once
+        this.vehicleVsVehicle(a, b);
+      }
     }
   }
 
