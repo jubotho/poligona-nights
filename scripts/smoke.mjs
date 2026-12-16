@@ -771,39 +771,24 @@ async function sharedChecks() {
       const m = { nx: 0, ny: 0, depth: 0 };
       return physics.obbOverlap(box(v, grow), box(bobi, grow), m) ? m.depth : 0;
     };
-    // the touch itself is the physics' (the two boxes within a centimetre); what it does is judged as drawn
-    const touching = () => {
-      const m = { nx: 0, ny: 0, depth: 0 };
-      const grown = (o) => ({ x: o.x, y: o.y, angle: o.angle, halfL: o.halfL + 0.07, halfW: o.halfW + 0.07 });
-      return physics.obbOverlap(grown(v), grown(bobi), m);
-    };
     const drawn = () => ({ x: bobi.x + bobi.ox, y: bobi.y + bobi.oy });
     const far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y) / 14;
     // where Боби's car was drawn at each step of the present
     const trail = [];
-    let step = 0, touched = -1, pushed = -1, deepest = 0, knocked = false, base = null, stoodStill = 0;
-    // the physics tells of each knock felt here: on Боби's car itself (within 30 cm of its sides), not a kerb beside it
-    const told = physics.onKnock;
-    physics.onKnock = (x, y) => {
-      told?.(x, y);
-      const c = Math.cos(bobi.angle), sn = Math.sin(bobi.angle), dx = x - bobi.x, dy = y - bobi.y;
-      if (Math.abs(dx * c + dy * sn) < bobi.halfL + 0.3 * 14 && Math.abs(-dx * sn + dy * c) < bobi.halfW + 0.3 * 14) knocked = true;
-    };
-    // after each step of the present (not one played again): do they touch, has Боби's car been shoved
-    const predict = physics.predictGroup;
-    physics.predictGroup = (cars, hero, dt, feel) => {
-      predict.call(physics, cars, hero, dt, feel);
-      if (!feel) return;
+    let step = 0, touched = -1, pushed = -1, deepest = 0, base = null, stoodStill = 0;
+    // Sample after the live step, including the glides and contact correction.
+    const client = window.__client, advance = client.step;
+    client.step = (dt) => {
+      advance.call(client, dt);
       trail[step] = drawn();
       deepest = Math.max(deepest, depth());
-      if (touched < 0 && step > 40 && (knocked || touching())) {
+      if (touched < 0 && step > 40 && depth(0.05 * 14) > 0) {
         touched = step;
         // shoved from where it stood a moment before the touch; and it did stand there, well before
         base = trail[step - 4];
         stoodStill = far(trail[step - 10], trail[step - 40]);
         for (let k = step - 3; k < step && pushed < 0; k++) if (far(trail[k], base) > 0.03) pushed = k;
       }
-      knocked = false;
       if (touched >= 0 && pushed < 0 && far(trail[step], base) > 0.03) pushed = step;
       step++;
     };
@@ -828,8 +813,7 @@ async function sharedChecks() {
       if (touched >= 0 && step - touched > 90) break;
     }
     for (const k of ['up', 'down', 'left', 'right']) inp.hold(k, false);
-    physics.onKnock = told;
-    physics.predictGroup = predict;
+    client.step = advance;
     if (touched < 0) return { why: "Ана never reached Боби's car" };
     return { lagSteps: pushed < 0 ? null : pushed - touched, deep: +(deepest / 14).toFixed(3), shoved: +far(drawn(), base).toFixed(2), stoodStill: +stoodStill.toFixed(3) };
   });
@@ -839,7 +823,7 @@ async function sharedChecks() {
     // drawn deep in the other car. Early is no fault here: a headless page with a software GPU makes some 35
     // steps a second, so the server (60) drives on with the keys last held and is ahead of it; how exact the
     // browser is on a line that keeps up is tests/rollback.test.ts and tests/net.test.ts
-    !knock.why && knock.lagSteps !== null && knock.lagSteps >= -12 && knock.lagSteps <= 3 && knock.shoved > 0.3 && knock.deep < 0.6,
+    !knock.why && knock.lagSteps !== null && knock.stoodStill < 0.1 && knock.lagSteps >= -3 && knock.lagSteps <= 3 && knock.shoved > 0.3 && knock.deep < 0.6,
     JSON.stringify(knock),
   );
 

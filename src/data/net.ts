@@ -37,7 +37,9 @@ export const NET = {
   handoffSnap: 40,
   /** How fast a correction glides away in the view (per second). */
   correctRate: 10,
-  /** The most a glide adds to how fast a thing seems to move (m/s): a long one takes its time. */
+  /** Seconds before contact over which to close a visible gap left by gliding cars. */
+  contactLead: 0.25,
+  /** Speed limit for ordinary glides (m/s). Cars about to touch can catch up faster. */
   glideSpeed: 12,
   /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
   commandQueue: 8,

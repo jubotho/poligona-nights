@@ -4,6 +4,7 @@ import type { Entity } from '../entities/Entity';
 import type { DriveInput, Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+import { Hitches } from '../systems/Hitches';
 import type { Box, Manifold } from '../systems/PhysicsSystem';
 import type { Mirror } from './Mirror';
 import type { Snapshot, VehicleRow } from './protocol';
@@ -209,7 +210,7 @@ export class Prediction {
    * glides can cross. Then both are pushed apart along the line of the overlap, by what
    * the view adds to how deep the cars really are in each other. Each step, after the glide.
    */
-  settle(): void {
+  settle(dt: number): void {
     const cars = this.group;
     const physics = this.g.physics;
     for (let i = 0; i < cars.length; i++) {
@@ -217,10 +218,11 @@ export class Prediction {
       for (let k = i + 1; k < cars.length; k++) {
         const b = cars[k]!;
         if (a.ox === 0 && a.oy === 0 && a.oa === 0 && b.ox === 0 && b.oy === 0 && b.oa === 0) continue;
+        if (Hitches.coupled(a, b)) continue;
         const reach = a.radius + b.radius;
+        const really = this.closeGap(a, b, dt);
         if (Math.abs(a.x + a.ox - b.x - b.ox) > reach || Math.abs(a.y + a.oy - b.y - b.oy) > reach) continue;
         if (!physics.obbOverlap(shown(a, this.boxA), shown(b, this.boxB), this.seen)) continue;
-        const really = physics.obbOverlap(a, b, this.real) ? this.real.depth : 0;
         const d = (this.seen.depth - really) / 2;
         if (d <= 0) continue;
         a.ox -= this.seen.nx * d;
@@ -229,6 +231,39 @@ export class Prediction {
         b.oy += this.seen.ny * d;
       }
     }
+  }
+
+  /**
+   * Two independent glides can leave daylight between bumpers at the sound of a
+   * knock. Spend that extra distance over the remaining steps to contact. Keep
+   * sideways motion and any offset the cars share. Return the real overlap so the
+   * view can also correct the opposite error without testing the boxes again.
+   */
+  private closeGap(a: Vehicle, b: Vehicle, dt: number): number {
+    const vx = a.vx - b.vx, vy = a.vy - b.vy;
+    const touch = 0.01 * M;
+    const margin = Math.max(touch, Math.hypot(vx, vy) * NET.contactLead);
+    const reach = a.radius + b.radius + margin;
+    if (Math.abs(a.x - b.x) > reach || Math.abs(a.y - b.y) > reach) return 0;
+    if (!this.g.physics.obbOverlap(a, b, this.real, margin)) return 0;
+
+    const { nx, ny, depth } = this.real;
+    const closing = vx * nx + vy * ny;
+    const gap = -depth;
+    if (gap >= touch && gap >= closing * NET.contactLead) return 0;
+    const backA = -(a.ox * nx + a.oy * ny), backB = b.ox * nx + b.oy * ny;
+    const extra = backA + backB;
+    if (extra > 0) {
+      // At contact the impulse may already have reversed the closing speed.
+      const fraction = gap < touch ? 1 : closing * dt / (gap + closing * dt);
+      const moveA = Math.min(extra, Math.max(0, backA)) * fraction;
+      const moveB = extra * fraction - moveA;
+      a.ox += nx * moveA;
+      a.oy += ny * moveA;
+      b.ox -= nx * moveB;
+      b.oy -= ny * moveB;
+    }
+    return Math.max(0, depth);
   }
 
   /** A car with the one it is coupled to (its trailer or its tractor), when the server has told of it. */

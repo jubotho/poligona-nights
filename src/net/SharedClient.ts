@@ -107,7 +107,7 @@ export class SharedClient {
       most = NET.glideSpeed * M * dt;
     for (const v of g.vehicles) glide(v, k, most);
     for (const o of g.slots) glide(o.player, k, most);
-    this.prediction.settle();
+    this.prediction.settle(dt);
 
     g.time += dt;
     g.carDamage.updateLooks(dt);
