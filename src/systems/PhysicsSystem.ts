@@ -7,7 +7,7 @@ const SOLID_BELOW = 2 * M;
 import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Player } from '../entities/Player';
-import type { Vehicle } from '../entities/Vehicle';
+import { Vehicle } from '../entities/Vehicle';
 import type { Contact } from '../world/WorldMap';
 
 interface Manifold {
@@ -34,6 +34,9 @@ export class PhysicsSystem {
   private nearN: Npc[] = [];
   private groundTick = 0;
 
+  /** Inside `predict`: no damage, no sound (the server's word on them follows). */
+  private predicting = false;
+
   constructor(private readonly g: Game) {}
 
   step(dt: number): void {
@@ -49,10 +52,7 @@ export class PhysicsSystem {
         v.speed = 0;
         continue;
       }
-      if (v.driver === 'player' && this.groundTick % 6 === 0) {
-        const ground = g.world.groundAt(v.x, v.y);
-        v.surface = ground === 'road' || ground === 'parking' || ground === 'commercial' || ground === 'industrial' || ground === 'plaza' || ground === 'ground' ? 1 : 0.7;
-      }
+      if (v.driver === 'player' && this.groundTick % 6 === 0) v.surface = this.surfaceAt(v);
       v.update(dt);
       this.vehicleVsWorld(v);
     }
@@ -92,6 +92,32 @@ export class PhysicsSystem {
 
     // ---- keep the players inside the district
     for (const s of g.slots) this.keepInside(s.player.vehicle ?? s.player);
+  }
+
+  /**
+   * Move the body of the player at this browser ahead of the game server (the shared
+   * world, `src/net/SharedClient.ts`): its own motion and the walls, nothing else. What
+   * it hits and what that does the server decides and tells; until then only sparks.
+   */
+  predict(body: Vehicle | Player, dt: number): void {
+    this.predicting = true;
+    if (body instanceof Vehicle) {
+      body.surface = this.surfaceAt(body);
+      body.update(dt);
+      this.vehicleVsWorld(body);
+    } else {
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+      this.circleVsWorld(body);
+    }
+    this.keepInside(body);
+    this.predicting = false;
+  }
+
+  /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
+  private surfaceAt(v: Vehicle): number {
+    const ground = this.g.world.groundAt(v.x, v.y);
+    return ground === 'road' || ground === 'parking' || ground === 'commercial' || ground === 'industrial' || ground === 'plaza' || ground === 'ground' ? 1 : 0.7;
   }
 
   private keepInside(body: { x: number; y: number; vx: number; vy: number }): void {
@@ -174,7 +200,7 @@ export class PhysicsSystem {
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+        if (-vn > 4 * M && !this.predicting) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
       }
       if (!any) break;
     }
@@ -192,6 +218,7 @@ export class PhysicsSystem {
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
     if (ms > 9) g.fx.glass(x, y, 5);
+    if (this.predicting) return;
     g.audio.crash(k, x, y);
     g.driverOf(v)?.camera.addTrauma(k * 0.55);
     if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);

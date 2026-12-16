@@ -118,6 +118,21 @@ export class Game {
   }
 
   /** A player leaves: what was theirs goes, the units after them drive off. */
+  /**
+   * A slot taken as it is, not put at the start: how a browser in the shared world holds
+   * its own player and pictures the others (`src/net/Mirror.ts`), all told by the server.
+   */
+  addSlotAsIs(opts: SlotOptions): Slot {
+    const s = new Slot(this, opts);
+    this.slots.push(s);
+    return s;
+  }
+
+  /** Ids from here on are at least `from`: a browser's own things never take the server's ids. */
+  idsFrom(from: number): void {
+    this.nextId = Math.max(this.nextId, from);
+  }
+
   removeSlot(s: Slot): void {
     const i = this.slots.indexOf(s);
     if (i < 0) return;

@@ -124,9 +124,14 @@ export class FxSystem {
       this.skidHead = (this.skidHead + 1) % MAX_SKIDS;
     }
   }
+  /** Told of every floating text (the game server sends them on to the players). */
+  onPopup: ((p: Popup) => void) | null = null;
+
   popup(text: string, x: number, y: number, color = '#ffffff', size = 14, life = 1.3): void {
     if (this.popups.length > 40) this.popups.shift();
-    this.popups.push({ text, x, y, color, size, born: this.time, life });
+    const p = { text, x, y, color, size, born: this.time, life };
+    this.popups.push(p);
+    this.onPopup?.(p);
   }
 
   /** Full explosion visual: flash, ring, fire ball, smoke column, debris, scorch. */

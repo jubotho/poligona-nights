@@ -206,9 +206,12 @@ export class Slot {
       this.dialog.update(dtFixed);
       this.controls.drive();
     } else {
-      // out of the action (the menu; paused in a shared world): the hero stands, the car rolls to a stop
+      // out of the action (the menu; paused in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
-      if (p.vehicle) p.vehicle.input.throttle = p.vehicle.input.steer = 0;
+      if (p.vehicle) {
+        p.vehicle.input.throttle = p.vehicle.input.steer = 0;
+        p.vehicle.input.brake = 1;
+      }
     }
   }
 

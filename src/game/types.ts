@@ -53,6 +53,8 @@ export interface Toast {
   text: string;
   color: string;
   born: number;
+  /** Told by the game server (the shared world): replaced by its next word, unlike this page's own. */
+  told?: boolean;
 }
 
 export interface PagerMessage {

@@ -55,6 +55,14 @@ async function loadImageryExtras(): Promise<WorldExtras> {
     fetchJson<PhotoCarsData>('imagery/cars.json'),
     fetchJson<CanopyData>('imagery/canopy.json'),
   ]);
+  return imageryExtras(manifest, cars, canopy);
+}
+
+/**
+ * The extras from the imagery files as read (null: not there). The game server reads the
+ * same files from its disk (`server/sharedWorld.ts`), so it parks cars where the browsers do.
+ */
+export function imageryExtras(manifest: ImageryManifest | null, cars: PhotoCarsData | null, canopy: CanopyData | null): WorldExtras {
   if (!manifest || !manifest.levels || Object.keys(manifest.levels).length === 0) return {};
   return {
     imagery: manifest,
@@ -62,6 +70,11 @@ async function loadImageryExtras(): Promise<WorldExtras> {
     photoCars: cars?.cars?.map(([lat, lon, h]) => ({ ...project(lat, lon), angle: ((h - 90) * Math.PI) / 180 })),
     crowns: canopy?.trees?.map(([lat, lon, r]) => ({ ...project(lat, lon), r })),
   };
+}
+
+/** The baked map as read from its file, with its imagery extras; null when the file is not a map. */
+export function bakedWorld(json: unknown, extras: WorldExtras): WorldMap | null {
+  return looksValid(json) ? new WorldMap(parseOsm(json), 'baked', extras) : null;
 }
 
 /**

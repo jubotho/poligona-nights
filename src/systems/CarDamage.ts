@@ -94,10 +94,16 @@ export class CarDamage {
   // -------------------------------------------------------------------- step
   /** After physics: smoke, fire, wrecks and tyre marks of every car. */
   update(dt: number): void {
-    for (const v of this.g.vehicles) if (v.alive) this.effects(v, dt);
+    for (const v of this.g.vehicles) if (v.alive) this.effects(v, dt, true);
   }
 
-  private effects(v: Vehicle, dt: number): void {
+  /** Only how the cars look (smoke, fire, tyre marks), never what happens: a browser in the shared world, whose server decides. */
+  updateLooks(dt: number): void {
+    for (const v of this.g.vehicles) if (v.alive) this.effects(v, dt, false);
+  }
+
+  /** `live`: this game decides (a fire burns out into a blast, a wreck sets the next off). */
+  private effects(v: Vehicle, dt: number, live: boolean): void {
     const fx = this.g.fx;
     if (v.wreck) {
       v.wreckTime += dt;
@@ -109,7 +115,7 @@ export class CarDamage {
       }
       return;
     }
-    if (v.chainTimer >= 0) {
+    if (live && v.chainTimer >= 0) {
       v.chainTimer -= dt;
       if (v.chainTimer < 0) {
         this.explode(v);
@@ -122,7 +128,7 @@ export class CarDamage {
       fx.fire(hood.x, hood.y, 1.3, true);
       if (fx.rng.next() < 0.5) fx.smoke(hood.x, hood.y, 1.5, 0.95, true);
       if (fx.rng.next() < 0.2) fx.light(hood.x, hood.y, 9 * M, '255,150,60', 0.12);
-      if (v.fireTimer <= 0) this.explode(v);
+      if (live && v.fireTimer <= 0) this.explode(v);
     } else if (v.healthFrac < 0.5) {
       v.smokeTimer -= dt;
       if (v.smokeTimer <= 0) {

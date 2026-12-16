@@ -132,10 +132,30 @@ export class VehicleUse {
 
   // ------------------------------------------------------------- the home car
   /** Put the player's own car on its parking place, moving ambient cars out of the way. */
+  /**
+   * The home car's place, or (another player's own car stands there: the shared world)
+   * the nearest free parking place to it.
+   */
+  private freeSpotNear(at: { x: number; y: number; angle: number }): { x: number; y: number; angle: number } {
+    const g = this.s.g;
+    const taken = (x: number, y: number): boolean => g.vehicles.some((o) => o.alive && o.persistent && dist(o.x, o.y, x, y) < 6 * M);
+    if (!taken(at.x, at.y)) return at;
+    let best: { x: number; y: number; angle: number } | null = null,
+      bestD = 160 * M;
+    for (const p of g.world.parkingSpots) {
+      const d = dist(p.x, p.y, at.x, at.y);
+      if (d < bestD && !taken(p.x, p.y)) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best ?? at;
+  }
+
   parkHomeCar(): void {
     const g = this.s.g;
     const cfg = WORLD_CONFIG.starterVehicle;
-    const at = g.world.resolveAnchor(cfg.at);
+    const at = this.freeSpotNear(g.world.resolveAnchor(cfg.at));
     g.clearSpot(at.x, at.y);
     const v = g.spawnVehicle(cfg.vehicle, at.x, at.y, at.angle, { owner: this.s.id });
     v.parked = true;
