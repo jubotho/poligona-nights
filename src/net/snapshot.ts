@@ -153,7 +153,9 @@ export class Snapshots {
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],
       wanted: [w.level, r3(w.heat), r3(w.unseen), w.seen ? 1 : 0, r3(w.hold), r3(w.bustProgress)],
-      quest: q ? [q.def.id, q.index, r3(q.timer), Number.isFinite(q.left) ? r3(q.left) : -1, r3(q.stepTime), q.hint] : null,
+      quest: q
+        ? [q.def.id, q.index, r3(q.timer), Number.isFinite(q.left) ? r3(q.left) : -1, r3(q.stepTime), q.hint, Number.isFinite(q.legLeft) ? r3(q.legLeft) : -1, q.knocks, r3(q.warn), q.warnText]
+        : null,
       dialog: d.node && d.tree ? [d.tree.id, d.nodeId, Math.floor(d.shown), d.choices.map((c) => d.node!.choices?.indexOf(c) ?? -1)] : null,
       prompt: [s.interaction.prompt, r1(s.interaction.promptX), r1(s.interaction.promptY)],
       rings: [...s.interaction.rings],

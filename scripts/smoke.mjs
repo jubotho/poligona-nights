@@ -482,67 +482,67 @@ try {
   // ---- the newer kinds of job: a car found in a search ring (with its keys: no theft), a wait
   // in the pharmacy, places looked at on a night round
   const more = await game(() => {
-    const g = window.__game, M = 14;
+    const g = window.__game, me = window.__me, M = 14;
     const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
     const begin = (template) => {
-      if (g.player.vehicle) g.vehicleUse.leave(true);
-      g.wanted.clear();
+      if (me.player.vehicle) me.vehicleUse.leave(true);
+      me.wanted.clear();
       const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
-      g.player.place(home.x, home.y, 0);
-      g.encounters.reset();
-      const job = g.encounters.meet(8, 60, false, template);
-      return job && g.quests.start(job.quest.id) ? job : null;
+      me.player.place(home.x, home.y, 0);
+      me.encounters.reset();
+      const job = me.encounters.meet(8, 60, false, template);
+      return job && me.quests.start(job.quest.id) ? job : null;
     };
-    const type = () => g.quests.active?.def.steps[g.quests.active.index].type ?? '';
+    const type = () => me.quests.active?.def.steps[me.quests.active.index].type ?? '';
     const out = {};
     // Sasho's car, parked somewhere in the ring
     let job = begin('lost_car');
-    const ring = g.quests.marker();
+    const ring = me.quests.marker();
     const car = job && g.vehicles.find((v) => v.tag === job.quest.id + '.car');
     out.car = { ring: ring ? ring.radius / M : 0, hidden: !!car && Math.hypot(car.x - ring.x, car.y - ring.y) > 1 };
     if (car) {
-      g.player.place(car.x + 3 * M, car.y, 0);
-      g.vehicleUse.enter(car);
+      me.player.place(car.x + 3 * M, car.y, 0);
+      me.vehicleUse.enter(car);
       run(5);
-      out.car.wanted = g.wanted.level;
+      out.car.wanted = me.wanted.level;
       out.car.next = type();
-      const back = g.quests.marker();
+      const back = me.quests.marker();
       car.x = back.x; car.y = back.y; car.vx = car.vy = 0;
       run(10);
-      out.car.done = !g.quests.active;
+      out.car.done = !me.quests.active;
     }
     // Bobi's syrup: get there, wait at the till, bring it back
     job = begin('night_pharmacy');
     if (job) {
-      let m = g.quests.marker();
-      g.player.place(m.x, m.y, 0);
+      let m = me.quests.marker();
+      me.player.place(m.x, m.y, 0);
       run(5);
       out.pharmacy = { wait: type() };
       run(60 * 4.5);
       out.pharmacy.back = type();
-      m = g.quests.marker();
-      g.player.place(m.x, m.y, 0);
+      m = me.quests.marker();
+      me.player.place(m.x, m.y, 0);
       run(5);
-      out.pharmacy.done = !g.quests.active;
+      out.pharmacy.done = !me.quests.active;
     }
     // Zhoro's night round: stand near each place and look at it
     job = begin('street_check');
     if (job) {
       out.round = { looked: 0 };
       for (let k = 0; k < 3 && type() === 'LOOK_AT'; k++) {
-        const m = g.quests.marker();
-        g.player.place(m.x - 12 * M, m.y, 0);
-        g.player.lookYaw = Math.PI; // away from it: nothing
+        const m = me.quests.marker();
+        me.player.place(m.x - 12 * M, m.y, 0);
+        me.player.lookYaw = Math.PI; // away from it: nothing
         run(60 * 2.5);
-        const stuck = type() === 'LOOK_AT' && g.quests.active.index === k;
-        g.player.lookYaw = 0; // at it
+        const stuck = type() === 'LOOK_AT' && me.quests.active.index === k;
+        me.player.lookYaw = 0; // at it
         run(60 * 2.5);
         if (stuck) out.round.looked++;
       }
-      const m = g.quests.marker();
-      g.player.place(m.x, m.y, 0);
+      const m = me.quests.marker();
+      me.player.place(m.x, m.y, 0);
       run(5);
-      out.round.done = !g.quests.active;
+      out.round.done = !me.quests.active;
     }
     return out;
   });

@@ -67,7 +67,8 @@ export interface Me {
   down: [string, number];
   wanted: [number, number, number, number, number, number];
   /** The quest being played: [id, step, timer, left, stepTime, hint]; its def comes once in `questDef`. */
-  quest: [string, number, number, number, number, string] | null;
+  /** id, step, timer, left (-1: none), time in the step, hint, the step's time left (-1: none), knocks, warning time, warning */
+  quest: [string, number, number, number, number, string, number, number, number, string] | null;
   questDef?: QuestDef;
   /** The conversation: [tree, node, letters shown, the node's choices offered]; the node comes once in `node`. */
   dialog: [string, string, number, number[]] | null;

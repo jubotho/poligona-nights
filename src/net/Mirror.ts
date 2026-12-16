@@ -262,7 +262,7 @@ export class Mirror {
     if (m.questDef) this.quest = m.questDef;
     const q = m.quest;
     if (q && this.quest?.id === q[0]) {
-      s.quests.active = { def: this.quest, index: q[1], timer: q[2], left: q[3] < 0 ? Infinity : q[3], stepTime: q[4], done: false, hint: q[5] };
+      s.quests.active = { def: this.quest, index: q[1], timer: q[2], left: q[3] < 0 ? Infinity : q[3], stepTime: q[4], done: false, hint: q[5], legLeft: q[6] < 0 ? Infinity : q[6], knocks: q[7], warn: q[8], warnText: q[9] };
     } else s.quests.active = null;
 
     if (m.node) this.node = m.node;
