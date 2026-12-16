@@ -100,6 +100,14 @@ describe('Architecture', () => {
     }
   });
 
+  it('never puts a tiles token or key in the page: it asks only our server', () => {
+    const page = [...sources('src'), 'public/google-tiles-sw.js'];
+    for (const f of page) {
+      const text = readFileSync(join(root, f), 'utf8');
+      expect(text, `${f}: the token stays on the server (server/tiles.ts)`).not.toMatch(/VITE_CESIUM_ION_TOKEN|VITE_GOOGLE_TILES_KEY|api\.cesium\.com|tile\.googleapis\.com|CesiumIonAuthPlugin|GoogleCloudAuthPlugin/);
+    }
+  });
+
   it('keeps words the player reads in src/data', () => {
     for (const f of ENGINE) {
       if (CYRILLIC[f]) continue;

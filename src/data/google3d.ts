@@ -3,11 +3,13 @@
  */
 export const GOOGLE_3D = {
   /**
-   * Where the city comes from. Through Cesium ion (`VITE_CESIUM_ION_TOKEN` in `.env.local`)
-   * when the build has a token: Google's own Map Tiles API refuses Photorealistic 3D Tiles
-   * to projects billed in the EEA. Otherwise straight from Google (`VITE_GOOGLE_TILES_KEY`).
-   * `asset` is Google's Photorealistic 3D Tiles in Cesium ion's asset depot; `credit` is
-   * shown beside Google's.
+   * Where the city comes from: the page asks only our server (`/v1/3dtiles/…`,
+   * server/tiles.ts), which keeps every tile on its disk and fetches one it does not have
+   * through Cesium ion (`CESIUM_ION_TOKEN` on the server; Google's own Map Tiles API
+   * refuses Photorealistic 3D Tiles to projects billed in the EEA), or straight from
+   * Google with `GOOGLE_TILES_KEY`. No token or key is ever in the page. `asset` is
+   * Google's Photorealistic 3D Tiles in Cesium ion's asset depot; `credit` is shown
+   * beside Google's.
    */
   ion: { asset: 2275207, credit: 'Cesium ion' },
   /**
@@ -50,18 +52,19 @@ export const GOOGLE_3D = {
     terrain: { texels: 160, detail: 320, edge: 16, bump: 2, every: 1 },
   },
   /**
-   * Days the player's browser keeps a downloaded tile before fetching it again
-   * (owner's decision, 2026-12-14; on phones too, "fundamental", 2026-12-15). Only in
-   * the browser's cache, never on our server. Needs HTTPS (or localhost).
+   * Days the player's browser keeps a tile it got from our server before asking again
+   * (owner's decision, 2026-12-14; on phones too, "fundamental", 2026-12-15;
+   * public/google-tiles-sw.js). Needs HTTPS (or localhost).
    */
   cacheDays: 30,
   /**
-   * A session is opened only when a tile is not in the browser's cache, and then used for
-   * this many hours, across page loads, before a new one is opened: each new session
-   * counts against the plan (Cesium ion's free one has about a thousand a month). Google
-   * keeps a session about three hours; one it refuses sooner is replaced at once.
+   * Our server's own cache (server/tiles.ts). A tile on its disk is kept for good; one
+   * that is not opens a session, used for `sessionHours` before a new one is opened
+   * (each counts against the plan; Google keeps a session about three hours, and one it
+   * refuses sooner is replaced at once). Google's root.json is fetched again after
+   * `rootDays`, so newer photos come in.
    */
-  sessionHours: 2.5,
+  server: { sessionHours: 2.5, rootDays: 30 },
   /**
    * The real ground everything we draw stands on (render/three/TerrainMap.ts): the city
    * seen from straight above, `size` metres square round the player, in `texels`²

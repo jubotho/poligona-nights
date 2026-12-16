@@ -1,0 +1,9 @@
+{
+  "repo": "https://github.com/jubotho/poligona-nights.git",
+  "sites": [
+    { "branch": "server", "host": "dev.poligona.signalr.org", "port": 8082 }
+  ],
+  "data": "/var/lib/poligona",
+  "imageryBucket": "poligona-game-imagery-6de9ad",
+  "tokenParameter": "/poligona/cesium-ion-token"
+}

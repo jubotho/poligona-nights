@@ -1,5 +1,6 @@
 #!/bin/bash
 # First boot of the Poligona Nights game server: Node for the rooms, Caddy for https/wss.
+# Then, once: CONTROL_BRANCH=main bash server/deploy/install.sh (systemd units, deploy timer).
 set -euxo pipefail
 dnf install -y nodejs22 git || dnf install -y nodejs20 git
 ln -sf "$(ls /usr/bin/node-2* /usr/bin/node 2>/dev/null | head -1)" /usr/local/bin/node || true

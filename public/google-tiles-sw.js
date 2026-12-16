@@ -1,127 +1,50 @@
 /*
- * Service worker: keeps Google 3D tiles in this browser's cache for a while after they
- * are downloaded, so the district loads from disk on the next visit, and opens a
- * session only when a tile has to come from Google. Registered by
- * src/render/three/GoogleTiles3D.ts with ?days=N&hours=H (src/data/google3d.ts
- * `cacheDays`, `sessionHours`).
+ * Service worker: keeps the 3D tiles this browser got from our server (`/v1/3dtiles/…`,
+ * server/tiles.ts) in its cache for a while, so the district loads from disk on the next
+ * visit without asking anyone. Registered by src/render/three/GoogleTiles3D.ts with
+ * ?days=N (src/data/google3d.ts `cacheDays`).
  *
- * - What a session starts from (Cesium ion's endpoint answer, which names Google's
- *   root, and Google's root.json) is kept like a tile and given back to the game as
- *   it is: a district already in the cache loads without asking anyone for anything.
- * - A tile that is not in the cache needs a live session. One opened less than H hours
- *   ago is used; otherwise a new one is opened here (root.json fetched again, and kept
- *   for the next load), once for all the tiles waiting, and the tile's address is
- *   given that session. When Google refuses the tile (4xx), a new session is opened
- *   and the tile asked for once more.
- * - A tile's cache key drops the API key and the session token, which change between
- *   sessions. A tile older than N days is fetched again; old tiles are swept out daily.
+ * Tokens, keys and sessions are the server's business: the page never sees them.
+ * A tile older than N days is asked for again; old tiles are swept out daily.
  */
-const CACHE = 'google-3d-tiles';
-const SESSIONS = 'google-3d-session';
+const CACHE = 'poligona-3d-tiles';
+const OLD_CACHES = ['google-3d-tiles', 'google-3d-session'];
 const params = new URL(self.location.href).searchParams;
 const DAYS = Number(params.get('days')) || 30;
 const MAX_AGE = DAYS * 24 * 3600 * 1000;
-const SESSION_AGE = (Number(params.get('hours')) || 2.5) * 3600 * 1000;
 const STAMP = 'x-cached-at';
-const SWEEP_KEY = 'https://sweep.invalid/last';
-const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
+const SWEEP_KEY = '/__sweep__/last';
+const scope = new URL(self.registration.scope);
+const PREFIX = `${scope.pathname}v1/3dtiles/`;
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      // what an older page kept straight from Google is not used any more
+      for (const name of OLD_CACHES) await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  ),
+);
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.hostname === 'api.cesium.com' && /^\/v1\/assets\/\d+\/endpoint$/.test(url.pathname)) {
-    e.respondWith(start(req, url.href));
-    return;
-  }
-  if (url.hostname !== 'tile.googleapis.com' || !url.pathname.startsWith('/v1/3dtiles/')) return;
-  if (url.pathname.endsWith('/root.json')) e.respondWith(start(req, ROOT));
-  else e.respondWith(serve(e, req, url));
+  if (url.origin !== scope.origin || !url.pathname.startsWith(PREFIX)) return;
+  e.respondWith(serve(e, req));
 });
 
-function keyOf(url) {
-  const u = new URL(url.href);
-  u.searchParams.delete('key');
-  u.searchParams.delete('session');
-  return u.href;
-}
+const fresh = (res) => Date.now() - Number(res.headers.get(STAMP) || 0) < MAX_AGE;
 
-const age = (res) => Date.now() - Number(res.headers.get(STAMP) || 0);
-const fresh = (res) => age(res) < MAX_AGE;
-
-/** What a session starts from: the kept copy while it is fresh, else fetched (a session opened) and kept. */
-async function start(req, key) {
-  const cache = await caches.open(SESSIONS);
-  const hit = await cache.match(key);
+async function serve(e, req) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(req.url);
   if (hit && fresh(hit)) return hit;
   const res = await fetch(req);
-  if (res.ok) await store(cache, key, res.clone()).catch(() => {});
-  return res;
-}
-
-/** The session tiles are fetched with now: { key, session }, opened at most H hours ago. */
-let live = null;
-let opening = null;
-
-async function session(apiKey, renew) {
-  if (!renew && live && Date.now() - live.at < SESSION_AGE) return live;
-  if (!renew && !live) {
-    // a session opened by an earlier load, while it is young
-    const kept = await (await caches.open(SESSIONS)).match(ROOT);
-    const id = kept && age(kept) < SESSION_AGE ? sessionIn(await kept.clone().text()) : null;
-    if (id) return (live = { key: apiKey, session: id, at: Number(kept.headers.get(STAMP)) });
-  }
-  opening ??= (async () => {
-    const res = await fetch(`${ROOT}?key=${encodeURIComponent(apiKey)}`);
-    if (!res.ok) {
-      // the key itself is refused (Cesium ion may have changed it): the next load asks afresh
-      await caches.delete(SESSIONS);
-      throw new Error(`root.json ${res.status}`);
-    }
-    const copy = res.clone();
-    const id = sessionIn(await res.text());
-    if (!id) throw new Error('root.json names no session');
-    await store(await caches.open(SESSIONS), ROOT, copy).catch(() => {});
-    return (live = { key: apiKey, session: id, at: Date.now() });
-  })().finally(() => (opening = null));
-  return opening;
-}
-
-function sessionIn(text) {
-  const m = /[?&]session=([^&"\\]+)/.exec(text);
-  return m ? m[1] : null;
-}
-
-async function serve(e, req, url) {
-  const cache = await caches.open(CACHE);
-  const key = keyOf(url);
-  const hit = await cache.match(key);
-  if (hit && fresh(hit)) return hit;
-  // not in the cache: only now is a session needed
-  const apiKey = url.searchParams.get('key');
-  let res;
-  if (!apiKey) res = await fetch(req);
-  else {
-    const ask = async (renew) => {
-      const s = await session(apiKey, renew);
-      const u = new URL(url.href);
-      u.searchParams.set('key', s.key);
-      u.searchParams.set('session', s.session);
-      return fetch(u.href, { mode: 'cors', credentials: 'omit', signal: req.signal });
-    };
-    try {
-      res = await ask(false);
-      if (res.status >= 400 && res.status < 500) res = await ask(true);
-    } catch (err) {
-      if (req.signal.aborted) throw err;
-      res = await fetch(req);
-    }
-  }
   // a full disk (a phone) only means this tile is not kept: the game goes on
-  if (res.ok) e.waitUntil(store(cache, key, res.clone()).catch(() => {}));
+  if (res.ok) e.waitUntil(store(cache, req.url, res.clone()).catch(() => {}));
   e.waitUntil(sweepDaily(cache).catch(() => {}));
   return res;
 }
@@ -138,7 +61,7 @@ async function sweepDaily(cache) {
   if (last && Date.now() - Number(await last.text()) < 24 * 3600 * 1000) return;
   await cache.put(SWEEP_KEY, new Response(String(Date.now())));
   for (const req of await cache.keys()) {
-    if (req.url === SWEEP_KEY) continue;
+    if (new URL(req.url).pathname === SWEEP_KEY) continue;
     const res = await cache.match(req);
     if (res && !fresh(res)) await cache.delete(req);
   }

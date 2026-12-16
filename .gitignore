@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-server
+server/.cache
 scripts/.cache
 .DS_Store
 .playwright-mcp

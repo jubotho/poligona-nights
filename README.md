@@ -69,39 +69,41 @@ Without `public/imagery/` the game still runs, with procedural ground and roofs.
 
 ### Google's 3D city
 
-The city on screen is Google's Photorealistic 3D Tiles, streamed live. Google's own
-Map Tiles API refuses them to projects billed in the EEA, so they come through
-Cesium ion (Google's tiles are an asset of its asset depot) with the owner's ion
-token; a Map Tiles API key still works where Google allows it. Put either in
-`.env.local` (git-ignored, never commit it); the token wins when both are there:
+The city on screen is Google's Photorealistic 3D Tiles. The page asks only our own
+server for them (`/v1/3dtiles/…`, `server/tiles.ts`): it keeps every tile on its disk
+for good and fetches one it does not have through Cesium ion (Google's own Map Tiles
+API refuses them to projects billed in the EEA), or with a Map Tiles API key. The token
+never reaches the page. On your machine `npm run dev` does the same with the token in
+`.env.local` (git-ignored, never commit it), keeping the tiles in `server/.cache/tiles`:
 
 ```bash
-VITE_CESIUM_ION_TOKEN=...
-VITE_GOOGLE_TILES_KEY=...
+CESIUM_ION_TOKEN=...
+# or GOOGLE_TILES_KEY=...  (the older VITE_ names still work in development)
 ```
 
-Each new session is counted (Cesium ion's free plan has about a thousand a month). The
-browser opens one only when a tile is not in its cache, and keeps it for 2.5 hours: a
-district already seen loads without any, and reloading within that time opens none.
-Without a token or key (or with `?google=off`)
-the game plays on a plain ground. The player's browser keeps downloaded tiles for
-30 days (`public/google-tiles-sw.js`); that needs HTTPS (or localhost).
+A session is opened only when a tile is not on the server's disk, and used for 2.5
+hours. The browser also keeps the tiles it got for 30 days (`public/google-tiles-sw.js`,
+needs HTTPS or localhost). With `?google=off` the game plays on a plain ground.
 
-### Deploying (Vercel)
+### The game server (AWS EC2, Frankfurt)
 
-Import the GitHub repository in Vercel: it detects Vite (`npm run build`, output
-`dist/`). Then:
+Everything is served by one machine, `poligona-game` (t4g.small, Amazon Linux,
+Node 22), reached through AWS Session Manager (no SSH). Caddy gives each site https
+and serves its page; a Node server per site (`npm run build:server`,
+`dist-server/main.js`) answers the tiles (and later the game). Sites are branches,
+listed in `server/deploy/sites.json` (branch, host, port).
 
-- set `VITE_CESIUM_ION_TOKEN` (or `VITE_GOOGLE_TILES_KEY`) under *Settings →
-  Environment Variables* and redeploy. A `VITE_` variable is built into the page,
-  so anyone can read it: in Cesium ion give the token only the asset it needs and
-  your site's addresses (*Allowed URLs*); in Google Cloud Console restrict a key to
-  the **Map Tiles API** and to your site's addresses (*HTTP referrers*, e.g.
-  `https://your-project.vercel.app/*`), with a daily quota or budget alert;
-- the aerial photos (`public/imagery/`, about 100 MB baked by `npm run fetch-imagery`)
-  are build output, not in git, so a deploy built from git has none: there the minimap
-  and the Tab map draw the OpenStreetMap streets and parked cars stand in OSM car
-  parks. Deploy from a machine that has baked them to include them.
+- **Deploying is a push.** Every minute the machine fetches each listed branch from
+  GitHub; when one moved it builds it, switches to the new build and restarts its
+  server, and rewrites Caddy's config (`server/deploy/deploy.sh`, timer
+  `poligona-deploy`). `journalctl -u poligona-deploy` shows the builds.
+- **The token** is in AWS Parameter Store (`/poligona/cesium-ion-token`, encrypted);
+  the machine reads it, the page never has it.
+- **The aerial photos** are not in git: `AWS_PROFILE=… npm run push-imagery` puts the
+  baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
+  within the hour.
+- **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy), then
+  `CONTROL_BRANCH=main bash server/deploy/install.sh` from a checkout of the repo.
 
 | Command | What it does |
 | --- | --- |

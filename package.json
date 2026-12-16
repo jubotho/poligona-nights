@@ -8,14 +8,17 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "build:server": "vite build --ssr server/main.ts --outDir dist-server --emptyOutDir",
+    "server": "node dist-server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run && vite build --logLevel warn",
+    "check": "tsc --noEmit && vitest run && vite build --logLevel warn && npm run build:server -- --logLevel warn",
     "smoke": "node scripts/smoke.mjs",
     "verify": "npm run check && npm run smoke",
     "prepare": "git config core.hooksPath .githooks || true",
     "fetch-map": "node scripts/fetch-map.mjs",
     "fetch-imagery": "node scripts/fetch-imagery.mjs",
+    "push-imagery": "node scripts/push-imagery.mjs",
     "showroom": "node scripts/showroom.mjs"
   },
   "devDependencies": {

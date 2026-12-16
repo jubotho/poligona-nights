@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
-import { CesiumIonAuthPlugin, GLTFExtensionsPlugin, GoogleCloudAuthPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
+import { GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { TOUCH_FIRST } from '../../core/Device';
 import { GOOGLE_3D } from '../../data/google3d';
@@ -11,36 +11,30 @@ import { TerrainMap } from './TerrainMap';
 
 /**
  * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
- * parked cars, streamed live through Cesium ion with the owner's token
- * (`VITE_CESIUM_ION_TOKEN`) or from the Map Tiles API with the owner's key
- * (`VITE_GOOGLE_TILES_KEY`), both in `.env.local`, never committed. Only a picture: streets,
- * walls and everything the game plays on stay OpenStreetMap. Nothing from the tiles is
- * served from our server, traced or reused; the player's browser keeps downloaded tiles
- * for `GOOGLE_3D.cacheDays` (public/google-tiles-sw.js). Each page load is one billed
- * session; `?google=off` leaves them out (the automated checks do).
+ * parked cars. The page asks only our own server, at the paths Google's tilesets name
+ * (`/v1/3dtiles/…`): it keeps every tile on its disk and fetches one it does not have
+ * from Google with a token the page never sees (server/tiles.ts; in development Vite's
+ * server does the same, vite.config.ts). Only a picture: streets, walls and everything
+ * the game plays on stay OpenStreetMap. The browser keeps the tiles it got for
+ * `GOOGLE_3D.cacheDays` (public/google-tiles-sw.js); `?google=off` leaves the city out
+ * (the automated checks do).
  */
 
-const ROOT = 'https://tile.googleapis.com/v1/3dtiles/root.json';
 const DEG = Math.PI / 180;
 
-/** The key, when this build has one. */
-export const googleTilesKey = (): string => (import.meta.env.VITE_GOOGLE_TILES_KEY as string | undefined) ?? '';
-/** The Cesium ion token, when this build has one: then the city comes through Cesium ion. */
-const ionToken = (): string => (import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined) ?? '';
+/** Our server's copy of Google's root tileset, on the page's own site. */
+const rootUrl = (): string => new URL(`${import.meta.env.BASE_URL}v1/3dtiles/root.json`, location.href).href;
 
-/** Draw Google's city? Whenever this build has a token or a key, unless the page says `?google=off`. */
+/** Draw Google's city? Unless the page says `?google=off`. */
 export function wantsGoogleTiles(): boolean {
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('google') === 'off') return false;
-  if (ionToken() !== '' || googleTilesKey() !== '') return true;
-  console.warn('[google] no VITE_CESIUM_ION_TOKEN or VITE_GOOGLE_TILES_KEY in .env.local: the city is not drawn');
-  return false;
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('google') !== 'off';
 }
 
 /** Let the browser keep downloaded tiles for a while (public/google-tiles-sw.js). */
 function keepTilesInBrowser(): void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   const base = import.meta.env.BASE_URL;
-  navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}&hours=${GOOGLE_3D.sessionHours}`, { scope: base }).catch((err: unknown) => {
+  navigator.serviceWorker.register(`${base}google-tiles-sw.js?days=${GOOGLE_3D.cacheDays}`, { scope: base }).catch((err: unknown) => {
     console.warn('[google] tile cache unavailable:', err);
   });
   // ask the browser not to clear the cache when space runs low (granted at its discretion,
@@ -57,8 +51,8 @@ export class GoogleTiles3D {
   private lastCheck = 0;
   private attribution: HTMLDivElement;
   private attrText = '';
-  /** Who brings the tiles, when not Google itself. */
-  private credit: string;
+  /** The data providers named by the tiles in view, and how many name each. */
+  private readonly credits = new Map<string, number>();
 
   constructor(
     camera: THREE.Camera,
@@ -66,15 +60,17 @@ export class GoogleTiles3D {
     /** Each material of the city as it loads (the sky tints it with the hour's light). */
     onMaterial: (m: THREE.Material) => void,
   ) {
-    const viaIon = ionToken() !== '';
-    const tiles = (this.tiles = new TilesRenderer(viaIon ? undefined : ROOT));
-    // through Cesium ion, its plugin asks for the asset and hands Google's URL on to a Google plugin of its own
-    tiles.registerPlugin(
-      viaIon
-        ? new CesiumIonAuthPlugin({ apiToken: ionToken(), assetId: String(GOOGLE_3D.ion.asset), autoRefreshToken: true, useRecommendedSettings: false })
-        : new GoogleCloudAuthPlugin({ apiToken: googleTilesKey(), autoRefreshToken: true, useRecommendedSettings: false }),
-    );
-    this.credit = viaIon ? GOOGLE_3D.ion.credit : '';
+    const tiles = (this.tiles = new TilesRenderer(rootUrl()));
+    // the data providers each tile names (its copyright), counted over the tiles in view
+    tiles.addEventListener('tile-visibility-change', (e: { tile: { engineData?: { metadata?: { asset?: { copyright?: string } } } }; visible: boolean }) => {
+      for (const c of (e.tile.engineData?.metadata?.asset?.copyright ?? '').split(';')) {
+        const name = c.trim();
+        if (!name) continue;
+        const n = (this.credits.get(name) ?? 0) + (e.visible ? 1 : -1);
+        if (n > 0) this.credits.set(name, n);
+        else this.credits.delete(name);
+      }
+    });
     // sharper than Google's default: the city is seen from the street, not from the air
     const profile = TOUCH_FIRST ? GOOGLE_3D.phone : GOOGLE_3D;
     const mem = profile.memory;
@@ -155,9 +151,9 @@ export class GoogleTiles3D {
 
   private updateAttribution(): void {
     // Google's logo text plus the data providers it names (Google itself only once)
-    const credits = new Set(['Google']);
-    if (this.credit) credits.add(this.credit);
-    for (const a of this.tiles.getAttributions()) if (a.type === 'string') for (const c of String(a.value).split(/[;,]\s*/)) if (c) credits.add(c);
+    const credits = new Set(['Google', GOOGLE_3D.ion.credit]);
+    const named = [...this.credits].sort((a, b) => b[1] - a[1]);
+    for (const [c] of named) for (const part of c.split(/,\s*/)) if (part) credits.add(part);
     const text = `Map data: ${[...credits].join(' · ')}`;
     if (text !== this.attrText) this.attribution.textContent = this.attrText = text;
   }

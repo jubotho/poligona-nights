@@ -74,13 +74,27 @@ fastest car in the game: it stays the fastest common one, and the player's alone
 engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all data
 (`EngineVoice`).
 
+**Google's tiles kept on our server, and the whole site on our EC2.** "искам да помислим
+как да кешираме server side 3D tiles… ключа не може да седи във фронт енд-а и целия сайт да
+преместим от vercel на ec2-ката". Of the ways offered (a proxy that keeps nothing, a cache
+that fills when a tile is first asked for, baking the whole district ahead) the owner
+chose the cache: "искам да използваме само т.2… дори и някой да трябва да изчака малко…
+не ни трябва предварително download_ване на цели територии". The page asks only our
+server; it keeps each tile on its disk and opens a session only for one it lacks. The
+token lives in AWS Parameter Store. Sites are branches on our own addresses
+("абсолютно съгласен": `main` on poligona.signalr.org, a branch to try on a sub-domain,
+e.g. `multiplayer` on mp.poligona.signalr.org); the machine builds a branch when it is
+pushed, and Vercel is switched off once this works. Built on the branch `server`, tried
+on dev.poligona.signalr.org. This replaces the rule that tiles live only in the
+player's browser.
+
 **Multiplayer: one district for family and friends, on its own branch.** "всички, аз
 това няма да го давам на много хора - family and friends": everyone who opens the game
 is in the same district, no rooms. Missions are each player's own at first, but
 "кооперативни мисии ще имаме 100%, просто не веднага". A player only types a name ("пишеш
 име и това е всичко приятели"); the name shows over the hero and over the car. The code
 is built on its own branch, "за да не зупим мейн и после да merge_нем": `multiplayer`,
-which Vercel deploys as a preview of its own, against the game server.
+tried on a site of its own, against the game server.
 
 **Multiplayer: the server decides, on our EC2 in Frankfurt.** Of the options (each
 player in their own world seeing ghosts, the server decides, lockstep, peer to peer)

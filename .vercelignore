@@ -9,3 +9,5 @@ scripts/.cache
 .playwright-mcp
 node_modules
 dist
+dist-server
+server/.cache

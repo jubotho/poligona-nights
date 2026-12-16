@@ -1,7 +1,41 @@
+import { fileURLToPath } from 'node:url';
+import type { Connect, Plugin } from 'vite';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { GOOGLE_3D } from './src/data/google3d';
+import { TileCache } from './server/tiles';
 
-export default defineConfig({
+/**
+ * In development (and `vite preview`) Vite's own server answers `/v1/3dtiles/…` the way
+ * the game server does (server/tiles.ts): the token stays in `.env.local` on this
+ * machine and the tiles in server/.cache/tiles.
+ */
+function tilesFromOurServer(env: Record<string, string>): Plugin {
+  const tiles = new TileCache({
+    cacheDir: fileURLToPath(new URL('./server/.cache/tiles', import.meta.url)),
+    // the older names, from when the page held the token itself, still work here
+    ionToken: env.CESIUM_ION_TOKEN || env.VITE_CESIUM_ION_TOKEN || undefined,
+    googleKey: env.GOOGLE_TILES_KEY || env.VITE_GOOGLE_TILES_KEY || undefined,
+    ionAsset: GOOGLE_3D.ion.asset,
+    rootDays: GOOGLE_3D.server.rootDays,
+    sessionHours: GOOGLE_3D.server.sessionHours,
+    browserDays: GOOGLE_3D.cacheDays,
+  });
+  const use: Connect.NextHandleFunction = (req, res, next) => {
+    tiles.handle(req, res).then((done) => done || next(), next);
+  };
+  return {
+    name: 'poligona-tiles',
+    configureServer: (server) => void server.middlewares.use(use),
+    configurePreviewServer: (server) => void server.middlewares.use(use),
+  };
+}
+
+export default defineConfig(({ mode, isSsrBuild }) => ({
+  plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), ''))],
+  // the game server's bundle (npm run build:server) carries no page files
+  publicDir: isSsrBuild ? false : 'public',
   server: { port: 5173, strictPort: false },
   build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 900 },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
-});
+}));

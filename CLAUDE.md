@@ -91,33 +91,35 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    from them). The game loads only local files; live Overpass and the procedural map
    are fallbacks for a missing map file. Never fetch from module top level, HMR
    handlers or tests.
-8. **Google's 3D Tiles** (`render/three/GoogleTiles3D.ts`) are the one thing streamed
-   live: through Cesium ion when `VITE_CESIUM_ION_TOKEN` is in `.env.local` (Google
-   refuses the tiles to a project billed in the EEA), else from Google with
-   `VITE_GOOGLE_TILES_KEY` (git-ignored, never commit either). Each new session is
-   counted (billed): the browser opens one only for a tile not in its cache and keeps it
-   for `sessionHours` (2.5) across page loads, and automated runs (`smoke`, `showroom`) open the page with `?google=off`. The
-   browser keeps tiles for `cacheDays` (30)
-   days (`public/google-tiles-sw.js`), phones too: a phone may hold fewer tiles in
-   memory (`GOOGLE_3D.phone`), never a shorter cache. Never serve or store the tiles
-   anywhere else, never trace or reuse them, always show the attribution. How they load:
-   `src/data/google3d.ts`; how sharp they are: `QUALITY` in `src/data/quality.ts`.
+8. **Google's 3D Tiles** (`render/three/GoogleTiles3D.ts`) come only from our server:
+   the page asks `/v1/3dtiles/…` on its own site and never holds a token or key
+   (`tests/architecture.test.ts`). The server (`server/tiles.ts`; in development Vite's
+   server, `vite.config.ts`) keeps every tile on its disk for good and fetches one it does
+   not have through Cesium ion with `CESIUM_ION_TOKEN` (Google refuses the tiles to a
+   project billed in the EEA), else with `GOOGLE_TILES_KEY` (on the machine: Parameter
+   Store; locally: `.env.local`; never commit either). A session (billed) is opened only
+   for a tile not on that disk and used for `server.sessionHours`; automated runs
+   (`smoke`, `showroom`) open the page with `?google=off`. The browser keeps tiles for
+   `cacheDays` (30) days (`public/google-tiles-sw.js`), phones too: a phone may hold
+   fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. Always show the
+   attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
+   `src/data/quality.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
    hook (`.githooks/`, set up by `npm install`); never bypass it. Before committing
    anything that touches gameplay, rendering or `src/data/`, run `npm run smoke` too.
 
 ## Planned (design for it, don't build it until asked)
 
-- **Multiplayer, soon,** built on the branch `multiplayer` (tested on its Vercel
-  preview, merged into `main` when it works; `main` keeps working meanwhile). One
+- **Multiplayer, soon,** built on the branch `multiplayer` (tried on its own site,
+  mp.poligona.signalr.org, once listed in `server/deploy/sites.json`; merged into `main`
+  when it works; `main` keeps working meanwhile). One
   shared district for family and friends: a player types a name and is in, no
   accounts; the name floats over their hero and their car. The street, the cars and
   the hour are shared, the missions each player's own for now; cooperative missions
   are sure to come, so a quest must be able to belong to several players. Keep simulation apart from
   rendering, input as commands (`InputManager`), seeded randomness, state that can be
   serialised and sent. The server decides: the same `Game` runs headless in Node on
-  our EC2 in AWS Frankfurt (`poligona-game`, reached as `wss://poligona.signalr.org`,
-  set up by `server/ec2-userdata.sh`; the page stays on Vercel); clients send commands, get snapshots of
+  our EC2 in AWS Frankfurt (the game server below, `/ws` on each site); clients send commands, get snapshots of
   the world around them 20 or more times a second, predict their own car and smooth
   the others. It will need a bloodless way to compete (races, tag, chases: nobody is
   hurt).
@@ -190,6 +192,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / park / yard / lane / none) | `snap()` in `src/world/WorldMap.ts` |
+| a site of the game (a branch on its own address: `main` on poligona.signalr.org, a branch to try on a sub-domain) | one entry in `server/deploy/sites.json` (branch, host, port) plus its DNS name in Route 53; the machine builds it on the next push (`server/deploy/deploy.sh`) |
+| something the game server answers (tiles, later the rooms, places) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
@@ -261,6 +265,9 @@ and reachable by road).
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
   observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
   free of DOM / Game imports so they are unit-testable against a fake host.
+- **Hosting.** The page, the tiles and the game server all live on one machine
+  (`poligona-game`, AWS Frankfurt, Session Manager only), deployed by pushing a branch
+  listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
 - `window.__game` / `window.__renderer` expose the running game for debugging and
   browser automation; `__game.step(1 / 60)` in a loop fast-forwards the simulation.
 
@@ -278,6 +285,8 @@ and reachable by road).
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |
+| `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080) |
+| `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=…`) |
 
 ## Keeping this file
 
