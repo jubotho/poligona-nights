@@ -77,8 +77,10 @@ engine voice grew gears, a V8's lope, a turbo's whistle and exhaust pops, all da
 **Ours first: the more we keep and serve from our EC2, the better.** "колкото повече
 кешираме и сервираме неща от ец2-ката -> толкова по-добре за нас и играта". Checked the
 same day: every request of poligona.net goes to poligona.net, and its 3D tiles came from
-the server's disk (1648 from disk, none from Google, no session opened). New outside
-data (places, photos, anything) is fetched and kept by the server, never by the browser.
+the server's disk (1648 from disk, none from Google, no session opened). Then, at once:
+"за всичко трябва трезво да преценим, няма абсолютно правило". So it is a strong
+preference, not a law: new outside data is usually fetched and kept by the server, but
+each case is weighed (cost, size, freshness, code) and the reason given.
 
 **The game's own domain: poligona.net.** "merge + forward everything to domain I just
 registered… poligona.net, subdomains etc related to the game only". `main` is

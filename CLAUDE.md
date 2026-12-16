@@ -57,12 +57,13 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   asked. Google's trees stay as they are.
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
   smoke phone step); a phone plays in third person only.
-- **Ours first.** Everything the player's browser loads comes from our own server
-  (poligona.net on our EC2): the page, Google's 3D tiles (kept on its disk the first
-  time anyone asks for one), the aerial photos, and whatever comes next (places, their
-  photos, the game). The more we keep and serve from our machine, the better: faster for
-  players, fewer billed calls, nothing secret in the page. A new outside source is
-  fetched by the server and kept there, never by the browser.
+- **Ours first, by judgement.** As a rule of thumb, what the player's browser loads
+  comes from our own server (poligona.net on our EC2): the page, Google's 3D tiles (kept
+  on its disk the first time anyone asks for one), the aerial photos, and likely what
+  comes next (places, their photos, the game). Keeping and serving things ourselves is
+  usually better: faster for players, fewer billed calls, nothing secret in the page.
+  It is not absolute: weigh each case soberly (cost, size, how fresh it must be, how
+  much code it adds) and say why when you choose otherwise.
 - **Licences are the owner's.** Licences and terms of use (Cesium ion, Google's tiles,
   the imagery, any data) are the owner's to handle: never research, raise or warn
   about them, nor add steps for them to a plan: they are a settled question. We only
