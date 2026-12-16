@@ -2,6 +2,7 @@ import type { Game } from '../Game';
 import { M, angleLerp, damp, dist } from '../core/math';
 import type { Rng } from '../core/math';
 import type { NpcTypeDef } from '../data/npcs';
+import type { PlayerTarget } from '../game/types';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
 import type { Vehicle } from './Vehicle';
@@ -55,8 +56,8 @@ export class Npc extends Entity {
   fading = false;
   /** A conversation of their own, started with F (a seller's shop, a job they offer); '' = none. */
   talk = '';
-  /** Has a job for the player: a mark over their head (game/Encounters.ts). */
-  hails = false;
+  /** Has a job for this player (`Slot.id`; 0: for nobody): a mark over their head (game/Encounters.ts). */
+  hails = 0;
 
   constructor(id: number, type: NpcTypeDef, rng: Rng) {
     super(id);
@@ -191,9 +192,8 @@ function flee(n: Npc, g: Game, dt: number): void {
   }
 }
 
-/** Refresh line of sight to the player a few times per second. */
-function sense(n: Npc, g: Game, dt: number): number {
-  const t = g.playerTarget();
+/** Refresh line of sight to the player being chased a few times per second. */
+function sense(n: Npc, g: Game, t: PlayerTarget, dt: number): number {
   const d = dist(n.x, n.y, t.x, t.y);
   n.senseTimer -= dt;
   if (n.senseTimer <= 0) {
@@ -260,8 +260,10 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   },
 
   police(n, g, dt) {
-    const w = g.wanted;
-    if (w.level === 0) {
+    // an officer is after the player whose heat brought them (their `owner`)
+    const chased = g.slot(n.owner);
+    const w = chased?.wanted;
+    if (!chased || !w || w.level === 0) {
       // stand down: back to the car, or drift away once off screen
       n.sees = false;
       n.state = 'walk';
@@ -272,8 +274,8 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
       return;
     }
     n.fading = false;
-    const d = sense(n, g, dt);
-    const t = g.playerTarget();
+    const t = chased.playerTarget();
+    const d = sense(n, g, t, dt);
     // suspect is driving off: get back in and give chase
     if (t.inVehicle && d > 26 * M && Math.hypot(t.vx, t.vy) > 5 * M && returnToVehicle(n, g, dt)) return;
     // run the suspect down to put the cuffs on (WantedSystem does the arresting)
@@ -288,7 +290,13 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   },
 
   follower(n, g, dt) {
-    const p = g.player;
+    // they go with the player whose quest they are in
+    const p = g.slot(n.owner)?.player;
+    if (!p) {
+      halt(n, dt);
+      n.state = 'idle';
+      return;
+    }
     const v = p.vehicle;
     if (v) {
       // climb into the player's car when close enough
@@ -312,6 +320,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   contact(n, g, dt) {
     halt(n, dt);
     n.state = 'idle';
-    if (dist(n.x, n.y, g.player.x, g.player.y) < 12 * M) face(n, g.player.x, g.player.y, dt, 5);
+    const p = g.nearestPlayer(n.x, n.y);
+    if (p && dist(n.x, n.y, p.x, p.y) < 12 * M) face(n, p.x, p.y, dt, 5);
   },
 };

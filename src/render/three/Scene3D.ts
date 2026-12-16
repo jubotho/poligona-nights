@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { carEnvironment } from './carLook';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import type { CameraProjector } from '../../core/Camera';
 import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
@@ -182,13 +182,13 @@ export class Scene3D {
 
   // ------------------------------------------------------------- time of day
   /** The sky and the light of the hour (in the street; a room has its own light). */
-  private applyTime(g: Game): void {
-    const s = skyAt(g.clock.hour, this.skyState);
-    const sun = sunDirection(g.clock.hour);
-    nightAt(g.time, g.clock.day, g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
-    this.sky.sync(s, sun, g.time, this.camera, this.night);
+  private applyTime(me: Slot): void {
+    const s = skyAt(me.g.clock.hour, this.skyState);
+    const sun = sunDirection(me.g.clock.hour);
+    nightAt(me.g.time, me.g.clock.day, me.g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
+    this.sky.sync(s, sun, me.g.time, this.camera, this.night);
     const c = this.camera.position;
-    this.lamps.update(c.x, c.z, g.clock.lights, this.street);
+    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street);
     // by day the sun lights the street, by night the moon (opposite it)
     const k = sun.y >= 0 ? 1 : -1;
     this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);
@@ -244,33 +244,33 @@ export class Scene3D {
   }
 
   // ------------------------------------------------------------------ render
-  render(g: Game, alpha: number): void {
-    const here = g.indoors.here;
+  render(me: Slot, alpha: number): void {
+    const here = me.indoors.here;
     if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
-    const view = g.views.current;
+    const view = me.views.current;
     if (view !== this.viewDef) this.setView(view);
 
     // the view's rig places the camera
     const c = this.camera;
-    CAMERA_RIGS[view.rig]({ g, alpha, view, camera: c, ground: this.ground, obstacle: this.obstacle }, this.rig);
+    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.ground, obstacle: this.obstacle }, this.rig);
     if (here && this.floor !== null) {
-      const p0 = g.player;
+      const p0 = me.player;
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);
       if (view.rig !== 'eye') this.rig.body = head > 0.9;
     }
     c.updateMatrixWorld();
-    if (!here) this.applyTime(g);
-    else this.sky.sync(this.skyState, sunDirection(g.clock.hour), g.time, c, this.night);
+    if (!here) this.applyTime(me);
+    else this.sky.sync(this.skyState, sunDirection(me.g.clock.hour), me.g.time, c, this.night);
     this.lamps.group.visible = !here;
     this.actors.showBody = this.rig.body;
 
-    const p = g.player;
+    const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(g, alpha, g.uiTime, g.clock.lights > 0.5, this.ground);
-    this.fx.sync(g.fx, this.ground);
-    this.rooms.sync(g.indoors.rooms, here, this.floor ?? 0, this.street, g.uiTime, c);
-    if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, g.world);
+    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground);
+    this.fx.sync(me.g.fx, this.ground);
+    this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
+    if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);
     // the matrices once, for the batches and the render alike
     this.scene.updateMatrixWorld();
     this.actors.batches.draw(c);

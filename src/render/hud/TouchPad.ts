@@ -1,5 +1,5 @@
 import { TEXT } from '../../data/text';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import type { TouchButton, TouchLayout } from '../../game/types';
 import { UI, rr } from './kit';
 import type { HudKit } from './kit';
@@ -12,8 +12,8 @@ import type { HudKit } from './kit';
 export class TouchPad {
   constructor(private readonly k: HudKit) {}
 
-  controls(c: CanvasRenderingContext2D, g: Game): void {
-    const L = g.ui.touch;
+  controls(c: CanvasRenderingContext2D, me: Slot): void {
+    const L = me.ui.touch;
     if (!L) return;
     if (L.stick) this.stick(c, L.stick);
     for (const b of L.buttons) this.button(c, b);
@@ -118,8 +118,8 @@ export class TouchPad {
   }
 
   /** Held upright: ask for the phone to be turned sideways. */
-  rotate(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    if (!g.ui.touch?.portrait) return;
+  rotate(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    if (!me.ui.touch?.portrait) return;
     c.fillStyle = '#06050f';
     c.fillRect(0, 0, w, h);
     const s = Math.min(w, h) * 0.22;

@@ -3,7 +3,7 @@ import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 
 /** Reach for each kind of thing the player can use with the interact key. */
 const PHONE_REACH = 2.4 * M;
@@ -18,14 +18,16 @@ export class Interaction {
   prompt = '';
   promptX = 0;
   promptY = 0;
+  /** The payphones that ring for this player (`Payphone.id`): they hold their next story job. */
+  readonly rings = new Set<string>();
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   private nearestPhone(maxDist: number): Payphone | null {
-    const p = this.g.player;
+    const p = this.s.player;
     let best: Payphone | null = null,
       bestD = maxDist;
-    for (const ph of this.g.payphones) {
+    for (const ph of this.s.g.payphones) {
       const d = dist(ph.x, ph.y, p.x, p.y);
       if (d < bestD) {
         bestD = d;
@@ -36,17 +38,17 @@ export class Interaction {
   }
 
   private nearestTalker(maxDist: number): Npc | null {
-    const g = this.g;
-    const p = g.player;
-    for (const n of g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
+    const p = this.s.player;
+    for (const n of this.s.g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
       if (n.active && n.indoor === p.indoor && dist(n.x, n.y, p.x, p.y) < maxDist && this.dialogOf(n)) return n;
     }
     return null;
   }
 
-  /** What talking to them starts: their own conversation (a seller's shop), or the quest's. */
+  /** What talking to them starts: their own conversation (a seller's shop), or the quest's; nothing with another player's people. */
   private dialogOf(n: Npc): string | null {
-    return n.talk || (n.tag ? this.g.quests.dialogFor(n.tag) : null);
+    if (n.owner && n.owner !== this.s.id) return null;
+    return n.talk || (n.tag ? this.s.quests.dialogFor(n.tag) : null);
   }
 
   private setPrompt(text: string, x: number, y: number): void {
@@ -57,18 +59,18 @@ export class Interaction {
 
   /** Each step: work out what [F] (on a phone: the action button) would do right now. */
   updatePrompt(): void {
-    const g = this.g;
-    const p = g.player;
+    const s = this.s;
+    const p = s.player;
     this.prompt = '';
-    if (p.dead || g.dialog.active || p.vehicle) return;
+    if (p.dead || s.dialog.active || p.vehicle) return;
     const street = !p.indoor;
     const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (ph) {
-      const q = g.quests.byId(ph.questId);
-      const text = g.quests.active
+      const q = s.quests.byId(ph.questId);
+      const text = s.quests.active
         ? TEXT.prompt.lineBusy
-        : q && g.quests.isAvailable(q.id)
-          ? TEXT.prompt.answer + (g.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
+        : q && s.quests.isAvailable(q.id)
+          ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
           : TEXT.prompt.deadLine;
       this.setPrompt(text, ph.x, ph.y);
       return;
@@ -78,78 +80,71 @@ export class Interaction {
       this.setPrompt(TEXT.prompt.talk(talker.character ? getCharacter(talker.character).name : talker.type.name), talker.x, talker.y);
       return;
     }
-    const door = g.indoors.doorAt();
+    const door = s.indoors.doorAt();
     if (door) {
       this.setPrompt(street ? TEXT.prompt.goIn(door.def.label) : TEXT.prompt.goOut, door.x, door.y);
       return;
     }
-    const v = street ? g.vehicleUse.nearest(CAR_REACH) : null;
+    const v = street ? s.vehicleUse.nearest(CAR_REACH) : null;
     if (v) this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : TEXT.prompt.enter)(v.def.name), v.x, v.y);
   }
 
   /** The interact key was pressed. */
   interact(): void {
-    const g = this.g;
-    const p = g.player;
-    if (p.dead || g.dialog.active) return;
+    const s = this.s;
+    const p = s.player;
+    if (p.dead || s.dialog.active) return;
     if (p.vehicle) {
-      g.vehicleUse.leave();
+      s.vehicleUse.leave();
       return;
     }
     const street = !p.indoor;
     const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (ph) {
-      const q = g.quests.story(ph.questId);
-      if (q && g.quests.isAvailable(q.id)) {
-        g.bus.emit('PAYPHONE_ANSWERED', { phoneId: ph.id });
-        g.audio.pager();
-        g.dialog.start(q.offer);
-      } else g.audio.click();
+      const q = s.quests.story(ph.questId);
+      if (q && s.quests.isAvailable(q.id)) {
+        s.bus.emit('PAYPHONE_ANSWERED', { phoneId: ph.id });
+        s.audio.pager();
+        s.dialog.start(q.offer);
+      } else s.audio.click();
       return;
     }
     const talker = this.nearestTalker(TALK_REACH);
     if (talker) {
       const id = this.dialogOf(talker);
       if (id) {
-        g.bus.emit('NPC_TALKED', { npc: talker });
-        g.dialog.start(id);
+        s.bus.emit('NPC_TALKED', { npc: talker });
+        s.dialog.start(id);
       }
       return;
     }
-    const door = g.indoors.doorAt();
+    const door = s.indoors.doorAt();
     if (door) {
-      if (street) g.indoors.enter(door);
-      else g.indoors.exit();
+      if (street) s.indoors.enter(door);
+      else s.indoors.exit();
       return;
     }
-    const v = street ? g.vehicleUse.nearest(CAR_REACH) : null;
-    if (v) g.vehicleUse.enter(v);
+    const v = street ? s.vehicleUse.nearest(CAR_REACH) : null;
+    if (v) s.vehicleUse.enter(v);
   }
 
-  /** Payphones ring when they hold the next story job. */
+  /** Payphones ring for this player when they hold their next story job. */
   updatePhones(): void {
-    const g = this.g;
-    const next = g.quests.nextStoryQuest();
-    for (const ph of g.payphones) ph.ringing = !g.quests.active && !!next && next.id === ph.questId;
+    const s = this.s;
+    const next = s.quests.nextStoryQuest();
+    this.rings.clear();
+    if (s.quests.active || !next) return;
+    for (const ph of s.g.payphones) if (next.id === ph.questId) this.rings.add(ph.id);
   }
 
+  /** Walking (or driving) over a pickup that is everyone's or this player's quest's. */
   collectPickups(): void {
-    const g = this.g;
-    const p = g.player;
-    const body = g.focus();
+    const s = this.s;
+    const g = s.g;
+    const p = s.player;
+    const body = s.focus();
     for (const pk of g.pickups) {
-      if (!pk.active) {
-        if (g.time >= pk.respawnAt) {
-          pk.active = true;
-          pk.born = g.time;
-        }
-        continue;
-      }
-      if (g.time > pk.expiresAt) {
-        pk.active = false;
-        pk.respawnAt = Infinity;
-        continue;
-      }
+      if (!pk.active || (pk.owner && pk.owner !== s.id)) continue;
       const reach = p.vehicle ? p.vehicle.halfW + 1.2 * M : 1.5 * M;
       if (p.dead || p.indoor || dist(pk.x, pk.y, body.x, body.y) > reach) continue;
       const e = pk.def.effect;
@@ -158,16 +153,15 @@ export class Interaction {
         if (p.health >= p.maxHealth) continue;
         p.heal(e.amount);
       } else if (e.type === 'cash') {
-        g.addCash(pk.amount || Math.round(g.rng.range(e.min, e.max)), pk.x, pk.y);
+        s.addCash(pk.amount || Math.round(g.rng.range(e.min, e.max)), pk.x, pk.y);
         label = '';
       }
       pk.active = false;
       pk.respawnAt = pk.def.respawn > 0 && pk.expiresAt === Infinity ? g.time + pk.def.respawn : Infinity;
       if (label) g.fx.popup(label.toUpperCase(), pk.x, pk.y - 14, pk.def.color, 13, 1.5);
-      if (e.type === 'cash') g.audio.cash();
-      else g.audio.pickup();
-      g.bus.emit('PICKUP_COLLECTED', { kind: pk.def.id, id: String(pk.id), tag: pk.tag });
+      if (e.type === 'cash') s.audio.cash();
+      else s.audio.pickup();
+      s.bus.emit('PICKUP_COLLECTED', { kind: pk.def.id, id: String(pk.id), tag: pk.tag });
     }
-    if (g.pickups.length > 60) g.pickups = g.pickups.filter((pk) => pk.active || pk.respawnAt !== Infinity);
   }
 }

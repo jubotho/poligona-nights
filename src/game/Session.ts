@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { SaveSystem, emptyStats } from '../core/SaveSystem';
 import { DAY_CYCLE } from '../data/timeOfDay';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 
 /** Seconds of quiet play between autosaves. */
 const AUTOSAVE_EVERY = 25;
@@ -11,72 +11,81 @@ export class Session {
   hasSave = SaveSystem.exists();
   private sinceSave = 0;
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   newGame(): void {
-    const g = this.g;
+    const s = this.s;
     SaveSystem.clear();
-    g.quests.completed.clear();
-    if (g.quests.active) g.quests.fail('');
-    g.stats = emptyStats();
-    g.flags = {};
-    g.time = 0;
-    g.clock.set(DAY_CYCLE.startHour, true);
-    g.clock.day = 0;
-    g.resetWorld();
+    s.quests.completed.clear();
+    if (s.quests.active) s.quests.fail('');
+    s.stats = emptyStats();
+    s.flags = {};
+    // on your own the world starts afresh too; a shared one goes on
+    const g = s.g;
+    if (g.solo === s) {
+      g.time = 0;
+      g.clock.set(DAY_CYCLE.startHour, true);
+      g.clock.day = 0;
+      g.resetWorld();
+    }
+    s.reset();
     this.begin();
     // a phone has the GPS arrow and the ringing banner; the page would cover half its screen
-    if (!g.input.touch) g.messages.page('player', TEXT.notice.welcome);
-    g.messages.notify(
-      g.input.touch ? TEXT.notice.helpTouch : TEXT.notice.helpKeys,
+    if (!s.input.touch) s.messages.page('player', TEXT.notice.welcome);
+    s.messages.notify(
+      s.input.touch ? TEXT.notice.helpTouch : TEXT.notice.helpKeys,
       '#28e0ff',
     );
   }
 
   continueGame(): void {
-    const g = this.g;
+    const s = this.s;
     const save = SaveSystem.load();
     if (!save) {
       this.newGame();
       return;
     }
-    g.clock.set(save.hour ?? DAY_CYCLE.startHour, true);
-    g.clock.day = save.day ?? 0;
-    g.resetWorld();
-    const p = g.player;
+    const g = s.g;
+    if (g.solo === s) {
+      g.clock.set(save.hour ?? DAY_CYCLE.startHour, true);
+      g.clock.day = save.day ?? 0;
+      g.resetWorld();
+    }
+    s.reset();
+    const p = s.player;
     p.cash = save.cash;
-    g.displayCash = p.cash;
-    g.quests.completed = new Set(save.completedQuests);
-    g.flags = save.flags;
-    g.stats = save.stats;
-    g.audio.setMuted(save.muted);
-    g.garage.restore(save.garage);
+    s.displayCash = p.cash;
+    s.quests.completed = new Set(save.completedQuests);
+    s.flags = save.flags;
+    s.stats = save.stats;
+    s.audio.setMuted(save.muted);
+    s.garage.restore(save.garage);
     this.begin();
-    g.messages.notify(TEXT.notice.restored, '#7ee081');
+    s.messages.notify(TEXT.notice.restored, '#7ee081');
   }
 
   save(): void {
-    const g = this.g;
-    const p = g.player;
+    const s = this.s;
+    const p = s.player;
     this.hasSave = SaveSystem.save({
-      cash: p.cash, completedQuests: [...g.quests.completed],
-      flags: g.flags, stats: g.stats, hour: g.clock.hour, day: g.clock.day, muted: g.audio.muted, garage: g.garage.snapshot(),
+      cash: p.cash, completedQuests: [...s.quests.completed],
+      flags: s.flags, stats: s.stats, hour: s.g.clock.hour, day: s.g.clock.day, muted: s.audio.muted, garage: s.garage.snapshot(),
     });
     this.sinceSave = 0;
   }
 
   /** Save now and then, never in the middle of a mission or a respawn. */
   update(dt: number): void {
-    const g = this.g;
+    const s = this.s;
     this.sinceSave += dt;
-    if (this.sinceSave > AUTOSAVE_EVERY && !g.quests.active && !g.life.downKind) this.save();
+    if (this.sinceSave > AUTOSAVE_EVERY && !s.quests.active && !s.life.downKind) this.save();
   }
 
   private begin(): void {
-    const g = this.g;
-    g.state = 'playing';
-    g.mapOpen = false;
-    g.audio.unlock();
-    g.audio.uiSelect();
+    const s = this.s;
+    s.state = 'playing';
+    s.mapOpen = false;
+    s.audio.unlock();
+    s.audio.uiSelect();
   }
 }

@@ -1,5 +1,5 @@
 import { WORLD_CONFIG } from '../data/world';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 
 /**
  * Money that comes by itself while you play: `WORLD_CONFIG.income.perSecond` each
@@ -10,7 +10,7 @@ export class Income {
   /** Seconds of play since the last payment (part of the game's state). */
   private timer = 0;
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   reset(): void {
     this.timer = 0;
@@ -18,15 +18,15 @@ export class Income {
 
   /** Inside the fixed step while playing; `dt` is real seconds of play. */
   update(dt: number): void {
-    const g = this.g;
+    const s = this.s;
     const { perSecond, upTo } = WORLD_CONFIG.income;
-    if (g.life.downKind || g.player.cash >= upTo) {
+    if (s.life.downKind || s.player.cash >= upTo) {
       this.timer = 0;
       return;
     }
     this.timer += dt;
     if (this.timer < 1) return;
     this.timer -= 1;
-    g.addCash(Math.min(perSecond, upTo - g.player.cash), undefined, undefined, true);
+    s.addCash(Math.min(perSecond, upTo - s.player.cash), undefined, undefined, true);
   }
 }

@@ -1,7 +1,7 @@
 import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
 import { drawPortrait } from '../PortraitRenderer';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import { DISPLAY, UI, MONO, TONE, rr } from './kit';
 import type { HudKit } from './kit';
 
@@ -11,8 +11,8 @@ export class DialogBox {
     private readonly k: HudKit,
   ) {}
 
-  dialog(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const d = g.dialog;
+  dialog(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    const d = me.dialog;
     const node = d.node;
     if (!node) return;
     const u = this.k.u;
@@ -30,7 +30,7 @@ export class DialogBox {
     const ph = Math.max(portrait + pad * 2, 62 * u + lines.length * lineH + (nChoices ? nChoices * choiceH + 14 * u : 26 * u) + pad);
     const x = w / 2 - pw / 2,
       y = h - ph - 18;
-    g.ui.dialogRect = { x, y, w: pw, h: ph };
+    me.ui.dialogRect = { x, y, w: pw, h: ph };
 
     // letterbox the world a little: this is a conversation
     c.fillStyle = 'rgba(5,4,14,0.42)';
@@ -64,7 +64,7 @@ export class DialogBox {
       d.choices.forEach((ch2, i) => {
         const ry = cy0 + i * choiceH;
         const rect = { x: x + tx - 6, y: ry, w: textW + 12, h: choiceH - 5 * u };
-        if (ready) g.ui.choiceRects.push(rect);
+        if (ready) me.ui.choiceRects.push(rect);
         const tone = TONE[ch2.tone] ?? '#ffffff';
         const hover = ready && d.hover === i;
         c.globalAlpha = ready ? 1 : 0.28;
@@ -82,7 +82,7 @@ export class DialogBox {
         this.k.text(c, ch2.label, rect.x + 38 * u, rect.y + rect.h / 2 + 5 * u, `600 ${14.5 * u}px ${UI}`, hover ? '#ffffff' : '#dcdce6', 'left', false);
         if (ch2.price) {
           // what it costs, red when the money is short
-          const afford = g.player.cash >= ch2.price;
+          const afford = me.player.cash >= ch2.price;
           this.k.text(c, TEXT.hud.price(ch2.price), rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${14.5 * u}px ${MONO}`, afford ? '#7ee081' : '#ff4d5e', 'right', false);
         }
         c.globalAlpha = 1;

@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M, dist } from '../core/math';
+import type { Vec2 } from '../core/math';
 import { NearPicker } from '../core/NearPicker';
 import { NPC_TYPES } from '../data/npcs';
 import { WORLD_CONFIG } from '../data/world';
@@ -10,8 +11,9 @@ const SPAWN_MAX = 92 * M;
 const DESPAWN = 120 * M;
 
 /**
- * Ambient street life: spawns pedestrians on pavements and footways near the
- * player, removes them when far away, and spreads a fright (a horn, a car blowing up).
+ * Ambient street life: spawns pedestrians on pavements and footways near each
+ * player, removes them when far from all of them and seen by none, and spreads a
+ * fright (a horn, a car blowing up).
  */
 export class PedestrianSystem {
   private edges: NearPicker<NavEdge>;
@@ -27,8 +29,9 @@ export class PedestrianSystem {
     g.bus.on('EXPLOSION', (e) => this.panic(e.x, e.y, e.radius + 42 * M));
   }
 
-  prefill(): void {
-    for (let i = 0; i < 90; i++) this.trySpawn(true);
+  /** People on the pavements round a point, whoever is looking (game start). */
+  prefill(f: Vec2): void {
+    for (let i = 0; i < 90; i++) this.trySpawn(f, true);
   }
 
   /** Everyone in earshot runs; the fright ripples outward with a short delay. */
@@ -50,29 +53,33 @@ export class PedestrianSystem {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.15;
-    const f = g.focus();
-    let count = 0;
+    // nobody is there: the pavements wait for them
+    if (g.slots.length === 0) return;
+    const foci = g.slots.map((s) => s.focus());
+    const counts = foci.map(() => 0);
     for (const n of g.npcs) {
       if (!n.alive) continue;
-      const hidden = !g.camera.isVisible(n.x, n.y, 3 * M);
+      const hidden = !g.anyoneSees(n.x, n.y, 3 * M);
       if (n.vehicle || n.tag) continue;
-      const d = dist(n.x, n.y, f.x, f.y);
+      let d = Infinity;
+      for (const f of foci) d = Math.min(d, dist(n.x, n.y, f.x, f.y));
       if (n.fading && hidden) {
         n.alive = false;
         continue;
       }
       if (n.type.ambientWeight > 0) {
         if (d > DESPAWN && hidden) n.alive = false;
-        else count++;
+        // each player's street counts the people near them, and those anyone sees
+        else for (let i = 0; i < foci.length; i++) if (!hidden || dist(n.x, n.y, foci[i]!.x, foci[i]!.y) <= DESPAWN) counts[i]!++;
       } else if (d > DESPAWN * 1.5 && hidden && n.brain !== 'contact') n.alive = false;
     }
-    if (count < WORLD_CONFIG.ambient.pedestrians) this.trySpawn(false);
+    for (let i = 0; i < foci.length; i++) if (counts[i]! < WORLD_CONFIG.ambient.pedestrians) this.trySpawn(foci[i]!, false);
   }
 
-  private trySpawn(initial: boolean): boolean {
+  /** Someone on a pavement near a player (at `f`), out of everyone's sight unless the game is starting. */
+  private trySpawn(f: Vec2, initial: boolean): boolean {
     const g = this.g;
     if (this.edges.empty) return false;
-    const f = g.focus();
     for (let tries = 0; tries < 14; tries++) {
       const e = this.edges.pick(f.x, f.y, SPAWN_MAX, () => g.rng.next());
       if (!e) return false;
@@ -83,7 +90,7 @@ export class PedestrianSystem {
         y = e.from.y + (e.to.y - e.from.y) * t + e.dirX * off;
       const d = dist(x, y, f.x, f.y);
       if (d > SPAWN_MAX || d < (initial ? 6 * M : SPAWN_MIN)) continue;
-      if (!initial && g.camera.isVisible(x, y, 3 * M)) continue;
+      if (!initial && (g.anyoneSees(x, y, 3 * M) || g.slots.some((o) => dist(x, y, o.focus().x, o.focus().y) < SPAWN_MIN))) continue;
       if (g.world.isInsideBuilding(x, y)) continue;
       const type = g.rng.weighted(NPC_TYPES, (n) => n.ambientWeight);
       if (!type) return false;

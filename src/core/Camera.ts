@@ -1,3 +1,4 @@
+import { M } from './math';
 import type { AABB, Vec2 } from './math';
 
 /** How the 3D view maps between the screen and the world. */
@@ -20,6 +21,51 @@ const NO_VIEW: CameraProjector = {
   isVisible: () => false,
 };
 
+/** Where a player without a 3D view stands and looks (see `viewCone`). */
+export interface Eye {
+  x: number;
+  y: number;
+  /** Heading of the look, radians (like `Player.lookYaw`). */
+  yaw: number;
+}
+
+/** Half the width of a headless player's view cone (radians): about 75° in all. */
+const CONE_HALF = (37.5 * Math.PI) / 180;
+/** How far a headless player is taken to see. */
+const CONE_RANGE = 250 * M;
+/** Round the player everything counts as seen: a third-person camera stands behind them. */
+const CONE_NEAR = 12 * M;
+
+/**
+ * The view of a player with no 3D view (the game server): a cone from where they stand
+ * along where they look, so traffic and people never pop in in front of them. The 3D
+ * view installs its own projector on the local player's camera instead.
+ */
+export function viewCone(eye: () => Eye): CameraProjector {
+  return {
+    toScreen: () => ({ x: -1e5, y: -1e5 }),
+    toWorld: () => {
+      const e = eye();
+      return { x: e.x, y: e.y };
+    },
+    bounds: (margin) => {
+      const e = eye();
+      const r = CONE_RANGE + margin;
+      return { minX: e.x - r, minY: e.y - r, maxX: e.x + r, maxY: e.y + r };
+    },
+    isVisible: (x, y, margin) => {
+      const e = eye();
+      const dx = x - e.x,
+        dy = y - e.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= CONE_NEAR + margin) return true;
+      if (d > CONE_RANGE + margin) return false;
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - e.yaw), Math.cos(Math.atan2(dy, dx) - e.yaw)));
+      return off <= CONE_HALF + Math.asin(Math.min(1, margin / d));
+    },
+  };
+}
+
 /**
  * What gameplay knows about the screen: its size and, through the 3D view's projector,
  * which world point is under a screen point and what the player can see. It also turns
@@ -30,7 +76,7 @@ export class Camera {
   /** Viewport in CSS pixels. */
   viewW = 1280;
   viewH = 720;
-  /** Installed by the 3D view. */
+  /** Installed by the 3D view (in the browser) or a `viewCone` (a player with no view). */
   projector: CameraProjector = NO_VIEW;
   /** Shake of the current step, radians of yaw and pitch. */
   shakeYaw = 0;

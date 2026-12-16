@@ -6,6 +6,7 @@ import { Hitches } from './Hitches';
 const SOLID_BELOW = 2 * M;
 import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
+import type { Player } from '../entities/Player';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Contact } from '../world/WorldMap';
 
@@ -21,7 +22,8 @@ interface Manifold {
  *  - three circles per car vs building polygons with rigid-body impulses
  *    (a trailer only follows its tractor: systems/Hitches.ts),
  *  - OBB vs OBB (separating axis theorem) for car-vs-car impulses,
- *  - people out of standing cars (moving cars pass through them: nobody gets hurt).
+ *  - people out of standing cars (moving cars pass through them: nobody gets hurt),
+ *  for every player (`g.slots`) alike.
  */
 export class PhysicsSystem {
   private contact: Contact = { nx: 0, ny: 0, depth: 0, building: null };
@@ -72,8 +74,9 @@ export class PhysicsSystem {
     }
 
     // ---- people
-    const p = g.player;
-    if (!p.vehicle) {
+    for (const s of g.slots) {
+      const p = s.player;
+      if (p.vehicle) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       this.circleVsWorld(p);
@@ -87,9 +90,12 @@ export class PhysicsSystem {
     this.separatePeople();
     this.vehiclesVsPeople();
 
-    // ---- keep the player inside the district
-    const b = g.world.bounds;
-    const body = p.vehicle ?? p;
+    // ---- keep the players inside the district
+    for (const s of g.slots) this.keepInside(s.player.vehicle ?? s.player);
+  }
+
+  private keepInside(body: { x: number; y: number; vx: number; vy: number }): void {
+    const b = this.g.world.bounds;
     const m = 4 * M;
     if (body.x < b.minX + m) {
       body.x = b.minX + m;
@@ -110,7 +116,7 @@ export class PhysicsSystem {
   private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }): void {
     // in a room its walls hold you, not the building's
     if (e.indoor) {
-      this.g.indoors.collide(e);
+      this.g.rooms.collide(e);
       return;
     }
     const c = this.contact;
@@ -168,13 +174,14 @@ export class PhysicsSystem {
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M) g.vehicleUse.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, false, 'crash');
+        if (-vn > 4 * M) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
       }
       if (!any) break;
     }
   }
 
-  private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean): void {
+  /** `other`: the car it hit, whose driver (a player too) feels it as well. */
+  private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean, other: Vehicle | null = null): void {
     const g = this.g;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
@@ -186,7 +193,8 @@ export class PhysicsSystem {
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
     if (ms > 9) g.fx.glass(x, y, 5);
     g.audio.crash(k, x, y);
-    if (v.driver === 'player') g.camera.addTrauma(k * 0.55);
+    g.driverOf(v)?.camera.addTrauma(k * 0.55);
+    if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);
   }
 
   /** Separating-axis test between two oriented boxes. Normal points from A to B. */
@@ -298,15 +306,17 @@ export class PhysicsSystem {
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);
-    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false);
+    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : null);
     if (impact > 3.5 * M) {
       const base = (impact / M - 3.5) * 1.3 + 1;
-      const playerInvolved = a.driver === 'player' || b.driver === 'player';
-      g.vehicleUse.damage(a, (base * mb) / total * 2, playerInvolved && b.driver === 'player', 'crash');
-      g.vehicleUse.damage(b, (base * ma) / total * 2, playerInvolved && a.driver === 'player', 'crash');
-      if (playerInvolved) {
-        const other = a.driver === 'player' ? b : a;
-        if (other.brain?.faction === 'police') g.reportCrime('ram_police', cx, cy);
+      const sa = g.driverOf(a),
+        sb = g.driverOf(b);
+      g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
+      g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
+      const driver = sa ?? sb;
+      if (driver) {
+        const other = sa ? b : a;
+        if (other.brain?.faction === 'police') driver.reportCrime('ram_police', cx, cy);
         else if (other.brain && impact > 7 * M) g.traffic.onRammed(other);
       }
     }
@@ -314,7 +324,6 @@ export class PhysicsSystem {
 
   private separatePeople(): void {
     const g = this.g;
-    const p = g.player;
     for (const n of g.npcs) {
       if (!n.active) continue;
       this.nearN.length = 0;
@@ -332,19 +341,41 @@ export class PhysicsSystem {
         o.x += dx * push;
         o.y += dy * push;
       }
-      if (!p.vehicle && !p.dead && n.indoor === p.indoor) {
+      for (const s of g.slots) {
+        const p = s.player;
+        if (p.vehicle || p.dead || n.indoor !== p.indoor) continue;
         const dx = n.x - p.x,
           dy = n.y - p.y;
         const d = Math.hypot(dx, dy),
           min = n.radius + p.radius;
         if (d < min && d > 0.001) {
-          // the player shoulders people aside
+          // a player shoulders people aside
           const push = (min - d) / d;
           n.x += dx * push * 0.8;
           n.y += dy * push * 0.8;
           p.x -= dx * push * 0.2;
           p.y -= dy * push * 0.2;
         }
+      }
+    }
+    // players on foot bump into each other, half each
+    const slots = g.slots;
+    for (let i = 0; i < slots.length; i++) {
+      const p = slots[i]!.player;
+      if (p.vehicle || p.dead) continue;
+      for (let j = i + 1; j < slots.length; j++) {
+        const o = slots[j]!.player;
+        if (o.vehicle || o.dead || o.indoor !== p.indoor) continue;
+        const dx = o.x - p.x,
+          dy = o.y - p.y;
+        const d = Math.hypot(dx, dy),
+          min = p.radius + o.radius;
+        if (d >= min || d < 0.001) continue;
+        const push = (min - d) / 2 / d;
+        p.x -= dx * push;
+        p.y -= dy * push;
+        o.x += dx * push;
+        o.y += dy * push;
       }
     }
   }
@@ -356,7 +387,6 @@ export class PhysicsSystem {
    */
   private vehiclesVsPeople(): void {
     const g = this.g;
-    const p = g.player;
     for (const v of g.vehicles) {
       if (!v.alive || Math.hypot(v.vx, v.vy) > SOLID_BELOW) continue;
       if (v.driver !== 'player') {
@@ -364,12 +394,15 @@ export class PhysicsSystem {
         g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
         for (const n of this.nearN) if (n.active && !n.indoor) this.pushOut(v, n);
       }
-      if (!p.vehicle && !p.dead && !p.indoor) this.pushOut(v, p);
+      for (const s of g.slots) {
+        const p = s.player;
+        if (!p.vehicle && !p.dead && !p.indoor) this.pushOut(v, p);
+      }
     }
   }
 
   /** Move a person out of a car's body, no harm done. */
-  private pushOut(v: Vehicle, e: Npc | Game['player']): void {
+  private pushOut(v: Vehicle, e: Npc | Player): void {
     const cos = Math.cos(v.angle),
       sin = Math.sin(v.angle);
     const dx = e.x - v.x,

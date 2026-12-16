@@ -2,7 +2,7 @@ import { safeArea } from '../core/Device';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
 import type { TouchMode } from '../data/phone';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 import { hitRect } from './types';
 import type { TouchButton, TouchLayout } from './types';
 
@@ -11,7 +11,7 @@ import type { TouchButton, TouchLayout } from './types';
  * Each frame, before anything reads the commands: lay the buttons out for what the
  * player is doing (driving, on foot, the map), give each new finger a meaning (a
  * button, the walking stick, turning the view, a click in menus) and keep feeding
- * it until it lifts. The layout is left in `g.ui.touch` for the HUD to draw
+ * it until it lifts. The layout is left in `s.ui.touch` for the HUD to draw
  * (render/hud/TouchPad.ts).
  */
 export class TouchControls {
@@ -19,32 +19,32 @@ export class TouchControls {
   private insetFor = '';
   private stickAt = { x: 0, y: 0 };
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   frame(): void {
-    const g = this.g;
-    const inp = g.input;
+    const s = this.s;
+    const inp = s.input;
     const fingers = inp.touches?.fingers;
     if (!fingers) return;
-    const w = g.camera.viewW,
-      h = g.camera.viewH;
+    const w = s.camera.viewW,
+      h = s.camera.viewH;
     if (this.insetFor !== `${w}x${h}`) {
       this.insetFor = `${w}x${h}`;
       this.layout.inset = safeArea();
     }
     const L = this.layout;
     L.portrait = h > w * 1.05;
-    if (L.portrait && g.state === 'playing') {
+    if (L.portrait && s.state === 'playing') {
       // held upright: wait for the phone to turn sideways
-      g.state = 'paused';
-      g.audio.quiet();
-      g.session.save();
+      s.state = 'paused';
+      s.audio.quiet();
+      s.session.save();
     }
     L.mode = this.mode();
     // playing: the screen must not dim under a thumb that holds the gas
-    inp.keepAwake(g.state === 'playing');
+    inp.keepAwake(s.state === 'playing');
     this.place(w, h);
-    g.ui.touch = L;
+    s.ui.touch = L;
 
     inp.releaseHeld();
     inp.stick.x = inp.stick.y = 0;
@@ -62,17 +62,17 @@ export class TouchControls {
   }
 
   private mode(): TouchMode {
-    const g = this.g;
-    if (g.state !== 'playing' || g.dialog.active || g.player.dead) return 'none';
-    if (g.mapOpen) return 'map';
-    return g.player.vehicle ? 'car' : 'foot';
+    const s = this.s;
+    if (s.state !== 'playing' || s.dialog.active || s.player.dead) return 'none';
+    if (s.mapOpen) return 'map';
+    return s.player.vehicle ? 'car' : 'foot';
   }
 
   /** The buttons of this mode, where they are on this screen. */
   private place(w: number, h: number): void {
     const s = Math.min(w, h),
       ins = this.layout.inset;
-    const prompt = this.g.interaction.prompt;
+    const prompt = this.s.interaction.prompt;
     const L = this.layout;
     L.buttons.length = 0;
     for (const def of TOUCH_BUTTONS) {
@@ -89,8 +89,8 @@ export class TouchControls {
 
   /** The button under a point (a little outside counts), of one group if given. */
   private buttonAt(x: number, y: number, group?: string): TouchButton | null {
-    const g = this.g;
-    const pad = TOUCH.slack * Math.min(g.camera.viewW, g.camera.viewH);
+    const s = this.s;
+    const pad = TOUCH.slack * Math.min(s.camera.viewW, s.camera.viewH);
     let best: TouchButton | null = null,
       bestD = Infinity;
     for (const b of this.layout.buttons) {
@@ -109,8 +109,8 @@ export class TouchControls {
 
   /** What a finger that just landed means. */
   private claim(f: Finger, w: number, h: number): string {
-    const g = this.g;
-    const inp = g.input;
+    const s = this.s;
+    const inp = s.input;
     const mode = this.layout.mode;
     const b = this.buttonAt(f.x, f.y);
     if (b) {
@@ -118,7 +118,7 @@ export class TouchControls {
       return 'b:' + b.def.id;
     }
     if (mode === 'car' || mode === 'foot') {
-      const mm = g.ui.minimapRect;
+      const mm = s.ui.minimapRect;
       if (mm && hitRect(mm, f.x, f.y)) {
         inp.tap('map');
         return 'done';
@@ -138,8 +138,8 @@ export class TouchControls {
 
   /** Keep a finger doing what it means. */
   private feed(f: Finger, w: number, h: number): void {
-    const g = this.g;
-    const inp = g.input;
+    const s = this.s;
+    const inp = s.input;
     const L = this.layout;
     if (f.owner.startsWith('b:')) {
       const id = f.owner.slice(2);
@@ -193,7 +193,7 @@ export class TouchControls {
         before = Math.hypot(f.px - other.px, f.py - other.py);
       if (!f.isNew && before > 8) inp.zoom *= now / before;
       // two fingers on the map are not a tap
-      if (g.ui.mapDrag) g.ui.mapDrag.moved += 1000;
+      if (s.ui.mapDrag) s.ui.mapDrag.moved += 1000;
     }
   }
 }

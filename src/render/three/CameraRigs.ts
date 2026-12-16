@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import { M } from '../../core/math';
 import type { RigKind, ViewDef } from '../../data/views';
 import { Hitches } from '../../systems/Hitches';
@@ -8,7 +8,7 @@ import type { Ground } from './util';
 
 /** What a rig needs to place the camera for one frame. */
 export interface RigContext {
-  g: Game;
+  me: Slot;
   alpha: number;
   view: ViewDef;
   camera: THREE.PerspectiveCamera;
@@ -37,14 +37,14 @@ const CITY_GAP = 0.6;
  * name in `RigKind` (src/data/views.ts).
  */
 export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
-  shoulder({ g, alpha, view, camera, ground, obstacle }, out) {
-    const p = g.player;
+  shoulder({ me, alpha, view, camera, ground, obstacle }, out) {
+    const p = me.player;
     const car = p.vehicle;
     const place = car ? view.car : view.foot;
     const px = (car ? car.rx(alpha) : p.rx(alpha)) * S,
       pz = (car ? car.ry(alpha) : p.ry(alpha)) * S;
-    const yaw = p.lookYaw + g.camera.shakeYaw,
-      pitch = p.lookPitch + g.camera.shakePitch;
+    const yaw = p.lookYaw + me.camera.shakeYaw,
+      pitch = p.lookPitch + me.camera.shakePitch;
     const fx = Math.cos(yaw),
       fz = Math.sin(yaw);
     // the point the camera orbits: over the right shoulder, or above the car
@@ -59,7 +59,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       dz = Math.cos(pitch) * fz;
     // pull in when a wall stands between the hero and the camera
     let back = place.back + long;
-    const hit = g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
+    const hit = me.g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
     if (hit) back = Math.max(0.3, back * hit.t - WALL_GAP);
     // and when the photographed city does (its walls, eaves, trees are not the map's):
     // a camera inside them sees the city's skin from within, see-through and smeared
@@ -78,11 +78,11 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     out.body = car !== null || back > 1.1;
   },
 
-  eye({ g, alpha, view, camera, ground }, out) {
-    const p = g.player;
+  eye({ me, alpha, view, camera, ground }, out) {
+    const p = me.player;
     const car = p.vehicle;
-    const yaw = p.lookYaw + g.camera.shakeYaw,
-      pitch = p.lookPitch + g.camera.shakePitch;
+    const yaw = p.lookYaw + me.camera.shakeYaw,
+      pitch = p.lookPitch + me.camera.shakePitch;
     let x: number, y: number, z: number;
     const cab = car?.def.style.shape?.cab;
     if (car && cab) {

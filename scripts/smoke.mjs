@@ -62,23 +62,23 @@ try {
   await game(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
-  const boot = await game(() => ({ state: window.__game.state, view: window.__game.views.current.id }));
+  const boot = await game(() => ({ state: window.__me.state, view: window.__me.views.current.id }));
   check('boots to the menu, in third person', boot.state === 'menu' && boot.view === 'shoulder', `view ${boot.view}`);
 
   // ---- new game: behind the wheel of your car on Tsarigradsko shose
   await page.keyboard.press('n');
-  await until(() => window.__game.state === 'playing');
+  await until(() => window.__me.state === 'playing');
   await page.waitForTimeout(500);
   const start = await game(() => {
-    const g = window.__game;
-    const car = g.vehicleUse.homeCar;
+    const g = window.__game, me = window.__me;
+    const car = me.vehicleUse.homeCar;
     return {
-      state: g.state,
-      inCar: g.player.vehicle === car,
-      street: g.world.streetNameAt(g.player.x, g.player.y),
+      state: me.state,
+      inCar: me.player.vehicle === car,
+      street: g.world.streetNameAt(me.player.x, me.player.y),
       car: car?.def.id,
       carName: car?.def.name,
-      toCar: car ? Math.hypot(g.player.x - car.x, g.player.y - car.y) / 14 : -1,
+      toCar: car ? Math.hypot(me.player.x - car.x, me.player.y - car.y) / 14 : -1,
     };
   });
   check('new game starts playing', start.state === 'playing');
@@ -94,8 +94,8 @@ try {
   // (after the ghost check: these steps run without drawing, the 3D views catch up later)
   // the boulevard is never empty (WORLD_CONFIG.ambient.busyRoads)
   const boulevard = await game(() => {
-    const g = window.__game;
-    const p = g.player;
+    const g = window.__game, me = window.__me;
+    const p = me.player;
     const on = () => g.vehicles.filter((v) => v.alive && v.brain?.kind === 'traffic' && /Цариградско/.test(v.brain.edge?.road.name ?? '') && Math.hypot(v.x - p.x, v.y - p.y) < 220 * 14).length;
     const now = on();
     for (let i = 0; i < 600; i++) g.step(1 / 60);
@@ -105,35 +105,35 @@ try {
 
   // ---- step out of it (real key)
   await page.keyboard.press('f');
-  await until(() => !window.__game.player.vehicle);
+  await until(() => !window.__me.player.vehicle);
   check('steps out of the car', true);
 
   // ---- walk to the car and drive it (real keys), on a street cleared of random traffic
   // so a chance collision cannot raise the heat and derail the steps after it
   await game(() => {
-    const g = window.__game, v = g.vehicleUse.homeCar;
+    const g = window.__game, me = window.__me, v = me.vehicleUse.homeCar;
     for (const o of g.vehicles) if (o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 90 * 14) o.alive = false;
     for (const n of g.npcs) if (!n.tag && Math.hypot(n.x - v.x, n.y - v.y) < 90 * 14) n.alive = false;
-    g.player.place(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), 0);
+    me.player.place(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), 0);
   });
   await steps(3);
-  const prompt = await game(() => window.__game.interaction.prompt);
+  const prompt = await game(() => window.__me.interaction.prompt);
   check('[F] prompt for the car', prompt.includes(start.carName), prompt);
   await page.keyboard.press('f');
-  await until(() => !!window.__game.player.vehicle);
+  await until(() => !!window.__me.player.vehicle);
   // hold the key, but advance the simulation directly: headless frames are slow
   await page.keyboard.down('w');
   await page.waitForTimeout(100);
   await steps(90);
   await page.keyboard.up('w');
-  const drive = await game(() => ({ inCar: window.__game.player.vehicle?.def.id, km: window.__game.stats.distanceDriven, stolen: window.__game.stats.vehiclesStolen, wanted: window.__game.wanted.level }));
+  const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.distanceDriven, stolen: window.__me.stats.vehiclesStolen, wanted: window.__me.wanted.level }));
   check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   await shot('2-driving');
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt
   const ghost = await game(() => {
-    const g = window.__game, v = g.player.vehicle;
+    const g = window.__game, me = window.__me, v = me.player.vehicle;
     const n = g.spawnNpc('civilian', v.x + Math.cos(v.angle) * 4 * 14, v.y + Math.sin(v.angle) * 4 * 14, { tag: 'smoke_ghost' });
     n.brain = 'contact';
     const x0 = n.x, y0 = n.y;
@@ -144,7 +144,7 @@ try {
       g.step(1 / 60);
       if (Math.hypot(v.x - n.x, v.y - n.y) < 1.2 * 14) through = true;
     }
-    const out = { through, alive: n.alive, moved: Math.hypot(n.x - x0, n.y - y0) / 14, wanted: g.wanted.level };
+    const out = { through, alive: n.alive, moved: Math.hypot(n.x - x0, n.y - y0) / 14, wanted: me.wanted.level };
     n.alive = false;
     return out;
   });
@@ -153,22 +153,22 @@ try {
   await page.keyboard.down('s');
   await page.waitForTimeout(100);
   await game(() => {
-    const g = window.__game;
-    for (let i = 0; i < 240 && Math.abs(g.player.vehicle?.speed ?? 0) > 0.5 * 14; i++) g.step(1 / 60);
+    const g = window.__game, me = window.__me;
+    for (let i = 0; i < 240 && Math.abs(me.player.vehicle?.speed ?? 0) > 0.5 * 14; i++) g.step(1 / 60);
   });
   await page.keyboard.up('s');
   await page.waitForTimeout(100);
-  const stopped = await game(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) / 14);
+  const stopped = await game(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
   await page.keyboard.press('f');
-  await until(() => !window.__game.player.vehicle);
-  check('gets out of the car', await game(() => !window.__game.player.vehicle), `at ${stopped.toFixed(1)} m/s`);
+  await until(() => !window.__me.player.vehicle);
+  check('gets out of the car', await game(() => !window.__me.player.vehicle), `at ${stopped.toFixed(1)} m/s`);
 
   // ---- on foot: W walks, Shift + W runs, Space jumps
   const footSpeed = () => game(() => {
     let top = 0;
     for (let i = 0; i < 40; i++) {
       window.__game.step(1 / 60);
-      top = Math.max(top, Math.hypot(window.__game.player.vx, window.__game.player.vy) / 14);
+      top = Math.max(top, Math.hypot(window.__me.player.vx, window.__me.player.vy) / 14);
     }
     return top;
   });
@@ -182,9 +182,9 @@ try {
   await page.keyboard.up('w');
   check('W walks, Shift runs', walkSpeed > 2.5 && runSpeed > walkSpeed * 1.6, `walk ${walkSpeed.toFixed(1)} m/s, run ${runSpeed.toFixed(1)} m/s`);
   await page.keyboard.press('Space');
-  await until(() => window.__game.player.z > 0, 3000);
+  await until(() => window.__me.player.z > 0, 3000);
   const jump = await game(() => {
-    const p = window.__game.player;
+    const p = window.__me.player;
     let top = p.z;
     for (let i = 0; i < 90; i++) {
       window.__game.step(1 / 60);
@@ -196,7 +196,7 @@ try {
 
   // ---- money comes by itself, $5 a second up to $5000
   const income = await game(() => {
-    const g = window.__game, p = g.player, low = p.cash;
+    const g = window.__game, me = window.__me, p = me.player, low = p.cash;
     for (let i = 0; i < 120; i++) g.step(1 / 60);
     const gained = p.cash - low;
     p.cash = 4998;
@@ -207,83 +207,83 @@ try {
 
   // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots; they take half your money
   const arrest = await game(() => {
-    const g = window.__game, p = g.player;
+    const g = window.__game, me = window.__me, p = me.player;
     p.cash = 1000;
-    g.wanted.setLevel(2);
-    g.spawnNpc('cop', p.x + 14, p.y, {});
+    me.wanted.setLevel(2);
+    g.spawnNpc('cop', p.x + 14, p.y, { owner: me.id }); // an officer after this player
     let busted = false;
     for (let i = 0; i < 480 && !busted; i++) {
       g.step(1 / 60);
-      busted = g.life.downKind === 'busted';
+      busted = me.life.downKind === 'busted';
     }
     const hp = p.health, held = p.cash;
-    for (let i = 0; i < 300 && g.life.downKind; i++) g.step(1 / 60);
+    for (let i = 0; i < 300 && me.life.downKind; i++) g.step(1 / 60);
     const left = p.cash;
     for (let i = 0; i < 60; i++) g.step(1 / 60);
-    return { busted, hp, held, left, after: g.life.downKind, wanted: g.wanted.level };
+    return { busted, hp, held, left, after: me.life.downKind, wanted: me.wanted.level };
   });
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
   check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
 
   // ---- payphone → dialog → mission
-  await game(() => { const g = window.__game, ph = g.payphones.find((p) => p.ringing); g.player.place(ph.x + 10, ph.y, 0); });
+  await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.dialog.active);
-  check('payphone opens a dialog', await game(() => window.__game.dialog.active));
+  await until(() => window.__me.dialog.active);
+  check('payphone opens a dialog', await game(() => window.__me.dialog.active));
   await shot('3-dialog');
-  for (let i = 0; i < 40 && (await game(() => window.__game.dialog.active)); i++) {
+  for (let i = 0; i < 40 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
     await page.keyboard.press('1');
     await page.waitForTimeout(150);
   }
-  const quest = await game(() => ({ id: window.__game.quests.active?.def.id ?? '', gps: window.__game.gps.target()?.label ?? '' }));
+  const quest = await game(() => ({ id: window.__me.quests.active?.def.id ?? '', gps: window.__me.gps.target()?.label ?? '' }));
   check('mission starts', quest.id !== '', quest.id);
   check('GPS points at the objective', quest.gps === 'ЦЕЛ');
 
   // ---- the projection: screen ↔ world
   const aim = await game(() => {
-    const g = window.__game, p = g.player;
+    const g = window.__game, me = window.__me, p = me.player;
     // a spot 10 m ahead, where the hero looks
     const tx = p.x + Math.cos(p.lookYaw) * 140, ty = p.y + Math.sin(p.lookYaw) * 140;
-    const s = g.camera.worldToScreen(tx, ty);
-    const w = g.camera.screenToWorld(s.x, s.y);
+    const s = me.camera.worldToScreen(tx, ty);
+    const w = me.camera.screenToWorld(s.x, s.y);
     return Math.hypot(w.x - tx, w.y - ty) / 14;
   });
   check('screen ↔ world round trip', aim < 0.2, `${aim.toFixed(3)} m`);
 
   // ---- a trip to hospital fails the mission, then you come round
   const death = await game(() => {
-    const g = window.__game;
-    g.player.invuln = 0;
-    g.life.damage(999, 'smoke');
-    const down = g.life.downKind;
+    const g = window.__game, me = window.__me;
+    me.player.invuln = 0;
+    me.life.damage(999, 'smoke');
+    const down = me.life.downKind;
     for (let i = 0; i < 300; i++) g.step(1 / 60);
-    return { down, after: g.life.downKind, hp: g.player.health, quest: g.quests.active?.def.id ?? '', banner: g.messages.banner?.title ?? '' };
+    return { down, after: me.life.downKind, hp: me.player.health, quest: me.quests.active?.def.id ?? '', banner: me.messages.banner?.title ?? '' };
   });
   check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
 
   // ---- the taxi job on the real map: steal the cab, pick Doncho up at Gabco, then park at
   // „Лигурия“ and get out (F): Doncho climbs out with you and that is the drop-off
-  const back = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
+  const back = await game(() => ({ x: window.__me.player.x, y: window.__me.player.y }));
   const cabRun = await game(() => {
-    const g = window.__game, qs = g.quests;
+    const g = window.__game, me = window.__me, qs = me.quests;
     const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
-    const park = (x, y, angle) => Object.assign(g.player.vehicle, { x, y, px: x, py: y, angle, pangle: angle, vx: 0, vy: 0, speed: 0 });
+    const park = (x, y, angle) => Object.assign(me.player.vehicle, { x, y, px: x, py: y, angle, pangle: angle, vx: 0, vy: 0, speed: 0 });
     qs.completed.add('tsarigradsko_boost');
     if (!qs.start('yellow_cab_hustle')) return { stage: 'start' };
     run(5);
     const cab = g.vehicles.find((v) => v.tag === 'cab_spare');
-    g.player.place(cab.x + 3 * 14, cab.y, 0);
-    g.vehicleUse.enter(cab);
+    me.player.place(cab.x + 3 * 14, cab.y, 0);
+    me.vehicleUse.enter(cab);
     run(30);
     if (qs.active?.index !== 1) return { stage: 'steal' };
     const gabco = g.world.resolveAnchor(qs.active.def.steps[1].at);
     park(gabco.x, gabco.y, gabco.angle);
-    for (let i = 0; i < 1200 && !g.player.vehicle.passengers.length; i++) run(1);
-    if (qs.active?.index !== 2 || !g.player.vehicle.passengers.length) return { stage: 'pick up' };
+    for (let i = 0; i < 1200 && !me.player.vehicle.passengers.length; i++) run(1);
+    if (qs.active?.index !== 2 || !me.player.vehicle.passengers.length) return { stage: 'pick up' };
     const drop = g.world.resolveAnchor(qs.active.def.steps[3].at);
     park(drop.x, drop.y, drop.angle);
     run(3);
@@ -291,44 +291,44 @@ try {
   });
   check('taxi job: cab stolen, Doncho on board, parked at the drop-off', cabRun.stage === 'parked', JSON.stringify(cabRun));
   await page.keyboard.press('f');
-  await until(() => !window.__game.player.vehicle);
+  await until(() => !window.__me.player.vehicle);
   const dropOff = await game(() => {
-    const g = window.__game;
-    g.quests.active.timer = 0.05; // the gang cars' 40 s chase, skipped
+    const g = window.__game, me = window.__me;
+    me.quests.active.timer = 0.05; // the gang cars' 40 s chase, skipped
     for (let i = 0; i < 10; i++) g.step(1 / 60);
-    return { done: g.quests.completed.has('yellow_cab_hustle'), banner: g.messages.banner?.title ?? '', quest: g.quests.active?.def.id ?? '' };
+    return { done: me.quests.completed.has('yellow_cab_hustle'), banner: me.messages.banner?.title ?? '', quest: me.quests.active?.def.id ?? '' };
   });
   check('taxi job: getting out at „Лигурия“ drops Doncho off', dropOff.done && dropOff.banner === 'МИСИЯТА Е ИЗПЪЛНЕНА', JSON.stringify(dropOff));
   // back where the hospital left you, nobody after you (the stolen cab put the police on you)
-  await game((p) => { window.__game.wanted.clear(); window.__game.player.place(p.x, p.y, 0); }, back);
+  await game((p) => { window.__me.wanted.clear(); window.__me.player.place(p.x, p.y, 0); }, back);
 
   // ---- into Пламен's shop through its real door, buy a medkit, back out to the street
   await game(() => {
-    const g = window.__game, r = g.indoors.rooms[0];
-    g.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
-    g.player.health = 30;
-    g.player.cash = Math.max(g.player.cash, 1000);
+    const g = window.__game, me = window.__me, r = g.rooms.list[0];
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    me.player.health = 30;
+    me.player.cash = Math.max(me.player.cash, 1000);
   });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.player.indoor !== '');
-  const inShop = await game(() => ({ room: window.__game.player.indoor, seller: window.__game.npcs.some((n) => n.alive && n.indoor && n.talk) }));
+  await until(() => window.__me.player.indoor !== '');
+  const inShop = await game(() => ({ room: window.__me.player.indoor, seller: window.__game.npcs.some((n) => n.alive && n.indoor && n.talk) }));
   check('a door leads into the shop, the seller behind the counter', inShop.room !== '' && inShop.seller, JSON.stringify(inShop));
   await game(() => {
-    const g = window.__game, s = g.npcs.find((n) => n.alive && n.indoor && n.talk);
+    const g = window.__game, me = window.__me, s = g.npcs.find((n) => n.alive && n.indoor && n.talk);
     // up to the counter, in front of the seller
-    g.player.place(s.x + (g.indoors.here.ix * -1.6 * 14), s.y + (g.indoors.here.iy * -1.6 * 14), s.angle + Math.PI);
+    me.player.place(s.x + (me.indoors.here.ix * -1.6 * 14), s.y + (me.indoors.here.iy * -1.6 * 14), s.angle + Math.PI);
   });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.dialog.active);
+  await until(() => window.__me.dialog.active);
   await shot('3b-shop');
-  const cash0 = await game(() => window.__game.player.cash);
+  const cash0 = await game(() => window.__me.player.cash);
   // each key waits for the game to take it (headless frames can be slow)
-  const ready = () => until(() => window.__game.dialog.awaitingChoice);
+  const ready = () => until(() => window.__me.dialog.awaitingChoice);
   // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
   const pick = async (label) => {
-    const find = () => game((label) => (window.__game.dialog.awaitingChoice ? window.__game.dialog.choices.findIndex((c) => c.label.startsWith(label)) + 1 : 0), label);
+    const find = () => game((label) => (window.__me.dialog.awaitingChoice ? window.__me.dialog.choices.findIndex((c) => c.label.startsWith(label)) + 1 : 0), label);
     let n = await find();
     for (let i = 0; i < 12 && n < 1; i++) {
       await page.keyboard.press('Space');
@@ -341,130 +341,130 @@ try {
   await page.keyboard.press('Space');
   await ready();
   await pick('Животи');
-  await until(() => window.__game.dialog.nodeId === 'g_lives');
+  await until(() => window.__me.dialog.nodeId === 'g_lives');
   await page.keyboard.press('Space');
   await ready();
   await pick('Аптечка');
-  await until(() => window.__game.player.health === 100);
-  const bought = await game(() => ({ hp: window.__game.player.health, cash: window.__game.player.cash }));
+  await until(() => window.__me.player.health === 100);
+  const bought = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
   check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100, JSON.stringify({ cash0, ...bought }));
   // a sports car: back to the counters, the sports cars, the cheapest one
-  await game(() => { window.__game.player.cash = 20000; });
+  await game(() => { window.__me.player.cash = 20000; });
   await pick('Спортни коли');
-  await until(() => window.__game.dialog.nodeId === 'g_sport');
+  await until(() => window.__me.dialog.nodeId === 'g_sport');
   await page.keyboard.press('Space');
   await ready();
-  const sports = await game(() => window.__game.dialog.choices.filter((c) => c.price).map((c) => c.label));
+  const sports = await game(() => window.__me.dialog.choices.filter((c) => c.price).map((c) => c.label));
   await pick(sports[0]);
-  await until(() => window.__game.player.cash < 20000);
-  const sold = await game(() => ({ cash: window.__game.player.cash, cars: window.__game.vehicles.filter((v) => v.alive).map((v) => v.def.name) }));
+  await until(() => window.__me.player.cash < 20000);
+  const sold = await game(() => ({ cash: window.__me.player.cash, cars: window.__game.vehicles.filter((v) => v.alive).map((v) => v.def.name) }));
   check('the seller sells a sports car, parked outside', sports.length >= 5 && sold.cars.includes(sports[0]), JSON.stringify({ sports: sports.length, first: sports[0], cash: sold.cash }));
-  for (let i = 0; i < 12 && (await game(() => window.__game.dialog.active)); i++) {
+  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
-    if (await game(() => window.__game.dialog.awaitingChoice)) {
+    if (await game(() => window.__me.dialog.awaitingChoice)) {
       // «Довиждане» is the last answer at the counter
-      await page.keyboard.press(String(await game(() => window.__game.dialog.choices.length)));
+      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
       await page.waitForTimeout(150);
     }
   }
-  await until(() => !window.__game.dialog.active);
-  await game(() => { const g = window.__game, r = g.indoors.here; g.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await until(() => !window.__me.dialog.active);
+  await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.player.indoor === '');
-  check('back out on the street', (await game(() => window.__game.player.indoor)) === '' && !(await game(() => window.__game.dialog.active)));
+  await until(() => window.__me.player.indoor === '');
+  check('back out on the street', (await game(() => window.__me.player.indoor)) === '' && !(await game(() => window.__me.dialog.active)));
 
   // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
   await game(() => {
-    const g = window.__game, r = g.indoors.room('shose_south');
-    g.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
-    g.player.health = 50;
+    const g = window.__game, me = window.__me, r = g.rooms.room('shose_south');
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    me.player.health = 50;
   });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.player.indoor === 'shose_south');
+  await until(() => window.__me.player.indoor === 'shose_south');
   const inDiner = await game(() => ({ people: window.__game.npcs.filter((n) => n.alive && n.indoor === 'shose_south').length }));
   check('a burger restaurant: in through its door, its crew and guests inside', inDiner.people >= 5, JSON.stringify(inDiner));
   await game(() => {
-    const g = window.__game, r = g.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
-    g.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
   });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.dialog.active);
+  await until(() => window.__me.dialog.active);
   await shot('3c-diner');
-  const cash1 = await game(() => window.__game.player.cash);
+  const cash1 = await game(() => window.__me.player.cash);
   await page.keyboard.press('Space');
-  await until(() => window.__game.dialog.awaitingChoice);
+  await until(() => window.__me.dialog.awaitingChoice);
   await page.keyboard.press('5');
-  await until(() => window.__game.dialog.nodeId === 'g_desserts');
+  await until(() => window.__me.dialog.nodeId === 'g_desserts');
   await page.keyboard.press('Space');
-  await until(() => window.__game.dialog.awaitingChoice);
+  await until(() => window.__me.dialog.awaitingChoice);
   await page.keyboard.press('1');
-  await until(() => window.__game.player.health > 50);
-  const ate = await game(() => ({ hp: window.__game.player.health, cash: window.__game.player.cash }));
+  await until(() => window.__me.player.health > 50);
+  const ate = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
   check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2, JSON.stringify({ cash1, ...ate }));
-  for (let i = 0; i < 12 && (await game(() => window.__game.dialog.active)); i++) {
+  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
-    if (await game(() => window.__game.dialog.awaitingChoice)) {
-      await page.keyboard.press(String(await game(() => window.__game.dialog.choices.length)));
+    if (await game(() => window.__me.dialog.awaitingChoice)) {
+      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
       await page.waitForTimeout(150);
     }
   }
-  await until(() => !window.__game.dialog.active);
-  await game(() => { const g = window.__game, r = g.indoors.here; g.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await until(() => !window.__me.dialog.active);
+  await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__game.player.indoor === '');
-  check('out of the restaurant onto Цариградско', (await game(() => window.__game.player.indoor)) === '');
+  await until(() => window.__me.player.indoor === '');
+  check('out of the restaurant onto Цариградско', (await game(() => window.__me.player.indoor)) === '');
 
   // ---- someone on the street with a job: a mark over their head; F, yes, find what they
   // lost in the yard, bring it back (the job is made up from src/data/jobs.ts on the real map)
   const met = await game(() => {
-    const g = window.__game;
-    g.wanted.clear();
+    const g = window.__game, me = window.__me;
+    me.wanted.clear();
     const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
-    g.player.place(home.x, home.y, 0);
-    g.encounters.reset();
-    const job = g.encounters.meet(8, 60, false, 'lost_thing');
-    const n = job && g.npcs.find((o) => o.alive && o.hails);
+    me.player.place(home.x, home.y, 0);
+    me.encounters.reset();
+    const job = me.encounters.meet(8, 60, false, 'lost_thing');
+    const n = job && g.npcs.find((o) => o.alive && o.hails === me.id);
     if (!n) return { job: !!job };
     // the blue arrow leads to them from afar
-    g.player.place(n.x + 60 * 14, n.y, Math.PI);
-    const far = g.gps.side();
+    me.player.place(n.x + 60 * 14, n.y, Math.PI);
+    const far = me.gps.side();
     const arrow = far?.label === 'ПОРЪЧКА' && Math.hypot(far.x - n.x, far.y - n.y) < 1;
-    g.player.place(n.x + 2 * 14, n.y, Math.PI);
-    g.player.lookYaw = Math.PI;
+    me.player.place(n.x + 2 * 14, n.y, Math.PI);
+    me.player.lookYaw = Math.PI;
     return { job: true, id: job.quest.id, giver: n.character, talk: n.talk, arrow };
   });
   await steps(3);
-  const hail = await game(() => window.__game.interaction.prompt);
+  const hail = await game(() => window.__me.interaction.prompt);
   check('someone with a job stands on the street, a mark over their head, a blue arrow to them', met.job && met.arrow && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
   await page.waitForTimeout(400);
   await shot('3d-job');
   await page.keyboard.press('f');
-  await until(() => window.__game.dialog.awaitingChoice);
+  await until(() => window.__me.dialog.awaitingChoice);
   await page.keyboard.press('1');
-  for (let i = 0; i < 10 && (await game(() => window.__game.dialog.active)); i++) {
+  for (let i = 0; i < 10 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
   }
   const took = await game(() => {
-    const g = window.__game, q = g.quests.active, m = g.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
-    const side = g.gps.side(), main = g.gps.main();
+    const g = window.__game, me = window.__me, q = me.quests.active, m = me.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
+    const side = me.gps.side(), main = me.gps.main();
     return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk, blue: !!side?.side && side.x === m?.x, red: !!main };
   });
   check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item && took.blue && !took.red, JSON.stringify(took));
   const found = await game(() => {
-    const g = window.__game, q = g.quests.active, pk = g.pickups.find((p) => p.active && p.tag.startsWith(q.def.id));
-    g.player.place(pk.x, pk.y, 0);
+    const g = window.__game, me = window.__me, q = me.quests.active, pk = g.pickups.find((p) => p.active && p.tag.startsWith(q.def.id));
+    me.player.place(pk.x, pk.y, 0);
     for (let i = 0; i < 20; i++) g.step(1 / 60);
     const n = g.npcs.find((o) => o.alive && o.tag === q.def.id + '.giver');
-    if (n) g.player.place(n.x + 1.5 * 14, n.y, Math.PI);
+    if (n) me.player.place(n.x + 1.5 * 14, n.y, Math.PI);
     for (let i = 0; i < 20; i++) g.step(1 / 60);
-    return { done: !g.quests.active, banner: g.messages.banner?.title ?? '', jobs: g.stats.jobsCompleted, hails: g.npcs.some((o) => o.alive && o.hails) };
+    return { done: !me.quests.active, banner: me.messages.banner?.title ?? '', jobs: me.stats.jobsCompleted, hails: g.npcs.some((o) => o.alive && o.hails === me.id) };
   });
   check('found and brought back: the job is done and paid', found.done && found.banner === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА' && found.jobs === 1 && !found.hails, JSON.stringify(found));
 
@@ -541,16 +541,16 @@ try {
 
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
-    const g = window.__game, M = 14;
-    const f = g.focus();
+    const g = window.__game, me = window.__me, M = 14;
+    const f = me.focus();
     const tractor = g.spawnVehicle('actros', f.x, f.y, 0);
     for (const o of g.vehicles) if (o !== tractor && o.towedById !== tractor.id && Math.hypot(o.x - tractor.x, o.y - tractor.y) < 40 * M) o.alive = false;
-    if (g.player.vehicle) g.vehicleUse.leave(true);
-    g.vehicleUse.enter(tractor);
+    if (me.player.vehicle) me.vehicleUse.leave(true);
+    me.vehicleUse.enter(tractor);
     window.__artic = { tractor, trailerId: tractor.trailerId, from: { x: f.x, y: f.y }, worst: 0, bend: 0 };
   });
   const haul = (n) => game((n) => {
-    const g = window.__game, M = 14, a = window.__artic, t = a.tractor;
+    const g = window.__game, me = window.__me, M = 14, a = window.__artic, t = a.tractor;
     const trailer = g.vehicles.find((v) => v.towedById === t.id);
     for (let i = 0; i < n && trailer; i++) {
       g.step(1 / 60);
@@ -569,9 +569,9 @@ try {
   await page.keyboard.up('d');
   await page.keyboard.up('w');
   const artic = await game(() => {
-    const g = window.__game, a = window.__artic, t = a.tractor;
-    const out = { driving: g.player.vehicle === t, metres: Math.hypot(t.x - a.from.x, t.y - a.from.y) / 14, worst: a.worst, bend: a.bend };
-    g.vehicleUse.leave(true);
+    const g = window.__game, me = window.__me, a = window.__artic, t = a.tractor;
+    const out = { driving: me.player.vehicle === t, metres: Math.hypot(t.x - a.from.x, t.y - a.from.y) / 14, worst: a.worst, bend: a.bend };
+    me.vehicleUse.leave(true);
     t.alive = false;
     return out;
   });
@@ -583,10 +583,10 @@ try {
 
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
-  await until(() => window.__game.views.current.id === 'eye');
+  await until(() => window.__me.views.current.id === 'eye');
   // the mouse turns the view; W walks where you look (yaw set directly: no pointer lock headless)
   const walk = await game(() => {
-    const g = window.__game, p = g.player;
+    const g = window.__game, me = window.__me, p = me.player;
     p.lookYaw = p.angle + 1.1;
     p.lookPitch = 0;
     return { x: p.x, y: p.y, yaw: p.lookYaw };
@@ -596,28 +596,28 @@ try {
   await steps(45);
   await page.keyboard.up('w');
   await page.waitForTimeout(400);
-  const walked = await game(() => ({ x: window.__game.player.x, y: window.__game.player.y }));
+  const walked = await game(() => ({ x: window.__me.player.x, y: window.__me.player.y }));
   const off = Math.abs(Math.atan2(Math.sin(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw), Math.cos(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw)));
   const metres = Math.hypot(walked.x - walk.x, walked.y - walk.y) / 14;
   check('first person: W walks where you look', metres > 1 && off < 0.35, `${metres.toFixed(1)} m, ${((off * 180) / Math.PI).toFixed(0)}° off`);
   await shot('4-first-person');
   await page.keyboard.press('v');
-  await until(() => window.__game.views.current.id === 'shoulder');
+  await until(() => window.__me.views.current.id === 'shoulder');
   await page.waitForTimeout(600);
-  check('V switches back to third person', (await game(() => window.__game.views.current.id)) === 'shoulder');
+  check('V switches back to third person', (await game(() => window.__me.views.current.id)) === 'shoulder');
   await shot('4-third-person');
   await page.keyboard.press('Tab');
-  await until(() => window.__game.mapOpen);
-  check('Tab opens the map', await game(() => window.__game.mapOpen));
+  await until(() => window.__me.mapOpen);
+  check('Tab opens the map', await game(() => window.__me.mapOpen));
   await shot('5-map');
   await page.keyboard.press('Tab');
-  await until(() => !window.__game.mapOpen);
+  await until(() => !window.__me.mapOpen);
   await page.keyboard.press('Escape');
-  await until(() => window.__game.state === 'paused' && window.__game.session.hasSave);
-  const pause = await game(() => ({ state: window.__game.state, saved: window.__game.session.hasSave }));
+  await until(() => window.__me.state === 'paused' && window.__me.session.hasSave);
+  const pause = await game(() => ({ state: window.__me.state, saved: window.__me.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
   await page.keyboard.press('Escape');
-  await until(() => window.__game.state === 'playing');
+  await until(() => window.__me.state === 'playing');
 
   // ---- the day: T jumps to the next part of the day; a sunset over the west
   const day0 = await game(() => window.__game.clock.phase.id);
@@ -627,7 +627,7 @@ try {
   const day1 = await game(() => window.__game.clock.phase.id);
   check('T jumps to the next part of the day', day1 !== day0, `${day0} → ${day1}`);
   await game(() => {
-    const g = window.__game, p = g.player;
+    const g = window.__game, me = window.__me, p = me.player;
     g.clock.set(17.92);
     p.lookYaw = Math.PI;
     p.lookPitch = 0.12;
@@ -636,7 +636,7 @@ try {
   await shot('4-sunset');
   // night: the street lamps come on and light the street round the player
   await game(() => {
-    const g = window.__game, p = g.player;
+    const g = window.__game, me = window.__me, p = me.player;
     g.clock.set(22.5);
     p.lookYaw = Math.PI / 2;
     p.lookPitch = 0.25;
@@ -651,7 +651,7 @@ try {
 
   // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 8 minutes)
   const soak = await game(() => {
-    const g = window.__game;
+    const g = window.__game, me = window.__me;
     const t0 = performance.now();
     g.clock.set(9);
     for (let i = 0; i < 3600; i++) g.step(1 / 60);
@@ -662,10 +662,10 @@ try {
 
   // ---- far from Poligona life still spawns round the player
   await game(() => {
-    const g = window.__game;
+    const g = window.__game, me = window.__me;
     const b = g.world.bounds;
     const hit = g.world.nav.nearestEdge(b.minX + (b.maxX - b.minX) * 0.12, b.minY + (b.maxY - b.minY) * 0.82, 6000);
-    const p = g.player;
+    const p = me.player;
     if (p.vehicle) p.vehicle = null;
     p.x = p.px = hit.x;
     p.y = p.py = hit.y;
@@ -674,8 +674,8 @@ try {
   // let the camera follow (people the old view still sees are not taken away)
   await page.waitForTimeout(600);
   const far = await game(() => {
-    const g = window.__game;
-    const p = g.player;
+    const g = window.__game, me = window.__me;
+    const p = me.player;
     for (let i = 0; i < 600; i++) g.step(1 / 60);
     const near = (e) => Math.hypot(e.x - p.x, e.y - p.y) < 120 * 14;
     return { x: Math.round(p.x / 14), y: Math.round(p.y / 14), cars: g.vehicles.filter(near).length, people: g.npcs.filter(near).length };
@@ -688,12 +688,12 @@ try {
   await page.goto(`${game0}&imagery=off`);
   await until(() => window.__game && window.__renderer, 60000);
   await page.keyboard.press('n');
-  await until(() => window.__game.state === 'playing');
+  await until(() => window.__me.state === 'playing');
   await page.waitForTimeout(1500);
   await page.keyboard.press('Tab');
-  await until(() => window.__game.mapOpen);
+  await until(() => window.__me.mapOpen);
   await page.waitForTimeout(500);
-  const plain = await game(() => ({ imagery: window.__game.world.imagery, state: window.__game.state, map: window.__game.mapOpen }));
+  const plain = await game(() => ({ imagery: window.__game.world.imagery, state: window.__me.state, map: window.__me.mapOpen }));
   await shot('7-no-imagery-map');
   check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
   await page.waitForTimeout(500);
@@ -724,99 +724,99 @@ async function phoneChecks() {
   const wait = (fn, ms = 10000) => phone.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
   const button = (id) =>
     pg((id) => {
-      const b = window.__game.ui.touch?.buttons.find((b) => b.def.id === id);
+      const b = window.__me.ui.touch?.buttons.find((b) => b.def.id === id);
       return b ? { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2, label: b.label } : null;
     }, id);
-  const speed = () => pg(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) / 14);
+  const speed = () => pg(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
 
   await phone.goto(`${game0}&touch=1`);
   await wait(() => window.__game && window.__renderer, 60000);
-  const boot = await pg(() => ({ touch: window.__game.input.touch, views: window.__game.views.list.map((v) => v.id).join() }));
+  const boot = await pg(() => ({ touch: window.__me.input.touch, views: window.__me.views.list.map((v) => v.id).join() }));
   check('phone: on-screen controls, third person only', boot.touch && boot.views === 'phone', boot.views);
   const start = await pg(() => {
-    const b = window.__game.ui.buttons.find((b) => b.id === 'new');
+    const b = window.__me.ui.buttons.find((b) => b.id === 'new');
     return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
   });
   await tap(start, 1);
-  await wait(() => window.__game.state === 'playing' && window.__game.ui.touch?.mode === 'car');
+  await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.mode === 'car');
   const gas = await button('gas');
   await finger('touchStart', [{ ...gas, id: 2 }]);
-  await wait(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) > 4 * 14);
+  await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) > 4 * 14);
   const right = await button('steer_right');
   await finger('touchStart', [{ ...gas, id: 2 }, { ...right, id: 3 }]);
-  await wait(() => window.__game.player.vehicle?.input.steer === 1, 3000);
-  const driving = { kmh: (await speed()) * 3.6, steer: await pg(() => window.__game.player.vehicle?.input.steer) };
+  await wait(() => window.__me.player.vehicle?.input.steer === 1, 3000);
+  const driving = { kmh: (await speed()) * 3.6, steer: await pg(() => window.__me.player.vehicle?.input.steer) };
   await phone.screenshot({ path: `${outDir}/8-phone-driving.jpg`, type: 'jpeg', quality: 80 });
   await finger('touchEnd', []);
   check('phone: GAS and ▶ drive and steer', driving.kmh > 10 && driving.steer === 1, `${driving.kmh.toFixed(0)} km/h, steer ${driving.steer}`);
   const brake = await button('brake');
   await finger('touchStart', [{ ...brake, id: 4 }]);
-  await wait(() => Math.abs(window.__game.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
+  await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
   await finger('touchEnd', []);
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);
-  await wait(() => !window.__game.player.vehicle);
-  await wait(() => window.__game.ui.touch?.buttons.some((b) => b.def.id === 'act'), 3000);
+  await wait(() => !window.__me.player.vehicle);
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'act'), 3000);
   const act = await button('act');
-  check('phone: GET OUT leaves the car, the action button offers it back', !(await pg(() => !!window.__game.player.vehicle)) && /ВЛЕЗ/.test(act?.label ?? ''), act?.label);
+  check('phone: GET OUT leaves the car, the action button offers it back', !(await pg(() => !!window.__me.player.vehicle)) && /ВЛЕЗ/.test(act?.label ?? ''), act?.label);
   await tap(act, 6);
-  await wait(() => !!window.__game.player.vehicle);
-  check('phone: the action button gets back in', await pg(() => !!window.__game.player.vehicle));
+  await wait(() => !!window.__me.player.vehicle);
+  check('phone: the action button gets back in', await pg(() => !!window.__me.player.vehicle));
   await tap(await button('get_out'), 7);
-  await wait(() => !window.__game.player.vehicle && window.__game.ui.touch?.mode === 'foot');
+  await wait(() => !window.__me.player.vehicle && window.__me.ui.touch?.mode === 'foot');
   // walk: a thumb on the stick, pushed forward
-  const stick = await pg(() => window.__game.ui.touch.stick);
-  const p0 = await pg(() => (window.__smokeFrom = { x: window.__game.player.x, y: window.__game.player.y }));
+  const stick = await pg(() => window.__me.ui.touch.stick);
+  const p0 = await pg(() => (window.__smokeFrom = { x: window.__me.player.x, y: window.__me.player.y }));
   await finger('touchStart', [{ x: stick.x, y: stick.y, id: 8 }]);
   await finger('touchMove', [{ x: stick.x, y: stick.y - stick.r, id: 8 }]);
-  await wait(() => Math.hypot(window.__game.player.x - window.__smokeFrom.x, window.__game.player.y - window.__smokeFrom.y) > 3 * 14, 5000);
+  await wait(() => Math.hypot(window.__me.player.x - window.__smokeFrom.x, window.__me.player.y - window.__smokeFrom.y) > 3 * 14, 5000);
   await phone.screenshot({ path: `${outDir}/9-phone-walking.jpg`, type: 'jpeg', quality: 80 });
-  const ran = await pg(() => window.__game.player.wantRun);
+  const ran = await pg(() => window.__me.player.wantRun);
   await finger('touchEnd', []);
-  const walked = await pg((p0) => Math.hypot(window.__game.player.x - p0.x, window.__game.player.y - p0.y) / 14, p0);
+  const walked = await pg((p0) => Math.hypot(window.__me.player.x - p0.x, window.__me.player.y - p0.y) / 14, p0);
   check('phone: the stick walks', walked > 2, `${walked.toFixed(1)} m`);
   // the stick pushed to its edge runs; СКОК jumps
   check('phone: the stick pushed to its edge runs', ran === true);
   const jumpBtn = await button('jump');
   check('phone: a JUMP button on foot', jumpBtn?.label === 'СКОК', jumpBtn?.label);
   await tap(jumpBtn, 13);
-  await wait(() => window.__game.player.z > 0, 3000);
-  check('phone: JUMP jumps', await pg(() => window.__game.player.z > 0 || window.__game.player.vz !== 0));
+  await wait(() => window.__me.player.z > 0, 3000);
+  check('phone: JUMP jumps', await pg(() => window.__me.player.z > 0 || window.__me.player.vz !== 0));
   // someone with a job: the action button offers to talk to them
   const metPhone = await pg(() => {
-    const g = window.__game;
-    const job = g.encounters.meet(6, 40, false);
-    const n = job && g.npcs.find((o) => o.alive && o.hails);
-    if (n) g.player.place(n.x + 2 * 14, n.y, Math.PI);
+    const g = window.__game, me = window.__me;
+    const job = me.encounters.meet(6, 40, false);
+    const n = job && g.npcs.find((o) => o.alive && o.hails === me.id);
+    if (n) me.player.place(n.x + 2 * 14, n.y, Math.PI);
     return !!n;
   });
-  await wait(() => /говори/i.test(window.__game.ui.touch?.buttons.find((b) => b.def.id === 'act')?.label ?? ''), 3000);
+  await wait(() => /говори/i.test(window.__me.ui.touch?.buttons.find((b) => b.def.id === 'act')?.label ?? ''), 3000);
   const talkBtn = await button('act');
   check('phone: someone with a job, the action button talks to them', metPhone && /говори/i.test(talkBtn?.label ?? ''), talkBtn?.label);
   if (talkBtn) await tap(talkBtn, 14);
-  await wait(() => window.__game.dialog.active, 3000);
-  check('phone: ... and their offer opens', await pg(() => window.__game.dialog.active));
-  await pg(() => window.__game.dialog.end());
+  await wait(() => window.__me.dialog.active, 3000);
+  check('phone: ... and their offer opens', await pg(() => window.__me.dialog.active));
+  await pg(() => window.__me.dialog.end());
   // look: a drag on the right turns the view
-  const yaw0 = await pg(() => window.__game.player.lookYaw);
+  const yaw0 = await pg(() => window.__me.player.lookYaw);
   await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);
   for (let i = 1; i <= 4; i++) await finger('touchMove', [{ x: 600 + i * 25, y: 150, id: 9 }]);
   await phone.waitForTimeout(400);
   await finger('touchEnd', []);
-  const turned = (await pg(() => window.__game.player.lookYaw)) - yaw0;
+  const turned = (await pg(() => window.__me.player.lookYaw)) - yaw0;
   check('phone: a drag turns the view', turned > 0.3, `${turned.toFixed(2)} rad`);
   // the minimap opens the map, ✕ closes it, ❚❚ pauses
-  const mm = await pg(() => window.__game.ui.minimapRect);
+  const mm = await pg(() => window.__me.ui.minimapRect);
   await tap({ x: mm.x + mm.w / 2, y: mm.y + mm.w / 2 }, 10);
-  await wait(() => window.__game.mapOpen);
-  const opened = await pg(() => window.__game.mapOpen);
+  await wait(() => window.__me.mapOpen);
+  const opened = await pg(() => window.__me.mapOpen);
   await tap(await button('close_map'), 11);
-  await wait(() => !window.__game.mapOpen);
-  check('phone: the minimap opens the map, ✕ closes it', opened && !(await pg(() => window.__game.mapOpen)));
+  await wait(() => !window.__me.mapOpen);
+  check('phone: the minimap opens the map, ✕ closes it', opened && !(await pg(() => window.__me.mapOpen)));
   await tap(await button('pause'), 12);
-  await wait(() => window.__game.state === 'paused');
-  check('phone: ❚❚ pauses', (await pg(() => window.__game.state)) === 'paused');
+  await wait(() => window.__me.state === 'paused');
+  check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
   await ctx.close();
 }
 

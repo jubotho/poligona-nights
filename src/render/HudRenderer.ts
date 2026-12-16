@@ -1,4 +1,4 @@
-import type { Game } from '../Game';
+import type { Slot } from '../game/Slot';
 import { clamp } from '../core/math';
 import type { WorldMap } from '../world/WorldMap';
 import { DialogBox } from './hud/DialogBox';
@@ -36,61 +36,61 @@ export class HudRenderer {
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
-  draw(c: CanvasRenderingContext2D, g: Game, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
+  draw(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
     const k = this.k;
-    k.t = g.uiTime;
-    const touch = g.ui.touch;
+    k.t = me.g.uiTime;
+    const touch = me.ui.touch;
     k.touch = touch !== null;
     if (touch) k.inset = touch.inset;
     k.u = touch ? clamp(h / TOUCH.hud.refHeight, TOUCH.hud.min, TOUCH.hud.max) : clamp(h / 900, 0.78, 1.35);
-    g.ui.buttons.length = 0;
-    g.ui.choiceRects.length = 0;
-    g.ui.dialogRect = null;
-    g.ui.minimapRect = null;
+    me.ui.buttons.length = 0;
+    me.ui.choiceRects.length = 0;
+    me.ui.dialogRect = null;
+    me.ui.minimapRect = null;
     c.lineJoin = 'round';
     c.setLineDash([]);
     c.textBaseline = 'alphabetic';
     c.globalAlpha = 1;
-    if (g.state === 'menu') {
-      this.menus.menu(c, g, w, h);
-      this.pad.rotate(c, g, w, h);
+    if (me.state === 'menu') {
+      this.menus.menu(c, me, w, h);
+      this.pad.rotate(c, me, w, h);
       return;
     }
-    if (g.mapOpen) {
-      this.tactical.tactical(c, g, w, h);
-      this.pad.controls(c, g);
-      this.pad.rotate(c, g, w, h);
+    if (me.mapOpen) {
+      this.tactical.tactical(c, me, w, h);
+      this.pad.controls(c, me);
+      this.pad.rotate(c, me, w, h);
       return;
     }
     const s = this.status;
-    s.vignettes(c, g, w, h);
-    s.gpsArrow(c, g, w, h);
-    s.prompt(c, g, w);
-    this.minimap.minimap(c, g);
-    s.status(c, g, w);
-    s.objective(c, g, w);
-    s.toasts(c, g, w);
-    if (g.dialog.active) this.dialog.dialog(c, g, w, h);
+    s.vignettes(c, me, w, h);
+    s.gpsArrow(c, me, w, h);
+    s.prompt(c, me, w);
+    this.minimap.minimap(c, me);
+    s.status(c, me, w);
+    s.objective(c, me, w);
+    s.toasts(c, me, w);
+    if (me.dialog.active) this.dialog.dialog(c, me, w, h);
     else {
-      s.pager(c, g, h);
-      s.vehiclePanel(c, g, w, h);
-      this.pad.controls(c, g);
+      s.pager(c, me, h);
+      s.vehiclePanel(c, me, w, h);
+      this.pad.controls(c, me);
     }
-    s.banner(c, g, w, h);
-    if (g.life.downKind) s.down(c, g, w, h);
-    if (g.state === 'paused') this.menus.pause(c, g, w, h);
-    this.fps(c, g, w, h, perf);
-    this.pad.rotate(c, g, w, h);
+    s.banner(c, me, w, h);
+    if (me.life.downKind) s.down(c, me, w, h);
+    if (me.state === 'paused') this.menus.pause(c, me, w, h);
+    this.fps(c, me, w, h, perf);
+    this.pad.rotate(c, me, w, h);
   }
 
   /**
    * Frames a second, faint, always: on a computer in the bottom-right corner; on a
    * phone under the minimap's street plate, clear of the thumbs and the notch.
    */
-  private fps(c: CanvasRenderingContext2D, g: Game, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
+  private fps(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
     const k = this.k;
     const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps);
-    const r = g.ui.minimapRect;
+    const r = me.ui.minimapRect;
     c.globalAlpha = k.touch ? 0.6 : 0.45;
     if (k.touch && r) k.text(c, text, r.x + 2, r.y + r.h + 14 * k.u, `600 ${11 * k.u}px ${MONO}`, '#ffffff', 'left', true);
     else k.text(c, text, w - 10, h - 8, `11px ${MONO}`, '#ffffff', 'right', false);

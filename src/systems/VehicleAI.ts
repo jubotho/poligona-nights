@@ -106,8 +106,10 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   tmpN.length = 0;
   g.npcGrid.queryRadius(v.x + fx * look * 0.4, v.y + fy * look * 0.4, look * 0.5 + 3 * M, tmpN);
   for (const n of tmpN) if (n.active) person(n.x, n.y, n.radius);
-  const p = g.player;
-  if (!p.vehicle && !p.dead) person(p.x, p.y, p.radius);
+  for (const s of g.slots) {
+    const p = s.player;
+    if (!p.vehicle && !p.dead) person(p.x, p.y, p.radius);
+  }
   return Math.max(0, allowed);
 }
 
@@ -270,6 +272,7 @@ function deploy(v: Vehicle, g: Game): void {
     const npc = g.spawnNpc(crew[i % crew.length] ?? v.def.driver, spot.x, spot.y, { angle: v.angle });
     npc.homeVehicle = v;
     npc.tag = v.tag;
+    npc.owner = v.owner;
     b.crewOut.push(npc);
   }
   b.crewLeft = 0;
@@ -286,8 +289,8 @@ function deploy(v: Vehicle, g: Game): void {
  */
 export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   const b = v.brain!;
-  const t = g.playerTarget();
-  const d = dist(v.x, v.y, t.x, t.y);
+  // a unit chases the player whose heat (or quest) brought it: its owner
+  const chased = g.slot(v.owner);
 
   if (b.state === 'deployed') {
     v.input.throttle = 0;
@@ -299,7 +302,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
       // somebody climbed back in
       v.driver = 'ai';
       const everyoneBack = b.crewOut.length === 0;
-      if (everyoneBack || b.deployTimer > 30) b.state = b.faction === 'police' && g.wanted.level === 0 ? 'leaving' : 'drive';
+      if (everyoneBack || b.deployTimer > 30) b.state = !chased || (b.faction === 'police' && chased.wanted.level === 0) ? 'leaving' : 'drive';
     } else if (b.crewOut.length === 0 && b.deployTimer > 1) {
       // the crew wandered off: an empty car anyone can take
       v.brain = null;
@@ -308,12 +311,16 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
     }
     return;
   }
-  if (b.state === 'leaving') {
+  // the player it chased is gone: it drives off like anyone else
+  if (b.state === 'leaving' || !chased) {
     v.sirenOn = false;
     b.kind = 'traffic';
     b.edge = null;
     return;
   }
+  const t = chased.playerTarget();
+  const d = dist(v.x, v.y, t.x, t.y);
+  const wanted = chased.wanted;
 
   b.repath -= dt;
   const targetSpeed = Math.hypot(t.vx, t.vy);
@@ -322,9 +329,9 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   // on them). Out of sight, they converge on that spot and then prowl the area —
   // which is what makes breaking line of sight a real way to escape.
   const police = b.faction === 'police';
-  const aware = sees || !police || g.wanted.seen;
-  const goalX = aware ? t.x : g.wanted.lastKnownX,
-    goalY = aware ? t.y : g.wanted.lastKnownY;
+  const aware = sees || !police || wanted.seen;
+  const goalX = aware ? t.x : wanted.lastKnownX,
+    goalY = aware ? t.y : wanted.lastKnownY;
   if (!aware && dist(v.x, v.y, goalX, goalY) < 26 * M) {
     b.cruise = 0.9;
     driveTraffic(v, g, dt);

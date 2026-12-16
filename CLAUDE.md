@@ -148,9 +148,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
-- **One player.** `Game.player` is a single `Player`, read in about 70 places;
-  controls, camera, GPS, HUD, quests (one at a time) and the people who stop you with
-  a job (`game/Encounters.ts`) assume it. Multiplayer needs players by id.
+- **One home-car spot.** Every player's own car parks at `starterVehicle.at`: two who
+  join get theirs on top of each other. The device's `uiTime` ticks with the first
+  slot's frames, so a headless server never advances it.
+- **Shared clock, single owners.** Any player's `T` key or `setTime` action moves the
+  hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.
@@ -170,6 +172,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a kind of mapped place (the Bulgarian word put before its name, its group, whether jobs may send you there) | one entry in `PLACE_KINDS` in `src/data/placeKinds.ts`; every kind on the map: `docs/places-inventory.md` (`node scripts/places-inventory.mjs`) |
 | a small job someone on the street asks for (who asks, where they stand, the places it names by kind and distance, its hours, its variants and lines; a leg's own time: `leg`; a load that breaks: `fragile`) | one entry in `JOB_TEMPLATES` in `src/data/jobs.ts`; how often people appear: `ENCOUNTERS`. Filled in from the real map by `systems/JobGenerator.ts` (places: `world/Places.ts`), met through `game/Encounters.ts`, run as a quest (`QuestSystem.offer`); the red arrow is `Gps.main`, the blue one to jobs `Gps.side` |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
+| how cars take damage, burn and blow up (fire, wrecks, the blast, tyre marks) | `systems/CarDamage.ts` (the world's); getting in and out, a player's own car: `game/VehicleUse.ts` (on the `Slot`) |
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts` (marked by a blue column over its door and on both maps: `PLACE_MARK`); a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
@@ -214,11 +217,15 @@ and reachable by road).
 
 ## Conventions
 
-- **Where code goes.** `src/Game.ts` is only the root: entities, systems, step order,
-  spawning. World behaviour lives in `src/systems/`; the player's side in `src/game/`,
-  one concern per file (controls, vehicle use, interaction, life, GPS, messages,
-  session, presentation, the story host, actions). A new concern gets a new module
-  owned by `Game`, not new methods on it.
+- **Where code goes.** `src/Game.ts` is the shared world only: entities, world systems,
+  step order, spawning, the players (`g.slots`). World behaviour lives in `src/systems/`
+  and loops over `g.slots` where it meets players (`g.anyoneSees`, `g.driverOf`,
+  `g.slot(id)`), never one player. One player is `src/game/Slot.ts`: their hero, input,
+  camera, police heat, quests, dialog, GPS, messages, session, each a module in
+  `src/game/`, one concern per file. A new concern gets a new module owned by `Game`
+  (world) or `Slot` (player), not new methods on them. A player's events go on their
+  `slot.bus`, the world's are `g.broadcast` to every bus; what a player's quest or heat
+  puts in the world carries their `owner` id, and only they meet it.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
   helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them. On a phone
   (`k.touch`) they keep clear of the notch (`k.inset`) and of the thumbs, and never
@@ -248,7 +255,8 @@ and reachable by road).
   (a glass porch, an awning, a lit sign with its `label`), and Google's city is cleared
   from a small box in front of the nearest one (`render/three/cityCut.ts`). Going in and out, and the people who work
   there, are `game/Indoors.ts`; the cars the player buys are `game/Garage.ts`, kept in the save.
-- The 3D view installs `camera.projector`. Gameplay code goes through
+- The 3D view installs `camera.projector` on the local slot's camera (`main.ts`); a slot
+  with no view (the game server) sees a `viewCone`. Gameplay code goes through
   `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
   cone out to the draw distance; `viewBounds` is the whole square around the camera:
   ask "can the player see this" with `isVisible`, never the bounds.
@@ -278,8 +286,9 @@ and reachable by road).
 - **Hosting.** The page, the tiles and the game server all live on one machine
   (`poligona-game`, AWS Frankfurt, Session Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
-- `window.__game` / `window.__renderer` expose the running game for debugging and
-  browser automation; `__game.step(1 / 60)` in a loop fast-forwards the simulation.
+- `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
+  expose the running game for debugging and browser automation; `__game.step(1 / 60)`
+  in a loop fast-forwards the simulation.
 
 ## Commands
 

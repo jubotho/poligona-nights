@@ -1,6 +1,6 @@
 import type { Spot } from '../world/RoomPlacement';
 import type { Vehicle } from '../entities/Vehicle';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 
 /** A bought car as the save keeps it: what it is and where it was left. */
 export interface GarageCar {
@@ -19,7 +19,7 @@ export interface GarageCar {
 export class Garage {
   cars: Vehicle[] = [];
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   reset(): void {
     this.cars = [];
@@ -27,9 +27,9 @@ export class Garage {
 
   /** Park a new car of the player's at `at`, moving ambient cars out of the way. */
   give(vehicle: string, at: Spot, color?: string): Vehicle {
-    const g = this.g;
-    g.clearSpot(at.x, at.y);
-    const v = g.spawnVehicle(vehicle, at.x, at.y, at.angle, { color });
+    const s = this.s;
+    s.g.clearSpot(at.x, at.y);
+    const v = s.g.spawnVehicle(vehicle, at.x, at.y, at.angle, { color, owner: s.id });
     v.parked = true;
     v.persistent = true;
     v.playerOwned = true;
@@ -43,7 +43,7 @@ export class Garage {
 
   restore(list: GarageCar[]): void {
     for (const c of list) {
-      if (!this.g.world.inBounds(c.x, c.y)) continue;
+      if (!this.s.g.world.inBounds(c.x, c.y)) continue;
       this.give(c.vehicle, c, c.color);
     }
   }

@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 import type { QuestMarker } from '../systems/QuestSystem';
 
 /** Where an arrow points; `side`: a job's (the blue arrow), not the main line's (the red one). */
@@ -15,7 +15,7 @@ export class Gps {
   private routeTimer = 0;
   private streetTimer = 0;
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   clear(): void {
     this.waypoint = null;
@@ -34,30 +34,30 @@ export class Gps {
 
   /** The main line (the red arrow): story objective → custom waypoint → ringing phone. */
   main(): GpsTarget | null {
-    const g = this.g;
-    const q = g.quests.active;
-    if (q && g.quests.story(q.def.id)) {
-      const m = g.quests.marker();
+    const s = this.s;
+    const q = s.quests.active;
+    if (q && s.quests.story(q.def.id)) {
+      const m = s.quests.marker();
       if (m) return { ...m, label: TEXT.gps.objective, side: false };
     }
     if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint, side: false };
     if (!q) {
-      const ph = g.payphones.find((p) => p.ringing);
+      const ph = s.g.payphones.find((p) => s.interaction.rings.has(p.id));
       if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone, side: false };
     }
     return null;
   }
 
-  /** The side line (the blue arrow): the job being done, else the nearest person with one. */
+  /** The side line (the blue arrow): the job being done, else the nearest person with one for this player. */
   side(): GpsTarget | null {
-    const g = this.g;
+    const s = this.s;
     const job = this.job();
-    if (job || g.quests.active) return job;
-    const f = g.focus();
+    if (job || s.quests.active) return job;
+    const f = s.focus();
     let best: GpsTarget | null = null,
       bestD = Infinity;
-    for (const n of g.npcs) {
-      if (!n.alive || !n.hails) continue;
+    for (const n of s.g.npcs) {
+      if (!n.alive || n.hails !== s.id) continue;
       const d = dist(n.x, n.y, f.x, f.y);
       if (d < bestD) {
         bestD = d;
@@ -69,39 +69,39 @@ export class Gps {
 
   /** The objective of a job (not a story mission) being done. */
   private job(): GpsTarget | null {
-    const g = this.g;
-    const q = g.quests.active;
-    if (!q || g.quests.story(q.def.id)) return null;
-    const m = g.quests.marker();
+    const s = this.s;
+    const q = s.quests.active;
+    if (!q || s.quests.story(q.def.id)) return null;
+    const m = s.quests.marker();
     return m && { ...m, label: TEXT.gps.job, side: true };
   }
 
   /** A click on the map drops a waypoint, or clears the one under the cursor. */
   toggleWaypoint(x: number, y: number, pickRadius: number): void {
     if (this.waypoint && dist(this.waypoint.x, this.waypoint.y, x, y) < pickRadius) this.waypoint = null;
-    else if (this.g.world.inBounds(x, y)) this.waypoint = { x, y };
+    else if (this.s.g.world.inBounds(x, y)) this.waypoint = { x, y };
     this.reroute();
   }
 
   update(dt: number): void {
-    const g = this.g;
+    const s = this.s;
     this.routeTimer -= dt;
     this.streetTimer -= dt;
-    const f = g.focus();
+    const f = s.focus();
     if (this.streetTimer <= 0) {
       this.streetTimer = 0.4;
-      this.streetName = g.world.streetNameAt(f.x, f.y);
+      this.streetName = s.g.world.streetNameAt(f.x, f.y);
     }
     if (this.waypoint && dist(f.x, f.y, this.waypoint.x, this.waypoint.y) < 12 * M) {
       this.waypoint = null;
-      g.messages.notify(TEXT.gps.reached, '#28e0ff');
+      s.messages.notify(TEXT.gps.reached, '#28e0ff');
     }
     if (this.routeTimer > 0) return;
     this.routeTimer = 0.7;
     const t = this.target();
     this.path = [];
     if (!t) return;
-    const nav = g.world.nav;
+    const nav = s.g.world.nav;
     const a = nav.nearestCore(f.x, f.y, 150 * M),
       b = nav.nearestCore(t.x, t.y, 150 * M);
     if (!a || !b) return;

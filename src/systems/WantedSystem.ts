@@ -1,5 +1,5 @@
 import { TEXT } from '../data/text';
-import type { Game } from '../Game';
+import type { Slot } from '../game/Slot';
 import { M, clamp, clamp01, dist } from '../core/math';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
@@ -9,9 +9,10 @@ import type { PoliceResponse } from '../data/wanted';
 const SIGHT = 52 * M;
 
 /**
- * 1–5 star heat. Crimes need witnesses, stars bring more police cars, and the heat
- * only fades once no officer has had line of sight for a while. The police never
- * shoot: they chase you down and arrest you.
+ * One player's 1–5 star heat. Crimes need witnesses, stars bring more police cars, and
+ * the heat only fades once no officer has had line of sight for a while. The units it
+ * sends are this player's (`owner`): they chase only them. The police never shoot:
+ * they chase you down and arrest you.
  */
 export class WantedSystem {
   heat = 0;
@@ -32,7 +33,7 @@ export class WantedSystem {
   private senseTimer = 0;
   private flashTimer = 0;
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   get response(): PoliceResponse {
     return POLICE_RESPONSE[this.level] ?? POLICE_RESPONSE[0]!;
@@ -44,7 +45,8 @@ export class WantedSystem {
 
   /** Somebody (or the law itself) must witness a quiet crime for it to count. */
   private witnessed(x: number, y: number): boolean {
-    const g = this.g;
+    const s = this.s;
+    const g = s.g;
     for (const n of g.npcGrid.queryRadius(x, y, 30 * M)) {
       if (!n.active || n.type.faction === 'gang') continue;
       if (dist(n.x, n.y, x, y) < 30 * M && g.world.lineOfSight(n.x, n.y, x, y)) return true;
@@ -57,8 +59,9 @@ export class WantedSystem {
 
   report(crime: string, x: number, y: number): void {
     const def = CRIMES[crime];
-    const g = this.g;
-    if (!def || g.player.dead) return;
+    const s = this.s;
+    const g = s.g;
+    if (!def || s.player.dead) return;
     const last = this.cooldowns.get(crime) ?? -99;
     if (g.time - last < def.cooldown) return;
     if (def.needsWitness && this.level === 0 && !this.witnessed(x, y)) return;
@@ -67,7 +70,7 @@ export class WantedSystem {
     this.lastKnownX = x;
     this.lastKnownY = y;
     this.unseen = Math.min(this.unseen, this.response.evadeTime * 0.4);
-    g.bus.emit('CRIME_COMMITTED', { crime, x, y });
+    s.bus.emit('CRIME_COMMITTED', { crime, x, y });
     this.syncLevel();
   }
 
@@ -83,7 +86,8 @@ export class WantedSystem {
   }
 
   private apply(lvl: number): void {
-    const g = this.g;
+    const s = this.s;
+    const g = s.g;
     const previous = this.level;
     if (lvl === previous) return;
     this.level = lvl;
@@ -91,9 +95,9 @@ export class WantedSystem {
       this.unseen = 0;
       this.grace = 0;
       this.spawnTimer = Math.min(this.spawnTimer, 1.2);
-      const p = g.playerTarget();
+      const p = s.playerTarget();
       g.fx.popup(TEXT.hud.wanted + '★'.repeat(lvl), p.x, p.y - 26, '#ffc233', 16, 1.6);
-      g.audio.wantedUp();
+      s.audio.wantedUp();
       if (previous === 0) {
         this.lastKnownX = p.x;
         this.lastKnownY = p.y;
@@ -101,11 +105,11 @@ export class WantedSystem {
     } else if (lvl === 0) {
       this.heat = 0;
       this.bustProgress = 0;
-      g.audio.wantedClear();
-      const p = g.playerTarget();
+      s.audio.wantedClear();
+      const p = s.playerTarget();
       g.fx.popup(TEXT.hud.heatLost, p.x, p.y - 26, '#7ee081', 15, 1.6);
     }
-    g.bus.emit('WANTED_CHANGED', { level: lvl, previous });
+    s.bus.emit('WANTED_CHANGED', { level: lvl, previous });
   }
 
   /** Scripted control (missions). `hold` keeps the level from fading for that many seconds. */
@@ -116,7 +120,7 @@ export class WantedSystem {
     this.heat = lvl === 0 ? 0 : STAR_HEAT[lvl]! + 2;
     if (lvl > this.level) {
       // a scripted alarm gives the suspect's position away
-      const p = this.g.playerTarget();
+      const p = this.s.playerTarget();
       this.lastKnownX = p.x;
       this.lastKnownY = p.y;
     }
@@ -133,14 +137,15 @@ export class WantedSystem {
     this.bustProgress = 0;
   }
 
-  /** Active response vehicles (driving or with the crew on foot). */
+  /** This player's active response vehicles (driving or with the crew on foot). */
   private units(): Vehicle[] {
-    return this.g.vehicles.filter((v) => v.alive && !v.wreck && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
+    return this.s.g.vehicles.filter((v) => v.alive && !v.wreck && v.owner === this.s.id && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
   }
 
   update(dt: number): void {
-    const g = this.g;
-    const p = g.playerTarget();
+    const s = this.s;
+    const g = s.g;
+    const p = s.playerTarget();
     this.hold = Math.max(0, this.hold - dt);
 
     // ---- can the law see the suspect?
@@ -150,7 +155,7 @@ export class WantedSystem {
       this.seen = false;
       if (this.level > 0) {
         for (const n of g.npcs) {
-          if (n.active && n.type.faction === 'police' && n.sees) {
+          if (n.active && n.type.faction === 'police' && n.owner === s.id && n.sees) {
             this.seen = true;
             break;
           }
@@ -202,7 +207,7 @@ export class WantedSystem {
       }
       // units left far behind are recycled closer to the action
       for (const v of units) {
-        if (v.brain!.state === 'drive' && dist(v.x, v.y, p.x, p.y) > 210 * M && !g.camera.isVisible(v.x, v.y, v.radius)) v.alive = false;
+        if (v.brain!.state === 'drive' && dist(v.x, v.y, p.x, p.y) > 210 * M && !g.anyoneSees(v.x, v.y, v.radius)) v.alive = false;
       }
     } else {
       for (const v of units) if (v.brain!.state === 'drive') v.brain!.state = 'leaving';
@@ -210,10 +215,10 @@ export class WantedSystem {
 
     // ---- arrest: an officer at arm's length while the suspect is on foot or stopped
     let cuffing = false;
-    if (this.level > 0 && !g.player.dead && g.player.invuln <= 0) {
+    if (this.level > 0 && !s.player.dead && s.player.invuln <= 0) {
       const slow = Math.hypot(p.vx, p.vy) < 1.5 * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
-        if (!n.active || n.type.faction !== 'police') continue;
+        if (!n.active || n.type.faction !== 'police' || n.owner !== s.id) continue;
         const reach = (p.inVehicle ? 2.6 : 1.5) * M;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
@@ -221,18 +226,19 @@ export class WantedSystem {
     this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / 1.6 : -dt * 1.5));
     if (this.bustProgress >= 1) {
       this.bustProgress = 0;
-      g.life.busted();
+      s.life.busted();
     }
 
     // ---- siren + flashing light bars
     this.flashTimer += dt;
     const sirenClose = nearest < Infinity ? clamp01(1 - nearest / (130 * M)) : 0;
-    g.audio.setSiren(this.level > 0 ? 0.25 + sirenClose * 0.75 : 0);
+    s.audio.setSiren(this.level > 0 ? 0.25 + sirenClose * 0.75 : 0);
   }
 
   private spawnUnit(): boolean {
-    const g = this.g;
-    const real = g.playerTarget();
+    const s = this.s;
+    const g = s.g;
+    const real = s.playerTarget();
     // dispatch sends units to where the suspect was last reported
     const p = this.seen || this.grace < 2 ? real : { x: this.lastKnownX, y: this.lastKnownY, vx: 0, vy: 0 };
     const nav = g.world.nav;
@@ -246,22 +252,22 @@ export class WantedSystem {
       const x = p.x + Math.cos(base) * r,
         y = p.y + Math.sin(base) * r;
       const hit = nav.nearestEdge(x, y, 30 * M, (e) => e.road.cls !== 'service' && e.road.cls !== 'track' && e.from.core && e.to.core);
-      if (!hit || g.camera.isVisible(hit.x, hit.y, 7 * M) || dist(hit.x, hit.y, real.x, real.y) < 55 * M) continue;
+      if (!hit || g.anyoneSees(hit.x, hit.y, 7 * M) || dist(hit.x, hit.y, real.x, real.y) < 55 * M) continue;
       let clear = true;
       for (const o of g.vehicleGrid.queryRadius(hit.x, hit.y, 8 * M)) if (o.alive && dist(o.x, o.y, hit.x, hit.y) < 6 * M) clear = false;
       if (!clear) continue;
       // face along the road toward the suspect
       const e = hit.edge;
       const toward = (p.x - hit.x) * e.dirX + (p.y - hit.y) * e.dirY >= 0 || e.road.oneway ? 0 : Math.PI;
-      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward);
+      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { owner: s.id });
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.sirenOn = true;
       v.brain = makeBrain('pursuit', 'police');
       v.brain.crewLeft = Math.max(1, v.def.crew.length);
-      const s = 9 * M;
-      v.vx = Math.cos(v.angle) * s;
-      v.vy = Math.sin(v.angle) * s;
+      const speed0 = 9 * M;
+      v.vx = Math.cos(v.angle) * speed0;
+      v.vy = Math.sin(v.angle) * speed0;
       return true;
     }
     return false;

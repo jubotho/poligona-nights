@@ -1,4 +1,4 @@
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import { TAU } from '../../core/math';
 import { newSky, skyAt } from '../../systems/DayClock';
 import type { Rgb } from '../../systems/DayClock';
@@ -13,9 +13,9 @@ const css = (c: Rgb): string => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1]
  * the day in its colour, and under them the whole day as a strip of its skies with a
  * mark at now (where the next sunset is, at a glance).
  */
-export function drawClock(k: HudKit, c: CanvasRenderingContext2D, g: Game, x: number, y: number, w: number): void {
+export function drawClock(k: HudKit, c: CanvasRenderingContext2D, me: Slot, x: number, y: number, w: number): void {
   const u = k.u;
-  const clock = g.clock;
+  const clock = me.g.clock;
   const h = 40 * u;
   k.panel(c, x, y, w, h, clock.phase.accent + '88', 8);
   // a sun (rays turning slowly) or a moon

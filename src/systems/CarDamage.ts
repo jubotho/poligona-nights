@@ -1,0 +1,150 @@
+import { TEXT } from '../data/text';
+import { M, clamp, clamp01, dist, lerp } from '../core/math';
+import type { Vehicle } from '../entities/Vehicle';
+import type { Game } from '../Game';
+import type { Slot } from '../game/Slot';
+
+/** How far a car blowing up reaches, and how hard it hits the cars around it. */
+const BLAST_RADIUS = 6.4 * M;
+const BLAST_DAMAGE = 150;
+
+/**
+ * What happens to every car in the world: damage, fire and wrecks, blowing up and the
+ * blast, smoke and tyre marks. A car a player drives tells that player (`g.driverOf`):
+ * they climb out of a car that goes up, and hear that it burns.
+ */
+export class CarDamage {
+  constructor(private readonly g: Game) {}
+
+  /** `by`: the player whose car did it (null: a wall, a blast nobody set off). */
+  damage(v: Vehicle, amount: number, by: Slot | null, cause: string): void {
+    if (v.wreck || !v.alive) return;
+    const driver = this.g.driverOf(v);
+    // no single crash writes off the car you are driving
+    if (driver && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
+    const caught = v.damage(amount, by !== null);
+    if (by) v.lastHitBy = by.id;
+    if (caught && driver) driver.messages.notify(TEXT.notice.fire(driver.input.touch), '#ff4d5e');
+  }
+
+  explode(v: Vehicle): void {
+    const g = this.g;
+    if (v.wreck) return;
+    const byPlayer = v.lastHitByPlayer;
+    const by = byPlayer ? g.slot(v.lastHitBy) : null;
+    const driver = g.driverOf(v);
+    if (driver) {
+      driver.vehicleUse.leave(true);
+      driver.player.invuln = 0;
+      driver.life.damage(400, 'explosion');
+    }
+    v.wreck = true;
+    v.onFire = false;
+    v.health = 0;
+    v.brain = null;
+    v.driver = 'none';
+    v.driverSlot = 0;
+    v.sirenOn = false;
+    v.chainTimer = -1;
+    v.wreckTime = 0;
+    this.blast(v.x, v.y, BLAST_RADIUS, by, byPlayer);
+    g.broadcast('VEHICLE_DESTROYED', { vehicle: v, byPlayer });
+    if (by) by.reportCrime('vehicle_destroyed', v.x, v.y);
+  }
+
+  /**
+   * A car going up: fire, smoke and a bang, a shove (and damage) to the cars around,
+   * which may go up in turn. People only get a fright: they run (PedestrianSystem
+   * hears the EXPLOSION), and players on foot are pushed back, unhurt.
+   */
+  private blast(x: number, y: number, radius: number, by: Slot | null, byPlayer: boolean): void {
+    const g = this.g;
+    g.fx.explosionFx(x, y, radius);
+    g.audio.explosion(x, y, clamp(radius / (7 * M), 0.6, 1.3));
+    for (const s of g.slots) {
+      const pt = s.playerTarget();
+      s.camera.addTrauma(clamp01(1.25 - dist(x, y, pt.x, pt.y) / (radius * 4)) * 0.9);
+    }
+    for (const v of g.vehicleGrid.queryRadius(x, y, radius + 6 * M)) {
+      if (!v.alive || v.wreck) continue;
+      const d = Math.max(0, dist(x, y, v.x, v.y) - v.halfW);
+      if (d > radius) continue;
+      const f = Math.pow(1 - d / radius, 0.7);
+      const a = Math.atan2(v.y - y, v.x - x);
+      const k = (11 * M * f * 1300) / v.mass;
+      v.vx += Math.cos(a) * k;
+      v.vy += Math.sin(a) * k;
+      v.spin += g.rng.range(-3, 3) * f;
+      this.damage(v, BLAST_DAMAGE * f * 0.9, by, 'explosion');
+      // a destroyed car goes up moments later: chain explosions
+      if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = g.rng.range(0.2, 0.55);
+    }
+    for (const s of g.slots) {
+      const p = s.player;
+      const d = dist(x, y, p.x, p.y);
+      if (p.dead || p.vehicle || d >= radius) continue;
+      const f = Math.pow(1 - d / radius, 0.7);
+      const a = Math.atan2(p.y - y, p.x - x);
+      p.knockX += Math.cos(a) * 14 * M * f;
+      p.knockY += Math.sin(a) * 14 * M * f;
+    }
+    g.broadcast('EXPLOSION', { x, y, radius, byPlayer });
+  }
+
+  // -------------------------------------------------------------------- step
+  /** After physics: smoke, fire, wrecks and tyre marks of every car. */
+  update(dt: number): void {
+    for (const v of this.g.vehicles) if (v.alive) this.effects(v, dt);
+  }
+
+  private effects(v: Vehicle, dt: number): void {
+    const fx = this.g.fx;
+    if (v.wreck) {
+      v.wreckTime += dt;
+      v.smokeTimer -= dt;
+      if (v.wreckTime < 22 && v.smokeTimer <= 0) {
+        v.smokeTimer = 0.16;
+        fx.smoke(v.x + fx.rng.range(-8, 8), v.y + fx.rng.range(-8, 8), 1.6, 0.9, true);
+        if (v.wreckTime < 7) fx.fire(v.x + fx.rng.range(-12, 12), v.y + fx.rng.range(-8, 8), 1.2, true);
+      }
+      return;
+    }
+    if (v.chainTimer >= 0) {
+      v.chainTimer -= dt;
+      if (v.chainTimer < 0) {
+        this.explode(v);
+        return;
+      }
+    }
+    const hood = v.localToWorld(v.halfL * 0.6, 0);
+    if (v.onFire) {
+      v.fireTimer -= dt;
+      fx.fire(hood.x, hood.y, 1.3, true);
+      if (fx.rng.next() < 0.5) fx.smoke(hood.x, hood.y, 1.5, 0.95, true);
+      if (fx.rng.next() < 0.2) fx.light(hood.x, hood.y, 9 * M, '255,150,60', 0.12);
+      if (v.fireTimer <= 0) this.explode(v);
+    } else if (v.healthFrac < 0.5) {
+      v.smokeTimer -= dt;
+      if (v.smokeTimer <= 0) {
+        v.smokeTimer = lerp(0.05, 0.3, v.healthFrac * 2);
+        fx.smoke(hood.x, hood.y, 0.9, v.healthFrac < 0.25 ? 0.85 : 0.35, false, v.vx * 0.3, v.vy * 0.3);
+      }
+    }
+    // tyre marks from the rear wheels
+    const sliding = v.skid > 0.12 && Math.hypot(v.vx, v.vy) > 2 * M;
+    for (let i = 0; i < 2; i++) {
+      if (!sliding) {
+        v.skidPrev[i] = null;
+        continue;
+      }
+      const w = v.localToWorld(-v.halfL * 0.62, (i === 0 ? -1 : 1) * v.halfW * 0.8);
+      const prev = v.skidPrev[i];
+      if (prev && dist(prev.x, prev.y, w.x, w.y) < 3 * M) {
+        if (v.surface >= 1) fx.skid(prev.x, prev.y, w.x, w.y, 3.2, clamp01(v.skid) * 0.6);
+        else if (fx.rng.next() < 0.5) fx.dust(w.x, w.y, v.vx, v.vy);
+      }
+      v.skidPrev[i] = w;
+      if (v.skid > 0.55 && v.surface >= 1 && fx.rng.next() < 0.3) fx.smoke(w.x, w.y, 0.7, 0.1, false, v.vx * 0.2, v.vy * 0.2);
+    }
+  }
+}

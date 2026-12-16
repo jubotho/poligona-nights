@@ -6,7 +6,7 @@ import { getCharacter } from '../../data/characters';
 import { QUESTS } from '../../data/quests';
 import { unproject } from '../../world/GeoProjection';
 import type { Rect } from '../../game/types';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN } from './kit';
@@ -72,9 +72,9 @@ export class TacticalMap {
     return true;
   }
 
-  tactical(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+  tactical(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
-    const ui = g.ui;
+    const ui = me.ui;
     const z = ui.mapZoom;
     const world = this.world;
     c.fillStyle = '#070b16';
@@ -109,7 +109,7 @@ export class TacticalMap {
     c.setLineDash([14 / z, 9 / z]);
     c.strokeRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
     c.setLineDash([]);
-    if (g.gps.path.length > 1) {
+    if (me.gps.path.length > 1) {
       c.strokeStyle = PINK;
       c.lineWidth = 4 / z;
       c.lineCap = 'round';
@@ -117,8 +117,8 @@ export class TacticalMap {
       c.setLineDash([10 / z, 8 / z]);
       c.lineDashOffset = (-this.k.t * 30) / z;
       c.beginPath();
-      c.moveTo(g.gps.path[0]!.x, g.gps.path[0]!.y);
-      for (let i = 1; i < g.gps.path.length; i++) c.lineTo(g.gps.path[i]!.x, g.gps.path[i]!.y);
+      c.moveTo(me.gps.path[0]!.x, me.gps.path[0]!.y);
+      for (let i = 1; i < me.gps.path.length; i++) c.lineTo(me.gps.path[i]!.x, me.gps.path[i]!.y);
       c.stroke();
       c.setLineDash([]);
       c.lineDashOffset = 0;
@@ -129,9 +129,9 @@ export class TacticalMap {
     const on = (x: number, y: number): boolean => x > -40 && x < w + 40 && y > -20 && y < h + 20;
 
     // ---- high-priority markers first so their labels win
-    const f = g.focus();
-    const heading = g.player.vehicle ? g.player.vehicle.angle : g.player.angle;
-    const target = g.quests.marker();
+    const f = me.focus();
+    const heading = me.player.vehicle ? me.player.vehicle.angle : me.player.angle;
+    const target = me.quests.marker();
     if (target) {
       const x = sx(target.x),
         y = sy(target.y);
@@ -151,9 +151,9 @@ export class TacticalMap {
       c.fill();
       this.label(c, TEXT.gps.objective, x, y - 16, `800 ${12 * u}px ${UI}`, PINK, true);
     }
-    if (g.gps.waypoint) {
-      const x = sx(g.gps.waypoint.x),
-        y = sy(g.gps.waypoint.y);
+    if (me.gps.waypoint) {
+      const x = sx(me.gps.waypoint.x),
+        y = sy(me.gps.waypoint.y);
       c.strokeStyle = CYAN;
       c.lineWidth = 2.5;
       c.beginPath();
@@ -169,25 +169,26 @@ export class TacticalMap {
       c.fill();
       this.label(c, TEXT.gps.waypoint, x, y + 16, `800 ${11 * u}px ${UI}`, CYAN, true);
     }
-    for (const r of g.indoors.rooms) {
+    for (const r of me.g.rooms.list) {
       const x = sx(r.outside.x),
         y = sy(r.outside.y);
       if (!on(x, y)) continue;
       this.k.doorIcon(c, x, y, 1.5);
       this.label(c, r.def.label.toUpperCase(), x, y - 17, `800 ${12 * u}px ${UI}`, PLACE_MARK.color, true);
     }
-    for (const ph of g.payphones) {
+    for (const ph of me.g.payphones) {
       const x = sx(ph.x),
         y = sy(ph.y);
       if (!on(x, y)) continue;
-      const q = g.quests.story(ph.questId)!;
-      const done = g.quests.completed.has(q.id);
-      const unlocked = q.requires.every((r) => g.quests.completed.has(r));
-      this.k.phoneIcon(c, { x, y, in: true }, ph.ringing, unlocked, 1.4);
+      const q = me.quests.story(ph.questId)!;
+      const done = me.quests.completed.has(q.id);
+      const unlocked = q.requires.every((r) => me.quests.completed.has(r));
+      const ringing = me.interaction.rings.has(ph.id);
+      this.k.phoneIcon(c, { x, y, in: true }, ringing, unlocked, 1.4);
       const name = unlocked ? q.title + (done ? ' ✓' : '') : TEXT.map.locked;
-      this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, ph.ringing ? PINK : done ? GREEN : unlocked ? CYAN : '#8088a0', true);
+      this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, ringing ? PINK : done ? GREEN : unlocked ? CYAN : '#8088a0', true);
     }
-    for (const m of g.intel) {
+    for (const m of me.intel) {
       const x = sx(m.x),
         y = sy(m.y);
       c.fillStyle = AMBER;
@@ -200,8 +201,8 @@ export class TacticalMap {
       c.fill();
       this.label(c, m.label.toUpperCase(), x, y - 13, `800 ${11 * u}px ${UI}`, AMBER, true);
     }
-    for (const pk of g.pickups) {
-      if (!pk.active || pk.expiresAt !== Infinity) continue;
+    for (const pk of me.g.pickups) {
+      if (!pk.active || pk.expiresAt !== Infinity || (pk.owner && pk.owner !== me.id)) continue;
       const x = sx(pk.x),
         y = sy(pk.y);
       if (!on(x, y)) continue;
@@ -215,9 +216,9 @@ export class TacticalMap {
       c.fill();
       if (z > 0.1) this.label(c, pk.def.label, x, y - 9, `700 ${10 * u}px ${UI}`, pk.def.color);
     }
-    if (g.wanted.level > 0) {
+    if (me.wanted.level > 0) {
       const blink = Math.floor(this.k.t * 5) % 2 === 0;
-      for (const v of g.vehicles) {
+      for (const v of me.g.vehicles) {
         if (v.brain?.faction !== 'police' || v.wreck) continue;
         c.fillStyle = blink ? '#ff3b4e' : '#4d8dff';
         c.beginPath();
@@ -295,13 +296,13 @@ export class TacticalMap {
     c.fillRect(0, 0, w, 86 * u);
     // on a phone: clear of the notch and of the close button in the corner
     const left = 24 + this.k.inset.l;
-    const close = g.ui.touch?.buttons.find((b) => b.def.icon === 'close');
+    const close = me.ui.touch?.buttons.find((b) => b.def.icon === 'close');
     const right = close ? close.rect.x - 12 : w - 24 - this.k.inset.r;
     this.k.text(c, TEXT.map.heading, left, 44 * u, `${38 * u}px ${DISPLAY}`, '#ffffff');
     c.font = `${38 * u}px ${DISPLAY}`;
     const tw = c.measureText(TEXT.map.heading).width;
     this.k.text(c, TEXT.map.subheading, left + tw + 14, 43 * u, `700 ${13 * u}px ${MONO}`, CYAN);
-    const mw = unproject(ui.mapCx + (g.input.mouse.x - w / 2) / z, ui.mapCy + (g.input.mouse.y - h / 2) / z);
+    const mw = unproject(ui.mapCx + (me.input.mouse.x - w / 2) / z, ui.mapCy + (me.input.mouse.y - h / 2) / z);
     this.k.text(c, `${mw.lat.toFixed(5)}° N   ${mw.lon.toFixed(5)}° E`, right, 30 * u, `700 ${12 * u}px ${MONO}`, AMBER, 'right');
     const help = this.k.touch
       ? TEXT.map.helpTouch
@@ -317,9 +318,9 @@ export class TacticalMap {
     this.k.text(c, TEXT.map.jobs, lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
     QUESTS.forEach((q, i) => {
       const y = ly + 34 * u + i * 40 * u;
-      const done = g.quests.completed.has(q.id);
-      const active = g.quests.active?.def.id === q.id;
-      const unlocked = q.requires.every((r) => g.quests.completed.has(r));
+      const done = me.quests.completed.has(q.id);
+      const active = me.quests.active?.def.id === q.id;
+      const unlocked = q.requires.every((r) => me.quests.completed.has(r));
       const col = active ? PINK : done ? GREEN : unlocked ? '#ffffff' : '#6c7390';
       c.fillStyle = col;
       c.beginPath();

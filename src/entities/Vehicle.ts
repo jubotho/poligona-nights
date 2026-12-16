@@ -18,7 +18,7 @@ export interface DriveInput {
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
 export interface VehicleBrain {
   kind: 'traffic' | 'pursuit';
-  /** Who a pursuit unit works for. */
+  /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following
   edge: NavEdge | null;
@@ -90,9 +90,13 @@ export class Vehicle extends Entity {
   /** Set when an explosion should set this vehicle off shortly (chain reactions). */
   chainTimer = -1;
   lastHitByPlayer = false;
+  /** The player (`Slot.id`) who last hit it, 0: nobody. */
+  lastHitBy = 0;
 
-  /** 'player', 'ai' (see brain) or empty. */
+  /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
+  /** The player (`Slot.id`) at the wheel while `driver` is 'player'; 0 otherwise. */
+  driverSlot = 0;
   brain: VehicleBrain | null = null;
   /** NPC type that climbs out when the AI driver bails or is pulled out. */
   driverType = '';

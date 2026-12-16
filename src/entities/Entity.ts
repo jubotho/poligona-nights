@@ -27,6 +27,11 @@ export abstract class Entity {
   alive = true;
   /** Quest / script handle. */
   tag = '';
+  /**
+   * The player (`Slot.id`) it is there for: their quest's cars and people, the police and
+   * crews their heat brought, their own cars. 0: the world's, everyone's.
+   */
+  owner = 0;
   /** The room it is in (data/interiors.ts), '' out in the street. Only things in the same place meet or see each other. */
   indoor = '';
 
@@ -58,6 +63,8 @@ export interface Pickup {
   x: number;
   y: number;
   tag: string;
+  /** The player (`Slot.id`) whose quest put it there, who alone can pick it up; 0: anyone. */
+  owner: number;
   active: boolean;
   /** Sim time at which an inactive pickup returns (Infinity = never). */
   respawnAt: number;
@@ -68,7 +75,7 @@ export interface Pickup {
   born: number;
 }
 
-/** A mission payphone placed at a quest's anchor. */
+/** A mission payphone placed at a quest's anchor (whether it rings is each player's: `Interaction.rings`). */
 export interface Payphone {
   id: string;
   questId: string;
@@ -76,7 +83,6 @@ export interface Payphone {
   y: number;
   angle: number;
   label: string;
-  ringing: boolean;
 }
 
 /** Marker revealed by dialog intel. */

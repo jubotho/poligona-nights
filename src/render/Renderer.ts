@@ -3,7 +3,7 @@ import { TOUCH } from '../data/phone';
 import { QUALITY, QUALITY_STEPS } from '../data/quality';
 import type { QualityLevel } from '../data/quality';
 import { QualityGovernor } from './QualityGovernor';
-import type { Game } from '../Game';
+import type { Slot } from '../game/Slot';
 import type { WorldMap } from '../world/WorldMap';
 import { HudRenderer } from './HudRenderer';
 import { ImageryLayer } from './ImageryLayer';
@@ -75,23 +75,23 @@ export class Renderer {
   }
 
   /** Judges this frame's speed; on a new quality step, draws at it from now on. */
-  private pace(g: Game): void {
+  private pace(me: Slot): void {
     const now = performance.now();
     const dt = this.lastFrame < 0 ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
-    const judge = this.held === null && g.state === 'playing' && !document.hidden;
+    const judge = this.held === null && me.state === 'playing' && !document.hidden;
     if (!this.governor.frame(dt, judge)) return;
     this.scene.setQuality(this.quality);
     this.resize();
   }
 
-  render(g: Game, alpha: number, fps: number): void {
+  render(me: Slot, alpha: number, fps: number): void {
     const ctx = this.ctx;
     const s3 = this.scene;
-    this.pace(g);
-    g.camera.resize(this.w, this.h);
+    this.pace(me);
+    me.camera.resize(this.w, this.h);
     this.imagery?.beginFrame();
-    s3.render(g, alpha);
+    s3.render(me, alpha);
     const W = this.canvas.width,
       H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -100,12 +100,12 @@ export class Renderer {
     ctx.clearRect(0, 0, W, H);
     const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.46, W / 2, H / 2, Math.hypot(W, H) * 0.64);
     vg.addColorStop(0, 'rgba(6,4,18,0)');
-    vg.addColorStop(1, `rgba(6,4,18,${(0.26 + 0.2 * g.clock.lights).toFixed(3)})`);
+    vg.addColorStop(1, `rgba(6,4,18,${(0.26 + 0.2 * me.g.clock.lights).toFixed(3)})`);
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, W, H);
-    drawPopups(ctx, g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
+    drawPopups(ctx, me.g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.hud.draw(ctx, g, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length });
+    this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length });
     this.stats.vehicles = s3.stats.vehicles;
     this.stats.npcs = s3.stats.npcs;
   }

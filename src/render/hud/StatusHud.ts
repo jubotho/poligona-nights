@@ -5,7 +5,7 @@ import { JOB_MARK } from '../../data/jobs';
 import type { GpsTarget } from '../../game/Gps';
 import { MAX_STARS } from '../../data/wanted';
 import { drawPortrait } from '../PortraitRenderer';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
 import type { HudKit } from './kit';
 import { drawClock } from './ClockHud';
@@ -16,8 +16,8 @@ export class StatusHud {
     private readonly k: HudKit,
   ) {}
 
-  vignettes(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const p = g.player;
+  vignettes(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    const p = me.player;
     const hurt = Math.max(p.hurtFlash * 0.55, p.health < 30 && !p.dead ? 0.22 + Math.sin(this.k.t * 6) * 0.1 : 0);
     if (hurt > 0.01) {
       const gr = c.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, h * 0.8);
@@ -26,10 +26,10 @@ export class StatusHud {
       c.fillStyle = gr;
       c.fillRect(0, 0, w, h);
     }
-    if (g.wanted.level > 0 && g.wanted.seen) {
+    if (me.wanted.level > 0 && me.wanted.seen) {
       // red / blue wash on the screen edges while the law has eyes on you
       const phase = Math.floor(this.k.t * 3.5) % 2 === 0;
-      const a = 0.11 + g.wanted.level * 0.018;
+      const a = 0.11 + me.wanted.level * 0.018;
       const l = c.createLinearGradient(0, 0, w * 0.16, 0);
       l.addColorStop(0, phase ? `rgba(255,30,60,${a})` : `rgba(50,110,255,${a})`);
       l.addColorStop(1, 'rgba(0,0,0,0)');
@@ -43,15 +43,15 @@ export class StatusHud {
     }
   }
 
-  status(c: CanvasRenderingContext2D, g: Game, w: number): void {
+  status(c: CanvasRenderingContext2D, me: Slot, w: number): void {
     const u = this.k.u;
-    const p = g.player;
+    const p = me.player;
     // on a phone, keep clear of the pause button in the corner
-    const pause = g.ui.touch?.buttons.find((b) => b.def.action === 'pause');
+    const pause = me.ui.touch?.buttons.find((b) => b.def.action === 'pause');
     const right = pause ? pause.rect.x - 12 : w - 18 - this.k.inset.r;
     // wanted stars
-    const lvl = g.wanted.level;
-    const evading = g.wanted.evading;
+    const lvl = me.wanted.level;
+    const evading = me.wanted.evading;
     const sr = 12 * u;
     for (let i = 0; i < MAX_STARS; i++) {
       const sx = right - sr - (MAX_STARS - 1 - i) * sr * 2.3,
@@ -76,7 +76,7 @@ export class StatusHud {
     }
     // cash
     const cashY = 16 + sr * 2 + 34 * u;
-    this.k.text(c, '$' + Math.round(g.displayCash).toLocaleString('en-US'), right, cashY, `${32 * u}px ${DISPLAY}`, '#b6f5a4', 'right');
+    this.k.text(c, '$' + Math.round(me.displayCash).toLocaleString('en-US'), right, cashY, `${32 * u}px ${DISPLAY}`, '#b6f5a4', 'right');
     // health
     const bw = 170 * u,
       bh = 9 * u;
@@ -98,26 +98,26 @@ export class StatusHud {
       by += bh + 6 * u;
     };
     bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, TEXT.hud.health);
-    drawClock(this.k, c, g, right - bw, by + 2 * u, bw);
-    if (g.wanted.bustProgress > 0.02) {
+    drawClock(this.k, c, me, right - bw, by + 2 * u, bw);
+    if (me.wanted.bustProgress > 0.02) {
       const bx = w / 2 - 110,
         byy = 150 * u;
       this.k.panel(c, bx, byy, 220, 34, '#4d8dff');
       this.k.text(c, 'BEING ARRESTED — MOVE!', w / 2, byy + 15, `700 11px ${UI}`, '#ffffff', 'center');
       c.fillStyle = '#4d8dff';
-      c.fillRect(bx + 10, byy + 22, 200 * g.wanted.bustProgress, 5);
+      c.fillRect(bx + 10, byy + 22, 200 * me.wanted.bustProgress, 5);
     }
   }
 
-  objective(c: CanvasRenderingContext2D, g: Game, w: number): void {
+  objective(c: CanvasRenderingContext2D, me: Slot, w: number): void {
     const u = this.k.u;
-    const q = g.quests.active;
+    const q = me.quests.active;
     const maxW = Math.min(600, w - 2 * (220 * u + 30));
     if (maxW < 200) return;
     if (!q) {
-      const next = g.quests.nextStoryQuest();
-      const ph = next ? g.payphones.find((p) => p.questId === next.id) : null;
-      if (!ph || g.dialog.active) return;
+      const next = me.quests.nextStoryQuest();
+      const ph = next ? me.g.payphones.find((p) => p.questId === next.id) : null;
+      if (!ph || me.dialog.active) return;
       c.font = `600 ${13 * u}px ${UI}`;
       const label = TEXT.hud.ringing(ph.label);
       const tw = c.measureText(label).width + 44;
@@ -130,7 +130,7 @@ export class StatusHud {
       return;
     }
     c.font = `600 ${15 * u}px ${UI}`;
-    const lines = this.k.wrap(c, g.quests.objectiveText(), maxW - 32);
+    const lines = this.k.wrap(c, me.quests.objectiveText(), maxW - 32);
     const hint = q.hint;
     const hgt = 30 * u + lines.length * 20 * u + (hint ? 18 * u : 0) + 6;
     const x = w / 2 - maxW / 2;
@@ -141,10 +141,10 @@ export class StatusHud {
     if (hint) this.k.text(c, '▸ ' + hint, x + 16, 16 + 40 * u + lines.length * 20 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
   }
 
-  toasts(c: CanvasRenderingContext2D, g: Game, w: number): void {
+  toasts(c: CanvasRenderingContext2D, me: Slot, w: number): void {
     const u = this.k.u;
-    let y = 128 * u + (g.quests.active ? 30 * u : 0);
-    for (const t of g.messages.toasts) {
+    let y = 128 * u + (me.quests.active ? 30 * u : 0);
+    for (const t of me.messages.toasts) {
       const age = this.k.t - t.born;
       if (age > 4) continue;
       const a = clamp01(age / 0.2) * clamp01((4 - age) / 0.6);
@@ -163,8 +163,8 @@ export class StatusHud {
     c.globalAlpha = 1;
   }
 
-  vehiclePanel(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const v = g.player.vehicle;
+  vehiclePanel(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    const v = me.player.vehicle;
     if (!v) return;
     const u = this.k.u;
     if (this.k.touch) {
@@ -192,7 +192,7 @@ export class StatusHud {
   }
 
   /** On a phone: just the speed and the car's condition, low in the middle between the thumbs. */
-  private speedo(c: CanvasRenderingContext2D, v: NonNullable<Game['player']['vehicle']>, w: number, h: number): void {
+  private speedo(c: CanvasRenderingContext2D, v: NonNullable<Slot['player']['vehicle']>, w: number, h: number): void {
     const u = this.k.u;
     const pw = 120 * u,
       ph = 50 * u;
@@ -211,16 +211,16 @@ export class StatusHud {
     c.fill();
   }
 
-  pager(c: CanvasRenderingContext2D, g: Game, h: number): void {
-    const m = g.messages.pager;
+  pager(c: CanvasRenderingContext2D, me: Slot, h: number): void {
+    const m = me.messages.pager;
     if (!m) return;
     const u = this.k.u;
     const ch = getCharacter(m.from);
     const age = this.k.t - m.born;
     const slide = clamp01(age / 0.25) * clamp01((m.life - age) / 0.3);
     // on a phone the thumbs are below: the message comes in under the minimap
-    const mm = this.k.touch ? g.ui.minimapRect : null;
-    const pw = mm ? Math.min(400 * u, g.camera.viewW * 0.46) : 400 * u;
+    const mm = this.k.touch ? me.ui.minimapRect : null;
+    const pw = mm ? Math.min(400 * u, me.camera.viewW * 0.46) : 400 * u;
     c.font = `${13.5 * u}px ${UI}`;
     const lines = this.k.wrap(c, m.text, pw - 92 * u - 18);
     const ph = Math.max(86 * u, 44 * u + lines.length * 18 * u);
@@ -239,12 +239,12 @@ export class StatusHud {
     });
   }
 
-  prompt(c: CanvasRenderingContext2D, g: Game, w: number): void {
-    if (!g.interaction.prompt || g.dialog.active) return;
+  prompt(c: CanvasRenderingContext2D, me: Slot, w: number): void {
+    if (!me.interaction.prompt || me.dialog.active) return;
     const u = this.k.u;
-    const s = g.camera.worldToScreen(g.interaction.promptX, g.interaction.promptY);
+    const s = me.camera.worldToScreen(me.interaction.promptX, me.interaction.promptY);
     // a phone shows what to do on its action button; a computer names the key
-    const text = this.k.touch ? g.interaction.prompt : `[F] ${g.interaction.prompt}`;
+    const text = this.k.touch ? me.interaction.prompt : `[F] ${me.interaction.prompt}`;
     c.font = `700 ${13 * u}px ${UI}`;
     const tw = c.measureText(text).width + 24;
     const x = clamp(s.x - tw / 2, 8, w - tw - 8),
@@ -259,22 +259,22 @@ export class StatusHud {
   }
 
   /** Arrows orbiting the player: red to the main line, blue (inside it) to the nearest job. */
-  gpsArrow(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    if (g.dialog.active || g.player.dead) return;
-    const main = g.gps.main();
-    if (main) this.arrow(c, g, w, h, main, PINK, 1);
-    const side = g.gps.side();
-    if (side) this.arrow(c, g, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
+  gpsArrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    if (me.dialog.active || me.player.dead) return;
+    const main = me.gps.main();
+    if (main) this.arrow(c, me, w, h, main, PINK, 1);
+    const side = me.gps.side();
+    if (side) this.arrow(c, me, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
   }
 
-  private arrow(c: CanvasRenderingContext2D, g: Game, w: number, h: number, t: GpsTarget, color: string, scale: number): void {
-    const f = g.focus();
+  private arrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, t: GpsTarget, color: string, scale: number): void {
+    const f = me.focus();
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
     const u = this.k.u;
     // the arrow circles the screen centre; "up" is straight ahead, where you look
     const s = { x: w / 2, y: h / 2 };
-    const ang = Math.atan2(t.y - f.y, t.x - f.x) - g.player.lookYaw - Math.PI / 2;
+    const ang = Math.atan2(t.y - f.y, t.x - f.x) - me.player.lookYaw - Math.PI / 2;
     const R = (Math.min(w, h) * 0.16 + Math.sin(this.k.t * 5) * 3) * scale;
     const ax = s.x + Math.cos(ang) * R,
       ay = s.y + Math.sin(ang) * R;
@@ -298,12 +298,12 @@ export class StatusHud {
     this.k.text(c, `${Math.round(metres)} m`, lx, ly + 4, `700 ${12 * u}px ${MONO}`, '#ffffff', 'center');
   }
 
-  banner(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
-    const b = g.messages.banner;
+  banner(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    const b = me.messages.banner;
     if (!b) return;
     const age = this.k.t - b.born;
     if (age > b.life) {
-      g.messages.banner = null;
+      me.messages.banner = null;
       return;
     }
     const u = this.k.u;
@@ -332,10 +332,10 @@ export class StatusHud {
     c.globalAlpha = 1;
   }
 
-  down(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+  down(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
-    const dead = g.life.downKind === 'dead';
-    const a = clamp01((3.6 - g.life.respawnTimer) / 0.6);
+    const dead = me.life.downKind === 'dead';
+    const a = clamp01((3.6 - me.life.respawnTimer) / 0.6);
     c.fillStyle = dead ? `rgba(240,244,250,${0.55 * a})` : `rgba(8,18,70,${0.55 * a})`;
     c.fillRect(0, 0, w, h);
     c.globalAlpha = a;

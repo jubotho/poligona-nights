@@ -5,7 +5,7 @@ import { getCharacter } from '../data/characters';
 import type { Action } from '../data/actions';
 import { QUESTS } from '../data/quests';
 import type { QuestDef } from '../data/quests';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
@@ -13,7 +13,7 @@ import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 import { runAction, stepOut } from './Actions';
 
 /**
- * The bridge between the story systems and the live world. `QuestSystem` and
+ * The bridge between one player's story systems and the live world. `QuestSystem` and
  * `DialogSystem` only ever see these two interfaces, which keeps them free of
  * DOM and Game imports (and unit-testable against a fake host).
  */
@@ -23,89 +23,93 @@ export class StoryHost implements QuestHost, DialogHost {
   /** Quest a dialog agreed to; it starts once the dialog closes. */
   private pendingQuest = '';
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   get bus(): EventBus<GameEvents> {
-    return this.g.bus;
+    return this.s.bus;
   }
 
   // ------------------------------------------------------------- QuestHost
   resolveAnchor(spec: AnchorSpec): ResolvedAnchor {
-    return this.g.world.resolveAnchor(spec);
+    return this.s.g.world.resolveAnchor(spec);
   }
   wantedLevel(): number {
-    return this.g.wanted.level;
+    return this.s.wanted.level;
   }
   questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look: number } {
-    const v = this.g.player.vehicle;
-    const b = v ?? this.g.player;
-    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.g.player.lookYaw };
+    const v = this.s.player.vehicle;
+    const b = v ?? this.s.player;
+    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.s.player.lookYaw };
   }
   tagged(tag: string): TaggedState {
-    const g = this.g;
+    const s = this.s;
+    const me = s.id;
     if (tag) {
-      for (const v of g.vehicles) if (v.tag === tag && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y };
-      for (const n of g.npcs) if (n.tag === tag && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
-      for (const pk of g.pickups) if (pk.tag === tag && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
+      // only this player's: another player on the same quest has things of the same tags
+      for (const v of s.g.vehicles) if (v.tag === tag && v.owner === me && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y };
+      for (const n of s.g.npcs) if (n.tag === tag && n.owner === me && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
+      for (const pk of s.g.pickups) if (pk.tag === tag && pk.owner === me && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
     }
     return { exists: false, alive: false, x: 0, y: 0 };
   }
   passengerTags(): string[] {
-    return (this.g.player.vehicle?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
+    return (this.s.player.vehicle?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
   }
   claimPlayerVehicle(tag: string): void {
-    const v = this.g.player.vehicle;
+    const v = this.s.player.vehicle;
     if (v) {
       v.tag = tag;
+      v.owner = this.s.id;
       v.persistent = true;
     }
   }
   runAction(action: Action): void {
-    runAction(this.g, action);
+    runAction(this.s, action);
   }
 
   questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
-    const g = this.g;
+    const s = this.s;
     this.releaseTagged(QuestSystem.tagsOf(def));
     if (!reason && result === 'failed') return; // silent reset (new game)
-    const msg = g.messages;
-    const story = !!g.quests.story(def.id);
+    const msg = s.messages;
+    const story = !!s.quests.story(def.id);
     if (result === 'completed') {
-      if (story) g.stats.missionsCompleted++;
-      else g.stats.jobsCompleted++;
-      g.addCash(reward);
+      if (story) s.stats.missionsCompleted++;
+      else s.stats.jobsCompleted++;
+      s.addCash(reward);
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
-      g.audio.chime();
+      s.audio.chime();
       msg.page(def.giver, def.completeText);
-      if (g.quests.completed.size >= QUESTS.length && !g.flags.finished) {
-        g.flags.finished = true;
+      if (s.quests.completed.size >= QUESTS.length && !s.flags.finished) {
+        s.flags.finished = true;
         msg.page('player', TEXT.mission.allDone);
       }
     } else {
       msg.showBanner(story ? TEXT.mission.failed : TEXT.mission.jobFailed, reason, '#ff4d5e', 4.5);
       msg.page(getCharacter(def.giver).id, def.failText);
     }
-    g.session.save();
+    s.session.save();
   }
 
-  /** A finished quest lets go of its cars, people and pickups. */
+  /** A finished quest lets go of its cars, people and pickups (this player's: another's may share the tags). */
   private releaseTagged(tags: string[]): void {
-    const g = this.g;
-    for (const v of g.vehicles) {
-      if (!tags.includes(v.tag)) continue;
+    const s = this.s;
+    for (const v of s.g.vehicles) {
+      if (v.owner !== s.id || !tags.includes(v.tag)) continue;
       v.persistent = false;
       if (v.brain?.kind === 'pursuit') v.brain.state = v.brain.state === 'deployed' ? 'deployed' : 'leaving';
       v.tag = '';
     }
-    for (const n of g.npcs) {
-      if (!tags.includes(n.tag)) continue;
-      stepOut(g, n);
+    for (const n of s.g.npcs) {
+      if (n.owner !== s.id || !tags.includes(n.tag)) continue;
+      stepOut(s.g, n);
       n.tag = '';
+      n.owner = 0;
       n.brain = 'civilian';
       n.fading = true;
     }
-    g.pickups = g.pickups.filter((pk) => !pk.tag || !tags.includes(pk.tag));
-    g.intel = [];
+    s.g.pickups = s.g.pickups.filter((pk) => pk.owner !== s.id || !pk.tag || !tags.includes(pk.tag));
+    s.intel = [];
   }
 
   // ------------------------------------------------------------ DialogHost
@@ -117,41 +121,41 @@ export class StoryHost implements QuestHost, DialogHost {
     this.talkFlags[flag] = value;
   }
   getFlag(flag: string): unknown {
-    return this.talkFlags[flag] ?? this.g.flags[flag];
+    return this.talkFlags[flag] ?? this.s.flags[flag];
   }
   dialogBlip(speaker: string): void {
-    this.g.audio.blip(0.75 + (hashStr(speaker) % 7) * 0.09);
+    this.s.audio.blip(0.75 + (hashStr(speaker) % 7) * 0.09);
   }
   dialogStarted(id: string): void {
-    const g = this.g;
+    const s = this.s;
     this.talkFlags = {};
-    g.messages.dismissPager();
+    s.messages.dismissPager();
     // a fresh call renegotiates from scratch
-    for (const q of QUESTS) if (q.offer === id) g.quests.resetBonus(q.id);
-    g.bus.emit('DIALOG_STARTED', { dialog: id });
+    for (const q of QUESTS) if (q.offer === id) s.quests.resetBonus(q.id);
+    s.bus.emit('DIALOG_STARTED', { dialog: id });
   }
   pay(amount: number): boolean {
-    const g = this.g;
-    if (g.player.cash < amount) {
-      g.audio.fail();
+    const s = this.s;
+    if (s.player.cash < amount) {
+      s.audio.fail();
       return false;
     }
-    g.addCash(-amount);
-    g.audio.cash();
+    s.addCash(-amount);
+    s.audio.cash();
     return true;
   }
   dialogEnded(id: string, outcome: string): void {
-    const g = this.g;
-    g.bus.emit('DIALOG_ENDED', { dialog: id, outcome });
+    const s = this.s;
+    s.bus.emit('DIALOG_ENDED', { dialog: id, outcome });
     if (!this.pendingQuest) return;
     const q = this.pendingQuest;
     this.pendingQuest = '';
-    if (g.quests.start(q)) {
-      const def = g.quests.byId(q)!;
-      g.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
-      g.audio.missionStart();
-      g.gps.waypoint = null;
-      g.gps.reroute();
+    if (s.quests.start(q)) {
+      const def = s.quests.byId(q)!;
+      s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
+      s.audio.missionStart();
+      s.gps.waypoint = null;
+      s.gps.reroute();
     }
   }
 }

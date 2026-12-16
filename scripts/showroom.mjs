@@ -28,19 +28,19 @@ await page.waitForFunction(() => window.__game);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForFunction(() => window.__game);
-await page.evaluate(() => window.__game.views.next('eye'));
+await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
 const distance = Number(zoomArg ?? 9);
 const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) => {
-  const g = window.__game;
-  const home = g.vehicleUse.homeCar;
-  if (g.player.vehicle) g.vehicleUse.leave(true); // a new game starts behind the wheel
+  const g = window.__game, me = window.__me;
+  const home = me.vehicleUse.homeCar;
+  if (me.player.vehicle) me.vehicleUse.leave(true); // a new game starts behind the wheel
   for (const v of g.vehicles) if (v !== home) v.alive = false;
   for (const n of g.npcs) n.alive = false;
   g.vehicles = g.vehicles.filter((v) => v.alive);
   const list = ids.split(',');
   const x0 = home.x, y0 = home.y;
-  g.player.place(x0, y0 - 60);
+  me.player.place(x0, y0 - 60);
   if (!ids.split(',').includes('xtrail')) home.place(x0 + 4000, y0 + 4000);
   list.forEach((id, i) => {
     const v = id === 'xtrail' ? home : g.spawnVehicle(id, 0, 0, 0);
@@ -51,14 +51,14 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) =
     if (!paint && id !== 'xtrail') v.color = '#b1b6bb';
   });
   g.traffic.update = () => {}; g.peds.update = () => {};
-  g.presentation.update = () => {};
+  me.presentation.update = () => {};
   // stand south of the middle of the line-up, looking north at it
   const rows = Math.ceil(list.length / 4);
   const cx = x0 + Math.cos(angle) * (rows - 1) * 3.25 * 14, cy = y0 + Math.sin(angle) * (rows - 1) * 3.25 * 14;
   const across = Math.min(list.length, 4) * 3.0;
-  g.player.place(cx, cy + (distance + across * 0.6) * 14);
-  g.player.lookYaw = -Math.PI / 2;
-  g.player.lookPitch = -0.12;
+  me.player.place(cx, cy + (distance + across * 0.6) * 14);
+  me.player.lookYaw = -Math.PI / 2;
+  me.player.lookPitch = -0.12;
   for (let k = 0; k < 2; k++) g.step(1 / 60);
 }, { ids, distance, angle, paint: paint === 'paint' });
 for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {

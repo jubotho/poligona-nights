@@ -1,5 +1,6 @@
 import { TEXT } from './data/text';
 import { Game } from './Game';
+import type { Slot } from './game/Slot';
 import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
 import { Renderer } from './render/Renderer';
@@ -12,8 +13,10 @@ const MAX_STEPS = 5;
 
 declare global {
   interface Window {
-    /** The running game, exposed for debugging and browser automation. */
+    /** The running game (the shared world), exposed for debugging and browser automation. */
     __game?: Game;
+    /** The player at this browser: their hero, quests, police, messages, view. */
+    __me?: Slot;
     __renderer?: Renderer;
   }
 }
@@ -30,18 +33,20 @@ async function boot(): Promise<void> {
   const renderer = new Renderer(canvas, world);
   // `?seed=123` replays the same randomness (tests, bug reports); otherwise a fresh one
   const seed = Number(new URLSearchParams(location.search).get('seed')) >>> 0 || (Math.random() * 2 ** 32) >>> 0;
-  const game = new Game(world, input, audio, seed);
-  game.camera.projector = renderer.scene.projector;
+  const game = new Game(world, audio, seed);
+  const me = game.addSlot({ input, audio });
+  me.camera.projector = renderer.scene.projector;
   window.__game = game;
+  window.__me = me;
   window.__renderer = renderer;
   window.addEventListener('resize', () => renderer.resize());
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    game.messages.notify(TEXT.notice.view(game.views.next().label), '#28e0ff');
+    me.messages.notify(TEXT.notice.view(me.views.next().label), '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
-    if (game.state !== 'menu') game.session.save();
+    if (me.state !== 'menu') me.session.save();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.quiet();
@@ -58,7 +63,7 @@ async function boot(): Promise<void> {
     last = now;
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
-    game.controls.frame(real);
+    me.controls.frame(real);
     input.endFrame();
     acc += real;
     let steps = 0;
@@ -69,8 +74,8 @@ async function boot(): Promise<void> {
     }
     if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
     audio.update(real);
-    canvas.style.cursor = game.state === 'playing' && !game.mapOpen && !game.dialog.active ? 'none' : 'default';
-    renderer.render(game, acc / STEP, fps);
+    canvas.style.cursor = me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
+    renderer.render(me, acc / STEP, fps);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -15,8 +15,9 @@ export interface TaggedState {
 }
 
 /**
- * Everything the quest machine needs from the world. The Game implements it;
- * unit tests use a fake. Quests never reach into other systems directly.
+ * Everything the quest machine needs from the world, for the player whose quests these
+ * are (`StoryHost`, one per `Slot`); unit tests use a fake. `bus` is that player's: their
+ * own events and the world's. Quests never reach into other systems directly.
  */
 export interface QuestHost {
   bus: EventBus<GameEvents>;
@@ -25,7 +26,7 @@ export interface QuestHost {
   /** Player body: on foot or the vehicle being driven. Speed in px/s; `look`: the way the player looks (radians). */
   questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look?: number };
   wantedLevel(): number;
-  /** State of the first entity carrying `tag` (vehicle, NPC or pickup). */
+  /** State of the first entity of this player's carrying `tag` (vehicle, NPC or pickup). */
   tagged(tag: string): TaggedState;
   /** Tags of NPCs riding in the vehicle the player is driving. */
   passengerTags(): string[];
@@ -168,9 +169,12 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
         const v = e.vehicle;
         if (step.tag && v.tag === step.tag) ctx.q.done = true;
         else if (step.vehicleType && v.def.id === step.vehicleType) {
-          // any vehicle of the right kind will do: it becomes "the" mission vehicle
-          if (step.tag) v.tag = step.tag;
+          // any vehicle of the right kind will do: it becomes "the" mission vehicle (this player's)
           v.persistent = true;
+          if (step.tag) {
+            v.tag = step.tag;
+            ctx.host.claimPlayerVehicle(step.tag);
+          }
           ctx.q.done = true;
         }
       },
@@ -323,7 +327,8 @@ export class QuestSystem {
     this.unsub.push(bus.on('PLAYER_BUSTED', () => this.fail(TEXT.mission.arrested)));
     this.unsub.push(
       bus.on('VEHICLE_DESTROYED', (e) => {
-        if (e.vehicle.tag && this.protects(e.vehicle.tag)) this.fail(TEXT.mission.carLost);
+        // the world's event: only this player's own car of that tag counts (another's may share the tag)
+        if (e.vehicle.tag && this.protects(e.vehicle.tag) && !this.host.tagged(e.vehicle.tag).alive) this.fail(TEXT.mission.carLost);
       }),
     );
     this.unsub.push(bus.on('VEHICLE_HIT', (e) => this.knocked(e.vehicle.driver === 'player', e.speed)));

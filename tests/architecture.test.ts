@@ -116,6 +116,15 @@ describe('Architecture', () => {
     }
   });
 
+  it('keeps the world free of any one player: world code meets the players through g.slots', () => {
+    const WORLD = ALL.filter((f) => f === 'src/Game.ts' || ['src/systems/', 'src/entities/', 'src/world/', 'src/core/'].some((d) => f.startsWith(d)));
+    for (const f of WORLD) {
+      expect(code(f), `${f}: a player's things are on their Slot (g.slots, g.driverOf, g.slot(id))`).not.toMatch(
+        /\b(g|game)\.(player|camera|input|quests|dialog|wanted|messages|gps|session|focus|playerTarget)\b/,
+      );
+    }
+  });
+
   it('never puts a tiles token or key in the page: it asks only our server', () => {
     const page = [...sources('src'), 'public/google-tiles-sw.js'];
     for (const f of page) {

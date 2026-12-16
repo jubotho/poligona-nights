@@ -1,4 +1,4 @@
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 import type { Banner, PagerMessage, Toast } from './types';
 
 /** Everything the game tells the player in text: toasts, pager messages, big banners. */
@@ -8,7 +8,7 @@ export class Messages {
   banner: Banner | null = null;
   private queue: { from: string; text: string }[] = [];
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   clear(): void {
     this.toasts = [];
@@ -21,10 +21,10 @@ export class Messages {
   notify(text: string, color = '#ffffff'): void {
     const last = this.toasts[this.toasts.length - 1];
     if (last && last.text === text) {
-      last.born = this.g.uiTime;
+      last.born = this.s.g.uiTime;
       return;
     }
-    this.toasts.push({ text, color, born: this.g.uiTime });
+    this.toasts.push({ text, color, born: this.s.g.uiTime });
     if (this.toasts.length > 4) this.toasts.shift();
   }
 
@@ -38,16 +38,16 @@ export class Messages {
   }
 
   showBanner(title: string, subtitle: string, color: string, life = 4.2): void {
-    this.banner = { title, subtitle, color, born: this.g.uiTime, life };
+    this.banner = { title, subtitle, color, born: this.s.g.uiTime, life };
   }
 
   update(): void {
-    const g = this.g;
-    if (this.pager && g.uiTime - this.pager.born > this.pager.life) this.pager = null;
-    if (!this.pager && this.queue.length && !g.dialog.active && g.state === 'playing') {
+    const s = this.s;
+    if (this.pager && s.g.uiTime - this.pager.born > this.pager.life) this.pager = null;
+    if (!this.pager && this.queue.length && !s.dialog.active && s.state === 'playing') {
       const next = this.queue.shift()!;
-      this.pager = { ...next, born: g.uiTime, life: 3.2 + next.text.length * 0.05 };
-      g.audio.pager();
+      this.pager = { ...next, born: s.g.uiTime, life: 3.2 + next.text.length * 0.05 };
+      s.audio.pager();
     }
   }
 }

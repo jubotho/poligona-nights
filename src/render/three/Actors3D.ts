@@ -1,6 +1,6 @@
 import { TEXT } from '../../data/text';
 import * as THREE from 'three';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import { JOB_MARK } from '../../data/jobs';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Payphone, Pickup } from '../../entities/Entity';
@@ -41,7 +41,7 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
 }
 
 /**
- * Everything that moves: vehicles, people, the player, pickups, payphones and
+ * Everything that moves: vehicles, people, the players, pickups, payphones and
  * the mission beacon. Views are created when an entity
  * first shows up and dropped when it is gone.
  */
@@ -53,7 +53,8 @@ export class Actors3D {
   private phones = new Map<Payphone, ReturnType<typeof buildPayphone>>();
   /** Entities seen this frame, reused to sweep stale views. */
   private listed = new Set<object>();
-  private player: PersonView;
+  /** Every player's hero, by their slot. */
+  private heroes = new Map<Slot, PersonView>();
   private beaconColumn: THREE.Mesh;
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
@@ -66,15 +67,13 @@ export class Actors3D {
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
 
-  /** Draw the hero's body (not when the camera is in the hero's eyes). */
+  /** Draw the viewer's own hero (not when the camera is in the hero's eyes). */
   showBody = true;
   /** The room the camera is in ('' = the street): only what is there is drawn. */
   space = '';
 
   constructor() {
-    this.player = buildPerson(WORLD_CONFIG.playerLook);
-    this.group.add(this.player.group, this.batches.group);
-    this.batches.adopt(this.player.group, PERSON_RADIUS);
+    this.group.add(this.batches.group);
 
     const add = (geo: THREE.BufferGeometry, opacity: number, order: number, depthTest = true): THREE.Mesh => {
       const mesh = new THREE.Mesh(
@@ -93,13 +92,13 @@ export class Actors3D {
   }
 
   /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`. */
-  sync(g: Game, alpha: number, time: number, lights: boolean, ground: Ground): void {
-    const view = g.camera.viewBounds(40 * 14);
+  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground): void {
+    const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
 
     // ---- vehicles
     let nv = 0;
-    for (const v of g.vehicles) {
+    for (const v of me.g.vehicles) {
       if (!v.alive) continue;
       let view3 = this.vehicles.get(v);
       if (!view3) {
@@ -132,7 +131,7 @@ export class Actors3D {
       }
     }
     this.listed.clear();
-    for (const v of g.vehicles) if (v.alive) this.listed.add(v);
+    for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => {
       this.group.remove(view3.group);
       this.batches.release(view3.group);
@@ -142,7 +141,7 @@ export class Actors3D {
 
     // ---- people
     let nn = 0;
-    for (const n of g.npcs) {
+    for (const n of me.g.npcs) {
       if (!n.alive || n.vehicle) {
         const gone = this.people.get(n);
         if (gone) gone.group.visible = false;
@@ -164,7 +163,7 @@ export class Actors3D {
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, air: false });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
-      if (n.hails) {
+      if (n.hails === me.id) {
         let mark = this.marks.get(n);
         if (!mark) {
           this.marks.set(n, (mark = new THREE.Mesh(this.markGeo, this.markMat)));
@@ -177,13 +176,14 @@ export class Actors3D {
     }
     // marks follow the people who still have a job to offer, and are seen
     for (const [n, mark] of this.marks) {
-      mark.visible = n.alive && n.hails && !n.vehicle && (this.people.get(n)?.group.visible ?? false);
-      if (n.alive && n.hails && this.people.has(n)) continue;
+      const hails = n.alive && n.hails === me.id;
+      mark.visible = hails && !n.vehicle && (this.people.get(n)?.group.visible ?? false);
+      if (hails && this.people.has(n)) continue;
       this.group.remove(mark);
       this.marks.delete(n);
     }
     this.listed.clear();
-    for (const n of g.npcs) if (n.alive) this.listed.add(n);
+    for (const n of me.g.npcs) if (n.alive) this.listed.add(n);
     sweep(this.people, this.listed, (pv) => {
       this.group.remove(pv.group);
       this.batches.release(pv.group);
@@ -191,29 +191,41 @@ export class Actors3D {
     this.stats.vehicles = nv;
     this.stats.npcs = nn;
 
-    // ---- the player
-    const p = g.player;
-    const car = p.vehicle;
-    const fx = car ? car.rx(alpha) : p.rx(alpha),
-      fy = car ? car.ry(alpha) : p.ry(alpha);
-    this.player.group.visible = !car;
-    const playing = g.state === 'playing';
-    if (!car) {
+    // ---- the players: every hero in the world, the viewer's own only when the camera is not in its eyes
+    for (const s of me.g.slots) {
+      const p = s.player;
+      let pv = this.heroes.get(s);
+      if (!pv) {
+        this.heroes.set(s, (pv = buildPerson(WORLD_CONFIG.playerLook)));
+        this.group.add(pv.group);
+        this.batches.adopt(pv.group, PERSON_RADIUS);
+      }
+      const x = p.rx(alpha),
+        y = p.ry(alpha);
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
-      this.player.group.visible = !blink && this.showBody;
-      posePerson(this.player, fx, fy, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, air: p.airborne });
-      if (this.space) this.player.inner.scale.multiplyScalar(INDOOR_SCALE);
-      this.player.group.position.y = ground(fx * S, fy * S) + p.rz(alpha) * S;
+      pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
+      if (!pv.group.visible) continue;
+      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, air: p.airborne });
+      if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
+      pv.group.position.y = ground(x * S, y * S) + p.rz(alpha) * S;
     }
+    this.listed.clear();
+    for (const s of me.g.slots) this.listed.add(s);
+    sweep(this.heroes, this.listed, (pv) => {
+      this.group.remove(pv.group);
+      this.batches.release(pv.group);
+    });
+    const playing = me.state === 'playing';
 
     // ---- pickups
-    for (const pk of g.pickups) {
+    for (const pk of me.g.pickups) {
       let pg = this.pickups.get(pk);
       if (!pg) {
         this.pickups.set(pk, (pg = buildPickup(pk.def)));
         this.group.add(pg);
       }
-      pg.visible = !this.space && pk.active && vis(pk.x, pk.y);
+      // another player's quest pickups are theirs to see
+      pg.visible = !this.space && pk.active && (!pk.owner || pk.owner === me.id) && vis(pk.x, pk.y);
       if (!pg.visible) continue;
       pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
       const spin = pg.children[0]!;
@@ -221,11 +233,11 @@ export class Actors3D {
       spin.rotation.y = time * 2 + pk.x;
     }
     this.listed.clear();
-    for (const pk of g.pickups) this.listed.add(pk);
+    for (const pk of me.g.pickups) this.listed.add(pk);
     sweep(this.pickups, this.listed, (pg) => this.group.remove(pg));
 
     // ---- payphones
-    for (const ph of g.payphones) {
+    for (const ph of me.g.payphones) {
       let pv = this.phones.get(ph);
       if (!pv) {
         this.phones.set(ph, (pv = buildPayphone()));
@@ -235,17 +247,18 @@ export class Actors3D {
       pv.group.visible = !this.space;
       pv.group.position.set(ph.x * S, ground(ph.x * S, ph.y * S), ph.y * S);
       const pulse = 0.5 + 0.5 * Math.sin(time * 9);
-      pv.lampMat.emissive.set(ph.ringing ? PINK : '#6fa8ff');
-      pv.lampMat.emissiveIntensity = ph.ringing ? 1.5 + pulse * 3 : lights ? 1.2 : 0.3;
-      pv.halo.visible = ph.ringing;
+      const ringing = me.interaction.rings.has(ph.id);
+      pv.lampMat.emissive.set(ringing ? PINK : '#6fa8ff');
+      pv.lampMat.emissiveIntensity = ringing ? 1.5 + pulse * 3 : lights ? 1.2 : 0.3;
+      pv.halo.visible = ringing;
       pv.halo.scale.setScalar(4 + pulse * 3);
     }
     this.listed.clear();
-    for (const ph of g.payphones) this.listed.add(ph);
+    for (const ph of me.g.payphones) this.listed.add(ph);
     sweep(this.phones, this.listed, (pv) => this.group.remove(pv.group));
 
     // ---- mission beacon
-    const marker = playing && !this.space ? g.gps.target() : null;
+    const marker = playing && !this.space ? me.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
     if (marker) {
       const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;

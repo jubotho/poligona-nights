@@ -2,7 +2,7 @@ import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
 import { QUESTS } from '../../data/quests';
-import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
 import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
@@ -16,10 +16,10 @@ export class Menus {
     private readonly world: WorldMap,
   ) {}
 
-  private button(c: CanvasRenderingContext2D, g: Game, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+  private button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
     // a finger needs a bigger target than a mouse
     if (this.k.touch && h < 44) h = 44;
-    const m = g.input.mouse;
+    const m = me.input.mouse;
     const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
     rr(c, x, y, w, h, 8);
     c.fillStyle = primary ? (hover ? '#ff5aa3' : PINK) : hover ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
@@ -28,7 +28,7 @@ export class Menus {
     c.lineWidth = 1.5;
     c.stroke();
     this.k.text(c, label, x + w / 2, y + h / 2 + 6 * this.k.u, `700 ${16 * this.k.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
-    g.ui.buttons.push({ id, rect: { x, y, w, h } });
+    me.ui.buttons.push({ id, rect: { x, y, w, h } });
   }
 
   private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
@@ -50,7 +50,7 @@ export class Menus {
     return rows.length * 25 * u;
   }
 
-  menu(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+  menu(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
     const grad = c.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, 'rgba(8,4,22,0.9)');
@@ -80,12 +80,12 @@ export class Menus {
     const bw = 250 * u,
       bh = 52 * u;
     let by = ty + 92 * u;
-    if (g.session.hasSave) {
-      this.button(c, g, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
+    if (me.session.hasSave) {
+      this.button(c, me, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
-      this.button(c, g, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
+      this.button(c, me, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
     } else {
-      this.button(c, g, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
+      this.button(c, me, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
     }
     by += bh + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
@@ -105,7 +105,7 @@ export class Menus {
     );
   }
 
-  pause(c: CanvasRenderingContext2D, g: Game, w: number, h: number): void {
+  pause(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
     c.fillStyle = 'rgba(6,5,16,0.82)';
     c.fillRect(0, 0, w, h);
@@ -125,10 +125,10 @@ export class Menus {
 
     const sx = x + pw - 250 * u;
     this.k.text(c, TEXT.pause.record, sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
-    const s = g.stats;
+    const s = me.stats;
     const mins = Math.floor(s.playTime / 60);
     const rows: [string, string][] = [
-      [TEXT.pause.stats.missions, `${g.quests.completed.size} / ${QUESTS.length}`],
+      [TEXT.pause.stats.missions, `${me.quests.completed.size} / ${QUESTS.length}`],
       [TEXT.pause.stats.jobs, String(s.jobsCompleted)],
       [TEXT.pause.stats.cash, '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
       [TEXT.pause.stats.cars, String(s.vehiclesStolen)],
@@ -145,10 +145,10 @@ export class Menus {
     const by = y + 136 * u + 8 * 25 * u + 22 * u;
     const bw = (pw - 36 * u) / 4,
       bh = 48 * u;
-    this.button(c, g, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
-    this.button(c, g, 'time', g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
-    this.button(c, g, 'mute', g.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
-    this.button(c, g, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
+    this.button(c, me, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
+    this.button(c, me, 'time', me.g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
+    this.button(c, me, 'mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
+    this.button(c, me, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
     this.k.text(c, TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }

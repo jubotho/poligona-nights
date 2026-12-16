@@ -2,7 +2,7 @@ import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
-import type { Game } from '../Game';
+import type { Slot } from './Slot';
 import { hitRect } from './types';
 
 /**
@@ -16,85 +16,86 @@ export class PlayerControls {
   /** Seconds since the mouse last turned the view (a car's camera swings back behind it). */
   private idleLook = 99;
 
-  constructor(private readonly g: Game) {}
+  constructor(private readonly s: Slot) {}
 
   frame(dtReal: number): void {
-    const g = this.g;
-    const inp = g.input;
+    const s = this.s;
+    const inp = s.input;
     const m = inp.mouse;
-    g.uiTime += dtReal;
-    g.touchControls.frame();
+    // the device's clock: the first player's frames drive it (the only one in the browser)
+    if (s.g.slots[0] === s) s.g.uiTime += dtReal;
+    s.touchControls.frame();
 
     if (inp.pressed('mute')) {
-      g.audio.setMuted(!g.audio.muted);
-      g.messages.notify(g.audio.muted ? TEXT.notice.audioOff : TEXT.notice.audioOn, '#28e0ff');
+      s.audio.setMuted(!s.audio.muted);
+      s.messages.notify(s.audio.muted ? TEXT.notice.audioOff : TEXT.notice.audioOn, '#28e0ff');
     }
 
-    if (g.state === 'menu') {
+    if (s.state === 'menu') {
       let choice = this.clickedButton();
-      if (inp.pressed('confirm') || inp.codePressed('Space')) choice = g.session.hasSave ? 'continue' : 'new';
+      if (inp.pressed('confirm') || inp.codePressed('Space')) choice = s.session.hasSave ? 'continue' : 'new';
       if (inp.codePressed('KeyN')) choice = 'new';
-      if (choice === 'continue') g.session.continueGame();
-      else if (choice === 'new') g.session.newGame();
+      if (choice === 'continue') s.session.continueGame();
+      else if (choice === 'new') s.session.newGame();
       // the click or key that starts play also captures the mouse
       if (choice) inp.lockPointer();
       return;
     }
 
     if (inp.pressed('pause')) {
-      if (g.mapOpen) g.mapOpen = false;
-      else if (g.state === 'paused') {
-        g.state = 'playing';
+      if (s.mapOpen) s.mapOpen = false;
+      else if (s.state === 'paused') {
+        s.state = 'playing';
         inp.lockPointer();
       }
-      else if (!g.dialog.active) {
-        g.state = 'paused';
-        g.audio.quiet();
-        g.session.save();
+      else if (!s.dialog.active) {
+        s.state = 'paused';
+        s.audio.quiet();
+        s.session.save();
       }
-      g.audio.uiMove();
+      s.audio.uiMove();
     }
     this.pointer();
-    if (g.state === 'paused') {
+    if (s.state === 'paused') {
       let choice = this.clickedButton();
       if (inp.pressed('confirm')) choice = 'resume';
-      if (choice === 'resume') g.state = 'playing';
-      else if (choice === 'new') g.session.newGame();
+      if (choice === 'resume') s.state = 'playing';
+      else if (choice === 'new') s.session.newGame();
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
-      else if (choice === 'mute') g.audio.setMuted(!g.audio.muted);
-      else if (choice === 'time') g.clock.next();
-      if (choice) g.audio.uiSelect();
+      else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
+      else if (choice === 'time') s.g.clock.next();
+      if (choice) s.audio.uiSelect();
       return;
     }
 
-    if (inp.pressed('time')) g.clock.next();
-    if (inp.pressed('map') && !g.dialog.active && !g.player.dead) {
-      g.mapOpen = !g.mapOpen;
-      g.audio.uiMove();
-      if (g.mapOpen) {
-        const f = g.focus();
-        g.ui.mapCx = f.x;
-        g.ui.mapCy = f.y;
-        g.audio.quiet();
+    if (inp.pressed('time')) s.g.clock.next();
+    if (inp.pressed('map') && !s.dialog.active && !s.player.dead) {
+      s.mapOpen = !s.mapOpen;
+      s.audio.uiMove();
+      if (s.mapOpen) {
+        const f = s.focus();
+        s.ui.mapCx = f.x;
+        s.ui.mapCy = f.y;
+        s.audio.quiet();
       }
     }
-    if (g.mapOpen) {
+    if (s.mapOpen) {
       this.map();
       return;
     }
-    if (g.dialog.active) {
+    if (s.dialog.active) {
       this.dialog();
       return;
     }
 
     // ---- gameplay edges
-    const p = g.player;
-    if (inp.pressed('interact')) g.interaction.interact();
+    const p = s.player;
+    if (inp.pressed('interact')) s.interaction.interact();
     if (inp.pressed('action') && !p.vehicle) p.wantJump = true;
     if (inp.pressed('horn') && p.vehicle) {
       p.vehicle.hornTimer = 0.6;
-      g.audio.horn();
-      g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
+      s.audio.horn();
+      s.g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
     }
     if (!inp.pointerLocked && m.pressed) {
       // a click captures the mouse
@@ -106,22 +107,22 @@ export class PlayerControls {
 
   /** The mouse is captured while playing; losing it (Esc) pauses. */
   private pointer(): void {
-    const g = this.g;
-    const inp = g.input;
-    const free = g.state === 'playing' && !g.mapOpen && !g.dialog.active;
+    const s = this.s;
+    const inp = s.input;
+    const free = s.state === 'playing' && !s.mapOpen && !s.dialog.active;
     if (!free) inp.unlockPointer();
-    if (free && inp.lockLost && !g.player.dead) {
-      g.state = 'paused';
-      g.audio.quiet();
-      g.session.save();
+    if (free && inp.lockLost && !s.player.dead) {
+      s.state = 'paused';
+      s.audio.quiet();
+      s.session.save();
     }
   }
 
   /** Turning (the mouse, a finger) turns the view; the player faces the point at the screen centre. */
   private look(dtReal: number): void {
-    const g = this.g;
-    const t = g.input.turn;
-    const p = g.player;
+    const s = this.s;
+    const t = s.input.turn;
+    const p = s.player;
     if (t.yaw !== 0 || t.pitch !== 0) {
       p.lookYaw += t.yaw;
       p.lookPitch = clamp(p.lookPitch + t.pitch, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
@@ -130,14 +131,14 @@ export class PlayerControls {
     const v = p.vehicle;
     if (v && this.idleLook > 0.8) {
       // driving: the camera settles back behind the car (at once from the driver's eyes)
-      const k = 1 - Math.exp(-(g.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
+      const k = 1 - Math.exp(-(s.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
       p.lookYaw = angleLerp(p.lookYaw, v.angle, k);
       p.lookPitch += (-0.06 - p.lookPitch) * k;
     }
-    const f = g.focus();
+    const f = s.focus();
     const fx = Math.cos(p.lookYaw),
       fy = Math.sin(p.lookYaw);
-    const c = g.camera.screenToWorld(g.camera.viewW / 2, g.camera.viewH / 2);
+    const c = s.camera.screenToWorld(s.camera.viewW / 2, s.camera.viewH / 2);
     const along = (c.x - f.x) * fx + (c.y - f.y) * fy;
     // looking at your feet or the sky: aim straight ahead instead
     const ok = along > 3 * M && along < 90 * M;
@@ -147,10 +148,10 @@ export class PlayerControls {
 
   /** Inside the fixed step: held direction keys move the player or drive the car. */
   drive(): void {
-    const g = this.g;
-    const inp = g.input;
-    const p = g.player;
-    const locked = g.dialog.active || p.dead;
+    const s = this.s;
+    const inp = s.input;
+    const p = s.player;
+    const locked = s.dialog.active || p.dead;
     const stick = !p.vehicle && (inp.stick.x !== 0 || inp.stick.y !== 0);
     const x = locked ? 0 : stick ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
@@ -173,35 +174,35 @@ export class PlayerControls {
   }
 
   private clickedButton(): string {
-    const m = this.g.input.mouse;
+    const m = this.s.input.mouse;
     if (!m.pressed) return '';
-    for (const b of this.g.ui.buttons) if (hitRect(b.rect, m.x, m.y)) return b.id;
+    for (const b of this.s.ui.buttons) if (hitRect(b.rect, m.x, m.y)) return b.id;
     return '';
   }
 
   private dialog(): void {
-    const g = this.g;
-    const inp = g.input;
+    const s = this.s;
+    const inp = s.input;
     const m = inp.mouse;
-    const d = g.dialog;
+    const d = s.dialog;
     const digit = inp.digitPressed();
     if (digit) {
-      if (d.choose(digit - 1)) g.audio.uiSelect();
+      if (d.choose(digit - 1)) s.audio.uiSelect();
     } else if (m.pressed) {
-      const picked = g.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+      const picked = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
       if (picked >= 0) {
-        if (d.choose(picked)) g.audio.uiSelect();
+        if (d.choose(picked)) s.audio.uiSelect();
       } else d.advance();
     } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) d.advance();
-    d.hover = g.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+    d.hover = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
     inp.consumeClick();
   }
 
   private map(): void {
-    const g = this.g;
-    const m = g.input.mouse,
-      ui = g.ui;
-    if (g.input.zoom !== 1) ui.mapZoom = clamp(ui.mapZoom * g.input.zoom, 0.03, 0.42);
+    const s = this.s;
+    const m = s.input.mouse,
+      ui = s.ui;
+    if (s.input.zoom !== 1) ui.mapZoom = clamp(ui.mapZoom * s.input.zoom, 0.03, 0.42);
     if (m.pressed) ui.mapDrag = { x: m.x, y: m.y, moved: 0 };
     if (ui.mapDrag && m.down) {
       const dx = m.x - ui.mapDrag.x,
@@ -215,14 +216,14 @@ export class PlayerControls {
     if (m.released && ui.mapDrag) {
       if (ui.mapDrag.moved < 6) {
         // a click (not a drag) drops or clears a custom GPS waypoint
-        const wx = ui.mapCx + (m.x - g.camera.viewW / 2) / ui.mapZoom,
-          wy = ui.mapCy + (m.y - g.camera.viewH / 2) / ui.mapZoom;
-        g.gps.toggleWaypoint(wx, wy, 14 / ui.mapZoom);
-        g.audio.uiSelect();
+        const wx = ui.mapCx + (m.x - s.camera.viewW / 2) / ui.mapZoom,
+          wy = ui.mapCy + (m.y - s.camera.viewH / 2) / ui.mapZoom;
+        s.gps.toggleWaypoint(wx, wy, 14 / ui.mapZoom);
+        s.audio.uiSelect();
       }
       ui.mapDrag = null;
     }
-    const b = g.world.bounds;
+    const b = s.g.world.bounds;
     ui.mapCx = clamp(ui.mapCx, b.minX, b.maxX);
     ui.mapCy = clamp(ui.mapCy, b.minY, b.maxY);
   }
