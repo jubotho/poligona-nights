@@ -213,7 +213,8 @@ export class PhysicsSystem {
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
-    g.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
+    // a knock is the business of whoever drives a car in it: told on their own bus, of their own car
+    if (!this.predicting) for (const car of other ? [v, other] : [v]) g.driverOf(car)?.bus.emit('VEHICLE_HIT', { vehicle: car, speed: ms });
     const k = clamp(ms / 16, 0.15, 1);
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
