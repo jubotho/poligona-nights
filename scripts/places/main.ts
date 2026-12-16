@@ -16,7 +16,7 @@
  * --summary   also write the owner's summary of the store (docs/places-store.md)
  */
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -185,7 +185,8 @@ function upload(data: string): void {
   sync(join(data, 'places'), 'places');
 }
 
-const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+// run as a command (not imported by the tests); the release folder is reached through a link
+const isMain = !!process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href;
 if (isMain) {
   const data = arg('data') ?? fileURLToPath(new URL('../../server/.cache', import.meta.url));
   runImport({
