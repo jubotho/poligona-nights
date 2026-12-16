@@ -29,6 +29,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   Never leave finished work only on your machine.
 - For a big change (a new subsystem, multiplayer, a refactor across many modules) ask
   an independent reviewer (a subagent given the diff and this file) before committing.
+- Subagents always run on the newest Opus model: never Sonnet or Haiku, for any task,
+  however small (the owner's rule).
 
 **Before you call it done**
 - `npm run verify` passes (`check` and `smoke`). Add a smoke step for anything new
