@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-16
 
+**Every real place, in full, on our server, with photos.** "с пълната информация от
+данните да измисля начин да генерираме яки куестове … изтегли всичко, вкл снимките …
+за куестовете можем да показваме истинска снимка … място ще имаме колкото си искаме …
+можем да правим и транслитерация дори да го няма на български език". A full import of
+every place (all OSM tags, hours, phones, photos), kept on our server, names read in
+Bulgarian at import; space is no limit. Prepared as `docs/tasks/places-import.md`
+(with the server plan agreed with the multiplayer work); what we know today:
+`docs/places-inventory.md`.
+
 **No home on the map.** "махни Home иконката и концепцията от картата": the
 maps no longer mark a building as the player's home (the green house badge and
 „ВКЪЩИ“ on block 57), and `src/data/buildings.ts`, which only named it, is gone. The
