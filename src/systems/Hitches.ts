@@ -75,6 +75,11 @@ export class Hitches {
     return (a.trailerId !== 0 && a.trailerId === b.id) || (b.trailerId !== 0 && b.trailerId === a.id);
   }
 
+  /** One trailer behind its tractor, as `follow` moves it (a browser ahead of the server: `PhysicsSystem.predictGroup`). */
+  pull(tractor: Vehicle, t: Vehicle, dt: number): void {
+    this.swing(tractor, t, dt);
+  }
+
   private swing(tractor: Vehicle, t: Vehicle, dt: number): void {
     const at = (tractor.def.tows?.at ?? 0) * M;
     const hx = tractor.x - Math.cos(tractor.angle) * at,

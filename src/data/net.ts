@@ -15,10 +15,32 @@ export const NET = {
   nameMax: 18,
   /** A player the server has not heard from this long (seconds) is let go. */
   idleTimeout: 20,
-  /** Own body: an error past this (metres) is a jump to where the server says, not a glide. */
+  /**
+   * Cars this near a player's browser (metres) are moved on ahead of the server there, in
+   * the present, so knocks happen at once (`net/Prediction.ts`); they go back to being drawn
+   * in the past past `release`. At most `max` of them, the soonest to touch first (the gap
+   * left after `horizon` seconds of closing in: a car coming at you outranks a parked one
+   * beside you; one already moved on here counts `stay` metres nearer, so cars near the
+   * cut do not flap in and out); a phone moves fewer (`phoneMax`). The same gap decides
+   * who is near: a car closing fast is taken from further out, with time to glide in. A
+   * line so slow that more than `replayMax` steps wait for the server's word takes it as
+   * it is.
+   */
+  predict: { radius: 80, release: 110, max: 32, phoneMax: 16, horizon: 1, stay: 10, replayMax: 90 },
+  /** A correction past this (metres) is a jump to where the server says, not a glide. */
   snapMetres: 6,
-  /** How fast the own body glides to where the server says (per second). */
+  /**
+   * A car passing between the past it is drawn in far off and the present it is moved on
+   * in near the player changes its time, not its place: at speed that is many metres, and
+   * it glides them all (up to this, metres) and never jumps.
+   */
+  handoffSnap: 40,
+  /** How fast a correction glides away in the view (per second). */
   correctRate: 10,
+  /** Seconds before contact over which to close a visible gap left by gliding cars. */
+  contactLead: 0.25,
+  /** Speed limit for ordinary glides (m/s). Cars about to touch can catch up faster. */
+  glideSpeed: 12,
   /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
   commandQueue: 8,
 };

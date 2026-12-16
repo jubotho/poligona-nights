@@ -14,6 +14,29 @@ the repository is public.
 
 ## 2026-12-16
 
+**Changes to the shared world go through a pull request and the owner's own review.**
+"искам да го направиш на pull request с обяснение на проблема и решението / искам аз да
+пусна независимо review / това е ДОСТА важна тема", and after reading the reviews:
+"multiplayer-a е страшно основен за играта". A change to how the shared world works is
+opened as a pull request into `multiplayer`, with the problem and the solution explained
+(a short summary in Bulgarian first), and waits for the owner's independent review; what
+the review finds is fixed before it is merged, older faults it turns up as pull requests of
+their own. The first such review (two reviewers) found the design right and listed what
+this file's next entry had left wrong; all of it was fixed.
+
+**Knocks between cars happen in the browser at once: the full rollback, no shortcut.**
+The owner saw that hitting another car in the shared world looked like driving into it
+and then, about half a second later, the car moving ("изглежда сякаш влизам в другата
+кола и тогава тя се мести, все едно има едни 500мс лаг"). Offered a quick local check, a
+Rocket League-like rollback of the nearby cars, or trusting the browser, they chose the
+whole rollback at once: "защо не направо пълно Б? никой не играе ограта, трябва ни
+финално и правилно решение, нямаме бърза работа". So the browser moves its own car and
+the cars near it in the present with the server's own physics, and on each snapshot puts
+them back where the server had them and plays its steps since again (`net/Prediction.ts`);
+the server still decides everything. Asked whether a ready library solves it ("няма ли
+готови библиотеки, които решават въпроса?"): none does for a browser game with its own car
+physics; what libraries give (rooms, the line, state sync) we already have.
+
 **The game server in its own AWS account.** "we need to migrate from current aws account to a
 new one", with the profile `poligona`. The machine, its bucket, its role and its
 secrets moved to the game's own account; the Elastic IP moved with them, so the DNS of

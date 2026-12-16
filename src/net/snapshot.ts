@@ -31,6 +31,7 @@ export function vehicleFlags(v: Vehicle): number {
 
 export const vehicleRow = (v: Vehicle): VehicleRow => [
   v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
+  r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
 ];
 
 /**

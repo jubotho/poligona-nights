@@ -7,13 +7,23 @@ const SOLID_BELOW = 2 * M;
 import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Player } from '../entities/Player';
+import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
 import type { Contact } from '../world/WorldMap';
 
-interface Manifold {
+export interface Manifold {
   nx: number;
   ny: number;
   depth: number;
+}
+
+/** A car's box on the ground: where, which way, how long and wide. */
+export interface Box {
+  x: number;
+  y: number;
+  angle: number;
+  halfL: number;
+  halfW: number;
 }
 
 /**
@@ -25,6 +35,14 @@ interface Manifold {
  *  - people out of standing cars (moving cars pass through them: nobody gets hurt),
  *  for every player (`g.slots`) alike.
  */
+const idOrder = (a: Vehicle, b: Vehicle): number => a.id - b.id;
+
+/** The cars in the order of their ids (as they already are, nearly always: no copy then). */
+function byId(cars: readonly Vehicle[]): readonly Vehicle[] {
+  for (let i = 1; i < cars.length; i++) if (cars[i]!.id < cars[i - 1]!.id) return [...cars].sort(idOrder);
+  return cars;
+}
+
 export class PhysicsSystem {
   private contact: Contact = { nx: 0, ny: 0, depth: 0, building: null };
   private manifold: Manifold = { nx: 0, ny: 0, depth: 0 };
@@ -32,46 +50,31 @@ export class PhysicsSystem {
   private cB: Vec2[] = [];
   private nearV: Vehicle[] = [];
   private nearN: Npc[] = [];
-  private groundTick = 0;
 
-  /** Inside `predict`: no damage, no sound (the server's word on them follows). */
-  private predicting = false;
+  /**
+   * 'world': the game's own step. 'live': a browser of the shared world moving cars ahead
+   * of the game server (`net/Prediction.ts`): nothing is damaged, knocks are seen and
+   * heard (the server's sound of them is not played there), `feel` feels its own car's.
+   * 'replay': the same, again over steps already shown, so nothing is seen or heard.
+   */
+  private mode: 'world' | 'live' | 'replay' = 'world';
+  private feel: Slot | null = null;
 
   constructor(private readonly g: Game) {}
 
   step(dt: number): void {
     const g = this.g;
-    this.groundTick++;
 
-    // ---- vehicles: integrate, then walls
-    for (const v of g.vehicles) {
-      if (!v.alive || v.towedById) continue; // trailers follow their tractor (below)
-      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
-      if (!moving) {
-        v.skid = 0;
-        v.speed = 0;
-        continue;
-      }
-      if (v.driver === 'player' && this.groundTick % 6 === 0) v.surface = this.surfaceAt(v);
-      v.update(dt);
-      this.vehicleVsWorld(v);
-    }
+    // ---- vehicles: integrate, then walls; then each other (the same two routines a browser runs ahead with)
+    const cars = byId(g.vehicles);
+    this.moveCars(cars, dt);
     g.hitches.follow(dt);
     g.rebuildGrids();
-
-    // ---- vehicles vs vehicles
-    for (const a of g.vehicles) {
-      if (!a.alive) continue;
-      if (!a.occupied && Math.abs(a.vx) + Math.abs(a.vy) < 0.5) continue; // asleep: only hit by awake ones
+    this.meetCars(cars, (a) => {
       this.nearV.length = 0;
       g.vehicleGrid.queryRadius(a.x, a.y, a.radius + 4 * M, this.nearV);
-      for (const b of this.nearV) {
-        if (b === a || !b.alive || Hitches.coupled(a, b)) continue;
-        const bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
-        if (bAwake && b.id < a.id) continue; // awake pairs are handled once
-        this.vehicleVsVehicle(a, b);
-      }
-    }
+      return this.nearV.sort(idOrder);
+    });
 
     // ---- people
     for (const s of g.slots) {
@@ -94,24 +97,82 @@ export class PhysicsSystem {
     for (const s of g.slots) this.keepInside(s.player.vehicle ?? s.player);
   }
 
+  /** In a browser of the shared world: told of each knock felt live there, so the server's sound of it is not played again. */
+  onKnock: ((x: number, y: number) => void) | null = null;
+
   /**
-   * Move the body of the player at this browser ahead of the game server (the shared
-   * world, `src/net/SharedClient.ts`): its own motion and the walls, nothing else. What
-   * it hits and what that does the server decides and tells; until then only sparks.
+   * One step of a few cars (and a hero on foot) the way `step` moves them, for a browser
+   * of the shared world that runs ahead of the game server (`net/Prediction.ts`): each
+   * car's own motion and the walls, a trailer behind its tractor, the cars against each
+   * other, a standing car against the hero. Nothing is damaged and nobody is reported:
+   * the server decides that. `feel`: the player whose car's knocks are seen, heard and
+   * felt now; null while steps already shown are played again.
    */
-  predict(body: Vehicle | Player, dt: number): void {
-    this.predicting = true;
-    if (body instanceof Vehicle) {
-      body.surface = this.surfaceAt(body);
-      body.update(dt);
-      this.vehicleVsWorld(body);
-    } else {
-      body.x += body.vx * dt;
-      body.y += body.vy * dt;
-      this.circleVsWorld(body);
+  predictGroup(cars: readonly Vehicle[], hero: Player | null, dt: number, feel: Slot | null): void {
+    this.mode = feel ? 'live' : 'replay';
+    this.feel = feel;
+    try {
+      const group = byId(cars);
+      this.moveCars(group, dt);
+      for (const t of group) {
+        if (!t.alive || !t.towedById) continue;
+        const tractor = group.find((c) => c.id === t.towedById && c.trailerId === t.id);
+        if (tractor) this.g.hitches.pull(tractor, t, dt);
+      }
+      this.meetCars(group, () => group);
+      if (hero && !hero.vehicle) {
+        hero.x += hero.vx * dt;
+        hero.y += hero.vy * dt;
+        this.circleVsWorld(hero);
+        if (!hero.dead && !hero.indoor) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        this.keepInside(hero);
+      }
+      for (const v of cars) if (v.driver === 'player') this.keepInside(v);
+    } finally {
+      this.mode = 'world';
+      this.feel = null;
     }
-    this.keepInside(body);
-    this.predicting = false;
+  }
+
+  /**
+   * Each car's own motion for a step, then the walls. The one routine for the game's own
+   * step and for a browser of the shared world running ahead of it (`predictGroup`), so
+   * the two cannot drift apart; `cars` in the order of their ids.
+   */
+  private moveCars(cars: readonly Vehicle[], dt: number): void {
+    for (const v of cars) {
+      if (!v.alive || v.towedById) continue; // trailers follow their tractor
+      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
+      if (!moving) {
+        v.skid = 0;
+        v.speed = 0;
+        continue;
+      }
+      // the ground under a player's car, where it is at this step (the same on the server, live and played again)
+      if (v.driver === 'player') v.surface = this.surfaceAt(v);
+      v.update(dt);
+      this.vehicleVsWorld(v);
+    }
+  }
+
+  /**
+   * The cars against each other, in one fixed order wherever it runs: the awake ones in
+   * the order of their ids, each against its neighbours (`near`, in the order of their ids
+   * too). A sleeping car is only hit, never the one that hits; two awake ones meet once,
+   * the lower id first. With three or more touching the order decides the outcome, so the
+   * game's step and a browser running ahead share this very loop.
+   */
+  private meetCars(cars: readonly Vehicle[], near: (a: Vehicle) => readonly Vehicle[]): void {
+    for (const a of cars) {
+      if (!a.alive) continue;
+      if (!a.occupied && Math.abs(a.vx) + Math.abs(a.vy) < 0.5) continue; // asleep: only hit by awake ones
+      for (const b of near(a)) {
+        if (b === a || !b.alive || Hitches.coupled(a, b)) continue;
+        const bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
+        if (bAwake && b.id < a.id) continue; // awake pairs are handled once
+        this.vehicleVsVehicle(a, b);
+      }
+    }
   }
 
   /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
@@ -200,7 +261,7 @@ export class PhysicsSystem {
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M && !this.predicting) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+        if (-vn > 4 * M && this.mode === 'world') g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
       }
       if (!any) break;
     }
@@ -209,11 +270,12 @@ export class PhysicsSystem {
   /** `other`: the car it hit, whose driver (a player too) feels it as well. */
   private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean, other: Vehicle | null = null): void {
     const g = this.g;
+    if (this.mode === 'replay') return;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5) return;
     // A prior crash can mute the sound, but each driver still feels this impact.
-    if (!this.predicting) {
+    if (this.mode === 'world') {
       g.driverOf(v)?.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
       if (other) g.driverOf(other)?.bus.emit('VEHICLE_HIT', { vehicle: other, speed: ms });
     }
@@ -223,14 +285,22 @@ export class PhysicsSystem {
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
     if (ms > 9) g.fx.glass(x, y, 5);
-    if (this.predicting) return;
     g.audio.crash(k, x, y);
+    if (this.mode === 'live') {
+      this.onKnock?.(x, y);
+      const mine = this.feel?.player.vehicle;
+      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55);
+      return;
+    }
     g.driverOf(v)?.camera.addTrauma(k * 0.55);
     if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);
   }
 
-  /** Separating-axis test between two oriented boxes. Normal points from A to B. */
-  private obbOverlap(a: Vehicle, b: Vehicle, out: Manifold): boolean {
+  /**
+   * Separating-axis test between two oriented boxes. Normal points from A to B.
+   * With a positive margin the view can also measure near misses (negative depth).
+   */
+  obbOverlap(a: Box, b: Box, out: Manifold, margin = 0): boolean {
     const ca = Math.cos(a.angle),
       sa = Math.sin(a.angle),
       cb = Math.cos(b.angle),
@@ -246,7 +316,7 @@ export class PhysicsSystem {
       const rb = b.halfL * Math.abs(cb * ax + sb * ay) + b.halfW * Math.abs(-sb * ax + cb * ay);
       const d = dx * ax + dy * ay;
       const overlap = ra + rb - Math.abs(d);
-      if (overlap <= 0) return false;
+      if (overlap <= -margin) return false;
       if (overlap < out.depth) {
         out.depth = overlap;
         const s = d < 0 ? -1 : 1;
@@ -338,8 +408,8 @@ export class PhysicsSystem {
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);
-    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : null);
-    if (impact > 3.5 * M) {
+    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : a);
+    if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
       const sa = g.driverOf(a),
         sb = g.driverOf(b);
