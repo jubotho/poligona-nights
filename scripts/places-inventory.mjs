@@ -29,7 +29,7 @@ for (const e of m.elements) {
   if (t.cuisine) for (const c of t.cuisine.split(';')) inc(cuisines, c.trim());
   if (t.office) inc(offices, t.office);
 }
-const words = Object.fromEntries([...readFileSync('src/data/jobs.ts', 'utf8').split('PLACE_WORDS')[1].split('};')[0].matchAll(/^\s+(\w+): '([^']+)',$/gm)].map((x) => [x[1], x[2]]));
+const words = Object.fromEntries([...readFileSync('src/data/placeKinds.ts', 'utf8').matchAll(/^\s+(\w+): k\('([^']+)'/gm)].map((x) => [x[1], x[2]]));
 const sorted = (mp) => [...mp].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
 const tbl = (head, rows) => [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
 const list = (mp) => sorted(mp).map(([k, n]) => `${k.replace(/\|/g, '/')} (${n})`).join(', ');
@@ -46,7 +46,7 @@ opening hours, phones, websites, images and the rest are dropped.
 ## 1. Kinds (${kinds.size})
 
 The OSM value that gives the kind, its key, how many, and the word a job puts
-before the name (\`PLACE_WORDS\`, empty where we have none yet).
+before the name (\`PLACE_KINDS\` in \`src/data/placeKinds.ts\`; none for blocks, buildings and nameless places).
 
 ${tbl(['kind', 'key', 'places', 'word'], sorted(kinds).map(([k, n]) => [k, kindKey.get(k) ?? '', n, words[k] ?? '']))}
 

@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/math';
 import { CHARACTER_BY_ID } from '../src/data/characters';
-import { JOB_TEMPLATES, PLACE_WORDS } from '../src/data/jobs';
+import { JOB_TEMPLATES } from '../src/data/jobs';
+import { PLACE_KINDS } from '../src/data/placeKinds';
 import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
@@ -89,7 +90,7 @@ describe('Jobs on the street', () => {
         if (v.limit) expect(v.steps.some((s) => s.text.includes('{time}')), `${t.id} shows its time`).toBe(true);
       }
     }
-    for (const word of Object.values(PLACE_WORDS)) expect(word).toMatch(/^[а-я ]+$/);
+    for (const { word } of Object.values(PLACE_KINDS)) expect(word).toMatch(/^[а-я ]+$/);
   });
 
   it('makes jobs out of every template and variant, all over the real district', () => {

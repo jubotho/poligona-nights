@@ -94,8 +94,9 @@ matches go to a review list, not into the store.
   `ya → я`, …) plus an override table for brands that are read otherwise
   (`McDonald's → Макдоналдс`, `dm → дм`, `Lidl → Лидл`). The table is data
   (`src/data/`), the original name is kept.
-- Every one of the 178 kinds gets its Bulgarian word (today only 16 have one, in
-  `PLACE_WORDS` in `src/data/jobs.ts`); the table moves to its own data file.
+- Every kind has its Bulgarian word and a group (food, shop, health…) in
+  `PLACE_KINDS` (`src/data/placeKinds.ts`); a kind new in the full import gets a line
+  there.
 
 ## How the game uses it (later tasks, each its own commit)
 

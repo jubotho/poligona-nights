@@ -1,6 +1,6 @@
 import { M } from '../core/math';
 import { NearPicker } from '../core/NearPicker';
-import { PLACE_WORDS } from '../data/jobs';
+import { PLACE_KINDS } from '../data/placeKinds';
 import { TEXT } from '../data/text';
 import type { Landmark } from './OsmParser';
 import type { AnchorSpec, WorldMap } from './WorldMap';
@@ -38,7 +38,7 @@ export class Places {
 
   /** How the player reads a mapped place: `спирка „Дружба“`, or its name alone. */
   static label(name: string, kind: string): string {
-    const word = PLACE_WORDS[kind];
+    const word = PLACE_KINDS[kind]?.word;
     if (!word || /["„“«»]/.test(name) || name.toLowerCase().includes(word)) return name;
     return TEXT.placeName(word, name);
   }

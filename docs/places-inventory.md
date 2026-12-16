@@ -11,7 +11,7 @@ opening hours, phones, websites, images and the rest are dropped.
 ## 1. Kinds (178)
 
 The OSM value that gives the kind, its key, how many, and the word a job puts
-before the name (`PLACE_WORDS`, empty where we have none yet).
+before the name (`PLACE_KINDS` in `src/data/placeKinds.ts`; none for blocks, buildings and nameless places).
 
 | kind | key | places | word |
 | --- | --- | --- | --- |
@@ -19,180 +19,180 @@ before the name (`PLACE_WORDS`, empty where we have none yet).
 | building | building | 155 |  |
 | place |  | 124 |  |
 | bus_stop | highway | 102 | спирка |
-| recycling | amenity | 84 |  |
-| clothes | shop | 63 |  |
+| recycling | amenity | 84 | точка за рециклиране |
+| clothes | shop | 63 | магазин за дрехи |
 | restaurant | amenity | 39 | ресторант |
-| company | office | 34 |  |
-| beauty | shop | 33 |  |
+| company | office | 34 | фирма |
+| beauty | shop | 33 | салон за красота |
 | pharmacy | amenity | 33 | аптека |
-| fast_food | amenity | 31 |  |
-| atm | amenity | 29 |  |
-| bank | amenity | 24 |  |
+| fast_food | amenity | 31 | закусвалня |
+| atm | amenity | 29 | банкомат |
+| bank | amenity | 24 | банка |
 | parcel_locker | amenity | 22 | автомат |
 | charging_station | amenity | 21 | зарядна станция |
-| dentist | amenity | 21 |  |
+| dentist | amenity | 21 | зъболекарски кабинет |
 | convenience | shop | 17 | магазин |
 | post_office | amenity | 17 | офис |
 | supermarket | shop | 16 | магазин |
 | cafe | amenity | 15 | кафе |
-| hairdresser | shop | 15 |  |
-| shoes | shop | 15 |  |
-| car_repair | shop | 14 |  |
-| research | office | 13 |  |
-| doctors | amenity | 12 |  |
+| hairdresser | shop | 15 | фризьор |
+| shoes | shop | 15 | магазин за обувки |
+| car_repair | shop | 14 | автосервиз |
+| research | office | 13 | институт |
+| doctors | amenity | 12 | лекарски кабинет |
 | fuel | amenity | 12 | бензиностанция |
-| jewelry | shop | 12 |  |
-| insurance | office | 11 |  |
-| it | office | 11 |  |
+| jewelry | shop | 12 | бижутерия |
+| insurance | office | 11 | застрахователен офис |
+| it | office | 11 | фирма |
 | bakery | shop | 10 | фурна |
-| food_court | amenity | 10 |  |
-| optician | shop | 10 |  |
-| payment_centre | amenity | 10 |  |
-| ticket | shop | 10 |  |
-| vending_machine | amenity | 10 |  |
-| telecommunication | office | 9 |  |
-| houseware | shop | 8 |  |
-| pet | shop | 8 |  |
-| chemist | shop | 7 |  |
-| electronics | shop | 7 |  |
-| fitness_centre | leisure | 7 |  |
-| gift | shop | 7 |  |
-| money_lender | shop | 7 |  |
-| school | amenity | 7 |  |
-| yes | shop | 7 |  |
-| butcher | shop | 6 |  |
+| food_court | amenity | 10 | зала за хранене |
+| optician | shop | 10 | оптика |
+| payment_centre | amenity | 10 | каса за плащане |
+| ticket | shop | 10 | каса за билети |
+| vending_machine | amenity | 10 | автомат |
+| telecommunication | office | 9 | фирма |
+| houseware | shop | 8 | магазин за домакински стоки |
+| pet | shop | 8 | зоомагазин |
+| chemist | shop | 7 | дрогерия |
+| electronics | shop | 7 | магазин за техника |
+| fitness_centre | leisure | 7 | фитнес |
+| gift | shop | 7 | магазин за подаръци |
+| money_lender | shop | 7 | кредитен офис |
+| school | amenity | 7 | училище |
+| yes | shop | 7 | магазин |
+| butcher | shop | 6 | месарница |
 | car_wash | amenity | 6 | автомивка |
 | clinic | amenity | 6 | клиника |
-| florist | shop | 6 |  |
-| post_box | amenity | 6 |  |
-| sports_centre | leisure | 6 |  |
-| suburb | place | 6 |  |
-| toys | shop | 6 |  |
-| casino | amenity | 5 |  |
-| furniture | shop | 5 |  |
+| florist | shop | 6 | цветарски магазин |
+| post_box | amenity | 6 | пощенска кутия |
+| sports_centre | leisure | 6 | спортен център |
+| suburb | place | 6 | квартал |
+| toys | shop | 6 | магазин за играчки |
+| casino | amenity | 5 | казино |
+| furniture | shop | 5 | мебелен магазин |
 | hospital | amenity | 5 | болница |
-| hotel | tourism | 5 |  |
+| hotel | tourism | 5 | хотел |
 | pastry | shop | 5 | сладкарница |
-| pawnbroker | shop | 5 |  |
-| sports | shop | 5 |  |
-| veterinary | amenity | 5 |  |
-| artwork | tourism | 4 |  |
-| books | shop | 4 |  |
-| car_parts | shop | 4 |  |
-| community_centre | amenity | 4 |  |
-| cosmetics | shop | 4 |  |
-| dairy | shop | 4 |  |
-| doors | shop | 4 |  |
-| kindergarten | amenity | 4 |  |
-| library | amenity | 4 |  |
-| lighting | shop | 4 |  |
-| lottery | shop | 4 |  |
-| massage | shop | 4 |  |
-| square | place | 4 |  |
-| alcohol | shop | 3 |  |
-| bathroom_furnishing | shop | 3 |  |
-| bureau_de_change | amenity | 3 |  |
-| car | shop | 3 |  |
-| computer | shop | 3 |  |
-| dry_cleaning | shop | 3 |  |
-| leather | shop | 3 |  |
-| newsagent | shop | 3 |  |
-| nutrition_supplements | shop | 3 |  |
-| nuts | shop | 3 |  |
-| printer_ink | shop | 3 |  |
-| accountant | office | 2 |  |
-| amusement_arcade | leisure | 2 |  |
-| baby_goods | shop | 2 |  |
-| bicycle | shop | 2 |  |
-| childcare | amenity | 2 |  |
-| consulting | office | 2 |  |
-| dance | leisure | 2 |  |
-| doityourself | shop | 2 |  |
-| drinking_water | amenity | 2 |  |
-| engineer | office | 2 |  |
-| events_venue | amenity | 2 |  |
-| funeral_directors | shop | 2 |  |
-| hardware | shop | 2 |  |
-| lawyer | office | 2 |  |
-| medical_supply | shop | 2 |  |
-| musical_instrument | shop | 2 |  |
-| photo | shop | 2 |  |
-| tobacco | shop | 2 |  |
-| trade | shop | 2 |  |
-| university | amenity | 2 |  |
-| watches | shop | 2 |  |
-| antiques | shop | 1 |  |
-| appliance | shop | 1 |  |
-| bar | amenity | 1 |  |
-| bbq | shop | 1 |  |
-| bed | shop | 1 |  |
-| beverages | shop | 1 |  |
-| business_machines | shop | 1 |  |
-| car_rental | amenity | 1 |  |
-| chocolate | shop | 1 |  |
-| cinema | amenity | 1 |  |
-| cleaning_supplies | shop | 1 |  |
-| coffee | shop | 1 |  |
-| concert_hall | amenity | 1 |  |
-| confectionery | shop | 1 |  |
-| copyshop | shop | 1 |  |
-| education | amenity | 1 |  |
-| electrical | shop | 1 |  |
-| erotic | shop | 1 |  |
-| escape_game | leisure | 1 |  |
-| estate_agent | shop | 1 |  |
-| fashion_accessories | shop | 1 |  |
-| financial | office | 1 |  |
-| fishing | shop | 1 |  |
-| flooring | shop | 1 |  |
-| gambling | amenity | 1 |  |
-| games | shop | 1 |  |
-| gas | shop | 1 |  |
-| general | shop | 1 |  |
-| glaziery | shop | 1 |  |
-| government | office | 1 |  |
-| guest_house | tourism | 1 |  |
-| health_food | shop | 1 |  |
-| household_linen | shop | 1 |  |
-| hvac | shop | 1 |  |
-| ice_cream | amenity | 1 |  |
-| interior_decoration | shop | 1 |  |
-| kiosk | shop | 1 |  |
-| kitchen | shop | 1 |  |
-| language_school | amenity | 1 |  |
-| laundry | shop | 1 |  |
-| machinery | shop | 1 |  |
-| military | office | 1 |  |
-| mobile_phone_accessories | shop | 1 |  |
-| motorcycle | shop | 1 |  |
-| moving_company | office | 1 |  |
-| museum | tourism | 1 |  |
-| neighbourhood | place | 1 |  |
-| outpost | shop | 1 |  |
-| paint | shop | 1 |  |
-| parking | amenity | 1 |  |
-| perfumery | shop | 1 |  |
-| playground | leisure | 1 |  |
-| prep_school | amenity | 1 |  |
-| property_management | office | 1 |  |
-| public_bath | amenity | 1 |  |
-| publisher | office | 1 |  |
-| salt_room | leisure | 1 |  |
-| seafood | shop | 1 |  |
-| sport_centre | leisure | 1 |  |
-| stationery | shop | 1 |  |
-| swimming_pool | leisure | 1 |  |
-| tailor | shop | 1 |  |
-| toilets | amenity | 1 |  |
-| tool_hire | shop | 1 |  |
-| toolmaker | office | 1 |  |
-| training | office | 1 |  |
-| translator | office | 1 |  |
-| travel_agency | shop | 1 |  |
-| tyres | shop | 1 |  |
-| vacant | shop | 1 |  |
-| variety_store | shop | 1 |  |
-| weapons | shop | 1 |  |
+| pawnbroker | shop | 5 | заложна къща |
+| sports | shop | 5 | спортен магазин |
+| veterinary | amenity | 5 | ветеринарна клиника |
+| artwork | tourism | 4 | арт обект |
+| books | shop | 4 | книжарница |
+| car_parts | shop | 4 | магазин за авточасти |
+| community_centre | amenity | 4 | читалище |
+| cosmetics | shop | 4 | магазин за козметика |
+| dairy | shop | 4 | млекарница |
+| doors | shop | 4 | магазин за врати |
+| kindergarten | amenity | 4 | детска градина |
+| library | amenity | 4 | библиотека |
+| lighting | shop | 4 | магазин за осветление |
+| lottery | shop | 4 | лотариен пункт |
+| massage | shop | 4 | масажно студио |
+| square | place | 4 | площад |
+| alcohol | shop | 3 | магазин за напитки |
+| bathroom_furnishing | shop | 3 | магазин за баня |
+| bureau_de_change | amenity | 3 | обменно бюро |
+| car | shop | 3 | автокъща |
+| computer | shop | 3 | компютърен магазин |
+| dry_cleaning | shop | 3 | химическо чистене |
+| leather | shop | 3 | магазин за кожени изделия |
+| newsagent | shop | 3 | будка за вестници |
+| nutrition_supplements | shop | 3 | магазин за хранителни добавки |
+| nuts | shop | 3 | магазин за ядки |
+| printer_ink | shop | 3 | магазин за тонери |
+| accountant | office | 2 | счетоводна кантора |
+| amusement_arcade | leisure | 2 | зала за игри |
+| baby_goods | shop | 2 | бебешки магазин |
+| bicycle | shop | 2 | магазин за колела |
+| childcare | amenity | 2 | детски център |
+| consulting | office | 2 | фирма |
+| dance | leisure | 2 | школа по танци |
+| doityourself | shop | 2 | строителен магазин |
+| drinking_water | amenity | 2 | чешма |
+| engineer | office | 2 | инженерна фирма |
+| events_venue | amenity | 2 | зала за събития |
+| funeral_directors | shop | 2 | погребално бюро |
+| hardware | shop | 2 | железария |
+| lawyer | office | 2 | адвокатска кантора |
+| medical_supply | shop | 2 | магазин за медицински стоки |
+| musical_instrument | shop | 2 | магазин за музикални инструменти |
+| photo | shop | 2 | фотостудио |
+| tobacco | shop | 2 | тютюнев магазин |
+| trade | shop | 2 | търговска база |
+| university | amenity | 2 | университет |
+| watches | shop | 2 | часовникарски магазин |
+| antiques | shop | 1 | антикварен магазин |
+| appliance | shop | 1 | магазин за уреди |
+| bar | amenity | 1 | бар |
+| bbq | shop | 1 | магазин за барбекю |
+| bed | shop | 1 | магазин за матраци |
+| beverages | shop | 1 | магазин за напитки |
+| business_machines | shop | 1 | магазин за офис техника |
+| car_rental | amenity | 1 | коли под наем |
+| chocolate | shop | 1 | шоколадов магазин |
+| cinema | amenity | 1 | кино |
+| cleaning_supplies | shop | 1 | магазин за почистване |
+| coffee | shop | 1 | магазин за кафе |
+| concert_hall | amenity | 1 | концертна зала |
+| confectionery | shop | 1 | магазин за сладкиши |
+| copyshop | shop | 1 | копирен център |
+| education | amenity | 1 | учебен център |
+| electrical | shop | 1 | магазин за електроматериали |
+| erotic | shop | 1 | магазин |
+| escape_game | leisure | 1 | ескейп стая |
+| estate_agent | shop | 1 | агенция за имоти |
+| fashion_accessories | shop | 1 | магазин за аксесоари |
+| financial | office | 1 | финансова фирма |
+| fishing | shop | 1 | магазин за риболов |
+| flooring | shop | 1 | магазин за подови настилки |
+| gambling | amenity | 1 | игрална зала |
+| games | shop | 1 | магазин за игри |
+| gas | shop | 1 | магазин за газ |
+| general | shop | 1 | магазин |
+| glaziery | shop | 1 | стъкларска работилница |
+| government | office | 1 | държавна институция |
+| guest_house | tourism | 1 | къща за гости |
+| health_food | shop | 1 | био магазин |
+| household_linen | shop | 1 | магазин за спално бельо |
+| hvac | shop | 1 | магазин за климатици |
+| ice_cream | amenity | 1 | сладоледена къща |
+| interior_decoration | shop | 1 | магазин за декорация |
+| kiosk | shop | 1 | будка |
+| kitchen | shop | 1 | магазин за кухни |
+| language_school | amenity | 1 | езикова школа |
+| laundry | shop | 1 | пералня |
+| machinery | shop | 1 | магазин за машини |
+| military | office | 1 | военна институция |
+| mobile_phone_accessories | shop | 1 | магазин за телефони |
+| motorcycle | shop | 1 | магазин за мотори |
+| moving_company | office | 1 | фирма за преместване |
+| museum | tourism | 1 | музей |
+| neighbourhood | place | 1 | квартал |
+| outpost | shop | 1 | пункт за поръчки |
+| paint | shop | 1 | магазин за бои |
+| parking | amenity | 1 | паркинг |
+| perfumery | shop | 1 | парфюмерия |
+| playground | leisure | 1 | детска площадка |
+| prep_school | amenity | 1 | школа |
+| property_management | office | 1 | фирма |
+| public_bath | amenity | 1 | баня |
+| publisher | office | 1 | издателство |
+| salt_room | leisure | 1 | солна стая |
+| seafood | shop | 1 | рибарник |
+| sport_centre | leisure | 1 | спортен център |
+| stationery | shop | 1 | книжарница |
+| swimming_pool | leisure | 1 | басейн |
+| tailor | shop | 1 | шивашко ателие |
+| toilets | amenity | 1 | тоалетна |
+| tool_hire | shop | 1 | инструменти под наем |
+| toolmaker | office | 1 | работилница |
+| training | office | 1 | учебен център |
+| translator | office | 1 | преводаческа агенция |
+| travel_agency | shop | 1 | туристическа агенция |
+| tyres | shop | 1 | вулканизатор |
+| vacant | shop | 1 | празен магазин |
+| variety_store | shop | 1 | магазин |
+| weapons | shop | 1 | магазин |
 
 Points of these kinds with no name, brand or operator (not places yet): parking (339), bench (209), waste_disposal (129), bicycle_parking (53), parking_entrance (38), vacant (33), yes (33), ticket_validator (18), convenience (17), waste_basket (17), fast_food (13), recycling (13), toilets (12), cafe (10), alcohol (9), greengrocer (9), vending_machine (9), pharmacy (8), clothes (7), atm (6), hairdresser (6), lounger (6), florist (5), beauty (4), car_repair (4), car_wash (4), food_court (4), shelter (4), charging_station (3), money_lender (3), parking_space (3), pet (3), restaurant (3), stationery (3), tailor (3), tyres (3), books (2), butcher (2), compressed_air (2), dentist (2), dressing_room (2), fishing (2), general (2), kiosk (2), lighting (2), loading_dock (2), mobile_phone (2), taxi (2), trolley_bay (2), bakery (1), bureau_de_change (1), car_parts (1), coffee (1), cosmetics (1), doctors (1), doityourself (1), drinking_water (1), driving_school (1), dry_cleaning (1), flooring (1), fountain (1), funeral_directors (1), garden_centre (1), hardware (1), household_linen (1), lottery (1), luggage_locker (1), model (1), nutrition_supplements (1), optician (1), payment_terminal (1), repair (1), seafood (1), shoes (1), sports (1), supermarket (1), tattoo (1), traffic_park (1), variety_store (1), vehicle_inspection (1), weapons (1).
 

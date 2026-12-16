@@ -111,28 +111,6 @@ export const ENCOUNTERS = {
  */
 export const JOB_MARK = { color: '#ffd23a', side: '#3d8bff' };
 
-/**
- * The word a kind of place is called by, put before its mapped name in the lines
- * (`спирка „Дружба“`). Kinds left out are read by their name alone (`бл. 12`).
- */
-export const PLACE_WORDS: Record<string, string> = {
-  bus_stop: 'спирка',
-  pharmacy: 'аптека',
-  supermarket: 'магазин',
-  convenience: 'магазин',
-  bakery: 'фурна',
-  restaurant: 'ресторант',
-  cafe: 'кафе',
-  pastry: 'сладкарница',
-  fuel: 'бензиностанция',
-  car_wash: 'автомивка',
-  charging_station: 'зарядна станция',
-  parcel_locker: 'автомат',
-  post_office: 'офис',
-  clinic: 'клиника',
-  hospital: 'болница',
-};
-
 const SHOPS_AND_STOPS = ['bus_stop', 'pharmacy', 'supermarket', 'convenience', 'bakery', 'clinic', 'post_office'];
 const FOOD = ['restaurant', 'fast_food', 'bakery', 'pastry', 'cafe'];
 // bus stops are named after blocks and boulevards; charging stations mostly in English, so not these
