@@ -169,14 +169,6 @@ export class TacticalMap {
       c.fill();
       this.label(c, TEXT.gps.waypoint, x, y + 16, `800 ${11 * u}px ${UI}`, CYAN, true);
     }
-    if (world.home) {
-      const x = sx(world.home.x),
-        y = sy(world.home.y);
-      if (on(x, y)) {
-        this.k.homeIcon(c, x, y, 1.5);
-        this.label(c, world.home.label, x, y - 17, `800 ${11.5 * u}px ${UI}`, GREEN, true);
-      }
-    }
     for (const r of g.indoors.rooms) {
       const x = sx(r.outside.x),
         y = sy(r.outside.y);

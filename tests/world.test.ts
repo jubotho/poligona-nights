@@ -2,12 +2,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
-import { HOME } from '../src/data/buildings';
 import { ROAD_WIDTHS } from '../src/data/roadWidths';
 import { HOME_AREA, MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
 import { ImageryGrid, tileLat, tileLon } from '../src/world/Imagery';
 import type { ImageryManifest } from '../src/world/Imagery';
-import { buildingMatches } from '../src/world/MapLoader';
 import { NavGraph, laneOffset } from '../src/world/NavGraph';
 import type { NavRoad } from '../src/world/NavGraph';
 import { clipPolyline } from '../src/world/osmGeometry';
@@ -346,13 +344,5 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
       expect(Math.abs(Math.cos(spot.angle - road.angle))).toBeGreaterThan(0.99);
     }
     expect(parked).toBeGreaterThanOrEqual(4);
-  });
-
-  it('finds the home marker on a real building', () => {
-    const parsed = parseOsm(bakedMap());
-    expect(parsed.buildings.some((b) => buildingMatches(b, HOME.match))).toBe(true);
-    expect(buildingMatches({ osmId: 7, name: 'Офис А', houseNumber: 'бл. 9' }, 'БЛ. 9')).toBe(true);
-    expect(buildingMatches({ osmId: 7, name: '', houseNumber: '' }, '')).toBe(false);
-    expect(buildingMatches({ osmId: 7, name: '', houseNumber: '' }, 7)).toBe(true);
   });
 });

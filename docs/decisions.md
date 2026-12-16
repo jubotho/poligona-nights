@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-16
 
+**No home on the map.** "махни Home иконката и концепцията от картата": the
+maps no longer mark a building as the player's home (the green house badge and
+„ВКЪЩИ“ on block 57), and `src/data/buildings.ts`, which only named it, is gone. The
+family car the game starts with stays.
+
 **A blue arrow to the nearest job, beside the red one.** "имам червена стрелка за
 МЕЙН quest линията ми, това е супер; може ли да имам СИНЯ стрелка за НАЙ-близкия side
 quest?" The red arrow keeps the main line (a story objective, your waypoint, a ringing

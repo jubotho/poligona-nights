@@ -79,8 +79,6 @@ export interface WorldExtras {
   imagery?: ImageryManifest | null;
   /** Parked cars detected in the imagery: where the game parks its own (either way round). */
   photoCars?: { x: number; y: number; angle: number }[];
-  /** The place the player calls home, shown on the maps. */
-  home?: { x: number; y: number; label: string } | null;
   /** Tree crowns detected in the imagery. */
   crowns?: Crown[];
 }
@@ -112,7 +110,6 @@ export class WorldMap {
   readonly parkingSpots: ParkingSpot[] = [];
   /** Aerial imagery of this map, when it has been baked. */
   readonly imagery: ImageryManifest | null;
-  readonly home: { x: number; y: number; label: string } | null;
 
   /** Every road touching each OSM node, with the index of the node along it. */
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
@@ -132,7 +129,6 @@ export class WorldMap {
 
   constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}) {
     this.imagery = extras.imagery ?? null;
-    this.home = extras.home ?? null;
     this.crowns = extras.crowns ?? [];
     for (const c of this.crowns) this.crownGrid.insert(c, c.x - c.r * M, c.y - c.r * M, c.x + c.r * M, c.y + c.r * M);
     this.bounds = parsed.bounds;

@@ -10,8 +10,7 @@ are no weapons and no blood, the police only arrest, and cars pass through peopl
 
 - **Built to be recognised by people who live there**: real building footprints,
   aerial photos as ground and rooftops, block numbers on the roofs, street names on
-  the road, real facade colours for the blocks listed in `src/data/buildings.ts`,
-  and a HOME marker.
+  the road.
 - **Third person or first person** (Three.js): a game starts in third person, `V`
   switches to first person and back. A phone plays in third person only.
 - Vite + TypeScript (strict) + Vitest. One runtime dependency: `three`.
@@ -289,23 +288,6 @@ about), `vehicleType`, `dialog`, `seconds`, `orWantedCleared`, `maxWanted`,
 `park` (parked beside the carriageway, parallel to it), `yard` (hidden service road /
 courtyard) or `none`. Always give named anchors a
 `fallback` so the mission still works on the procedural map.
-
-### Make a building look right
-
-The street data only knows footprints, so `src/data/buildings.ts` holds what a
-block really looks like. Match it by block / house number or name exactly as mapped,
-or by OpenStreetMap way id:
-
-```ts
-{ match: 'бл. 55', wall: '#6c70b6', trim: '#e8e8f0' },   // facade and balcony colours
-{ match: 908987206, wall: '#ad5442', levels: 3 },          // unnamed building: fix the height too
-```
-
-Only the blocks listed there have their real colours; every other building is painted
-in neutral tones, because the street data carries no colours and the aerial photos
-cannot supply them (sunlit walls wash out to white). `HOME` in the same file names the
-building that gets the HOME marker. `tests/world.test.ts` fails if an entry no longer
-matches a real building.
 
 ### Where the game starts, and the family car
 

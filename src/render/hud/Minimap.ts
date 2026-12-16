@@ -5,7 +5,6 @@ import { TOUCH } from '../../data/phone';
 import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { Game } from '../../Game';
-import type { WorldMap } from '../../world/WorldMap';
 import { unproject } from '../../world/GeoProjection';
 import type { MapLayer } from './MapLayer';
 import { UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
@@ -16,7 +15,6 @@ export class Minimap {
   constructor(
     private readonly k: HudKit,
     private readonly map: MapLayer,
-    private readonly world: WorldMap,
   ) {}
 
   minimap(c: CanvasRenderingContext2D, g: Game): void {
@@ -89,10 +87,6 @@ export class Minimap {
       if (n.hails && n.active && n.indoor === g.player.indoor) dot(n.x, n.y, 3.6 + Math.sin(this.k.t * 6) * 0.8, JOB_MARK.color, true);
     }
     for (const m of g.intel) dot(m.x, m.y, 3.4, AMBER, true);
-    if (this.world.home) {
-      const hp = at(this.world.home.x, this.world.home.y, true);
-      this.k.homeIcon(c, hp.x, hp.y, 1);
-    }
     // places you can walk into: always on the minimap, held at its edge when further away
     for (const r of g.indoors.rooms) {
       const d = at(r.outside.x, r.outside.y, true);

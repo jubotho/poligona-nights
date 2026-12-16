@@ -27,7 +27,7 @@ export class HudRenderer {
   private readonly pad: TouchPad;
 
   constructor(map: MapLayer, world: WorldMap) {
-    this.minimap = new Minimap(this.k, map, world);
+    this.minimap = new Minimap(this.k, map);
     this.status = new StatusHud(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);

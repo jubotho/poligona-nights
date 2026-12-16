@@ -1,9 +1,8 @@
 import { TEXT } from '../data/text';
-import { HOME } from '../data/buildings';
-import { MAP_BBOX, preferHome, project } from './GeoProjection';
+import { MAP_BBOX, project } from './GeoProjection';
 import type { CanopyData, ImageryManifest, PhotoCarsData } from './Imagery';
 import { parseOsm } from './OsmParser';
-import type { OsmData, ParsedMap } from './OsmParser';
+import type { OsmData } from './OsmParser';
 import { generateProceduralOsm } from './ProceduralMap';
 import { WorldMap } from './WorldMap';
 import type { WorldExtras } from './WorldMap';
@@ -30,19 +29,6 @@ node["amenity"];node["shop"];node["highway"="bus_stop"];node["highway"="crossing
   const json: unknown = await res.json();
   if (!looksValid(json)) throw new Error('Overpass returned no usable data');
   return { ...json, bbox: b };
-}
-
-/** Does a building answer to this block number, name or OSM way id? */
-export function buildingMatches(b: { osmId: number; name: string; houseNumber: string }, match: string | number): boolean {
-  if (typeof match === 'number') return b.osmId === match;
-  const q = match.trim().toLowerCase();
-  return q !== '' && (b.houseNumber.toLowerCase() === q || b.name.toLowerCase() === q);
-}
-
-/** Give the buildings listed in `src/data/buildings.ts` their real colours and heights. */
-function findHome(map: ParsedMap): WorldExtras['home'] {
-  const b = preferHome(map.buildings.filter((o) => buildingMatches(o, HOME.match)), (o) => o.center)[0];
-  return b ? { x: b.center.x, y: b.center.y, label: HOME.label } : null;
 }
 
 async function fetchJson<T>(path: string): Promise<T | null> {
@@ -91,7 +77,7 @@ export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): 
       if (looksValid(json)) {
         onStatus(TEXT.loading.imagery);
         const parsed = parseOsm(json);
-        return new WorldMap(parsed, 'baked', { ...(await loadImageryExtras()), home: findHome(parsed) });
+        return new WorldMap(parsed, 'baked', await loadImageryExtras());
       }
     }
   } catch (err) {
@@ -100,7 +86,7 @@ export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): 
   try {
     onStatus(TEXT.loading.overpass);
     const parsed = parseOsm(await fetchLiveOverpass());
-    return new WorldMap(parsed, 'overpass', { home: findHome(parsed) });
+    return new WorldMap(parsed, 'overpass');
   } catch (err) {
     console.warn('[map] live Overpass failed, generating a procedural district:', err);
   }
