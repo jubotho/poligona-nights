@@ -41,4 +41,12 @@ export const NET = {
   glideSpeed: 12,
   /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
   commandQueue: 8,
+  /**
+   * How many of them should wait: one, to ride out an uneven line. A stall leaves more
+   * behind for good (one comes and one is played each step), and every one waiting is
+   * input felt later; so when more than this have waited through `commandDrain` steps in
+   * a row, the server lets one go by (one whose keys are the next one's too).
+   */
+  commandTarget: 1,
+  commandDrain: 12,
 };

@@ -139,10 +139,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
-- **A player's commands wait on the server for good.** `net/Seat.ts` plays one command a
-  step and the browser sends one a step: after a stall the ones that piled up (to
-  `NET.commandQueue`) never drain, so input delay only grows in a session, and every
-  waiting step is one more a browser plays again and runs other cars on old controls.
+- **The browser does not pace its steps to the server.** Commands that pile up after a
+  stall are let go by one at a time on the server (`Seat.drain`, down to
+  `NET.commandTarget`), each costing the own car a one-step correction, and while a page
+  stalls the server drives on with the keys last held. Sending how many wait next to
+  `ack` and letting the browser step a little faster or slower would avoid both.
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what

@@ -247,5 +247,69 @@ describe('the shared world', () => {
       expect(Math.hypot(s.x - b.x - b.ox, s.y - b.y - b.oy)).toBeLessThan(1 * 14);
     }
   });
+
+  it('after a stall the commands that piled up do not wait for good: input delay comes back down', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    let seq = 1;
+    /** `n` steps of commands at once, a horn pressed before each when `horn`. */
+    const send = (n: number, horn = false): void => {
+      const intents = horn ? Array.from({ length: n }, (_, i): [number, { do: 'horn' }] => [seq + i, { do: 'horn' }]) : [];
+      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step(['up'])), intents }, new Set());
+      seq += n;
+    };
+    let horns = 0;
+    const tick = (): void => {
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+      horns += a.sound.take().filter((c) => c[0] === 'horn').length;
+    };
+    // a steady line: one comes, one is played, none waits
+    for (let i = 0; i < 60; i++) {
+      send(1);
+      tick();
+    }
+    expect(a.waiting).toBe(0);
+    // the line stalls for 6 steps, then all six come at once
+    for (let i = 0; i < 6; i++) tick();
+    send(6);
+    const waited: number[] = [];
+    horns = 0;
+    for (let i = 0; i < 3 * 60; i++) {
+      // a horn at each of the next forty steps: whichever the server lets go by, its horn still sounds
+      send(1, i < 40);
+      tick();
+      waited.push(a.waiting);
+    }
+    // it was a pile (six waiting), and within three seconds it is down to the one that should wait
+    expect(Math.max(...waited.slice(0, 10))).toBeGreaterThanOrEqual(5);
+    expect(a.waiting).toBeLessThanOrEqual(1);
+    // nothing the player did was dropped with the commands let go by, and the car drove on
+    expect(horns).toBe(40);
+    expect(a.slot!.player.vehicle!.speed).toBeGreaterThan(5 * 14);
+  });
+
+  it('a slow page that sends its steps in bunches is not taken for a pile', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    let seq = 1;
+    let first = 0;
+    // twenty frames a second: three steps at a time, every third step
+    for (let i = 0; i < 4 * 60; i++) {
+      if (i % 3 === 0) {
+        a.receive(g, { t: 'cmd', seq, steps: [step(['up']), step(['up']), step(['up'])], intents: [] }, new Set());
+        seq += 3;
+      }
+      a.beforeStep();
+      if (i === 0) first = (a.snapshot(g, news())!.ack);
+      g.step(1 / 60);
+      a.afterStep();
+    }
+    // every step sent was played, in order: none was let go by
+    expect(a.snapshot(g, news())!.ack - first).toBe(4 * 60 - 1);
+  });
 });
 
