@@ -12,6 +12,15 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-17
+
+**One accident can cost a fragile load two knocks.** After the review a knock is counted
+for each thing a car hits (one a moment for each car or wall), so a driver who hits a
+parked car and is run into from behind at once has had two, and a load that takes one
+is broken without a warning. Asked whether one accident should count as one knock, as it
+did while a car counted one knock a moment whatever it hit, the owner chose "Остави както
+е": it stays as the review made it (`PhysicsSystem.reportHit`).
+
 ## 2026-12-16
 
 **Changes to the shared world go through a pull request and the owner's own review.**

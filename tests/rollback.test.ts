@@ -266,6 +266,28 @@ describe('what a player sees while their browser runs ahead of the server', () =
     }
   });
 
+  it('a crash the browser runs ahead of is a knock on the server only: no fragile load feels it twice', () => {
+    const l = line(6, (g, a, b) => {
+      alone(g, a, b);
+      const car = a.player.vehicle!;
+      put(b.player.vehicle!, car, 14, 0, 0.4, 0);
+      put(car, car, 0, 0, 0, 12);
+    });
+    let server = 0,
+      browser = 0,
+      felt = 0;
+    l.a.bus.on('VEHICLE_HIT', () => void server++);
+    l.me.bus.on('VEHICLE_HIT', () => void browser++);
+    l.c.bus.on('VEHICLE_HIT', () => void browser++);
+    l.c.physics.onKnock = ((told) => (x: number, y: number) => (felt++, told?.(x, y)))(l.c.physics.onKnock);
+    l.input.hold('up');
+    for (let i = 0; i < 120; i++) l.tick();
+    // the browser did live the crash (and played it again on every snapshot), and told nobody of it
+    expect(felt).toBeGreaterThan(0);
+    expect(server).toBeGreaterThan(0);
+    expect(browser).toBe(0);
+  });
+
   it('a tractor and its trailer are moved on together or not at all, within the budget: a phone too', () => {
     for (const touch of [false, true]) {
       const l = line(

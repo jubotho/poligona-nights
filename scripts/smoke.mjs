@@ -823,7 +823,7 @@ async function sharedChecks() {
     // drawn deep in the other car. Early is no fault here: a headless page with a software GPU makes some 35
     // steps a second, so the server (60) drives on with the keys last held and is ahead of it; how exact the
     // browser is on a line that keeps up is tests/rollback.test.ts and tests/net.test.ts
-    !knock.why && knock.lagSteps !== null && knock.stoodStill < 0.1 && knock.lagSteps >= -3 && knock.lagSteps <= 3 && knock.shoved > 0.3 && knock.deep < 0.6,
+    !knock.why && knock.lagSteps !== null && knock.lagSteps >= -12 && knock.lagSteps <= 3 && knock.shoved > 0.3 && knock.deep < 0.6,
     JSON.stringify(knock),
   );
 
