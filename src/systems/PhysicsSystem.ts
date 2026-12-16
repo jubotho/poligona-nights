@@ -7,6 +7,7 @@ const SOLID_BELOW = 2 * M;
 import type { Vec2 } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import type { Player } from '../entities/Player';
+import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
 import type { Contact } from '../world/WorldMap';
 
@@ -34,8 +35,14 @@ export class PhysicsSystem {
   private nearN: Npc[] = [];
   private groundTick = 0;
 
-  /** Inside `predict`: no damage, no sound (the server's word on them follows). */
-  private predicting = false;
+  /**
+   * 'world': the game's own step. 'live': a browser of the shared world moving cars ahead
+   * of the game server (`net/Prediction.ts`): nothing is damaged, only the knocks of
+   * `feel`'s car are seen, heard and felt. 'replay': the same, again over steps already
+   * shown, so nothing at all is seen or heard.
+   */
+  private mode: 'world' | 'live' | 'replay' = 'world';
+  private feel: Slot | null = null;
 
   constructor(private readonly g: Game) {}
 
@@ -95,23 +102,65 @@ export class PhysicsSystem {
   }
 
   /**
-   * Move the body of the player at this browser ahead of the game server (the shared
-   * world, `src/net/SharedClient.ts`): its own motion and the walls, nothing else. What
-   * it hits and what that does the server decides and tells; until then only sparks.
+   * One step of a few cars (and a hero on foot) the way `step` moves them, for a browser
+   * of the shared world that runs ahead of the game server (`net/Prediction.ts`): each
+   * car's own motion and the walls, a trailer behind its tractor, the cars against each
+   * other, a standing car against the hero. Nothing is damaged and nobody is reported:
+   * the server decides that. `feel`: the player whose car's knocks are seen, heard and
+   * felt now; null while steps already shown are played again.
    */
-  predict(body: Vehicle | Player, dt: number): void {
-    this.predicting = true;
-    if (body instanceof Vehicle) {
-      body.surface = this.surfaceAt(body);
-      body.update(dt);
-      this.vehicleVsWorld(body);
-    } else {
-      body.x += body.vx * dt;
-      body.y += body.vy * dt;
-      this.circleVsWorld(body);
+  predictGroup(cars: readonly Vehicle[], hero: Player | null, dt: number, feel: Slot | null): void {
+    this.mode = feel ? 'live' : 'replay';
+    this.feel = feel;
+    try {
+      for (const v of cars) {
+        if (!v.alive || v.towedById) continue;
+        const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
+        if (!moving) {
+          v.skid = 0;
+          v.speed = 0;
+          continue;
+        }
+        if (v.driver === 'player') v.surface = this.surfaceAt(v);
+        v.update(dt);
+        this.vehicleVsWorld(v);
+      }
+      for (const t of cars) {
+        if (!t.alive || !t.towedById) continue;
+        const tractor = cars.find((c) => c.id === t.towedById && c.trailerId === t.id);
+        if (tractor) this.g.hitches.pull(tractor, t, dt);
+      }
+      // pairs once, the way `step` meets them: the awake one first, of two awake the lower id
+      for (let i = 0; i < cars.length; i++) {
+        for (let k = i + 1; k < cars.length; k++) {
+          let a = cars[i]!,
+            b = cars[k]!;
+          if (!a.alive || !b.alive || Hitches.coupled(a, b)) continue;
+          const aAwake = a.occupied || Math.abs(a.vx) + Math.abs(a.vy) >= 0.5,
+            bAwake = b.occupied || Math.abs(b.vx) + Math.abs(b.vy) >= 0.5;
+          if (!aAwake && !bAwake) continue;
+          if (!aAwake || (bAwake && b.id < a.id)) [a, b] = [b, a];
+          this.vehicleVsVehicle(a, b);
+        }
+      }
+      if (hero && !hero.vehicle) {
+        hero.x += hero.vx * dt;
+        hero.y += hero.vy * dt;
+        this.circleVsWorld(hero);
+        if (!hero.dead && !hero.indoor) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        this.keepInside(hero);
+      }
+      for (const v of cars) if (v.driver === 'player') this.keepInside(v);
+    } finally {
+      this.mode = 'world';
+      this.feel = null;
     }
-    this.keepInside(body);
-    this.predicting = false;
+  }
+
+  /** One body alone, ahead of the server (until the browser predicts the cars around it too). */
+  predict(body: Vehicle | Player, dt: number): void {
+    if (body instanceof Vehicle) this.predictGroup([body], null, dt, null);
+    else this.predictGroup([], body, dt, null);
   }
 
   /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
@@ -200,7 +249,7 @@ export class PhysicsSystem {
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M && !this.predicting) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+        if (-vn > 4 * M && this.mode === 'world') g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
       }
       if (!any) break;
     }
@@ -209,17 +258,24 @@ export class PhysicsSystem {
   /** `other`: the car it hit, whose driver (a player too) feels it as well. */
   private impactFx(v: Vehicle, speed: number, x: number, y: number, angle: number, scraping: boolean, other: Vehicle | null = null): void {
     const g = this.g;
+    if (this.mode === 'replay') return;
+    // ahead of the server only this player's own knocks: the rest it tells
+    const mine = this.feel?.player.vehicle;
+    if (this.mode === 'live' && (!mine || (v !== mine && other !== mine))) return;
     const ms = speed / M;
     if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
-    g.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
+    if (this.mode === 'world') g.bus.emit('VEHICLE_HIT', { vehicle: v, speed: ms });
     const k = clamp(ms / 16, 0.15, 1);
     g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
     if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
     if (ms > 9) g.fx.glass(x, y, 5);
-    if (this.predicting) return;
     g.audio.crash(k, x, y);
+    if (this.mode === 'live') {
+      this.feel?.camera.addTrauma(k * 0.55);
+      return;
+    }
     g.driverOf(v)?.camera.addTrauma(k * 0.55);
     if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);
   }
@@ -333,8 +389,8 @@ export class PhysicsSystem {
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);
-    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : null);
-    if (impact > 3.5 * M) {
+    this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : a);
+    if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
       const sa = g.driverOf(a),
         sb = g.driverOf(b);

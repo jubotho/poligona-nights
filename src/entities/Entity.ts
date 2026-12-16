@@ -45,15 +45,22 @@ export abstract class Entity {
     this.py = this.y;
     this.pangle = this.angle;
   }
+  /**
+   * Where the view draws it: between the last two steps, plus `ox / oy / oa`, what is
+   * left to glide away of a correction from the game server (the shared world; 0 else).
+   */
   rx(alpha: number): number {
-    return lerp(this.px, this.x, alpha);
+    return lerp(this.px, this.x, alpha) + this.ox;
   }
   ry(alpha: number): number {
-    return lerp(this.py, this.y, alpha);
+    return lerp(this.py, this.y, alpha) + this.oy;
   }
   rangle(alpha: number): number {
-    return angleLerp(this.pangle, this.angle, alpha);
+    return angleLerp(this.pangle, this.angle, alpha) + this.oa;
   }
+  ox = 0;
+  oy = 0;
+  oa = 0;
 }
 
 /** Something lying on the ground that the player can walk over. */
