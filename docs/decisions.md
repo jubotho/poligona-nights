@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-16
 
+**Everything comes from our server; Google's place photos, fetched once.** "добави
+Google снимките в задачата с кеширане; общо взето идеята е ВСИЧКО да идва от нашия
+сървър". OSM is the base of the places import; Google Places adds the photos (and
+the hours, phones and websites OSM lacks). Only the import on our server calls a
+source, keeps every answer and never asks again for what it has; the game and the
+players get places and photos only from our server. Details in
+`docs/tasks/places-import.md`.
+
 **Every real place, in full, on our server, with photos.** "с пълната информация от
 данните да измисля начин да генерираме яки куестове … изтегли всичко, вкл снимките …
 за куестовете можем да показваме истинска снимка … място ще имаме колкото си искаме …

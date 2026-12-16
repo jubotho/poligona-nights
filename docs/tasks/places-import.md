@@ -4,7 +4,17 @@ Status: prepared, not started. Owner's request (2026-12-16): "с пълната 
 данните да измисля начин да генерираме яки куестове … изтегли всичко, вкл снимките …
 ако имаме снимки и телефони … може да е полезно дори в истинския живот … за куестовете
 можем да показваме истинска снимка … място ще имаме колкото си искаме … можем да правим
-и транслитерация дори да го няма на български език".
+и транслитерация дори да го няма на български език". Then: "добави Google снимките в
+задачата с кеширане; общо взето идеята е ВСИЧКО да идва от нашия сървър".
+
+## The rule: everything comes from our server
+
+The game (browser, phone, and later the headless server game) never calls Google
+Places, Overpass, Wikimedia or any other source for place data or photos. Only the
+import, on our server, talks to them; it keeps what they sent; players get it all
+from `poligona.signalr.org` (`/api/places/...`, `/photos/...`). A thousand players
+cost the same as one: each place is paid for once, not per player or per game.
+(Google's 3D city is the multiplayer session's: its server tile cache, rule 8.)
 
 What the game knows today: `docs/places-inventory.md` (2110 places, 178 kinds, only
 the tags `KEEP_TAGS` in `scripts/fetch-map.mjs` keeps). No opening hours, phones,
@@ -19,6 +29,11 @@ can show a real photo of the place it sends you to.
 
 ## Sources (fetched once, raw responses kept, never refetched for what we have)
 
+OSM is the base: every place, its kind, name, address, and the hours, phones and
+websites it has (in the played area, of 1025 named places: hours 458, phone 284,
+website 279, an image or Wikidata link 61, mostly the brand's). Google adds what
+OSM lacks: the photos above all, then hours, phones and websites where OSM has none.
+
 1. **OpenStreetMap, every tag.** One Overpass query over the bbox for all nodes and
    ways with `amenity|shop|office|tourism|leisure|craft|healthcare|public_transport`
    (and buildings with `addr:housenumber`), `out tags center`. New fields wanted:
@@ -31,9 +46,27 @@ can show a real photo of the place it sends you to.
    bbox (one call per cell and type group), then Place Details with only the fields we
    use: `displayName`, `primaryType`, `types`, `location`, `nationalPhoneNumber`,
    `websiteUri`, `regularOpeningHours`, `rating`, `userRatingCount`, `priceLevel`,
-   `editorialSummary`, `photos`; then Place Photos for up to N photos a place. A place
-   Google knows and OSM does not is kept too (`source: 'google'`).
+   `editorialSummary`, `photos`; then Place Photos for up to 4 photos a place (the
+   first is the one a job shows). A place Google knows and OSM does not is kept too
+   (`source: 'google'`). Ask only for these fields: what a call costs depends on them.
 3. **Wikimedia Commons**, for places whose OSM tags name an image or a Commons file.
+
+## Caching (each place paid for once)
+
+- Every Google response is kept as it came, by request (`raw/google/search/<cell>-<group>.json`,
+  `raw/google/details/<placeId>.json`) and every photo's original
+  (`raw/google/photos/<placeId>-<n>.jpg`, in S3). Before any call the import looks in
+  `raw/`: what is there is never asked again. A run that stops resumes where it was.
+- Google's `placeId` is kept on the record, so a later run asks only about given
+  places, never the whole area again.
+- **A refresh** (by hand, or a timer every few months) asks only for what is missing
+  or old: a place new on the map, a place with no photo, a record past its `refresh`
+  age (a data field, months), a place OSM has changed. Growing the area (Младост,
+  Дружба…) fetches only the new cells.
+- Every run writes what it called and how many times (`raw/google/log.jsonl`) and
+  stops at a call budget given on its command line (`--budget 2000`), so a mistake can
+  never run up a bill.
+- `--offline` builds the whole store from `raw/` with no call at all.
 
 Matching OSM ↔ Google: same kind group, within 40 m, names equal after
 transliteration and normalisation (or Google's name containing OSM's brand). Unsure
@@ -71,7 +104,9 @@ matches go to a review list, not into the store.
   `open: true` (by the game clock), `brand`, `hasPhoto`, a rating. The simulation keeps
   only ids, kinds and hours (seeded, serialisable); photos are view-only.
 - The offer dialog shows the place's photo beside the giver's portrait (a HUD
-  widget, loaded only when shown; nothing breaks when the server cannot be reached).
+  widget, loaded from our `/photos/...` only when shown, kept in the browser's cache;
+  nothing breaks when the server cannot be reached: the dialog shows the portrait
+  alone).
 - Without the server (offline, `?places=off`, tests) everything falls back to the baked
   map, as jobs work today.
 
@@ -81,19 +116,23 @@ matches go to a review list, not into the store.
    its own commit on `main`; it can go first, before the server merges.
 1. `scripts/places/` (Node): `osm.mjs`, `google.mjs`, `commons.mjs`, `match.mjs`,
    `translit.mjs`, `photos.mjs`, `build.mjs`; each caches its raw responses and
-   resumes; a rate limit on every source; one command, `npm run fetch-places`
+   resumes (see *Caching*); a rate limit and a call budget on every source; one command, `npm run fetch-places`
    (`-- --offline` to rebuild from `raw/`). Runs on the server.
 2. Tests: transliteration cases, hours parsing (`Mo-Fr 09:00-20:00; Sa 10:00-14:00`,
    `24/7`), matching on a fixture, every record in bounds with a Bulgarian name and a
-   kind word.
+   kind word; a second run over the same `raw/` makes no call; an architecture test
+   that no code under `src/` names a Google Places, Overpass or Wikimedia address.
 3. `server/places.ts` at `/api/places/...`, photos at `/photos/...` (see *Server*).
 4. A summary like `docs/places-inventory.md` for the full store, for the owner to
    design quests from.
-5. CLAUDE.md: a row in the extension-point table, rule 7 extended to these sources.
+5. CLAUDE.md: a row in the extension-point table; rule 7 extended to these sources
+   and to "everything comes from our server".
 
 Done: the store holds every place of the inventory and more, most with a Bulgarian
 name, hours where any source has them, a photo for the places Google or Commons has
-one; a rebuild from `raw/` makes the same store; `npm run verify` passes on `main`.
+one (Google's first photo for most); a second run calls nothing; a rebuild from
+`raw/` makes the same store; the game reads places and photos only from our server;
+`npm run verify` passes on `main`.
 
 ## Server (agreed with the multiplayer session, 2026-12-16)
 
