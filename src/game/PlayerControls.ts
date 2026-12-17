@@ -178,7 +178,9 @@ export class PlayerControls {
     const p = s.player;
     const locked = s.dialog.active || p.dead;
     const stick = !p.vehicle && (inp.stick.x !== 0 || inp.stick.y !== 0);
-    const x = locked ? 0 : stick ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
+    // in a car the stick only steers (a phone turned like a wheel), as far as it is pushed
+    const wheel = !!p.vehicle && inp.stick.x !== 0;
+    const x = locked ? 0 : stick || wheel ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
     const v = p.vehicle;
     if (v) {
