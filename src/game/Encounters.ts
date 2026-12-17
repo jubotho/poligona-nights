@@ -5,8 +5,7 @@ import type { Npc } from '../entities/Npc';
 import type { Slot } from './Slot';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../systems/JobGenerator';
 import type { Job } from '../systems/JobGenerator';
-import { Places } from '../world/Places';
-import type { Place } from '../world/Places';
+import type { Place, Places } from '../world/Places';
 
 /** Someone on the street with a job for the player: plain data (the person is found by tag). */
 interface Meeting {
@@ -27,7 +26,6 @@ export class Encounters {
   private meeting: Meeting | null = null;
   private wait: number = ENCOUNTERS.first;
   private serial = 0;
-  private placesOf: Places | null = null;
 
   constructor(private readonly s: Slot) {
     s.bus.on('DIALOG_ENDED', (e) => {
@@ -51,7 +49,7 @@ export class Encounters {
   }
 
   private get places(): Places {
-    return (this.placesOf ??= new Places(this.s.g.world));
+    return this.s.g.places;
   }
 
   /** The job of the person waiting for the player, if someone is. */

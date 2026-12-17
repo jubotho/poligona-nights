@@ -138,6 +138,13 @@ describe('Architecture', () => {
     }
   });
 
+  it('sorts the map out once for the world, never once a player (g.places): on a city that is a slow step for everyone', () => {
+    for (const f of ALL) {
+      if (f === 'src/Game.ts') continue;
+      expect(code(f), `${f}: the map's places by kind are the world's (g.places)`).not.toMatch(/new Places\(/);
+    }
+  });
+
   it('never puts a tiles token or key in the page: it asks only our server', () => {
     const page = [...sources('src'), 'public/google-tiles-sw.js'];
     for (const f of page) {

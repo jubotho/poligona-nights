@@ -28,8 +28,7 @@ export function loadWorld(mapDir: string): WorldMap {
   if (!map) throw new Error(`no baked map in ${mapDir} (npm run bake-map)`);
   const world = WorldMap.fromData(map.data, 'baked');
   // what a world builds the first time it is asked, built now: not in the first player's first steps
-  world.nav.warm();
-  world.pedNav.warm();
+  world.warm();
   return world;
 }
 
@@ -81,6 +80,7 @@ export class SharedWorld {
     this.game = new Game(world, this.street, seed);
     this.game.shared = true;
     this.game.resetWorld();
+    this.game.places.warm();
     this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius)]));
     this.game.fx.onPopup = (p) => this.news.pops.push([p.text, Math.round(p.x), Math.round(p.y), p.color, p.size]);
     this.metrics = new Metrics(this.game, watchGame(this.game));

@@ -11,6 +11,7 @@
  * --seconds    how long, in the world's time (60)
  * --spread     players start this far from the start, in all directions (0: all together)
  * --waypoints  each player sets a GPS waypoint far away now and then
+ * --slow       a step longer than this many ms is told, with its parts (30)
  * --routes     instead: what a route costs by how far it leads, from the start
  * --garbage F   write to F where the memory came from that outlived the young generation
  *              during the run and so waits for a full collection (a heap sampling profile
@@ -38,17 +39,21 @@ const players = Number(arg('players', '6'));
 const seconds = Number(arg('seconds', '60'));
 const spread = Number(arg('spread', '0')) * M;
 const waypoints = process.argv.includes('--waypoints');
+const slowMs = Number(arg('slow', '30'));
 const dir = resolve(arg('map', 'public/map'));
 
 let t0 = performance.now();
 const map = readMap(dir, { noView: true });
 if (!map) throw new Error(`no baked map in ${dir}`);
 const world = WorldMap.fromData(map.data, 'baked');
+// as the game server does before anyone plays (`loadWorld`, `SharedWorld`)
+world.warm();
 console.log(`map ${map.index.id}: read in ${Math.round(performance.now() - t0)} ms, heap ${Math.round(process.memoryUsage().heapUsed / 1e6)} MB`);
 
 const g = new Game(world, new SoundCues(), 12345);
 g.shared = true;
 g.resetWorld();
+g.places.warm();
 
 if (process.argv.includes('--routes')) {
   const from = world.resolveAnchor(WORLD_CONFIG.playerStart);
@@ -156,7 +161,7 @@ for (let i = 0; i < total; i++) {
   cur = watch.take();
   stepMs.push(took);
   // a slow step: its parts, and when it ran on the clock a CPU profile keeps (--cpu-prof)
-  if (took > 30) console.log(`slow step ${i}: ${took.toFixed(0)} ms (${[...cur].filter(([, v]) => v > 1).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}) at ${process.hrtime.bigint() / 1000n - BigInt(Math.round(took * 1000))} us`);
+  if (took > slowMs) console.log(`slow step ${i}: ${took.toFixed(0)} ms (${[...cur].filter(([, v]) => v > 1).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}) at ${process.hrtime.bigint() / 1000n - BigInt(Math.round(took * 1000))} us`);
   for (const [k, v] of cur) {
     let list = parts.get(k);
     if (!list) parts.set(k, (list = []));
