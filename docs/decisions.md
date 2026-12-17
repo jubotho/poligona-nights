@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-17
 
+**Recorded engines from loops at steady revs, tried in the game before buying.** The owner
+wanted to hear real engines while driving before paying for a pack ("крайната цел е звуците
+да звучат яко в нашия симулатор, а не просто като файлове… да пробваме в симулатора кое как
+е"), and found the free Sonniss GDC bundles; the owner approved the downloads. Pole Position's
+"steady RPMs" takes (a car driven holding its revs at several steps) and Soundholder's rpm
+loops became four engines: a Ferrari Testarossa (the Huracán), a Ford Crown Victoria V8 (the
+M5, the car a game starts in), a Dodge Challenger Hemi (the Mustang) and a Porsche Cayenne V8
+(the RS 6). The other cars keep the synthesised engine, to compare; `?engine=` puts any of
+them in the player's car.
+
 **Cars stay drawn in code, for now: one style for the whole fleet beats a few real
 models.** Asked to weigh ready-made 3D car models, the owner saw a prototype with real
 glTF models of an Octavia, a 911 Turbo S and a sports car in the city ("батеее, така

@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const spec = JSON.parse(readFileSync(join(root, 'scripts/sounds/sounds.json'), 'utf8'));
 const cache = join(root, 'scripts/.cache/sounds');
 const out = join(root, 'public/sounds');
-const KINDS = ['horns', 'clips', 'hits'];
+const KINDS = ['horns', 'clips', 'hits', 'engines'];
 for (const d of [cache, ...KINDS.map((k) => join(out, k))]) mkdirSync(d, { recursive: true });
 
 const MP3 = ['-c:a', 'libmp3lame', '-b:a', '96k'];
@@ -38,7 +38,8 @@ async function source(id) {
   if (decoded.has(id)) return decoded.get(id);
   const s = spec.sources[id];
   if (!s) throw new Error(`no source ${id} in sounds.json`);
-  const file = join(cache, `${id}.mp3`);
+  // a recording keeps its own kind of file (most are mp3 previews; some are whole WAVs)
+  const file = join(cache, `${id}${(s.url.match(/\.(wav|flac|ogg|mp3)$/i) ?? ['.mp3'])[0].toLowerCase()}`);
   if (!existsSync(file)) {
     console.log(`downloading ${s.url}`);
     const res = await fetch(s.url);
@@ -160,7 +161,7 @@ function hits(y, { len = 0.5, max = 8, gate = 0.12 }) {
 }
 
 const round = (t) => Math.round(t * 1000) / 1000;
-const banks = { horns: {}, clips: {}, hits: {} };
+const banks = { horns: {}, clips: {}, hits: {}, engines: {} };
 
 for (const h of spec.horns) {
   const y = peakTo(await cut(h, 0.01));
@@ -208,6 +209,27 @@ for (const h of spec.hits ?? []) {
   peakTo(all, -1);
   banks.hits[h.id] = { file: save(all, 'hits', h.id), hits: spans };
   console.log(`hits ${h.id}: ${spans.length}`);
+}
+
+// engines: one seamless loop from each stretch where a recorded engine held its revs, the
+// note it holds measured (`hz`, the strongest harmonic comb over the stretch, any unit the
+// bank keeps to: only the ratios count); played crossfaded by the revs (core/LoopEngine.ts)
+for (const e of spec.engines ?? []) {
+  const loops = [];
+  for (const [i, l] of e.loops.entries()) {
+    const z = loop(await cut({ src: l.src ?? e.src, from: l.from, to: l.to }, 0.005), Math.min(0.6, (l.to - l.from) / 4));
+    // every loop as loud as the others: how loud the engine plays is the game's to say
+    rmsTo(z, -20);
+    const pad = Math.round(0.15 * RATE);
+    const y = new Float32Array(z.length + 2 * pad);
+    y.set(z.subarray(z.length - pad), 0);
+    y.set(z, pad);
+    y.set(z.subarray(0, pad), pad + z.length);
+    loops.push({ file: save(y, 'engines', `${e.id}-${i}`), hz: l.hz, loop: [round(pad / RATE), round((pad + z.length) / RATE)] });
+  }
+  loops.sort((a, b) => a.hz - b.hz);
+  banks.engines[e.id] = { name: e.name, idle: e.idle, top: e.top, loops };
+  console.log(`engine ${e.id}: ${loops.length} loops, ${loops.map((l) => l.hz).join(' ')}`);
 }
 
 // the files of earlier cuts go

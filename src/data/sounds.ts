@@ -30,6 +30,28 @@ export interface HitSound {
 }
 export const HIT_SOUNDS = banks.hits as unknown as Record<string, HitSound>;
 
+/** One loop of a recorded engine holding its revs: the note it holds (`hz`, in its bank's own unit). */
+export interface EngineLoop {
+  file: string;
+  hz: number;
+  /** Where the loop is in the file, seconds. */
+  loop: [number, number];
+}
+/**
+ * A recorded engine: a loop from each stretch where a real engine held its revs, lowest
+ * first, played crossfaded by the revs (`core/LoopEngine.ts`). The game's lowest revs play
+ * the note `idle`, its highest `top` (the highest loop sped up). A vehicle names it in
+ * `recorded` on its `EngineVoice`.
+ */
+export interface EngineBank {
+  /** The car it was recorded in (the sound lab's button). */
+  name: string;
+  idle: number;
+  top: number;
+  loops: EngineLoop[];
+}
+export const ENGINE_SOUNDS = banks.engines as unknown as Record<string, EngineBank>;
+
 /** Every horn by number: what a horn cue carries over the line to the browsers. */
 export const HORN_IDS: readonly string[] = Object.keys(HORN_SOUNDS);
 

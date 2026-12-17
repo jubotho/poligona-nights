@@ -45,7 +45,7 @@ const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' 
   premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
   suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
   /** A fast saloon: pulls away from everyday traffic, brakes and holds the road well. */
-  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
+  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15, recorded: 'crownvic' } },
   /**
    * Sports and supercars. Each one's `drive` gives its own top speed, pull and grip from
    * its spec sheet, scaled like every car in the game: accel ≈ 1.8 × (100 km/h ÷ its 0–100
@@ -299,7 +299,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.2, height: 0.12 },
     },
     features: ['alloys', 'ducktail', 'quadPipes', 'hoodVents'],
-    drive: { mass: 1740, maxSpeed: 50, accel: 10.9, grip: 31, driftGrip: 7.6, engine: { idle: 40, range: 200, rough: 0.4, gears: 6, burble: 1, crackle: 0.7, loud: 1.4 } },
+    drive: { mass: 1740, maxSpeed: 50, accel: 10.9, grip: 31, driftGrip: 7.6, engine: { idle: 40, range: 200, rough: 0.4, gears: 6, burble: 1, crackle: 0.7, loud: 1.4, recorded: 'hemi' } },
   }),
   car({
     // RS 6 Avant (C8): 4995 × 1951 × 1460 mm, wheelbase 2929 mm; 0–100 in 3.6 s, 305 km/h. Nardo grey, the one people know.
@@ -314,7 +314,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.2, height: 0.09, bar: true },
     },
     features: ['alloys', 'roofRails', 'twinPipes', 'diffuser'],
-    drive: { mass: 2075, maxSpeed: 61, accel: 13.9, grip: 33, health: 150, engine: { idle: 46, range: 230, rough: 0.3, gears: 8, burble: 0.7, whine: 0.35, crackle: 0.6, loud: 1.25 } },
+    drive: { mass: 2075, maxSpeed: 61, accel: 13.9, grip: 33, health: 150, engine: { idle: 46, range: 230, rough: 0.3, gears: 8, burble: 0.7, whine: 0.35, crackle: 0.6, loud: 1.25, recorded: 'cayenne' } },
   }),
   car({
     // R35 GT-R: 4710 × 1895 × 1370 mm, wheelbase 2780 mm; 0–100 in 2.8 s, 315 km/h. Twin-turbo V6, all-wheel drive.
@@ -375,6 +375,6 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.18, height: 0.05 },
     },
     features: ['alloys', 'sideIntakes', 'highPipes', 'diffuser', 'splitter'],
-    drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
+    drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45, recorded: 'testarossa' } },
   }),
 ];

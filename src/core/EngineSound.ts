@@ -80,8 +80,8 @@ export class EngineSound {
     this.whistle.connect(this.whistleGain).connect(this.gain);
   }
 
-  /** `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. */
-  set(on: boolean, rpm: number, load: number, gear: number, voice: EngineVoice): void {
+  /** `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation; `note` 0 silences the note (a recording plays it) and keeps the pops. */
+  set(on: boolean, rpm: number, load: number, gear: number, voice: EngineVoice, note = 1): void {
     const t = this.ctx.currentTime;
     if (!on) {
       this.gain.gain.setTargetAtTime(0, t, 0.08);
@@ -121,7 +121,7 @@ export class EngineSound {
     if (crackle > 0 && this.prevLoad > 0.5 && load < 0.1 && rpm > 0.45) this.pops(3 + Math.round(crackle * 7), crackle, loud, 0.05, 0.9);
     this.prevLoad = load;
 
-    const level = (0.055 + 0.05 * load + 0.03 * rpm) * loud;
+    const level = (0.055 + 0.05 * load + 0.03 * rpm) * loud * note;
     this.gain.gain.setTargetAtTime(t < this.cutUntil ? level * 0.35 : level, t, t < this.cutUntil ? 0.015 : 0.04);
   }
 

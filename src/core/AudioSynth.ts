@@ -3,6 +3,7 @@ import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
 import { EngineSound } from './EngineSound';
+import { LoopEngine } from './LoopEngine';
 import { clamp, clamp01 } from './math';
 import { SoundBank } from './SoundBank';
 
@@ -10,8 +11,9 @@ import { SoundBank } from './SoundBank';
  * The game's sound, with the Web Audio API: real recordings where the game has them
  * (horns, the city around the player, steps, doors, crashes, tyres, the siren:
  * `src/data/sounds.ts`, loaded by `SoundBank`, the city played by `CitySound`), the rest
- * synthesised for now (engines too), and a synthesised stand-in while a recording loads. `unlock()` must be called
- * from a user gesture.
+ * synthesised for now (an engine with no recording yet), and a synthesised stand-in while a recording loads.
+ * `unlock()` must be called from a user gesture. `?engine=<id>` plays that recorded engine in every car the player
+ * drives (`?engine=synth`: the synthesised one), to compare them while driving.
  */
 export class AudioSynth {
   private ctx: AudioContext | null = null;
@@ -31,6 +33,9 @@ export class AudioSynth {
 
   // continuous voices
   private engine!: EngineSound;
+  private loops!: LoopEngine;
+  /** The recorded engine `?engine=` puts in every car ('' = the synthesised one), undefined: each car's own. */
+  private readonly forcedEngine = AudioSynth.engineParam();
   private skidGain!: GainNode;
   private skidFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
@@ -88,6 +93,7 @@ export class AudioSynth {
 
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
+    this.loops = new LoopEngine(ctx, this.master, this.bank);
 
     // tyre screech: band-passed noise loop
     const skidSrc = ctx.createBufferSource();
@@ -347,7 +353,16 @@ export class AudioSynth {
   /** The player's engine. `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. */
   setEngine(on: boolean, rpm = 0, load = 0, voice: EngineVoice = { idle: 60, range: 150, rough: 0.4 }, gear = 0): void {
     if (!this.ctx) return;
-    this.engine.set(on, rpm, load, gear, voice);
+    const id = this.forcedEngine ?? voice.recorded;
+    const recorded = this.loops.set(on, id, rpm, load, gear, voice.loud ?? 1);
+    if (recorded) this.city.heard.add(`engine:${id}`);
+    this.engine.set(on, rpm, load, gear, voice, recorded ? 0 : 1);
+  }
+
+  private static engineParam(): string | undefined {
+    if (typeof location === 'undefined') return undefined;
+    const q = new URLSearchParams(location.search).get('engine');
+    return q === null ? undefined : q === 'synth' ? '' : q;
   }
 
   /** Tyres squealing on the asphalt while the car slides, 0..1 (a recording; filtered noise while it loads). */

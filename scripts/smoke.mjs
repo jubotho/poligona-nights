@@ -155,6 +155,10 @@ try {
   const horn = await game(() => window.__me.player.vehicle?.def.horn);
   const heard = [...soundsHeard];
   check('H blows the car\'s own horn, a real recording', honked && heard.some((f) => f.startsWith(`/sounds/horns/${horn}.`)), `${horn} ${honked ? 'blown' : 'silent'}; fetched ${heard.length} sounds`);
+  // its engine is a recording (loops of a real engine held at steady revs), once loaded
+  const engine = await game(() => window.__me.player.vehicle?.def.engine.recorded);
+  const revved = !engine || (await until(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
+  check('the car\'s engine is a real recording', !!engine && revved, `${engine ?? 'synthesised'} ${revved ? 'heard' : 'silent'}`);
   await shot('2-driving');
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt

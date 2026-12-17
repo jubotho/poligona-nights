@@ -125,6 +125,8 @@ export interface EngineVoice {
   crackle?: number;
   /** Loudness against an ordinary car (1). */
   loud?: number;
+  /** A recorded engine (`ENGINE_SOUNDS` in `src/data/sounds.ts`) played in place of the synthesised note; the pops stay. */
+  recorded?: string;
 }
 
 export interface BodyShape {

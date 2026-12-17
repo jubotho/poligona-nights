@@ -1,5 +1,5 @@
 import { AudioSynth } from '../core/AudioSynth';
-import { CLIP_SOUNDS, HIT_SOUNDS, HORN_IDS } from '../data/sounds';
+import { CLIP_SOUNDS, ENGINE_SOUNDS, HIT_SOUNDS, HORN_IDS } from '../data/sounds';
 import { CITY_SOUND } from '../data/citySounds';
 import type { CityScene } from '../core/CitySound';
 import { VEHICLES, type EngineVoice } from '../data/vehicles';
@@ -86,11 +86,13 @@ for (const v of VEHICLES) {
   if (had) had.cars.push(v.name);
   else voices.set(key, { voice: v.engine, cars: [v.name] });
 }
-for (const [key, { cars }] of voices)
-  button($('engines'), cars.slice(0, 3).join(', '), (el) => {
-    bank = key;
-    for (const o of $('engines').children) o.classList.toggle('on', o === el);
-  });
+// and one for each recorded engine, as it is, whichever car has it
+for (const [id, rec] of Object.entries(ENGINE_SOUNDS)) voices.set(`rec:${id}`, { voice: { idle: 52, range: 250, rough: 0.2, gears: 8, loud: 1.2, recorded: id }, cars: [rec.name] });
+const pick = (key: string, el: HTMLElement): void => {
+  bank = key;
+  for (const row of ['engines', 'recorded']) for (const o of $(row).children) o.classList.toggle('on', o === el);
+};
+for (const [key, { cars }] of voices) button($(key.startsWith('rec:') ? 'recorded' : 'engines'), cars.slice(0, 3).join(', '), (el) => pick(key, el));
 $('gas').onclick = () => {
   audio.unlock();
   gas = !gas;
@@ -104,7 +106,7 @@ $('pull').onclick = () => {
 $('stop').onclick = () => {
   bank = '';
   pulling = -1;
-  for (const o of $('engines').children) o.classList.remove('on');
+  for (const row of ['engines', 'recorded']) for (const o of $(row).children) o.classList.remove('on');
 };
 
 let last = performance.now();
