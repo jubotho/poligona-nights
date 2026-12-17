@@ -13,9 +13,12 @@ import type { WorldNews } from '../src/net/snapshot';
 import { SoundCues } from '../src/net/SoundCues';
 import { WorldMap } from '../src/world/WorldMap';
 import { readMap } from './mapFiles';
+import { Metrics, watchGame } from './metrics';
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
+/** The world's timer: twice a step, so a step is never late by more than half of one. */
+const TICK_MS = 1000 / 120;
 
 /**
  * The world the browsers load: the baked map (`npm run bake-map`), all of it. The tree
@@ -39,6 +42,10 @@ interface Client {
   lastMsg: number;
   /** Messages it may still send (a bucket refilled `RATE` a second, up to `BURST`). */
   tokens: number;
+  /** When the last ping left, the round trip of the last one answered (ms, -1: none yet), the most left unsent (bytes). */
+  pinged: number;
+  rtt: number;
+  backlog: number;
 }
 
 /** A browser sends about one message a frame: more than this is dropped. */
@@ -63,6 +70,8 @@ export class SharedWorld {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastPing = 0;
   private lastError = 0;
+  /** What the world costs and how it keeps its pace (the server's log, `/health`). */
+  readonly metrics: Metrics;
 
   constructor(
     world: WorldMap,
@@ -75,6 +84,7 @@ export class SharedWorld {
     this.game.resetWorld();
     this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius)]));
     this.game.fx.onPopup = (p) => this.news.pops.push([p.text, Math.round(p.x), Math.round(p.y), p.color, p.size]);
+    this.metrics = new Metrics(this.game, watchGame(this.game));
   }
 
   get players(): number {
@@ -83,7 +93,7 @@ export class SharedWorld {
 
   start(): void {
     this.last = performance.now();
-    this.timer = setInterval(() => this.tick(), 1000 / 120);
+    this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
   stop(): void {
@@ -99,9 +109,12 @@ export class SharedWorld {
       return;
     }
     const now = performance.now();
-    const c: Client = { ws, seat: new Seat(), lastHeard: now, born: now, lastMsg: now, tokens: BURST };
+    const c: Client = { ws, seat: new Seat(), lastHeard: now, born: now, lastMsg: now, tokens: BURST, pinged: 0, rtt: -1, backlog: 0 };
     this.clients.add(c);
-    ws.on('pong', () => (c.lastHeard = performance.now()));
+    ws.on('pong', () => {
+      c.lastHeard = performance.now();
+      if (c.pinged) c.rtt = c.lastHeard - c.pinged;
+    });
     ws.on('message', (data, binary) => {
       if (binary) return;
       const at = performance.now();
@@ -137,27 +150,44 @@ export class SharedWorld {
     if (name) console.log(`left: ${name} (${this.players} playing)`);
   }
 
-  private send(c: Client, msg: ServerMsg): void {
-    if (c.ws.readyState !== c.ws.OPEN) return;
+  /** Sends `msg`; how long it was (0: not sent). */
+  private send(c: Client, msg: ServerMsg): number {
+    if (c.ws.readyState !== c.ws.OPEN) return 0;
     // snapshots only tell what changed: one that cannot be sent would leave the browser wrong for good
     if (c.ws.bufferedAmount > BACKLOG) {
+      console.log(`a line too slow to follow the world is closed: ${c.seat.slot?.name ?? '(not joined)'}`);
       c.ws.terminate();
-      return;
+      return 0;
     }
-    c.ws.send(JSON.stringify(msg));
+    if (c.ws.bufferedAmount > c.backlog) c.backlog = c.ws.bufferedAmount;
+    const text = JSON.stringify(msg);
+    c.ws.send(text);
+    return text.length;
   }
 
   private tick(): void {
     const now = performance.now();
     const real = Math.min(0.25, (now - this.last) / 1000);
+    this.metrics.tick(now - this.last - TICK_MS);
     this.last = now;
     for (const c of this.clients) {
       if (now - c.lastHeard > NET.idleTimeout * 1000 || (!c.seat.slot && now - c.born > JOIN_WITHIN * 1000)) c.ws.terminate();
     }
     if (now - this.lastPing > PING_EVERY * 1000) {
       this.lastPing = now;
-      for (const c of this.clients) if (c.ws.readyState === c.ws.OPEN) c.ws.ping();
+      for (const c of this.clients) {
+        if (c.ws.readyState !== c.ws.OPEN) continue;
+        c.pinged = now;
+        c.ws.ping();
+      }
     }
+    this.metrics.report(() =>
+      [...this.clients].filter((c) => c.seat.slot).map((c) => {
+        const r = { name: c.seat.slot!.name, rtt: c.rtt, backlog: c.backlog, stats: c.seat.takeStats() };
+        c.backlog = 0;
+        return r;
+      }),
+    );
     if (this.players === 0) {
       this.acc = 0;
       return;
@@ -169,10 +199,12 @@ export class SharedWorld {
       this.acc -= STEP;
       n++;
       try {
+        const at = performance.now();
         for (const c of this.clients) c.seat.beforeStep();
         this.game.uiTime += STEP;
         this.game.step(STEP);
         for (const c of this.clients) c.seat.afterStep();
+        this.metrics.step(performance.now() - at);
         if (++this.steps % every === 0) this.broadcast();
       } catch (err) {
         // a bug must not stop the world for everyone: tell it (now and then) and go on
@@ -180,15 +212,24 @@ export class SharedWorld {
         this.lastError = now;
       }
     }
-    if (n === MAX_STEPS) this.acc = 0;
+    if (n === MAX_STEPS) {
+      this.metrics.lost(Math.floor(this.acc / STEP));
+      this.acc = 0;
+    }
   }
 
   private broadcast(): void {
     this.news.cues = this.street.take();
+    const at = performance.now();
+    let n = 0,
+      bytes = 0;
     for (const c of this.clients) {
       const snap = c.seat.snapshot(this.game, this.news);
-      if (snap) this.send(c, snap);
+      if (!snap) continue;
+      n++;
+      bytes += this.send(c, snap);
     }
+    this.metrics.snapshots(n, performance.now() - at, bytes);
     this.news = { cues: [], booms: [], pops: [] };
   }
 }

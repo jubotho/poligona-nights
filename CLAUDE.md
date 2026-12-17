@@ -250,6 +250,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
+| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
@@ -399,6 +400,7 @@ and reachable by road).
 | `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
+| `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `node scripts/loadtest/bots.mjs --url ws://…/ws`: the same over real lines to a running server, as the players feel it |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

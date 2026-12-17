@@ -27,7 +27,8 @@
     "fetch-places": "npm run build:places && node dist-server/places/main.js",
     "push-imagery": "node scripts/push-imagery.mjs",
     "push-map": "node scripts/push-map.mjs",
-    "showroom": "node scripts/showroom.mjs"
+    "showroom": "node scripts/showroom.mjs",
+    "loadtest": "vite build --ssr scripts/loadtest/main.ts --outDir scripts/.cache/loadtest --emptyOutDir --logLevel warn && node --max-old-space-size=6000 scripts/.cache/loadtest/main.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
