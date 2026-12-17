@@ -682,6 +682,12 @@ try {
   });
   await shot('4-night');
   check('street lamps light the night', lamps.lit > 4 && lamps.on > 0.9, JSON.stringify(lamps));
+  // ... and so do the headlights of the cars round the player; by day nothing does
+  const beamsNight = await game(() => window.__renderer.scene.beams.count);
+  await game(() => window.__game.clock.set(12));
+  await page.waitForFunction(() => window.__renderer.scene.beams.count === 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
+  const beamsDay = await game(() => window.__renderer.scene.beams.count);
+  check('headlights light the street ahead of the cars at night, and not by day', beamsNight > 0 && beamsDay === 0, `${beamsNight} cars at night, ${beamsDay} by day`);
 
   // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 8 minutes)
   const soak = await game(() => {

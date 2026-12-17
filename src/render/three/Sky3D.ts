@@ -3,6 +3,7 @@ import { DAY_CYCLE } from '../../data/timeOfDay';
 import type { SkyState } from '../../systems/DayClock';
 import type { NightEvents } from './nightSky';
 import { CITY_CUT, CITY_CUT_COMMON, CITY_CUT_FRAGMENT } from './cityCut';
+import { BEAM_GLSL } from './HeadLights3D';
 import { LAMP_GLSL } from './StreetLights3D';
 
 /**
@@ -320,20 +321,21 @@ export class Sky3D {
 
   /**
    * Makes a material of Google's city take the light of the hour (multiplied by
-   * `city`) and fade, far away, into the sky behind it rather than into one flat colour.
+   * `city`), of the street lamps and of the cars' headlights (`lights`: their uniforms), and fade, far away, into the sky behind it rather than into one flat colour.
    */
-  tint(material: THREE.Material, lamps: Record<string, { value: unknown }>): void {
+  tint(material: THREE.Material, lights: Record<string, { value: unknown }>): void {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms, lamps, CITY_CUT.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, lights, CITY_CUT.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}\n${CITY_CUT_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
         .replace(
           '#include <fog_fragment>',
           /* glsl */ `${CITY_CUT_FRAGMENT}
-gl_FragColor.rgb *= uCity + lampLight(vCityDir + cameraPosition);
+vec3 cityAt = vCityDir + cameraPosition;
+gl_FragColor.rgb *= uCity + lampLight(cityAt) + beamLight(cityAt);
 #ifdef USE_FOG
   vec3 cd = normalize(vCityDir);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vec3(cd.x, clamp(cd.y, 0.0, 0.08), cd.z))), smoothstep(fogNear, fogFar, vFogDepth));

@@ -108,6 +108,25 @@ export const WORLD_CONFIG = {
     nearest: { computer: 32, phone: 16 },
     drawn: 220,
   },
+  /**
+   * Headlights (dusk and night): the cars nearest the camera with their lights on throw a
+   * pool of light on Google's city ahead of them (`render/three/HeadLights3D.ts`). Metres.
+   */
+  headlights: {
+    /** How far ahead of the nose the light reaches, and how much wider than the car it gets per metre ahead. */
+    reach: 34,
+    spread: 0.3,
+    /** The lamps' height over the ground; what lies more than `below` under them stays dark (the street under a bridge). */
+    height: 0.65,
+    below: 2.5,
+    /** How fast the top of the light rises ahead (a low beam: walls are lit low near the car, higher further on). */
+    rise: 0.05,
+    color: '#fff0d2',
+    strength: 1.05,
+    /** How many cars light the city at once, and none further than `within` from the camera. */
+    nearest: { computer: 8, phone: 4 },
+    within: 90,
+  },
   ambient: {
     /**
      * Moving cars: on the lanes within `reach` metres of the player, `perKm` cars per km of

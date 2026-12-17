@@ -15,6 +15,7 @@ import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
+import { HeadLights3D } from './HeadLights3D';
 import { Rooms3D, keepCameraIn } from './Room3D';
 import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
@@ -53,6 +54,8 @@ export class Scene3D {
   private sunV = new THREE.Vector3();
   /** Street lamps: poles, glowing lamps and the light they throw on the city. */
   private lamps: StreetLights3D;
+  /** The headlights of the cars round the camera, as light on the city. */
+  readonly beams: HeadLights3D;
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
@@ -87,6 +90,8 @@ export class Scene3D {
   ) {
     const n = WORLD_CONFIG.streetLights.nearest;
     this.lamps = new StreetLights3D(world, TOUCH_FIRST ? n.phone : n.computer);
+    const cars = WORLD_CONFIG.headlights.nearest;
+    this.beams = new HeadLights3D(TOUCH_FIRST ? cars.phone : cars.computer);
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
@@ -98,7 +103,8 @@ export class Scene3D {
     this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group, this.tags.group);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
-    const tint = (m: THREE.Material): void => this.sky.tint(m, this.lamps.uniforms);
+    const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
+    const tint = (m: THREE.Material): void => this.sky.tint(m, lights);
     this.scene.fog = this.fog;
     this.scene.background = this.sky.haze;
     if (wantsGoogleTiles()) {
@@ -278,6 +284,8 @@ export class Scene3D {
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground);
+    // the cars found lit light the city ahead of them (in a room there is no city)
+    this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
     this.tags.sync(me, alpha, this.actors.space, this.ground);
     this.fx.sync(me.g.fx, this.ground);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
