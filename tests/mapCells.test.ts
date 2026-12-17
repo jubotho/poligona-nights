@@ -411,6 +411,24 @@ describe('the map following a player (world/MapStream.ts)', () => {
     expect(t.w.hasCell(cellKey(Math.floor(x / size), Math.floor(y / size)))).toBe(false);
   });
 
+  it('takes in a cell that comes after the player turned away from it, so nothing asked for waits for ever', async () => {
+    const t = stream();
+    const [x, y] = baked.index.start;
+    await settle(t, x, y);
+    // a step east brings more cells into reach: they are asked for ...
+    const asked = t.asked.length;
+    t.s.update(x + (cfg.release - cfg.hold - 50) * M, y);
+    const late = t.asked.slice(asked);
+    expect(late.length).toBeGreaterThan(0);
+    // ... and come only once the player is back where they were, out of reach of them but within what is kept
+    t.s.update(x, y);
+    await t.deliver();
+    expect(t.s.pending).toBe(late.length);
+    for (let i = 0; i < 10; i++) t.s.update(x, y);
+    expect(t.s.pending).toBe(0);
+    for (const key of late) expect(t.w.hasCell(key), key).toBe(true);
+  });
+
   it('asks again later for a cell that could not be had, and plays on meanwhile', async () => {
     const [x, y] = baked.index.start;
     const size = baked.index.cell * M;

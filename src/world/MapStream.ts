@@ -87,12 +87,22 @@ export class MapStream {
     const { world, cfg } = this;
     this.ticks++;
     const want = this.wanted(x, y, cfg.hold * M);
-    // what has come goes into the world, nearest first, a few a frame (each costs a moment)
+    const release = cfg.release * M;
+    // a cell that came too late for where the player now is, is let go at once
+    for (const key of this.arrived.keys()) if (this.dist(key, x, y) > release) this.arrived.delete(key);
+    // what has come goes into the world, nearest first, a few a frame (each costs a moment);
+    // then what came after the player turned away from it, which is still within what is kept
     let given = 0;
     for (const key of want) {
       if (given >= cfg.perFrame) break;
       const rows = this.arrived.get(key);
       if (!rows) continue;
+      this.arrived.delete(key);
+      world.addCell(key, decodeCell(rows));
+      given++;
+    }
+    for (const [key, rows] of this.arrived) {
+      if (given >= cfg.perFrame) break;
       this.arrived.delete(key);
       world.addCell(key, decodeCell(rows));
       given++;
@@ -105,14 +115,12 @@ export class MapStream {
       if (world.hasCell(key) || this.loading.has(key) || this.arrived.has(key) || (this.failed.get(key) ?? 0) > this.ticks) continue;
       this.ask(key);
     }
-    // what is left behind goes, one a frame; a cell that came too late for where the player now is, at once
-    const release = cfg.release * M;
+    // what is left behind goes, one a frame
     for (const key of world.cellKeys) {
       if (this.dist(key, x, y) <= release) continue;
       world.removeCell(key);
       break;
     }
-    for (const key of this.arrived.keys()) if (this.dist(key, x, y) > release) this.arrived.delete(key);
   }
 
   private ask(key: string): void {
