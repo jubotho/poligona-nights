@@ -53,7 +53,7 @@ What it shows:
   three.js draw the scene twice every frame; the loader turns it into plain see-through
   glass.
 
-## Not done yet
+## What the prototype does not do
 
 Wheels do not steer (the code-drawn ones do; a model's wheels are merged into its
 body), a wreck only darkens its paint, models are fitted by length only (no per-model
@@ -66,7 +66,7 @@ axle data), and the models are not compressed (no gltf-transform step: it needs
 textures ≤ 1024 px and few of them, the paint as its own material, lamps as their own
 materials, no transmission glass (the loader replaces it anyway).
 
-## The recommendation (the owner chose it)
+## If models come back: the hybrid recommended at first
 
 A hybrid: real models for cars near the camera (and the player's own car), today's
 code-drawn car (or a 3–5k LOD) further away; every model run through one build step
