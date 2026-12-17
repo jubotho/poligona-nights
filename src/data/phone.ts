@@ -9,9 +9,9 @@ import type { Action } from '../core/InputManager';
  * a drag anywhere else turns the view.
  */
 
-/** Which controls are on screen: driving, on foot, the map, or none (menus, talking). */
-export type TouchMode = 'car' | 'foot' | 'map' | 'none';
-export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close';
+/** Which controls are on screen: driving, on foot, the map, photo mode, or none (menus, talking). */
+export type TouchMode = 'car' | 'foot' | 'map' | 'photo' | 'none';
+export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter';
 /** A choice the phone keeps for itself (it is no command to the game): steering by tilting. */
 export type TouchSetting = 'tilt';
 
@@ -60,9 +60,14 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
   { id: 'jump', action: 'action', modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
 
-  // ---- everywhere in play; the minimap opens the map
+  // ---- everywhere in play; the minimap opens the map, the small camera under ❚❚ photo mode
   { id: 'pause', action: 'pause', modes: ['car', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
+  { id: 'photo', action: 'photo', modes: ['car', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff' },
   { id: 'close_map', action: 'map', modes: ['map'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
+
+  // ---- photo mode: a drag turns the camera, two fingers pinch it nearer; the shutter by the right thumb, ✕ leaves
+  { id: 'shutter', action: 'shutter', modes: ['photo'], label: '', icon: 'shutter', from: 'tr', x: 0.17, y: 0.5, w: 0.24, h: 0.24, color: '#ffffff' },
+  { id: 'close_photo', action: 'photo', modes: ['photo'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
 ];
 
 /** The walking stick: it rests here (from the bottom-left corner) until a thumb lands. */
@@ -132,7 +137,7 @@ export const TOUCH_HELP: [string, string][] = [
   ['СКОК', 'Подскок'],
   ['Влачене', 'Оглеждане'],
   ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
-  ['❚❚', 'Пауза'],
+  ['❚❚ · 📷', 'Пауза · фото режим: снимай'],
 ];
 
 /**

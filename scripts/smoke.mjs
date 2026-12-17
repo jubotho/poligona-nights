@@ -12,8 +12,9 @@
  * Needs the Chromium build that matches playwright-core (`npx playwright-core install chromium`).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import jpeg from 'jpeg-js';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -80,7 +81,7 @@ const game = (fn, arg) => page.evaluate(fn, arg);
 const steps = (n) => game((k) => { for (let i = 0; i < k; i++) window.__game.step(1 / 60); }, n);
 // keys are read by the game's own frames, which a software GPU can make slow: wait for the
 // outcome (up to a limit) instead of a fixed time, and let the check report what happened
-const until = (fn, ms = 10000) => page.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
+const until = (fn, ms = 10000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).catch(() => {});
 const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
 try {
@@ -712,6 +713,9 @@ try {
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
+  // ---- photo mode: C, the mouse turns the camera round the hero, Space takes a sharper picture (downloaded), Esc gives the view back
+  await photoChecks();
+
   // ---- the day: T jumps to the next part of the day; a sunset over the west
   const day0 = await game(() => window.__game.clock.phase.id);
   await page.keyboard.press('t');
@@ -817,6 +821,79 @@ try {
   await browser.close();
   await server.close();
   gameServer?.kill();
+}
+
+/** A JPEG's size and how much its pixels differ (a blank picture: almost not at all). */
+function picture(bytes) {
+  const img = jpeg.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 2048 });
+  const d = img.data;
+  let n = 0, sum = 0, sq = 0;
+  for (let i = 0; i < d.length; i += 4 * 101) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    sum += l;
+    sq += l * l;
+    n++;
+  }
+  const mean = sum / n;
+  return { w: img.width, h: img.height, mean: +mean.toFixed(1), spread: +Math.sqrt(sq / n - mean * mean).toFixed(1) };
+}
+
+/** Where the camera is (from the hero or their car) and looks, and the view the player picked: photo mode must give them back as they were. */
+function viewOf() {
+  const me = window.__me, c = window.__renderer.scene.camera, p = me.player, f = me.focus();
+  const d = c.getWorldDirection(c.position.clone());
+  return { id: me.views.current.id, yaw: p.lookYaw, pitch: p.lookPitch, x: c.position.x - f.x / 14, y: c.position.y, z: c.position.z - f.y / 14, dx: d.x, dy: d.y, dz: d.z, fov: c.fov };
+}
+function sameView(a, b) {
+  return a.id === b.id && Math.abs(a.yaw - b.yaw) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01 && a.fov === b.fov && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.1 && Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz) < 0.02;
+}
+
+/** Photo mode on a computer: the main page, on foot in third person. */
+async function photoChecks() {
+  await page.waitForTimeout(400);
+  const before = await game(viewOf);
+  await page.keyboard.press('c');
+  await until(() => window.__me.photo.open);
+  await page.waitForTimeout(400);
+  const opened = await game(() => ({ open: window.__me.photo.open, halted: window.__me.halted, minimap: window.__me.ui.minimapRect, buttons: window.__me.ui.buttons.map((b) => b.id).join() }));
+  check('C opens photo mode: the HUD gives way to a shutter and ✕, the player is out of the action', opened.open && opened.halted && !opened.minimap && opened.buttons === 'shutter,close_photo', JSON.stringify(opened));
+  // a drag turns the camera round the hero; the wheel takes it further
+  const o0 = await game(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist, x: window.__renderer.scene.camera.position.x, z: window.__renderer.scene.camera.position.z }));
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.waitForTimeout(250);
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(400 + i * 30, 300 - i * 4);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  await page.mouse.wheel(0, 300);
+  await until((d) => window.__me.photo.dist > d * 1.1, 5000, o0.dist);
+  await page.waitForTimeout(400);
+  const o1 = await game(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist, x: window.__renderer.scene.camera.position.x, z: window.__renderer.scene.camera.position.z }));
+  check('photo mode: a drag turns the camera round the hero, the wheel takes it further', o1.yaw - o0.yaw > 0.5 && o1.dist > o0.dist * 1.1 && Math.hypot(o1.x - o0.x, o1.z - o0.z) > 1, `${(o1.yaw - o0.yaw).toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
+  await shot('11-photo-mode');
+  // Space: the picture, sharper than the screen, downloaded under a name of its own
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
+  const name = download?.suggestedFilename() ?? '';
+  if (download) await download.saveAs(`${outDir}/11-photo.jpg`);
+  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`)) : null;
+  const taken = await game(() => {
+    const l = window.__renderer.photos.last;
+    return l && { w: l.w, h: l.h, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, toast: window.__me.messages.toasts.at(-1)?.text ?? '' };
+  });
+  check(
+    'photo mode: Space takes a picture sharper than the screen (3× its pixels a side), not blank, downloaded with a notice',
+    /^poligona-\d{4}-\d\d-\d\d-\d{6}\.jpg$/.test(name) && !!file && file.w === taken?.w && file.h === taken?.h && file.w > 3830 && file.w <= 3840 && Math.abs(file.w / file.h - 1280 / 800) < 0.01 && file.spread > 6 && taken.fate === 'downloaded' && /запазена/.test(taken.toast),
+    `${name} ${JSON.stringify(file)} ${JSON.stringify(taken)}`,
+  );
+  // Esc leaves: the view is back as it was
+  await page.keyboard.press('Escape');
+  await until(() => !window.__me.photo.open);
+  await page.waitForTimeout(500);
+  const after = await game(viewOf);
+  check('Esc leaves photo mode and gives the view back as it was', !(await game(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
 }
 
 /** Real people: the hero and the people near them are rigged, animated bodies; the people lab opens. */
@@ -1050,6 +1127,35 @@ async function sharedChecks() {
   await b.p.screenshot({ path: `${outDir}/9-shared-world.jpg`, type: 'jpeg', quality: 80 });
   check('shared world: one drives, the other sees the car go, with the name over it', watched.moved > 8 && watched.tags >= 1, `${watched.moved.toFixed(1)} m, ${watched.tags} names`);
 
+  // photo mode in the shared world: Боби is out of the action as on the map (the server is told only `halt`):
+  // his car stands while he holds the gas, as Ана sees it, and drives again once he leaves
+  const bobiCar = () => a.p.evaluate(() => {
+    const v = window.__game.slots.find((s) => s.name === 'Боби')?.player.vehicle;
+    return v ? { x: v.x, y: v.y } : null;
+  });
+  const own = () => b.p.evaluate(() => {
+    const v = window.__me.player.vehicle;
+    return { open: window.__me.photo.open, halted: window.__me.halted, throttle: v?.input.throttle ?? -1, brake: v?.input.brake ?? -1 };
+  });
+  await b.p.keyboard.press('c');
+  await b.p.waitForFunction(() => window.__me.photo.open, null, { timeout: 5000 }).catch(() => {});
+  await b.p.waitForTimeout(500);
+  const bFrom = await bobiCar();
+  await b.p.keyboard.down('w');
+  await b.p.waitForTimeout(1500);
+  const inPhoto = await own();
+  const bTo = await bobiCar();
+  await b.p.keyboard.press('c');
+  await b.p.waitForFunction(() => !window.__me.photo.open && window.__me.player.vehicle?.input.throttle === 1, null, { timeout: 5000 }).catch(() => {});
+  const afterPhoto = await own();
+  await b.p.keyboard.up('w');
+  const stood = bFrom && bTo ? Math.hypot(bTo.x - bFrom.x, bTo.y - bFrom.y) / 14 : -1;
+  check(
+    'shared world: in photo mode the car stands while its driver holds the gas, and drives again after',
+    inPhoto.open && inPhoto.halted && inPhoto.throttle === 0 && inPhoto.brake === 1 && stood >= 0 && stood < 0.3 && !afterPhoto.open && afterPhoto.throttle === 1,
+    JSON.stringify({ inPhoto, stood: +stood.toFixed(2), afterPhoto }),
+  );
+
   await shut(a.ctx);
   await shut(b.ctx);
 
@@ -1088,6 +1194,17 @@ async function sharedChecks() {
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 async function phoneChecks() {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  // the phone's share sheet, as a phone's browser offers it (headless has none): it notes what it was given
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!d?.files?.length });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (d) => {
+        const f = d.files[0];
+        window.__shared = { name: f.name, type: f.type, size: f.size, n: (window.__shared?.n ?? 0) + 1 };
+      },
+    });
+  });
   const phone = await ctx.newPage();
   watch(phone);
   await phone.bringToFront();
@@ -1129,6 +1246,12 @@ async function phoneChecks() {
   await phone.screenshot({ path: `${outDir}/8-phone-driving.jpg`, type: 'jpeg', quality: 80 });
   await finger('touchEnd', []);
   check('phone: GAS and ▶ drive and steer', driving.kmh > 10 && driving.steer === 1, `${driving.kmh.toFixed(0)} km/h, steer ${driving.steer}`);
+  // the camera while driving: the shared world does not stop for a picture, so the car must stand first
+  const moving = (await speed()) * 3.6;
+  await tap(await button('photo'), 19);
+  await wait(() => /Спри/.test(window.__me.messages.toasts.at(-1)?.text ?? ''), 3000);
+  const refused = await pg(() => ({ open: window.__me.photo.open, toast: window.__me.messages.toasts.at(-1)?.text }));
+  check('phone: photo mode is not offered while the car drives, a notice says to stop', !refused.open && /Спри/.test(refused.toast ?? ''), `${moving.toFixed(0)} km/h: ${refused.toast}`);
   const brake = await button('brake');
   await finger('touchStart', [{ ...brake, id: 4 }]);
   await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
@@ -1161,6 +1284,7 @@ async function phoneChecks() {
   await wait(() => !window.__me.input.tilt.on && window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), 3000);
   const tiltOff = await pg(() => ({ on: window.__me.input.tilt.on, arrows: window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), steer: window.__me.input.stick.x }));
   check('phone: НАКЛОН makes the phone the wheel (turned 20° of 30°: two thirds of the lock), and gives the ◀ ▶ back', tiltOn.on && !tiltOn.arrows && tiltOn.lit && tiltSteer > 0.55 && tiltSteer < 0.75 && !tiltOff.on && tiltOff.arrows && tiltOff.steer === 0, JSON.stringify({ tiltOn, tiltSteer, tiltOff }));
+  await phonePhoto(phone, finger, tap, pg, wait, button);
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);
@@ -1226,6 +1350,72 @@ async function phoneChecks() {
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
   await shut(ctx);
+}
+
+/** Photo mode on a phone, in the stopped car: the camera button, a drag, a pinch, the shutter (the share sheet), ✕. */
+async function phonePhoto(phone, finger, tap, pg, wait, button) {
+  await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 0.05 * 14, 8000);
+  await phone.waitForTimeout(600);
+  const before = await pg(viewOf);
+  await tap(await button('photo'), 20);
+  await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
+  await phone.waitForTimeout(300);
+  const ids = await pg(() => window.__me.ui.touch?.buttons.map((b) => b.def.id).join());
+  check('phone: the camera button opens photo mode, with only a shutter and ✕ on screen', (await pg(() => window.__me.photo.open)) && ids === 'shutter,close_photo', ids);
+  // one finger turns the camera round the car, two pinch it nearer
+  const o0 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
+  await finger('touchStart', [{ x: 300, y: 200, id: 21 }]);
+  for (let i = 1; i <= 5; i++) {
+    await finger('touchMove', [{ x: 300 + i * 30, y: 200, id: 21 }]);
+    await phone.waitForTimeout(60);
+  }
+  await finger('touchEnd', []);
+  await phone.waitForTimeout(200);
+  const turned = (await pg(() => window.__me.photo.yaw)) - o0.yaw;
+  await finger('touchStart', [{ x: 360, y: 200, id: 22 }]);
+  await phone.waitForTimeout(150);
+  await finger('touchStart', [{ x: 360, y: 200, id: 22 }, { x: 440, y: 200, id: 23 }]);
+  await phone.waitForTimeout(150);
+  for (let i = 1; i <= 5; i++) {
+    await finger('touchMove', [{ x: 360 - i * 20, y: 200, id: 22 }, { x: 440 + i * 20, y: 200, id: 23 }]);
+    await phone.waitForTimeout(60);
+  }
+  await finger('touchEnd', []);
+  await phone.waitForTimeout(200);
+  const o1 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
+  check('phone: in photo mode a drag turns the camera, two fingers bring it nearer (without turning it)', turned > 0.4 && o1.dist < o0.dist * 0.8 && Math.abs(o1.yaw - o0.yaw - turned) < 0.05, `${turned.toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
+  await phone.screenshot({ path: `${outDir}/12-phone-photo-mode.jpg`, type: 'jpeg', quality: 80 });
+  // the shutter: the picture goes to the share sheet (at the next tap, if making it outlasted the tap's own)
+  await tap(await button('shutter'), 24);
+  await wait(() => ['shared', 'waiting', 'downloaded', 'failed'].includes(window.__renderer.photos.last?.fate), 60000);
+  const path = await pg(() => window.__renderer.photos.last?.fate);
+  if (path === 'waiting') await tap({ x: 420, y: 330 }, 25);
+  await wait(() => !!window.__shared, 5000);
+  const shared = await pg(async () => {
+    const l = window.__renderer.photos.last;
+    if (!l?.blob) return null;
+    const bytes = new Uint8Array(await l.blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { w: l.w, h: l.h, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, given: window.__shared ?? null, jpeg: btoa(bin) };
+  });
+  let file = null;
+  if (shared) {
+    writeFileSync(`${outDir}/12-photo-phone.jpg`, Buffer.from(shared.jpeg, 'base64'));
+    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`));
+    delete shared.jpeg;
+  }
+  check(
+    'phone: the shutter makes a picture twice the screen\'s pixels a side, not blank, and hands it to the share sheet',
+    !!shared && shared.fate === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === shared.w && file.h === shared.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6,
+    `${path} first; ${JSON.stringify(shared)} ${JSON.stringify(file)}`,
+  );
+  // ✕ leaves: the view is back as it was
+  await tap(await button('close_photo'), 26);
+  await wait(() => !window.__me.photo.open);
+  await phone.waitForTimeout(500);
+  const after = await pg(viewOf);
+  check('phone: ✕ leaves photo mode and gives the view back as it was', !(await pg(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
 }
 
 console.log(results.join('\n'));

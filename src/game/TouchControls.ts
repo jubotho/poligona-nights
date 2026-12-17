@@ -10,7 +10,7 @@ import type { TouchButton, TouchLayout } from './types';
 /**
  * Fingers → commands on a phone (src/data/phone.ts says which buttons and where).
  * Each frame, before anything reads the commands: lay the buttons out for what the
- * player is doing (driving, on foot, the map), give each new finger a meaning (a
+ * player is doing (driving, on foot, the map, photo mode), give each new finger a meaning (a
  * button, the walking stick, turning the view, a click in menus) and keep feeding
  * it until it lifts. The layout is left in `s.ui.touch` for the HUD to draw
  * (render/hud/TouchPad.ts). A press and a knock are felt as a buzz, where the phone can.
@@ -78,6 +78,7 @@ export class TouchControls {
   private mode(): TouchMode {
     const s = this.s;
     if (s.state !== 'playing' || s.dialog.active || s.player.dead) return 'none';
+    if (s.photo.open) return 'photo';
     if (s.mapOpen) return 'map';
     return s.player.vehicle ? 'car' : 'foot';
   }
@@ -161,6 +162,11 @@ export class TouchControls {
       }
       return 'look';
     }
+    if (mode === 'photo') {
+      // a finger turns the camera round the hero; a second one pinches it nearer or further
+      for (const o of inp.touches!.fingers.values()) if (o !== f && o.owner === 'look' && !o.up) return 'pinch';
+      return 'look';
+    }
     // menus, talking, the map: a finger is a mouse, a second one on the map pinches
     for (const o of inp.touches!.fingers.values()) {
       if (o !== f && o.owner === 'mouse' && !o.up) return mode === 'map' ? 'pinch' : 'done';
@@ -206,6 +212,8 @@ export class TouchControls {
       }
       if (!f.up) L.stick = { x: this.stickAt.x, y: this.stickAt.y, kx: this.stickAt.x + dx, ky: this.stickAt.y + dy, r: R, active: true };
     } else if (f.owner === 'look') {
+      // two fingers pinching in photo mode only bring the camera nearer, they do not turn it
+      if (L.mode === 'photo' && [...inp.touches!.fingers.values()].some((o) => o.owner === 'pinch' && !o.up)) return;
       inp.turn.yaw += (f.x - f.px) * TOUCH.look;
       inp.turn.pitch -= (f.y - f.py) * TOUCH.look;
     } else if (f.owner === 'mouse') {
@@ -219,7 +227,7 @@ export class TouchControls {
       }
     } else if (f.owner === 'pinch') {
       let other: Finger | undefined;
-      for (const o of inp.touches!.fingers.values()) if (o.owner === 'mouse') other = o;
+      for (const o of inp.touches!.fingers.values()) if (o.owner === 'mouse' || o.owner === 'look') other = o;
       if (!other) return;
       const now = Math.hypot(f.x - other.x, f.y - other.y),
         before = Math.hypot(f.px - other.px, f.py - other.py);

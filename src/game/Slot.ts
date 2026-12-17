@@ -22,6 +22,7 @@ import { Indoors } from './Indoors';
 import { Interaction } from './Interaction';
 import { Messages } from './Messages';
 import { PlayerControls } from './PlayerControls';
+import { PhotoMode } from './PhotoMode';
 import { PlayerLife } from './PlayerLife';
 import { Presentation } from './Presentation';
 import { Session } from './Session';
@@ -82,6 +83,8 @@ export class Slot {
   /** The view the player picked (V): first or third person; the views offered depend on the device. */
   readonly views: Views;
   readonly presentation: Presentation;
+  /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
+  readonly photo: PhotoMode;
 
   state: GameState = 'menu';
   mapOpen = false;
@@ -122,6 +125,7 @@ export class Slot {
     this.touchControls = new TouchControls(this);
     this.session = new Session(this);
     this.presentation = new Presentation(this);
+    this.photo = new PhotoMode(this);
     this.story = new StoryHost(this);
     this.wanted = new WantedSystem(this);
     this.quests = new QuestSystem(this.story);
@@ -129,9 +133,9 @@ export class Slot {
     this.encounters = new Encounters(this);
   }
 
-  /** Paused or looking at the map: this player is out of the action. */
+  /** Paused, looking at the map or taking a picture: this player is out of the action. */
   get halted(): boolean {
-    return this.state === 'paused' || this.mapOpen;
+    return this.state === 'paused' || this.mapOpen || this.photo.open;
   }
 
   // ============================================================== lifecycle
@@ -201,12 +205,12 @@ export class Slot {
   /** In the world's step, before anything moves: this player's commands become movement. */
   drive(dtFixed: number): void {
     const p = this.player;
-    if (this.state === 'playing' && !this.mapOpen) {
+    if (this.state === 'playing' && !this.halted) {
       this.stats.playTime += dtFixed;
       this.dialog.update(dtFixed);
       this.controls.drive();
     } else {
-      // out of the action (the menu; paused in a shared world): the hero stands, the car brakes to a stop
+      // out of the action (the menu; paused, on the map or taking a picture in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
       if (p.vehicle) {
         p.vehicle.input.throttle = p.vehicle.input.steer = 0;

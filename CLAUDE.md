@@ -166,8 +166,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
 - **The shared world trusts the browser's save** (cash, garage, missions brought along
   on joining, checked only for shape): fine for family and friends, not for strangers.
-- **A paused player in the shared world** stands still and solid, and the police leave
-  them be: races and tag will need a paused player to be a ghost.
+- **A paused player in the shared world** (paused, on the map or in photo mode: the server
+  hears only `halt`) stands still and solid, and the police leave them be: races and tag
+  will need a paused player to be a ghost.
+- **The server sees a player from their hero or car** (`viewCone`, along where they look):
+  photo mode's camera, up to `PHOTO.orbit` metres off, is told only by where it looks
+  (`look`), so from a camera stood far back a car or a person may be seen to appear or go.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.
@@ -229,6 +233,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a new source of input (on-screen controls, a pad, later a network peer) | feed the commands of `InputManager` (`hold` / `tap` / `stick` / `turn` / `zoom`); `PlayerControls` reads only commands and never asks which device gave them. Phone or computer is decided once in `core/Device.ts` (`?touch=1` to try the phone on a computer) |
 | something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
+| photo mode (C, the phone's camera button; how near and far the camera goes round the hero or the car, a car's top speed to open it, a picture's size and smoothing on each device, the mark, the file name) | `PHOTO` in `src/data/photo.ts`; the mode is `game/PhotoMode.ts` (view and commands only, out of the action as on the map: `Slot.halted`), its camera the `orbit` rig, its screen `render/hud/PhotoHud.ts`; a picture is the view drawn again in tiles (`render/three/photoShot.ts`), marked, then downloaded or shared (`render/Photos.ts`) |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
 | how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts`; what the maps draw where the browser holds no cells (the whole map's main streets and big green, thinned): `MAP_CELLS.overview`, `overviewOf` in `world/MapData.ts`, `world.overview`; how far the Tab map zooms: `MAP_ZOOM` |
 | something the game server places on the whole map that a browser must know (phones, rooms) | a field of `WorldTold` (`src/Game.ts`), sent once in `welcome` (`net/protocol.ts`): a browser cannot place it, it holds only part of the map |

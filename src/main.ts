@@ -84,7 +84,8 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', () => renderer.resize());
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    // photo mode keeps the view it was opened from, to give it back as it was
+    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || cur.me.photo.open) return;
     cur.me.messages.notify(TEXT.notice.view(cur.me.views.next().label), '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
@@ -140,7 +141,7 @@ async function boot(): Promise<void> {
     if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
     client?.frame(real);
     audio.update(real);
-    canvas.style.cursor = me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
+    canvas.style.cursor = me.photo.open ? 'grab' : me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
     renderer.render(me, acc / STEP, fps);
     requestAnimationFrame(frame);
   };

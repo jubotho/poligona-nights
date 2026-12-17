@@ -4,6 +4,7 @@ import type { Slot } from '../../game/Slot';
 import type { CameraProjector } from '../../core/Camera';
 import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
+import { PHOTO } from '../../data/photo';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import { newSky, skyAt, sunDirection } from '../../systems/DayClock';
 import type { QualityLevel } from '../../data/quality';
@@ -264,7 +265,8 @@ export class Scene3D {
   render(me: Slot, alpha: number): void {
     const here = me.indoors.here;
     if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
-    const view = me.views.current;
+    // photo mode has a lens of its own; the player's view waits untouched
+    const view = me.photo.open ? PHOTO.view : me.views.current;
     if (view !== this.viewDef) this.setView(view);
 
     // the view's rig places the camera

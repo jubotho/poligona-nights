@@ -5,7 +5,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -22,6 +22,10 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'NumpadEnter'],
   horn: ['KeyH'],
+  /** Photo mode, in and out. */
+  photo: ['KeyC'],
+  /** In photo mode: take the picture. */
+  shutter: ['Space', 'Enter', 'NumpadEnter'],
 };
 
 const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape']);

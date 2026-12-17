@@ -216,6 +216,12 @@ export class AudioSynth {
   click(): void {
     if (this.ctx) this.tone('square', 1300, 900, 0.025, 0.08, this.sfx);
   }
+  /** A camera's shutter, opening and closing (synthesised until it has a recording). */
+  shutter(): void {
+    if (!this.ctx) return;
+    this.noise(0.03, 4200, 0.24, this.sfx, 'highpass');
+    this.noise(0.045, 2600, 0.2, this.sfx, 'bandpass', 1.4, 0.075);
+  }
   door(x?: number, y?: number): void {
     if (!this.ctx) return;
     const sp = this.spatial(x, y, 700);

@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
 import { M } from '../../core/math';
+import { PHOTO } from '../../data/photo';
 import type { RigKind, ViewDef } from '../../data/views';
 import { Hitches } from '../../systems/Hitches';
 import { S } from './util';
@@ -96,5 +97,38 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     camera.position.set(x, y, z);
     camera.lookAt(x + Math.cos(pitch) * Math.cos(yaw) * 10, y + Math.sin(pitch) * 10, z + Math.cos(pitch) * Math.sin(yaw) * 10);
     out.body = false;
+  },
+
+  /**
+   * Photo mode (game/PhotoMode.ts): round the hero or their car (a lorry: the middle of it
+   * and its trailer), looking at it from `yaw` / `pitch`, `dist` metres away; on the real
+   * ground, pulled in only by the map's walls (what of Google's city comes up to the lens
+   * fades out), never shaken.
+   */
+  orbit({ me, alpha, view, camera, ground }, out) {
+    const p = me.player;
+    const car = p.vehicle;
+    const ph = me.photo;
+    let tx = (car ? car.rx(alpha) : p.rx(alpha)) * S,
+      tz = (car ? car.ry(alpha) : p.ry(alpha)) * S;
+    if (car) {
+      const a = car.rangle(alpha),
+        mid = (car.def.length / 2 - Hitches.reachBehind(car.def)) / 2;
+      tx += Math.cos(a) * mid;
+      tz += Math.sin(a) * mid;
+    }
+    const ty = ground(tx, tz) + (car ? Math.max(view.car.up, (car.def.style.height ?? 1.5) * 0.5) : view.foot.up + p.rz(alpha) * S);
+    const dx = Math.cos(ph.pitch) * Math.cos(ph.yaw),
+      dy = Math.sin(ph.pitch),
+      dz = Math.cos(ph.pitch) * Math.sin(ph.yaw);
+    let back = ph.dist;
+    const hit = me.g.world.raycast(tx * M, tz * M, (tx - dx * back) * M, (tz - dz * back) * M);
+    if (hit) back = Math.max(0.5, back * hit.t - WALL_GAP);
+    const cx = tx - dx * back,
+      cz = tz - dz * back;
+    camera.position.set(cx, Math.max(ground(cx, cz) + PHOTO.orbit.clearance, ty - dy * back), cz);
+    camera.lookAt(tx, ty, tz);
+    // pulled into the hero's head by a wall: not the inside of it
+    out.body = car !== null || back > 1.1;
   },
 };
