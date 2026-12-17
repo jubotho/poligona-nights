@@ -27,6 +27,12 @@ export interface UiState {
   minimapRect: Rect | null;
   /** The on-screen controls of a phone this frame (game/TouchControls.ts), null on a computer. */
   touch: TouchLayout | null;
+  /**
+   * The line to the game server, in the shared world (`net/SharedClient.ts`), for the faint
+   * line on screen: seconds from a command to the server's answer to it, and the longest
+   * wait between two snapshots of late (30 a second come: 0.033).
+   */
+  line: { answer: number; gap: number } | null;
 }
 
 /** A button of the on-screen controls where it is this frame (CSS pixels). */

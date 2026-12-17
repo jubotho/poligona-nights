@@ -28,7 +28,13 @@ city's streets since that morning (a route of 8 km: 15 to 30 ms here, three time
 on the server, the whole world standing still meanwhile), and a step that long loses
 the world's time and the players' commands, which is what was seen. A route is now
 looked for once, a little each step within an allowance all the players share
-(`systems/Routes.ts`), and kept while the player follows it.
+(`systems/Routes.ts`), and kept while the player follows it. And a stall, whatever
+causes the next one, must show as a moment's stillness and not as time going back: the
+server makes up the steps it missed instead of dropping them (`server/pace.ts`), and a
+browser no longer takes a late snapshot's word for the server's time (it pulled
+everything drawn in the past back by the lateness, then let it run on: `NET.clock`).
+Each player now sees their own line, faintly after the frames a second («мрежа 48 ms»,
+and «пауза» when the world held its breath), so "it jumps" comes with a number.
 
 **Every vehicle sounds like a real engine.** The owner found all four recorded engines
 "доста готини" and approved every download from the free bundles: "сваляй на воля и

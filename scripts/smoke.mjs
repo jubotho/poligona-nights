@@ -968,6 +968,9 @@ async function sharedChecks() {
   }, { from, tags });
   await b.p.screenshot({ path: `${outDir}/9-shared-world.jpg`, type: 'jpeg', quality: 80 });
   check('shared world: one drives, the other sees the car go, with the name over it', watched.moved > 8 && watched.tags >= 1, `${watched.moved.toFixed(1)} m, ${watched.tags} names`);
+  // the line to the server is told on screen, faintly, after the frames a second
+  const line = await b.p.evaluate(() => window.__me.ui.line && { answer: Math.round(window.__me.ui.line.answer * 1000), gap: Math.round(window.__me.ui.line.gap * 1000) });
+  check('shared world: the page tells how its line to the server is doing', !!line && line.answer >= 0 && line.answer < 2000 && line.gap > 0, JSON.stringify(line));
 
   await a.ctx.close();
   await b.ctx.close();

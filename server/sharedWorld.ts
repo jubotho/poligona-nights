@@ -14,9 +14,8 @@ import { SoundCues } from '../src/net/SoundCues';
 import { WorldMap } from '../src/world/WorldMap';
 import { readMap } from './mapFiles';
 import { Metrics, watchGame } from './metrics';
+import { Pace, STEP, TICK_BUDGET_MS } from './pace';
 
-const STEP = 1 / 60;
-const MAX_STEPS = 5;
 /** The world's timer: twice a step, so a step is never late by more than half of one. */
 const TICK_MS = 1000 / 120;
 
@@ -64,7 +63,7 @@ export class SharedWorld {
   private readonly street = new SoundCues();
   private readonly clients = new Set<Client>();
   private news: WorldNews = { cues: [], booms: [], pops: [] };
-  private acc = 0;
+  private readonly pace = new Pace();
   private last = performance.now();
   private steps = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -167,7 +166,7 @@ export class SharedWorld {
 
   private tick(): void {
     const now = performance.now();
-    const real = Math.min(0.25, (now - this.last) / 1000);
+    const real = (now - this.last) / 1000;
     this.metrics.tick(now - this.last - TICK_MS);
     this.last = now;
     for (const c of this.clients) {
@@ -189,15 +188,13 @@ export class SharedWorld {
       }),
     );
     if (this.players === 0) {
-      this.acc = 0;
+      this.pace.reset();
       return;
     }
-    this.acc += real;
-    let n = 0;
+    this.pace.add(real);
     const every = Math.max(1, Math.round(60 / NET.snapshotHz));
-    while (this.acc >= STEP && n < MAX_STEPS) {
-      this.acc -= STEP;
-      n++;
+    let tell = false;
+    while (this.pace.next()) {
       try {
         const at = performance.now();
         for (const c of this.clients) c.seat.beforeStep();
@@ -205,17 +202,19 @@ export class SharedWorld {
         this.game.step(STEP);
         for (const c of this.clients) c.seat.afterStep();
         this.metrics.step(performance.now() - at);
-        if (++this.steps % every === 0) this.broadcast();
+        if (++this.steps % every === 0) tell = true;
       } catch (err) {
         // a bug must not stop the world for everyone: tell it (now and then) and go on
         if (now - this.lastError > 10000) console.error('a step of the shared world failed:', err);
         this.lastError = now;
       }
+      // making up for a stall: not so long at a stretch that the lines go unheard
+      if (performance.now() - now > TICK_BUDGET_MS) break;
     }
-    if (n === MAX_STEPS) {
-      this.metrics.lost(Math.floor(this.acc / STEP));
-      this.acc = 0;
-    }
+    const lost = this.pace.settle();
+    if (lost) this.metrics.lost(lost);
+    // once a tick, however many steps it made up: a browser goes by the newest snapshot only
+    if (tell) this.broadcast();
   }
 
   private broadcast(): void {

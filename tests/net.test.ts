@@ -13,6 +13,7 @@ import { SharedClient } from '../src/net/SharedClient';
 import { Game } from '../src/Game';
 import type { StepCmd } from '../src/net/protocol';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
+import { Pace } from '../server/pace';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
@@ -42,6 +43,43 @@ function run(g: Game, seats: Seat[], seconds: number, held: StepCmd['held'][]): 
     for (const s of seats) s.afterStep();
   }
 }
+
+describe('the pace of the shared world', () => {
+  const steps = (p: Pace): number => {
+    let n = 0;
+    while (p.next()) n++;
+    return n;
+  };
+
+  it('steps 60 times a second, makes up what a stall missed, and lets go only what it cannot catch up', () => {
+    const p = new Pace();
+    // the timer comes twice a step
+    let n = 0;
+    for (let i = 0; i < 120; i++) {
+      p.add(1 / 120);
+      n += steps(p);
+      expect(p.settle()).toBe(0);
+    }
+    expect(Math.abs(n - 60)).toBeLessThanOrEqual(1);
+    // held up for a tenth of a second: all six steps at once, none lost
+    p.add(0.1);
+    expect(steps(p)).toBe(6);
+    expect(p.settle()).toBe(0);
+    // a tick that ran out of time leaves what is owed for the next one
+    p.add(0.2);
+    for (let i = 0; i < 4; i++) p.next();
+    expect(p.settle()).toBe(0);
+    expect(steps(p)).toBe(8);
+    // held up for seconds: a quarter of a second is made up, the rest was never owed
+    p.add(3);
+    expect(steps(p)).toBe(15);
+    // a server that cannot keep the pace at all owes more and more: that is let go
+    p.add(0.25);
+    p.add(0.25);
+    expect(p.settle()).toBe(30);
+    expect(steps(p)).toBe(0);
+  });
+});
 
 describe('the shared world', () => {
   it('cleans names and keeps them apart', () => {
@@ -118,6 +156,63 @@ describe('the shared world', () => {
     a.receive(g, { t: 'join', name: 'Ана', save: save as never, touch: false }, new Set());
     expect(a.slot!.player.cash).toBe(12345);
     expect(a.slot!.quests.completed.has('q1')).toBe(true);
+  });
+
+  it('snapshots that come late never draw the others going back in time', () => {
+    // a server that stalls and catches up, or a line that hiccups: the snapshots of a moment come all
+    // together, late. What is drawn in the past may stand still for that moment; it must not jump back
+    const g = sharedWorld();
+    const seat = new Seat(), other = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    // Боби drives off down the boulevard, well away from Ана: drawn in the past on her screen, not moved on ahead
+    const far = other.slot!.player.vehicle!;
+    const heading = far.angle;
+    const own = seat.slot!.player.vehicle!;
+    own.place(own.x - Math.cos(heading) * 200 * M, own.y - Math.sin(heading) * 200 * M, heading);
+    seat.slot!.player.place(own.x, own.y, heading);
+    g.rebuildGrids();
+
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    let clock = 0;
+    const client = new SharedClient(c, me, net, () => clock);
+    const held: ServerMsg[] = [];
+    let seq = 1;
+    let last = -Infinity,
+      back = 0,
+      gone = 0;
+    for (let i = 0; i < 6 * 60; i++) {
+      clock += 1 / 60;
+      client.step(1 / 60);
+      client.frame(1 / 60);
+      other.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] }, new Set());
+      seat.beforeStep();
+      other.beforeStep();
+      g.uiTime += 1 / 60;
+      g.step(1 / 60);
+      seat.afterStep();
+      other.afterStep();
+      if (i % 2 === 1) held.push(seat.snapshot(g, news())!);
+      // now and then the line holds everything for a moment (60 ms to a third of a second), then lets it all through at once
+      const stalled = (i > 150 && i < 155) || (i > 200 && i < 207) || (i > 250 && i < 262) || (i > 300 && i < 321);
+      if (!stalled) for (const snap of held.splice(0)) for (const h of handlers) h(snap);
+      const seen = c.vehicles.find((v) => v.id === far.id);
+      if (!seen || i < 60) continue;
+      const along = seen.x * Math.cos(heading) + seen.y * Math.sin(heading);
+      if (last !== -Infinity) {
+        back = Math.max(back, last - along);
+        gone += Math.max(0, along - last);
+      }
+      last = along;
+    }
+    // it did drive, and was drawn driving
+    expect(gone).toBeGreaterThan(30 * M);
+    expect(back).toBeLessThan(0.2 * M);
   });
 
   it('a browser moves its own car ahead of the server and draws the world and the others as told', () => {

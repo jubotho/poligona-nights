@@ -49,8 +49,12 @@ export class Mirror {
   private readonly rng = new Rng(1);
   private quest: QuestDef | null = null;
   private node: DialogNode | null = null;
-  /** Server time minus this browser's clock (seconds), smoothed. */
+  /** Server time minus this browser's clock (seconds), as best told so far, and from how many snapshots. */
   private offset: number | null = null;
+  private heard = 0;
+  /** When the last snapshot came, and the guess before it was counted (a bunch counts once). */
+  private heardAt = -Infinity;
+  private before = 0;
 
   constructor(
     readonly g: Game,
@@ -87,8 +91,21 @@ export class Mirror {
   apply(s: Snapshot, now: number): void {
     const g = this.g;
     const off = s.time - now;
-    // the newest snapshot that came quickest tells the clock best; drift is followed slowly
-    this.offset = this.offset === null ? off : off > this.offset ? this.offset + (off - this.offset) * 0.05 : off;
+    // each snapshot tells the server's time as of when it came. One that came late tells it
+    // too early: taken at its word, everything drawn in the past would jump back by its
+    // lateness. So the guess is an average (of them all at first, then over about a second),
+    // and only a difference no lateness explains is taken at once
+    if (this.offset === null || Math.abs(off - this.offset) > NET.clock.jump) {
+      this.offset = this.before = off;
+      this.heard = 1;
+    } else {
+      // held up together (a stall, then all at once): the one before told nothing this one does not tell better
+      if (now - this.heardAt < NET.clock.bunch) this.offset = this.before;
+      else this.heard++;
+      this.before = this.offset;
+      this.offset += (off - this.offset) * Math.max(NET.clock.follow, 1 / this.heard);
+    }
+    this.heardAt = now;
     g.time = s.time;
     g.clock.set(s.hour, false);
     g.clock.day = s.day;
