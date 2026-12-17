@@ -179,8 +179,6 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Only the district has photos**: the aerial photos, the photographed parked cars and
   the tree crowns end at its edge; past it the maps are drawn from the street data, cars
   stand in mapped car parks, and the ground under trees is measured as it is seen.
-- **The Tab map's street names** come only from the cells the browser holds; the overview
-  carries names but they are not drawn yet.
 - **The places store's `x` / `y`** were written before the projection was made exact
   (up to a few metres off at the district's edge), until the import is run again.
 
@@ -220,7 +218,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
-| how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts`; what the maps draw where the browser holds no cells (the whole map's main streets and big green, thinned): `MAP_CELLS.overview`, `overviewOf` in `world/MapData.ts`, `world.overview` |
+| how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts`; what the maps draw where the browser holds no cells (the whole map's main streets and big green, thinned): `MAP_CELLS.overview`, `overviewOf` in `world/MapData.ts`, `world.overview`; how far the Tab map zooms: `MAP_ZOOM` |
 | something the game server places on the whole map that a browser must know (phones, rooms) | a field of `WorldTold` (`src/Game.ts`), sent once in `welcome` (`net/protocol.ts`): a browser cannot place it, it holds only part of the map |
 | the wide map a site plays on (all of Sofia: too big for git) | `city` in `src/data/mapArea.json`, then `npm run fetch-map -- --area city`, `npm run bake-map -- --area city`, `npm run push-map`; the site's `map` (and `heapMb`) in `server/deploy/sites.json`. How: `README.md`, *The map* |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |

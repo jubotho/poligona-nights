@@ -128,7 +128,12 @@ function stitchRings(members) {
 async function fetchPiece(piece) {
   const kept = resolve(RAW_DIR, `${piece.key}.json`);
   if (existsSync(kept)) return { json: JSON.parse(await readFile(kept, 'utf8')), asked: false };
-  if (process.argv.includes('--offline')) throw new Error(`--offline, and no kept answer ${kept}`);
+  if (process.argv.includes('--offline')) {
+    // a wide area half fetched can still be baked to try things on: loudly, and never the district in git
+    if (!WIDE) throw new Error(`--offline, and no kept answer ${kept}`);
+    console.warn(`!! piece ${piece.key} has not been fetched yet: this map has a hole there`);
+    return { json: { elements: [] }, asked: false };
+  }
   const QUERY = query(piece);
   let lastErr;
   // a wide area takes many requests and Overpass has bad hours: wait longer each time, for a long while
