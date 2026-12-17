@@ -142,7 +142,8 @@ export class VehicleUse {
     if (!taken(at.x, at.y)) return at;
     let best: { x: number; y: number; angle: number } | null = null,
       bestD = 160 * M;
-    for (const p of g.world.parkingSpots) {
+    // of the places near it only: a city has hundreds of thousands
+    for (const p of g.traffic.spotsNear(at.x, at.y, bestD)) {
       const d = dist(p.x, p.y, at.x, at.y);
       if (d < bestD && !taken(p.x, p.y)) {
         bestD = d;

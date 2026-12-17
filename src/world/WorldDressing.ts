@@ -1,5 +1,5 @@
 import { bboxOf, dist, hash32, M, pointInPolygon, Rng } from '../core/math';
-import type { Vec2 } from '../core/math';
+import type { AABB, Vec2 } from '../core/math';
 import { NavGraph } from './NavGraph';
 import type { Road } from './OsmParser';
 import type { WorldMap } from './WorldMap';
@@ -66,12 +66,16 @@ export function stitchRoadIslands(w: WorldMap): void {
   }
 }
 
-export function buildParking(w: WorldMap): void {
+/** `skip`: car parks whose middle lies in this rectangle get no bays (the aerial photos show the real cars there). */
+export function buildParking(w: WorldMap, skip?: AABB): void {
   const bayW = 2.6 * M,
     bayL = 5.0 * M,
     aisle = 6.2 * M;
   for (const area of w.areas) {
     if (area.kind !== 'parking' || area.area < 120 || area.area > 40000) continue;
+    const mx = (area.bbox.minX + area.bbox.maxX) / 2,
+      my = (area.bbox.minY + area.bbox.maxY) / 2;
+    if (skip && mx >= skip.minX && mx <= skip.maxX && my >= skip.minY && my <= skip.maxY) continue;
     const pts = area.pts;
     // align rows with the longest boundary edge
     let ang = 0,

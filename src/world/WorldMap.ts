@@ -1,9 +1,9 @@
-import { inHomeArea } from './GeoProjection';
-import { clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/math';
+import { HOME_AREA, inDistrict, inHomeArea } from './GeoProjection';
+import { bboxOf, clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/math';
 import type { AABB, Vec2 } from '../core/math';
 import { Anchors } from './Anchors';
 import type { ImageryManifest } from './Imagery';
-import type { CellData, MapData, MapIndex } from './MapData';
+import type { CellData, MapData, MapIndex, Overview } from './MapData';
 import { NavGraph } from './NavGraph';
 import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
@@ -73,6 +73,9 @@ export interface Crown { x: number; y: number; r: number }
 export interface ParkingSpot { x: number; y: number; angle: number; area: number; used: boolean; photo?: boolean }
 
 export type GroundKind = 'road' | 'ground' | AreaKind;
+
+/** How far a point is from the middle of the home district (world px). */
+const homeDist = (p: { x: number; y: number }): number => Math.hypot(p.x - (HOME_AREA.minX + HOME_AREA.maxX) / 2, p.y - (HOME_AREA.minY + HOME_AREA.maxY) / 2);
 
 /** A street, building or area of a streamed map, and how many of its cells hold it. */
 interface Held<T> {
@@ -145,6 +148,22 @@ export class WorldMap {
   private readonly anchors = new Anchors(this);
   private lamps: StreetLamp[] | null = null;
   private readonly counts: Record<string, number> | null;
+  /**
+   * The whole map from far off (`MapData.ts`), on a streamed map once it has come: the
+   * maps draw it where this browser holds no cells. A picture only: nothing is steered by it.
+   */
+  overview: Overview | null = null;
+  /**
+   * A streamed map with a cell right round its player still to come (`MapStream` says):
+   * what is measured against the buildings here (the ground under the 3D view) waits.
+   */
+  settling = false;
+  /**
+   * How often a streamed map was asked for a place by its name. It holds only a part of
+   * the map, so its answer is not the game server's: once in the shared world a browser
+   * must never ask (the server tells it), and `npm run smoke` checks this stays still.
+   */
+  asks = 0;
   private lampGrid: SpatialHashGrid<StreetLamp> | null = null;
   private navs: { nav: NavGraph; ped: NavGraph; rev: number } | null = null;
   /** A streamed map's cells, and how many of them hold each street, building and area. */
@@ -152,6 +171,11 @@ export class WorldMap {
   private held = { roads: new Map<number, Held<Road>>(), buildings: new Map<number, Held<Building>>(), areas: new Map<number, Held<LandArea>>() };
   private tmpB: Building[] = [];
   private tmpR: Road[] = [];
+
+  /** True when this map holds the street (`area`: the land area) of that id: always, unless streamed. */
+  holds(id: number, area = false): boolean {
+    return !this.partial || (area ? this.held.areas : this.held.roads).has(id);
+  }
 
   /** Street lamps along the roads (from the bake; laid out the first time they are asked for on a map with none). */
   get streetLamps(): StreetLamp[] {
@@ -219,8 +243,14 @@ export class WorldMap {
     if (baked) {
       this.parkingSpots = baked.parkingSpots;
       this.lamps = baked.lamps;
-    } else if (extras.photoCars?.length) buildPhotoParking(this, extras.photoCars);
-    else buildParking(this);
+    } else if (extras.photoCars?.length) {
+      // where the photos were taken, cars stand where they show them; past their edge (a map
+      // wider than the photos), in the bays laid over mapped car parks
+      buildPhotoParking(this, extras.photoCars);
+      const photos = bboxOf(extras.photoCars);
+      const edge = 100 * M;
+      buildParking(this, { minX: photos.minX - edge, minY: photos.minY - edge, maxX: photos.maxX + edge, maxY: photos.maxY + edge });
+    } else buildParking(this);
   }
 
   private indexBuilding(b: Building): void {
@@ -348,6 +378,7 @@ export class WorldMap {
   private changed(): void {
     this.rev++;
     this.byId = undefined;
+    this.anchors.forget();
     // the road graphs were of the cells held before: built again only if someone asks
     this.navs = null;
   }
@@ -557,6 +588,7 @@ export class WorldMap {
 
   /** `street`: only a place whose mapped address is on that street (two branches of one chain); `id`: that one. */
   findLandmark(name: string, street?: string, id?: number): Landmark | null {
+    if (this.partial) this.asks++;
     if (id !== undefined) {
       this.byId ??= new Map(this.landmarks.map((l) => [l.id, l]));
       const lm = this.byId.get(id);
@@ -572,10 +604,13 @@ export class WorldMap {
         const n = lm.name.toLowerCase();
         if (!n.includes(q)) continue;
         if (st && !(lm.street ?? '').toLowerCase().includes(st)) continue;
-        // prefer exact matches in the home district (block numbers repeat across Sofia), outdoor, in bounds
+        // the story's district before the rest of the city, whatever else; then exact matches in the
+        // home district (block numbers repeat across Sofia), outdoor, in bounds
         const score =
+          (inDistrict(lm.x, lm.y) ? 20 : 0) +
           (n === q ? 4 : 0) + (inHomeArea(lm.x, lm.y) ? 3 : 0) + (lm.indoor ? 0 : 2) + (this.inBounds(lm.x, lm.y) ? 1 : 0) + (lm.kind === 'building' ? 0.5 : 0);
-        if (score > bestScore) {
+        // of equals, the one nearest the home district: never the order the map happened to list them in
+        if (score > bestScore || (score === bestScore && best && homeDist(lm) < homeDist(best))) {
           best = lm;
           bestScore = score;
         }
@@ -598,6 +633,7 @@ export class WorldMap {
   // ----------------------------------------------------------------- anchors
   /** `keep` = false: a spot only being tried, not remembered. */
   resolveAnchor(spec: AnchorSpec, keep = true): ResolvedAnchor {
+    if (this.partial) this.asks++;
     return this.anchors.resolve(spec, keep);
   }
 

@@ -169,6 +169,20 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Factions are a closed union in code** (`'civ' | 'police' | 'gang'` in
   `entities/Vehicle.ts`), not data; `gang` is left from the armed game (a crew).
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
+- **The game server holds the whole map in memory** and reads every cell when it starts:
+  fine for a city, not for a country. Its simulation already only looks near players, so
+  what would have to change is the road graph (routes) and where the cells are kept.
+- **The page's game behind the menu** is a whole small game on the part of the map round
+  the start (its own traffic, people, phones): it asks that part for places by name and
+  builds its road graphs, all thrown away on joining. A picture of the server's street
+  there would be cheaper on a phone.
+- **Only the district has photos**: the aerial photos, the photographed parked cars and
+  the tree crowns end at its edge; past it the maps are drawn from the street data, cars
+  stand in mapped car parks, and the ground under trees is measured as it is seen.
+- **The Tab map's street names** come only from the cells the browser holds; the overview
+  carries names but they are not drawn yet.
+- **The places store's `x` / `y`** were written before the projection was made exact
+  (up to a few metres off at the district's edge), until the import is run again.
 
 ## Extension points (engine registries)
 
@@ -206,13 +220,14 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
-| how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts` |
+| how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts`; what the maps draw where the browser holds no cells (the whole map's main streets and big green, thinned): `MAP_CELLS.overview`, `overviewOf` in `world/MapData.ts`, `world.overview` |
 | something the game server places on the whole map that a browser must know (phones, rooms) | a field of `WorldTold` (`src/Game.ts`), sent once in `welcome` (`net/protocol.ts`): a browser cannot place it, it holds only part of the map |
+| the wide map a site plays on (all of Sofia: too big for git) | `city` in `src/data/mapArea.json`, then `npm run fetch-map -- --area city`, `npm run bake-map -- --area city`, `npm run push-map`; the site's `map` (and `heapMb`) in `server/deploy/sites.json`. How: `README.md`, *The map* |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | a part many people or cars share (same shape; same material, or any flat colour) | mark it `batchable` (`render/three/Batches.ts`): all of them are one draw call. A phone pays per draw call, so a new person or car part is batched or merged, never one more mesh per model |
 | the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
-| where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
+| where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); without, and past the photos' edge on a wider map: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`), part of them filled (`bayFill`) |
 | how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each `SKY` keyframe in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
@@ -294,13 +309,20 @@ and reachable by road).
   alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
   them a `rel` fallback for the procedural map. Two places of one name (two branches of
   a chain) are told apart by their mapped street: `{ kind: 'landmark', name, street }`.
+- **The story stays in its district as the map grows.** `bbox` of `mapArea.json` is the
+  district (the map in git, which tests and `smoke` play on); a wider map only adds
+  city round it. A named anchor is looked for in the home district, then the district,
+  then the rest of the city (`findLandmark`, `Anchors.ts`), and a `rel` anchor is
+  measured in the district, so no place of the story moves when the map is widened.
+  Past the photos' edge the maps draw the street data.
 - **The map is baked, in cells.** The world is built once, by the bake: `new
   WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
   `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only
   those: the game server and a game alone read every cell (`WorldMap.fromData`), which
   works nothing out again. So what shapes the world (`osmTags`, `ROAD_WIDTHS`,
   `streetLights`, parking) takes effect at the next bake, which every build runs. A
-  street, building or area has one id across the cells it lies in.
+  street, building or area has one id across the cells it lies in; a land area wider
+  than `MAP_CELLS.wideArea` cells is cut into a piece a cell, each an area of its own.
 - **A player's browser holds only the map round them** (`WorldMap.streamed`,
   `world.partial`): `MapStream` loads the cells coming into reach and lets go of the ones
   left behind, so the map can be a city. Code that runs in a browser (the view, the HUD,
@@ -308,8 +330,13 @@ and reachable by road).
   `isInsideBuilding`…), never keeps one of its lists (`world.roads`…: they change, `rev`
   says when), and never asks for a route, an anchor or a place by name: those are the
   game server's, which holds the whole map and tells the browser (the GPS path, the
-  street name, `WorldTold`). A streamed map builds its road graphs only if asked, of
-  what it holds then (the streets behind the menu).
+  street name, `WorldTold`, a quest step's marker and place name: `ActiveQuest.told`);
+  `world.asks` counts such questions and `smoke` checks it stands still once joined. A
+  streamed map builds its road graphs only if asked, of what it holds then (the streets
+  behind the menu). A page waits for our server's map and never asks anyone else for one
+  while the server is only slow or starting again; a piece asked for under another
+  bake's id is refused (409) and the page loads itself again. While a cell right round
+  the player is still to come the map is `settling`, and the ground is not measured.
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
   (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
   over/underpasses become real junctions in `linkCrossings`; road islands are bridged
@@ -354,8 +381,8 @@ and reachable by road).
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Vite dev server (http://localhost:5173) |
-| `npm run fetch-map` | Fetch the street data of the played area from Overpass into `data/map/osm.json` |
-| `npm run bake-map` | Build the world from `data/map/` and cut it into cells in `public/map/` (runs by itself before `dev`, `build` and `check`) |
+| `npm run fetch-map` | Fetch the street data of the played area from Overpass into `data/map/osm.json` (`-- --area city`: the wide area, in pieces, every answer kept) |
+| `npm run bake-map` | Build the world from `data/map/` and cut it into cells in `public/map/` (runs by itself before `dev`, `build` and `check`; `-- --area city`: the wide map, into `scripts/.cache/map-baked/`) |
 | `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map) into `public/imagery/`, and the parked cars and tree crowns found in them into `data/map/` (`-- --offline` to rebuild from cache) |
 | `npm run fetch-places` | The places import into `server/.cache/places/` (on the server: README, *The places store*; `-- --offline` rebuilds from `raw/`, `-- --budget N`) |
 | `npm run typecheck` | `tsc --noEmit` |
@@ -367,6 +394,7 @@ and reachable by road).
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run push-map` | Put the baked wide map (`bake-map -- --area city`) in the server's S3 bucket; the machine switches the sites that play on it over within a minute |
 | `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
 | `npm run build-sounds` | Cut the game's sounds out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
 

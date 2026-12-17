@@ -14,6 +14,7 @@ import { InputManager } from '../src/core/InputManager';
 import { M, Rng } from '../src/core/math';
 import { MAP_CELLS } from '../src/data/map';
 import { QUESTS } from '../src/data/quests';
+import type { QuestDef } from '../src/data/quests';
 import { WORLD_CONFIG } from '../src/data/world';
 import { Game } from '../src/Game';
 import type { NetClient } from '../src/net/NetClient';
@@ -23,7 +24,7 @@ import { SharedClient } from '../src/net/SharedClient';
 import { MapFiles, readMap } from '../server/mapFiles';
 import { bakeMap } from '../src/world/MapBake';
 import type { BakedMap, BakeInput } from '../src/world/MapBake';
-import { cellKey, decodeCell, joinCells } from '../src/world/MapData';
+import { cellKey, clipToRect, decodeCell, decodeOverview, joinCells, thin } from '../src/world/MapData';
 import { MapStream } from '../src/world/MapStream';
 import { parseOsm } from '../src/world/OsmParser';
 import { photoExtras } from '../src/world/Imagery';
@@ -80,9 +81,33 @@ describe('the baked map', () => {
     // (a zone that lies wholly outside the map is in no cell: nobody can reach it)
     const e = built.extent;
     const reaches = (a: { bbox: { minX: number; minY: number; maxX: number; maxY: number } }): boolean => a.bbox.maxX >= e.minX && a.bbox.minX <= e.maxX && a.bbox.maxY >= e.minY && a.bbox.minY <= e.maxY;
+    // an area lies whole in its cells, under its id; a wide one (a forest, a quarter) is there in pieces,
+    // one a cell, each an area of its own with the whole's kind and size, in the whole's place in the order
+    const last = Math.max(...built.areas.map((a) => a.id));
+    const size = baked.index.cell * M;
+    const wide = (a: (typeof built.areas)[number]): boolean =>
+      (Math.min(Math.floor(e.maxX / size), Math.floor(a.bbox.maxX / size)) - Math.max(Math.floor(e.minX / size), Math.floor(a.bbox.minX / size)) + 1) *
+        (Math.min(Math.floor(e.maxY / size), Math.floor(a.bbox.maxY / size)) - Math.max(Math.floor(e.minY / size), Math.floor(a.bbox.minY / size)) + 1) >
+      MAP_CELLS.wideArea;
     const held = new Set(whole.areas.map((a) => a.id));
-    expect(whole.areas.map((a) => a.id)).toEqual(built.areas.filter((a) => held.has(a.id)).map((a) => a.id));
-    for (const a of built.areas) if (reaches(a)) expect(held.has(a.id), `area ${a.id}`).toBe(true);
+    expect(whole.areas.filter((a) => a.id <= last).map((a) => a.id)).toEqual(built.areas.filter((a) => held.has(a.id)).map((a) => a.id));
+    for (const a of built.areas) if (reaches(a)) expect(held.has(a.id), `area ${a.id}`).toBe(!wide(a));
+    const pieces = whole.areas.filter((a) => a.id > last);
+    expect(pieces.length).toBeGreaterThan(20);
+    expect(new Set(pieces.map((a) => a.id)).size).toBe(pieces.length);
+    const seam = MAP_CELLS.seam * M + 0.2;
+    for (const p of pieces) {
+      // a piece keeps to its one cell (and the seam round it)
+      const cx = Math.floor((p.bbox.minX + p.bbox.maxX) / 2 / size),
+        cy = Math.floor((p.bbox.minY + p.bbox.maxY) / 2 / size);
+      expect(p.bbox.minX).toBeGreaterThanOrEqual(cx * size - seam);
+      expect(p.bbox.maxX).toBeLessThanOrEqual((cx + 1) * size + seam);
+      expect(p.bbox.minY).toBeGreaterThanOrEqual(cy * size - seam);
+      expect(p.bbox.maxY).toBeLessThanOrEqual((cy + 1) * size + seam);
+      expect(built.areas.some((a) => wide(a) && a.kind === p.kind && Math.abs(a.area - p.area) < 1 && a.rank === p.rank)).toBe(true);
+    }
+    // no cell holds an area more than a few cells wide any more
+    for (const rows of baked.cells.values()) for (const a of rows.areas) expect(a[6].length, `area ${a[1]}`).toBeLessThan(700);
     expect(whole.landmarks.map((l) => l.name)).toEqual(built.landmarks.map((l) => l.name));
     expect(whole.landmarks.map((l) => l.indoor)).toEqual(built.landmarks.map((l) => l.indoor));
     expect(whole.parkingSpots.length).toBe(built.parkingSpots.length);
@@ -110,6 +135,7 @@ describe('the baked map', () => {
 
   it('read back whole, answers as the built world does: walls, ground, the nearest street', () => {
     let walls = 0;
+    const differ: { x: number; y: number }[] = [];
     for (const p of samples(1500)) {
       const inside = whole.isInsideBuilding(p.x, p.y);
       if (inside) walls++;
@@ -119,8 +145,13 @@ describe('the baked map', () => {
       const a = whole.nearestRoad(p.x, p.y),
         b = built.nearestRoad(p.x, p.y);
       expect(a?.road.name).toBe(b?.road.name);
+      // the ground under a point is the same, whole areas or cut into pieces
+      if (whole.groundAt(p.x, p.y) !== built.groundAt(p.x, p.y)) differ.push(p);
     }
     expect(walls).toBeGreaterThan(50);
+    // (only right on an area's outline may a tenth of a px tip it)
+    expect(differ.length).toBeLessThanOrEqual(2);
+    expect(new Set(samples(1500).map((p) => whole.groundAt(p.x, p.y))).size).toBeGreaterThan(4);
   });
 
   it('puts every place of the story where the built world puts it', () => {
@@ -131,6 +162,82 @@ describe('the baked map', () => {
       expect(Math.hypot(a.x - b.x, a.y - b.y), JSON.stringify(spec)).toBeLessThan(0.5);
       expect(a.label).toBe(b.label);
     }
+  });
+});
+
+describe('a polygon cut to a rectangle (how a wide area is cut into a piece a cell)', () => {
+  const areaOf = (xy: number[]): number => {
+    let a = 0;
+    for (let i = 0; i < xy.length; i += 2) a += xy[i]! * xy[(i + 3) % xy.length]! - xy[(i + 2) % xy.length]! * xy[i + 1]!;
+    return Math.abs(a) / 2;
+  };
+  it('keeps what is inside, and the pieces of a shape add up to the shape', () => {
+    // an L of area 300 (a 20 × 20 square less a 10 × 10 corner)
+    const L = [0, 0, 20, 0, 20, 10, 10, 10, 10, 20, 0, 20];
+    expect(areaOf(L)).toBe(300);
+    expect(areaOf(clipToRect(L, -5, -5, 25, 25))).toBe(300);
+    expect(areaOf(clipToRect(L, 0, 0, 10, 10))).toBe(100);
+    expect(clipToRect(L, 12, 12, 30, 30)).toEqual([]);
+    expect(clipToRect(L, 40, 40, 50, 50)).toEqual([]);
+    let sum = 0;
+    for (let x = 0; x < 20; x += 8) for (let y = 0; y < 20; y += 8) sum += areaOf(clipToRect(L, x, y, x + 8, y + 8));
+    expect(sum).toBeCloseTo(300, 6);
+  });
+});
+
+describe('the whole map from far off (the overview a browser draws where it holds no cells)', () => {
+  it('thins a line to within its tolerance and keeps its ends', () => {
+    const line = Array.from({ length: 200 }, (_, i) => ({ x: i * 10, y: Math.sin(i / 9) * 40 + (i % 2) * 0.3 }));
+    const thinned = thin(line, 2);
+    expect(thinned.length).toBeLessThan(line.length / 3);
+    expect(thinned[0]).toEqual(line[0]);
+    expect(thinned[thinned.length - 1]).toEqual(line[line.length - 1]);
+    // no point of the line is further from the thinned one than the tolerance
+    for (const p of line) {
+      let best = Infinity;
+      for (let i = 0; i + 1 < thinned.length; i++) {
+        const a = thinned[i]!,
+          b = thinned[i + 1]!;
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2)));
+        best = Math.min(best, Math.hypot(a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y));
+      }
+      expect(best).toBeLessThanOrEqual(2 + 1e-9);
+    }
+    expect(thin([{ x: 0, y: 0 }, { x: 5, y: 5 }], 1)).toHaveLength(2);
+  });
+
+  it('holds the main streets and the big green of the whole map, under their own ids, in a fraction of the cells\' size', () => {
+    const far = decodeOverview(baked.overview);
+    const cfg = MAP_CELLS.overview;
+    const main = built.roads.filter((r) => r.drivable && r.rank >= cfg.roadRank);
+    expect(far.roads.map((r) => r.id)).toEqual(main.map((r) => r.id));
+    expect(far.roads.some((r) => r.name.includes('Цариградско шосе'))).toBe(true);
+    for (const r of far.roads) {
+      const real = main.find((m) => m.id === r.id)!;
+      expect(r.pts.length).toBeLessThanOrEqual(real.pts.length);
+      // its ends are the street's ends (to the rounding)
+      expect(Math.hypot(r.pts[0]!.x - real.pts[0]!.x, r.pts[0]!.y - real.pts[0]!.y)).toBeLessThan(1);
+    }
+    expect(far.areas.length).toBeGreaterThan(5);
+    for (const a of far.areas) expect(built.areas.find((b) => b.id === a.id)!.area).toBeGreaterThanOrEqual(cfg.areaM2);
+    let cells = 0;
+    for (const rows of baked.cells.values()) cells += JSON.stringify(rows).length;
+    expect(JSON.stringify(baked.overview).length).toBeLessThan(cells / 20);
+  });
+
+  it('is drawn only where a streamed map holds no cell of a street', () => {
+    const far = decodeOverview(baked.overview);
+    const w = WorldMap.streamed(baked.index);
+    w.overview = far;
+    const road = far.roads.find((r) => r.name.includes('Цариградско шосе'))!;
+    expect(w.holds(road.id)).toBe(false);
+    const key = baked.index.cells.find((k) => baked.cells.get(k)!.roads.some((row) => row[0] === road.id))!;
+    w.addCell(key, decodeCell(baked.cells.get(key)!));
+    expect(w.holds(road.id)).toBe(true);
+    w.removeCell(key);
+    expect(w.holds(road.id)).toBe(false);
+    // a map that is all there holds everything
+    expect(whole.holds(road.id)).toBe(true);
   });
 });
 
@@ -316,6 +423,8 @@ describe('the map following a player (world/MapStream.ts)', () => {
     }
     expect(t.w.hasCell(here)).toBe(false);
     expect(t.s.ready(x, y)).toBe(false);
+    // the cell under the player is missing: what is measured against the buildings waits
+    expect(t.w.settling).toBe(true);
     expect(t.asked.filter((k) => k === here).length).toBe(1);
     expect([...t.w.cellKeys].length).toBeGreaterThan(3);
     // the line is back
@@ -326,6 +435,8 @@ describe('the map following a player (world/MapStream.ts)', () => {
     }
     expect(t.w.hasCell(here)).toBe(true);
     expect(t.asked.filter((k) => k === here).length).toBe(2);
+    t.s.update(x, y);
+    expect(t.w.settling).toBe(false);
   });
 });
 
@@ -387,6 +498,26 @@ describe('a browser in the shared world, holding only the map round its player',
     expect(c.vehicles.length).toBeGreaterThan(5);
     // nothing on the page asked for a route or a pavement: the graphs were never built
     expect((w as unknown as { navs: unknown }).navs).toBeNull();
+
+    // a job to a place far outside the cells this browser holds: its marker and the place's name are
+    // the server's (the browser cannot find a place by name on the part of the map it has)
+    const far = whole.landmarks.find((l) => !l.indoor && l.name.length > 3 && Math.hypot(l.x - theirs.x, l.y - theirs.y) > 1600 * M && whole.landmarks.filter((o) => o.name === l.name).length === 1)!;
+    expect(w.findLandmark(far.name)).toBeNull();
+    const job: QuestDef = {
+      id: 'far_job', title: 'Далече', tagline: '', giver: 'andy', reward: 1, completeText: '', failText: '',
+      steps: [{ type: 'GO_TO_LOCATION', text: 'Иди до {place}', at: { kind: 'landmark', name: far.name, snap: 'road', fallback: { kind: 'rel', u: 0.5, v: 0.5 } }, radius: 9 }],
+    };
+    seat.slot!.quests.offer(job);
+    expect(seat.slot!.quests.start(job.id)).toBe(true);
+    deliver();
+    const there = seat.slot!.quests.marker()!;
+    expect(Math.hypot(there.x - far.x, there.y - far.y)).toBeLessThan(120 * M);
+    expect(me.quests.active?.def.id).toBe('far_job');
+    const shown = me.quests.marker()!;
+    expect(Math.hypot(shown.x - there.x, shown.y - there.y)).toBeLessThan(0.2);
+    expect(shown.radius).toBeCloseTo(there.radius, 0);
+    expect(me.quests.objectiveText()).toBe(seat.slot!.quests.objectiveText());
+    expect(me.quests.objectiveText()).toContain(far.name);
   });
 });
 
@@ -395,6 +526,7 @@ describe('the map as our server gives it (server/mapFiles.ts)', () => {
   beforeAll(() => {
     mkdirSync(join(dir, 'c'));
     writeFileSync(join(dir, 'index.json'), JSON.stringify(baked.index));
+    writeFileSync(join(dir, 'overview.json'), JSON.stringify(baked.overview));
     for (const [key, rows] of baked.cells) writeFileSync(join(dir, 'c', `${key}.json`), JSON.stringify(rows));
   });
 
@@ -434,7 +566,15 @@ describe('the map as our server gives it (server/mapFiles.ts)', () => {
     expect(cell.status).toBe(200);
     expect(cell.headers['Cache-Control']).toMatch(/immutable/);
     expect(JSON.parse(cell.body)).toEqual(baked.cells.get(key));
-    expect((await ask(files, `/api/map/c/${key}.json?v=old`)).headers['Cache-Control']).toBe('no-cache');
+    // under another bake's id: refused, never a cell of this bake in that one's place
+    const old = await ask(files, `/api/map/c/${key}.json?v=old`);
+    expect(old.status).toBe(409);
+    expect(old.body).toBe('');
+    expect((await ask(files, '/api/map/overview.json?v=old')).status).toBe(409);
+    expect((await ask(files, `/api/map/c/${key}.json`)).headers['Cache-Control']).toBe('no-cache');
+    const far = await ask(files, `/api/map/overview.json?v=${baked.index.id}`);
+    expect(far.headers['Cache-Control']).toMatch(/immutable/);
+    expect(JSON.parse(far.body)).toEqual(baked.overview);
     expect((await ask(files, '/api/map/c/999_999.json')).status).toBe(404);
     expect((await ask(files, '/api/map/c/..%2F..%2Findex.json')).status).toBe(404);
     // a path that climbs out is no longer the map's: left to whoever answers next (nobody)

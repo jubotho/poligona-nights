@@ -14,7 +14,6 @@
  *                       this file (a deployed build), else public/map
  *   SITE_DIR            the built page (only for its map/)
  */
-import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +42,7 @@ const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url
 const mapDir =
   [env.MAP_DIR, env.SITE_DIR && join(env.SITE_DIR, 'map'), here('../site/map'), here('../public/map')]
     .filter((d): d is string => !!d)
-    .find((d) => existsSync(join(d, 'index.json'))) ?? here('../public/map');
+    .find((d) => mapIndex(d) !== null) ?? here('../public/map');
 const mapFiles = new MapFiles(mapDir);
 const world = loadWorld(mapDir);
 const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);

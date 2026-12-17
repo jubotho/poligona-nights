@@ -162,6 +162,20 @@ describe('NavGraph', () => {
     expect(g.findPath(g.getNode(6)!, g.getNode(3)!)!.map((n) => n.id)).toEqual([6, 5, 2, 3]);
   });
 
+  it('searches one after another on the same graph without one disturbing the next', () => {
+    // a search keeps its working arrays for the next one (a city's graph is too big to clear each time)
+    const g = NavGraph.fromRoads(roads);
+    const ids = (a: number, b: number): number[] | null => g.findPath(g.getNode(a)!, g.getNode(b)!)?.map((n) => n.id) ?? null;
+    const first = ids(1, 6);
+    expect(ids(6, 3)).toEqual([6, 5, 2, 3]);
+    expect(ids(1, 50)).toBeNull();
+    expect(ids(50, 51)).toEqual([50, 51]);
+    expect(ids(1, 6)).toEqual(first);
+    // a search cut short (too few junctions allowed) finds nothing, and leaves nothing behind
+    expect(g.findPath(g.getNode(1)!, g.getNode(6)!, 1)).toBeNull();
+    expect(ids(1, 6)).toEqual(first);
+  });
+
   it('returns null between disconnected components and labels the main one', () => {
     const g = NavGraph.fromRoads(roads);
     expect(g.findPath(g.getNode(1)!, g.getNode(50)!)).toBeNull();

@@ -42,7 +42,14 @@ async function boot(): Promise<void> {
   // alone stays for automated runs (`npm run smoke`, `showroom`), which drive it step by
   // step with no server and so need the whole map here
   const solo = new URLSearchParams(location.search).get('solo') === '1';
-  const { world, stream, id: mapId } = await openMap((msg) => (statusEl.textContent = msg), solo, { ...MAP_CELLS, ...(TOUCH_FIRST ? MAP_CELLS.phone : {}) });
+  // the server has another bake of the map by now (a deploy since this page loaded): its pieces
+  // do not fit this page's, so the page loads itself again (not over and over: once in a while)
+  const stale = (): void => {
+    if (Date.now() - Number(sessionStorage.getItem('poligona.stale') ?? 0) < 20000) return;
+    sessionStorage.setItem('poligona.stale', String(Date.now()));
+    location.reload();
+  };
+  const { world, stream, id: mapId } = await openMap((msg) => (statusEl.textContent = msg), solo, { ...MAP_CELLS, ...(TOUCH_FIRST ? MAP_CELLS.phone : {}) }, stale);
   window.__stream = stream;
 
   const input = new InputManager(canvas);
@@ -158,7 +165,7 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
       continue;
     }
     // the server was rebuilt on a newer map since this page loaded: load the page again, once
-    if (serverMap && mapId && serverMap !== mapId && sessionStorage.getItem('poligona.map') !== serverMap) {
+    if (serverMap !== mapId && sessionStorage.getItem('poligona.map') !== serverMap) {
       sessionStorage.setItem('poligona.map', serverMap);
       location.reload();
       return;

@@ -12,6 +12,9 @@ import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 import { runAction, stepOut } from './Actions';
 
+/** What a browser that must not look for a place says of it: the game server's answer is the one shown. */
+const NOWHERE: ResolvedAnchor = { x: 0, y: 0, angle: 0, label: '' };
+
 /**
  * The bridge between one player's story systems and the live world. `QuestSystem` and
  * `DialogSystem` only ever see these two interfaces, which keeps them free of
@@ -31,6 +34,9 @@ export class StoryHost implements QuestHost, DialogHost {
 
   // ------------------------------------------------------------- QuestHost
   resolveAnchor(spec: AnchorSpec): ResolvedAnchor {
+    // a browser of the shared world holds only part of the map: where a place of the story is, the
+    // game server says (`ActiveQuest.told`), and nothing is looked for by name here
+    if (this.s.g.shared && this.s.g.world.partial) return NOWHERE;
     return this.s.g.world.resolveAnchor(spec);
   }
   wantedLevel(): number {

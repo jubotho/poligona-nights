@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { M, dist } from '../core/math';
+import { M, dist, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
 import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
@@ -13,7 +13,7 @@ import type { NavEdge, NavRoad } from '../world/NavGraph';
 import type { RoadClass } from '../world/OsmParser';
 import type { ParkingSpot } from '../world/WorldMap';
 import { Hitches } from './Hitches';
-import { TrafficDensity } from './TrafficDensity';
+import { LaneIndex, TrafficDensity } from './TrafficDensity';
 import { drivePursuit, driveTraffic } from './VehicleAI';
 
 const SPAWN_MIN = 62 * M;
@@ -27,7 +27,7 @@ const PER_KM = 1 / (1000 * M);
 /** A road that is never empty: its name and its lanes. */
 interface BusyDef {
   def: BusyRoad;
-  edges: NavEdge[];
+  edges: LaneIndex;
 }
 
 /** A busy road's lanes near one player, and how many cars drive on them now. */
@@ -59,7 +59,7 @@ export class TrafficSystem {
    * Where cars may appear, from the map: worked out the first time the streets are filled,
    * so a page that only draws the server's world (and holds only part of the map) never does.
    */
-  private picks: { lanes: NavEdge[]; busyDefs: BusyDef[]; parking: NearPicker<ParkingSpot>; photoSpots: boolean } | null = null;
+  private picks: { lanes: LaneIndex; busyDefs: BusyDef[]; parking: NearPicker<ParkingSpot>; photoSpots: boolean } | null = null;
   private readonly reach = WORLD_CONFIG.ambient.traffic.reach * M;
   private readonly despawn = this.reach + DESPAWN_BEYOND;
   /** The areas round the players, by `Slot.id` (0: the start, before anyone is there). */
@@ -83,12 +83,12 @@ export class TrafficSystem {
       photoSpots: g.world.parkingSpots.some((p) => p.photo),
       busyDefs: WORLD_CONFIG.ambient.busyRoads.map((def) => {
         const names = def.name.split('|');
-        return { def, edges: g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n))) };
+        return { def, edges: new LaneIndex(g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n))), 50 * M) };
       }),
-      lanes: g.world.nav.edges.filter((e) => e.traffic && this.busyOf(e) < 0),
+      lanes: new LaneIndex(g.world.nav.edges.filter((e) => e.traffic && this.busyOf(e) < 0), 50 * M),
     });
   }
-  private get lanes(): NavEdge[] {
+  private get lanes(): LaneIndex {
     return this.fromMap().lanes;
   }
   private get busyDefs(): BusyDef[] {
@@ -96,6 +96,10 @@ export class TrafficSystem {
   }
   private get parking(): NearPicker<ParkingSpot> {
     return this.fromMap().parking;
+  }
+  /** The parking places within `r` of a point. */
+  spotsNear(x: number, y: number, r: number): ParkingSpot[] {
+    return this.parking.within(x, y, r, []);
   }
   /** The parking spots are where the aerial photos show real cars. */
   private get photoSpots(): boolean {
@@ -108,8 +112,8 @@ export class TrafficSystem {
     if (a) return a;
     const perKm = WORLD_CONFIG.ambient.traffic.perKm;
     a = {
-      density: new TrafficDensity(this.lanes, (e) => (perKm[e.road.cls as RoadClass] ?? 0) * PER_KM, 50 * M),
-      busy: this.busyDefs.map((b) => ({ def: b.def, density: new TrafficDensity(b.edges, () => b.def.perKm * PER_KM, 50 * M), count: 0 })),
+      density: new TrafficDensity(this.lanes, (e) => (perKm[e.road.cls as RoadClass] ?? 0) * PER_KM),
+      busy: this.busyDefs.map((b) => ({ def: b.def, density: new TrafficDensity(b.edges, () => b.def.perKm * PER_KM), count: 0 })),
       measured: { x: NaN, y: NaN, scale: -1 },
       moving: 0,
       parked: 0,
@@ -321,6 +325,8 @@ export class TrafficSystem {
       const d = dist(spot.x, spot.y, f.x, f.y);
       if (d > reach) return;
       if (spot.used) continue;
+      // a bay drawn over a car park (no photo of it): only some hold a car, always the same ones
+      if (!spot.photo && (hash32(Math.imul(Math.round(spot.x), 73856093) ^ Math.imul(Math.round(spot.y), 19349663)) >>> 8) / 0x1000000 >= cfg.bayFill) continue;
       if (!initial && this.nearest(spot.x, spot.y) < cfg.photoParkedPopIn * M && g.anyoneSees(spot.x, spot.y, 4 * M)) continue;
       if (!this.clearAt(spot.x, spot.y, 2.0 * M)) continue;
       const def = g.rng.weighted(VEHICLES, (v) => v.parkedWeight);
