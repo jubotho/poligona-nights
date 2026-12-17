@@ -1,5 +1,5 @@
 /**
- * Real people (the ?people=1 prototype): turns the rigged bodies and animations listed in
+ * Real people: turns the rigged bodies and animations listed in
  * scripts/people/people.json into what the game loads from our own site:
  *   public/people/<body>.glb            the skinned mesh and its skeleton, one material
  *   public/people/<body>.<size>.webp    its textures packed into one atlas (computer, phone)
@@ -184,6 +184,15 @@ function distance(a, b) {
   }
   return row[b.length];
 }
+/** A texture whose name is the material's misspelt (m172_equpiment), told aloud so a wrong guess shows. */
+function fuzzy(tex, n) {
+  const rel = tex.find((r) => {
+    const b = path.basename(r).toLowerCase();
+    return b.endsWith('_color.tga') && b.length - 10 === n.length && distance(b.slice(0, -10), n) <= 2;
+  });
+  if (rel) console.warn(`${n}: taken to be ${path.basename(rel)}`);
+  return rel;
+}
 /** The texture of a material: `<material>_color.tga` (or one of its colourings, `_color_blue.tga`) among the body's textures. */
 const textureOf = (tex, name) => {
   const base = (rel) => path.basename(rel).toLowerCase();
@@ -196,7 +205,7 @@ const textureOf = (tex, name) => {
     tex.find((rel) => base(rel) === `${n}_opacity_color.tga`) ??
     (v ? tex.find((rel) => base(rel) === `${v[1]}_${v[3]}_color_${v[2]}.tga`) : undefined) ??
     // a name misspelt in the model (m172_equpiment)
-    tex.find((rel) => base(rel).endsWith('_color.tga') && distance(base(rel).slice(0, -10), n) <= 2)
+    fuzzy(tex, n)
   );
 };
 
@@ -504,7 +513,9 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
   console.log(id, report.bodies[id]);
 }
 
-for (const [id, { root, clip }] of Object.entries(parsed)) {
+if (only && !bodyNodes) throw new Error(`no body called ${only.join(', ')}`);
+// a clip keeps only the bones every body has: with --only, the clips built from all of them stay
+for (const [id, { root, clip }] of only ? [] : Object.entries(parsed)) {
   clip.tracks = clip.tracks.filter((t) => bodyNodes.has(t.name.split('.')[0]));
   report.clips[id].tracks = clip.tracks.length;
   report.clips[id].bytes = await exportGlb(root, [clip], path.join(OUT, `${id}.glb`));
@@ -516,6 +527,7 @@ if (only) {
   // a few bodies built again: the others stay as they were
   const before = JSON.parse(fs.readFileSync(modelsFile, 'utf8'));
   report.bodies = { ...before.bodies, ...report.bodies };
+  report.clips = before.clips;
 } else {
   // what an earlier build wrote for a body that is no longer listed goes
   const made = new Set([...Object.keys(report.bodies), ...Object.keys(report.clips)]);

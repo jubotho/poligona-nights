@@ -1,5 +1,5 @@
 /**
- * How much real people cost (the ?people=1 prototype): the same seeded street, a crowd
+ * How much real people cost: the same seeded street, a crowd
  * put round the hero, measured with boxes only and with real people, in headless
  * Chromium on this machine's GPU with the frame rate uncapped. `--phone` plays the phone
  * build (`?touch=1`: fewer real people, the small atlas) with the CPU slowed 4× by the
@@ -26,7 +26,7 @@ const browser = await chromium.launch({
 async function run(people) {
   const page = await browser.newPage({ viewport: phone ? { width: 844, height: 390 } : { width: 1280, height: 800 }, deviceScaleFactor: phone ? 3 : 1 });
   const cdp = await page.context().newCDPSession(page);
-  await page.goto(`${base}/?google=off&solo=1&seed=7${people ? '&people=1' : ''}${phone ? '&touch=1' : ''}`);
+  await page.goto(`${base}/?google=off&solo=1&seed=7${people ? '' : '&people=0'}${phone ? '&touch=1' : ''}`);
   await page.waitForFunction(() => window.__game && window.__renderer && window.__me, null, { timeout: 60000 });
   if (people) await page.waitForFunction(() => window.__renderer.scene.actors.real?.ready, null, { timeout: 60000 });
   const gpu = await page.evaluate(() => {

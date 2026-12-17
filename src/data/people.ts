@@ -1,7 +1,7 @@
 import models from './peopleModels.json';
 
 /**
- * Real people (a prototype, shown only with `?people=1`): rigged, textured bodies that
+ * Real people (boxes only with `?people=0`): rigged, textured bodies that
  * stand, walk, run and talk with recorded animation, in place of the boxes near the
  * camera. Made by `npm run build-people` (scripts/people/) into `public/people/`; what it
  * measured (triangles, bones, sizes, the speed each clip walks at) is `peopleModels.json`.
@@ -23,7 +23,7 @@ export interface RealPeopleDef {
   hero: BodyId;
   /** What a body of each group is called in the people lab (peoplelab.html), by its set (m / f). */
   groups: Record<string, { m?: string; f?: string }>;
-  /** At most this many bodies kept loaded (a body is loaded when someone near first needs it). */
+  /** At most this many bodies kept loaded (a body is loaded when someone near first needs it); about 5.6 MB of GPU memory each at a 1024 atlas. */
   loaded: { computer: number; phone: number };
   /** The clip of each gait, by a body's animation set (m / f). */
   clips: Record<string, Record<Gait, ClipId>>;
@@ -49,8 +49,8 @@ export interface RealPeopleDef {
   scale: number;
   /** In a room. */
   indoorScale: number;
-  /** The texture atlas: computer and phone sizes (pixels). */
-  atlas: { computer: number; phone: number };
+  /** The texture atlas (pixels): the hero's on a computer and a phone, and everyone else's (four times less memory than 2048). */
+  atlas: { computer: number; phone: number; crowd: number };
 }
 
 export const REAL_PEOPLE: RealPeopleDef = {
@@ -58,6 +58,12 @@ export const REAL_PEOPLE: RealPeopleDef = {
   wears: {
     cop: ['police'],
     courier: ['delivery'],
+    pensioner: ['adult'],
+    cabbie: ['adult'],
+    tracksuit: ['adult', 'sports'],
+    boss: ['adult', 'business'],
+    crew: ['adult', 'sports'],
+    contact: ['adult'],
     shopkeeper: ['business', 'adult'],
     burger_crew: ['chef', 'adult'],
   },
@@ -81,7 +87,7 @@ export const REAL_PEOPLE: RealPeopleDef = {
     sports: { m: 'Спортист', f: 'Спортистка' },
     wood: { m: 'Дървар' },
   },
-  loaded: { computer: 48, phone: 20 },
+  loaded: { computer: 32, phone: 16 },
   clips: {
     m: { idle: 'm_idle', walk: 'm_walk', run: 'm_run', talk: 'm_talk' },
     f: { idle: 'f_idle', walk: 'f_walk', run: 'f_run', talk: 'm_talk' },
@@ -98,7 +104,7 @@ export const REAL_PEOPLE: RealPeopleDef = {
   minEvery: { computer: 1, phone: 2 },
   scale: 1.08,
   indoorScale: 1,
-  atlas: { computer: 2048, phone: 1024 },
+  atlas: { computer: 2048, phone: 1024, crowd: 1024 },
 };
 
 export const PEOPLE_MODELS = models;

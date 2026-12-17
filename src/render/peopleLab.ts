@@ -76,7 +76,7 @@ floorTex.colorSpace = THREE.SRGBColorSpace;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex }));
 scene.add(floor);
 
-const people = new RealPeople(TOUCH_FIRST);
+const people = new RealPeople(TOUCH_FIRST, true);
 scene.add(people.group);
 
 // ---- what they do
@@ -189,7 +189,10 @@ let cands: Candidate[] = [];
 const pageButtons: HTMLButtonElement[] = [];
 function show(page: number): void {
   for (const p of views) if (p) people.release(p);
-  for (const v of boxViews) scene.remove(v.group);
+  for (const v of boxViews) {
+    scene.remove(v.group);
+    v.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  }
   ids = pages[page]!.ids;
   mid = ((ids.length - 1) * GAP) / 2;
   views = ids.map(() => null);
@@ -248,6 +251,7 @@ function frame(now: number): void {
   walked += v * dt;
   if (facing === 'side') floorTex.offset.set(-walked % 1, 0);
   else floorTex.offset.set(0, walked % 1);
+  people.tick();
   ids.forEach((id, i) => {
     if (!views[i] && people.ready) views[i] = people.make(id);
     const p = views[i];

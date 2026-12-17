@@ -91,8 +91,9 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    responsibility (`tests/structure.test.ts`).
 6. **Imagery and sound.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
    are the minimap and the Tab map and show where parked cars stand; keep the
-   attribution on the menu and the map. Characters, vehicles, effects and UI are drawn
-   in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
+   attribution on the menu and the map. People are real rigged bodies with recorded
+   animation (Microsoft Rocketbox, `npm run build-people` into `public/people/`, served by
+   our server); the faces in portraits, vehicles, effects and UI are drawn in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
    which recording: `scripts/sounds/sounds.json`) into `public/sounds/`, served by our
    server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
    (`core/AudioSynth.ts`; the city around the player: `core/CitySound.ts`); a sound with
@@ -185,7 +186,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts` (marked by a blue column over its door and on both maps: `PLACE_MARK`); a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
-| real animated people (prototype, `?people=1`: rigged bodies near the camera, boxes beyond; a body is loaded when someone near first wears it) | a body or clip: one entry in `scripts/people/people.json` (its `group`: adult, child, police…), then `npm run build-people` (writes `public/people/` and `src/data/peopleModels.json`; a weapon a body carries is left out); which groups each NPC type wears, the groups' words, gaits, distances, how many: `REAL_PEOPLE` in `src/data/people.ts`; drawn by `render/three/RealPeople.ts`; looked at and noted in `peoplelab.html` |
+| real animated people (rigged bodies near the camera, boxes beyond, `?people=0` boxes only; a body is loaded when someone near first wears it) | a body or clip: one entry in `scripts/people/people.json` (its `group`: adult, child, police…), then `npm run build-people` (writes `public/people/` and `src/data/peopleModels.json`; a weapon a body carries is left out); which groups each NPC type wears, the groups' words, gaits, distances, how many: `REAL_PEOPLE` in `src/data/people.ts`; drawn by `render/three/RealPeople.ts`; looked at and noted in `peoplelab.html` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |

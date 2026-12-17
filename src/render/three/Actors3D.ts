@@ -72,7 +72,7 @@ export class Actors3D {
   stats = { vehicles: 0, npcs: 0 };
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
-  /** Real animated people near the camera (`?people=1`, a prototype); null: boxes only. */
+  /** Real animated people near the camera; null: boxes only (`?people=0`). */
   readonly real = wantsRealPeople() ? new RealPeople(TOUCH_FIRST) : null;
   /** This frame's people who may be drawn real, and their box views (reused). */
   private cands: Candidate[] = [];

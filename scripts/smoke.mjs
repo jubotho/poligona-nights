@@ -741,12 +741,12 @@ try {
   gameServer?.kill();
 }
 
-/** Real people (the `?people=1` prototype): the hero and the people near them are rigged, animated bodies; the people lab opens. */
+/** Real people: the hero and the people near them are rigged, animated bodies; the people lab opens. */
 async function peopleChecks() {
   const p = await browser.newPage({ viewport: { width: 960, height: 600 } });
   watch(p);
   const wait = (fn, ms = 20000) => p.waitForFunction(fn, null, { timeout: ms, polling: 100 }).catch(() => {});
-  await p.goto(`${game0}&people=1`);
+  await p.goto(game0);
   await wait(() => window.__renderer?.scene.actors.real?.ready);
   await p.keyboard.press('n');
   await wait(() => window.__me.state === 'playing');
@@ -757,7 +757,7 @@ async function peopleChecks() {
   await wait(() => window.__renderer.scene.actors.real.stats.shown > 0, 10000);
   const real = await p.evaluate(() => ({ ...window.__renderer.scene.actors.real.stats, failed: window.__renderer.scene.actors.real.failed }));
   await p.screenshot({ path: `${outDir}/8-real-people.jpg`, type: 'jpeg', quality: 80 });
-  check('real people (?people=1): the hero is a rigged, animated body', real.shown > 0 && !real.failed, `${real.shown} shown, ${Math.round(real.bytes / 1024)} KB ${real.failed}`);
+  check('real people: the hero is a rigged, animated body', real.shown > 0 && !real.failed, `${real.shown} shown, ${Math.round(real.bytes / 1024)} KB ${real.failed}`);
   await p.goto(`${url}peoplelab.html`);
   await p.waitForTimeout(3000);
   const lab = await p.evaluate(() => ({ cards: document.querySelectorAll('.card').length, groups: document.querySelectorAll('#groups button').length }));

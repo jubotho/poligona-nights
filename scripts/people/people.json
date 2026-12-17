@@ -1,5 +1,5 @@
 {
- "_": "Real people for the ?people=1 prototype: which rigged bodies and which animations are turned into public/people/ by npm run build-people (scripts/people/build.mjs). Sources are Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, Assets/), kept as downloaded in scripts/.cache/people/raw. All bodies share one Biped skeleton, so every clip drives every body. A body's textures (body, head, hair, the things it wears) are packed into one atlas; what it carries that is a weapon is left out (the game is peaceful), so a person is one mesh with one material: one draw call.",
+ "_": "Real people (the game's people near the camera): which rigged bodies and which animations are turned into public/people/ by npm run build-people (scripts/people/build.mjs). Sources are Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, Assets/), kept as downloaded in scripts/.cache/people/raw. All bodies share one Biped skeleton, so every clip drives every body. A body's textures (body, head, hair, the things it wears) are packed into one atlas; what it carries that is a weapon is left out (the game is peaceful), so a person is one mesh with one material: one draw call.",
  "base": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/",
  "bodies": {
   "business_female_01": {

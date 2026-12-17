@@ -5,7 +5,7 @@ import { PEOPLE_MODELS, REAL_PEOPLE } from '../../data/people';
 import type { BodyId, ClipId, Gait } from '../../data/people';
 
 /**
- * Real people (prototype, `?people=1`): rigged bodies with recorded animation for the
+ * Real people: rigged bodies with recorded animation for the
  * people nearest the camera; everyone further stays a box (Batches.ts). Each person is one
  * skinned mesh with one material (its textures are one atlas): one draw call each. All
  * bodies share one skeleton, so one set of clips drives every body; a clip's hip height
@@ -13,9 +13,9 @@ import type { BodyId, ClipId, Gait } from '../../data/people';
  * position, heading and speed, and this picks and blends the gait from the speed.
  */
 
-/** `?people=1` on the page. */
+/** Real people unless the page asks for boxes only (`?people=0`, to compare or on a weak device). */
 export function wantsRealPeople(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('people') === '1';
+  return typeof location === 'undefined' || new URLSearchParams(location.search).get('people') !== '0';
 }
 
 const GAITS: Gait[] = ['idle', 'walk', 'run', 'talk'];
@@ -100,8 +100,11 @@ export class RealPeople {
   private readonly loader = new GLTFLoader();
   private readonly textures = new THREE.TextureLoader();
   private readonly clips = new Map<ClipId, Promise<THREE.AnimationClip>>();
-  private readonly size: number;
-  private readonly phone: boolean;
+  /** The atlas of the hero's body and of everyone else's. */
+  private readonly heroSize: number;
+  private readonly crowdSize: number;
+  /** A body that would not load: the frame to try again at, and how many tries failed. */
+  private broken = new Map<BodyId, { at: number; tries: number }>();
   private made = 0;
   private frame = 0;
   /** The clips are in: bodies can come. */
@@ -111,16 +114,18 @@ export class RealPeople {
   readonly max: number;
   private readonly minEvery: number;
   private readonly maxLoaded: number;
-  /** Drawn real / animated this frame; bodies loaded now; bytes loaded so far. */
+  /** Drawn real / animated this frame; bodies loaded now; bytes those take. */
   stats = { shown: 0, animated: 0, bodies: 0, bytes: 0, loadMs: 0 };
 
-  constructor(phone: boolean) {
-    this.phone = phone;
+  /** `sharp`: every body with the hero's atlas (the people lab). */
+  constructor(phone: boolean, sharp = false) {
     this.near = phone ? REAL_PEOPLE.near.phone : REAL_PEOPLE.near.computer;
     this.max = phone ? REAL_PEOPLE.max.phone : REAL_PEOPLE.max.computer;
     this.minEvery = phone ? REAL_PEOPLE.minEvery.phone : REAL_PEOPLE.minEvery.computer;
     this.maxLoaded = phone ? REAL_PEOPLE.loaded.phone : REAL_PEOPLE.loaded.computer;
-    this.size = phone ? REAL_PEOPLE.atlas.phone : REAL_PEOPLE.atlas.computer;
+    this.heroSize = phone ? REAL_PEOPLE.atlas.phone : REAL_PEOPLE.atlas.computer;
+    // the lab looks closely at every body: all at the hero's sharpness
+    this.crowdSize = sharp ? this.heroSize : Math.min(this.heroSize, REAL_PEOPLE.atlas.crowd);
     // the clips first (every body plays them), then the hero; every other body when someone near needs it
     const t0 = performance.now();
     const ids = [...new Set(Object.values(REAL_PEOPLE.clips).flatMap((set) => Object.values(set)))];
@@ -150,17 +155,42 @@ export class RealPeople {
     this.wanted.set(id, this.frame);
     const b = this.bodies.get(id);
     if (b || !this.ready || this.loading.has(id) || this.loading.size >= 4) return b ?? null;
+    // one that failed waits longer each time (a missing file, a phone out of signal), then gives up
+    const broken = this.broken.get(id);
+    if (broken && (broken.tries >= 5 || this.frame < broken.at)) return null;
     this.loading.add(id);
-    loadBody(id, this.size, this.loader, this.textures, (c) => this.clip(c))
+    const size = this.sizeOf(id);
+    loadBody(id, size, this.loader, this.textures, (c) => this.clip(c))
       .then((body) => {
         this.bodies.set(id, body);
-        const m = PEOPLE_MODELS.bodies[id];
-        this.stats.bytes += m.bytes.glb + (this.phone ? m.bytes.atlas.phone : m.bytes.atlas.computer);
+        this.broken.delete(id);
+        this.failed = '';
+        this.stats.bytes += this.bytesOf(id);
         this.unloadSome();
       })
-      .catch((e: unknown) => this.fail(e))
+      .catch((e: unknown) => {
+        const tries = (broken?.tries ?? 0) + 1;
+        this.broken.set(id, { at: this.frame + 300 * 2 ** tries, tries });
+        this.fail(e);
+      })
       .finally(() => this.loading.delete(id));
     return null;
+  }
+
+  private sizeOf(id: BodyId): number {
+    return id === REAL_PEOPLE.hero ? this.heroSize : this.crowdSize;
+  }
+
+  /** What a loaded body took to download. */
+  private bytesOf(id: BodyId): number {
+    const m = PEOPLE_MODELS.bodies[id];
+    const atlas = this.sizeOf(id) === REAL_PEOPLE.atlas.computer ? m.bytes.atlas.computer : m.bytes.atlas.phone;
+    return m.bytes.glb + atlas;
+  }
+
+  /** One frame passed: for a page that poses people itself and never calls `draw` (the people lab). */
+  tick(): void {
+    this.frame++;
   }
 
   /** Over the limit: the bodies nobody has needed for longest, and nobody wears, are let go. */
@@ -185,8 +215,7 @@ export class RealPeople {
         p.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
       }
       this.free.delete(id);
-      const m = PEOPLE_MODELS.bodies[id];
-      this.stats.bytes -= m.bytes.glb + (this.phone ? m.bytes.atlas.phone : m.bytes.atlas.computer);
+      this.stats.bytes -= this.bytesOf(id);
     }
     this.stats.bodies = this.bodies.size;
   }

@@ -29,19 +29,18 @@ entry. The prototype (loader, flattening and batching, lamps, quality-step dista
 and the measurements stay on branch `proto/car-models` (`docs/car-models.md` there and
 here) for when a library that covers the whole fleet turns up.
 
-**Real animated people are being tried, not switched to.** With realism the focus, the
-owner asked for an assessment of real, rigged people that walk, run and stand with
-recorded animation, and their weight on a phone; changing rule 6 (characters drawn in
-code) stays the owner's call. The prototype is on the branch `prototype/real-people`:
-`?people=1` in the game, and a page to look at them and write notes on each, as for the
+**People are real, rigged and animated.** With realism the focus, the owner asked for an
+assessment of real people that walk, run and stand with recorded animation, and their
+weight on a phone, and a page to look at them and write notes on each, as for the
 sounds: "можеш да направиш една отделна страница … за да си ги гледаме и коментираме"
-(`peoplelab.html`). The owner approved downloading the sources (Microsoft Rocketbox,
-four bodies and seven animations) before they were fetched. Asked how easy more kinds
-of people are, the owner said to add them all, "добави всичко, дрехите не се
-притеснявай" (each body keeps its own clothes for now): all 115 Rocketbox bodies, by
-group (adults, children, police, construction, medical…), downloaded with the owner's
-yes; what one carries that is a weapon is left out, and a body is loaded only when
-someone near wears it.
+(`peoplelab.html`). Asked how easy more kinds of people are, the owner said to add them
+all, "добави всичко, дрехите не се притеснявай" (each body keeps its own clothes for
+now): all 115 Microsoft Rocketbox bodies, by group (adults, children, police,
+construction, medical…); what one carries that is a weapon is left out, and a body is
+loaded only when someone near wears it. The owner approved every download before it was
+fetched. Then: "направо ги слагай в играта, за да видим": real people are the game's
+look for everyone (rule 6 changed: people are no longer drawn in code), the boxes stay
+for the far ones and with `?people=0`.
 
 **The city sounds real.** The owner asked for ready recordings of the city: traffic far
 off, birds in the morning, crickets and dogs in the evening, real sirens, steps, doors,
