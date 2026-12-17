@@ -28,8 +28,9 @@ export class VehicleUse {
       bestD = maxDist;
     for (const v of this.s.g.vehicleGrid.queryRadius(p.x, p.y, maxDist + 6 * M)) {
       if (!v.alive || v.wreck || v.onFire || v.towedById) continue; // a trailer has no seat
-      // another player at the wheel, or another player's own or quest car: not yours to take
-      if (v.driver === 'player' || (v.owner && v.owner !== this.s.id && v.persistent)) continue;
+      // another player at the wheel: in beside them, if a seat is free and the car stands;
+      // another player's own or quest car with nobody at the wheel: not yours to take
+      if (v.driver === 'player' ? !this.canRide(v) : v.owner && v.owner !== this.s.id && v.persistent) continue;
       const c = Math.cos(v.angle),
         s = Math.sin(v.angle);
       const lx = (p.x - v.x) * c + (p.y - v.y) * s,
@@ -43,11 +44,34 @@ export class VehicleUse {
     return best;
   }
 
+  /** Another player drives `v`: a seat is free beside them and the car (almost) stands. */
+  canRide(v: Vehicle): boolean {
+    const g = this.s.g;
+    if (v.driver !== 'player' || v.driverSlot === this.s.id || !g.slot(v.driverSlot)) return false;
+    const seats = v.def.seats ?? WORLD_CONFIG.ride.seats;
+    return Math.abs(v.speed) < WORLD_CONFIG.ride.stopped * M && g.inCar(v).length < seats;
+  }
+
+  /** In beside another player, who drives: this one only rides. */
+  ride(v: Vehicle): void {
+    const s = this.s;
+    const p = s.player;
+    if (p.vehicle || p.dead || !this.canRide(v)) return;
+    p.vehicle = v;
+    p.vx = p.vy = 0;
+    p.place(v.x, v.y, v.angle);
+    s.g.audio.door(v.x, v.y);
+  }
+
   enter(v: Vehicle): void {
     const s = this.s;
     const g = s.g;
     const p = s.player;
-    if (p.vehicle || p.dead || v.wreck || v.onFire || v.driver === 'player') return;
+    if (v.driver === 'player') {
+      this.ride(v);
+      return;
+    }
+    if (p.vehicle || p.dead || v.wreck || v.onFire) return;
     const hijacked = v.driver === 'ai';
     const police = v.brain?.faction === 'police';
     if (hijacked) {
@@ -79,13 +103,14 @@ export class VehicleUse {
     s.bus.emit('VEHICLE_ENTERED', { vehicle: v, stolen });
   }
 
-  /** Step out on the driver's side (or wherever there is room). */
+  /** Step out on the driver's side (or wherever there is room); one riding along, on the other side, once the car stands. */
   leave(force = false): boolean {
     const s = this.s;
     const g = s.g;
     const p = s.player;
     const v = p.vehicle;
     if (!v) return false;
+    if (v.driverSlot !== s.id) return this.getOff(v, force);
     if (!force && Math.abs(v.speed) > 9 * M) {
       s.messages.notify(TEXT.notice.tooFast, '#ffc233');
       return false;
@@ -121,6 +146,35 @@ export class VehicleUse {
     v.passengers = [];
     g.audio.door(v.x, v.y);
     s.bus.emit('VEHICLE_EXITED', { vehicle: v });
+    return true;
+  }
+
+  /** Out of a car someone else drives (or nobody does now), on the passenger's side. */
+  private getOff(v: Vehicle, force: boolean): boolean {
+    const s = this.s;
+    const g = s.g;
+    const p = s.player;
+    // out of a car that burns as soon as a driver may, else once it (almost) stands
+    const most = v.onFire ? 9 : WORLD_CONFIG.ride.stopped;
+    if (!force && Math.abs(v.speed) >= most * M) {
+      s.messages.notify(TEXT.notice.rideStop, '#ffc233');
+      return false;
+    }
+    const side = v.halfW + p.radius + 0.25 * M;
+    const options: [number, number][] = [[0, side], [0, -side], [-v.halfL - p.radius - 4, 0], [v.halfL + p.radius + 4, 0]];
+    let pos = v.localToWorld(0, side);
+    for (const [lx, ly] of options) {
+      const c = v.localToWorld(lx, ly);
+      if (!g.world.isInsideBuilding(c.x, c.y)) {
+        pos = c;
+        break;
+      }
+    }
+    p.vehicle = null;
+    p.place(pos.x, pos.y, v.angle);
+    p.vx = v.vx * 0.4;
+    p.vy = v.vy * 0.4;
+    g.audio.door(v.x, v.y);
     return true;
   }
 
@@ -176,11 +230,17 @@ export class VehicleUse {
     const s = this.s;
     const g = s.g;
     const p = s.player;
-    if (p.vehicle) {
+    // the car one rode in is gone (taken off the street): they stand where it was
+    if (p.vehicle && !p.vehicle.alive) {
+      p.vehicle = null;
+      p.vx = p.vy = 0;
+    }
+    const v = s.driving;
+    if (v) {
       s.stats.distanceDriven += dist(this.lastDriveX, this.lastDriveY, p.x, p.y) / M;
       this.lastDriveX = p.x;
       this.lastDriveY = p.y;
-      p.vehicle.lastUsed = g.time;
+      v.lastUsed = g.time;
     }
     // a wrecked home car is replaced once its wreck is gone and nobody is looking at the kerb
     if (this.homeCar && !this.homeCar.alive) {

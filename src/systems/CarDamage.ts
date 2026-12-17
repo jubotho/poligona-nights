@@ -27,7 +27,8 @@ export class CarDamage {
     if (driver && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
     const caught = v.damage(amount, by !== null);
     if (by) v.lastHitBy = by.id;
-    if (caught && driver) driver.messages.notify(TEXT.notice.fire(driver.input.touch), '#ff4d5e');
+    // everyone in it hears that it burns: the driver and those riding along
+    if (caught) for (const s of this.g.inCar(v)) s.messages.notify(TEXT.notice.fire(s.input.touch), '#ff4d5e');
   }
 
   /**
@@ -45,11 +46,11 @@ export class CarDamage {
     if (v.wreck) return;
     const byPlayer = v.lastHitByPlayer;
     const by = byPlayer ? g.slot(v.lastHitBy) : null;
-    const driver = g.driverOf(v);
-    if (driver) {
-      driver.vehicleUse.leave(true);
-      driver.player.invuln = 0;
-      driver.life.damage(400, 'explosion');
+    // everyone still in it, the driver and those riding along, ends up in hospital
+    for (const s of g.inCar(v)) {
+      s.vehicleUse.leave(true);
+      s.player.invuln = 0;
+      s.life.damage(400, 'explosion');
     }
     blowParts(v);
     v.wreck = true;

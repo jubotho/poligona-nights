@@ -69,12 +69,14 @@ function car(o: {
   drive?: Partial<(typeof DRIVE)[Size]>;
   /** Its recorded engine (`ENGINE_SOUNDS` in `sounds.ts`), played over its engine voice's note. */
   recorded?: string;
+  /** People it seats, the driver too, when not the usual (a two-seater). */
+  seats?: number;
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   const suv = o.shape.kind === 'suv';
   const drive = { ...DRIVE[o.size], ...o.drive };
   return {
-    id: o.id, name: o.name, length, width, ...drive, engine: { ...drive.engine, recorded: o.recorded },
+    id: o.id, name: o.name, seats: o.seats, length, width, ...drive, engine: { ...drive.engine, recorded: o.recorded },
     horn: pickBy(o.id, HORNS[o.size]),
     colors: o.colors,
     trafficWeight: o.weight, parkedWeight: o.weight, driver: 'civilian', crew: [], siren: false,
@@ -337,7 +339,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // C190 AMG GT R: 4551 × 2007 × 1284 mm, wheelbase 2630 mm; 0–100 in 3.6 s, 318 km/h. Hot-vee V8, the cabin far back.
-    id: 'amggt', name: 'Mercedes-AMG GT R', size: 'super', dims: [4.551, 2.007, 1.284, 2.63], weight: 0.3, recorded: 'c7',
+    id: 'amggt', name: 'Mercedes-AMG GT R', size: 'super', seats: 2, dims: [4.551, 2.007, 1.284, 2.63], weight: 0.3, recorded: 'c7',
     colors: ['#3f5b2a', '#3f5b2a', C.silver, C.black, C.white, '#9b1b21'],
     shape: { kind: 'coupe', ground: 0.22, nose: 0.66, belt: 0.9, beltRise: 0.04, bonnet: 1.9, windscreen: 0.82, rearWindow: 0.92, deck: 0.22, tumblehome: 0.74, pillars: B('body', 0.32, C.black), corner: 0.46, lamps: { front: 0.7, rear: 0.86 }, wheel: 0.355 },
     face: {
@@ -367,7 +369,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // Huracán EVO: 4520 × 1933 × 1165 mm, wheelbase 2620 mm; 0–100 in 2.9 s, 325 km/h. A V10 that screams to 8500 rpm, behind the seats.
-    id: 'huracan', name: 'Lamborghini Huracán EVO', size: 'super', dims: [4.52, 1.933, 1.165, 2.62], weight: 0.2, recorded: 'testarossa',
+    id: 'huracan', name: 'Lamborghini Huracán EVO', size: 'super', seats: 2, dims: [4.52, 1.933, 1.165, 2.62], weight: 0.2, recorded: 'testarossa',
     colors: ['#5fb31f', '#5fb31f', '#f2b705', C.white, C.black, C.grey, '#2e5288'],
     shape: { kind: 'coupe', ground: 0.17, nose: 0.55, belt: 0.82, beltRise: 0.08, bonnet: 1.05, windscreen: 1.05, rearWindow: 0.62, deck: 0.82, tumblehome: 0.7, pillars: B('body', 0.42, C.black), corner: 0.44, lamps: { front: 0.64, rear: 0.78 }, wheel: 0.35 },
     face: {

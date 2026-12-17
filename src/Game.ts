@@ -176,6 +176,11 @@ export class Game {
     return null;
   }
 
+  /** Every player in a car: its driver and those riding with them. */
+  inCar(v: Vehicle): Slot[] {
+    return this.slots.filter((s) => s.player.vehicle === v);
+  }
+
   /** The player driving this car, if a player drives it. */
   driverOf(v: Vehicle): Slot | null {
     return v.driver === 'player' ? this.slot(v.driverSlot) : null;

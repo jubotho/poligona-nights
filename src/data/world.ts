@@ -81,6 +81,12 @@ export const WORLD_CONFIG = {
    */
   routes: { perStep: 1000, atOnce: 400, offRoute: 45, moved: 25, retry: 150, chase: { visits: 6000, haste: 2 } },
   /**
+   * Riding in another player's car: in beside them (they drive, you only ride) and out
+   * again only while it stands almost still (`stopped` m/s). A car seats `seats` people,
+   * the driver too, unless its vehicle says otherwise (`seats`).
+   */
+  ride: { stopped: 1.5, seats: 4 },
+  /**
    * Your car: one of the top cars, picked at random (`g.rng`) each time a player comes into
    * the game. A new game starts behind its wheel (`startInside`). It is yours (driving off
    * in it is no theft), it is never cleared away, and the same one is waiting at `at` after

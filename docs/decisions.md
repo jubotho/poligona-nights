@@ -14,6 +14,20 @@ the repository is public.
 
 ## 2026-12-17
 
+**One player can ride in another's car.** The owner: "докато играч А кара кола - играч Б
+да може да влезе / но играч Б само се вози и не може да управлява / може да слезе със
+същите правила - автомобила трябва да е почти напълно спрян". F by a car another player
+drives takes a free seat (a car seats four with the driver, a two-seater two, a van three, a lorry two) while
+it stands almost still (1.5 m/s), and out again only then; a rider's keys and horn do
+nothing to the car, which their browser runs on its driver's controls, as it does the cars
+round it. When the driver gets out, the riders stay in the standing car until they get out
+too. Everyone in a car feels its knocks, is told it burns, and goes to hospital if it blows
+up with them in it; out of a burning car they may jump as a driver may. A rider's quest
+never takes the driver's car for theirs. To tell a driver from a rider a browser now knows
+its player, and the others, by the server's slot ids (it had ids of its own, so a car's
+`driverSlot` and `owner` never matched them there). A change to how the shared world
+works: a pull request into `multiplayer`, tried on mp.poligona.net.
+
 **The start screen tells what is new.** "при нова версия - давай какво е новото
 последните 5 версии / всеки комит в мейн - е нова версия и трябва да носи какво е новото
 … измисли как да го организираш … текстовете трябва да са кратки". Each commit tells it

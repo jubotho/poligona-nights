@@ -93,10 +93,14 @@ export class Prediction {
     return true;
   }
 
-  /** One step of the present: the player's controls are on their car or hero (`PlayerControls.drive`). */
+  /**
+   * One step of the present: the player's controls are on their car or hero
+   * (`PlayerControls.drive`). A car they only ride in runs on its driver's controls,
+   * as told, like the cars round them.
+   */
   step(seq: number, dt: number): void {
     const p = this.me.player;
-    const v = p.vehicle;
+    const v = this.me.driving;
     this.done.push({
       seq,
       car: v ? { ...v.input } : null,
@@ -151,9 +155,9 @@ export class Prediction {
     const walk = p.walkPhase,
       jumping = p.wantJump;
     const counters: Counters[] = this.group.map((v) => ({ v, rpm: v.rpm, gear: v.gear, impactCooldown: v.impactCooldown, hornTimer: v.hornTimer }));
+    const driving = this.me.driving;
     for (const d of this.done) {
-      const v = p.vehicle;
-      if (v) Object.assign(v.input, d.car ?? { throttle: 0, brake: 0, steer: 0, handbrake: false });
+      if (driving) Object.assign(driving.input, d.car ?? { throttle: 0, brake: 0, steer: 0, handbrake: false });
       p.moveX = d.moveX;
       p.moveY = d.moveY;
       p.wantRun = d.run;

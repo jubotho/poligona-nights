@@ -11,6 +11,8 @@ import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { SharedClient } from '../src/net/SharedClient';
 import { NET } from '../src/data/net';
+import { TEXT } from '../src/data/text';
+import type { Intent } from '../src/game/Intents';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
 import { clearDents } from '../src/systems/Dents';
@@ -208,7 +210,7 @@ describe('the shared world', () => {
 
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
-    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
@@ -248,6 +250,127 @@ describe('the shared world', () => {
     expect(back).toBeLessThan(0.2 * M);
   });
 
+  it('a browser knows its player by the server\'s id, and drives its car at once, before the server answers', () => {
+    const g = sharedWorld();
+    const seat = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const input = new InputManager(null);
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const client = new SharedClient(c, me, net, () => 0);
+    const snap = seat.snapshot(g, news());
+    for (const h of handlers) h(snap!);
+    expect(me.driving).toBe(me.player.vehicle);
+    expect(me.driving).not.toBeNull();
+    input.hold('up');
+    for (let i = 0; i < 30; i++) client.step(1 / 60);
+    expect(me.driving!.input.throttle).toBe(1);
+    expect(me.driving!.speed).toBeGreaterThan(2 * 14);
+  });
+
+  it('one rides in another\'s car: in beside them, only the driver drives, out once it stands', () => {
+    const g = sharedWorld();
+    const a = new Seat(), b = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    const ana = a.slot!, bobi = b.slot!;
+    const car = ana.player.vehicle!;
+    // Боби gets out of his car and walks up to Ана's: F asks to ride with her
+    bobi.vehicleUse.leave(true);
+    const door = car.localToWorld(0, car.halfW + 1 * 14);
+    bobi.player.place(door.x, door.y, 0);
+    let seq = 1;
+    const tick = (heldA: StepCmd['held'], heldB: StepCmd['held'], intentB: Intent | null = null): void => {
+      a.receive(g, { t: 'cmd', seq, steps: [step(heldA)], intents: [] }, new Set());
+      b.receive(g, { t: 'cmd', seq, steps: [step(heldB)], intents: intentB ? [[seq, intentB]] : [] }, new Set());
+      seq++;
+      a.beforeStep();
+      b.beforeStep();
+      g.uiTime += 1 / 60;
+      g.step(1 / 60);
+      a.afterStep();
+      b.afterStep();
+    };
+    tick([], []);
+    expect(bobi.interaction.prompt).toBe(TEXT.prompt.ride('Ана'));
+    tick([], [], { do: 'interact' });
+    expect(bobi.player.vehicle).toBe(car);
+    expect(bobi.driving).toBeNull();
+    expect(ana.driving).toBe(car);
+    // his keys do nothing to her car: no gas, no wheel, no horn
+    const still = { x: car.x, y: car.y };
+    for (let i = 0; i < 90; i++) tick([], ['up', 'left'], i === 10 ? { do: 'horn' } : null);
+    expect(Math.hypot(car.x - still.x, car.y - still.y)).toBeLessThan(0.3 * 14);
+    expect(car.hornTimer).toBe(0);
+    // she drives: he goes with her, and cannot get out while it moves
+    for (let i = 0; i < 150; i++) tick(['up'], []);
+    expect(Math.hypot(car.x - still.x, car.y - still.y)).toBeGreaterThan(10 * 14);
+    expect(Math.hypot(bobi.player.x - car.x, bobi.player.y - car.y)).toBeLessThan(0.5 * 14);
+    tick(['up'], [], { do: 'interact' });
+    expect(bobi.player.vehicle).toBe(car);
+    // stopped: out beside it, on foot; she still drives
+    for (let i = 0; i < 400 && Math.abs(car.speed) > 0.5 * 14; i++) tick(['action'], []);
+    tick([], [], { do: 'interact' });
+    expect(bobi.player.vehicle).toBeNull();
+    expect(ana.driving).toBe(car);
+    expect(Math.hypot(bobi.player.x - car.x, bobi.player.y - car.y)).toBeLessThan(4 * 14);
+  });
+
+  it('a browser riding in another player\'s car shows it where the server has it, driven by its driver', () => {
+    const g = sharedWorld();
+    const seat = new Seat(), driver = new Seat();
+    driver.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    const car = driver.slot!.player.vehicle!;
+    seat.slot!.vehicleUse.leave(true);
+    seat.slot!.player.place(car.x, car.y + (car.halfW + 1 * 14), 0);
+    seat.slot!.vehicleUse.enter(car);
+    expect(seat.slot!.player.vehicle).toBe(car);
+
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const input = new InputManager(null);
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    let clock = 0;
+    const client = new SharedClient(c, me, net, () => clock);
+    const deliver = (): void => {
+      const snap = seat.snapshot(g, news());
+      if (snap) for (const h of handlers) h(snap);
+    };
+    deliver();
+    expect(me.player.vehicle?.id).toBe(car.id);
+    expect(me.driving).toBeNull();
+    // he holds the gas and the wheel in his browser, she drives straight on hers
+    input.hold('up');
+    input.hold('right');
+    let worst = 0;
+    for (let i = 0; i < 4 * 60; i++) {
+      clock += 1 / 60;
+      client.step(1 / 60);
+      client.frame(1 / 60);
+      driver.receive(g, { t: 'cmd', seq: i + 2, steps: [step(i < 150 ? ['up'] : [])], intents: [] }, new Set());
+      seat.beforeStep();
+      driver.beforeStep();
+      g.uiTime += 1 / 60;
+      g.step(1 / 60);
+      seat.afterStep();
+      driver.afterStep();
+      if (i % 2 === 1) deliver();
+      if (i > 30) worst = Math.max(worst, Math.hypot(me.player.vehicle!.x - car.x, me.player.vehicle!.y - car.y) / 14);
+    }
+    expect(Math.hypot(car.x - seat.slot!.player.x, car.y - seat.slot!.player.y)).toBeLessThan(0.5 * 14);
+    // the browser's picture of the car stays with the server's, a step or two apart at most
+    expect(worst).toBeLessThan(3);
+    expect(Math.abs(me.player.vehicle!.steerAngle)).toBeLessThan(0.05);
+  });
+
   it('a browser moves its own car ahead of the server and draws the world and the others as told', () => {
     const g = sharedWorld();
     const seat = new Seat(), other = new Seat();
@@ -258,7 +381,7 @@ describe('the shared world', () => {
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
     const input = new InputManager(null);
-    const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
@@ -307,7 +430,7 @@ describe('the shared world', () => {
     seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
-    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
@@ -356,7 +479,7 @@ describe('the shared world', () => {
     seat.receive(g, { t: 'join', name: 'Ана', save: brought as never, touch: false }, new Set());
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
-    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
     const handlers: ((m: ServerMsg) => void)[] = [];
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: () => {} } as unknown as NetClient;
     const client = new SharedClient(c, me, net, () => 0);
@@ -412,7 +535,7 @@ describe('the shared world', () => {
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
     const input = new InputManager(null);
-    const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
     const up: { at: number; m: ClientMsg }[] = [];

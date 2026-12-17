@@ -43,8 +43,9 @@ export class StoryHost implements QuestHost, DialogHost {
     return this.s.wanted.level;
   }
   questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look: number } {
-    const v = this.s.player.vehicle;
-    const b = v ?? this.s.player;
+    // where they are is where the car is, whoever drives it; what car they have is the one they drive
+    const b = this.s.player.vehicle ?? this.s.player;
+    const v = this.s.driving;
     return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.s.player.lookYaw };
   }
   tagged(tag: string): TaggedState {
@@ -59,10 +60,10 @@ export class StoryHost implements QuestHost, DialogHost {
     return { exists: false, alive: false, x: 0, y: 0 };
   }
   passengerTags(): string[] {
-    return (this.s.player.vehicle?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
+    return (this.s.driving?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
   }
   claimPlayerVehicle(tag: string): void {
-    const v = this.s.player.vehicle;
+    const v = this.s.driving;
     if (v) {
       v.tag = tag;
       v.owner = this.s.id;

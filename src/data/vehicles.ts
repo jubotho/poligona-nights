@@ -10,6 +10,8 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 export interface VehicleDef {
   id: string;
   name: string;
+  /** People it seats, the driver too (`WORLD_CONFIG.ride.seats` when left out). */
+  seats?: number;
   /** Metres. */
   length: number;
   width: number;

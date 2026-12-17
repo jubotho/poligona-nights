@@ -9,6 +9,7 @@ import type { Vec2 } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { IntelMarker } from '../entities/Entity';
 import { Player } from '../entities/Player';
+import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import { DialogSystem } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
@@ -39,6 +40,11 @@ export interface SlotOptions {
   audio: AudioSynth;
   /** The name over their hero and their car. */
   name?: string;
+  /**
+   * Their id, when it is given (a browser in the shared world takes the server's for its
+   * own player and the others, so a car's `driverSlot` and `owner` mean the same there).
+   */
+  id?: number;
 }
 
 /**
@@ -102,7 +108,7 @@ export class Slot {
     readonly g: Game,
     opts: SlotOptions,
   ) {
-    this.id = g.newId();
+    this.id = opts.id ?? g.newId();
     this.name = opts.name ?? '';
     this.input = opts.input;
     this.audio = opts.audio;
@@ -212,9 +218,10 @@ export class Slot {
     } else {
       // out of the action (the menu; paused, on the map or taking a picture in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
-      if (p.vehicle) {
-        p.vehicle.input.throttle = p.vehicle.input.steer = 0;
-        p.vehicle.input.brake = 1;
+      const v = this.driving;
+      if (v) {
+        v.input.throttle = v.input.steer = 0;
+        v.input.brake = 1;
       }
     }
   }
@@ -269,6 +276,12 @@ export class Slot {
   }
 
   // ================================================================ helpers
+  /** The car this player drives: null on foot, and when they ride in someone else's. */
+  get driving(): Vehicle | null {
+    const v = this.player.vehicle;
+    return v && v.driverSlot === this.id ? v : null;
+  }
+
   /** The player's body: the vehicle being driven, or the player on foot. */
   focus(): Vec2 {
     return this.player.vehicle ?? this.player;

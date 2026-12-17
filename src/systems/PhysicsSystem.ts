@@ -309,8 +309,9 @@ export class PhysicsSystem {
       if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55);
       return;
     }
-    g.driverOf(v)?.camera.addTrauma(k * 0.55);
-    if (other) g.driverOf(other)?.camera.addTrauma(k * 0.55);
+    // felt by everyone in either car, those riding along too
+    for (const s of g.inCar(v)) s.camera.addTrauma(k * 0.55);
+    if (other) for (const s of g.inCar(other)) s.camera.addTrauma(k * 0.55);
   }
 
   /**
