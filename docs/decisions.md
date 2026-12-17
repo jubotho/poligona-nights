@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**Every vehicle sounds like a real engine.** The owner found all four recorded engines
+"доста готини" and approved every download from the free bundles: "сваляй на воля и
+вкарвай в симулатора… колкото повече и по-яки, толкова по-добре"; the owner listens on
+the sound lab and gives feedback. Twenty engines (a 911 SC flat six, a Ferrari 488, a
+Testarossa, Camaro and Corvette V8s, a 370Z V6, an S2000, an RX-7, an Octavia 1.6, a
+Polonez, a Cummins diesel, a Volvo lorry…) are cut from takes held at steady revs, and
+every vehicle has one; recordings with no held revs (only idling and blips) and pairs of
+loops whose pitches could not be matched were left out.
+
 **All of Sofia goes into `main`: poligona.net plays on the whole city.** Having driven
 tiles.poligona.net ("това е страшно добро"), and told that `main` still played on the
 district: "всичко качи на мейн". The branch `tiles` is merged into `main` and
