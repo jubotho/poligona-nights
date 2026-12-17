@@ -1,7 +1,7 @@
 import { PLACE_MARK } from '../../data/interiors';
 import { TEXT } from '../../data/text';
-import { M, TAU, dist } from '../../core/math';
-import type { AABB } from '../../core/math';
+import { M, TAU, dist, polylineLength } from '../../core/math';
+import type { AABB, Vec2 } from '../../core/math';
 import { getCharacter } from '../../data/characters';
 import { QUESTS } from '../../data/quests';
 import { unproject } from '../../world/GeoProjection';
@@ -20,12 +20,16 @@ interface StreetLabel {
   rank: number;
 }
 
+/** Metres between two labels of one street's name where the map is drawn from its overview. */
+const FAR_LABELS = 2500;
+
 /** The full-screen tactical map (Tab): satellite photo, labels, blips, waypoint. */
 export class TacticalMap {
   private placed: Rect[] = [];
   private streetLabels: StreetLabel[] = [];
   /** The map's `rev` the labels were made for: they are made again when its cells change. */
   private labelsOf = -1;
+  private labelsFar: WorldMap['overview'] = null;
 
   constructor(
     private readonly k: HudKit,
@@ -33,22 +37,26 @@ export class TacticalMap {
     private readonly world: WorldMap,
   ) {}
 
-  /** One label per street name, on its longest piece: of the streets the map holds now. */
+  /**
+   * One label per street name, on its longest piece: of the streets the map holds now, and,
+   * where it holds none, of the main streets of the whole map (its overview), there one
+   * label a name every `FAR_LABELS` metres or so (a boulevard crosses the whole city).
+   */
   private labels(): StreetLabel[] {
     const world = this.world;
-    if (this.labelsOf === world.rev) return this.streetLabels;
+    if (this.labelsOf === world.rev && this.labelsFar === world.overview) return this.streetLabels;
     this.labelsOf = world.rev;
+    this.labelsFar = world.overview;
     const best = new Map<string, { len: number; label: StreetLabel }>();
-    for (const r of world.roads) {
-      if (!r.name || r.foot || r.length < 30 * M) continue;
+    const take = (key: string, r: { name: string; pts: Vec2[]; rank: number }, length: number): void => {
       let acc = 0,
         mid: StreetLabel | null = null;
       for (let i = 0; i + 1 < r.pts.length; i++) {
         const a = r.pts[i]!,
           b = r.pts[i + 1]!;
         const l = dist(a.x, a.y, b.x, b.y);
-        if (acc + l >= r.length / 2) {
-          const t = l > 0 ? (r.length / 2 - acc) / l : 0;
+        if (acc + l >= length / 2) {
+          const t = l > 0 ? (length / 2 - acc) / l : 0;
           let ang = Math.atan2(b.y - a.y, b.x - a.x);
           if (ang > Math.PI / 2) ang -= Math.PI;
           if (ang < -Math.PI / 2) ang += Math.PI;
@@ -57,9 +65,16 @@ export class TacticalMap {
         }
         acc += l;
       }
-      if (!mid || !world.inBounds(mid.x, mid.y)) continue;
-      const prev = best.get(r.name);
-      if (!prev || r.length > prev.len) best.set(r.name, { len: r.length, label: mid });
+      if (!mid || !world.inBounds(mid.x, mid.y)) return;
+      const k = key || `${r.name}@${Math.floor(mid.x / (FAR_LABELS * M))},${Math.floor(mid.y / (FAR_LABELS * M))}`;
+      const prev = best.get(k);
+      if (!prev || length > prev.len) best.set(k, { len: length, label: mid });
+    };
+    for (const r of world.roads) if (r.name && !r.foot && r.length >= 30 * M) take(r.name, r, r.length);
+    for (const r of world.overview?.roads ?? []) {
+      if (!r.name || world.holds(r.id)) continue;
+      const length = polylineLength(r.pts);
+      if (length >= 60 * M) take('', r, length);
     }
     return (this.streetLabels = [...best.values()].map((b) => b.label).sort((a, b) => b.rank - a.rank));
   }
@@ -255,6 +270,10 @@ export class TacticalMap {
     for (const s of this.labels()) {
       if (s.rank < 6 && z < 0.075) continue;
       if (s.rank < 5 && z < 0.12) continue;
+      // from far off (a city across the screen) only the greater streets are named
+      if (s.rank < 7 && z < 0.02) continue;
+      if (s.rank < 8 && z < 0.011) continue;
+      if (s.rank < 9 && z < 0.0065) continue;
       const x = sx(s.x),
         y = sy(s.y);
       if (!on(x, y)) continue;

@@ -42,3 +42,10 @@ export const MAP_CELLS = {
    */
   overview: { roadRank: 6, areaM2: 12000, areaKinds: ['park', 'grass', 'scrub', 'water', 'pitch'] as AreaKind[], roadTol: 0.6, areaTol: 3 },
 };
+
+/**
+ * The Tab map's zoom, in screen px per world px: `in` on a street; out to `out` on any
+ * map, and on one wider than the screen at that on out until the whole of it is across
+ * the screen, never past `far`.
+ */
+export const MAP_ZOOM = { in: 0.42, out: 0.03, far: 0.004 };

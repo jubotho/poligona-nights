@@ -1,5 +1,6 @@
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
+import { MAP_ZOOM } from '../data/map';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
 import type { Intent } from './Intents';
@@ -226,7 +227,10 @@ export class PlayerControls {
     const s = this.s;
     const m = s.input.mouse,
       ui = s.ui;
-    if (s.input.zoom !== 1) ui.mapZoom = clamp(ui.mapZoom * s.input.zoom, 0.03, 0.42);
+    // out until the whole map is across the screen (a city: far), in to a street
+    const bounds = s.g.world.bounds;
+    const out = Math.min(MAP_ZOOM.out, Math.max(MAP_ZOOM.far, s.camera.viewW / (bounds.maxX - bounds.minX)));
+    if (s.input.zoom !== 1) ui.mapZoom = clamp(ui.mapZoom * s.input.zoom, out, MAP_ZOOM.in);
     if (m.pressed) ui.mapDrag = { x: m.x, y: m.y, moved: 0 };
     if (ui.mapDrag && m.down) {
       const dx = m.x - ui.mapDrag.x,
@@ -247,8 +251,7 @@ export class PlayerControls {
       }
       ui.mapDrag = null;
     }
-    const b = s.g.world.bounds;
-    ui.mapCx = clamp(ui.mapCx, b.minX, b.maxX);
-    ui.mapCy = clamp(ui.mapCy, b.minY, b.maxY);
+    ui.mapCx = clamp(ui.mapCx, bounds.minX, bounds.maxX);
+    ui.mapCy = clamp(ui.mapCy, bounds.minY, bounds.maxY);
   }
 }
