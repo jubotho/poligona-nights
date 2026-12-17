@@ -176,6 +176,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   the start (its own traffic, people, phones): it asks that part for places by name and
   builds its road graphs, all thrown away on joining. A picture of the server's street
   there would be cheaper on a phone.
+- **A player carried far away finds no map there for a moment.** Out of hospital or the
+  police station, across a city, the browser asks for the cells there only once it is
+  told the new place: for a few hundred milliseconds the predicted hero meets no walls.
+  The server could tell the place while the player is still down.
 - **Only the district has photos**: the aerial photos, the photographed parked cars and
   the tree crowns end at its edge; past it the maps are drawn from the street data, cars
   stand in mapped car parks, and the ground under trees is measured as it is seen.
@@ -272,7 +276,9 @@ and reachable by road).
   (and the camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap`
   (flat without Google's tiles); Google's city never moves. Never place anything at a
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
-  correct it), and smoothed: re-measuring all the time shakes the whole view.
+  correct it; let go `terrain.keep` metres behind the player), and smoothed: re-measuring
+  all the time shakes the whole view. Where nothing is measured yet, things stand as high
+  as the ground last measured round the player.
 - **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
   what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
   the sky's tint). The camera itself is never moved by Google's city, only by the map's

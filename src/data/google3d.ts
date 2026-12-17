@@ -72,10 +72,12 @@ export const GOOGLE_3D = {
    * has moved on, and kept. It moves with the player in steps of
    * `step` metres (a whole number of texels), so every measurement lands on the same
    * cells. Tiles round the player are kept loaded as sharp as `detail` pixels across
-   * `size` would need.
+   * `size` would need. What lies further than `keep` metres from the player is let go:
+   * the map can be a city, and its ground is measured again on coming back.
    */
   terrain: {
     size: 640,
+    keep: 3000,
     texels: 320,
     step: 128,
     detail: 640,

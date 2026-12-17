@@ -27,6 +27,20 @@ describe('ground grid', () => {
     expect(Number.isNaN(g.get(500, 500))).toBe(true);
   });
 
+  it('lets go of the ground far from the player, and only of that', () => {
+    const g = new GroundGrid(2);
+    // a chunk is 64 cells of 2 m: one at the origin, one 1280 m east
+    g.merge(0, 0, 8, block(8, 3), block(8, 1));
+    g.merge(640, 0, 8, block(8, 9), block(8, 1));
+    expect(g.forget(0, 0, 3000)).toBe(0);
+    expect(g.forget(0, 0, 1000)).toBe(1);
+    expect(g.get(0, 0)).toBeCloseTo(3);
+    expect(Number.isNaN(g.get(640, 0))).toBe(true);
+    // gone, it can be measured again
+    expect(g.merge(640, 0, 8, block(8, 9.5), block(8, 4))).toBe(64);
+    expect(g.get(640, 0)).toBeCloseTo(9.5);
+  });
+
   it('hands out a window with rows from the south', () => {
     const g = new GroundGrid(2);
     const h = new Float32Array([1, 2, 3, 4]); // north row 1 2, south row 3 4
