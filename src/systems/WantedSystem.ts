@@ -3,7 +3,7 @@ import type { Slot } from '../game/Slot';
 import { M, clamp, clamp01, dist } from '../core/math';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
-import { CRIMES, MAX_STARS, POLICE_RESPONSE, STAR_HEAT } from '../data/wanted';
+import { ARREST, CRIMES, MAX_STARS, POLICE_RESPONSE, STAR_HEAT } from '../data/wanted';
 import type { PoliceResponse } from '../data/wanted';
 
 const SIGHT = 52 * M;
@@ -214,14 +214,15 @@ export class WantedSystem {
     // ---- arrest: an officer at arm's length while the suspect is on foot or stopped
     let cuffing = false;
     if (this.level > 0 && !s.player.dead && s.player.invuln <= 0) {
-      const slow = Math.hypot(p.vx, p.vy) < 1.5 * M;
+      const slow = Math.hypot(p.vx, p.vy) < ARREST.slow * M;
+      const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
         if (!n.active || n.type.faction !== 'police' || n.owner !== s.id) continue;
-        const reach = (p.inVehicle ? 2.6 : 1.5) * M;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
-    this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / 1.6 : -dt * 1.5));
+    const takes = s.player.inVehicle ? ARREST.inCar : ARREST.onFoot;
+    this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / takes : -dt * ARREST.letGo));
     if (this.bustProgress >= 1) {
       this.bustProgress = 0;
       s.life.busted();

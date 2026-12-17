@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-17
 
+**Cars reverse fast; in a car the police take longer to arrest you.** The owner: "колите
+на задна скорост са твърде бавни" and "полицията, когато си в автомобил трябва да
+арестува по-бавно". Reverse tops out at about 0.4 of a car's top speed (it was 25–36
+km/h), pulling almost as hard as first gear. An officer at a stopped car's door fills the
+arrest bar in 5 s (on foot it stays 1.6 s), so a car boxed in still has a moment to get
+away; the times are data (`ARREST` in `src/data/wanted.ts`).
+
 **A crash knocks parts off a car.** The owner, after the dents: "може ли на колите,
 когато се блъскат, да им се чупят разни брони, да падат цели детайли, като по
 кармагедон играта". Only the idea is taken (parts that hang, then fall and lie on the

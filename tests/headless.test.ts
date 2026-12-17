@@ -275,6 +275,26 @@ describe('the simulation without a browser', () => {
     return { g, a, b, ca, cb };
   }
 
+  it('an arrest in a car takes much longer than on foot', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    const p = me.player;
+    expect(p.inVehicle).toBe(true);
+    me.wanted.setLevel(2);
+    const cop = g.spawnNpc('cop', p.x + 1.2 * M, p.y, { owner: me.id });
+    let t = -1;
+    for (let i = 1; i <= 10 * 60 && t < 0; i++) {
+      p.vehicle!.input.throttle = 0;
+      p.vehicle!.input.brake = 1;
+      cop.x = p.x + 1.2 * M; // an officer at the car's door
+      cop.y = p.y;
+      g.step(1 / 60);
+      if (me.life.downKind === 'busted') t = i / 60;
+    }
+    expect(t).toBeGreaterThan(3);
+    expect(t).toBeLessThan(8);
+  });
+
   it('counts the impulses of a single sideways slide into a wall as one knock', () => {
     const { g, a, ca } = fragileLoads();
     const wall = ca.x + ca.halfW + 0.05 * M;
