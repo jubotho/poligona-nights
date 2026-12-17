@@ -1,3 +1,10 @@
+/**
+ * The grey arrows round the screen's centre, one to each other player in the shared world
+ * with their name and how far: at most `max`, nearest first, none nearer than `near` m
+ * (their name is over them there).
+ */
+export const PLAYER_ARROWS = { max: 20, near: 14, color: '#a9adb6' };
+
 /** How the shared world travels between the game server and the players' browsers (`src/net/`). */
 export const NET = {
   /** Snapshots of the world each second, to each player (the server steps at 60 Hz). */

@@ -4,6 +4,7 @@ import { getCharacter } from '../../data/characters';
 import { JOB_MARK } from '../../data/jobs';
 import type { GpsTarget } from '../../game/Gps';
 import { MAX_STARS } from '../../data/wanted';
+import { PLAYER_ARROWS } from '../../data/net';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
@@ -258,20 +259,28 @@ export class StatusHud {
     this.k.text(c, text, x + tw / 2, y + 17.5 * u, `700 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
   }
 
-  /** Arrows orbiting the player: red to the main line, blue (inside it) to the nearest job. */
+  /**
+   * Arrows orbiting the player: red to the main line, blue (inside it) to the nearest job,
+   * grey (outside them) to each other player, named.
+   */
   gpsArrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     if (me.dialog.active || me.player.dead) return;
+    for (const o of me.gps.players()) {
+      if (o.metres >= PLAYER_ARROWS.near) this.arrow(c, me, w, h, o, PLAYER_ARROWS.color, 1.24, 0.7, o.label);
+    }
     const main = me.gps.main();
     if (main) this.arrow(c, me, w, h, main, PINK, 1);
     const side = me.gps.side();
     if (side) this.arrow(c, me, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
   }
 
-  private arrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, t: GpsTarget, color: string, scale: number): void {
+  /** One arrow on a ring `scale` of the red one's, `size` of its size; `name`: written outside it, with how far. */
+  private arrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, t: GpsTarget, color: string, scale: number, size = 1, name = ''): void {
     const f = me.focus();
     const metres = dist(f.x, f.y, t.x, t.y) / M;
     if (metres < 14) return;
     const u = this.k.u;
+    const a = u * size;
     // the arrow circles the screen centre; "up" is straight ahead, where you look
     const s = { x: w / 2, y: h / 2 };
     const ang = Math.atan2(t.y - f.y, t.x - f.x) - me.player.lookYaw - Math.PI / 2;
@@ -285,14 +294,21 @@ export class StatusHud {
     c.strokeStyle = 'rgba(8,6,20,0.9)';
     c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(17 * u, 0);
-    c.lineTo(-9 * u, 11 * u);
-    c.lineTo(-3 * u, 0);
-    c.lineTo(-9 * u, -11 * u);
+    c.moveTo(17 * a, 0);
+    c.lineTo(-9 * a, 11 * a);
+    c.lineTo(-3 * a, 0);
+    c.lineTo(-9 * a, -11 * a);
     c.closePath();
     c.stroke();
     c.fill();
     c.restore();
+    if (name) {
+      const nx = s.x + Math.cos(ang) * (R + 26 * u),
+        ny = s.y + Math.sin(ang) * (R + 26 * u);
+      this.k.text(c, name, nx, ny, `700 ${12 * u}px ${UI}`, '#ffffff', 'center');
+      this.k.text(c, `${Math.round(metres)} m`, nx, ny + 13 * u, `700 ${10 * u}px ${MONO}`, color, 'center');
+      return;
+    }
     const lx = s.x + Math.cos(ang) * (R - 30 * u),
       ly = s.y + Math.sin(ang) * (R - 30 * u);
     this.k.text(c, `${Math.round(metres)} m`, lx, ly + 4, `700 ${12 * u}px ${MONO}`, '#ffffff', 'center');

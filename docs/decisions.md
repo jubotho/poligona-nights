@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-17
 
+**Grey arrows point to the other players.** The owner: "сложи сиви стрелки, които сочат
+към всеки един участник, до 20, с името му, като червената". Round the screen's centre,
+outside the red and the blue ones, smaller: one to each other player, nearest first, at
+most 20, the name and how far written by it; none for a player within 14 m (their name is
+over them). Every browser is told every player already, so this is the HUD alone.
+
 **Cars reverse fast; in a car the police take longer to arrest you.** The owner: "колите
 на задна скорост са твърде бавни" and "полицията, когато си в автомобил трябва да
 арестува по-бавно". Reverse tops out at about 0.4 of a car's top speed (it was 25–36

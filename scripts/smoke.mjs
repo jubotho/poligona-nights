@@ -180,7 +180,21 @@ try {
   const passed = await until(`window.__me.audio.heard.has('traffic-engine')`, 8000).then((h) => !!h);
   await game(() => { window.__passer.alive = false; });
   check('a car driving by is heard, its own recorded engine', passed, passed ? 'heard' : 'silent');
+
+  // another player somewhere in the city: a grey arrow points to them, with their name
+  const other = await game(() => {
+    const g = window.__game, me = window.__me, f = me.focus(), M = 14;
+    const o = g.addSlotAsIs({ input: new me.input.constructor(null), audio: me.audio, name: 'Мария' });
+    o.state = 'playing';
+    o.player.x = f.x + 120 * M;
+    o.player.y = f.y - 60 * M;
+    window.__other = o;
+    return me.gps.players().map((a) => `${a.label} ${Math.round(a.metres)} m`);
+  });
+  await page.waitForTimeout(300);
   await shot('2-driving');
+  await game(() => { window.__game.slots.splice(window.__game.slots.indexOf(window.__other), 1); });
+  check('another player: a grey arrow points to them, with their name', other.length === 1 && other[0].startsWith('Мария'), JSON.stringify(other));
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt
   const ghost = await game(() => {

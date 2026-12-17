@@ -275,6 +275,24 @@ describe('the simulation without a browser', () => {
     return { g, a, b, ca, cb };
   }
 
+  it('the grey arrows point to every other player, named, nearest first, at most 20', () => {
+    const g = headlessWorld(3);
+    const me = join(g);
+    me.state = 'playing';
+    const f = me.focus();
+    for (let i = 0; i < 24; i++) {
+      const o = g.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), name: `P${i}` });
+      o.state = 'playing';
+      o.player.x = f.x + (100 + i * 10) * M;
+      o.player.y = f.y;
+    }
+    const arrows = me.gps.players();
+    expect(arrows.length).toBe(20);
+    expect(arrows[0]!.label).toBe('P0');
+    expect(arrows[0]!.metres).toBeCloseTo(100, 0);
+    expect(arrows.every((a, i) => i === 0 || a.metres >= arrows[i - 1]!.metres)).toBe(true);
+  });
+
   it('an arrest in a car takes much longer than on foot', () => {
     const { g, me } = headlessGame(7);
     me.state = 'playing';
