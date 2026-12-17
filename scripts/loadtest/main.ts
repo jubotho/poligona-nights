@@ -12,7 +12,12 @@
  * --spread     players start this far from the start, in all directions (0: all together)
  * --waypoints  each player sets a GPS waypoint far away now and then
  * --routes     instead: what a route costs by how far it leads, from the start
+ * --garbage F   write to F where the memory came from that outlived the young generation
+ *              during the run and so waits for a full collection (a heap sampling profile
+ *              that keeps what full collections freed: open it in the browser's dev tools)
  */
+import { writeFileSync } from 'node:fs';
+import { Session } from 'node:inspector';
 import { resolve } from 'node:path';
 import { M } from '../../src/core/math';
 import type { Action } from '../../src/core/InputManager';
@@ -112,6 +117,13 @@ for (let i = 0; i < players; i++) {
 }
 g.rebuildGrids();
 
+// what is allocated from here on and lives long enough to reach the old generation
+const garbage = process.argv.includes('--garbage') ? new Session() : null;
+if (garbage) {
+  garbage.connect();
+  garbage.post('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: false });
+}
+
 const stepMs: number[] = [];
 const snapMs: number[] = [];
 let snapBytes = 0,
@@ -163,6 +175,10 @@ for (let i = 0; i < total; i++) {
   }
 }
 const wall = (performance.now() - t0) / 1000;
+if (garbage) {
+  garbage.post('HeapProfiler.stopSampling', (_err, res) => writeFileSync(resolve(arg('garbage', 'garbage.heapprofile')), JSON.stringify(res.profile)));
+  garbage.disconnect();
+}
 
 function line(name: string, list: number[]): string {
   const s = [...list].sort((a, b) => a - b);
@@ -170,6 +186,13 @@ function line(name: string, list: number[]): string {
   const mean = s.reduce((a, b) => a + b, 0) / Math.max(1, s.length);
   return `${name.padEnd(14)} mean ${mean.toFixed(2).padStart(7)}  p50 ${q(0.5)}  p95 ${q(0.95)}  p99 ${q(0.99)}  max ${q(1)}  ms`;
 }
+// where everything ended up, as one number: the same seed and commands must give the same world,
+// whatever was changed underneath (compare two builds with it)
+let sum = 0;
+for (const v of g.vehicles) sum = (sum * 31 + Math.round(v.x * 100) + Math.round(v.y * 100) * 7 + Math.round(v.angle * 1e4) * 13 + v.id) % 2147483647;
+for (const n of g.npcs) sum = (sum * 31 + Math.round(n.x * 100) + Math.round(n.y * 100) * 7 + n.id) % 2147483647;
+for (const s of g.slots) sum = (sum * 31 + Math.round(s.player.x * 100) + Math.round(s.player.y * 100) * 7 + Math.round(s.player.cash)) % 2147483647;
+console.log(`the world's checksum: ${sum}`);
 console.log(`${players} players, ${seconds} s of the world in ${wall.toFixed(1)} s (${(seconds / wall).toFixed(1)}x real time); ${g.vehicles.length} cars, ${g.npcs.length} people`);
 console.log(line('step', stepMs));
 for (const [k, v] of [...parts].sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0))) console.log(line('  ' + k, v));

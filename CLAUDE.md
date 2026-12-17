@@ -155,6 +155,13 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   Routes are bounded (`systems/Routes.ts`); still found in one go, with a cap: a police
   car's way (`VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
   time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
+- **A full collection of the server's memory stops the world for half a second.** The
+  map is over a gigabyte of small objects, and the collector's full run walks them all
+  (about 0.5 s on the machine's two cores). It runs when memory that outlived the young
+  generation piles up, so a step must leave none behind (the grids of what moves no
+  longer do: `SpatialHashGrid.clear`; `npm run loadtest -- --garbage F` shows who does).
+  It still comes now and then; the map kept as numbers in typed arrays would make it
+  short, and the tiles downloaded in the same process add to it.
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what
@@ -257,7 +264,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
-| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured |
+| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured. What a player sees of their own line, faintly after the frames a second: `UiState.line` (`net/SharedClient.ts`), `TEXT.hud.line` |
 | something the page tells our server about itself (today: the tab was killed by the phone while playing, no error and no event) | what `main.ts` puts in the note of `core/Breadcrumb.ts`; a `[gone]` line in the server's log (`server/gone.ts`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
@@ -383,6 +390,9 @@ and reachable by road).
   away in the view (`ox/oy/oa` on an `Entity`), never drawn inside another car.
   `net/Mirror.ts` draws everything further a moment in the past, names over the players
   (`render/three/NameTags3D.ts`); a car passing between the two glides, never jumps.
+  A stall must show as a moment's stillness, never as time going back: the server makes
+  up the steps it missed (`server/pace.ts`), and a browser tells the server's time from
+  an average of when snapshots came (`NET.clock`), never from one that came late.
   Progress stays in the browser's save, brought along on joining; only the server moves
   the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine

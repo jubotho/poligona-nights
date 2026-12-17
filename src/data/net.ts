@@ -7,6 +7,16 @@ export const NET = {
    * always two snapshots to move them smoothly between.
    */
   interpDelay: 0.1,
+  /**
+   * How a browser tells the server's time (`Mirror`): from when each snapshot came, each
+   * moving its guess by `follow` of the difference (an average over about a second: one
+   * snapshot that comes late, or a bunch of them after a stall, moves it by almost
+   * nothing, so nothing drawn in the past jumps back in time). Snapshots that come
+   * within `bunch` seconds of each other were held up together: only the last, the
+   * least late, counts. A difference past `jump` seconds is taken at once: a page that
+   * slept, a new line.
+   */
+  clock: { follow: 0.03, bunch: 0.004, jump: 0.5 },
   /** What a player is told about around them, in metres: other players are always told. */
   reach: { vehicles: 300, people: 130, pickups: 300 },
   /** Most players in the shared world at once. */

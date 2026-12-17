@@ -35,6 +35,15 @@ shared world nothing stops for one player, and the player is then out of the act
 the map; a picture carries `poligona.net` and the city's attribution; nothing is sent
 anywhere by the game, the player saves or shares it.
 
+**A step leaves nothing behind for the collector.** With the routes fixed and on the
+server ("Слей PR 7"), its new log showed the next cause within a minute of six players:
+a full collection of memory stopped the world for 539 ms and 20 steps were lost, with
+the heap filling by 12 MB a second towards the next one. The grids of the cars and the
+people, emptied and filled anew 60 times a second, left that behind (found with `npm run
+loadtest -- --garbage`); they now use their cells again (`SpatialHashGrid.clear`) and
+the heap stands still. The full collection itself still takes half a second when it
+comes (the map is a gigabyte of small objects): it must come rarely.
+
 **The shared world must hold several players on the whole city, and the server says how
 it is doing.** The first evening several people played together on poligona.net (six,
 on the map of all Sofia): "беше ИЗКЛЮЗИТЕЛНО неработещ мултиплеъра: прескачаше, коли се
@@ -49,7 +58,13 @@ city's streets since that morning (a route of 8 km: 15 to 30 ms here, three time
 on the server, the whole world standing still meanwhile), and a step that long loses
 the world's time and the players' commands, which is what was seen. A route is now
 looked for once, a little each step within an allowance all the players share
-(`systems/Routes.ts`), and kept while the player follows it.
+(`systems/Routes.ts`), and kept while the player follows it. And a stall, whatever
+causes the next one, must show as a moment's stillness and not as time going back: the
+server makes up the steps it missed instead of dropping them (`server/pace.ts`), and a
+browser no longer takes a late snapshot's word for the server's time (it pulled
+everything drawn in the past back by the lateness, then let it run on: `NET.clock`).
+Each player now sees their own line, faintly after the frames a second («мрежа 48 ms»,
+and «пауза» when the world held its breath), so "it jumps" comes with a number.
 
 **Every vehicle sounds like a real engine.** The owner found all four recorded engines
 "доста готини" and approved every download from the free bundles: "сваляй на воля и
