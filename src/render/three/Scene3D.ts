@@ -71,9 +71,6 @@ export class Scene3D {
   private floor: number | null = null;
   /** The ground of the street: Google's, or flat without the tiles. */
   private readonly street: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
-  /** The photographed city in the camera's way (view only); nothing indoors or without it. */
-  private readonly obstacle = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null =>
-    this.google && this.google.group.visible ? this.google.hit(ax, ay, az, bx, by, bz) : null;
   /** The real ground under a point; in a room, its floor. */
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
 
@@ -255,7 +252,7 @@ export class Scene3D {
 
     // the view's rig places the camera
     const c = this.camera;
-    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.ground, obstacle: this.obstacle }, this.rig);
+    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.ground }, this.rig);
     if (here && this.floor !== null) {
       const p0 = me.player;
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);

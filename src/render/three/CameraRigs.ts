@@ -14,8 +14,6 @@ export interface RigContext {
   camera: THREE.PerspectiveCamera;
   /** The real ground: heights in the rig's placement are above it. */
   ground: Ground;
-  /** How far along a → b (scene metres) the photographed city stands in the way, 0..1; null: nothing, or no city. */
-  obstacle: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => number | null;
 }
 
 /** What the scene needs back from the rig. */
@@ -28,8 +26,6 @@ export type CameraRig = (ctx: RigContext, out: RigFrame) => void;
 
 /** Never closer to a wall than this behind the hero (metres). */
 const WALL_GAP = 0.45;
-/** Kept this far in front of anything of the photographed city (metres): the lens is not a point. */
-const CITY_GAP = 0.6;
 
 /**
  * Camera behaviours, by `ViewDef.rig`. Each places `ctx.camera` for the frame and says
@@ -37,7 +33,7 @@ const CITY_GAP = 0.6;
  * name in `RigKind` (src/data/views.ts).
  */
 export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
-  shoulder({ me, alpha, view, camera, ground, obstacle }, out) {
+  shoulder({ me, alpha, view, camera, ground }, out) {
     const p = me.player;
     const car = p.vehicle;
     const place = car ? view.car : view.foot;
@@ -57,22 +53,15 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     const dx = Math.cos(pitch) * fx,
       dy = Math.sin(pitch),
       dz = Math.cos(pitch) * fz;
-    // pull in when a wall stands between the hero and the camera
+    // pull in when a wall of the map stands between the hero and the camera. Only the map's
+    // walls: the photographed city (its trees, lamps, the barriers down a boulevard) never
+    // moves the camera, or it would jump in and out as you drive past them
     let back = place.back + long;
     const hit = me.g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
     if (hit) back = Math.max(0.3, back * hit.t - WALL_GAP);
-    // and when the photographed city does (its walls, eaves, trees are not the map's):
-    // a camera inside them sees the city's skin from within, see-through and smeared
-    const want = (t: number): [number, number, number] => {
-      const x = ox - dx * t,
-        z = oz - dz * t;
-      return [x, Math.max(ground(x, z) + 0.35, oy - dy * t), z];
-    };
-    const [ex, ey, ez] = want(back + CITY_GAP);
-    const hitT = obstacle(px, oy, pz, ex, ey, ez);
-    if (hitT !== null) back = Math.min(back, Math.max(0.3, (back + CITY_GAP) * hitT - CITY_GAP));
-    const [cx, cy, cz] = want(back);
-    camera.position.set(cx, cy, cz);
+    const cx = ox - dx * back,
+      cz = oz - dz * back;
+    camera.position.set(cx, Math.max(ground(cx, cz) + 0.35, oy - dy * back), cz);
     camera.lookAt(ox + dx * 20, oy + dy * 20, oz + dz * 20);
     // back to a wall the camera ends up in the hero's head: look from the eyes instead
     out.body = car !== null || back > 1.1;
