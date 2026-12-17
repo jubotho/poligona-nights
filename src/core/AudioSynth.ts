@@ -1,13 +1,16 @@
-import { HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
+import { CITY_SOUND } from '../data/citySounds';
+import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
+import { CitySound, RecordedLoop, type CityScene } from './CitySound';
 import { EngineSound } from './EngineSound';
 import { clamp, clamp01 } from './math';
 import { SoundBank } from './SoundBank';
 
 /**
  * The game's sound, with the Web Audio API: real recordings where the game has them
- * (the horns, `src/data/sounds.ts`, loaded by `SoundBank`), the rest synthesised for now
- * (engines too), and a synthesised stand-in while a recording loads. `unlock()` must be called
+ * (horns, the city around the player, steps, doors, crashes, tyres, the siren:
+ * `src/data/sounds.ts`, loaded by `SoundBank`, the city played by `CitySound`), the rest
+ * synthesised for now (engines too), and a synthesised stand-in while a recording loads. `unlock()` must be called
  * from a user gesture.
  */
 export class AudioSynth {
@@ -20,6 +23,11 @@ export class AudioSynth {
   muted = false;
 
   private bank!: SoundBank;
+  private city!: CitySound;
+  private scene: CityScene | null = null;
+  private tyres!: RecordedLoop;
+  private siren!: RecordedLoop;
+  private skidLevel = 0;
 
   // continuous voices
   private engine!: EngineSound;
@@ -34,6 +42,11 @@ export class AudioSynth {
   /** Listener position (the camera target) for distance attenuation and panning. */
   private lx = 0;
   private ly = 0;
+
+  /** Every recording of the city heard so far, by id (`CitySound.heard`). */
+  get heard(): ReadonlySet<string> {
+    return this.city?.heard ?? new Set();
+  }
 
   get ready(): boolean {
     return this.ctx !== null;
@@ -66,6 +79,12 @@ export class AudioSynth {
     // recordings: every horn now (small)
     this.bank = new SoundBank(ctx);
     this.bank.preload(Object.values(HORN_SOUNDS).map((h) => h.file));
+
+    // the city around the player, its tyres and its siren
+    this.city = new CitySound(ctx, this.master, this.sfx, this.bank);
+    this.tyres = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[CITY_SOUND.tyres], this.master);
+    this.siren = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[CITY_SOUND.siren], this.master);
+    this.bank.preload([CITY_SOUND.tyres, CITY_SOUND.siren].map((id) => CLIP_SOUNDS[id]?.file).filter((f): f is string => !!f));
 
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
@@ -178,6 +197,8 @@ export class AudioSynth {
     const g = sp.vol * clamp(intensity, 0.1, 1);
     if (g < 0.02) return;
     const dest = this.out(sp.pan);
+    const hard = intensity > 0.45;
+    if (this.city.hit(hard ? CITY_SOUND.crash : CITY_SOUND.knock, Math.min(1, g * (hard ? 0.9 : 1.3)), 0, 0.92 + Math.random() * 0.16, dest, 0.8)) return;
     this.noise(0.18 + intensity * 0.2, 2400, g * 0.8, dest, 'bandpass', 0.7);
     this.tone('square', 140, 50, 0.14, g * 0.45, dest);
     this.noise(0.06, 6500, g * 0.4, dest, 'highpass');
@@ -190,7 +211,9 @@ export class AudioSynth {
   door(x?: number, y?: number): void {
     if (!this.ctx) return;
     const sp = this.spatial(x, y, 700);
+    if (sp.vol < 0.01) return;
     const dest = this.out(sp.pan);
+    if (this.city.hit(CITY_SOUND.door, sp.vol * 0.6, 0, 0.95 + Math.random() * 0.1, dest)) return;
     this.noise(0.07, 700, sp.vol * 0.5, dest);
     this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
   }
@@ -327,12 +350,20 @@ export class AudioSynth {
     this.engine.set(on, rpm, load, gear, voice);
   }
 
-  /** Filtered-noise tyre screech while drifting. */
+  /** Tyres squealing on the asphalt while the car slides, 0..1 (a recording; filtered noise while it loads). */
   setSkid(intensity: number): void {
+    this.skidLevel = clamp01(intensity);
+  }
+
+  /** One recorded sound by its id, as it is (the sound lab). */
+  sample(id: string): void {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.skidGain.gain.setTargetAtTime(clamp01(intensity) * 0.2, t, 0.05);
-    this.skidFilter.frequency.setTargetAtTime(1500 + intensity * 900, t, 0.08);
+    if (!this.city.hit(id, 0.8, 0, 1, this.sfx)) this.city.clip(id, 0.8, 0);
+  }
+
+  /** The city around the player this moment (`CitySound`); null while paused. */
+  setCity(scene: CityScene | null): void {
+    this.scene = scene;
   }
 
   /** Siren loudness 0..1 (proximity of the nearest police unit while wanted). */
@@ -348,7 +379,14 @@ export class AudioSynth {
   update(dt: number): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.sirenGain.gain.setTargetAtTime(this.sirenLevel * 0.055, t, 0.12);
+    if (this.scene) this.city.update(dt, this.scene);
+    else this.city.quiet(dt);
+    const k = this.skidLevel;
+    const squeal = this.tyres.set(k > 0.04 ? k * 0.45 : 0, dt, 0.9 + k * 0.2, 0.06);
+    this.skidGain.gain.setTargetAtTime(squeal ? 0 : k * 0.2, t, 0.05);
+    this.skidFilter.frequency.setTargetAtTime(1500 + k * 900, t, 0.08);
+    const wail = this.siren.set(this.sirenLevel * 0.4, dt, 1, 0.15);
+    this.sirenGain.gain.setTargetAtTime(wail ? 0 : this.sirenLevel * 0.055, t, 0.12);
     if (this.sirenLevel > 0.01) {
       this.sirenPhase += dt;
       const hi = this.sirenPhase % 1.1 < 0.55;
@@ -374,8 +412,16 @@ export class AudioSynth {
   quiet(): void {
     this.setEngine(false);
     this.setSkid(0);
+    this.scene = null;
     this.sirenLevel = 0;
     this.ringLevel = 0;
-    if (this.ctx) this.sirenGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    if (!this.ctx) return;
+    // at once: a hidden page gets no more frames to fade them in
+    const t = this.ctx.currentTime;
+    this.sirenGain.gain.setTargetAtTime(0, t, 0.05);
+    this.skidGain.gain.setTargetAtTime(0, t, 0.05);
+    this.siren.mute();
+    this.tyres.mute();
+    this.city.mute();
   }
 }

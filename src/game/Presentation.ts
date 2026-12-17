@@ -1,4 +1,5 @@
 import { M, clamp01, dist } from '../core/math';
+import { CITY_SOUND } from '../data/citySounds';
 import type { Slot } from './Slot';
 
 /**
@@ -31,8 +32,25 @@ export class Presentation {
       a.setEngine(false);
       a.setSkid(0);
     }
+    a.setCity({
+      hour: s.g.clock.hour,
+      traffic: s.g.clock.traffic,
+      people: this.people(f.x, f.y),
+      indoors: s.player.indoor !== '',
+      inCar: !!v,
+      steps: !v && !s.player.dead && s.player.moving && !s.player.airborne ? (s.player.wantRun ? 2 : 1) : 0,
+    });
     let ring = 0;
     if (!s.dialog.active) for (const ph of s.g.payphones) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
     a.setPhoneRing(ring * ring);
+  }
+
+  /** How many people are near the player, as a share of a crowd (`CITY_SOUND.people`). */
+  private people(x: number, y: number): number {
+    const near = CITY_SOUND.people.near * M;
+    const here = this.s.player.indoor;
+    let n = 0;
+    for (const p of this.s.g.npcs) if (!p.vehicle && p.indoor === here && Math.abs(p.x - x) < near && Math.abs(p.y - y) < near && dist(p.x, p.y, x, y) < near) n++;
+    return clamp01(n / CITY_SOUND.people.crowd);
   }
 }

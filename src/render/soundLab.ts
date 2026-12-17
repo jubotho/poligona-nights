@@ -1,9 +1,12 @@
 import { AudioSynth } from '../core/AudioSynth';
-import { HORN_IDS } from '../data/sounds';
+import { CLIP_SOUNDS, HIT_SOUNDS, HORN_IDS } from '../data/sounds';
+import { CITY_SOUND } from '../data/citySounds';
+import type { CityScene } from '../core/CitySound';
 import { VEHICLES, type EngineVoice } from '../data/vehicles';
 
 /**
- * The sound lab (soundlab.html): every horn and engine the cars have, to listen to and judge.
+ * The sound lab (soundlab.html): the city by the hour, every recorded sound, and every horn
+ * and engine the cars have, to listen to and judge.
  * An engine is driven here by hand or through its gears the way `Vehicle` drives the note.
  */
 const audio = new AudioSynth();
@@ -27,6 +30,50 @@ const button = (parent: HTMLElement, label: string, onClick: (b: HTMLButtonEleme
 
 // the first touch anywhere starts the sound and loads the recordings, before any button is pressed
 document.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+
+// the city: the hour, the people, the traffic, where the player is and how they move
+const scene: CityScene = { hour: 7, traffic: 1, people: 0.3, indoors: false, inCar: false, steps: 0 };
+const slider = (id: string, set: (v: number) => void): void => {
+  const el = $(id) as HTMLInputElement;
+  el.oninput = () => set(Number(el.value));
+};
+slider('hour', (h) => {
+  scene.hour = h;
+  $('hourLabel').textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+});
+slider('people', (v) => (scene.people = v));
+slider('traffic', (v) => (scene.traffic = v));
+/** A row of buttons in the page, one of which is chosen. */
+const choice = (row: string, options: (() => void)[]): void =>
+  [...$(row).children].forEach((el, i) => {
+    (el as HTMLButtonElement).onclick = () => {
+      audio.unlock();
+      options[i]?.();
+      for (const o of $(row).children) o.classList.toggle('on', o === el);
+    };
+  });
+// on the street, in the car, in the shop
+choice('where', [
+  () => ((scene.indoors = false), (scene.inCar = false)),
+  () => ((scene.indoors = false), (scene.inCar = true)),
+  () => ((scene.indoors = true), (scene.inCar = false)),
+]);
+// standing, walking, running
+choice('feet', [() => (scene.steps = 0), () => (scene.steps = 1), () => (scene.steps = 2)]);
+for (const id of [...Object.keys(HIT_SOUNDS), ...Object.keys(CLIP_SOUNDS)])
+  if (!CITY_SOUND.beds.some((b) => b.sound === id) && id !== CITY_SOUND.tyres && id !== CITY_SOUND.siren) button($('samples'), id, () => audio.sample(id));
+let siren = false;
+let skid = false;
+$('siren').onclick = () => {
+  audio.unlock();
+  siren = !siren;
+  $('siren').classList.toggle('on', siren);
+};
+$('skid').onclick = () => {
+  audio.unlock();
+  skid = !skid;
+  $('skid').classList.toggle('on', skid);
+};
 
 HORN_IDS.forEach((id, i) => button($('horns'), id, () => audio.horn(undefined, undefined, 0.8, i, 1)));
 
@@ -80,6 +127,9 @@ function frame(now: number): void {
   }
   const voice = voices.get(bank)?.voice;
   audio.setEngine(!!bank && !!voice, rpm, load, voice, gear);
+  audio.setCity(scene);
+  audio.setSiren(siren ? 0.8 : 0);
+  audio.setSkid(skid ? 0.8 : 0);
   audio.update(dt);
   requestAnimationFrame(frame);
 }

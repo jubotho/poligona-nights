@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-17
 
+**The city sounds real.** The owner asked for ready recordings of the city: traffic far
+off, birds in the morning, crickets and dogs in the evening, real sirens, steps, doors,
+tyres on the asphalt, real crashes, people's voices in the street. They come from
+Freesound (the owner approved the downloads), Sofia's own where there is one (the night
+streets, a Sofia market's voices), and follow the game's hour. For the engines the owner
+chose a paid pack of engines recorded at steady revs (the owner buys it); until then the
+synthesised engine stays.
+
 **Recorded engines are out again; the synthesised engine is back.** Engines played as
 grains of real recordings "звучат супер изкуствено", the synthesised one was "доста
 по-добър"; the horns stay ("супер"). Engines stay synthesised until another way is found

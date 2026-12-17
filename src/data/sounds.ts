@@ -3,8 +3,8 @@ import banks from './soundBanks.json';
 /**
  * The game's recorded sounds, cut from real recordings by `npm run build-sounds` (the
  * recordings and the cuts: `scripts/sounds/sounds.json`) into `public/sounds/` and
- * `soundBanks.json`. A vehicle names its horn (`horn`); the browser loads a file the
- * first time it is heard.
+ * `soundBanks.json`. A vehicle names its horn (`horn`); the city's sounds are named in
+ * `citySounds.ts`. The browser loads a file the first time it is heard.
  */
 
 /** A horn: one blast, played from its start for as long as the horn sounds. */
@@ -15,6 +15,20 @@ export interface HornSound {
 }
 
 export const HORN_SOUNDS: Record<string, HornSound> = banks.horns;
+
+/** A long recording, played whole or looped (the city's sounds, a siren, tyres). */
+export interface ClipSound extends HornSound {
+  /** A loop: where it is in the file, seconds (padded on both sides, so a decoder's delay never gaps it). */
+  loop?: [number, number];
+}
+export const CLIP_SOUNDS = banks.clips as unknown as Record<string, ClipSound>;
+
+/** A file of separate short sounds (steps, door slams, knocks), each `[from, to]` seconds in it, played one at a time. */
+export interface HitSound {
+  file: string;
+  hits: [number, number][];
+}
+export const HIT_SOUNDS = banks.hits as unknown as Record<string, HitSound>;
 
 /** Every horn by number: what a horn cue carries over the line to the browsers. */
 export const HORN_IDS: readonly string[] = Object.keys(HORN_SOUNDS);

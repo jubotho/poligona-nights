@@ -201,6 +201,10 @@ try {
   await page.keyboard.down('w');
   await page.waitForTimeout(100);
   const walkSpeed = await footSpeed();
+  // the hero's steps and the city around are real recordings
+  const stepped = await until(() => window.__me.audio.heard.has('steps-walk'), 4000).then((h) => !!h);
+  const city = await game(() => [...window.__me.audio.heard]);
+  check('the street sounds real: steps, and the city around by the hour', stepped && city.some((id) => /traffic|city|birds|crickets/.test(id)), city.join(', '));
   await page.keyboard.down('Shift');
   await page.waitForTimeout(100);
   const runSpeed = await footSpeed();

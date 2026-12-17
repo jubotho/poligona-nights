@@ -19,6 +19,11 @@ export class SoundBank {
     for (const f of files) if (!this.buffers.has(f)) this.load(f);
   }
 
+  /** Let a long sound go when it will not be heard for a while (a phone has little memory); asked again, it loads again. */
+  drop(file: string): void {
+    if (this.buffers.get(file)) this.buffers.delete(file);
+  }
+
   private load(file: string): void {
     this.buffers.set(file, null);
     fetch(file)

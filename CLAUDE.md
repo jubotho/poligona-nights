@@ -95,8 +95,9 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
    which recording: `scripts/sounds/sounds.json`) into `public/sounds/`, served by our
    server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
-   (`core/AudioSynth.ts`); a sound with no recording yet (the engines, for now) is
-   synthesised there until it gets one, and is the stand-in while a recording loads.
+   (`core/AudioSynth.ts`; the city around the player: `core/CitySound.ts`); a sound with
+   no recording yet (the engines, for now) is synthesised there until it gets one, and is
+   the stand-in while a recording loads.
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
    baked once into `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`
@@ -189,7 +190,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |
 | a van, a lorry, or an articulated lorry (a tractor unit that `tows` a trailer, which is `towed`; the roads lorries keep to: `roads`) | one `heavy({...})` entry in `src/data/sofiaTrucks.ts`; a trailer is a vehicle of its own that follows its tractor's hitch (`systems/Hitches.ts`, coupled by id) |
 | how an engine sounds (pitch, gears, a V8's lope, turbo whistle, exhaust pops, loudness) | `engine` (`EngineVoice`) on the vehicle in `src/data/vehicles.ts` / `sofiaCars.ts`; voiced by `core/EngineSound.ts` (synthesised: recordings played in grains sounded artificial), the gear is `Vehicle.gear`. Listen to them all on `soundlab.html` |
-| a recorded sound (a horn, later the city's sounds) | its recording and cuts in `scripts/sounds/sounds.json`, then `npm run build-sounds` (writes `public/sounds/` and `src/data/soundBanks.json`, read through `src/data/sounds.ts`); a car's horn: `horn` on the vehicle (a size's horns: `HORNS` in `sofiaCars.ts`) |
+| a recorded sound (a horn, a sound of the city, a step, a door, a crash) | its recording and cuts in `scripts/sounds/sounds.json` (`horns`; `clips`: a long sound, `loop` for a seamless loop; `hits`: separate short sounds found in a recording), then `npm run build-sounds` (writes `public/sounds/` and `src/data/soundBanks.json`, read through `src/data/sounds.ts`); a car's horn: `horn` on the vehicle (a size's horns: `HORNS` in `sofiaCars.ts`) |
+| what the city sounds like around the player (beds by the hour: far traffic, birds, crickets, people's voices where people are; now and then a dog, crows, a far siren; the hero's steps, doors, crashes, tyres, the police siren; how a room or a car muffles the street) | `CITY_SOUND` in `src/data/citySounds.ts`; played by `core/CitySound.ts`, fed by `game/Presentation.ts`. Listen on `soundlab.html` |
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` (and `style.axles` for more than two) in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts` (vans, trucks, trailers: `heavyShape.ts`), `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else); materials that differ only in colour share a `family` and merge into one draw call per car (`mergeStatic.ts`) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts`; wings, exhaust tips, diffusers and other sports parts in `sportParts.ts`; a lorry's mirrors and visor in `heavyParts.ts` |
