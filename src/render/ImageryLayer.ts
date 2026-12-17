@@ -33,6 +33,7 @@ export class ImageryLayer {
   private loading = 0;
   private readyCount = 0;
   private frame = 0;
+  private at: AABB = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   /** Called whenever a tile finishes decoding (the 3D renderer repaints its ground from this). */
   onTile: ((t: ImageryTile) => void) | null = null;
 
@@ -159,13 +160,11 @@ export class ImageryLayer {
     const prev = ctx.imageSmoothingQuality;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    const at = this.at;
     for (let r = cov.r0; r <= cov.r1; r++) {
-      const y0 = level.rowY[r]!,
-        y1 = level.rowY[r + 1]!;
-      if (y1 <= src.minY || y0 >= src.maxY) continue;
       for (let c = cov.c0; c <= cov.c1; c++) {
-        const x0 = level.colX[c]!,
-          x1 = level.colX[c + 1]!;
+        const { minX: x0, minY: y0, maxX: x1, maxY: y1 } = this.grid.rect(level, c, r, at);
+        if (y1 <= src.minY || y0 >= src.maxY || x1 <= src.minX || x0 >= src.maxX) continue;
         const tx = level.range.x0 + c,
           ty = level.range.y0 + r;
         const t = this.request(level.z, tx, ty);

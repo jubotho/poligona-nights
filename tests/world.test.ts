@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { WGS84_ELLIPSOID } from '3d-tiles-renderer';
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
+import MAP_AREA from '../src/data/mapArea.json';
 import { ROAD_WIDTHS } from '../src/data/roadWidths';
 import { HOME_AREA, MAP_BBOX, MAP_CENTER, PX_PER_METER, project, projectBBox, unproject } from '../src/world/GeoProjection';
 import { ImageryGrid, tileLat, tileLon } from '../src/world/Imagery';
@@ -24,13 +27,40 @@ describe('GeoProjection', () => {
 
   it('uses 14 px per metre with north up', () => {
     expect(PX_PER_METER).toBe(14);
-    // one degree of latitude is ~111.32 km
+    // a thousandth of a degree on the ellipsoid at Sofia: 111.09 m north, 82.0 m east
     const north = project(MAP_CENTER.lat + 0.001, MAP_CENTER.lon);
     expect(north.y).toBeLessThan(0);
-    expect(-north.y / PX_PER_METER).toBeCloseTo(111.32, 0);
+    expect(-north.y / PX_PER_METER).toBeCloseTo(111.09, 1);
     const east = project(MAP_CENTER.lat, MAP_CENTER.lon + 0.001);
     expect(east.x).toBeGreaterThan(0);
-    expect(east.x / PX_PER_METER).toBeCloseTo(111.32 * Math.cos((MAP_CENTER.lat * Math.PI) / 180), 0);
+    expect(east.x / PX_PER_METER).toBeCloseTo(82.0, 1);
+  });
+
+  it("is the plane Google's 3D tiles are placed on, across the whole of Sofia", () => {
+    // the frame the tiles library puts at the map centre (east, north, up), as GoogleTiles3D asks for it
+    const DEG = Math.PI / 180;
+    const frame = WGS84_ELLIPSOID.getEastNorthUpFrame(MAP_CENTER.lat * DEG, MAP_CENTER.lon * DEG, MAP_AREA.groundHeight, new Matrix4()).invert();
+    const v = new Vector3();
+    let worst = 0;
+    for (let dLat = -0.12; dLat <= 0.121; dLat += 0.03) {
+      for (let dLon = -0.2; dLon <= 0.201; dLon += 0.05) {
+        const lat = MAP_CENTER.lat + dLat,
+          lon = MAP_CENTER.lon + dLon;
+        WGS84_ELLIPSOID.getCartographicToPosition(lat * DEG, lon * DEG, MAP_AREA.groundHeight, v).applyMatrix4(frame);
+        const p = project(lat, lon);
+        worst = Math.max(worst, Math.hypot(p.x / PX_PER_METER - v.x, -p.y / PX_PER_METER - v.y));
+      }
+    }
+    // 13 km north and 16 km east of the centre, to the centimetre
+    expect(worst).toBeLessThan(0.01);
+  });
+
+  it('round-trips far from the centre too', () => {
+    for (const [lat, lon] of [[42.78, 23.2], [42.56, 23.55], [42.7, 23.32]] as const) {
+      const q = unproject(project(lat, lon).x, project(lat, lon).y);
+      expect(q.lat).toBeCloseTo(lat, 9);
+      expect(q.lon).toBeCloseTo(lon, 9);
+    }
   });
 
   it('round-trips through unproject', () => {
@@ -275,9 +305,16 @@ describe('Real-world extras (imagery, labels, blocks)', () => {
     // a zoom-19 texel is ~0.22 m at this latitude
     expect(l19.texel / M).toBeGreaterThan(0.2);
     expect(l19.texel / M).toBeLessThan(0.24);
+    // a tile lies where the projection puts its corners (to a couple of centimetres: the
+    // flat map bends it a hair), and shares its edge with the next one in the row
     const nw = project(tileLat(l19.range.y0, 19), tileLon(l19.range.x0, 19));
-    expect(l19.colX[0]).toBeCloseTo(nw.x, 6);
-    expect(l19.rowY[0]).toBeCloseTo(nw.y, 6);
+    const first = grid.rect(l19, 0, 0, { minX: 0, minY: 0, maxX: 0, maxY: 0 });
+    expect(Math.abs(first.minX - nw.x) / M).toBeLessThan(0.03);
+    expect(Math.abs(first.minY - nw.y) / M).toBeLessThan(0.03);
+    expect(grid.rect(l19, 1, 0, { minX: 0, minY: 0, maxX: 0, maxY: 0 }).minX).toBeCloseTo(first.maxX, 6);
+    // the rows and columns through the centre are only where to look for a tile: off by under a metre here
+    expect(Math.abs(l19.colX[0]! - nw.x) / M).toBeLessThan(1);
+    expect(Math.abs(l19.rowY[0]! - nw.y) / M).toBeLessThan(1);
     // edges only ever grow east and south
     for (let i = 1; i <= l19.cols; i++) expect(l19.colX[i]!).toBeGreaterThan(l19.colX[i - 1]!);
     for (let j = 1; j <= l19.rows; j++) expect(l19.rowY[j]!).toBeGreaterThan(l19.rowY[j - 1]!);

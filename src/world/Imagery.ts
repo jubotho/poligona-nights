@@ -43,7 +43,11 @@ export interface ImageryLevel {
   range: TileRange;
   cols: number;
   rows: number;
-  /** World x of every tile column edge (cols + 1 entries) and world y of every row edge. */
+  /**
+   * World x of every tile column edge (cols + 1 entries) and world y of every row edge, as
+   * they run through the map centre: good for finding the tiles under a view. Where one
+   * tile really lies: `ImageryGrid.rect`.
+   */
   colX: Float64Array;
   rowY: Float64Array;
   /** World pixels covered by one imagery texel. */
@@ -61,12 +65,14 @@ export class ImageryGrid {
   /** World pixels a rooftop is displaced in the imagery per metre of height. */
   readonly leanX: number;
   readonly leanY: number;
+  private readonly ox: number;
+  private readonly oy: number;
 
   constructor(manifest: ImageryManifest) {
     this.attribution = manifest.attribution;
     this.tileSize = manifest.tileSize;
-    const ox = (manifest.offset?.[0] ?? 0) * M,
-      oy = (manifest.offset?.[1] ?? 0) * M;
+    const ox = (this.ox = (manifest.offset?.[0] ?? 0) * M),
+      oy = (this.oy = (manifest.offset?.[1] ?? 0) * M);
     this.leanX = (manifest.lean?.[0] ?? 0) * M;
     this.leanY = (manifest.lean?.[1] ?? 0) * M;
     for (const key of Object.keys(manifest.levels)) {
@@ -107,12 +113,36 @@ export class ImageryGrid {
     if (view.maxX <= colX[0]! || view.minX >= colX[cols]! || view.maxY <= rowY[0]! || view.minY >= rowY[rows]!) return null;
     const w = (colX[cols]! - colX[0]!) / cols,
       h = (rowY[rows]! - rowY[0]!) / rows;
-    // rows are very slightly uneven (Mercator), so widen by one and let the caller test edges
-    const c0 = Math.max(0, Math.floor((view.minX - colX[0]!) / w)),
-      c1 = Math.min(cols - 1, Math.floor((view.maxX - colX[0]!) / w)),
+    // rows are very slightly uneven (Mercator) and the flat map bends rows and columns a
+    // little away from the centre, so widen by one and let the caller test edges (`rect`)
+    const c0 = Math.max(0, Math.floor((view.minX - colX[0]!) / w) - 1),
+      c1 = Math.min(cols - 1, Math.floor((view.maxX - colX[0]!) / w) + 1),
       r0 = Math.max(0, Math.floor((view.minY - rowY[0]!) / h) - 1),
       r1 = Math.min(rows - 1, Math.floor((view.maxY - rowY[0]!) / h) + 1);
     return { c0, c1, r0, r1 };
+  }
+
+  /**
+   * Where the tile in column `c`, row `r` of a level lies on the flat map (into `out`). The
+   * map is the plane touching the Earth at its centre, so away from the centre a tile is
+   * not exactly where its row and column cross: by half a metre at the edge of the
+   * district, by many metres across a city. Neighbours in a row share their edge.
+   */
+  rect(level: ImageryLevel, c: number, r: number, out: AABB): AABB {
+    const z = level.z;
+    const west = tileLon(level.range.x0 + c, z),
+      east = tileLon(level.range.x0 + c + 1, z),
+      north = tileLat(level.range.y0 + r, z),
+      south = tileLat(level.range.y0 + r + 1, z);
+    const nw = project(north, west),
+      ne = project(north, east),
+      sw = project(south, west),
+      se = project(south, east);
+    out.minX = (nw.x + sw.x) / 2 + this.ox;
+    out.maxX = (ne.x + se.x) / 2 + this.ox;
+    out.minY = (nw.y + ne.y) / 2 + this.oy;
+    out.maxY = (sw.y + se.y) / 2 + this.oy;
+    return out;
   }
 
   /** Full world rectangle covered by the imagery. */
