@@ -69,8 +69,11 @@ export class TrafficSystem {
   private nearSpots: ParkingSpot[] = [];
   private foci: Vec2[] = [];
   private timer = 0;
-  /** Response units with the siren on (civilians give way to them). */
+  /** Cars driven with the siren on, a unit's or a player's (civilians make way for them). */
   sirens: Vehicle[] = [];
+  /** When a driver last sounded the horn (`WORLD_CONFIG.ambient.honk.gap`). */
+  lastHonk = -Infinity;
+  private clearing = 0;
 
   constructor(private readonly g: Game) {}
 
@@ -173,7 +176,8 @@ export class TrafficSystem {
   update(dt: number): void {
     const g = this.g;
     this.sirens.length = 0;
-    for (const v of g.vehicles) if (v.alive && v.sirenOn && v.driver === 'ai') this.sirens.push(v);
+    for (const v of g.vehicles) if (v.alive && v.sirenOn && !v.wreck && v.driver !== 'none') this.sirens.push(v);
+    this.clearWay(dt);
     for (const v of g.vehicles) {
       if (!v.alive || !v.brain || v.wreck) continue;
       if (v.onFire) {
@@ -401,6 +405,27 @@ export class TrafficSystem {
   /** A civilian car got rammed hard by a player. */
   onRammed(v: Vehicle): void {
     if (v.brain?.kind === 'traffic' && v.brain.faction === 'civ') v.brain.panic = this.g.rng.range(5, 9);
+  }
+
+  /** People in the path of a car with its siren on step out of the way (`WORLD_CONFIG.ambient.siren`). */
+  private clearWay(dt: number): void {
+    this.clearing -= dt;
+    if (this.clearing > 0 || this.sirens.length === 0) return;
+    this.clearing = 0.2;
+    const { people, side } = WORLD_CONFIG.ambient.siren;
+    const ahead = people * M;
+    for (const v of this.sirens) {
+      if (v.speed < 2 * M) continue;
+      const c = Math.cos(v.angle),
+        s = Math.sin(v.angle);
+      for (const n of this.g.npcGrid.queryRadius(v.x + c * ahead * 0.5, v.y + s * ahead * 0.5, ahead * 0.5 + side * M)) {
+        if (!n.active || n.vehicle || n.indoor !== '' || n.brain !== 'civilian' || n.state === 'flee') continue;
+        const along = (n.x - v.x) * c + (n.y - v.y) * s;
+        const across = -(n.x - v.x) * s + (n.y - v.y) * c;
+        // away from the nearest point of the car's way
+        if (along > 0 && along < ahead && Math.abs(across) < side * M) n.startFlee(v.x + c * along, v.y + s * along, 1.4);
+      }
+    }
   }
 
   /** A fright nearby (a car blowing up, a horn): drivers floor it. */

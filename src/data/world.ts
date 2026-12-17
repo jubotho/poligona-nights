@@ -165,6 +165,19 @@ export const WORLD_CONFIG = {
      * metres away or more (small, in the haze), so the oncoming lanes fill up too.
      */
     popInBeyond: 170,
+    /**
+     * Drivers who sound their horn when stuck behind something: only this `share` of them,
+     * once stuck `after` seconds, then every `every` seconds while still stuck; never two
+     * horns in the world within `gap` seconds, and nobody honks at a siren.
+     */
+    honk: { share: 0.3, after: 5, every: [8, 16] as [number, number], gap: 1.5 },
+    /**
+     * Making way for a siren (a police unit's, or a player's in a police car): a car within
+     * `cars` metres slows down, and one the siren comes up behind pulls over towards the
+     * kerb (up to `aside` metres) and stops; people up to `people` metres ahead of it and
+     * within `side` metres of its path step out of the way.
+     */
+    siren: { cars: 45, aside: 1.8, people: 28, side: 4.5 },
   },
   /** Money that comes by itself: this much each second of play, while you hold less than `upTo`. */
   income: { perSecond: 5, upTo: 5000 },

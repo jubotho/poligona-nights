@@ -1,5 +1,5 @@
 import type { Game } from '../Game';
-import { M, angleDiff, clamp, clamp01, dist, lerp } from '../core/math';
+import { M, angleDiff, clamp, clamp01, dist, hash32, lerp } from '../core/math';
 import { hornOf } from '../data/sounds';
 import { WORLD_CONFIG } from '../data/world';
 import type { Npc } from '../entities/Npc';
@@ -139,7 +139,29 @@ function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): boolean
 
 const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false };
 
-/** Ambient traffic: follow lanes of the road graph, keep gaps, yield at junctions. */
+
+const HONK = WORLD_CONFIG.ambient.honk;
+const SIREN = WORLD_CONFIG.ambient.siren;
+
+/** One driver in `HONK.share` sounds the horn when stuck, the same ones every time. */
+const impatient = (v: Vehicle): boolean => (hash32(v.id) >>> 8) / 0x1000000 < HONK.share;
+
+/** A siren near this car: 0 none, 1 near, 2 coming up behind it (it pulls over). */
+function sirenNear(v: Vehicle, g: Game): 0 | 1 | 2 {
+  const r = SIREN.cars * M;
+  const c = Math.cos(v.angle),
+    s = Math.sin(v.angle);
+  let way: 0 | 1 | 2 = 0;
+  for (const sv of g.traffic.sirens) {
+    if (sv === v) continue;
+    const dx = sv.x - v.x,
+      dy = sv.y - v.y;
+    if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
+    if (dx * c + dy * s < 0 && Math.cos(angleDiff(sv.angle, v.angle)) > 0.5) return 2;
+    way = 1;
+  }
+  return way;
+}
 /** The edge to drive on after `e`: a lorry keeps to its road classes where it can (`roads` in its data). */
 function nextLane(v: Vehicle, g: Game, e: NavEdge): NavEdge | null {
   const r = g.rng.next();
@@ -148,6 +170,7 @@ function nextLane(v: Vehicle, g: Game, e: NavEdge): NavEdge | null {
   return (roads && nav.nextEdge(e, r, (o) => o.traffic && o.to !== e.from && roads.includes(o.road.cls))) || nav.nextEdge(e, r, (o) => o.traffic);
 }
 
+/** Ambient traffic: follow lanes of the road graph, keep gaps, yield at junctions, make way for a siren. */
 export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   const b = v.brain!;
   const nav = g.world.nav;
@@ -182,9 +205,15 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     }
   }
 
+  // make way for a siren: slow down, and pull over to the kerb for one coming up behind
+  const way = b.faction === 'civ' ? sirenNear(v, g) : 0;
+  b.aside = clamp(b.aside + (way === 2 ? dt : -dt) * 0.8, 0, 1);
+  const aside = (edge: NavEdge, off: number): number =>
+    b.aside > 0 ? Math.max(off, Math.min(off + b.aside * SIREN.aside * M, edge.road.width / 2 - v.halfW - 0.3 * M)) : off;
+
   // look-ahead point on the lane centre line (spilling onto the next edge near corners)
   const look = clamp(Math.abs(v.speed) * 0.55, 5.5 * M, 15 * M);
-  const off = laneOffset(e, b.lane);
+  const off = aside(e, laneOffset(e, b.lane));
   let tx: number, ty: number;
   const nx = b.next;
   if (s + look <= e.length || !nx || b.state === 'leaving') {
@@ -193,24 +222,16 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     ty = e.from.y + e.dirY * d + e.dirX * off;
   } else {
     const d = s + look - e.length;
-    const off2 = laneOffset(nx, Math.min(b.lane, nx.lanes - 1));
+    const off2 = aside(nx, laneOffset(nx, Math.min(b.lane, nx.lanes - 1)));
     tx = nx.from.x + nx.dirX * d - nx.dirY * off2;
     ty = nx.from.y + nx.dirY * d + nx.dirX * off2;
   }
   const err = steerTo(v, tx, ty);
 
   let target = e.road.speed * b.cruise * (b.panic > 0 ? 1.7 : 1);
-  // pull over and crawl while a siren is close
-  let yieldToSiren = false;
-  if (b.faction === 'civ') {
-    for (const sv of g.traffic.sirens) {
-      if (sv !== v && dist(sv.x, sv.y, v.x, v.y) < 30 * M) {
-        yieldToSiren = true;
-        break;
-      }
-    }
-  }
-  if (yieldToSiren) target *= 0.3;
+  // over at the kerb it waits for the siren to pass; moving over it crawls
+  if (way === 2) target *= b.aside > 0.85 ? 0 : 0.35;
+  else if (way === 1) target *= 0.45;
   if (nx) {
     const turn = Math.acos(clamp(e.dirX * nx.dirX + e.dirY * nx.dirY, -1, 1));
     if (turn > 0.25) {
@@ -240,10 +261,12 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
 
   const blocked = allowed < 0.6 * M && Math.abs(v.speed) < 0.6 * M;
   b.waiting = blocked ? b.waiting + dt : Math.max(0, b.waiting - dt * 3);
-  if (blocked && b.waiting > 2.5) {
+  // only an impatient few honk, and seldom (`HONK`)
+  if (blocked && way === 0 && b.waiting > HONK.after && impatient(v)) {
     b.honk -= dt;
-    if (b.honk <= 0) {
-      b.honk = g.rng.range(2.5, 5);
+    if (b.honk <= 0 && g.time - g.traffic.lastHonk > HONK.gap) {
+      b.honk = g.rng.range(HONK.every[0], HONK.every[1]);
+      g.traffic.lastHonk = g.time;
       v.hornTimer = 0.35;
       g.audio.horn(v.x, v.y, 0.45, ...hornOf(v.def.horn, v.id));
     }

@@ -53,6 +53,8 @@ export const CITY_SOUND = {
   knock: 'knock',
   tyres: 'tyres',
   siren: 'siren-police',
+  /** A siren is heard from this many metres off, louder as it comes; one on the player's own car at `own`. */
+  sirenHeard: { reach: 170, own: 0.8 },
   /** People within `near` metres make a crowd of `crowd`. */
   people: { near: 32, crowd: 8 },
   /** The street heard from inside a room or a car: quieter and duller. */

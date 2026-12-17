@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-17
 
+**Horns are rare; a police car's siren is heard, and the street makes way for it.**
+The owner, playing: "чуват се клаксони прекалено често", "полицейската кола трябва
+винаги да е със сирена, когато ни гони", "нейната бибитка трябва да пуска и спира
+сирената, не да е просто бип бип", and "когато полицейската кола е със сирена - другите
+коли да й правят път. И хора". Only some drivers honk when stuck, later and seldom, and
+never two horns at once (`honk` in `WORLD_CONFIG.ambient`). The siren was worked out on
+the game server, where nobody listens, so in the shared world it was silent: a browser
+now hears the nearest car with its siren on. The horn of a police car the player drives
+switches its siren on and off. Cars a siren comes up behind pull over to the kerb and
+stop, others slow down; people in its way step aside (`siren`).
+
 **What we take from another browser driving game.** Shown what a browser port of an old
 street-racing game does well (its own code for phones, its free roam and its looks; none
 of that game's art, sound or data is ours to take), the owner chose: the phone and

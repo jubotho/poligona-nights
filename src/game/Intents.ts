@@ -53,6 +53,11 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return true;
     case 'horn':
       if (!p.vehicle) return false;
+      // a police car's horn switches its siren on and off
+      if (p.vehicle.def.siren) {
+        p.vehicle.sirenOn = !p.vehicle.sirenOn;
+        return true;
+      }
       p.vehicle.hornTimer = 0.6;
       s.audio.horn(p.vehicle.x, p.vehicle.y, 0.6, ...hornOf(p.vehicle.def.horn, p.vehicle.id));
       s.g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);

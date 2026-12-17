@@ -39,6 +39,8 @@ export interface VehicleBrain {
   waiting: number;
   honk: number;
   panic: number;
+  /** How far over to the kerb it has pulled for a siren, 0..1. */
+  aside: number;
   blockedBy: number;
 }
 
@@ -59,7 +61,7 @@ export interface Dent {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, blockedBy: 0,
   };
 }
 

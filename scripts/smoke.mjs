@@ -675,6 +675,34 @@ try {
   check('drives an articulated lorry: the trailer follows round the corner', artic.driving && artic.trailer && artic.metres > 10 && artic.worst < 0.1 && artic.bend > 0.15, JSON.stringify(artic));
   check('the trailer goes with its tractor', trailerGone);
 
+  // ---- a police car: H switches its siren on and off, the car ahead pulls over to the kerb for it
+  const lane = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const civ = g.vehicles.find((v) => v.alive && v.brain?.kind === 'traffic' && v.brain.faction === 'civ' && v.brain.edge && v.speed > 3 * M && !v.def.towed && !v.def.tows);
+    if (!civ) return null;
+    const c = Math.cos(civ.angle), s = Math.sin(civ.angle);
+    const unit = g.spawnVehicle('police', civ.x - c * 14 * M, civ.y - s * 14 * M, civ.angle);
+    unit.playerOwned = true;
+    me.vehicleUse.enter(unit);
+    window.__siren = { unit, civ, speed: civ.speed };
+    return civ.id;
+  });
+  await page.keyboard.press('h');
+  const sirenOn = await until(() => window.__siren?.unit.sirenOn, 3000).then((h) => !!h);
+  await steps(150);
+  const yielded = await game(() => {
+    const { unit, civ, speed } = window.__siren;
+    return { on: unit.sirenOn, heard: window.__me.audio.sirenLevel, aside: civ.brain?.aside ?? -1, slowed: civ.speed < speed * 0.6, horn: unit.hornTimer };
+  });
+  await page.keyboard.press('h');
+  const sirenOff = await until(() => window.__siren && !window.__siren.unit.sirenOn, 3000).then((h) => !!h);
+  await game(() => {
+    window.__me.vehicleUse.leave(true);
+    window.__siren.unit.alive = false;
+  });
+  check('a police car: H switches the siren on (heard, no horn) and off again', lane !== null && sirenOn && yielded.on && yielded.heard > 0.5 && yielded.horn <= 0 && sirenOff, JSON.stringify({ lane, sirenOn, sirenOff, ...yielded }));
+  check('the car ahead pulls over and slows for the siren', yielded.aside > 0.5 && yielded.slowed, JSON.stringify(yielded));
+
   // ---- the views, map, pause. V: third person ⇄ first person
   await page.keyboard.press('v');
   await until(() => window.__me.views.current.id === 'eye');

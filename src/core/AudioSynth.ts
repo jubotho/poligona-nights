@@ -389,7 +389,7 @@ export class AudioSynth {
     this.scene = scene;
   }
 
-  /** Siren loudness 0..1 (proximity of the nearest police unit while wanted). */
+  /** Siren loudness 0..1 (the nearest car with its siren on). */
   setSiren(level: number): void {
     this.sirenLevel = clamp01(level);
   }

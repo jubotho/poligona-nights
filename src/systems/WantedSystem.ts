@@ -171,9 +171,7 @@ export class WantedSystem {
       }
     }
 
-    let nearest = Infinity;
     const units = this.units();
-    for (const v of units) nearest = Math.min(nearest, dist(v.x, v.y, p.x, p.y));
     if (this.level > 0) {
       if (this.seen) {
         this.unseen = 0;
@@ -229,10 +227,8 @@ export class WantedSystem {
       s.life.busted();
     }
 
-    // ---- siren + flashing light bars
+    // ---- flashing light bars (the siren is heard from the cars: `Presentation`)
     this.flashTimer += dt;
-    const sirenClose = nearest < Infinity ? clamp01(1 - nearest / (130 * M)) : 0;
-    s.audio.setSiren(this.level > 0 ? 0.25 + sirenClose * 0.75 : 0);
   }
 
   private spawnUnit(): boolean {

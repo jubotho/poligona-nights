@@ -104,6 +104,7 @@ export class VehicleUse {
     p.vy = v.vy * 0.4;
     v.driver = 'none';
     v.driverSlot = 0;
+    v.sirenOn = false;
     v.lastUsed = g.time;
     v.input.throttle = v.input.steer = v.input.brake = 0;
     v.input.handbrake = false;

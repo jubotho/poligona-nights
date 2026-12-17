@@ -43,6 +43,20 @@ export class Presentation {
     let ring = 0;
     if (!s.dialog.active) for (const ph of s.g.payphones) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
     a.setPhoneRing(ring * ring);
+    a.setSiren(this.siren(f.x, f.y));
+  }
+
+  /**
+   * How loud a siren is here: the nearest car with its siren on, as this page sees the
+   * world (alone or in the shared world, where the server tells each car's siren).
+   */
+  private siren(x: number, y: number): number {
+    const { reach, own } = CITY_SOUND.sirenHeard;
+    if (this.s.player.vehicle?.sirenOn) return own;
+    const r = reach * M;
+    let d = Infinity;
+    for (const v of this.s.g.vehicles) if (v.alive && v.sirenOn && !v.wreck && Math.abs(v.x - x) < r && Math.abs(v.y - y) < r) d = Math.min(d, dist(v.x, v.y, x, y));
+    return d < r ? 0.2 + 0.8 * (1 - d / r) : 0;
   }
 
   /** How many people are near the player, as a share of a crowd (`CITY_SOUND.people`). */
