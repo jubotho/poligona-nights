@@ -102,7 +102,8 @@ export class RecordedLoop {
  * View only: `Math.random` picks which recording and when.
  */
 export class CitySound {
-  private readonly bus: GainNode;
+  /** The street: what is heard through it is muffled in a car or a room. */
+  readonly bus: GainNode;
   private readonly muffle: BiquadFilterNode;
   private readonly beds: RecordedLoop[];
   private readonly bedIds: string[];

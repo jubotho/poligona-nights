@@ -167,6 +167,19 @@ try {
   const engine = await game(() => window.__me.player.vehicle?.def.engine.recorded);
   const revved = !engine || (await until(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
   check('the car\'s engine is a real recording', !!engine && revved, `${engine ?? 'synthesised'} ${revved ? 'heard' : 'silent'}`);
+  // a car driving by is heard too, its own recorded engine
+  await game(() => {
+    const g = window.__game, v = window.__me.player.vehicle, M = 14;
+    const o = g.spawnVehicle('golf', v.x - Math.sin(v.angle) * 6 * M, v.y + Math.cos(v.angle) * 6 * M, v.angle);
+    o.driver = 'ai';
+    o.input.throttle = 1;
+    o.vx = Math.cos(v.angle) * 8 * M;
+    o.vy = Math.sin(v.angle) * 8 * M;
+    window.__passer = o;
+  });
+  const passed = await until(`window.__me.audio.heard.has('traffic-engine')`, 8000).then((h) => !!h);
+  await game(() => { window.__passer.alive = false; });
+  check('a car driving by is heard, its own recorded engine', passed, passed ? 'heard' : 'silent');
   await shot('2-driving');
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt

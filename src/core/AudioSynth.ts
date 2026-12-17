@@ -2,11 +2,23 @@ import { CITY_SOUND } from '../data/citySounds';
 import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
-import { soundPastSilentSwitch } from './Device';
+import { TOUCH_FIRST, soundPastSilentSwitch } from './Device';
 import { EngineSound } from './EngineSound';
 import { LoopEngine } from './LoopEngine';
-import { clamp, clamp01 } from './math';
+import { M, clamp, clamp01 } from './math';
 import { SoundBank } from './SoundBank';
+
+/** A car heard around the player: its recorded engine (`EngineVoice.recorded`), where it is, its revs. */
+export interface TrafficEngine {
+  key: number;
+  id: string;
+  x: number;
+  y: number;
+  rpm: number;
+  load: number;
+  gear: number;
+  loud: number;
+}
 
 /**
  * The game's sound, with the Web Audio API: real recordings where the game has them
@@ -37,8 +49,12 @@ export class AudioSynth {
   private loops!: LoopEngine;
   /** The recorded engine `?engine=` puts in every car ('' = the synthesised one), undefined: each car's own. */
   private readonly forcedEngine = AudioSynth.engineParam();
-  /** The police siren's recording: `CITY_SOUND.siren`, or `?siren=<id>` to try another. */
-  private sirenId = AudioSynth.sirenParam() ?? CITY_SOUND.siren;
+  /** `?siren=<id>`: this siren in every police car (to try one). */
+  private readonly forcedSiren = AudioSynth.sirenParam();
+  /** The siren recording playing now (the nearest police car's). */
+  private sirenId = this.forcedSiren ?? CITY_SOUND.siren[0]!;
+  /** The engines of the cars around the player (`setTraffic`). */
+  private traffic: { engine: LoopEngine; pan: StereoPannerNode | null; key: number }[] = [];
   private skidGain!: GainNode;
   private skidFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
@@ -93,7 +109,7 @@ export class AudioSynth {
     this.city = new CitySound(ctx, this.master, this.sfx, this.bank);
     this.tyres = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[CITY_SOUND.tyres], this.master);
     this.siren = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[this.sirenId], this.master);
-    this.bank.preload([CITY_SOUND.tyres, this.sirenId].map((id) => CLIP_SOUNDS[id]?.file).filter((f): f is string => !!f));
+    this.bank.preload([CITY_SOUND.tyres, this.sirenId, ...CITY_SOUND.siren].map((id) => CLIP_SOUNDS[id]?.file).filter((f): f is string => !!f));
 
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
@@ -408,9 +424,40 @@ export class AudioSynth {
     this.scene = scene;
   }
 
-  /** Siren loudness 0..1 (the nearest car with its siren on). */
-  setSiren(level: number): void {
+  /** Siren loudness 0..1 (the nearest car with its siren on), and which recording it plays. */
+  setSiren(level: number, id?: string): void {
     this.sirenLevel = clamp01(level);
+    if (id && !this.forcedSiren && level > 0) this.useSiren(id);
+  }
+
+  /**
+   * The engines of the cars around the player, each from its recording, by where it is
+   * (`CITY_SOUND.traffic`): a car keeps its voice while it is among them, a new one takes
+   * a voice let go.
+   */
+  setTraffic(cars: readonly TrafficEngine[]): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const cfg = CITY_SOUND.traffic;
+    while (this.traffic.length < (TOUCH_FIRST ? cfg.voices.phone : cfg.voices.computer)) {
+      const pan = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+      pan?.connect(this.city.bus);
+      this.traffic.push({ engine: new LoopEngine(ctx, pan ?? this.city.bus, this.bank), pan, key: 0 });
+    }
+    const t = ctx.currentTime;
+    const free = this.traffic.filter((v) => !cars.some((c) => c.key === v.key));
+    for (const c of cars) {
+      const v = this.traffic.find((o) => o.key === c.key) ?? free.shift();
+      if (!v) continue;
+      v.key = c.key;
+      const sp = this.spatial(c.x, c.y, cfg.reach * M);
+      v.pan?.pan.setTargetAtTime(sp.pan, t, 0.1);
+      if (v.engine.set(true, c.id, c.rpm, c.load, c.gear, c.loud * cfg.level * sp.vol)) this.city.heard.add('traffic-engine');
+    }
+    for (const v of free) {
+      v.key = 0;
+      v.engine.set(false, undefined, 0, 0, 0, 0);
+    }
   }
   /** Payphone ring loudness 0..1 (proximity). */
   setPhoneRing(level: number): void {
@@ -455,6 +502,7 @@ export class AudioSynth {
   quiet(): void {
     this.setEngine(false);
     this.setSkid(0);
+    this.setTraffic([]);
     this.scene = null;
     this.sirenLevel = 0;
     this.ringLevel = 0;

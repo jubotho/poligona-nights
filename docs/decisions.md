@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-17
 
+**The police play the fast sirens; every car around is heard by its own engine.** Having
+tried them in the sound lab, the owner: "Бърза; Вой и бърза са топ", and "по-често
+използвай записани двигатели, те са доста яки, за всички коли". Each police car plays one
+of the two (`CITY_SOUND.siren`, by its id). Every car but the trailers already had a
+recorded engine, but only the player's own was heard: now the nearest cars driven round
+the player (three, two on a phone) play theirs too, by where they are and how they drive,
+through the street (`CITY_SOUND.traffic`).
+
 **The police sound like police.** The owner: "сирената на полицията изобщо не е
 полицайка". The siren was a two-tone hi-lo, which in Sofia is not a police car: it is now
 a real patrol car's wail, each loop exactly whole cycles of it, and its stand-in while it

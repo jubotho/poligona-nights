@@ -12,7 +12,7 @@ interface Voice {
 }
 
 /**
- * The player's engine from a recording: a real engine holding its revs at a few steps
+ * A car's engine from a recording (the player's, and those of the cars around them): a real engine holding its revs at a few steps
  * (`ENGINE_SOUNDS`), each step a seamless loop. The two loops nearest the revs play
  * together, crossfaded (equal power) and sped up or slowed to the very note, so the
  * engine keeps its real texture at every rev. Lifting off the throttle muffles and quietens

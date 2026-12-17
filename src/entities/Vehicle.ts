@@ -58,6 +58,14 @@ export interface Dent {
   depth: number;
 }
 
+/** The engine's revs (0.18 idle .. about 1) and gear at a speed (px/s) and throttle: a pretend gearbox, for the sound. */
+export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rpm: number; gear: number } {
+  const r = clamp01(Math.abs(speed) / (d.maxSpeed * M));
+  const gears = d.engine.gears ?? 4;
+  const gear = Math.min(gears - 1, Math.floor(r * gears));
+  return { rpm: 0.18 + (r * gears - gear) * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, gear };
+}
+
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
@@ -278,12 +286,9 @@ export class Vehicle extends Entity {
     this.speed = vf;
 
     // pseudo gearbox for the engine note
-    const r = clamp01(absVf / (d.maxSpeed * M));
-    const gears = d.engine.gears ?? 4;
-    const g = Math.min(gears - 1, Math.floor(r * gears));
-    const inGear = r * gears - g;
-    this.gear = g;
-    this.rpm = damp(this.rpm, dead ? 0 : 0.18 + inGear * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, 9, dt);
+    const revs = engineRevs(d, absVf, throttle);
+    this.gear = revs.gear;
+    this.rpm = damp(this.rpm, dead ? 0 : revs.rpm, 9, dt);
 
     if (this.hornTimer > 0) this.hornTimer -= dt;
     if (this.impactCooldown > 0) this.impactCooldown -= dt;

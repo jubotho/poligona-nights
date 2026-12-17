@@ -46,7 +46,7 @@ describe('Recorded sounds', () => {
 
   it('has every recording the city names', () => {
     const c = CITY_SOUND;
-    for (const id of [...c.beds.map((b) => b.sound), ...c.calls.flatMap((k) => k.sounds), c.tyres, c.siren]) expect(CLIP_SOUNDS[id], `clip ${id}`).toBeTruthy();
+    for (const id of [...c.beds.map((b) => b.sound), ...c.calls.flatMap((k) => k.sounds), c.tyres, ...c.siren, ...c.sirens.map((s) => s.id)]) expect(CLIP_SOUNDS[id], `clip ${id}`).toBeTruthy();
     for (const id of [c.steps.walk, c.steps.run, c.door, c.crash, c.knock]) expect(HIT_SOUNDS[id]?.hits.length, `hits of ${id}`).toBeGreaterThan(0);
   });
 

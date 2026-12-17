@@ -52,15 +52,23 @@ export const CITY_SOUND = {
   crash: 'crash',
   knock: 'knock',
   tyres: 'tyres',
-  siren: 'siren-police',
-  /** The police sirens to choose from (the sound lab; `?siren=<id>` in the game), the first the game's. */
+  /** The police sirens: each police car plays one of these, the same one every time (by its id). */
+  siren: ['siren-yelp', 'siren-mixed'],
+  /** The sirens to try (the sound lab; `?siren=<id>` puts one in every police car). */
   sirens: [
-    { id: 'siren-police', name: 'Вой (патрулка)' },
-    { id: 'siren-wail', name: 'Вой 2' },
     { id: 'siren-yelp', name: 'Бърза' },
     { id: 'siren-mixed', name: 'Вой и бърза' },
+    { id: 'siren-police', name: 'Вой (патрулка)' },
+    { id: 'siren-wail', name: 'Вой 2' },
     { id: 'siren-hilo', name: 'Двутонова (старата)' },
   ],
+  /**
+   * The engines of the cars around the player, from their recordings: the `voices` nearest
+   * (fewer on a phone: every loop of an engine plays at once)
+   * moving cars within `reach` metres, at `level` of a car's own loudness, louder as they
+   * come; heard through the street (muffled in a car or a room).
+   */
+  traffic: { voices: { computer: 3, phone: 2 }, reach: 55, level: 0.55 },
   /** A siren is heard from this many metres off, louder as it comes; one on the player's own car at `own`. */
   sirenHeard: { reach: 170, own: 0.8 },
   /** People within `near` metres make a crowd of `crowd`. */

@@ -1,4 +1,6 @@
-import { M, clamp01, dist } from '../core/math';
+import type { TrafficEngine } from '../core/AudioSynth';
+import { M, clamp01, dist, hash32 } from '../core/math';
+import { engineRevs, type Vehicle } from '../entities/Vehicle';
 import { CITY_SOUND } from '../data/citySounds';
 import type { Slot } from './Slot';
 
@@ -43,20 +45,51 @@ export class Presentation {
     let ring = 0;
     if (!s.dialog.active) for (const ph of s.g.payphones) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
     a.setPhoneRing(ring * ring);
-    a.setSiren(this.siren(f.x, f.y));
+    const siren = this.siren(f.x, f.y);
+    a.setSiren(siren.level, siren.id);
+    a.setTraffic(this.trafficEngines(f.x, f.y, v));
+  }
+
+  /** The nearest few cars driven round the player, for their engines (`CITY_SOUND.traffic`). */
+  private trafficEngines(x: number, y: number, own: Vehicle | null): TrafficEngine[] {
+    const { voices, reach } = CITY_SOUND.traffic;
+    const most = Math.max(voices.computer, voices.phone);
+    const r = reach * M;
+    const near: [number, Vehicle][] = [];
+    for (const o of this.s.g.vehicles) {
+      if (o === own || !o.alive || o.wreck || o.driver === 'none' || !o.def.engine.recorded || o.indoor !== this.s.player.indoor) continue;
+      if (Math.abs(o.x - x) > r || Math.abs(o.y - y) > r) continue;
+      const d = dist(o.x, o.y, x, y);
+      if (d < r) near.push([d, o]);
+    }
+    near.sort((p, q) => p[0] - q[0]);
+    return near.slice(0, most).map(([, o]) => {
+      const revs = engineRevs(o.def, Math.hypot(o.vx, o.vy), o.input.throttle);
+      return { key: o.id, id: o.def.engine.recorded!, x: o.x, y: o.y, rpm: revs.rpm, load: Math.abs(o.input.throttle), gear: revs.gear, loud: o.def.engine.loud ?? 1 };
+    });
   }
 
   /**
    * How loud a siren is here: the nearest car with its siren on, as this page sees the
    * world (alone or in the shared world, where the server tells each car's siren).
    */
-  private siren(x: number, y: number): number {
+  private siren(x: number, y: number): { level: number; id?: string } {
     const { reach, own } = CITY_SOUND.sirenHeard;
-    if (this.s.player.vehicle?.sirenOn) return own;
+    const sirenOf = (v: Vehicle): string => CITY_SOUND.siren[hash32(v.id) % CITY_SOUND.siren.length]!;
+    const mine = this.s.player.vehicle;
+    if (mine?.sirenOn) return { level: own, id: sirenOf(mine) };
     const r = reach * M;
-    let d = Infinity;
-    for (const v of this.s.g.vehicles) if (v.alive && v.sirenOn && !v.wreck && Math.abs(v.x - x) < r && Math.abs(v.y - y) < r) d = Math.min(d, dist(v.x, v.y, x, y));
-    return d < r ? 0.2 + 0.8 * (1 - d / r) : 0;
+    let d = Infinity,
+      near: Vehicle | null = null;
+    for (const v of this.s.g.vehicles) {
+      if (!v.alive || !v.sirenOn || v.wreck || Math.abs(v.x - x) > r || Math.abs(v.y - y) > r) continue;
+      const dv = dist(v.x, v.y, x, y);
+      if (dv < d) {
+        d = dv;
+        near = v;
+      }
+    }
+    return near && d < r ? { level: 0.2 + 0.8 * (1 - d / r), id: sirenOf(near) } : { level: 0 };
   }
 
   /** How many people are near the player, as a share of a crowd (`CITY_SOUND.people`). */
