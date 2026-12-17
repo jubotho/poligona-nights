@@ -53,7 +53,9 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
   // the game server bundles ws, whose optional native helpers become empty stubs in the bundle: use its own JS
   define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"' },
   // in development the shared world is `npm run server` on 8080; the page reaches it through /ws
-  server: { port: 5173, strictPort: false, proxy: { '/ws': { target: `ws://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}`, ws: true }, '/api/gone': { target: `http://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}` } } },
+  // (other agents' worktrees live in .claude/ inside this folder: a file saved in one, or a worktree made, must not
+  // reload this folder's page; a dev server started inside a worktree still watches that worktree's own files)
+  server: { port: 5173, strictPort: false, watch: { ignored: [fileURLToPath(new URL('./.claude', import.meta.url)) + '/**'] }, proxy: { '/ws': { target: `ws://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}`, ws: true }, '/api/gone': { target: `http://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}` } } },
   // the game, the sound lab where its recorded horns and engines are listened to (soundlab.html), and the people lab (peoplelab.html)
   build: {
     target: 'es2022',
