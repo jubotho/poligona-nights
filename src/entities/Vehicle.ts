@@ -5,6 +5,8 @@ import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
+import { fly, newFlight } from './flight';
+import type { Flight } from './flight';
 import type { Npc } from './Npc';
 
 export interface DriveInput {
@@ -15,6 +17,8 @@ export interface DriveInput {
   /** -1 (left) … 1 (right). */
   steer: number;
   handbrake: boolean;
+  /** A plane's nose: -1 (push it down) … 1 (pull it up). */
+  pitch: number;
 }
 
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
@@ -92,7 +96,7 @@ export class Vehicle extends Entity {
   readonly mass: number;
   readonly inertia: number;
 
-  input: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+  input: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, pitch: 0 };
   /** Current front-wheel angle (radians), used by physics and the sprite. */
   steerAngle = 0;
   /** Angular velocity from impacts (rad/s); decays. */
@@ -135,6 +139,8 @@ export class Vehicle extends Entity {
 
   /** A motorbike that went down in a crash: it lies on its side until someone rides it again. */
   fallen = false;
+  /** A plane's height, climb, bank and throttle lever (`entities/flight.ts`); null for everything else. */
+  readonly flight: Flight | null;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
@@ -176,6 +182,16 @@ export class Vehicle extends Entity {
     this.mass = def.mass;
     this.inertia = (def.mass * (def.length * def.length + def.width * def.width) * M * M) / 12 * 1.3;
     this.health = def.health;
+    this.flight = def.plane ? newFlight() : null;
+  }
+
+  override beginStep(): void {
+    super.beginStep();
+    const f = this.flight;
+    if (f) {
+      f.pz = f.z;
+      f.pbank = f.bank;
+    }
   }
 
   /** Someone drives it, or it is a trailer behind a driven tractor. */
@@ -227,6 +243,10 @@ export class Vehicle extends Entity {
 
   /** Integrate one fixed step. */
   update(dt: number): void {
+    if (this.hornTimer > 0) this.hornTimer -= dt;
+    if (this.impactCooldown > 0) this.impactCooldown -= dt;
+    // a plane flies by its own physics
+    if (this.flight) return fly(this, dt);
     const d = this.def;
     const cos = Math.cos(this.angle),
       sin = Math.sin(this.angle);
@@ -315,8 +335,5 @@ export class Vehicle extends Entity {
     const revs = engineRevs(d, absVf, throttle);
     this.gear = revs.gear;
     this.rpm = damp(this.rpm, dead ? 0 : revs.rpm, 9, dt);
-
-    if (this.hornTimer > 0) this.hornTimer -= dt;
-    if (this.impactCooldown > 0) this.impactCooldown -= dt;
   }
 }

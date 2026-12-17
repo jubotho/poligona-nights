@@ -9,6 +9,8 @@ import type { Npc } from '../entities/Npc';
 import type { Player } from '../entities/Player';
 import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
+import { airborne, heightOf, sameLevel } from '../entities/flight';
+import { PLANES } from '../data/planes';
 import type { Building } from '../world/OsmParser';
 import type { Contact } from '../world/WorldMap';
 
@@ -96,6 +98,8 @@ export class PhysicsSystem {
 
     // ---- keep the players inside the district
     for (const s of g.slots) this.keepInside(s.player.vehicle ?? s.player);
+    // and a plane its pilot left in the air (gone from the game) turns back at the edge too
+    for (const v of cars) if (v.driver !== 'player' && airborne(v)) this.keepInside(v);
   }
 
   /** In a browser of the shared world: told of each knock felt live there, so the server's sound of it is not played again. */
@@ -152,8 +156,18 @@ export class PhysicsSystem {
       // the ground under a player's car, where it is at this step (the same on the server, live and played again)
       if (v.driver === 'player') v.surface = this.surfaceAt(v);
       v.update(dt);
+      if (v.flight?.landed) this.touchdown(v);
       this.vehicleVsWorld(v);
     }
+  }
+
+  /** A plane came down harder than its wheels take, or with a wing down: a crash. */
+  private touchdown(v: Vehicle): void {
+    const f = v.flight!;
+    const hard = f.landed;
+    f.landed = 0;
+    this.impactFx(v, (hard + 3) * M, v.x, v.y, v.angle, false);
+    if (this.mode === 'world') this.g.carDamage.damage(v, (hard * PLANES.crash * v.def.health) / 100, null, 'crash');
   }
 
   /**
@@ -185,6 +199,16 @@ export class PhysicsSystem {
   private keepInside(body: { x: number; y: number; vx: number; vy: number }): void {
     const b = this.g.world.bounds;
     const m = 4 * M;
+    // a plane at the edge of the map turns back the way it came, rather than stall against it
+    if (body instanceof Vehicle && airborne(body) && (body.x < b.minX + m || body.x > b.maxX - m || body.y < b.minY + m || body.y > b.maxY - m)) {
+      const out = body.x < b.minX + m ? body.vx < 0 : body.x > b.maxX - m ? body.vx > 0 : body.y < b.minY + m ? body.vy < 0 : body.vy > 0;
+      if (out) {
+        body.angle += Math.PI;
+        body.pangle += Math.PI;
+        body.vx = -body.vx;
+        body.vy = -body.vy;
+      }
+    }
     if (body.x < b.minX + m) {
       body.x = b.minX + m;
       body.vx = Math.max(0, body.vx);
@@ -239,7 +263,7 @@ export class PhysicsSystem {
       for (let k = -1; k <= 1; k++) {
         const ox = cos * d * k,
           oy = sin * d * k;
-        if (!g.world.circleVsBuildings(v.x + ox, v.y + oy, r, c)) continue;
+        if (!g.world.circleVsBuildings(v.x + ox, v.y + oy, r, c, heightOf(v) / M)) continue;
         any = true;
         v.x += c.nx * c.depth;
         v.y += c.ny * c.depth;
@@ -354,6 +378,7 @@ export class PhysicsSystem {
   }
 
   private vehicleVsVehicle(a: Vehicle, b: Vehicle): void {
+    if (!sameLevel(a, b)) return;
     const dx = b.x - a.x,
       dy = b.y - a.y;
     const rr = a.radius + b.radius;

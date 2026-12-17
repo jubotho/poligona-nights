@@ -1,5 +1,6 @@
 import { M, angleDiff } from '../core/math';
 import { flingOf } from '../entities/Fling';
+import { sameLevel } from '../entities/flight';
 import { NET } from '../data/net';
 import type { Entity } from '../entities/Entity';
 import type { DriveInput, Vehicle } from '../entities/Vehicle';
@@ -160,7 +161,7 @@ export class Prediction {
     const counters: Counters[] = this.group.map((v) => ({ v, rpm: v.rpm, gear: v.gear, impactCooldown: v.impactCooldown, hornTimer: v.hornTimer }));
     const driving = this.me.driving;
     for (const d of this.done) {
-      if (driving) Object.assign(driving.input, d.car ?? { throttle: 0, brake: 0, steer: 0, handbrake: false });
+      if (driving) Object.assign(driving.input, d.car ?? { throttle: 0, brake: 0, steer: 0, handbrake: false, pitch: 0 });
       p.moveX = d.moveX;
       p.moveY = d.moveY;
       p.wantRun = d.run;
@@ -225,7 +226,7 @@ export class Prediction {
       for (let k = i + 1; k < cars.length; k++) {
         const b = cars[k]!;
         if (a.ox === 0 && a.oy === 0 && a.oa === 0 && b.ox === 0 && b.oy === 0 && b.oa === 0) continue;
-        if (Hitches.coupled(a, b)) continue;
+        if (Hitches.coupled(a, b) || !sameLevel(a, b)) continue;
         const reach = a.radius + b.radius;
         const really = this.closeGap(a, b, dt);
         if (Math.abs(a.x + a.ox - b.x - b.ox) > reach || Math.abs(a.y + a.oy - b.y - b.oy) > reach) continue;
@@ -352,4 +353,10 @@ function setCar(v: Vehicle, row: VehicleRow): void {
   v.input.steer = steer;
   v.input.brake = brake;
   v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
+  const f = v.flight;
+  if (f) {
+    [f.z, f.vz, f.bank, f.lever, v.input.pitch] = [row[15] ?? 0, row[16] ?? 0, row[17] ?? 0, row[18] ?? 0, row[19] ?? 0];
+    f.pz = f.z;
+    f.pbank = f.bank;
+  }
 }

@@ -422,13 +422,16 @@ export class WorldMap {
     return false;
   }
 
-  /** Deepest penetration of a circle into solid buildings. Normal points out of the wall. */
-  circleVsBuildings(x: number, y: number, r: number, out: Contact): boolean {
+  /**
+   * Deepest penetration of a circle into solid buildings. Normal points out of the wall.
+   * `above`: the circle is this high (m) over the ground, so lower buildings are flown over.
+   */
+  circleVsBuildings(x: number, y: number, r: number, out: Contact, above = 0): boolean {
     const list = this.buildingGrid.query(x - r, y - r, x + r, y + r, (this.tmpB.length = 0, this.tmpB));
     let found = false;
     out.depth = 0;
     for (const b of list) {
-      if (b.canopy) continue;
+      if (b.canopy || (above > 0 && b.height <= above)) continue;
       const bb = b.bbox;
       if (x + r < bb.minX || x - r > bb.maxX || y + r < bb.minY || y - r > bb.maxY) continue;
       const pts = b.pts;

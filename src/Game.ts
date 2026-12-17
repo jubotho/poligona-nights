@@ -20,6 +20,7 @@ import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
 import { DayClock } from './systems/DayClock';
+import { Airfield } from './systems/Airfield';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { Places } from './world/Places';
 import { Rooms } from './world/Rooms';
@@ -78,6 +79,7 @@ export class Game {
   /** Trailers coupled to their tractor units (articulated lorries). */
   readonly hitches: Hitches;
   readonly traffic: TrafficSystem;
+  readonly airfield: Airfield;
   readonly peds: PedestrianSystem;
   /** Damage, fire, wrecks and blasts of every car. */
   readonly carDamage: CarDamage;
@@ -121,6 +123,7 @@ export class Game {
     this.physics = new PhysicsSystem(this);
     this.carDamage = new CarDamage(this);
     this.traffic = new TrafficSystem(this);
+    this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
 
     if (told) {
@@ -255,6 +258,7 @@ export class Game {
     for (const s of this.slots) s.move(dt);
     for (const n of this.npcs) if (n.alive) n.update(dt, this);
     this.traffic.update(dt);
+    this.airfield.update(dt);
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);

@@ -103,6 +103,10 @@ export const TEXT = {
     price: (amount: number): string => '$' + amount.toLocaleString('bg-BG'),
     health: 'ЗДРАВЕ',
     kmh: 'КМ/Ч',
+    /** A plane's height above the ground, its throttle lever, and the wings losing their lift. */
+    metres: 'М',
+    lever: 'ГАЗ',
+    stall: 'ПРОПАДАНЕ',
     reverse: 'НАЗАД',
     north: 'С',
     /** Frames a second, and the quality step when the view has stepped down (1 is the sharpest). */
@@ -186,6 +190,13 @@ export const TEXT = {
     audioOff: 'Без звук',
     view: (label: string): string => `${label} · V сменя`,
     tooFast: 'Караш твърде бързо, за да слезеш',
+    /** Out of a plane only on the ground. */
+    inAir: 'Във въздуха си — първо кацни',
+    /** A plane caught fire in the air: its engines are gone, it glides. */
+    fireAloft: 'САМОЛЕТЪТ ГОРИ — КАЦНИ!',
+    /** On getting into a plane: how it flies. */
+    planeKeys: (touch: boolean): string =>
+      touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа' : 'W / S газ · A / D завой · Space нагоре · Shift надолу',
     /** A passenger: off only once the car has (almost) stopped. */
     rideStop: 'Изчакай колата да спре, за да слезеш',
     fire: (touch: boolean): string => `МОТОРЪТ ГОРИ — ${touch ? 'СЛЕЗ!' : 'СЛЕЗ! [F]'}`,

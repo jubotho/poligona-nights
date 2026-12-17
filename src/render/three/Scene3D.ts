@@ -1,3 +1,4 @@
+import { PLANES } from '../../data/planes';
 import * as THREE from 'three';
 import { carEnvironment } from './carLook';
 import type { Slot } from '../../game/Slot';
@@ -227,13 +228,30 @@ export class Scene3D {
    */
   private setView(view: ViewDef): void {
     this.viewDef = view;
+    this.camera.fov = view.fov;
+    this.lens(this.reach);
+  }
+
+  /** How much further than the view's own distance it is drawn now: further from up high (`PLANES.view`). */
+  private reach = 1;
+
+  private lens(reach: number): void {
+    this.reach = reach;
     const c = this.camera;
-    const d = view.drawDistance * this.quality.distance;
-    c.fov = view.fov;
+    const d = (this.viewDef?.drawDistance ?? 420) * this.quality.distance * reach;
     c.far = d * 1.6;
+    // a lens that sees kilometres starts a little further from the eye, or far things flicker
+    c.near = 0.12 * Math.min(reach, 8);
     c.updateProjectionMatrix();
     this.fog.near = d * 0.3;
     this.fog.far = d;
+  }
+
+  /** The camera `h` m over the ground: the view reaches as far as that height lets it see. */
+  private rise(h: number): void {
+    const V = PLANES.view;
+    const reach = Math.min(V.most, 1 + Math.max(0, h - V.from) / V.per);
+    if (Math.abs(reach - this.reach) > this.reach * 0.04 || (reach === 1 && this.reach !== 1)) this.lens(reach);
   }
 
   /** How sharp and how far the view is drawn (src/data/quality.ts). */
@@ -272,6 +290,7 @@ export class Scene3D {
     // the view's rig places the camera
     const c = this.camera;
     CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.ground }, this.rig);
+    this.rise(c.position.y - this.ground(c.position.x, c.position.z));
     if (here && this.floor !== null) {
       const p0 = me.player;
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);

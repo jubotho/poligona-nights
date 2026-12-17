@@ -2,6 +2,7 @@ import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
+import { airborne } from '../entities/flight';
 import type { Slot } from './Slot';
 
 /**
@@ -27,7 +28,7 @@ export class VehicleUse {
     let best: Vehicle | null = null,
       bestD = maxDist;
     for (const v of this.s.g.vehicleGrid.queryRadius(p.x, p.y, maxDist + 6 * M)) {
-      if (!v.alive || v.wreck || v.onFire || v.towedById) continue; // a trailer has no seat
+      if (!v.alive || v.wreck || v.onFire || v.towedById || airborne(v)) continue; // a trailer has no seat, a plane up there no door
       // another player at the wheel: in beside them, if a seat is free and the car stands;
       // another player's own or quest car with nobody at the wheel: not yours to take
       if (v.driver === 'player' ? !this.canRide(v) : v.owner && v.owner !== this.s.id && v.persistent) continue;
@@ -79,7 +80,8 @@ export class VehicleUse {
       const npc = g.traffic.ejectDriver(v);
       if (npc && npc.brain === 'civilian') npc.startFlee(v.x, v.y, g.rng.range(8, 12));
     }
-    const stolen = !v.playerOwned;
+    // an airfield's planes are there to be flown: taking one is no theft
+    const stolen = !v.playerOwned && !v.def.plane;
     v.brain = null;
     v.sirenOn = false;
     v.driver = 'player';
@@ -89,7 +91,7 @@ export class VehicleUse {
     v.fallen = false;
     v.playerOwned = true;
     v.lastUsed = g.time;
-    v.input.throttle = v.input.brake = v.input.steer = 0;
+    v.input.throttle = v.input.brake = v.input.steer = v.input.pitch = 0;
     v.input.handbrake = false;
     p.vehicle = v;
     this.lastCar = v;
@@ -98,6 +100,7 @@ export class VehicleUse {
     this.lastDriveX = v.x;
     this.lastDriveY = v.y;
     g.audio.door(v.x, v.y);
+    if (v.def.plane) s.messages.notify(TEXT.notice.planeKeys(s.input.touch), '#28e0ff');
     if (stolen) {
       s.stats.vehiclesStolen++;
       s.bus.emit('VEHICLE_STOLEN', { vehicle: v, hijacked });
@@ -113,6 +116,10 @@ export class VehicleUse {
     const p = s.player;
     const v = p.vehicle;
     if (!v) return false;
+    if (!force && airborne(v)) {
+      s.messages.notify(TEXT.notice.inAir, '#ffc233');
+      return false;
+    }
     if (v.driverSlot !== s.id) return this.getOff(v, force);
     if (!force && Math.abs(v.speed) > 9 * M) {
       s.messages.notify(TEXT.notice.tooFast, '#ffc233');
@@ -136,7 +143,7 @@ export class VehicleUse {
     v.driverSlot = 0;
     v.sirenOn = false;
     v.lastUsed = g.time;
-    v.input.throttle = v.input.steer = v.input.brake = 0;
+    v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
     v.input.handbrake = false;
     // passengers climb out too
     v.passengers.forEach((n, i) => {

@@ -11,6 +11,10 @@ import { MOTORBIKES } from '../../data/bikes';
 import { bikeLean, wheelieOf } from '../../entities/bikeRide';
 import type { FlingPhase } from '../../entities/Fling';
 import type { BikeView } from './bikeModel';
+import { PLANE_GROUND } from './planeModel';
+import type { PlaneView } from './planeModel';
+import { PLANES } from '../../data/planes';
+import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
 import { REAL_PEOPLE, bodiesFor } from '../../data/people';
@@ -160,7 +164,7 @@ export class Actors3D {
         // heading, then nose up / down, then leaning to a side
         view3.group.rotation.order = 'YZX';
         this.group.add(view3.group);
-        this.batches.adopt(view3.group, v.def.length * 0.6 + 1);
+        this.batches.adopt(view3.group, Math.max(v.def.length, v.def.plane?.span ?? 0) * 0.6 + 1);
       }
       const x = v.rx(alpha),
         y = v.ry(alpha);
@@ -175,6 +179,7 @@ export class Actors3D {
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
+      if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, ground);
       if (v.dentRev !== view3.dentRev && !pressed) {
         // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;
@@ -186,7 +191,7 @@ export class Actors3D {
         }
       }
       if (v.dentRev === view3.dentRev) view3.sheds = true;
-      if (this.debris.count && (v.vx !== 0 || v.vy !== 0)) {
+      if (this.debris.count && (v.vx !== 0 || v.vy !== 0) && !airborne(v)) {
         const k = (this.kickers[nkick++] ??= { x: 0, z: 0, vx: 0, vz: 0, r: 0 });
         k.x = x * S;
         k.z = y * S;
@@ -200,7 +205,7 @@ export class Actors3D {
         burnPaint(view3.bodyMat, v.wreck, v.color);
       }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
-      if (lit && !v.def.towed) {
+      if (lit && !v.def.towed && !airborne(v)) {
         const a = v.rangle(alpha),
           g = view3.group.position;
         const b = (this.beams[this.beamCount++] ??= { x: 0, y: 0, z: 0, dx: 1, dz: 0, halfWidth: 1, d: 0 });
@@ -439,6 +444,36 @@ export class Actors3D {
     const r = (this.riders[this.nriders++] ??= { bike: bv, at: 0 });
     r.bike = bv;
     r.at = this.ncand - 1;
+  }
+
+  /**
+   * A plane's height, bank and nose over the ground, its propeller turning, its wheels
+   * down near the ground: up high it is drawn over a smoothed ground, as the one measured
+   * under a fast plane comes in jumps.
+   */
+  private fly(o: THREE.Object3D, pv: PlaneView, v: Vehicle, alpha: number, dt: number, ground: Ground): void {
+    const h = shownHeight(v, alpha) * S;
+    const under = ground(o.position.x, o.position.z);
+    pv.ground = pv.ground === null || h < 3 ? under : damp(pv.ground, under, 1.5, dt);
+    PLANE_GROUND.set(v, pv.ground);
+    if (h > 3) {
+      // up in the air the ground's slope says nothing
+      o.position.y = pv.ground + h;
+      o.rotation.x = shownBank(v, alpha);
+      o.rotation.z = noseUp(v);
+    } else {
+      o.position.y += h;
+      o.rotation.x += shownBank(v, alpha);
+      o.rotation.z += noseUp(v);
+    }
+    pv.gear.visible = h < PLANES.gearDown;
+    // drawn in a batch: hidden there by `off`, never by its own `visible`
+    pv.shadow.userData.off = h >= 2;
+    if (pv.prop) {
+      pv.spin += (v.rpm > 0.05 ? 18 + v.rpm * 70 : 0) * dt;
+      pv.prop.rotation.x = pv.spin % (Math.PI * 2);
+      if (pv.disc) pv.disc.visible = v.rpm > 0.3;
+    }
   }
 
   /** How long a thrown person has been in their throw's phase (the view's own clock), or null. */
