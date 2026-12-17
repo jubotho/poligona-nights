@@ -38,7 +38,7 @@ export type AnchorSpec = (
    * and parallel to it, yard = hidden service road, lane = in the lane of the nearest
    * carriageway whatever its class (a boulevard too), facing the way it drives, none = as is.
    */
-  snap?: 'road' | 'curb' | 'park' | 'yard' | 'lane' | 'none';
+  snap?: 'road' | 'curb' | 'open' | 'park' | 'yard' | 'lane' | 'none';
   fallback?: AnchorSpec;
   /** What the player reads for this place (`{place}`, the HUD), when not its name on the map. */
   label?: string;

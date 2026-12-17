@@ -91,7 +91,7 @@ export class Places {
       const label = Places.label(lm.name, lm.kind);
       if (opts.skip?.has(label)) continue;
       if (++tries > TRIES) break;
-      const p = this.reach({ kind: 'landmark', name: lm.name, id: lm.id, snap: opts.snap ?? 'curb', label });
+      const p = this.reach({ kind: 'landmark', name: lm.name, id: lm.id, snap: opts.snap ?? 'open', label });
       if (!p) continue;
       // snapping moves it: still in the span from where it stands
       const ds = Math.hypot(p.x - x, p.y - y) / M;
@@ -130,7 +130,7 @@ export class Places {
         // from that place to the spot: a bearing clockwise from north, in metres
         const bearing = Math.round(((Math.atan2(px - best.x, -(py - best.y)) * 180) / Math.PI + 360) % 360);
         const of: AnchorSpec = { kind: 'landmark', name: best.name, id: best.id, snap: 'none' };
-        const p = this.reach({ kind: 'near', of, dist: Math.round(bestD / M), bearing, snap: 'curb', label });
+        const p = this.reach({ kind: 'near', of, dist: Math.round(bestD / M), bearing, snap: 'open', label });
         const d = p && Math.hypot(p.x - x, p.y - y) / M;
         if (p && d! >= min * 0.8 && d! <= max * 1.2 && (!ok || ok(p))) return p;
         break;
@@ -140,7 +140,7 @@ export class Places {
   }
 
   /** A spot `min`–`max` metres round `base` that the player can walk to (a lost thing's). */
-  around(base: Place, min: number, max: number, rnd: () => number, snap: AnchorSpec['snap'] = 'curb'): Place | null {
+  around(base: Place, min: number, max: number, rnd: () => number, snap: AnchorSpec['snap'] = 'open'): Place | null {
     for (let i = 0; i < 8; i++) {
       const spec: AnchorSpec = { kind: 'near', of: base.spec, dist: Math.round(min + (max - min) * rnd()), bearing: Math.round(rnd() * 360), snap, label: base.label };
       const p = this.reach(spec);

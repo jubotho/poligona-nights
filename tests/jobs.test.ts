@@ -7,7 +7,7 @@ import { JOB_TEMPLATES } from '../src/data/jobs';
 import { PLACE_KINDS } from '../src/data/placeKinds';
 import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
-import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
+import { OPEN_SPOT, PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import { ACTIONS } from '../src/game/Actions';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../src/systems/JobGenerator';
 import type { Job } from '../src/systems/JobGenerator';
@@ -16,6 +16,7 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { Places } from '../src/world/Places';
 import type { Place } from '../src/world/Places';
+import { photoExtras } from '../src/world/Imagery';
 import { WorldMap } from '../src/world/WorldMap';
 
 const M = 14;
@@ -25,8 +26,9 @@ let places: Places;
 const centres: { x: number; y: number }[] = [];
 
 beforeAll(() => {
-  const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
-  world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
+  const read = <T>(name: string): T => JSON.parse(readFileSync(fileURLToPath(new URL(`../data/map/${name}`, import.meta.url)), 'utf8')) as T;
+  // as the game has it: with the tree crowns and parked cars found in the aerial photos
+  world = new WorldMap(parseOsm(read<OsmData>('osm.json')), 'baked', photoExtras(read('cars.json'), read('canopy.json')));
   places = new Places(world);
   const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
   centres.push(start);
@@ -131,6 +133,22 @@ describe('Jobs on the street', () => {
         }
       });
     }
+  });
+
+  it('puts the people who ask out in the open: never in bushes or on a lawn, never in a tree', () => {
+    let open = 0,
+      all = 0;
+    for (const t of JOB_TEMPLATES) {
+      for (const job of jobsOf(t, 0, 2).jobs) {
+        const a = job.giver.at;
+        all++;
+        const ground = world.groundAt(a.x, a.y);
+        const inTree = world.crownGrid.queryRadius(a.x, a.y, 8 * M).some((c) => Math.hypot(c.x - a.x, c.y - a.y) < c.r * M);
+        if (!OPEN_SPOT.avoid.includes(ground) && !inTree) open++;
+      }
+    }
+    expect(all).toBeGreaterThan(20);
+    expect(open / all, `${open} of ${all} in the open`).toBeGreaterThan(0.99);
   });
 
   it('writes everything out: no slots, no unfilled words, its own tags, a yes and a no', () => {

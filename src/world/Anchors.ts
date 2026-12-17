@@ -3,6 +3,7 @@ import { bboxOf, clamp, hashStr, M } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { NavEdge } from './NavGraph';
 import type { AnchorSpec, ResolvedAnchor, WorldMap } from './WorldMap';
+import { OPEN_SPOT } from '../data/world';
 
 /** A point this near a road's centre line (world px) is on it. */
 const ON_LINE = 0.05;
@@ -106,6 +107,18 @@ export class Anchors {
     }
   }
 
+  /** Somewhere to stand and be seen: off the carriageway, out of walls, tree crowns, bushes and lawns. */
+  private open(x: number, y: number): boolean {
+    const w = this.w;
+    if (w.isInsideBuilding(x, y) || w.roadClearance(x, y, 10 * M, (r) => r.drivable) <= 0.3 * M) return false;
+    if (OPEN_SPOT.avoid.includes(w.groundAt(x, y))) return false;
+    const gap = OPEN_SPOT.crown * M;
+    for (const c of w.crownGrid.query(x - gap, y - gap, x + gap, y + gap)) {
+      if (Math.hypot(c.x - x, c.y - y) < c.r * M + gap) return false;
+    }
+    return true;
+  }
+
   snap(p: Vec2, mode: NonNullable<AnchorSpec['snap']>, label: string): ResolvedAnchor {
     const name = (x: number, y: number): string => label || this.w.streetNameAt(x, y) || 'Poligona';
     if (mode === 'none') {
@@ -128,7 +141,26 @@ export class Anchors {
     const angle = Math.atan2(e.dirY, e.dirX);
     const rx = -e.dirY,
       ry = e.dirX;
-    if (mode === 'curb') {
+    if (mode === 'open') {
+      // on the pavement as `curb`, but out in the open: along the street, off the kerb,
+      // the nearest spot to the asked one clear of tree crowns, bushes and lawns
+      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;
+      const o = OPEN_SPOT;
+      for (let k = 0; k <= o.along / o.steps; k++) {
+        for (const sign of k ? [1, -1] : [1]) {
+          const along = sign * k * o.steps * M;
+          for (const s of [side, -side]) {
+            for (const out of o.out) {
+              const off = e.road.width / 2 + out * M;
+              const cx = hit.x + e.dirX * along + rx * off * s,
+                cy = hit.y + e.dirY * along + ry * off * s;
+              if (this.open(cx, cy)) return { x: cx, y: cy, angle: Math.atan2(-ry * s, -rx * s), label: name(cx, cy) };
+            }
+          }
+        }
+      }
+    }
+    if (mode === 'curb' || mode === 'open') {
       // stand on the pavement, on the side the requested point is on (a point on the road's
       // own line, as a street's middle is, takes the right-hand side: never left to rounding)
       const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;

@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**People with a job stand out in the open.** "Сайт-квестовете прекалено често хората са в
+някакви храсти или във въздуха… не ги слагай в дървета и в храсти, а на по-открити и
+видими места". Someone who asks for a job, and the places a job sends you to, stand on the
+pavement (snap `open`) at the nearest spot along the street that is clear of a tree's
+crown seen in the aerial photos and of bushes and lawns in the map (`OPEN_SPOT`). Of the
+people a test makes across the district, about one in seventeen stood in a tree before;
+none does now. One standing on a bush top showed as "in the air", since the ground there
+is measured from Google's city.
+
 **A long day, a short night.** "да се стъмва по-късно, прекалено дълга е нощта": the day
 (sunrise to sunset) lasts nine minutes (was eight), the night a minute and forty seconds
 (was three), so the dark part, after the dusk, is about a minute and a half. A new world

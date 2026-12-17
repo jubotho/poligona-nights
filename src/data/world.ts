@@ -48,6 +48,15 @@ const START: AnchorSpec = {
 };
 
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
+/**
+ * Where someone with a job (and what they send you to) stands, the anchor snap `open`:
+ * on the pavement, out in the open where they are seen, never in a tree's crown (`crown`:
+ * metres kept from one, seen in the aerial photos) nor on land of the `avoid` kinds
+ * (bushes, lawns). Tried along the street up to `along` metres either way, `steps` apart,
+ * `out` metres off the kerb.
+ */
+export const OPEN_SPOT = { avoid: ['scrub', 'grass'] as string[], crown: 1.5, along: 16, steps: 4, out: [1.2, 2.4] };
+
 export const WORLD_CONFIG = {
   /** The home district's name; elsewhere the HUD names the nearest mapped neighbourhood. */
   district: 'кв. Полигона',
