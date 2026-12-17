@@ -854,7 +854,7 @@ try {
   check('T jumps to the next part of the day', day1 !== day0, `${day0} → ${day1}`);
   await game(() => {
     const g = window.__game, me = window.__me, p = me.player;
-    g.clock.set(17.92);
+    g.clock.set(21.92);
     p.lookYaw = Math.PI;
     p.lookPitch = 0.12;
   });
@@ -863,7 +863,7 @@ try {
   // night: the street lamps come on and light the street round the player
   await game(() => {
     const g = window.__game, me = window.__me, p = me.player;
-    g.clock.set(22.5);
+    g.clock.set(23.6);
     p.lookYaw = Math.PI / 2;
     p.lookPitch = 0.25;
   });
@@ -890,7 +890,7 @@ try {
   const beamsDay = await game(() => window.__renderer.scene.beams.count);
   check('headlights light the street ahead of the cars at night, and not by day', beamsNight > 0 && beamsDay === 0, `${beamsNight} cars at night, ${beamsDay} by day`);
 
-  // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 9 minutes)
+  // ---- a minute of simulation with the street running (and the clock: 16 hours of day in 9 minutes)
   const soak = await game(() => {
     const g = window.__game, me = window.__me;
     const t0 = performance.now();
@@ -899,7 +899,7 @@ try {
     return { ms: performance.now() - t0, vehicles: g.vehicles.length, npcs: g.npcs.length, hour: g.clock.hour };
   });
   check('60 s of simulation', soak.vehicles > 5 && soak.npcs > 5, `${(soak.ms / 3600).toFixed(2)} ms/step, ${soak.vehicles} cars, ${soak.npcs} people`);
-  check('the clock runs: a minute is 1 h 20 min of day', Math.abs(soak.hour - (9 + 12 / 9)) < 0.05, `09:00 → ${soak.hour.toFixed(2)} h`);
+  check('the clock runs: a minute is 1 h 47 min of day', Math.abs(soak.hour - (9 + 16 / 9)) < 0.05, `09:00 → ${soak.hour.toFixed(2)} h`);
 
   // ---- far from Poligona life still spawns round the player
   await game(() => {

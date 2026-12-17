@@ -27,8 +27,8 @@ export interface CityCall {
   every: [number, number];
 }
 
-const DAY: HourCurve = [[5, 0], [7, 1], [19.5, 1], [21.5, 0]];
-const NIGHT: HourCurve = [[5, 1], [7, 0], [19.5, 0], [21.5, 1]];
+const DAY: HourCurve = [[5, 0], [7, 1], [22, 1], [23.5, 0]];
+const NIGHT: HourCurve = [[5, 1], [7, 0], [22, 0], [23.5, 1]];
 
 export const CITY_SOUND = {
   beds: [
@@ -36,13 +36,13 @@ export const CITY_SOUND = {
     { sound: 'city-day', level: 0.28, hours: DAY },
     { sound: 'city-night', level: 0.3, hours: NIGHT },
     { sound: 'birds-dawn', level: 0.3, hours: [[4.5, 0], [5.5, 1], [8, 0.8], [10, 0]] },
-    { sound: 'birds-day', level: 0.2, hours: [[6, 0], [8, 1], [17, 1], [19.5, 0]] },
-    { sound: 'crickets', level: 0.22, hours: [[4, 1], [5.5, 0], [18.5, 0], [20.5, 1]] },
+    { sound: 'birds-day', level: 0.2, hours: [[6, 0], [8, 1], [21, 1], [22.5, 0]] },
+    { sound: 'crickets', level: 0.22, hours: [[4, 1], [5.5, 0], [22, 0], [23.5, 1]] },
     { sound: 'voices', level: 0.38, hours: [[0, 0.5], [7, 1], [23, 1]], people: true },
   ] as CityBed[],
   calls: [
-    { sounds: ['dog-1', 'dog-2', 'dogs'], level: 0.22, hours: [[3, 1], [5, 0.5], [6, 0.3], [18, 0.4], [21, 1]], every: [30, 80] },
-    { sounds: ['crows'], level: 0.2, hours: [[6, 0], [7.5, 1], [17, 1], [18.5, 0]], every: [50, 140] },
+    { sounds: ['dog-1', 'dog-2', 'dogs'], level: 0.22, hours: [[3, 1], [5, 0.5], [6, 0.3], [21, 0.4], [23.5, 1]], every: [30, 80] },
+    { sounds: ['crows'], level: 0.2, hours: [[6, 0], [7.5, 1], [21, 1], [22.5, 0]], every: [50, 140] },
     { sounds: ['siren-far-1', 'siren-far-2'], level: 0.18, hours: [[0, 1]], every: [120, 300] },
   ] as CityCall[],
   /** The hero's own steps: a step every so many seconds, walking and running. */

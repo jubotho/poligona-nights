@@ -8,6 +8,8 @@ const run = (clock: DayClock, seconds: number): void => {
 
 describe('The day', () => {
   it('lasts nine minutes from sunrise to sunset, and the night much less', () => {
+    expect(DAY_CYCLE.sunset).toBe(22);
+    expect(DAY_CYCLE.startHour).toBe(10);
     expect(DAY_CYCLE.dayLength).toBe(540);
     expect(DAY_CYCLE.nightLength).toBe(100);
     const clock = new DayClock(() => {});
@@ -59,7 +61,9 @@ describe('The day', () => {
     expect(clockLabel(18.5)).toBe('18:30');
     expect(clockLabel(24.25)).toBe('00:15');
     expect(phaseAt(12).id).toBe('day');
-    expect(phaseAt(18).id).toBe('sunset');
+    expect(phaseAt(18).id).toBe('day');
+    expect(phaseAt(21.5).id).toBe('sunset');
+    expect(phaseAt(23.5).id).toBe('night');
     expect(phaseAt(2).id).toBe('night');
   });
 });

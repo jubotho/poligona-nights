@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-18
 
+**The sun sets at ten, a world starts at ten in the morning.** "в колко часа е тъмно?", then
+"10:00 - ок, но 17:30 е много рано за залез, залез в 21:30, 22:00 здрач": the evening's
+sky (the golden hour, the sunset, the dusk, the first night) is four hours later, the sun
+sets at 22:00 and night falls at about 23:20; the evening's sounds (crickets, birds, dogs)
+moved with it. The day still lasts nine minutes and the night a minute and forty seconds,
+so a game hour of day is shorter now. A new world (the server starts one at every
+deploy) starts at 10:00, the sunset some six minutes later. Replaces the 14:30 start of
+"A long day, a short night" (2026-12-17).
+
 **The try-out site tiles.poligona.net is gone.** With the map in cells and all of Sofia
 in `main` (2026-12-17), the owner: "махни tiles.poligona.net". Its entry left
 `server/deploy/sites.json` (the machine stops a site taken off the list), and its unit's
@@ -58,7 +67,8 @@ is measured from Google's city.
 **A long day, a short night.** "да се стъмва по-късно, прекалено дълга е нощта": the day
 (sunrise to sunset) lasts nine minutes (was eight), the night a minute and forty seconds
 (was three), so the dark part, after the dusk, is about a minute and a half. A new world
-starts at 14:30, some three minutes before the sunset. The hours of the sky stay as they
+starts at 14:30, some three minutes before the sunset (replaced on 2026-12-18: 10:00,
+sunset at 22:00). The hours of the sky stay as they
 are: only how fast the clock runs by day and by night changed.
 **Grey dots for the other players on both maps; the camera rides higher behind a lorry.**
 The owner: "сложи сиви точки на другите играчи и на картата" and "за камион мръдни

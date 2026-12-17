@@ -1,7 +1,8 @@
 /**
  * THE DAY — a clock that runs on its own: the day (sunrise to sunset) lasts
  * `dayLength` real seconds and the night `nightLength` (owner, 2026-12-17: a longer day
- * and a short night, nine minutes and a minute and forty seconds). The sky, the light on the city, street lights and traffic follow
+ * and a short night, nine minutes and a minute and forty seconds; 2026-12-18: the sun sets
+ * at ten, dusk at half past). The sky, the light on the city, street lights and traffic follow
  * the hour through `SKY`, keyframes the renderer blends; `PHASES` name the parts of
  * the day (HUD, the `T` key, the `setTime` verb) and set the HUD clock's colour.
  * A new mood is a keyframe, a new part of the day a phase: no engine code.
@@ -9,12 +10,12 @@
 export const DAY_CYCLE = {
   /** Game hours (0–24) the sun rises and sets. */
   sunrise: 6,
-  sunset: 18,
+  sunset: 22,
   /** Real seconds from sunrise to sunset, and from sunset to sunrise. */
   dayLength: 540,
   nightLength: 100,
-  /** A new world starts in the afternoon: the first sunset comes after some three minutes. */
-  startHour: 14.5,
+  /** A new world starts in the morning (owner, 2026-12-18): the first sunset comes after some six minutes. */
+  startHour: 10,
   /** How high the sun climbs at noon, degrees (Sofia, 42.7° N: about 47° at the equinox). */
   noonElevation: 52,
   /** Share of the sky the clouds cover (0–1) and how fast they drift (metres a second, high up). */
@@ -80,14 +81,13 @@ export const SKY: SkyKey[] = [
   { hour: 6.3, zenith: '#4a70be', horizon: '#ffb27a', glow: '#ff7a2e', glowSize: 0.85, sun: '#ff9a4a', sunLight: 1.4, ambient: '#d4b4b4', ambientLight: 1.15, city: '#f0b494', cloud: '#ffc49a', cloudShade: '#8a5a86', stars: 0, lights: 0.2, traffic: 0.65 },
   { hour: 7.3, zenith: '#3f78d4', horizon: '#ffd8b0', glow: '#ffc890', glowSize: 0.5, sun: '#ffdcaa', sunLight: 1.9, ambient: '#eee6f0', ambientLight: 1.45, city: '#fbe4d0', cloud: '#fff2e2', cloudShade: '#a8a4c0', stars: 0, lights: 0, traffic: 0.85 },
   { hour: 9, ...NOON },
-  { hour: 15.6, ...NOON },
+  { hour: 19.6, ...NOON },
   // the golden hour, then the sunset: the sky burns orange, pink and violet
-  { hour: 16.8, zenith: '#3a6cc6', horizon: '#ffd6a2', glow: '#ffb860', glowSize: 0.5, sun: '#ffd08a', sunLight: 2.0, ambient: '#f4e4d8', ambientLight: 1.45, city: '#ffe2c4', cloud: '#ffeacc', cloudShade: '#a89ab4', stars: 0, lights: 0, traffic: 1 },
-  { hour: 17.5, zenith: '#34509e', horizon: '#ff9c52', glow: '#ff6a1e', glowSize: 0.85, sun: '#ff8a34', sunLight: 1.5, ambient: '#e4b49a', ambientLight: 1.2, city: '#f4b080', cloud: '#ffa864', cloudShade: '#8a4c86', stars: 0, lights: 0.3, traffic: 1 },
-  { hour: 18.0, zenith: '#2a2c78', horizon: '#ff5e4a', glow: '#ff3412', glowSize: 1, sun: '#ff4e1c', sunLight: 0.85, ambient: '#b47a9a', ambientLight: 0.95, city: '#c47c84', cloud: '#ff6a6e', cloudShade: '#5a2c72', stars: 0.05, lights: 0.8, traffic: 0.95 },
-  { hour: 18.55, zenith: '#18185a', horizon: '#c23a6a', glow: '#e0305a', glowSize: 0.8, sun: '#c86aa0', sunLight: 0.5, ambient: '#7a5a96', ambientLight: 0.75, city: '#7a5a84', cloud: '#c84a7a', cloudShade: '#2e1a4e', stars: 0.35, lights: 1, traffic: 0.85 },
-  { hour: 19.3, zenith: '#0b0f2c', horizon: '#3e3066', glow: '#5a2e6a', glowSize: 0.45, sun: '#a9bbff', sunLight: 0.5, ambient: '#5e66a8', ambientLight: 0.8, city: '#5a5e94', cloud: '#4e4272', cloudShade: '#16122e', stars: 0.85, lights: 1, traffic: 0.6 },
-  { hour: 21, ...NIGHT, traffic: 0.45 },
+  { hour: 20.8, zenith: '#3a6cc6', horizon: '#ffd6a2', glow: '#ffb860', glowSize: 0.5, sun: '#ffd08a', sunLight: 2.0, ambient: '#f4e4d8', ambientLight: 1.45, city: '#ffe2c4', cloud: '#ffeacc', cloudShade: '#a89ab4', stars: 0, lights: 0, traffic: 1 },
+  { hour: 21.5, zenith: '#34509e', horizon: '#ff9c52', glow: '#ff6a1e', glowSize: 0.85, sun: '#ff8a34', sunLight: 1.5, ambient: '#e4b49a', ambientLight: 1.2, city: '#f4b080', cloud: '#ffa864', cloudShade: '#8a4c86', stars: 0, lights: 0.3, traffic: 1 },
+  { hour: 22.0, zenith: '#2a2c78', horizon: '#ff5e4a', glow: '#ff3412', glowSize: 1, sun: '#ff4e1c', sunLight: 0.85, ambient: '#b47a9a', ambientLight: 0.95, city: '#c47c84', cloud: '#ff6a6e', cloudShade: '#5a2c72', stars: 0.05, lights: 0.8, traffic: 0.95 },
+  { hour: 22.55, zenith: '#18185a', horizon: '#c23a6a', glow: '#e0305a', glowSize: 0.8, sun: '#c86aa0', sunLight: 0.5, ambient: '#7a5a96', ambientLight: 0.75, city: '#7a5a84', cloud: '#c84a7a', cloudShade: '#2e1a4e', stars: 0.35, lights: 1, traffic: 0.85 },
+  { hour: 23.3, zenith: '#0b0f2c', horizon: '#3e3066', glow: '#5a2e6a', glowSize: 0.45, sun: '#a9bbff', sunLight: 0.5, ambient: '#5e66a8', ambientLight: 0.8, city: '#5a5e94', cloud: '#4e4272', cloudShade: '#16122e', stars: 0.85, lights: 1, traffic: 0.6 },
 ];
 
 export type PhaseId = 'sunrise' | 'day' | 'sunset' | 'night';
@@ -106,6 +106,6 @@ export interface PhaseDef {
 export const PHASES: PhaseDef[] = [
   { id: 'sunrise', from: 5.2, name: 'Изгрев над Полигона', short: 'ИЗГРЕВ', accent: '#ff9a5a' },
   { id: 'day', from: 7.2, name: 'Слънчев софийски ден', short: 'ДЕН', accent: '#ffc233' },
-  { id: 'sunset', from: 17.3, name: 'Залез над Полигона', short: 'ЗАЛЕЗ', accent: '#ff6a3d' },
-  { id: 'night', from: 19.3, name: 'Нощ', short: 'НОЩ', accent: '#7f9cff' },
+  { id: 'sunset', from: 21.3, name: 'Залез над Полигона', short: 'ЗАЛЕЗ', accent: '#ff6a3d' },
+  { id: 'night', from: 23.3, name: 'Нощ', short: 'НОЩ', accent: '#7f9cff' },
 ];
