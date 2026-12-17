@@ -143,7 +143,22 @@ describe('a hard crash throws the rider off, as fast as they went', () => {
     const slow = flight(8),
       fast = flight(30);
     expect(slow).toBeGreaterThan(3);
-    expect(fast).toBeGreaterThan(slow * 4);
+    expect(fast).toBeGreaterThan(slow * 3);
+    // a short slide once down: most of the way is the flight
+    expect(fast).toBeLessThan(40);
+  });
+
+  it('a bike down on its side scrapes to a stop within a few metres', () => {
+    const v = new Vehicle(3, VEHICLE_BY_ID.r1!, '#fff');
+    v.fallen = true;
+    v.vx = 15 * M;
+    v.update(1 / 60);
+    let x = 0;
+    for (let i = 0; i < 600 && Math.abs(v.vx) > 0.01; i++) {
+      x += v.vx / 60;
+      v.update(1 / 60);
+    }
+    expect(x / M).toBeLessThan(15 ** 2 / (2 * MOTORBIKES.throw.bikeSlide) + 0.5);
   });
 
   const shared = (): { g: Game; seat: Seat; deliver: () => Snapshot; me: ReturnType<Game['addSlotAsIs']> } => {
@@ -177,8 +192,10 @@ describe('a hard crash throws the rider off, as fast as they went', () => {
     s.vehicleUse.enter(v);
     expect(p.vehicle).toBe(v);
     v.speed = 25 * M;
-    g.carDamage.dent(v, v.x + v.halfL, v.y, -1, 0, MOTORBIKES.throw.at - 1);
+    // a knock that throws a rider of the traffic, a player holds on through
+    g.carDamage.dent(v, v.x + v.halfL, v.y, -1, 0, MOTORBIKES.throw.atPlayer - 1);
     expect(p.vehicle).toBe(v);
+    expect(v.fallen).toBe(false);
     g.carDamage.dent(v, v.x + v.halfL, v.y, -1, 0, 16);
     expect(p.vehicle).toBeNull();
     expect(v.fallen).toBe(true);

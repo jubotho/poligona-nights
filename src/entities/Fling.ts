@@ -48,8 +48,8 @@ export function stepFling(e: Flingable, dt: number): void {
     // a hard landing bounces once, low
     if (e.vz < -4 * M) {
       e.vz = -e.vz * 0.3;
-      e.vx *= 0.75;
-      e.vy *= 0.75;
+      e.vx *= T.bounce;
+      e.vy *= T.bounce;
       return;
     }
     e.vz = 0;

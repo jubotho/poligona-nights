@@ -117,6 +117,14 @@ peaceful), whoever rides, a player or a rider of the traffic; decided where a cr
 damage is, on the server, and told in the rows (the throw's phase, the bike `fallen`). A
 bike has no dents nor parts to lose.
 
+**A fall off a bike: a short slide, and a player holds on harder.** The owner, after
+trying it: "човека и мотора се плъзгат ПРЕКАЛЕНО много, трябва да е поне 3-4 ПЪТИ
+по-малко както и по-трудно играча да пада от мотора". A thrown rider now goes about a
+third as far as before (less of the bike's speed and lift, a bounce that takes half, a
+slide on the road that stops within a few metres), the bike down on its side scrapes to
+a stop over a third of the way it did (`MOTORBIKES.throw.bikeSlide`), and a player is
+thrown only by a knock past `atPlayer` (a rider of the traffic still past `at`).
+
 **A crash knocks parts off a car.** The owner, after the dents: "може ли на колите,
 когато се блъскат, да им се чупят разни брони, да падат цели детайли, като по
 кармагедон играта". Only the idea is taken (parts that hang, then fall and lie on the

@@ -1,5 +1,6 @@
 import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
+import { MOTORBIKES } from '../data/bikes';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
@@ -266,7 +267,8 @@ export class Vehicle extends Entity {
       this.braking = Math.abs(vf) > 0.3 * M || inp.brake > 0.5;
     }
     // rolling resistance, engine braking and rough ground
-    const coast = (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
+    // a bike down on its side scrapes to a stop
+    const coast = this.fallen ? MOTORBIKES.throw.bikeSlide : (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
     vf = approach(vf, 0, coast * M * dt);
     vf -= vf * 0.05 * dt;
     if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);

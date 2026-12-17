@@ -36,12 +36,14 @@ export interface BikeStyle {
 /** What a bike's crash does to its rider, and how they land (`entities/Fling.ts`). */
 export const MOTORBIKES = {
   /**
-   * A knock faster than `at` m/s (along the push) throws the rider off: they fly on
-   * with the bike's speed (`keep` of it) and up by `up` m/s for every m/s of the knock
-   * (at most `upMost`), tumble, slide along the road until they stop (`slide` m/s²) and
-   * lie `lie` seconds before they get up. Nobody is hurt: nobody bleeds, nobody dies.
+   * A knock faster than `at` m/s (along the push) throws a rider of the traffic off, and
+   * a player only past `atPlayer` (they hold on harder): they fly on with the bike's
+   * speed (`keep` of it) and up by `up` m/s for every m/s of the knock (at most
+   * `upMost`), tumble, bounce once keeping `bounce` of their speed, slide along the road
+   * until they stop (`slide` m/s²) and lie `lie` seconds before they get up. The bike on
+   * its side slides to a stop at `bikeSlide` m/s². Nobody is hurt: nobody bleeds, nobody dies.
    */
-  throw: { at: 7, keep: 0.85, up: 0.22, upMost: 6, slide: 7.5, lie: 1.4, getUp: 1.1, gravity: 9.8 },
+  throw: { at: 7, atPlayer: 13, keep: 0.6, up: 0.12, upMost: 3, bounce: 0.5, slide: 20, bikeSlide: 30, lie: 1.4, getUp: 1.1, gravity: 9.8 },
   /** A bike nobody rides leans on its side stand (radians, to the left). */
   stand: 0.2,
   /** How far below the seat a rider's eyes are when tucked and upright (m above the seat). */
