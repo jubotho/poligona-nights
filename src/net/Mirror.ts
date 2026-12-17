@@ -1,4 +1,5 @@
 import { AudioSynth } from '../core/AudioSynth';
+import { flingOf } from '../entities/Fling';
 import { InputManager } from '../core/InputManager';
 import { M, Rng, angleDiff, angleLerp, lerp } from '../core/math';
 import type { DialogNode, DialogTree } from '../data/dialogs';
@@ -14,7 +15,7 @@ import { Vehicle, makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
-import { NF, PF, VF } from './protocol';
+import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow } from './protocol';
 
 /** Where a thing was at a moment of the server's time. */
@@ -189,6 +190,7 @@ export class Mirror {
     if (!v) return;
     this.rows.set(v, row);
     v.wreck = !!(f & VF.wreck);
+    v.fallen = !!(f & VF.fallen);
     v.onFire = !!(f & VF.onFire);
     v.sirenOn = !!(f & VF.siren);
     v.braking = !!(f & VF.braking);
@@ -222,9 +224,11 @@ export class Mirror {
     this.sample(v, t, x, y, angle);
   }
 
-  private npcRow([id, x, y, angle, f, vehicleId, indoor]: NpcRow, t: number): void {
+  private npcRow([id, x, y, angle, f, vehicleId, indoor, z]: NpcRow, t: number): void {
     const n = this.npcs.get(id);
     if (!n) return;
+    n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
+    n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
     n.hails = f & NF.hailsYou ? this.me.id : 0;
     n.indoor = indoor;
@@ -254,6 +258,7 @@ export class Mirror {
       h.dead = !!(f & PF.dead);
       h.moving = !!(f & PF.moving);
       h.wantRun = !!(f & PF.running);
+      h.fling = flingOf(f >> PF_FLING_SHIFT, 0);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);
       this.sample(h, t, x, y, angle);
@@ -305,6 +310,7 @@ export class Mirror {
     if (!p.vehicle) {
       p.z = z;
       p.vz = vz;
+      p.fling = flingOf(m.body[9], m.body[10]);
     }
     [p.health, , p.deadTime, p.hurtFlash, p.invuln, p.cash] = m.life;
     p.dead = !!m.life[1];

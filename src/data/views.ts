@@ -22,7 +22,7 @@ export interface ViewDef {
   fov: number;
   /** How far the street is drawn (metres); fog closes the gap. */
   drawDistance: number;
-  /** Rig placement on foot / in a car (metres): behind, above the ground, to the right. */
+  /** Rig placement on foot / in a car / on a motorbike (metres): behind, above the ground, to the right. */
   foot: { back: number; up: number; side: number };
   car: { back: number; up: number; side: number };
   /**
@@ -31,6 +31,8 @@ export interface ViewDef {
    * ahead, so the load is seen from above at a shallow angle.
    */
   tall?: { rise: number; drop: number };
+  /** On a motorbike (the car's when left out); the eye rig puts the camera in the rider's eyes (`MOTORBIKES.eyes`). */
+  bike?: { back: number; up: number; side: number };
   /** Offered only on these devices (src/core/Device.ts); all when left out. */
   devices?: DeviceKind[];
 }
@@ -38,7 +40,7 @@ export interface ViewDef {
 export const VIEWS: ViewDef[] = [
   {
     id: 'shoulder', label: 'Трето лице', rig: 'shoulder', fov: 62, drawDistance: 420, devices: ['computer'],
-    foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 }, tall: { rise: 2, drop: 1.3 },
+    foot: { back: 3.7, up: 2.05, side: 0.85 }, car: { back: 7.2, up: 2.7, side: 0 }, tall: { rise: 2, drop: 1.3 }, bike: { back: 4.9, up: 2.0, side: 0 },
   },
   {
     id: 'eye', label: 'Първо лице', rig: 'eye', fov: 72, drawDistance: 420, devices: ['computer'],
@@ -48,7 +50,7 @@ export const VIEWS: ViewDef[] = [
   {
     // a phone's small screen: a little further back and wider, the hero in the middle
     id: 'phone', label: 'Трето лице', rig: 'shoulder', fov: 68, drawDistance: 380, devices: ['touch'],
-    foot: { back: 4.4, up: 2.3, side: 0 }, car: { back: 8.2, up: 3.1, side: 0 }, tall: { rise: 2, drop: 1.3 },
+    foot: { back: 4.4, up: 2.3, side: 0 }, car: { back: 8.2, up: 3.1, side: 0 }, tall: { rise: 2, drop: 1.3 }, bike: { back: 5.6, up: 2.3, side: 0 },
   },
 ];
 

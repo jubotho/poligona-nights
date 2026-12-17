@@ -429,6 +429,9 @@ export class PhysicsSystem {
     this.reportHit(a, b, impact);
     this.reportHit(b, a, impact);
     this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : a);
+    // who drove each, before a knock throws a rider off a motorbike
+    const sa = this.mode === 'world' ? g.driverOf(a) : null,
+      sb = this.mode === 'world' ? g.driverOf(b) : null;
     if (this.mode === 'world') {
       // each car's metal is pushed in toward its own middle, the lighter car's more
       g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
@@ -436,8 +439,6 @@ export class PhysicsSystem {
     }
     if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
-      const sa = g.driverOf(a),
-        sb = g.driverOf(b);
       g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
       g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
       const driver = sa ?? sb;

@@ -5,6 +5,8 @@ import type { NpcTypeDef } from '../data/npcs';
 import type { PlayerTarget } from '../game/types';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
+import { stepFling } from './Fling';
+import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
 
 export type NpcState = 'idle' | 'walk' | 'flee' | 'chase';
@@ -58,6 +60,10 @@ export class Npc extends Entity {
   talk = '';
   /** Has a job for this player (`Slot.id`; 0: for nobody): a mark over their head (game/Encounters.ts). */
   hails = 0;
+  /** Thrown off a motorbike (entities/Fling.ts): the feet's height above the road (px) and its speed. */
+  fling: Fling | null = null;
+  z = 0;
+  vz = 0;
 
   constructor(id: number, type: NpcTypeDef, rng: Rng) {
     super(id);
@@ -87,6 +93,11 @@ export class Npc extends Entity {
   }
 
   update(dt: number, g: Game): void {
+    if (this.fling) {
+      // thrown off a motorbike: nobody steers a body in the air or on the road
+      stepFling(this, dt);
+      return;
+    }
     if (this.vehicle) {
       const v = this.vehicle;
       if (v.wreck) {

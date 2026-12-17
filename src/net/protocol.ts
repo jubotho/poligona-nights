@@ -55,8 +55,8 @@ export type VehicleNew = [number, string, string, string, number, number, number
  * (mm)]. See `net/dentRow.ts`.
  */
 export type DentRow = number[];
-/** A person as they move: [id, x, y, angle, flags, vehicleId, indoor]. */
-export type NpcRow = [number, number, number, number, number, number, string];
+/** A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a motorbike: the feet's height)]. */
+export type NpcRow = [number, number, number, number, number, number, string, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
 /** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor]. */
@@ -65,16 +65,18 @@ export type PlayerRow = [number, number, string, number, number, number, number,
 export type PickupRow = [number, string, number, number, number, string];
 
 /** Bits of `VehicleRow` flags. */
-export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192 } as const;
-/** Bits of `NpcRow` flags. */
+export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384 } as const;
+/** Bits of `NpcRow` flags; from bit `NF_FLING_SHIFT` up, the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16 } as const;
-/** Bits of `PlayerRow` flags. */
+export const NF_FLING_SHIFT = 5;
+/** Bits of `PlayerRow` flags; from bit `PF_FLING_SHIFT` up, the phase of a throw (as `NF`). */
 export const PF = { dead: 1, moving: 2, running: 4 } as const;
+export const PF_FLING_SHIFT = 3;
 
 /** What only this player is told: their hero, their story, their screen. */
 export interface Me {
-  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId]. */
-  body: [number, number, number, number, number, number, number, number, number];
+  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId, thrown off a motorbike (`flingCode`), the seconds left of its phase]. */
+  body: [number, number, number, number, number, number, number, number, number, number, number];
   /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
   life: [number, number, number, number, number, number];
   indoor: string;

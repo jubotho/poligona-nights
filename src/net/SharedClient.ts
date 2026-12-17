@@ -191,6 +191,8 @@ export class SharedClient {
       if (this.prediction.felt(x, y, snap.ack)) return false;
       const mine = p.vehicle;
       if (mine && Math.hypot(x - mine.x, y - mine.y) < Math.max(mine.halfL, mine.halfW) + 2 * M) s.camera.addTrauma(k * 0.55);
+      // thrown off a motorbike by it: felt as hard
+      else if (!mine && p.fling && Math.hypot(x - p.x, y - p.y) < 6 * M) s.camera.addTrauma(Math.max(0.7, k * 0.55));
       return true;
     });
     playCues(s.audio, cues);

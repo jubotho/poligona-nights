@@ -234,7 +234,8 @@ export class TrafficSystem {
         // parked or abandoned
         const recentlyUsed = g.time - v.lastUsed < 90;
         // photo parking keeps cars only round the players, so the nearest spots always have theirs
-        const far = this.photoSpots && v.parked ? (WORLD_CONFIG.ambient.photoParkedRadius + 30) * M : this.despawn + 30 * M;
+        // a motorbike its rider came off lies where it fell only while someone sees it
+        const far = v.fallen && !v.occupied ? 40 * M : this.photoSpots && v.parked ? (WORLD_CONFIG.ambient.photoParkedRadius + 30) * M : this.despawn + 30 * M;
         if (d > far && hidden && !recentlyUsed) {
           this.remove(v);
           continue;
@@ -291,7 +292,8 @@ export class TrafficSystem {
         } else if (d > this.despawn - 10 * M) continue;
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
-      const def = g.rng.weighted(VEHICLES, (v) => v.trafficWeight);
+      // a busy road has its own mix: the superbikes come out on it
+      const def = g.rng.weighted(VEHICLES, (v) => (busy ? (v.pace?.busyWeight ?? v.trafficWeight) : v.trafficWeight));
       if (!def) return false;
       // lorries keep to the big roads, and a trailer needs room behind its tractor
       if (def.roads && !(def.roads as readonly string[]).includes(e.road.cls)) continue;
@@ -304,7 +306,9 @@ export class TrafficSystem {
       v.brain = makeBrain('traffic');
       v.brain.edge = e;
       v.brain.lane = lane;
-      v.brain.cruise = g.rng.range(0.72, 1.02);
+      // its share of the road's speed: a quick one rides faster, and faster still on a busy road
+      const pace = (busy ? def.pace?.busy : undefined) ?? def.pace?.cruise ?? [0.72, 1.02];
+      v.brain.cruise = g.rng.range(pace[0], pace[1]);
       const s = e.road.speed * v.brain.cruise * 0.7;
       v.vx = e.dirX * s;
       v.vy = e.dirY * s;

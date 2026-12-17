@@ -9,6 +9,7 @@
  *   npm run showroom -- octavia,golf 6 paint dent   each hit in a door, a front corner and the back
  *   npm run showroom -- octavia,golf 6 paint loose  every part a crash knocks off hanging loose ("gone": off)
  *   npm run showroom -- octavia 5 paint gone high   seen from above
+ *   npm run showroom -- r1,mt09 5 paint ridden      motorbikes with their riders ("lean": leaning into a turn at speed, "wheelie", "fallen": down on its side)
  *
  * Without "paint" every car is silver so shapes are easy to compare.
  */
@@ -20,6 +21,7 @@ const [ids = 'xtrail', zoomArg, paint] = process.argv.slice(2);
 const dent = process.argv.includes('dent');
 const parts = process.argv.includes('loose') ? 1 : process.argv.includes('gone') ? 2 : 0;
 const high = process.argv.includes('high');
+const bikes = { ridden: process.argv.includes('ridden'), lean: process.argv.includes('lean'), wheelie: process.argv.includes('wheelie'), fallen: process.argv.includes('fallen') };
 const out = `${root}.smoke/showroom`;
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
@@ -37,7 +39,7 @@ await page.waitForFunction(() => window.__game);
 await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
 const distance = Number(zoomArg ?? 9);
-const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent, parts, high }) => {
+const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent, parts, high, bikes }) => {
   const g = window.__game, me = window.__me;
   const home = me.vehicleUse.homeCar;
   if (me.player.vehicle) me.vehicleUse.leave(true); // a new game starts behind the wheel
@@ -66,6 +68,20 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
       hit(-v.halfL, -v.halfW * 0.3, 1, 0, 12); // the back
     }
     v.tag = 'showroom';
+    if (v.def.bike) {
+      if (bikes.ridden || bikes.lean || bikes.wheelie) {
+        v.driver = 'ai';
+        v.driverType = 'civilian';
+      }
+      v.fallen = bikes.fallen;
+      if (bikes.lean || bikes.wheelie) {
+        // held as if riding: fast round a bend, or pulling away with the front up
+        v.update = () => {};
+        v.speed = (bikes.lean ? 22 : 6) * 14;
+        v.steerAngle = bikes.lean ? 0.03 : 0;
+        v.input.throttle = bikes.wheelie ? 1 : 0;
+      }
+    }
   });
   g.traffic.update = () => {}; g.peds.update = () => {};
   me.presentation.update = () => {};
@@ -78,7 +94,7 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
   me.player.lookPitch = high ? -0.5 : -0.12;
   if (high) me.player.z = 2.4 * 14;
   for (let k = 0; k < 2; k++) g.step(1 / 60);
-}, { ids, distance, angle, paint: paint === 'paint', dent, parts, high });
+}, { ids, distance, angle, paint: paint === 'paint', dent, parts, high, bikes });
 for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {
   await setup(angle);
   await page.waitForTimeout(900);

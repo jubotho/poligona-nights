@@ -6,7 +6,11 @@ import { WORLD_CONFIG } from '../../data/world';
 import type { Payphone, Pickup } from '../../entities/Entity';
 import type { Npc } from '../../entities/Npc';
 import type { Vehicle } from '../../entities/Vehicle';
-import { M } from '../../core/math';
+import { M, clamp01, damp } from '../../core/math';
+import { MOTORBIKES } from '../../data/bikes';
+import { bikeLean, wheelieOf } from '../../entities/bikeRide';
+import type { FlingPhase } from '../../entities/Fling';
+import type { BikeView } from './bikeModel';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
 import { REAL_PEOPLE, bodiesFor } from '../../data/people';
@@ -34,6 +38,11 @@ export const PERSON_SCALE_3D = 1.28;
 const INDOOR_SCALE = 0.82;
 /** Metres round a person's feet that hold all of them, lying down included. */
 const PERSON_RADIUS = 2.6;
+
+/** A rider is drawn life size: the bike is. */
+const RIDER_SCALE = 1;
+/** How far a bike that went down lies over (radians, onto its left side). */
+const FALLEN = 1.22;
 
 const PINK = '#ff2e88';
 const CYAN = '#28e0ff';
@@ -88,7 +97,14 @@ export class Actors3D {
   readonly real = wantsRealPeople() ? new RealPeople(TOUCH_FIRST) : null;
   /** This frame's people who may be drawn real, and their box views (reused). */
   private cands: Candidate[] = [];
-  private candViews: PersonView[] = [];
+  /** What each candidate is drawn as while not drawn real (its boxes). */
+  private candViews: THREE.Object3D[] = [];
+  /** This frame's riders who may be drawn real (by their candidate's place), for their helmets. */
+  private riders: { bike: BikeView; at: number }[] = [];
+  private nriders = 0;
+  /** When each thrown person's phase began (view time), to tumble and get up by. */
+  private flings = new WeakMap<object, { phase: FlingPhase; since: number; seen: { phase: FlingPhase; t: number } }>();
+  private headAt = new THREE.Vector3();
   private ncand = 0;
   private lastTime = -1;
 
@@ -125,6 +141,7 @@ export class Actors3D {
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
     this.lastTime = time;
     this.ncand = 0;
+    this.nriders = 0;
     const p0 = me.player.vehicle ?? me.player;
     const cx = p0.rx(alpha),
       cy = p0.ry(alpha);
@@ -157,6 +174,7 @@ export class Actors3D {
       nv++;
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
+      if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
       if (v.dentRev !== view3.dentRev && !pressed) {
         // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;
@@ -235,14 +253,18 @@ export class Actors3D {
       pv.group.visible = on;
       if (!on) continue;
       nn++;
-      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, air: false });
+      // thrown off a motorbike: flying, then down on the road, then up again
+      const fl = this.flung(n, n.fling?.phase, time);
+      const down = fl?.phase === 'slide' || fl?.phase === 'lie';
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = ground(x * S, y * S);
+      pv.group.position.y = ground(x * S, y * S) + n.z * S;
       if (this.real) {
         const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
-        this.candidate(n, list[n.id % list.length]!, pv, x, y, pv.group.position.y, n.rangle(alpha), Math.hypot(n.vx, n.vy) / M, cx, cy, talking, false);
+        const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air');
+        c.m.fling = fl;
       }
       if (n.hails === me.id) {
         let mark = this.marks.get(n);
@@ -286,20 +308,29 @@ export class Actors3D {
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
       pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
       if (!pv.group.visible) continue;
-      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, air: p.airborne });
+      const fl = this.flung(s, p.fling?.phase, time);
+      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S) + p.rz(alpha) * S;
       // knocked out: the boxes lie down, the real body has no such pose yet
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
         const speed = Math.hypot(p.vx, p.vy) / M || (p.moving ? (p.wantRun ? ON_FOOT.run : ON_FOOT.walk) : 0);
-        this.candidate(s, REAL_PEOPLE.hero, pv, x, y, pv.group.position.y, p.rangle(alpha), speed, cx, cy, false, p.airborne);
+        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl ? 0 : speed, cx, cy, false, p.airborne);
+        c.m.fling = fl;
       }
     }
     // the nearest people drawn real, in place of their boxes
     if (this.real) {
       this.real.draw(this.cands, this.ncand, dt);
-      for (let i = 0; i < this.ncand; i++) if (this.cands[i]!.real) this.candViews[i]!.group.visible = false;
+      for (let i = 0; i < this.ncand; i++) if (this.cands[i]!.real) this.candViews[i]!.visible = false;
+    }
+    // a rider's helmet on their real head, or on their boxes
+    for (let i = 0; i < this.nriders; i++) {
+      const { bike, at } = this.riders[i]!;
+      const c = this.cands[at]!;
+      if (c.real && bike.ride) bike.helmet.position.copy(bike.body.worldToLocal(this.headAt.copy(bike.ride.head)));
+      else bike.helmet.position.copy(bike.helmetAt);
     }
     this.listed.clear();
     for (const s of me.g.slots) this.listed.add(s);
@@ -378,11 +409,60 @@ export class Actors3D {
     }
   }
 
+  /**
+   * A motorbike's lean, its front wheel up or its back, its wheels rolling, its side stand,
+   * and its rider: a real body sat on it near the camera, boxes further off.
+   */
+  private ride(view3: VehicleView, bv: BikeView, v: Vehicle, me: Slot, dt: number, cx: number, cy: number, x: number, y: number): void {
+    const d = v.def;
+    const ridden = v.occupied && !v.wreck;
+    // ridden it leans as its speed and front wheel say; left, it stands on its side stand, or lies where it went down
+    const lean = ridden ? bikeLean(d, v.speed, v.steerAngle) : v.fallen ? -FALLEN : -MOTORBIKES.stand;
+    bv.shownLean = damp(bv.shownLean, lean, ridden ? 14 : 6, dt);
+    bv.lean.rotation.x = bv.shownLean;
+    bv.lean.position.y = 0.2 * clamp01((Math.abs(bv.shownLean) - 0.9) / 0.32);
+    bv.shownPitch = damp(bv.shownPitch, ridden ? wheelieOf(d, v.input.throttle, v.speed, v.braking) * 0.5 : 0, 5, dt);
+    bv.rear.rotation.z = Math.max(0, bv.shownPitch);
+    bv.front.rotation.z = Math.min(0, bv.shownPitch);
+    bv.rolled += (v.speed * S * dt) % 1000;
+    bv.wheels[0].rotation.z = (bv.wheels[0].userData.upright as number) - bv.rolled / bv.radii[0];
+    bv.wheels[1].rotation.z = -bv.rolled / bv.radii[1];
+    bv.stand.visible = !ridden && !v.fallen;
+    // the viewer's own rider is not drawn with the camera in their eyes
+    const shown = ridden && (v !== me.player.vehicle || this.showBody);
+    bv.boxes.visible = bv.helmet.visible = shown;
+    if (!shown || !this.real) return;
+    view3.group.updateMatrixWorld(true);
+    const body = v.driver === 'player' ? REAL_PEOPLE.hero : bodiesFor(v.driverType || d.driver)[v.id % bodiesFor(v.driverType || d.driver).length]!;
+    const c = this.candidate(v, body, bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
+    c.m.ride = bv.ride ??= { frame: bv.body, seat: bv.seat, pegs: bv.pegs, grips: bv.grips, tuck: bv.style.tuck, scale: RIDER_SCALE, head: new THREE.Vector3() };
+    const r = (this.riders[this.nriders++] ??= { bike: bv, at: 0 });
+    r.bike = bv;
+    r.at = this.ncand - 1;
+  }
+
+  /** How long a thrown person has been in their throw's phase (the view's own clock), or null. */
+  private flung(key: object, phase: FlingPhase | undefined, time: number): { phase: FlingPhase; t: number } | null {
+    if (!phase) {
+      this.flings.delete(key);
+      return null;
+    }
+    let f = this.flings.get(key);
+    if (!f) this.flings.set(key, (f = { phase, since: time, seen: { phase, t: 0 } }));
+    else if (f.phase !== phase) {
+      f.phase = phase;
+      f.since = time;
+    }
+    f.seen.phase = phase;
+    f.seen.t = time - f.since;
+    return f.seen;
+  }
+
   /** Someone who may be drawn real this frame (positions in world units, `gy` in scene metres). */
   private candidate(
     key: object,
     body: Candidate['body'],
-    pv: PersonView,
+    hide: THREE.Object3D,
     x: number,
     y: number,
     gy: number,
@@ -392,10 +472,10 @@ export class Actors3D {
     cy: number,
     talking: boolean,
     air: boolean,
-  ): void {
+  ): Candidate {
     let c = this.cands[this.ncand];
     if (!c) {
-      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false } };
+      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null } };
       this.cands.push(c);
     }
     c.key = key;
@@ -411,8 +491,11 @@ export class Actors3D {
     m.talking = talking;
     m.air = air;
     m.indoor = !!this.space;
-    this.candViews[this.ncand] = pv;
+    m.ride = null;
+    m.fling = null;
+    this.candViews[this.ncand] = hide;
     this.ncand++;
+    return c;
   }
 
   /** The damage of a car's body: its static meshes (not the flashing beacons), the lamps and plates moved with them, its parts. */

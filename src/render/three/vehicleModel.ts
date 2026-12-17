@@ -13,6 +13,8 @@ import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
 import type { DentedBody } from './DentedBody';
 import type { DentFit } from './dentShape';
+import { buildBike } from './bikeModel';
+import type { BikeView } from './bikeModel';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -200,6 +202,8 @@ export interface VehicleView {
   dentRev: number;
   /** Its damage has been shown as it is: a part that goes from now on is seen to fall off. */
   sheds: boolean;
+  /** A motorbike's moving parts and its rider's places (bikeModel.ts); null for everything else. */
+  bike: BikeView | null;
 }
 
 
@@ -215,13 +219,14 @@ const ALLOY_FACE = new THREE.CylinderGeometry(0.66, 0.66, 0.02, 14).rotateX(Math
 
 export function buildVehicle(v: Vehicle): VehicleView {
   const def = v.def;
+  if (def.bike) return buildBike(v, { off: HEAD_OFF, tail: TAIL_OFF });
   const L = def.length,
     W = def.width;
   const group = new THREE.Group();
   const bodyMat = paintMaterial(v.color);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
-    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
   };
   const st = def.style;
   const glass = glassMaterial(st.glass);

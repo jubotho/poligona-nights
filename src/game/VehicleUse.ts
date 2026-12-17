@@ -67,6 +67,7 @@ export class VehicleUse {
     const s = this.s;
     const g = s.g;
     const p = s.player;
+    if (p.fling) return;
     if (v.driver === 'player') {
       this.ride(v);
       return;
@@ -84,6 +85,8 @@ export class VehicleUse {
     v.driver = 'player';
     v.driverSlot = s.id;
     v.parked = false;
+    // a bike that went down is stood up again
+    v.fallen = false;
     v.playerOwned = true;
     v.lastUsed = g.time;
     v.input.throttle = v.input.brake = v.input.steer = 0;
