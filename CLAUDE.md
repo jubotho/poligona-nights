@@ -155,6 +155,13 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   Routes are bounded (`systems/Routes.ts`); still found in one go, with a cap: a police
   car's way (`VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
   time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
+- **A full collection of the server's memory stops the world for half a second.** The
+  map is over a gigabyte of small objects, and the collector's full run walks them all
+  (about 0.5 s on the machine's two cores). It runs when memory that outlived the young
+  generation piles up, so a step must leave none behind (the grids of what moves no
+  longer do: `SpatialHashGrid.clear`; `npm run loadtest -- --garbage F` shows who does).
+  It still comes now and then; the map kept as numbers in typed arrays would make it
+  short, and the tiles downloaded in the same process add to it.
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what

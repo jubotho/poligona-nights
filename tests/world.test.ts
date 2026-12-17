@@ -116,6 +116,55 @@ describe('SpatialHashGrid', () => {
     expect(g.size).toBe(0);
   });
 
+  it('emptied and filled again every step, finds exactly what was put in since: as a grid made anew would', () => {
+    // the grids of what moves are rebuilt every step; `clear` keeps the cells for the next fill (no garbage),
+    // so nothing of an earlier fill may be found, and what is found must come in the same order
+    const kept = new SpatialHashGrid<{ id: number }>(50);
+    const items = Array.from({ length: 40 }, (_, id) => ({ id }));
+    let seed = 7;
+    const rand = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    for (let step = 0; step < 1500; step++) {
+      const fresh = new SpatialHashGrid<{ id: number }>(50);
+      kept.clear();
+      expect(kept.size).toBe(0);
+      // some are gone this step, the rest have moved; now and then all stand somewhere else entirely
+      const base = step % 400 < 200 ? 0 : 5000;
+      for (const it of items) {
+        if ((it.id + step) % 7 === 0) continue;
+        const x = base + rand() * 600 - 300,
+          y = base + rand() * 600 - 300,
+          r = 5 + rand() * 60;
+        for (const g of [kept, fresh]) g.insert(it, x - r, y - r, x + r, y + r);
+      }
+      expect(kept.size).toBe(fresh.size);
+      for (let q = 0; q < 4; q++) {
+        const x = base + rand() * 700 - 350,
+          y = base + rand() * 700 - 350,
+          r = rand() * 200;
+        expect(kept.queryRadius(x, y, r).map((i) => i.id)).toEqual(fresh.queryRadius(x, y, r).map((i) => i.id));
+      }
+      // taken out or moved within the step, as a grid made anew does it
+      const one = items[step % items.length]!;
+      expect(kept.remove(one)).toBe(fresh.remove(one));
+      for (const g of [kept, fresh]) g.update(items[(step + 3) % items.length]!, base, base, base + 10, base + 10);
+      expect(kept.size).toBe(fresh.size);
+      expect(kept.queryRadius(base, base, 120).map((i) => i.id)).toEqual(fresh.queryRadius(base, base, 120).map((i) => i.id));
+    }
+    // and it does not keep what is long gone: the cells of the place everyone left, the items never put in again
+    const inside = kept as unknown as { cells: Map<number, unknown>; held: Map<unknown, unknown> };
+    const gone = { id: -1 };
+    kept.insert(gone, 90000, 90000, 90010, 90010);
+    const cells = inside.cells.size;
+    for (let step = 0; step < 1300; step++) {
+      kept.clear();
+      kept.insert(items[0]!, 0, 0, 10, 10);
+    }
+    expect(inside.cells.size).toBeLessThan(cells);
+    expect(inside.cells.size).toBeLessThanOrEqual(4);
+    expect(inside.held.has(gone)).toBe(false);
+    expect(kept.queryRadius(90005, 90005, 50)).toEqual([]);
+  });
+
   it('rejects a non-positive cell size', () => {
     expect(() => new SpatialHashGrid(0)).toThrow();
   });

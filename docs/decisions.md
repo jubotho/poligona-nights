@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**A step leaves nothing behind for the collector.** With the routes fixed and on the
+server ("Слей PR 7"), its new log showed the next cause within a minute of six players:
+a full collection of memory stopped the world for 539 ms and 20 steps were lost, with
+the heap filling by 12 MB a second towards the next one. The grids of the cars and the
+people, emptied and filled anew 60 times a second, left that behind (found with `npm run
+loadtest -- --garbage`); they now use their cells again (`SpatialHashGrid.clear`) and
+the heap stands still. The full collection itself still takes half a second when it
+comes (the map is a gigabyte of small objects): it must come rarely.
+
 **The shared world must hold several players on the whole city, and the server says how
 it is doing.** The first evening several people played together on poligona.net (six,
 on the map of all Sofia): "беше ИЗКЛЮЗИТЕЛНО неработещ мултиплеъра: прескачаше, коли се
