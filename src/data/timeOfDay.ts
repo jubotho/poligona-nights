@@ -1,7 +1,7 @@
 /**
  * THE DAY — a clock that runs on its own: the day (sunrise to sunset) lasts
- * `dayLength` real seconds and the night `nightLength` (owner, 2026-12-15: eight
- * minutes of day, three of night). The sky, the light on the city, street lights and traffic follow
+ * `dayLength` real seconds and the night `nightLength` (owner, 2026-12-17: a longer day
+ * and a short night, nine minutes and a minute and forty seconds). The sky, the light on the city, street lights and traffic follow
  * the hour through `SKY`, keyframes the renderer blends; `PHASES` name the parts of
  * the day (HUD, the `T` key, the `setTime` verb) and set the HUD clock's colour.
  * A new mood is a keyframe, a new part of the day a phase: no engine code.
@@ -11,10 +11,10 @@ export const DAY_CYCLE = {
   sunrise: 6,
   sunset: 18,
   /** Real seconds from sunrise to sunset, and from sunset to sunrise. */
-  dayLength: 480,
-  nightLength: 180,
-  /** A new game starts in the late afternoon: the first sunset comes within a minute. */
-  startHour: 16.6,
+  dayLength: 540,
+  nightLength: 100,
+  /** A new world starts in the afternoon: the first sunset comes after some three minutes. */
+  startHour: 14.5,
   /** How high the sun climbs at noon, degrees (Sofia, 42.7° N: about 47° at the equinox). */
   noonElevation: 52,
   /** Share of the sky the clouds cover (0–1) and how fast they drift (metres a second, high up). */

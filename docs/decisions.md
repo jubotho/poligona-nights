@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-17
 
+**A long day, a short night.** "да се стъмва по-късно, прекалено дълга е нощта": the day
+(sunrise to sunset) lasts nine minutes (was eight), the night a minute and forty seconds
+(was three), so the dark part, after the dusk, is about a minute and a half. A new world
+starts at 14:30, some three minutes before the sunset. The hours of the sky stay as they
+are: only how fast the clock runs by day and by night changed.
 **Grey dots for the other players on both maps; the camera rides higher behind a lorry.**
 The owner: "сложи сиви точки на другите играчи и на картата" and "за камион мръдни
 камерата малко по-отгоре да се вижда, под по-плитък ъгъл". The minimap holds each other
@@ -537,7 +542,7 @@ boulevard), and what comes right up to the lens fades out instead of showing
 its smeared, see-through skin. The walls you walk into stay the map's: the same for
 every player, and Google's tiles are never traced (rule 8).
 
-**Eight minutes of day, three of night.** "направи деня 8мин, а нощта 3минути": the
+**Eight minutes of day, three of night** (since: nine and 1:40, 2026-12-17). "направи деня 8мин, а нощта 3минути": the
 day and the night no longer last five minutes each. `dayLength` / `nightLength` in
 `src/data/timeOfDay.ts`; a new game still sees its first sunset within a minute.
 
