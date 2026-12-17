@@ -28,7 +28,12 @@ quality step remembered, a `[gone]` line in the server's log when a phone killed
 tab, and steering by turning the phone like a wheel (НАКЛОН). Left out on judgement,
 not forgotten: measuring the screen's refresh rate (our steps do not follow it) and a
 service worker for the page itself (a page that loses its server already loads again).
-A gamepad and a wheel stay unbuilt until asked.
+A gamepad and a wheel stay unbuilt until asked. Decided while building the
+picture: dents are looks only and are not kept in a save (it does not keep a car's health
+either); a picture can be taken only from a car that stands (under 6 km/h), since in the
+shared world nothing stops for one player, and the player is then out of the action as on
+the map; a picture carries `poligona.net` and the city's attribution; nothing is sent
+anywhere by the game, the player saves or shares it.
 
 **The shared world must hold several players on the whole city, and the server says how
 it is doing.** The first evening several people played together on poligona.net (six,
