@@ -45,8 +45,6 @@ export function askName(error = ''): Promise<string | null> {
     const note = document.createElement('div');
     note.textContent = error;
     note.style.cssText = 'min-height:18px;color:#ffc233;font-size:13px;margin:8px 0 6px;';
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
     const back = document.createElement('button');
     back.type = 'button';
     back.textContent = TEXT.net.back;
@@ -58,8 +56,11 @@ export function askName(error = ''): Promise<string | null> {
     back.style.color = '#fff';
     join.style.background = '#28e0ff';
     join.style.color = '#04101a';
-    row.append(back, join);
-    box.append(title, ask, field, note, row);
+    // one fixed layout, restyled when the room changes: the field is never moved in the
+    // page, which would take its focus and so put the phone's keyboard away at once
+    const line = document.createElement('div');
+    line.append(field, back, join);
+    box.append(title, ask, line, note);
     wrap.append(box);
     document.body.append(wrap);
     // the game listens for keys on the page: what is typed here is the form's
@@ -68,8 +69,6 @@ export function askName(error = ''): Promise<string | null> {
     // on a phone the keyboard would hide what went wrong: the player taps the field when ready
     if (!error || !TOUCH_FIRST) setTimeout(() => field.focus(), 0);
 
-    const line = document.createElement('div');
-    line.style.cssText = 'display:flex;gap:8px;align-items:center;';
     const vv = window.visualViewport;
     let compact: boolean | null = null;
     const fit = (): void => {
@@ -87,24 +86,16 @@ export function askName(error = ''): Promise<string | null> {
       box.style.width = small ? 'min(560px,96vw)' : 'min(360px,88vw)';
       box.style.marginTop = small ? '4px' : '0';
       field.style.padding = small ? '6px 10px' : '10px 12px';
-      note.style.margin = small ? '2px 0 0' : '8px 0 6px';
+      note.style.margin = small ? '2px 0 0' : '8px 0 0';
       note.style.minHeight = small ? '0' : '18px';
-      if (small) {
-        // one row: [field][ВЛЕЗ][НАЗАД], what went wrong under it if anything did
-        line.append(field, join, back);
-        box.insertBefore(line, note);
-        row.remove();
-        for (const b of [back, join]) b.style.padding = '8px 12px';
-        field.style.flex = '1';
-        field.style.minWidth = '0';
-      } else {
-        row.append(back, join);
-        box.insertBefore(field, note);
-        box.append(row);
-        line.remove();
-        for (const b of [back, join]) b.style.padding = '10px 18px';
-        field.style.flex = '';
-      }
+      // sideways with the keyboard up: [field][ВЛЕЗ][НАЗАД] in one row; else the field over [НАЗАД][ВЛЕЗ]
+      line.style.cssText = `display:flex;gap:${small ? 8 : 10}px;align-items:center;flex-wrap:${small ? 'nowrap' : 'wrap'};justify-content:flex-end;`;
+      field.style.flex = small ? '1 1 0' : '1 1 100%';
+      field.style.minWidth = '0';
+      field.style.marginBottom = small ? '0' : '4px';
+      join.style.order = small ? '1' : '2';
+      back.style.order = small ? '2' : '1';
+      for (const b of [back, join]) b.style.padding = small ? '8px 12px' : '10px 18px';
     };
     fit();
     vv?.addEventListener('resize', fit);

@@ -763,7 +763,9 @@ async function sharedChecks() {
     await p.keyboard.press('Enter');
     const form = await p.waitForSelector('form input', { timeout: 5000 }).then(() => true, () => false);
     check('menu: a player is offered only the shared world, and Enter asks the name', ids === 'shared' && form, ids);
-    // a phone lying sideways with its keyboard up leaves a strip this high: the field and ВЛЕЗ fit in it
+    // a phone lying sideways with its keyboard up leaves a strip this high: the field and ВЛЕЗ fit
+    // in it, and the field keeps its focus (losing it puts the keyboard away the moment it comes up)
+    await p.focus('form input');
     await p.setViewportSize({ width: 960, height: 90 });
     const fits = await p
       .waitForFunction(() => {
@@ -771,7 +773,8 @@ async function sharedChecks() {
         return inside(document.querySelector('form input')) && inside(document.querySelector('form button[type=submit]'));
       }, null, { timeout: 5000, polling: 100 })
       .then(() => true, () => false);
-    check('name form: fits the strip a sideways phone keyboard leaves', fits);
+    const focused = await p.evaluate(() => document.activeElement === document.querySelector('form input'));
+    check('name form: fits the strip a sideways phone keyboard leaves, and the field keeps its focus', fits && focused, `fits ${fits}, focused ${focused}`);
     await ctx.close();
   }
   const a = await join('Ана');
