@@ -25,7 +25,9 @@ export const TEXT = {
     newGame: 'НОВА ИГРА',
     newGameKey: 'НОВА ИГРА  [N]',
     pressEnter: 'НАТИСНИ ENTER',
-    /** Play with everyone in the one shared world (the buttons above play alone). */
+    /** Into the shared world, the only way a player plays (a name, then you are in). */
+    play: 'ИГРАЙ',
+    /** The shared world, beside playing alone: offered only to automated runs (`?solo=1`). */
     shared: 'ОБЩ СВЯТ',
     worldStats: (roads: number | string, buildings: number | string, junctions: number | string, baked: boolean): string =>
       `${roads} улици · ${buildings} сгради · ${junctions} кръстовища — ${baked ? 'запазена карта от OpenStreetMap' : 'карта на живо'}`,
@@ -54,7 +56,7 @@ export const TEXT = {
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
-    /** The shared world: back to the menu (and playing alone). */
+    /** The shared world: back to the title screen. */
     leave: 'ИЗЛЕЗ',
     saved: 'Играта се записва сама (пари, мисии, статистика).',
     stats: {

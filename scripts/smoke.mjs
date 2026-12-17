@@ -44,7 +44,10 @@ gameServer?.stderr.on('data', (d) => (gameLog += d));
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, strictPort: false } });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-const game0 = `${url}?google=off`;
+// the game alone (`solo=1`: never offered to a player) for the steps that drive it step by step;
+// the page as a player opens it offers only the shared world (`sharedChecks`)
+const game0 = `${url}?google=off&solo=1`;
+const shared0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
@@ -736,7 +739,7 @@ async function sharedChecks() {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
     const p = await ctx.newPage();
     watch(p);
-    await p.goto(game0);
+    await p.goto(shared0);
     await p.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
     const b = await p.evaluate(() => {
       const b = window.__me.ui.buttons.find((b) => b.id === 'shared');
@@ -749,6 +752,28 @@ async function sharedChecks() {
     await p.waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && !!window.__me.player.vehicle, null, { timeout: 20000, polling: 100 }).catch(() => {});
     return { ctx, p, ok: !!b && (await p.evaluate(() => window.__game.shared && !!window.__me.player.vehicle)) };
   };
+  // the page as a player opens it: one way in, the shared world, and Enter takes it
+  {
+    const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    const p = await ctx.newPage();
+    watch(p);
+    await p.goto(shared0);
+    await p.waitForFunction(() => window.__game && window.__renderer && window.__me.ui.buttons.length > 0, null, { timeout: 30000 }).catch(() => {});
+    const ids = await p.evaluate(() => window.__me.ui.buttons.map((b) => b.id).join());
+    await p.keyboard.press('Enter');
+    const form = await p.waitForSelector('form input', { timeout: 5000 }).then(() => true, () => false);
+    check('menu: a player is offered only the shared world, and Enter asks the name', ids === 'shared' && form, ids);
+    // a phone lying sideways with its keyboard up leaves a strip this high: the field and ВЛЕЗ fit in it
+    await p.setViewportSize({ width: 960, height: 90 });
+    const fits = await p
+      .waitForFunction(() => {
+        const inside = (el) => { const r = el?.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+        return inside(document.querySelector('form input')) && inside(document.querySelector('form button[type=submit]'));
+      }, null, { timeout: 5000, polling: 100 })
+      .then(() => true, () => false);
+    check('name form: fits the strip a sideways phone keyboard leaves', fits);
+    await ctx.close();
+  }
   const a = await join('Ана');
   const b = await join('Боби');
   check('shared world: the menu offers it, a name and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));

@@ -53,8 +53,11 @@ export class InputManager {
   private virtualEdges = new Set<Action>();
   private gestureCbs: (() => void)[] = [];
   private gestured = false;
-  /** Go full screen at the next lifted finger (browsers allow it only right after a gesture). */
-  private fullscreenNext = false;
+  /**
+   * Playing on a phone: fill the screen at every lifted finger while the page does not
+   * (browsers allow it only right after a gesture; swiping out of it lets the bar back).
+   */
+  private fullscreenWanted = false;
   /** Playing on a phone: the screen must not dim (taken at the next lifted finger). */
   private awake = false;
 
@@ -72,10 +75,7 @@ export class InputManager {
       ? new TouchInput(target, () => {
           this.gesture();
           if (this.awake) screenOn(true);
-          if (this.fullscreenNext) {
-            this.fullscreenNext = false;
-            enterFullscreen();
-          }
+          if (this.fullscreenWanted) enterFullscreen();
         })
       : null;
     window.addEventListener('keydown', this.onKeyDown);
@@ -98,7 +98,7 @@ export class InputManager {
   /** Play starts: capture the mouse, or on a phone fill the screen. */
   lockPointer(): void {
     if (this.touch) {
-      this.fullscreenNext = true;
+      this.fullscreenWanted = true;
       return;
     }
     if (!this.target || this.pointerLocked || !this.target.requestPointerLock) return;
@@ -109,6 +109,10 @@ export class InputManager {
     } catch {
       /* not allowed right now */
     }
+  }
+  /** On a phone, fill the screen now: call it only while handling a tap (a gesture). */
+  fillScreen(): void {
+    if (this.touch && this.target) enterFullscreen();
   }
   /** While playing on a phone the screen stays on; in menus and paused it may dim again. */
   keepAwake(on: boolean): void {

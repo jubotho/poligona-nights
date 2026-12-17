@@ -80,15 +80,19 @@ export class Menus {
     const bw = 250 * u,
       bh = 52 * u;
     let by = ty + 92 * u;
-    if (me.session.hasSave) {
+    if (me.session.sharedOnly) {
+      this.button(c, me, 'shared', TEXT.menu.play, w / 2 - bw / 2, by, bw, bh, true);
+    } else if (me.session.hasSave) {
       this.button(c, me, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
       this.button(c, me, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
     } else {
       this.button(c, me, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
     }
-    by += bh + 12 * u;
-    this.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
+    if (!me.session.sharedOnly) {
+      by += bh + 12 * u;
+      this.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
+    }
     by += bh + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
     else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');

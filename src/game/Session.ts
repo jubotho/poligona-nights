@@ -11,6 +11,12 @@ const AUTOSAVE_EVERY = 25;
 export class Session {
   hasSave = SaveSystem.exists();
   /**
+   * The menu offers only the shared world (the page a player opens): no playing alone,
+   * no new game. False for a game with no page of its own (the server, tests) and for
+   * automated runs of the page (`?solo=1`, set in `main.ts`).
+   */
+  sharedOnly = false;
+  /**
    * Nothing is saved while this holds: a browser that has joined the shared world knows
    * nothing of this player yet, until the server's first snapshot tells what they have.
    * Saving before that would write an empty hero over their progress.

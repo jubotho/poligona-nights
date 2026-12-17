@@ -24,7 +24,7 @@ export class PlayerControls {
    * sent to the game server. True when it did something.
    */
   intend: (it: Intent) => boolean;
-  /** A menu choice the game itself does not handle (the shared world's 'shared'); true = taken. */
+  /** A menu choice the game itself does not handle (the shared world's 'shared', 'leave'); true = taken. */
   menuHook: ((choice: string) => boolean) | null = null;
 
   constructor(private readonly s: Slot) {
@@ -45,9 +45,11 @@ export class PlayerControls {
     }
 
     if (s.state === 'menu') {
-      let choice = this.clickedButton();
-      if (inp.pressed('confirm') || inp.codePressed('Space')) choice = s.session.hasSave ? 'continue' : 'new';
-      if (inp.codePressed('KeyN')) choice = 'new';
+      let choice: string | null = this.clickedButton();
+      const only = s.session.sharedOnly;
+      if (inp.pressed('confirm') || inp.codePressed('Space')) choice = only ? 'shared' : s.session.hasSave ? 'continue' : 'new';
+      if (inp.codePressed('KeyN') && !only) choice = 'new';
+      if (only && choice !== 'shared') choice = null;
       if (choice && this.menuHook?.(choice)) return;
       if (choice === 'continue') s.session.continueGame();
       else if (choice === 'new') s.session.newGame();

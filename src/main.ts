@@ -43,6 +43,9 @@ async function boot(): Promise<void> {
   const game = new Game(world, audio, seed);
   const me = game.addSlot({ input, audio });
   me.camera.projector = renderer.scene.projector;
+  // a player plays only in the shared world; the game alone stays for automated runs
+  // (`npm run smoke`, `showroom`), which drive it step by step with no server
+  me.session.sharedOnly = new URLSearchParams(location.search).get('solo') !== '1';
   /** What this page plays: the game alone, or the shared world (then `client` stands in for its steps). */
   let cur: { game: Game; me: typeof me; client: SharedClient | null } = { game, me, client: null };
   window.__game = game;
@@ -50,6 +53,8 @@ async function boot(): Promise<void> {
   window.__renderer = renderer;
   me.controls.menuHook = (choice) => {
     if (choice !== 'shared') return false;
+    // the tap is a gesture: fill a phone's screen before its keyboard comes up for the name
+    input.fillScreen();
     input.unlockPointer();
     void joinShared(world, input, audio, renderer, (next) => {
       cur = next;

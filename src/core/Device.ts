@@ -35,14 +35,27 @@ export const IOS_TAB = ((): boolean => {
 
 /** Fill the screen, lying sideways, where the browser allows it (Android; an iPhone needs the Home Screen). */
 export function enterFullscreen(): void {
-  if (typeof document === 'undefined' || document.fullscreenElement) return;
-  const el = document.documentElement;
-  if (typeof el.requestFullscreen !== 'function') return;
-  el.requestFullscreen({ navigationUI: 'hide' })
-    .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
-    .catch(() => {
-      /* not allowed here: play in the browser's window */
-    });
+  if (typeof document === 'undefined' || isFullscreen()) return;
+  const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+  const lock = (): void => {
+    (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});
+  };
+  try {
+    if (typeof el.requestFullscreen === 'function') {
+      el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {
+        /* not allowed here: play in the browser's window */
+      });
+    } else el.webkitRequestFullscreen?.(); // older Android browsers, an iPad
+  } catch {
+    /* not allowed here */
+  }
+}
+
+/** The page fills the screen (asked for, or installed to the Home Screen as full screen). */
+export function isFullscreen(): boolean {
+  if (typeof document === 'undefined') return false;
+  const d = document as Document & { webkitFullscreenElement?: Element | null };
+  return !!(d.fullscreenElement ?? d.webkitFullscreenElement);
 }
 
 let wake: WakeLockSentinel | null = null;

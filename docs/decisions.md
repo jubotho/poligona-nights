@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-17
 
+**Only the shared world.** "Премахни single player версията изцяло, само multiplayer".
+The menu has one button, ИГРАЙ: a name, then you are in the shared world; there is no
+playing alone and no new game for a player. The engine keeps the game for one player
+(the game server runs the same `Game`, and the tests drive it), and the page offers it
+only to automated runs (`?solo=1`), which step the game without a server. This replaces
+"`main` now offers playing alone or the shared world" in the entry below.
+
+**A phone fills the screen, and the name form fits above its keyboard.** Reported by the
+owner from a phone lying sideways: the game did not go full screen, and the keyboard
+covered the whole page while the name was typed. Tapping ИГРАЙ now asks for full screen
+at once (a tap is a gesture), every tap once play has begun asks again if the page is not full
+screen, and the name form keeps to what the keyboard leaves: one row at the top of it.
+
 **The shared world is on poligona.net.** The owner tried the merged work on
 mp.poligona.net (the rollback of nearby cars, the save and garage fixes, the command
 queue, the fragile loads) and said "работи добре, слей в main". `main` now offers playing

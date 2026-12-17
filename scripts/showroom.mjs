@@ -23,7 +23,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(`${server.resolvedUrls.local[0]}?google=off`);
+await page.goto(`${server.resolvedUrls.local[0]}?google=off&solo=1`);
 await page.waitForFunction(() => window.__game);
 await page.evaluate(() => localStorage.clear());
 await page.reload();

@@ -291,8 +291,10 @@ and reachable by road).
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
   observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
   free of DOM / Game imports so they are unit-testable against a fake host.
-- **The shared world.** The menu offers playing alone (`g.solo`: it pauses) or the one
-  shared world (`g.shared`: no rooms, no accounts, a name). The game server
+- **The shared world.** A player plays only in the one shared world (`g.shared`: no
+  rooms, no accounts, a name): the menu has one button (`session.sharedOnly`). Playing
+  alone (`g.solo`: it pauses) is only for automated runs, `?solo=1` (`smoke`,
+  `showroom`), which step the game with no server; never offer it to a player. The game server
   (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
   (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s, and
   gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
