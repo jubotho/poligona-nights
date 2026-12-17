@@ -49,7 +49,9 @@ const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(
 console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
 
 const server = createServer((req, res) => {
-  res.on('finish', () => shared.metrics.http(Number(res.getHeader('content-length')) || 0));
+  // what went out on this line for this request (one at a time on a line: Caddy does not pipeline)
+  const sent = req.socket.bytesWritten;
+  res.on('finish', () => shared.metrics.http(req.socket.bytesWritten - sent));
   void (async () => {
     if (await tiles.handle(req, res)) return;
     if (await places.handle(req, res)) return;

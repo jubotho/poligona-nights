@@ -84,12 +84,14 @@ export class HudRenderer {
   }
 
   /**
-   * Frames a second, faint, always: on a computer in the bottom-right corner; on a
-   * phone under the minimap's street plate, clear of the thumbs and the notch.
+   * Frames a second, faint, always (in the shared world the line to the server after
+   * them): on a computer in the bottom-right corner; on a phone under the minimap's
+   * street plate, clear of the thumbs and the notch.
    */
   private fps(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
     const k = this.k;
-    const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps);
+    const line = me.ui.line;
+    const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps) + (line ? TEXT.hud.line(line.answer * 1000, line.gap * 1000) : '');
     const r = me.ui.minimapRect;
     c.globalAlpha = k.touch ? 0.6 : 0.45;
     if (k.touch && r) k.text(c, text, r.x + 2, r.y + r.h + 14 * k.u, `600 ${11 * k.u}px ${MONO}`, '#ffffff', 'left', true);

@@ -46,6 +46,9 @@ export class SharedClient {
   private told: Snapshot | null = null;
   private jumped = false;
   private sinceSave = 0;
+  /** When the last snapshot came, and when the longest wait now shown was seen. */
+  private heardAt = 0;
+  private gapAt = 0;
 
   constructor(
     readonly g: Game,
@@ -131,9 +134,26 @@ export class SharedClient {
     this.intents = [];
   }
 
+  /** How the line is doing, for the player to see (`UiState.line`): told faintly, next to the frames a second. */
+  private heard(snap: Snapshot): void {
+    const line = (this.me.ui.line ??= { answer: 0, gap: 0 });
+    const now = this.clock();
+    // steps sent and not yet answered: the way there and back, and the wait in the server's queue
+    const answer = Math.max(0, this.seq - 1 - snap.ack) / 60;
+    line.answer = this.heardAt ? line.answer + (answer - line.answer) * 0.1 : answer;
+    const gap = this.heardAt ? now - this.heardAt : 0;
+    // the longest of the last few seconds
+    if (gap >= line.gap || now - this.gapAt > 3) {
+      line.gap = gap;
+      this.gapAt = now;
+    }
+    this.heardAt = now;
+  }
+
   private onSnapshot(snap: Snapshot): void {
     const g = this.g;
     const s = this.me;
+    this.heard(snap);
     const before = s.player.vehicle;
     const hero = s.player;
     this.mirror.apply(snap, this.clock());

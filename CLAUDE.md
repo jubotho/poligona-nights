@@ -257,7 +257,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
-| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured |
+| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured. What a player sees of their own line, faintly after the frames a second: `UiState.line` (`net/SharedClient.ts`), `TEXT.hud.line` |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
@@ -382,6 +382,9 @@ and reachable by road).
   away in the view (`ox/oy/oa` on an `Entity`), never drawn inside another car.
   `net/Mirror.ts` draws everything further a moment in the past, names over the players
   (`render/three/NameTags3D.ts`); a car passing between the two glides, never jumps.
+  A stall must show as a moment's stillness, never as time going back: the server makes
+  up the steps it missed (`server/pace.ts`), and a browser tells the server's time from
+  an average of when snapshots came (`NET.clock`), never from one that came late.
   Progress stays in the browser's save, brought along on joining; only the server moves
   the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine

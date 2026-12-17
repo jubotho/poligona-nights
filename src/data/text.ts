@@ -97,6 +97,11 @@ export const TEXT = {
     north: 'С',
     /** Frames a second, and the quality step when the view has stepped down (1 is the sharpest). */
     fps: (fps: number, step: number, steps: number): string => `${Math.round(fps)} fps` + (step > 0 ? ` · качество ${step + 1}/${steps}` : ''),
+    /**
+     * The line to the game server, after the frames a second: milliseconds from a command to
+     * its answer, and the longest wait between two snapshots of late when the world held its breath.
+     */
+    line: (answerMs: number, gapMs: number): string => ` · мрежа ${Math.round(answerMs)} ms` + (gapMs >= 100 ? ` · пауза ${Math.round(gapMs)} ms` : ''),
     ringing: (place: string): string => `Звъни телефон до ${place}`,
     hospital: 'В БОЛНИЦАТА',
     hospitalSub: 'Нищо, което лекарите да не могат да оправят.',
