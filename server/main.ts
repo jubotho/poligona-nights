@@ -49,13 +49,14 @@ const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(
 console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
 
 const server = createServer((req, res) => {
+  res.on('finish', () => shared.metrics.http(Number(res.getHeader('content-length')) || 0));
   void (async () => {
     if (await tiles.handle(req, res)) return;
     if (await places.handle(req, res)) return;
     if (await mapFiles.handle(req, res)) return;
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, players: shared.players, tiles: { configured: tiles.configured, ...tiles.stats }, places: places.available }));
+      res.end(JSON.stringify({ ok: true, players: shared.players, world: shared.metrics.last, tiles: { configured: tiles.configured, ...tiles.stats }, places: places.available }));
       return;
     }
     res.writeHead(404).end();

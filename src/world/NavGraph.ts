@@ -49,6 +49,19 @@ export interface NavEdge {
   traffic: boolean;
 }
 
+/** A search for a way through the graph that can be carried on a little at a time (`NavGraph.search`). */
+export interface PathSearch {
+  /** Visits up to `budget` more junctions; true once the search is over. */
+  step(budget: number): boolean;
+  /** Gives the search up. */
+  cancel(): void;
+  done: boolean;
+  /** The way found, both ends included; null while it is looked for, and when there is none within reach. */
+  path: NavNode[] | null;
+  /** Junctions visited so far. */
+  expanded: number;
+}
+
 export interface EdgeHit {
   edge: NavEdge;
   t: number;
@@ -299,6 +312,14 @@ export class NavGraph {
     return this.nearestNode(x, y, maxDist, (node) => node.core);
   }
 
+  /**
+   * Builds now what is otherwise built the first time someone asks where the nearest street
+   * is (a city's worth takes a moment): the game server does it before anyone plays.
+   */
+  warm(): void {
+    this.ensureGrid();
+  }
+
   private ensureGrid(): void {
     if (!this.gridDirty) return;
     this.grid.clear();
@@ -343,58 +364,96 @@ export class NavGraph {
   /**
    * A* over travel time. Returns the node sequence including both ends; null when there is
    * no way, or none found within `maxExpand` junctions (a route across a whole city is
-   * tens of thousands).
+   * tens of thousands). All at once: for a way to somewhere near. A way that may lead
+   * across the city is looked for a little each step (`search`, `systems/Routes.ts`).
+   * `haste` above 1 leans that much harder towards the goal: far fewer junctions visited,
+   * for a way that may be a little slower than the quickest.
    */
-  findPath(from: NavNode, to: NavNode, maxExpand = 80000): NavNode[] | null {
-    if (from === to) return [from];
-    // the scratch is kept between searches and told apart by a stamp: a search costs what it
-    // visits, not the size of the map
-    const s = this.scratch(this.nodes.length);
-    const { g, came, seen } = s;
+  findPath(from: NavNode, to: NavNode, maxExpand = 80000, haste = 1): NavNode[] | null {
+    const s = this.search(from, to, maxExpand, haste);
+    s.step(Infinity);
+    return s.path;
+  }
+
+  /**
+   * The same search, carried on a few junctions at a time: `step(budget)` visits up to
+   * `budget` more and says whether it is over. It costs what it visits, not the size of
+   * the map; what it works on is its own until it is over (or `cancel`led), then kept for
+   * the next search.
+   */
+  search(from: NavNode, to: NavNode, maxExpand = 80000, haste = 1): PathSearch {
+    const nodes = this.nodes;
+    const out: PathSearch = { done: false, path: null, expanded: 0, step: () => true, cancel: () => {} };
+    if (from === to) {
+      out.done = true;
+      out.path = [from];
+      return out;
+    }
+    const s = this.spare.pop() ?? { g: new Float64Array(0), came: new Int32Array(0), seen: new Float64Array(0), stamp: 0, heap: new MinHeap() };
+    if (s.g.length < nodes.length) {
+      s.g = new Float64Array(nodes.length);
+      s.came = new Int32Array(nodes.length);
+      s.seen = new Float64Array(nodes.length);
+      s.stamp = 0;
+    }
+    const { g, came, seen, heap } = s;
+    // told apart from the searches before it by a stamp: nothing is cleared
     const mark = ++s.stamp;
     const OPEN = mark * 2,
       CLOSED = mark * 2 + 1;
-    const heap = s.heap;
     heap.clear();
-    const h = (a: NavNode): number => dist(a.x, a.y, to.x, to.y) / this.maxSpeed;
+    const maxSpeed = this.maxSpeed;
+    const h = (a: NavNode): number => (haste * dist(a.x, a.y, to.x, to.y)) / maxSpeed;
     g[from.idx] = 0;
     came[from.idx] = -1;
     seen[from.idx] = OPEN;
     heap.push(from.idx, h(from));
-    let expanded = 0;
-    while (heap.size > 0) {
-      const ci = heap.pop();
-      if (seen[ci] === CLOSED) continue;
-      seen[ci] = CLOSED;
-      const cur = this.nodes[ci]!;
-      if (cur === to) {
-        const path: NavNode[] = [];
-        for (let i = ci; i !== -1; i = came[i]!) path.push(this.nodes[i]!);
-        return path.reverse();
-      }
-      if (++expanded > maxExpand) break;
-      for (const e of cur.edges) {
-        const ni = e.to.idx;
-        if (seen[ni] === CLOSED) continue;
-        const cost = g[ci]! + e.length / e.road.speed;
-        if (seen[ni] !== OPEN || cost < g[ni]!) {
-          g[ni] = cost;
-          came[ni] = ci;
-          seen[ni] = OPEN;
-          heap.push(ni, cost + h(e.to));
+    const over = (path: NavNode[] | null): true => {
+      out.done = true;
+      out.path = path;
+      this.spare.push(s);
+      out.step = () => true;
+      out.cancel = () => {};
+      return true;
+    };
+    out.cancel = () => void over(null);
+    out.step = (budget: number): boolean => {
+      // the graph grew under the search (a map that streams in): what it knew no longer holds
+      if (nodes !== this.nodes || nodes.length > g.length) return over(null);
+      for (let left = budget; left > 0; left--) {
+        if (heap.size === 0) return over(null);
+        const ci = heap.pop();
+        if (seen[ci] === CLOSED) {
+          left++;
+          continue;
+        }
+        seen[ci] = CLOSED;
+        const cur = nodes[ci]!;
+        if (cur === to) {
+          const path: NavNode[] = [];
+          for (let i = ci; i !== -1; i = came[i]!) path.push(nodes[i]!);
+          return over(path.reverse());
+        }
+        if (++out.expanded > maxExpand) return over(null);
+        for (const e of cur.edges) {
+          const ni = e.to.idx;
+          if (seen[ni] === CLOSED) continue;
+          const cost = g[ci]! + e.length / e.road.speed;
+          if (seen[ni] !== OPEN || cost < g[ni]!) {
+            g[ni] = cost;
+            came[ni] = ci;
+            seen[ni] = OPEN;
+            heap.push(ni, cost + h(e.to));
+          }
         }
       }
-    }
-    return null;
+      return false;
+    };
+    return out;
   }
 
-  private pathScratch: { g: Float64Array; came: Int32Array; seen: Float64Array; stamp: number; heap: MinHeap } | null = null;
-  private scratch(n: number): NonNullable<NavGraph['pathScratch']> {
-    if (!this.pathScratch || this.pathScratch.g.length < n) {
-      this.pathScratch = { g: new Float64Array(n), came: new Int32Array(n), seen: new Float64Array(n), stamp: 0, heap: new MinHeap() };
-    }
-    return this.pathScratch;
-  }
+  /** What a search works on (a few numbers a junction), kept between searches. */
+  private spare: { g: Float64Array; came: Int32Array; seen: Float64Array; stamp: number; heap: MinHeap }[] = [];
 
   /** Pick the next edge for a wandering agent, avoiding U-turns when possible. */
   nextEdge(edge: NavEdge, rand: number, pred: (e: NavEdge) => boolean = () => true): NavEdge | null {

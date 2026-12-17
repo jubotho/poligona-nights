@@ -1,0 +1,92 @@
+// Players who are not there: opens lines to a game server's shared world, drives about, and
+// tells how the world reached them: how evenly the snapshots came, whether the world's
+// clock kept pace with the wall's, how long a command waited for its answer.
+//
+//   node scripts/loadtest/bots.mjs [--url ws://127.0.0.1:8080/ws] [--players 6] [--seconds 60] [--far]
+//
+// --far   every player drops a waypoint across the map now and then (a long route to plan)
+//
+// The server's own side of the same minutes is in its log (`world:` lines, server/metrics.ts).
+import WebSocket from 'ws';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const url = arg('url', 'ws://127.0.0.1:8080/ws');
+const players = Number(arg('players', '6'));
+const seconds = Number(arg('seconds', '60'));
+const far = process.argv.includes('--far');
+const STEP = 1000 / 60;
+
+let rnd = 123456789;
+const rand = () => (rnd = (rnd * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+const q = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))] ?? 0;
+
+function bot(k) {
+  const ws = new WebSocket(url);
+  const b = { k, ws, joined: false, seq: 1, started: 0, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${k + 1}`, save: null, touch: false })));
+  ws.on('message', (data) => {
+    const text = String(data);
+    const msg = JSON.parse(text);
+    const now = performance.now();
+    if (msg.t === 'welcome') {
+      b.joined = true;
+      b.started = now;
+    } else if (msg.t === 'refused') b.closed = `refused: ${msg.reason}`;
+    else if (msg.t === 'snap') {
+      if (b.lastSnap) b.gaps.push(now - b.lastSnap);
+      b.lastSnap = now;
+      b.first ??= { at: now, time: msg.time };
+      b.last = { at: now, time: msg.time };
+      b.snaps++;
+      b.bytes += text.length;
+      b.me = msg.me.body;
+      // steps sent and not yet answered: the round trip and the wait in the server's queue
+      b.lag.push((b.seq - 1 - msg.ack) * STEP);
+    }
+  });
+  ws.on('close', (code) => (b.closed ||= `closed (${code})`));
+  ws.on('error', (err) => (b.closed ||= String(err.message)));
+  return b;
+}
+
+const bots = Array.from({ length: players }, (_, k) => bot(k));
+const t0 = performance.now();
+const timer = setInterval(() => {
+  const now = performance.now();
+  for (const b of bots) {
+    if (!b.joined || b.ws.readyState !== WebSocket.OPEN) continue;
+    // as a browser: one step of commands for every 1/60 s gone by, sent together each frame
+    const due = Math.floor((now - b.started) / STEP) + 1;
+    const steps = [];
+    const intents = [];
+    while (b.seq + steps.length <= due && steps.length < 30) {
+      const i = b.seq + steps.length;
+      if (i % 45 === (b.k * 7) % 45) {
+        const r = rand();
+        b.keys = r < 0.55 ? ['up'] : r < 0.7 ? ['up', 'left'] : r < 0.85 ? ['up', 'right'] : r < 0.93 ? ['down'] : [];
+      }
+      if (far && b.me && i % 900 === (b.k * 97) % 900) intents.push([i, { do: 'waypoint', x: b.me[1] + (rand() - 0.5) * 2e5, y: b.me[2] + (rand() - 0.5) * 2e5, r: 0 }]);
+      steps.push({ held: b.keys, stick: [0, 0], look: [0, 0, 0, 0] });
+    }
+    if (!steps.length) continue;
+    b.ws.send(JSON.stringify({ t: 'cmd', seq: b.seq, steps, intents }));
+    b.seq += steps.length;
+  }
+  if (now - t0 > seconds * 1000) {
+    clearInterval(timer);
+    for (const b of bots) {
+      const span = b.first && b.last ? (b.last.at - b.first.at) / 1000 : 0;
+      const pace = span > 0 ? (b.last.time - b.first.time) / span : 0;
+      console.log(
+        `бот ${b.k + 1}: ${b.closed || 'ok'}; ${b.snaps} snapshots (${(b.snaps / Math.max(1, span)).toFixed(1)}/s, ${Math.round(b.bytes / Math.max(1, b.snaps))} bytes each)` +
+          `; gaps p50 ${q(b.gaps, 0.5).toFixed(0)} p99 ${q(b.gaps, 0.99).toFixed(0)} max ${q(b.gaps, 1).toFixed(0)} ms, ${b.gaps.filter((g) => g > 100).length} over 100 ms` +
+          `; the world's clock ran at ${(pace * 100).toFixed(1)}% of the wall's` +
+          `; a command waited p50 ${q(b.lag, 0.5).toFixed(0)} p99 ${q(b.lag, 0.99).toFixed(0)} max ${q(b.lag, 1).toFixed(0)} ms`,
+      );
+      b.ws.close();
+    }
+  }
+}, 8);

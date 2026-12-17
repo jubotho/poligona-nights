@@ -18,6 +18,7 @@ import { FxSystem } from './systems/FxSystem';
 import { Hitches } from './systems/Hitches';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
+import { Routes } from './systems/Routes';
 import { DayClock } from './systems/DayClock';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { Rooms } from './world/Rooms';
@@ -83,6 +84,8 @@ export class Game {
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
   readonly clock: DayClock;
+  /** The routes being looked for, a little each step. */
+  readonly routes = new Routes();
 
   /** Simulation time in seconds. */
   time = 0;
@@ -250,6 +253,7 @@ export class Game {
     this.fx.update(dt);
 
     this.updatePickups();
+    this.routes.update();
     for (const s of this.slots) s.update(dt, dtFixed);
     for (const s of this.slots) s.present(dtFixed);
 

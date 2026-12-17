@@ -176,6 +176,38 @@ describe('NavGraph', () => {
     expect(ids(1, 6)).toEqual(first);
   });
 
+  it('carries a search on a few junctions at a time, several at once, each finding what one go finds', () => {
+    // a route across a city is looked for a little each step (systems/Routes.ts): it must not hold the world still
+    const g = NavGraph.fromRoads(roads);
+    const whole = g.findPath(g.getNode(6)!, g.getNode(3)!)!.map((n) => n.id);
+    const a = g.search(g.getNode(6)!, g.getNode(3)!);
+    const b = g.search(g.getNode(1)!, g.getNode(6)!);
+    const none = g.search(g.getNode(1)!, g.getNode(50)!);
+    expect(a.done).toBe(false);
+    expect(a.path).toBeNull();
+    let steps = 0;
+    while (!(a.done && b.done && none.done) && steps++ < 100) {
+      a.step(1);
+      // another search made in the middle of these does not disturb them
+      if (steps === 2) expect(g.findPath(g.getNode(1)!, g.getNode(6)!)!.map((n) => n.id)).toEqual([1, 2, 3, 6]);
+      b.step(1);
+      none.step(1);
+    }
+    expect(steps).toBeGreaterThan(2);
+    expect(a.path!.map((n) => n.id)).toEqual(whole);
+    expect(b.path!.map((n) => n.id)).toEqual([1, 2, 3, 6]);
+    expect(none.path).toBeNull();
+    // given up: over, with no way, and its working arrays serve the next search
+    const c = g.search(g.getNode(6)!, g.getNode(3)!);
+    c.step(1);
+    c.cancel();
+    expect(c.done).toBe(true);
+    expect(c.path).toBeNull();
+    expect(g.findPath(g.getNode(6)!, g.getNode(3)!)!.map((n) => n.id)).toEqual(whole);
+    // leaning harder towards the goal still finds a way
+    expect(g.findPath(g.getNode(1)!, g.getNode(6)!, 80000, 2)).not.toBeNull();
+  });
+
   it('returns null between disconnected components and labels the main one', () => {
     const g = NavGraph.fromRoads(roads);
     expect(g.findPath(g.getNode(1)!, g.getNode(50)!)).toBeNull();

@@ -150,6 +150,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   `NET.commandTarget`), each costing the own car a one-step correction, and while a page
   stalls the server drives on with the keys last held. Sending how many wait next to
   `ack` and letting the browser step a little faster or slower would avoid both.
+- **Nothing a step does may grow with the map.** The server steps the whole city for
+  everyone on one thread: a step that takes 50 ms is a jump on every player's screen.
+  Routes are bounded (`systems/Routes.ts`); still found in one go, with a cap: a police
+  car's way (`VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
+  time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what
@@ -204,6 +209,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
 | real animated people (rigged bodies near the camera, boxes beyond, `?people=0` boxes only; a body is loaded when someone near first wears it) | a body or clip: one entry in `scripts/people/people.json` (its `group`: adult, child, police…), then `npm run build-people` (writes `public/people/` and `src/data/peopleModels.json`; a weapon a body carries is left out); which groups each NPC type wears, the groups' words, gaits, distances, how many: `REAL_PEOPLE` in `src/data/people.ts`; drawn by `render/three/RealPeople.ts`; looked at and noted in `peoplelab.html` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
+| how a way through the streets is looked for (what a step may spend on routes for all players together, how long the GPS keeps a route, a police car's short search) | `routes` in `WORLD_CONFIG` (`src/data/world.ts`); a route that may cross the city is asked of `g.routes` (`systems/Routes.ts`: a little each step, `NavGraph.search`) and never found in one go (`findPath` is for a way to somewhere near, with a cap); the GPS keeps its route while the player is on it (`game/Gps.ts`) |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |
 | a van, a lorry, or an articulated lorry (a tractor unit that `tows` a trailer, which is `towed`; the roads lorries keep to: `roads`) | one `heavy({...})` entry in `src/data/sofiaTrucks.ts`; a trailer is a vehicle of its own that follows its tractor's hitch (`systems/Hitches.ts`, coupled by id) |
@@ -244,6 +250,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
+| something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),
@@ -393,6 +400,7 @@ and reachable by road).
 | `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
+| `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `node scripts/loadtest/bots.mjs --url ws://…/ws`: the same over real lines to a running server, as the players feel it |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

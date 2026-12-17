@@ -43,6 +43,25 @@ function sameKeys(a: StepCmd, b: StepCmd): boolean {
 }
 
 /**
+ * How a player's line has kept up, counted in steps of the world since `Seat.takeStats`: for
+ * the server's log, nothing in the game reads it.
+ */
+export interface SeatStats {
+  /** Steps played with a step of the player's commands. */
+  played: number;
+  /** Steps with none waiting: the server went on with the keys last held. */
+  starved: number;
+  /** Steps of commands thrown away because too many waited (a line or a server that stalled). */
+  dropped: number;
+  /** Steps of commands let go by to keep the queue short (`drain`). */
+  skipped: number;
+  /** The fewest and the most that waited before a step. */
+  fewest: number;
+  most: number;
+}
+const noStats = (): SeatStats => ({ played: 0, starved: 0, dropped: 0, skipped: 0, fewest: Infinity, most: 0 });
+
+/**
  * One player's place at the game server: their slot in the shared world, the commands
  * they sent and the server has yet to play (one per fixed step, in order, so their car
  * moves on the server as it moved in their browser), and what they were last told.
@@ -67,6 +86,15 @@ export class Seat {
   /** The fewest commands left waiting after a step, over the steps counted in `watched`. */
   private fewest = Infinity;
   private watched = 0;
+  private stats = noStats();
+
+  /** How the line kept up since this was last asked. */
+  takeStats(): SeatStats {
+    const out = this.stats;
+    if (out.fewest === Infinity) out.fewest = 0;
+    this.stats = noStats();
+    return out;
+  }
 
   /** Steps of commands waiting to be played: input the player has given and not yet seen answered. */
   get waiting(): number {
@@ -95,7 +123,10 @@ export class Seat {
       if (cmd && typeof cmd === 'object') this.queue.push({ seq: msg.seq + i, cmd });
     });
     // a line that lags lets commands pile up: keep only the freshest
-    if (this.queue.length > NET.commandQueue) this.queue.splice(0, this.queue.length - NET.commandQueue);
+    if (this.queue.length > NET.commandQueue) {
+      this.stats.dropped += this.queue.length - NET.commandQueue;
+      this.queue.splice(0, this.queue.length - NET.commandQueue);
+    }
     if (Array.isArray(msg.intents)) {
       for (const pair of msg.intents.slice(0, 8)) {
         if (!Array.isArray(pair) || !Number.isFinite(pair[0]) || !isIntent(pair[1])) continue;
@@ -109,9 +140,14 @@ export class Seat {
   /** Before each step of the world: play this player's next step of commands (or hold the last). */
   beforeStep(): void {
     const s = this.slot;
+    const st = this.stats;
+    st.most = Math.max(st.most, this.queue.length);
+    st.fewest = Math.min(st.fewest, this.queue.length);
     let next = this.queue.shift();
     if (!s) return;
     if (next) next = this.drain(s, next);
+    if (next) st.played++;
+    else st.starved++;
     if (!next) {
       // nothing to tie what was done to: play it now
       this.play(s, Infinity);
@@ -172,6 +208,7 @@ export class Seat {
     this.fewest = Infinity;
     this.watched = 0;
     this.queue.shift();
+    this.stats.skipped++;
     return after;
   }
 
