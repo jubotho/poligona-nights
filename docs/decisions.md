@@ -26,6 +26,9 @@ model is flattened to one mesh per material and drawn with every other car of it
 model (one batch per part), so draw calls stay below today's. Models come from our own
 site (`public/models/`); how the cars were measured: `docs/car-models.md`. This
 replaces "vehicles are drawn in code" in rule 6 for the cars that have a model.
+*Superseded the same day:* only three cars had a model and the fleet looked mixed; with
+no library of 50+ real cars in one style, the owner kept every car drawn in code (see
+the entry on `main`). This branch stays as the prototype.
 
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
 ("бибитката е много зле"); the owner asked for real sounds and different horns for

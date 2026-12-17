@@ -1,6 +1,8 @@
 # Ready-made car models (glTF): what they cost
 
-The owner chose the hybrid (`docs/decisions.md`): a car with a model in `CAR_MODELS`
+*Not adopted for now:* the owner chose the hybrid, then, the same day, kept every car
+drawn in code until one library can give the whole fleet one style (`docs/decisions.md`
+on `main`). On this branch (`proto/car-models`) a car with a model in `CAR_MODELS`
 (`src/data/carModels.ts`) is drawn from it within `carModels` metres of the player
 (`QUALITY`, `src/data/quality.ts`: 60 m on a computer's sharpest step, 30 m on a phone's,
 none on a phone's lightest), and in code further away and while its model loads
