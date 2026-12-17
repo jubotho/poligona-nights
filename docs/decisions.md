@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-17
 
+**Nothing that moves buffers runs in the world's process.** With the collector tamed and on
+the server ("Пусни го"), six players played three and a half minutes on poligona.net with
+not one step lost. Then a real player joined, their browser asked for the tiles of their
+view (up to 760 requests and 63 MB in ten seconds, most fetched from Google on the way),
+and the world stood still for 0.4 to 1 s about every ten seconds, even with that one
+player alone: the tiles' buffers are memory outside V8's heap, and V8 collects in full
+for every 64 MB of them. This is also what the first evening was (55,000 tiles went
+through the server while six played). The tiles, the places and the map are now answered
+by a process of their own (`server/files.ts`, the site's `filesPort`), with its own
+memory, collector and core.
 **Horns are rare; a police car's siren is heard, and the street makes way for it.**
 The owner, playing: "чуват се клаксони прекалено често", "полицейската кола трябва
 винаги да е със сирена, когато ни гони", "нейната бибитка трябва да пуска и спира

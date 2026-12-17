@@ -161,9 +161,9 @@ export class Metrics {
     this.w.snapBytes += bytes;
   }
 
-  /** A request answered (tiles, map cells, places), `bytes` long. */
-  http(bytes: number): void {
-    this.w.http++;
+  /** A request answered (tiles, map cells, places), `bytes` long; or `requests` of them, by the files' process. */
+  http(bytes: number, requests = 1): void {
+    this.w.http += requests;
     this.w.httpBytes += bytes;
   }
 

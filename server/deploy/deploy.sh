@@ -80,6 +80,10 @@ deploy_site() { # branch port [map]
   printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "$env.new"
   # how node is started (the unit's $NODE_FLAGS): when memory is collected in full, server/collector.ts
   printf 'NODE_FLAGS=--no-memory-reducer\n' >> "$env.new"
+  # a process of its own for the tiles, the places and the map (server/files.ts), where the site has a port for it
+  local files_port
+  files_port=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .filesPort // empty' "$SITES")
+  if [[ "$files_port" =~ ^[0-9]+$ ]]; then printf 'FILES_PORT=%s\n' "$files_port" >> "$env.new"; fi
   # a wide map and the room it needs (the server holds all of it); without one on the disk
   # the server plays on the district its build baked
   if [ -n "$map" ]; then

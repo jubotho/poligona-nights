@@ -1,7 +1,9 @@
 // Prints Caddy's config for every site in sites.json: the page from its branch's last
 // build, the tiles, the places (and later the game) from its Node server, the aerial
 // photos and the place photos from the shared data folder; a site answers on its host and its aliases. Each redirect
-// sends a host for good to another, keeping the path. Run by deploy.sh:
+// sends a host for good to another, keeping the path. A site with a `filesPort` has a process
+// of its own for the tiles, the places and the map (server/files.ts): those go there, and to
+// the world's process while that one is down or not started yet. Run by deploy.sh:
 //   node caddyfile.mjs sites.json
 //
 // A site whose name the DNS says does not exist (a site listed before its name was made)
@@ -30,11 +32,24 @@ for (const s of cfg.sites) {
   if (await named(s.host)) sites.push(s);
   else process.stderr.write(`${s.host} is not in the DNS yet: left out of Caddy until it is\n`);
 }
+const files = (s) =>
+  s.filesPort
+    ? `	@files path /v1/3dtiles/* /api/*
+	handle @files {
+		reverse_proxy 127.0.0.1:${s.filesPort} 127.0.0.1:${s.port} {
+			lb_policy first
+			lb_try_duration 2s
+			fail_duration 5s
+		}
+	}
+	@node path /health /ws /ws/*
+`
+    : `	@node path /v1/3dtiles/* /health /api/* /ws /ws/*
+`;
 const blocks = sites.map(
   (s) => `${[s.host, ...(s.aliases ?? [])].join(', ')} {
 	encode zstd gzip
-	@node path /v1/3dtiles/* /health /api/* /ws /ws/*
-	handle @node {
+${files(s)}	handle @node {
 		reverse_proxy 127.0.0.1:${s.port}
 	}
 	handle /imagery/* {

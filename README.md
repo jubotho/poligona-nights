@@ -122,7 +122,10 @@ Node 22), in the game's own AWS account (AWS CLI profile `poligona`), reached th
 AWS Session Manager (no SSH). Caddy gives each site https
 and serves its page; a Node server per site (`npm run build:server`,
 `dist-server/main.js`) answers the tiles and runs the shared world (`/ws`). Sites are branches,
-listed in `server/deploy/sites.json` (branch, host, port).
+listed in `server/deploy/sites.json` (branch, host, port). A site with a `filesPort` runs
+two processes: the world's, and one it starts for the tiles, the places and the map
+(`server/files.ts`), so that a player filling their view with tiles never stops the world
+for the others; `/health` says `"files":"own process"`.
 
 - **Deploying is a push.** Every minute the machine fetches each listed branch from
   GitHub; when one moved it builds it, switches to the new build and restarts its
