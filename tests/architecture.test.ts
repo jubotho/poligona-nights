@@ -62,7 +62,6 @@ const BROWSER_EDGE: Record<string, string> = {
 const UNSEEDED: Record<string, string> = {
   'src/core/AudioSynth.ts': 'noise and pitch of synthesised sounds',
   'src/core/EngineSound.ts': 'timing and pitch of exhaust pops',
-  'src/core/RecordedEngine.ts': 'where in the recording each grain of an engine is cut',
 };
 
 /**

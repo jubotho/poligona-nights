@@ -1,9 +1,9 @@
 import { AudioSynth } from '../core/AudioSynth';
-import { ENGINE_BANKS, HORN_IDS } from '../data/sounds';
-import { VEHICLES } from '../data/vehicles';
+import { HORN_IDS } from '../data/sounds';
+import { VEHICLES, type EngineVoice } from '../data/vehicles';
 
 /**
- * The sound lab (soundlab.html): every recorded horn and engine, to listen to and judge.
+ * The sound lab (soundlab.html): every horn and engine the cars have, to listen to and judge.
  * An engine is driven here by hand or through its gears the way `Vehicle` drives the note.
  */
 const audio = new AudioSynth();
@@ -30,18 +30,20 @@ document.addEventListener('pointerdown', () => audio.unlock(), { capture: true }
 
 HORN_IDS.forEach((id, i) => button($('horns'), id, () => audio.horn(undefined, undefined, 0.8, i, 1)));
 
-const owners = (id: string): string =>
-  VEHICLES.filter((v) => v.engine.sound === id)
-    .map((v) => v.name)
-    .slice(0, 3)
-    .join(', ');
-for (const id of Object.keys(ENGINE_BANKS)) {
-  const b = button($('engines'), `${id} (${owners(id)})`, (el) => {
-    bank = id;
+// one button for each engine voice the cars have, named after the cars that have it
+const voices = new Map<string, { voice: EngineVoice; cars: string[] }>();
+for (const v of VEHICLES) {
+  if (!v.engine.range) continue;
+  const key = JSON.stringify(v.engine);
+  const had = voices.get(key);
+  if (had) had.cars.push(v.name);
+  else voices.set(key, { voice: v.engine, cars: [v.name] });
+}
+for (const [key, { cars }] of voices)
+  button($('engines'), cars.slice(0, 3).join(', '), (el) => {
+    bank = key;
     for (const o of $('engines').children) o.classList.toggle('on', o === el);
   });
-  b.title = owners(id);
-}
 $('gas').onclick = () => {
   audio.unlock();
   gas = !gas;
@@ -76,7 +78,7 @@ function frame(now: number): void {
     rpmInput.value = String(rpm);
     if (pulling > 14) pulling = -1;
   }
-  const voice = VEHICLES.find((v) => v.engine.sound === bank)?.engine;
+  const voice = voices.get(bank)?.voice;
   audio.setEngine(!!bank && !!voice, rpm, load, voice, gear);
   audio.update(dt);
   requestAnimationFrame(frame);

@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**Recorded engines are out again; the synthesised engine is back.** Engines played as
+grains of real recordings "звучат супер изкуствено", the synthesised one was "доста
+по-добър"; the horns stay ("супер"). Engines stay synthesised until another way is found
+(the free recordings are drive-bys and revs, not steady revs a game can loop). The sound
+lab stays, for judging what comes next. The city's own sounds (distant traffic, birds,
+crickets and dogs, sirens, steps, doors, tyres, crashes, voices) are to come from ready
+recordings; real car models and real walking animation are being assessed apart, with
+their weight on phones.
+
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
 ("бибитката е много зле"); the owner asked for real sounds and different horns for
 different cars, then removed the rule that all sound is synthesised: "изобщо правило

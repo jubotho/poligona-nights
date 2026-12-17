@@ -1,11 +1,8 @@
-// npm run build-sounds — cut the game's horns and engine banks out of real recordings.
+// npm run build-sounds — cut the game's sounds out of real recordings.
 //
 // Reads scripts/sounds/sounds.json (the recordings and where each sound is cut from them),
 // keeps each recording once in scripts/.cache/sounds/ (downloaded only when missing), and
-// writes public/sounds/horns/*.mp3, public/sounds/engines/*.mp3 and src/data/soundBanks.json:
-// for each engine bank the times in its file where it idles, pulls (on load) and coasts
-// (off load), with the engine's pitch at the ends of each pull, which the game uses to
-// pick the moment in the recording that matches its revs (core/RecordedEngine.ts).
+// writes public/sounds/<kind>/<id>.<hash>.mp3 and src/data/soundBanks.json.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const spec = JSON.parse(readFileSync(join(root, 'scripts/sounds/sounds.json'), 'utf8'));
 const cache = join(root, 'scripts/.cache/sounds');
 const out = join(root, 'public/sounds');
-for (const d of [cache, join(out, 'horns'), join(out, 'engines')]) mkdirSync(d, { recursive: true });
+for (const d of [cache, join(out, 'horns')]) mkdirSync(d, { recursive: true });
 
 const MP3 = ['-c:a', 'libmp3lame', '-b:a', '96k'];
 const written = new Set();
@@ -67,29 +64,6 @@ async function cut({ src, from, to }, fade = 0.012) {
   return y;
 }
 
-/** Even out the loudness along a sound (a car driving past swells and fades), over `win` seconds. */
-function flatten(y, win = 0.25) {
-  const hop = Math.round(0.01 * RATE);
-  const half = Math.round((win * RATE) / 2);
-  const env = [];
-  for (let i = 0; i < y.length; i += hop) {
-    let s = 0,
-      n = 0;
-    for (let j = Math.max(0, i - half); j < Math.min(y.length, i + half); j++) (s += y[j] * y[j]), n++;
-    env.push(Math.sqrt(s / Math.max(1, n)));
-  }
-  const sorted = [...env].sort((p, q) => p - q);
-  const target = sorted[Math.floor(sorted.length * 0.6)] || 1e-4;
-  for (let i = 0; i < y.length; i++) {
-    const k = i / hop,
-      k0 = Math.floor(k),
-      k1 = Math.min(env.length - 1, k0 + 1);
-    const e = env[k0] + (env[k1] - env[k0]) * (k - k0);
-    y[i] *= Math.min(4, Math.max(0.25, target / Math.max(e, 1e-5)));
-  }
-  return y;
-}
-
 function peakTo(y, db = -1) {
   let peak = 0;
   for (const v of y) peak = Math.max(peak, Math.abs(v));
@@ -99,7 +73,7 @@ function peakTo(y, db = -1) {
 }
 
 const round = (t) => Math.round(t * 1000) / 1000;
-const banks = { horns: {}, engines: {} };
+const banks = { horns: {} };
 
 for (const h of spec.horns) {
   const y = peakTo(await cut(h, 0.01));
@@ -110,46 +84,8 @@ for (const h of spec.horns) {
   console.log(`horn ${h.id}: ${(y.length / RATE).toFixed(2)} s`);
 }
 
-const GAP = Math.round(0.2 * RATE);
-for (const e of spec.engines) {
-  const parts = [];
-  let at = 0;
-  const place = (y) => {
-    const start = at;
-    parts.push(y, new Float32Array(GAP));
-    at += y.length + GAP;
-    return start / RATE;
-  };
-  const idle = flatten(await cut(e.idle, 0.03));
-  const idleAt = place(idle);
-  // each pull or coast: where it is in the file and the pitch at its ends
-  const pulls = async (list) => {
-    const res = [];
-    for (const seg of list) {
-      const y = flatten(await cut(seg, 0.03));
-      const start = place(y);
-      res.push([round(start), round(start + y.length / RATE), seg.hz[0], seg.hz[1]]);
-    }
-    return res;
-  };
-  const on = await pulls(e.on);
-  const off = await pulls(e.off);
-  const all = new Float32Array(at);
-  let k = 0;
-  for (const p of parts) all.set(p, k), (k += p.length);
-  peakTo(all, -1);
-  banks.engines[e.id] = {
-    file: save(all, 'engines', e.id),
-    idle: [round(idleAt), round(idleAt + idle.length / RATE)],
-    on,
-    off,
-    top: e.top ?? 1.12,
-  };
-  console.log(`engine ${e.id}: ${on.length} pulls, ${off.length} coasts; ${(at / RATE).toFixed(1)} s`);
-}
-
 // the files of earlier cuts go
-for (const dir of ['horns', 'engines'])
+for (const dir of ['horns'])
   for (const f of readdirSync(join(out, dir))) if (!written.has(`${dir}/${f}`)) rmSync(join(out, dir, f));
 writeFileSync(join(root, 'src/data/soundBanks.json'), JSON.stringify(banks) + '\n');
 console.log('wrote public/sounds/ and src/data/soundBanks.json');

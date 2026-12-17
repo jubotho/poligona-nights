@@ -23,9 +23,9 @@ const ARTIC_ROADS: RoadClass[] = ['trunk', 'primary', 'secondary', 'link'];
 type Kind = 'van' | 'truck' | 'tractor' | 'trailer';
 /** How each kind drives and sounds (a diesel each, a lorry's many gears). */
 const DRIVE: Record<Kind, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health'> & { engine: EngineVoice }> = {
-  van: { mass: 2300, maxSpeed: 30, reverseSpeed: 7, accel: 6.2, brake: 14, grip: 21, driftGrip: 6, steer: 0.52, health: 190, engine: { sound: 'diesel', idle: 44, range: 110, rough: 0.7, gears: 6 } },
-  truck: { mass: 9000, maxSpeed: 24, reverseSpeed: 5, accel: 4.4, brake: 11, grip: 18, driftGrip: 5.5, steer: 0.5, health: 280, engine: { sound: 'bus', idle: 34, range: 90, rough: 0.8, gears: 9, loud: 1.2 } },
-  tractor: { mass: 8000, maxSpeed: 23, reverseSpeed: 5, accel: 3.8, brake: 10, grip: 18, driftGrip: 5.5, steer: 0.5, health: 300, engine: { sound: 'bus', idle: 30, range: 85, rough: 0.75, gears: 12, burble: 0.2, loud: 1.3 } },
+  van: { mass: 2300, maxSpeed: 30, reverseSpeed: 7, accel: 6.2, brake: 14, grip: 21, driftGrip: 6, steer: 0.52, health: 190, engine: { idle: 44, range: 110, rough: 0.7, gears: 6 } },
+  truck: { mass: 9000, maxSpeed: 24, reverseSpeed: 5, accel: 4.4, brake: 11, grip: 18, driftGrip: 5.5, steer: 0.5, health: 280, engine: { idle: 34, range: 90, rough: 0.8, gears: 9, loud: 1.2 } },
+  tractor: { mass: 8000, maxSpeed: 23, reverseSpeed: 5, accel: 3.8, brake: 10, grip: 18, driftGrip: 5.5, steer: 0.5, health: 300, engine: { idle: 30, range: 85, rough: 0.75, gears: 12, burble: 0.2, loud: 1.3 } },
   trailer: { mass: 9000, maxSpeed: 23, reverseSpeed: 5, accel: 0, brake: 10, grip: 18, driftGrip: 5.5, steer: 0, health: 400, engine: { idle: 0, range: 0, rough: 0 } },
 };
 

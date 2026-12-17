@@ -149,19 +149,12 @@ try {
   const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.distanceDriven, stolen: window.__me.stats.vehiclesStolen, wanted: window.__me.wanted.level }));
   check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
-  // the car sounds like its recording: its engine bank loads and plays, and H blows its own horn
+  // H blows the car's own horn, a recording
   await page.keyboard.press('h');
   const honked = await until(() => window.__me.player.vehicle?.hornTimer > 0, 3000).then((h) => !!h);
-  await page.keyboard.down('w');
-  await until(() => !!window.__me.audio.recording, 8000);
-  await page.keyboard.up('w');
-  const sound = await game(() => ({ engine: window.__me.player.vehicle?.def.engine.sound, horn: window.__me.player.vehicle?.def.horn, playing: !!window.__me.audio.recording }));
+  const horn = await game(() => window.__me.player.vehicle?.def.horn);
   const heard = [...soundsHeard];
-  check(
-    'the car sounds like its recording: its engine and its horn',
-    sound.playing && honked && heard.some((f) => f.startsWith(`/sounds/engines/${sound.engine}.`)) && heard.some((f) => f.startsWith(`/sounds/horns/${sound.horn}.`)),
-    `${sound.engine} ${sound.playing ? 'playing' : 'silent'}, horn ${sound.horn} ${honked ? 'blown' : 'silent'}; fetched ${heard.length} sounds`,
-  );
+  check('H blows the car\'s own horn, a real recording', honked && heard.some((f) => f.startsWith(`/sounds/horns/${horn}.`)), `${horn} ${honked ? 'blown' : 'silent'}; fetched ${heard.length} sounds`);
   await shot('2-driving');
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt

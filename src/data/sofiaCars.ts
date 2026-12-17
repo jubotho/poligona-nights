@@ -40,18 +40,18 @@ const HORNS: Record<Size, string[]> = {
 const pickBy = (id: string, list: string[]): string => list[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % list.length];
 /** How each size of car drives and sounds. */
 const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health' | 'engine'>> = {
-  small: { mass: 1100, maxSpeed: 33, reverseSpeed: 8, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { sound: 'civic', idle: 60, range: 150, rough: 0.4 } },
-  mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 9, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { sound: 'car', idle: 56, range: 150, rough: 0.3 } },
-  premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { sound: 'turbo4', idle: 52, range: 165, rough: 0.18 } },
-  suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { sound: 'car', idle: 56, range: 140, rough: 0.35 } },
+  small: { mass: 1100, maxSpeed: 33, reverseSpeed: 8, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { idle: 60, range: 150, rough: 0.4 } },
+  mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 9, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { idle: 56, range: 150, rough: 0.3 } },
+  premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
+  suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
   /** A fast saloon: pulls away from everyday traffic, brakes and holds the road well. */
-  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { sound: 'v8m3', idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
+  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
   /**
    * Sports and supercars. Each one's `drive` gives its own top speed, pull and grip from
    * its spec sheet, scaled like every car in the game: accel ≈ 1.8 × (100 km/h ÷ its 0–100
    * time), top speed ≈ 0.2 × its real top speed in km/h.
    */
-  super: { mass: 1600, maxSpeed: 62, reverseSpeed: 10, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { sound: 'turbo4', idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
+  super: { mass: 1600, maxSpeed: 62, reverseSpeed: 10, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
 };
 
 function car(o: {
@@ -284,7 +284,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.22, height: 0.08 },
     },
     features: ['alloys', 'ducktail', 'quadPipes', 'diffuser', 'splitter'],
-    drive: { mass: 1725, maxSpeed: 58, accel: 12.8, grip: 33, engine: { sound: 'v8m3', idle: 58, range: 270, rough: 0.2, gears: 8, whine: 0.45, crackle: 0.55, loud: 1.2 } },
+    drive: { mass: 1725, maxSpeed: 58, accel: 12.8, grip: 33, engine: { idle: 58, range: 270, rough: 0.2, gears: 8, whine: 0.45, crackle: 0.55, loud: 1.2 } },
   }),
   car({
     // S550 Mustang GT 5.0: 4789 × 1916 × 1381 mm, wheelbase 2720 mm; 0–100 in 4.6 s, 250 km/h. The cross-plane V8 rumble.
@@ -299,7 +299,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.2, height: 0.12 },
     },
     features: ['alloys', 'ducktail', 'quadPipes', 'hoodVents'],
-    drive: { mass: 1740, maxSpeed: 50, accel: 10.9, grip: 31, driftGrip: 7.6, engine: { sound: 'v8us', idle: 40, range: 200, rough: 0.4, gears: 6, burble: 1, crackle: 0.7, loud: 1.4 } },
+    drive: { mass: 1740, maxSpeed: 50, accel: 10.9, grip: 31, driftGrip: 7.6, engine: { idle: 40, range: 200, rough: 0.4, gears: 6, burble: 1, crackle: 0.7, loud: 1.4 } },
   }),
   car({
     // RS 6 Avant (C8): 4995 × 1951 × 1460 mm, wheelbase 2929 mm; 0–100 in 3.6 s, 305 km/h. Nardo grey, the one people know.
@@ -314,7 +314,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.2, height: 0.09, bar: true },
     },
     features: ['alloys', 'roofRails', 'twinPipes', 'diffuser'],
-    drive: { mass: 2075, maxSpeed: 61, accel: 13.9, grip: 33, health: 150, engine: { sound: 'v8us', idle: 46, range: 230, rough: 0.3, gears: 8, burble: 0.7, whine: 0.35, crackle: 0.6, loud: 1.25 } },
+    drive: { mass: 2075, maxSpeed: 61, accel: 13.9, grip: 33, health: 150, engine: { idle: 46, range: 230, rough: 0.3, gears: 8, burble: 0.7, whine: 0.35, crackle: 0.6, loud: 1.25 } },
   }),
   car({
     // R35 GT-R: 4710 × 1895 × 1370 mm, wheelbase 2780 mm; 0–100 in 2.8 s, 315 km/h. Twin-turbo V6, all-wheel drive.
@@ -330,7 +330,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.13, height: 0.13 },
     },
     features: ['alloys', 'lowWing', 'quadPipes', 'hoodVents', 'diffuser'],
-    drive: { mass: 1750, maxSpeed: 63, accel: 17.9, grip: 35, driftGrip: 9, engine: { sound: 'turbo4', idle: 56, range: 260, rough: 0.25, gears: 6, whine: 0.8, crackle: 0.3, loud: 1.2 } },
+    drive: { mass: 1750, maxSpeed: 63, accel: 17.9, grip: 35, driftGrip: 9, engine: { idle: 56, range: 260, rough: 0.25, gears: 6, whine: 0.8, crackle: 0.3, loud: 1.2 } },
   }),
   car({
     // C190 AMG GT R: 4551 × 2007 × 1284 mm, wheelbase 2630 mm; 0–100 in 3.6 s, 318 km/h. Hot-vee V8, the cabin far back.
@@ -345,7 +345,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.22, height: 0.06 },
     },
     features: ['alloys', 'wing', 'centrePipes', 'hoodVents', 'diffuser', 'splitter'],
-    drive: { mass: 1630, maxSpeed: 64, accel: 13.9, grip: 36, engine: { sound: 'v8m3', idle: 44, range: 240, rough: 0.35, gears: 7, burble: 0.85, whine: 0.3, crackle: 1, loud: 1.4 } },
+    drive: { mass: 1630, maxSpeed: 64, accel: 13.9, grip: 36, engine: { idle: 44, range: 240, rough: 0.35, gears: 7, burble: 0.85, whine: 0.3, crackle: 1, loud: 1.4 } },
   }),
   car({
     // 992 911 Turbo S: 4535 × 1900 × 1303 mm, wheelbase 2450 mm; 0–100 in 2.7 s, 330 km/h. Flat six behind the rear axle.
@@ -360,7 +360,7 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.12, height: 0.05, bar: true },
     },
     features: ['alloys', 'ducktail', 'twinPipes', 'diffuser'],
-    drive: { mass: 1640, maxSpeed: 66, accel: 18.5, grip: 36, driftGrip: 8.8, engine: { sound: 'flat6', idle: 62, range: 290, rough: 0.16, gears: 8, whine: 0.55, crackle: 0.35, loud: 1.25 } },
+    drive: { mass: 1640, maxSpeed: 66, accel: 18.5, grip: 36, driftGrip: 8.8, engine: { idle: 62, range: 290, rough: 0.16, gears: 8, whine: 0.55, crackle: 0.35, loud: 1.25 } },
   }),
   car({
     // Huracán EVO: 4520 × 1933 × 1165 mm, wheelbase 2620 mm; 0–100 in 2.9 s, 325 km/h. A V10 that screams to 8500 rpm, behind the seats.
@@ -375,6 +375,6 @@ export const SOFIA_CARS: VehicleDef[] = [
       tails: { width: 0.18, height: 0.05 },
     },
     features: ['alloys', 'sideIntakes', 'highPipes', 'diffuser', 'splitter'],
-    drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { sound: 'v10', idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
+    drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
   }),
 ];
