@@ -274,9 +274,9 @@ and reachable by road).
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
   correct it), and smoothed: re-measuring all the time shakes the whole view.
 - **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
-  the third-person camera stops in front of its walls, eaves and trees
-  (`GoogleTiles3D.hit`, `obstacle` in a rig's context), and what comes within
-  `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in the sky's tint).
+  what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
+  the sky's tint). The camera itself is never moved by Google's city, only by the map's
+  walls (`world.raycast` in the rig): moved by trees, lamps and barriers it jumped about.
 - **Rooms.** A room behind a door stays where it really is, inside the real building
   (`world/RoomPlacement.ts` puts its door on the wall of the mapped place that holds the
   room, opens onto open pavement and is nearest the place and a street; `faces` in its

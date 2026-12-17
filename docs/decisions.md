@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-17
 
+**Google's city no longer moves the camera.** Driving the whole city on
+tiles.poligona.net: "имам чувството, че когато минавам през разделители нещо се бъгва
+камерата… слагахме една логика да приближи камерата, когато сме в текстура или нещо от
+сорта - това го махни изцяло". The third-person camera stopped in front of whatever of
+the photographed city stood between it and the hero (2026-12-15, below); along a
+boulevard that is every tree, lamp and barrier of the median, so it jumped in and out.
+Removed entirely: only the map's walls pull the camera in. What comes right up to the
+lens still fades out (`GOOGLE_3D.nearFade`), so a camera that ends up inside a
+photographed wall sees through it instead of its skin. This replaces "the camera never
+goes inside Google's city" in the entry of 2026-12-15.
+
 **Recorded engines from loops at steady revs, tried in the game before buying.** The owner
 wanted to hear real engines while driving before paying for a pack ("крайната цел е звуците
 да звучат яко в нашия симулатор, а не просто като файлове… да пробваме в симулатора кое как
@@ -342,7 +353,8 @@ onto pavement and faces a street (the McDonald's by Shell faces its car park, re
 the aerial photo, because its drive-through lane runs along the other wall); every door
 gets our own glass porch, awning and lit sign with the place's name (ours, never a
 brand's: the real logo is already in Google's photographed city); the camera never goes
-inside Google's city, and what comes right up to the lens fades out instead of showing
+inside Google's city (taken back on 2026-12-17: it made the camera jump along a
+boulevard), and what comes right up to the lens fades out instead of showing
 its smeared, see-through skin. The walls you walk into stay the map's: the same for
 every player, and Google's tiles are never traced (rule 8).
 
