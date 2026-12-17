@@ -1196,7 +1196,7 @@ async function sharedChecks() {
       const go = touched < 0 || step - touched < 18;
       inp.hold('down', go && !charge);
       // a knock, not a wreck: the cars start as random top cars, and one flat out from 22 m can catch fire
-      inp.hold('up', go && charge && v.speed < 11 * 14);
+      inp.hold('up', go && charge && v.speed < 15 * 14);
       inp.hold('left', go && (charge ? d < -0.03 : d > 0.03));
       inp.hold('right', go && (charge ? d > 0.03 : d < -0.03));
       if (touched >= 0 && step - touched > 90) break;
