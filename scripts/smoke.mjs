@@ -52,6 +52,9 @@ const shared0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
+// loads that failed (told with the console errors, to say which)
+const loadsFailed = [];
+const began = Date.now();
 /** Pages being closed: what they were still fetching (a body someone near began to wear) is cut off, which is no error of the game. */
 const closing = new WeakSet();
 /** Close a page, or a context with its pages. */
@@ -63,10 +66,14 @@ function watch(p) {
   p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   p.on('console', (m) => {
     // the software GL used headless reports its own performance notes; those are not ours
-    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()}`);
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()} [on ${new URL(p.url()).pathname}${new URL(p.url()).search}, after ${Math.round((Date.now() - began) / 1000)} s, ${results.length} checks done]`);
   });
   p.on('request', (r) => {
     if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
+  });
+  // which load failed, next to the error it caused
+  p.on('requestfailed', (r) => {
+    loadsFailed.push(`${r.url().replace(url.replace(/\/$/, ''), '')} (${r.failure()?.errorText ?? '?'})`);
   });
 }
 watch(page);
@@ -936,7 +943,7 @@ try {
   await peopleChecks();
   await phoneChecks();
   await sharedChecks();
-  check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
+  check('no console errors', errors.length === 0, [...errors.slice(0, 5), ...(errors.length ? loadsFailed.slice(0, 5).map((f) => `failed: ${f}`) : [])].join(' | '));
 } catch (err) {
   check('smoke run', false, String(err?.stack ?? err));
 } finally {
