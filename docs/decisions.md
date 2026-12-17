@@ -14,6 +14,21 @@ the repository is public.
 
 ## 2026-12-17
 
+**Cars stay drawn in code, for now: one style for the whole fleet beats a few real
+models.** Asked to weigh ready-made 3D car models, the owner saw a prototype with real
+glTF models of an Octavia, a 911 Turbo S and a sports car in the city ("батеее, така
+изглеждат супер брутално") and first chose a hybrid (models near the camera, code-drawn
+cars further away). Then: "как така само три коли, не става така… не може 3 коли да имат
+модели, 50 да нямат… не може всичко да изглежда различно": at least 50 kinds of cars,
+vans and lorries, all from one library in one style, even if plainer. No such library
+of real cars was found (the closest: a paid pack of 100 realistic low-poly cars on the
+Unity Asset Store; the rest are generic or toy-like), and the owner decided: "засега
+оставаме с това, което имаме в момента, грозно е, но е консистентно и много бързо правим
+нови". Rule 6 stands: every vehicle is drawn in code, and a new car is one `car({...})`
+entry. The prototype (loader, flattening and batching, lamps, quality-step distance)
+and the measurements stay on branch `proto/car-models` (`docs/car-models.md` there and
+here) for when a library that covers the whole fleet turns up.
+
 **The city sounds real.** The owner asked for ready recordings of the city: traffic far
 off, birds in the morning, crickets and dogs in the evening, real sirens, steps, doors,
 tyres on the asphalt, real crashes, people's voices in the street. They come from
