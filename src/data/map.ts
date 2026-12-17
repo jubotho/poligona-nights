@@ -19,10 +19,11 @@ export const MAP_CELLS = {
   /**
    * The 3D view measures the ground against the buildings and crowns of the map, so it
    * waits while a cell within this many metres of the player is still to come (after
-   * being carried across the map: the hospital). Past the corners of the measured square
-   * (`GOOGLE_3D.terrain.size`).
+   * being carried across the map: the hospital). Past the far corner of the measured
+   * square, which stands up to half a `step` off the player (`GOOGLE_3D.terrain`: 320 +
+   * 64 m either way, 543 m to the corner), and within a phone's `hold`.
    */
-  ground: 480,
+  ground: 560,
   /**
    * A land area that reaches into more than `wideArea` cells (a forest, a quarter's land
    * use) is cut at the bake into a piece a cell, instead of lying whole in every one of

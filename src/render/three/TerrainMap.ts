@@ -98,6 +98,7 @@ export class TerrainMap {
     this.cx = x;
     this.cz = z;
     this.dirty = true;
+    this.grid.forget(x, z, this.cfg.keep);
     this.cam.position.set(x, 2000, z);
     this.cam.lookAt(x, 0, z);
     this.cam.updateMatrixWorld();
@@ -209,6 +210,9 @@ export class TerrainMap {
     const i0 = Math.round((cx - size / 2) / cell),
       j0 = Math.round((cz - size / 2) / cell);
     this.grid.merge(i0, j0, n, h, e);
-    if (this.grid.fallback === 0) this.grid.fallback = this.grid.heightAt(cx, cz);
+    // what is not measured yet (further than the image reaches, or where the tiles are still
+    // to come) stands as high as the ground last measured round the player: a city is not
+    // flat, and the height of the place the game started at is far off across it
+    this.grid.fallback = this.grid.heightAt(cx, cz);
   }
 }

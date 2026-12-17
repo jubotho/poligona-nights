@@ -8,7 +8,8 @@ interface Chunk {
 }
 
 /**
- * The ground of the whole district, filled in as it is measured and then kept: a cell
+ * The ground of the map round the player, filled in as it is measured and then kept
+ * (until the player is far from it: `forget`): a cell
  * is only rewritten by a measurement clearly better than the one it holds (from finer
  * tiles), never by a coarser one, so once a place has been seen sharply its ground
  * stays put. Pure data, no rendering; cell (i, j) spans x ∈ [i, i + 1) × cell metres,
@@ -16,7 +17,7 @@ interface Chunk {
  */
 export class GroundGrid {
   private chunks = new Map<number, Chunk>();
-  /** Where nothing is known yet. */
+  /** Where nothing is known yet: kept at the ground last measured round the player (`TerrainMap`). */
   fallback = 0;
 
   constructor(readonly cell: number) {}
@@ -67,6 +68,25 @@ export class GroundGrid {
       }
     }
     return changed;
+  }
+
+  /**
+   * Lets go of the ground further than `r` metres from a point (the player): on a map the
+   * size of a city what was measured far behind would only pile up. Returns the chunks gone.
+   */
+  forget(x: number, z: number, r: number): number {
+    const side = CHUNK * this.cell;
+    let gone = 0;
+    for (const key of this.chunks.keys()) {
+      const ci = Math.floor(key / 65536) - 32768,
+        cj = (key % 65536) - 32768;
+      const dx = Math.max(ci * side - x, 0, x - (ci + 1) * side),
+        dz = Math.max(cj * side - z, 0, z - (cj + 1) * side);
+      if (dx * dx + dz * dz <= r * r) continue;
+      this.chunks.delete(key);
+      gone++;
+    }
+    return gone;
   }
 
   /** Ground height at a point (metres), between the four nearest measured cells. */
