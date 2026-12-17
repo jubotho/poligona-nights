@@ -61,6 +61,10 @@ NODE_OPTIONS=--max-old-space-size=12000 npm run bake-map -- --area city
 AWS_PROFILE=poligona npm run push-map   # to S3; the machine switches to it within a minute
 ```
 
+All of Sofia inside the ring road (327 km², 82 000 streets, 102 000 buildings) is 2134
+cells, 58 MB (20 MB compressed); the bake takes 10 s and wants 3 GB of memory, the game
+server starts on it in 7 s and holds about 1 GB.
+
 A site whose entry in `server/deploy/sites.json` has `"map": "sofia"` plays on it
 (`heapMb`: the memory its server may use); without a pushed map it plays on the
 district its own build baked. The aerial photos, the photographed parked cars and the
