@@ -2,6 +2,7 @@ import { CITY_SOUND } from '../data/citySounds';
 import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
+import { soundPastSilentSwitch } from './Device';
 import { EngineSound } from './EngineSound';
 import { LoopEngine } from './LoopEngine';
 import { clamp, clamp01 } from './math';
@@ -65,6 +66,7 @@ export class AudioSynth {
     const AC: typeof AudioContext | undefined =
       window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
+    soundPastSilentSwitch();
     const ctx = (this.ctx = new AC());
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;

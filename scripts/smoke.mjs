@@ -1049,6 +1049,14 @@ async function phoneChecks() {
   await finger('touchStart', [{ ...brake, id: 4 }]);
   await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
   await finger('touchEnd', []);
+  // the page is covered with a thumb still down (a call, the app switcher): no lift will come, so it lets go by itself
+  await finger('touchStart', [{ ...right, id: 5 }]);
+  await wait(() => window.__me.input.isDown('right'), 3000);
+  const heldBefore = await pg(() => window.__me.input.isDown('right'));
+  await pg(() => window.dispatchEvent(new Event('pagehide')));
+  await wait(() => !window.__me.input.isDown('right'), 3000);
+  check('phone: a page that is covered lets go of the held buttons', heldBefore && !(await pg(() => window.__me.input.isDown('right'))));
+  await finger('touchEnd', []);
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);

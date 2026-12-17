@@ -81,6 +81,11 @@ export class InputManager {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    // a hidden or covered page gets no key-up and no lifted finger: nothing stays held
+    window.addEventListener('pagehide', this.onBlur);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.onBlur();
+    });
     target.addEventListener('mousemove', this.onMouseMove);
     target.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -137,6 +142,8 @@ export class InputManager {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // macOS gives no key-up for a key let go while Cmd is down: W would drive on by itself
+    if (e.key === 'Meta') this.held.clear();
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (PREVENT.has(e.code)) e.preventDefault();
     this.gesture();
@@ -150,6 +157,7 @@ export class InputManager {
     this.held.clear();
     this.mouse.down = false;
     this.mouse.rightDown = false;
+    this.touches?.liftAll();
   };
   private updateMouse(e: MouseEvent): void {
     const r = this.target!.getBoundingClientRect();

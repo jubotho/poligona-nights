@@ -45,6 +45,10 @@ export class TouchInput {
 
   private onStart = (e: TouchEvent): void => {
     if (e.cancelable) e.preventDefault();
+    // a finger the browser no longer lists was lifted without telling (a system gesture
+    // took it, the page was covered): it would hold its button down for good
+    const live = new Set(Array.from(e.touches, (t) => t.identifier));
+    for (const f of this.fingers.values()) if (!live.has(f.id)) f.up = true;
     for (const t of Array.from(e.changedTouches)) {
       const { x, y } = this.pos(t);
       this.fingers.set(t.identifier, { id: t.identifier, x, y, x0: x, y0: y, px: x, py: y, isNew: true, up: false, owner: '' });
@@ -68,6 +72,11 @@ export class TouchInput {
     }
     this.onLift();
   };
+
+  /** Every finger counts as lifted (the page was hidden or covered: no lift will come). */
+  liftAll(): void {
+    for (const f of this.fingers.values()) f.up = true;
+  }
 
   /** Lifted fingers go; the rest remember where they are. */
   endFrame(): void {

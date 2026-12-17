@@ -92,6 +92,18 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.quiet();
   });
+  // the graphics were taken away: the page loads itself again once it is looked at (not
+  // over and over, on a device that takes them every time)
+  renderer.scene.onContextLost = () => {
+    if (cur.me.state !== 'menu') cur.me.session.save();
+    const again = (): void => {
+      if (document.hidden || Date.now() - Number(sessionStorage.getItem('poligona.gl') ?? 0) < 30000) return;
+      sessionStorage.setItem('poligona.gl', String(Date.now()));
+      location.reload();
+    };
+    document.addEventListener('visibilitychange', again);
+    again();
+  };
   bootEl.classList.add('hidden');
   canvas.focus();
 

@@ -64,7 +64,8 @@ let wanted = false;
 /**
  * Keep the screen from dimming (Screen Wake Lock: Android Chrome, iPhone Safari 16.4+),
  * or let it dim again. Ask from a gesture: some browsers refuse otherwise. The browser
- * lets go by itself when the page is hidden; the next ask takes it again.
+ * lets go by itself when the page is hidden; it is taken again when the page is back
+ * (a thumb that never left the gas gives no new gesture to ask from).
  */
 export function screenOn(on: boolean): void {
   if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
@@ -87,6 +88,38 @@ export function screenOn(on: boolean): void {
       /* not allowed here: the screen may dim */
     })
     .finally(() => (waking = false));
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (wanted && document.visibilityState === 'visible') screenOn(true);
+  });
+}
+
+/** A short buzz under the thumbs, `ms` long (Android; an iPhone's browser has none). */
+export function buzz(ms: number): void {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  try {
+    navigator.vibrate(ms);
+  } catch {
+    /* not allowed here */
+  }
+}
+
+/**
+ * The game's sound is the kind that plays with the phone's silent switch on (an iPhone
+ * otherwise mutes Web Audio with it, and the game seems to have no sound at all).
+ * Safari 17 and newer; elsewhere there is nothing to set.
+ */
+export function soundPastSilentSwitch(): void {
+  if (typeof navigator === 'undefined') return;
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (!session) return;
+  try {
+    session.type = 'playback';
+  } catch {
+    /* an older Safari: the switch decides */
+  }
 }
 
 /** The edges of the screen a notch or the home bar cover, in CSS pixels. */

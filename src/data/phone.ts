@@ -86,6 +86,11 @@ export const TOUCH = {
    */
   thumbInset: 0,
   /**
+   * The buzz under the thumbs (ms; a phone that can): a button pressed, and a knock that
+   * shakes the view by more than `jolt` (0–1) at once, longer the harder it is.
+   */
+  buzz: { press: 8, jolt: 0.12, knock: 25, knockMore: 70 },
+  /**
    * The sharpest the HUD is drawn (device pixels per CSS pixel; a computer allows 2).
    * The 3D view's own sharpness follows the device's speed: QUALITY in src/data/quality.ts.
    */

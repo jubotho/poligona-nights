@@ -89,6 +89,11 @@ export class Camera {
     this.viewH = h;
   }
 
+  /** How hard the view is being shaken now, 0–1. */
+  get jolt(): number {
+    return this.trauma;
+  }
+
   addTrauma(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
   }

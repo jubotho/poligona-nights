@@ -74,6 +74,12 @@ export class Scene3D {
   /** The real ground under a point; in a room, its floor. */
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
 
+  /**
+   * The browser took the graphics away (a phone, the page long in the background): what
+   * was drawn is gone, and the city's textures cannot be made again from what is kept.
+   */
+  onContextLost: (() => void) | null = null;
+
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
     hudCanvas: HTMLCanvasElement,
@@ -85,6 +91,10 @@ export class Scene3D {
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.onContextLost?.();
+    });
     this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group, this.tags.group);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;

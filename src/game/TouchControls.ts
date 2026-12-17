@@ -1,4 +1,4 @@
-import { safeArea } from '../core/Device';
+import { buzz, safeArea } from '../core/Device';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
 import type { TouchMode } from '../data/phone';
@@ -12,12 +12,13 @@ import type { TouchButton, TouchLayout } from './types';
  * player is doing (driving, on foot, the map), give each new finger a meaning (a
  * button, the walking stick, turning the view, a click in menus) and keep feeding
  * it until it lifts. The layout is left in `s.ui.touch` for the HUD to draw
- * (render/hud/TouchPad.ts).
+ * (render/hud/TouchPad.ts). A press and a knock are felt as a buzz, where the phone can.
  */
 export class TouchControls {
   private readonly layout: TouchLayout = { mode: 'none', buttons: [], stick: null, portrait: false, inset: { l: 0, r: 0, t: 0, b: 0 } };
   private insetFor = '';
   private stickAt = { x: 0, y: 0 };
+  private jolt = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -41,6 +42,10 @@ export class TouchControls {
       s.session.save();
     }
     L.mode = this.mode();
+    // a knock is felt as well as seen
+    const jolt = s.camera.jolt;
+    if (jolt - this.jolt > TOUCH.buzz.jolt) buzz(TOUCH.buzz.knock + TOUCH.buzz.knockMore * jolt);
+    this.jolt = jolt;
     // playing: the screen must not dim under a thumb that holds the gas
     inp.keepAwake(s.state === 'playing');
     this.place(w, h);
@@ -114,6 +119,7 @@ export class TouchControls {
     const mode = this.layout.mode;
     const b = this.buttonAt(f.x, f.y);
     if (b) {
+      buzz(TOUCH.buzz.press);
       if (!b.def.hold) inp.tap(b.def.action);
       return 'b:' + b.def.id;
     }
