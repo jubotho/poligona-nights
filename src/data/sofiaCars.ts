@@ -40,18 +40,18 @@ const HORNS: Record<Size, string[]> = {
 const pickBy = (id: string, list: string[]): string => list[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % list.length];
 /** How each size of car drives and sounds. */
 const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health' | 'engine'>> = {
-  small: { mass: 1100, maxSpeed: 33, reverseSpeed: 8, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { idle: 60, range: 150, rough: 0.4 } },
-  mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 9, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { idle: 56, range: 150, rough: 0.3 } },
-  premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 9, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
-  suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 9, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
+  small: { mass: 1100, maxSpeed: 33, reverseSpeed: 14, accel: 8, brake: 17, grip: 24, driftGrip: 6.8, steer: 0.6, health: 100, engine: { idle: 60, range: 150, rough: 0.4 } },
+  mid: { mass: 1350, maxSpeed: 36, reverseSpeed: 15, accel: 9, brake: 18, grip: 25, driftGrip: 7, steer: 0.58, health: 115, engine: { idle: 56, range: 150, rough: 0.3 } },
+  premium: { mass: 1650, maxSpeed: 41, reverseSpeed: 17, accel: 10.5, brake: 20, grip: 27, driftGrip: 7.2, steer: 0.56, health: 130, engine: { idle: 52, range: 165, rough: 0.18 } },
+  suv: { mass: 1550, maxSpeed: 34, reverseSpeed: 15, accel: 8.5, brake: 18, grip: 25, driftGrip: 7, steer: 0.57, health: 140, engine: { idle: 56, range: 140, rough: 0.35 } },
   /** A fast saloon: pulls away from everyday traffic, brakes and holds the road well. */
-  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 10, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
+  sport: { mass: 1855, maxSpeed: 52, reverseSpeed: 20, accel: 15, brake: 25, grip: 32, driftGrip: 8, steer: 0.6, health: 140, engine: { idle: 52, range: 250, rough: 0.2, gears: 8, burble: 0.45, whine: 0.3, crackle: 0.4, loud: 1.15 } },
   /**
    * Sports and supercars. Each one's `drive` gives its own top speed, pull and grip from
    * its spec sheet, scaled like every car in the game: accel ≈ 1.8 × (100 km/h ÷ its 0–100
    * time), top speed ≈ 0.2 × its real top speed in km/h.
    */
-  super: { mass: 1600, maxSpeed: 62, reverseSpeed: 10, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
+  super: { mass: 1600, maxSpeed: 62, reverseSpeed: 22, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
 };
 
 function car(o: {

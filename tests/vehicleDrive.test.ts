@@ -34,6 +34,18 @@ describe('how cars drive', () => {
     expect(fastest).toBeGreaterThan(m5.top + 25);
   });
 
+  it('reverses briskly: an ordinary car above 45 km/h, a top car above 60, in a few seconds', () => {
+    const back = (id: string): number => {
+      const v = new Vehicle(1, VEHICLE_BY_ID[id]!, '#ffffff');
+      v.driver = 'player';
+      v.input.throttle = -1;
+      for (let i = 0; i < 5 * 60; i++) v.update(1 / 60);
+      return (-v.speed / M) * 3.6;
+    };
+    expect(back('octavia')).toBeGreaterThan(45);
+    expect(back('m5')).toBeGreaterThan(60);
+  });
+
   it('the engine climbs through every gear on the way up', () => {
     const run = flatOut('huracan');
     expect(run.gears.size).toBe(VEHICLE_BY_ID.huracan!.engine.gears);

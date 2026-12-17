@@ -248,7 +248,9 @@ export class Vehicle extends Entity {
         this.braking = true;
       } else {
         this.reversing = true;
-        if (vf > -d.reverseSpeed * M) vf += accel * 0.65 * throttle * dt;
+        // reverse pulls nearly as hard as first gear, easing off near its top speed
+        const r = clamp01(-vf / (d.reverseSpeed * M));
+        if (r < 1) vf += accel * 0.9 * throttle * (1 - r * r) * dt;
       }
     }
     if (inp.brake > 0 && !dead) {
