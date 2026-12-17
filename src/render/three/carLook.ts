@@ -55,12 +55,38 @@ export function carEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
 }
 
 // -------------------------------------------------------------------- materials
+/**
+ * The inside of a panel: where a material is drawn from both sides (a body with a part
+ * knocked off, the part itself), its back is bare dark metal, not lacquer. Costs nothing
+ * while only the front is drawn.
+ */
+function darkInside<T extends THREE.Material>(m: T): T {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n\tif ( ! gl_FrontFacing ) diffuseColor.rgb *= 0.07;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tif ( ! gl_FrontFacing ) { roughnessFactor = 1.0; metalnessFactor = 0.0; }')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\t#ifdef USE_CLEARCOAT\n\tif ( ! gl_FrontFacing ) material.clearcoat = 0.0;\n\t#endif');
+  };
+  return m;
+}
+
 /** Lacquered paint: a metallic base under a glossy clear coat. One per car (wrecks repaint it). */
 export function paintMaterial(color: string): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: parseColor(color), metalness: 0.45, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07,
-  });
+  return darkInside(
+    new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.45, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07 }),
+  );
 }
+
+/**
+ * The one material of every part knocked loose or lying on the road, and of what is seen
+ * behind it: lacquer in each corner's own colour, seen from both sides.
+ */
+export const pieceMaterial = (): THREE.MeshPhysicalMaterial =>
+  cached('piece', () =>
+    darkInside(
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, metalness: 0.4, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.1 }),
+    ),
+  );
 
 /** Turns a car's paint into a burnt shell, or back. */
 export function burnPaint(m: THREE.MeshPhysicalMaterial, wreck: boolean, color: string): void {

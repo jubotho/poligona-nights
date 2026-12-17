@@ -21,6 +21,9 @@ import type { Ground } from './util';
 import { burnPaint } from './carLook';
 import type { Beam } from './HeadLights3D';
 import { DentedBody } from './DentedBody';
+import { Debris3D } from './Debris3D';
+import type { Kicker } from './Debris3D';
+import { CAR_PARTS } from '../../data/carParts';
 import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
@@ -75,6 +78,10 @@ export class Actors3D {
   /** The cars in sight with their headlights on this frame (the first `beamCount` of the list; `HeadLights3D` lights the city with the nearest). */
   readonly beams: Beam[] = [];
   beamCount = 0;
+  /** The parts knocked off cars, lying on the road. */
+  readonly debris = new Debris3D(TOUCH_FIRST ? CAR_PARTS.debris.most.phone : CAR_PARTS.debris.most.computer);
+  /** The cars in sight this frame that may kick them along (the first `nkick` of the list). */
+  private readonly kickers: Kicker[] = [];
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
   /** Real animated people near the camera; null: boxes only (`?people=0`). */
@@ -92,6 +99,7 @@ export class Actors3D {
 
   constructor() {
     this.group.add(this.batches.group);
+    this.group.add(this.debris.group);
     if (this.real) this.group.add(this.real.group);
 
     const add = (geo: THREE.BufferGeometry, opacity: number, order: number, depthTest = true): THREE.Mesh => {
@@ -124,8 +132,9 @@ export class Actors3D {
     // ---- vehicles
     let nv = 0;
     this.beamCount = 0;
-    // one car's dents are pressed in a frame: a pile-up spreads over a few frames
+    // one car's damage is shown in a frame: a pile-up spreads over a few frames
     let pressed = false;
+    let nkick = 0;
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
       let view3 = this.vehicles.get(v);
@@ -140,18 +149,32 @@ export class Actors3D {
         y = v.ry(alpha);
       const on = !this.space && vis(x, y);
       view3.group.visible = on;
-      if (!on) continue;
+      if (!on) {
+        // what it loses out of sight is not seen to fall when it comes back
+        if (v.dentRev !== view3.dentRev) view3.sheds = false;
+        continue;
+      }
       nv++;
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (v.dentRev !== view3.dentRev && !pressed) {
-        // pressed in once each time its dents change (made at the first), never every frame
+        // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;
-        if (v.dents.length || view3.dented) {
+        if (v.dents.length || v.parts || view3.dented) {
           pressed = true;
-          view3.dented ??= this.dentable(view3);
-          view3.dented.show(v.dents);
+          view3.dented ??= this.dentable(view3, v);
+          // a part that goes while the car is in sight falls on the road; a car first seen without it drops nothing
+          for (const shed of view3.dented.show(v.dents, v.parts, view3.sheds)) this.debris.add(shed, view3.group, v.vx * S, v.vy * S);
         }
+      }
+      if (v.dentRev === view3.dentRev) view3.sheds = true;
+      if (this.debris.count && (v.vx !== 0 || v.vy !== 0)) {
+        const k = (this.kickers[nkick++] ??= { x: 0, z: 0, vx: 0, vz: 0, r: 0 });
+        k.x = x * S;
+        k.z = y * S;
+        k.vx = v.vx * S;
+        k.vz = v.vy * S;
+        k.r = v.def.width * 0.5 + 0.35;
       }
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
         view3.wreck = v.wreck;
@@ -179,6 +202,8 @@ export class Actors3D {
         (view3.barBlue.material as THREE.MeshLambertMaterial).emissiveIntensity = phase === 1 ? 4 : 0.15;
       }
     }
+    this.debris.group.visible = !this.space;
+    this.debris.update(dt, ground, this.kickers, nkick);
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => {
@@ -390,10 +415,11 @@ export class Actors3D {
     this.ncand++;
   }
 
-  /** The dents of a car's body: its static parts (not the flashing beacons), the lamps and plates moved with them. */
-  private dentable(view3: VehicleView): DentedBody {
+  /** The damage of a car's body: its static meshes (not the flashing beacons), the lamps and plates moved with them, its parts. */
+  private dentable(view3: VehicleView, v: Vehicle): DentedBody {
     const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
-    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit);
+    const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1, paint: view3.bodyMat };
+    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts);
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. */

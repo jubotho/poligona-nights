@@ -330,6 +330,32 @@ try {
     crash.dents > 0 && crash.front && crash.depth > 0.05 && !!drawn && drawn.moved > 50 && drawn.vertices > drawn.base && drawn.most <= 0.3,
     JSON.stringify({ crash, drawn }),
   );
+  // ---- thrown at the wall again, harder: the bumper that hung loose comes off and lies on the road
+  const lost = await game(() => {
+    const g = window.__game, M = 14, v = window.__dented;
+    if (!v) return null;
+    const before = v.parts, a = v.angle, back = v.localToWorld(-5 * M, 0);
+    v.place(back.x, back.y, a);
+    v.vx = Math.cos(a) * 21 * M;
+    v.vy = Math.sin(a) * 21 * M;
+    for (let k = 0; k < 90; k++) g.step(1 / 60);
+    return { before, parts: v.parts };
+  });
+  await until(() => {
+    const v = window.__dented, a = window.__renderer.scene.actors, view = v && a.vehicles.get(v);
+    return !!view && view.dentRev === v.dentRev && a.debris.count > 0;
+  }, 10000);
+  const fell = await game(() => {
+    const v = window.__dented, a = window.__renderer.scene.actors, view = a.vehicles.get(v);
+    return view?.dented ? { loose: view.dented.stats.loose, gone: view.dented.stats.gone, ms: view.dented.stats.ms, debris: a.debris.count, plates: view.plates.filter((p) => p.userData.off).length } : null;
+  });
+  await page.waitForTimeout(1500);
+  await shot('2c-parts');
+  check(
+    'a harder crash knocks the loose bumper off: cut out of the body, its plate with it, lying on the road',
+    !!lost && (lost.before & 3) >= 1 && (lost.parts & 3) === 2 && !!fell && fell.gone >= 1 && fell.debris >= 1 && fell.plates >= 1,
+    JSON.stringify({ lost, fell }),
+  );
   await game(() => { if (window.__dented) window.__dented.alive = false; });
 
   // ---- payphone → dialog → mission

@@ -18,12 +18,21 @@ function familyMaterial(name: string, like: THREE.Material): THREE.Material {
   return m;
 }
 
+/** The triangles of a merged geometry that were one named part: its name, the first triangle, how many. */
+export interface Tagged {
+  part: string;
+  start: number;
+  count: number;
+}
+
 /**
  * Merges the static meshes directly under `group` into one mesh per material, or per
  * family of materials (and draw order / shadow casting), so a model built from dozens
  * of parts costs a handful of draw calls. Meshes in `keep` (anything animated or whose material is
  * swapped later: lamps, wheels, beacons), parts drawn in batches (Batches.ts) and
- * non-mesh children stay as they are.
+ * non-mesh children stay as they are. A mesh named as a part (`userData.part`) is merged
+ * like any other, and the merged geometry remembers which of its triangles it was
+ * (`userData.tagged`), so the part can be taken out again.
  * The merged geometry belongs to this model alone: free it with `disposeMerged`.
  */
 export function mergeStatic(group: THREE.Object3D, keep: ReadonlySet<THREE.Object3D>): void {
@@ -42,6 +51,8 @@ export function mergeStatic(group: THREE.Object3D, keep: ReadonlySet<THREE.Objec
     const first = list[0]!;
     const family = (first.material as THREE.Material).userData.family as string | undefined;
     const geos: THREE.BufferGeometry[] = [];
+    const tagged: Tagged[] = [];
+    let at = 0;
     for (const m of list) {
       m.updateMatrix();
       const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
@@ -53,6 +64,9 @@ export function mergeStatic(group: THREE.Object3D, keep: ReadonlySet<THREE.Objec
         for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3);
         g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
       }
+      const count = g.getAttribute('position').count / 3;
+      if (typeof m.userData.part === 'string') tagged.push({ part: m.userData.part, start: at, count });
+      at += count;
       geos.push(g);
     }
     // only the attributes every part has can be merged
@@ -62,6 +76,7 @@ export function mergeStatic(group: THREE.Object3D, keep: ReadonlySet<THREE.Objec
     for (const g of geos) g.dispose();
     if (!merged) continue;
     merged.userData.merged = true;
+    merged.userData.tagged = tagged;
     const mesh = new THREE.Mesh(merged, family ? familyMaterial(family, first.material as THREE.Material) : first.material);
     mesh.castShadow = first.castShadow;
     mesh.receiveShadow = first.receiveShadow;

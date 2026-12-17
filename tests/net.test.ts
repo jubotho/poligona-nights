@@ -13,6 +13,7 @@ import { SharedClient } from '../src/net/SharedClient';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
 import { clearDents } from '../src/systems/Dents';
+import { blowParts, clearParts } from '../src/systems/CarParts';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
 import { Collector } from '../server/collector';
 import { Pace } from '../server/pace';
@@ -298,7 +299,7 @@ describe('the shared world', () => {
     expect(Math.hypot(bobi!.player.x - other.slot!.player.x, bobi!.player.y - other.slot!.player.y)).toBeLessThan(1 * 14);
   });
 
-  it('a car\'s dents reach the browser exactly, once each time they change, and only from the server', () => {
+  it('a car\'s dents and lost parts reach the browser exactly, once each time they change, and only from the server', () => {
     const g = sharedWorld();
     const seat = new Seat();
     seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
@@ -328,12 +329,21 @@ describe('the shared world', () => {
     expect(told.dents?.length).toBe(1);
     expect(mine.dents).toEqual(car.dents);
     expect(mine.dentRev).toBe(car.dentRev);
+    // the knock on the nose took the bumper too: the same row tells it
+    expect(car.parts).toBeGreaterThan(0);
+    expect(mine.parts).toBe(car.parts);
     expect(JSON.stringify(told.dents).length).toBeLessThan(80);
     expect(deliver().dents).toBeUndefined();
+    // a part that works itself off with no knock is told as well
+    blowParts(car);
+    expect(deliver().dents?.length).toBe(1);
+    expect(mine.parts).toBe(car.parts);
     // repaired: told once more, the browser's car is whole again
     clearDents(car);
-    expect(deliver().dents).toEqual([[car.id, car.dentRev]]);
+    clearParts(car);
+    expect(deliver().dents).toEqual([[car.id, car.dentRev, 0]]);
     expect(mine.dents).toEqual([]);
+    expect(mine.parts).toBe(0);
     expect(deliver().dents).toBeUndefined();
   });
 

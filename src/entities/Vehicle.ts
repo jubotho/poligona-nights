@@ -118,7 +118,14 @@ export class Vehicle extends Entity {
   lastHitBy = 0;
   /** Where its body was hit (looks only), changed by `systems/Dents.ts` alone. */
   dents: Dent[] = [];
-  /** Goes up whenever `dents` change: the view and the snapshot look only at this. */
+  /**
+   * Which parts of its body hang loose or are gone (looks only): two bits a part, in the
+   * order of `CAR_PARTS.parts` (0 whole, 1 loose, 2 gone), changed by `systems/CarParts.ts` alone.
+   */
+  parts = 0;
+  /** How far each part is on its way off (0 whole, 1 loose, 2 gone); kept only where the game decides. */
+  partWear: number[] = [];
+  /** Goes up whenever `dents` or `parts` change: the view and the snapshot look only at this. */
   dentRev = 0;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */

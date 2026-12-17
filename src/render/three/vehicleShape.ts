@@ -21,6 +21,8 @@ export interface SideProfile {
   lamps: { front: number; rear: number };
   /** Along the body (fractions): foot of the rear window, roof panel, foot of the windscreen. */
   marks: { glassRear: number; roofRear: number; roofFront: number; cowl: number };
+  /** The front door's rear and front seams along the body (fractions); none on a body with no such door. */
+  door?: [number, number];
   /** More slabs across the body: a truck's cargo box and chassis, a trailer's underframe (`width`: fraction of the body's). */
   parts?: { pts: ProfilePoint[]; color: string; width: number }[];
   /** Flat flanks, as on vans and trucks (cars' sides curve). */
@@ -136,5 +138,6 @@ function build(s: BodyShape, L: number, H: number, wb: number): SideProfile {
   return {
     body, glass, roof, sides, glassWidth: s.tumblehome, lamps: s.lamps, corner: s.corner ?? 0.38,
     marks: { glassRear: glassFoot / L, roofRear: roofRear / L, roofFront: aTop / L, cowl: cowl / L },
+    door: [xB / L, xf / L],
   };
 }
