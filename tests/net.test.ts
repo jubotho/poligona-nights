@@ -10,10 +10,12 @@ import { SaveSystem } from '../src/core/SaveSystem';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { SharedClient } from '../src/net/SharedClient';
+import { NET } from '../src/data/net';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
 import { clearDents } from '../src/systems/Dents';
 import { blowParts, clearParts } from '../src/systems/CarParts';
+import { Pacing } from '../src/net/Pacing';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
 import { Collector } from '../server/collector';
 import { Pace } from '../server/pace';
@@ -473,53 +475,27 @@ describe('the shared world', () => {
     }
   });
 
-  it.each([12, 24])('keeps the first jump after landing when commands pile up after step %i', (stall) => {
-    const g = sharedWorld();
-    const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    a.slot!.vehicleUse.leave(true);
-    const p = a.slot!.player;
-    const send = (seq: number): void => {
-      a.receive(g, { t: 'cmd', seq, steps: [step([])], intents: seq === 7 || seq === 37 ? [[seq, { do: 'jump' }]] : [] }, new Set());
-    };
-    const tick = (seq: number): void => {
-      send(seq);
-      a.beforeStep();
-      g.step(1 / 60);
-      a.afterStep();
-    };
-    for (let seq = 1; seq <= stall; seq++) tick(seq);
-    expect(p.airborne).toBe(true);
-    // Six extra commands. The first drain falls either mid-air or on landing.
-    for (let seq = stall + 1; seq <= stall + 6; seq++) send(seq);
-    for (let seq = stall + 7; seq <= 42; seq++) tick(seq);
-    expect(a.snapshot(g, news())!.ack).toBe(36);
-    expect(p.airborne).toBe(false);
-    for (let seq = 43; seq <= 49; seq++) tick(seq);
-    expect(p.z / M).toBeGreaterThan(0.3);
-    for (let seq = 50; seq <= 160; seq++) tick(seq);
-    expect(a.waiting).toBeLessThanOrEqual(1);
-  });
-
-  it('after a stall the commands that piled up do not wait for good: input delay comes back down', () => {
+  it('a step of commands that comes late is not played late: the steps after it stay where they are', () => {
     const g = sharedWorld();
     const a = new Seat();
     a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
     let seq = 1;
-    /** `n` steps of commands at once, a horn pressed before each when `horn`. */
-    const send = (n: number, horn = false): void => {
-      const intents = horn ? Array.from({ length: n }, (_, i): [number, { do: 'horn' }] => [seq + i, { do: 'horn' }]) : [];
-      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step(['up'])), intents }, new Set());
+    /** `n` steps of commands at once, a horn pressed before each of the steps in `horns`. */
+    const send = (n: number, held: StepCmd['held'] = ['up'], horns: number[] = []): void => {
+      const intents = horns.map((i): [number, { do: 'horn' }] => [seq + i, { do: 'horn' }]);
+      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step(held)), intents }, new Set());
       seq += n;
     };
-    let horns = 0;
+    let steps = 0;
+    const hornAt: number[] = [];
     const tick = (): void => {
       a.beforeStep();
       g.step(1 / 60);
       a.afterStep();
+      steps++;
       const played = a.sound.take().filter((c) => c[0] === 'horn').length;
       expect(played).toBeLessThanOrEqual(1);
-      horns += played;
+      if (played) hornAt.push(steps);
     };
     // a steady line: one comes, one is played, none waits
     for (let i = 0; i < 60; i++) {
@@ -527,26 +503,151 @@ describe('the shared world', () => {
       tick();
     }
     expect(a.waiting).toBe(0);
-    // the line stalls for 6 steps, then all six come at once
+    expect(a.snapshot(g, news())!.ack).toBe(60);
+    a.takeStats();
+    // the line stalls for 6 steps: the world goes on with the keys it has
     for (let i = 0; i < 6; i++) tick();
-    send(6);
-    const waited: number[] = [];
-    horns = 0;
-    for (let i = 0; i < 3 * 60; i++) {
-      // a horn at each of the next forty steps: the queue can shrink again after the last horn
-      send(1, i < 40);
+    expect(a.snapshot(g, news())!.ack).toBe(66);
+    // then all six come at once, with a horn pressed twice in them, three steps apart
+    send(6, ['up'], [1, 4]);
+    // they are not played after their time: nothing waits, and the next step is the player's next
+    expect(a.waiting).toBe(0);
+    hornAt.length = 0;
+    for (let i = 0; i < 60; i++) {
+      send(1);
       tick();
-      waited.push(a.waiting);
+      expect(a.waiting).toBe(0);
     }
-    // it was a pile (six waiting), and within three seconds it is down to the one that should wait
-    expect(Math.max(...waited.slice(0, 10))).toBeGreaterThanOrEqual(5);
-    expect(a.waiting).toBeLessThanOrEqual(1);
-    // nothing the player did was dropped with the commands let go by, and the car drove on
-    expect(horns).toBe(40);
+    expect(a.snapshot(g, news())!.ack).toBe(126);
+    const st = a.takeStats();
+    expect(st).toMatchObject({ starved: 6, late: 6, changed: 0, played: 60, dropped: 0, retied: 0 });
+    // what the player did in the late steps is done, in order and as far apart as they did it
+    expect(hornAt).toHaveLength(2);
+    expect(hornAt[1]! - hornAt[0]!).toBe(3);
     expect(a.slot!.player.vehicle!.speed).toBeGreaterThan(5 * 14);
   });
 
-  it('a slow page that sends its steps in bunches is not taken for a pile', () => {
+  it('the keys of a step that came late still count: the player braked while the line stalled', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    run(g, [a], 3, [['up']]);
+    const car = a.slot!.player.vehicle!;
+    const fast = car.speed;
+    expect(fast).toBeGreaterThan(5 * 14);
+    const tick = (): void => {
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    };
+    // five steps with nothing from the player, who meanwhile let go and braked
+    for (let i = 0; i < 5; i++) tick();
+    a.receive(g, { t: 'cmd', seq: 181, steps: Array.from({ length: 5 }, () => step(['action'])), intents: [] }, new Set());
+    expect(a.takeStats()).toMatchObject({ late: 5, changed: 1 });
+    // no more comes for a few steps: the server holds what the newest of them held
+    for (let i = 0; i < 10; i++) tick();
+    expect(car.speed).toBeLessThan(fast);
+  });
+
+  it('a browser that runs ahead has every step played in order, and is told how far ahead it is', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.slot!.vehicleUse.leave(true);
+    const p = a.slot!.player;
+    let seq = 1;
+    const send = (n = 1): void => {
+      const intents = Array.from({ length: n }, (_, i) => seq + i).filter((q) => q === 7 || q === 37).map((q): [number, { do: 'jump' }] => [q, { do: 'jump' }]);
+      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step([])), intents }, new Set());
+      seq += n;
+    };
+    const tick = (): void => {
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    };
+    for (let i = 0; i < 12; i++) {
+      send();
+      tick();
+    }
+    expect(p.airborne).toBe(true);
+    // six steps more than the world has stepped (the server was held up): they wait their turn
+    send(6);
+    a.snapshot(g, news());
+    for (let i = 0; i < 18; i++) {
+      send();
+      tick();
+    }
+    expect(a.waiting).toBe(6);
+    const snap = a.snapshot(g, news())!;
+    expect(snap.ack).toBe(30);
+    // the next step had come, and six more: for the browser to slow down by (`Pacing`)
+    expect(snap.lead).toBe(7);
+    // the second jump has been sent and is still to come, at its own step: not while in the air from the first
+    for (let i = 0; i < 6; i++) {
+      send();
+      tick();
+    }
+    expect(p.airborne).toBe(false);
+    for (let i = 0; i < 7; i++) {
+      send();
+      tick();
+    }
+    expect(p.z / M).toBeGreaterThan(0.3);
+    // far more than may wait: the oldest are dropped and the steps go on from there
+    send(30);
+    expect(a.waiting).toBe(NET.commandQueue);
+    tick();
+    expect(a.takeStats().dropped).toBe(12);
+    expect(a.snapshot(g, news())!.ack).toBe(seq - NET.commandQueue);
+  });
+
+  it('a page that fell far behind the world is tied to it anew; one a little behind is told so', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    let seq = 1;
+    const send = (): void => {
+      a.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] }, new Set());
+    };
+    const tick = (): void => {
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    };
+    for (let i = 0; i < 30; i++) {
+      send();
+      tick();
+    }
+    // the page loses three steps (a long frame) and goes on from where it was: three behind
+    for (let i = 0; i < 3; i++) tick();
+    a.snapshot(g, news());
+    a.takeStats();
+    for (let i = 0; i < 30; i++) {
+      send();
+      tick();
+    }
+    let snap = a.snapshot(g, news())!;
+    expect(snap.ack).toBe(63);
+    expect(snap.lead).toBe(-2);
+    expect(a.takeStats()).toMatchObject({ late: 30, changed: 0, retied: 0, played: 0 });
+    // it loses ten more: further behind than it may be, so its next step is the world's next
+    for (let i = 0; i < 10; i++) tick();
+    for (let i = 0; i < 30; i++) {
+      send();
+      tick();
+    }
+    a.snapshot(g, news());
+    send();
+    tick();
+    snap = a.snapshot(g, news())!;
+    expect(snap.ack).toBe(seq - 1);
+    expect(snap.lead).toBe(1);
+    expect(a.takeStats()).toMatchObject({ retied: 1, played: 28 });
+    expect(a.slot!.player.vehicle!.speed).toBeGreaterThan(3 * 14);
+  });
+
+  it('a slow page that sends its steps in bunches has every one played', () => {
     const g = sharedWorld();
     const a = new Seat();
     a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
@@ -563,8 +664,167 @@ describe('the shared world', () => {
       g.step(1 / 60);
       a.afterStep();
     }
-    // every step sent was played, in order: none was let go by
     expect(a.snapshot(g, news())!.ack - first).toBe(4 * 60 - 1);
+    expect(a.takeStats()).toMatchObject({ played: 4 * 60, starved: 0, late: 0 });
+  });
+});
+
+describe('the pace of a browser in the shared world', () => {
+  /**
+   * A browser and the server over a line, a millisecond at a time: the browser's frames
+   * (its accumulator, as `main.ts` keeps it, with the pace `Pacing` says), its steps of
+   * commands on their way up, the server's steps, the snapshots' word on the way down.
+   */
+  function play(o: {
+    seconds: number;
+    /** Frames a second, how much a frame's time varies (ms), and how the browser's clock runs against the server's. */
+    fps?: number;
+    frameJitter?: number;
+    clock?: number;
+    /** The line each way (ms) and how uneven it is: now and then a message is held up by up to `spike` ms. */
+    delay?: number;
+    jitter?: number;
+    spike?: number;
+    /** The page freezes for `freeze` ms at second `freezeAt`. */
+    freezeAt?: number;
+    freeze?: number;
+    /** The line up holds everything for `hold` ms at second `holdAt`, then lets it all through at once. */
+    holdAt?: number;
+    hold?: number;
+    paced?: boolean;
+  }): { seat: Seat; after: (from: number) => { starved: number; late: number; dropped: number; retied: number; steps: number; most: number }; owes: () => number } {
+    const { seconds, fps = 60, frameJitter = 2, clock = 1, delay = 30, jitter = 8, spike = 0, freezeAt = -1, freeze = 0, holdAt = -1, hold = 0, paced = true } = o;
+    const g = sharedWorld();
+    const seat = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    let seed = 12345;
+    const rand = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const lineDelay = (): number => delay + rand() * jitter + (spike && rand() < 0.02 ? rand() * spike : 0);
+    const pacing = new Pacing();
+    const up: { at: number; msg: { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [] } }[] = [];
+    const down: { at: number; ack: number; lead: number | undefined }[] = [];
+    let upLast = 0,
+      downLast = 0;
+    let seq = 1,
+      acc = 0,
+      lastFrame = 0,
+      nextFrame = 0,
+      nextStep = 5,
+      steps = 0;
+    const STEP_MS = 1000 / 60;
+    const marks: { t: number; starved: number; late: number; dropped: number; retied: number; steps: number; most: number }[] = [];
+    const total = { starved: 0, late: 0, dropped: 0, retied: 0, steps: 0, most: -Infinity };
+    for (let t = 0; t < seconds * 1000; t++) {
+      while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.msg, new Set());
+      if (t >= nextStep) {
+        nextStep += STEP_MS;
+        seat.beforeStep();
+        seat.afterStep();
+        if (++steps % 2 === 0) {
+          const snap = seat.snapshot(g, news())!;
+          downLast = Math.max(downLast, t + lineDelay());
+          down.push({ at: downLast, ack: snap.ack, lead: snap.lead });
+        }
+      }
+      while (down.length && down[0]!.at <= t) {
+        const d = down.shift()!;
+        if (paced && d.lead !== undefined) pacing.heard(d.lead, t / 1000, Math.max(0, seq - 1 - d.ack) / 60);
+        else if (paced) pacing.reset();
+      }
+      if (t >= nextFrame) {
+        const frozen = freezeAt >= 0 && t >= freezeAt * 1000 && t < freezeAt * 1000 + freeze;
+        nextFrame = frozen ? freezeAt * 1000 + freeze : t + 1000 / fps + (rand() - 0.5) * frameJitter;
+        if (!frozen) {
+          const real = Math.min(0.25, ((t - lastFrame) / 1000) * clock);
+          lastFrame = t;
+          acc += paced ? pacing.advance(real, t / 1000) : real;
+          const cmds: StepCmd[] = [];
+          while (acc >= 1 / 60 && cmds.length < 5) {
+            cmds.push(step(['up']));
+            acc -= 1 / 60;
+          }
+          if (cmds.length === 5) acc = Math.min(acc, 1 / 60);
+          if (cmds.length) {
+            upLast = Math.max(upLast, t + lineDelay());
+            if (holdAt >= 0 && t >= holdAt * 1000 && t < holdAt * 1000 + hold) upLast = Math.max(upLast, holdAt * 1000 + hold);
+            up.push({ at: upLast, msg: { t: 'cmd', seq, steps: cmds, intents: [] } });
+            seq += cmds.length;
+          }
+        }
+      }
+      if (t % 1000 === 999) {
+        const st = seat.takeStats();
+        total.starved += st.starved;
+        total.late += st.late;
+        total.dropped += st.dropped;
+        total.retied += st.retied;
+        total.steps += st.starved + st.played;
+        marks.push({ t: (t + 1) / 1000, ...total, most: st.most });
+      }
+    }
+    const after = (from: number): { starved: number; late: number; dropped: number; retied: number; steps: number; most: number } => {
+      const a = marks.find((m) => m.t >= from)!;
+      const b = marks[marks.length - 1]!;
+      return {
+        starved: b.starved - a.starved, late: b.late - a.late, dropped: b.dropped - a.dropped, retied: b.retied - a.retied, steps: b.steps - a.steps,
+        most: Math.max(...marks.filter((m) => m.t > from).map((m) => m.most)),
+      };
+    };
+    return { seat, after, owes: () => pacing.owes };
+  }
+
+  it('on an uneven line nearly every step of commands is there in time, and none waits long', () => {
+    const r = play({ seconds: 40, delay: 30, jitter: 10, spike: 40 }).after(5);
+    expect(r.dropped + r.retied).toBe(0);
+    // held-up messages aside (2 in a hundred, and the server only goes on with the same keys)
+    expect(r.starved / r.steps).toBeLessThan(0.03);
+    // and the browser does not buy that by running far ahead: input the world feels late
+    expect(r.most).toBeLessThanOrEqual(5);
+  });
+
+  it('a browser whose clock runs slow keeps up; without its pacing it falls behind for good', () => {
+    const slow = { seconds: 60, clock: 0.998, delay: 20, jitter: 4 };
+    const kept = play(slow).after(5);
+    expect(kept.retied + kept.dropped).toBe(0);
+    expect(kept.starved / kept.steps).toBeLessThan(0.12);
+    const left = play({ ...slow, paced: false }).after(5);
+    expect(left.starved / left.steps).toBeGreaterThan(0.5);
+  });
+
+  it('a page that froze for a moment is back in step within three seconds, with no step dropped', () => {
+    // a frame of 150 ms: five steps are made up, four are lost (`MAX_STEPS`), so the page is four behind
+    const run = play({ seconds: 30, delay: 25, jitter: 5, freezeAt: 10, freeze: 150 });
+    const before = run.after(5);
+    const since = run.after(13);
+    expect(since.dropped + since.retied).toBe(0);
+    expect(since.late).toBe(0);
+    expect(since.starved / since.steps).toBeLessThan(0.01);
+    expect(before.retied).toBe(0);
+    expect(run.owes()).toBe(0);
+  });
+
+  it('a line that holds everything for a fifth of a second costs no step dropped and no input delay after', () => {
+    // twelve steps of commands come at once, all after their steps: the world went on with the keys it had
+    const run = play({ seconds: 30, delay: 25, jitter: 5, holdAt: 10, hold: 200 });
+    const all = run.after(5);
+    expect(all.dropped + all.retied).toBe(0);
+    expect(all.late).toBeLessThan(40);
+    const since = run.after(14);
+    expect(since.late).toBe(0);
+    expect(since.most).toBeLessThanOrEqual(3);
+  });
+
+  it('a slow phone at fifteen uneven frames a second still keeps up with the world', () => {
+    const r = play({ seconds: 40, fps: 15, frameJitter: 30, delay: 50, jitter: 15 }).after(6);
+    expect(r.dropped + r.retied).toBe(0);
+    expect(r.starved / r.steps).toBeLessThan(0.05);
+  });
+
+  it('a phone at thirty frames a second, on a mobile line, plays as evenly', () => {
+    const r = play({ seconds: 40, fps: 30, frameJitter: 6, delay: 60, jitter: 25, spike: 80 }).after(6);
+    expect(r.dropped + r.retied).toBe(0);
+    expect(r.starved / r.steps).toBeLessThan(0.04);
+    expect(r.most).toBeLessThanOrEqual(8);
   });
 });
 

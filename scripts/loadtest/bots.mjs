@@ -2,9 +2,11 @@
 // tells how the world reached them: how evenly the snapshots came, whether the world's
 // clock kept pace with the wall's, how long a command waited for its answer.
 //
-//   node scripts/loadtest/bots.mjs [--url ws://127.0.0.1:8080/ws] [--players 6] [--seconds 60] [--far]
+//   npm run bots -- [--url ws://127.0.0.1:8080/ws] [--players 6] [--seconds 60] [--far] [--unpaced]
 //
-// --far   every player drops a waypoint across the map now and then (a long route to plan)
+// --far      every player drops a waypoint across the map now and then (a long route to plan)
+// --unpaced  the bots step by their own clocks alone, never by the server's word (`net/Pacing.ts`,
+//            which `npm run bots` builds for them: a browser's own)
 //
 // The server's own side of the same minutes is in its log (`world:` lines, server/metrics.ts).
 import WebSocket from 'ws';
@@ -18,6 +20,11 @@ const players = Number(arg('players', '6'));
 const seconds = Number(arg('seconds', '60'));
 const far = process.argv.includes('--far');
 const STEP = 1000 / 60;
+// a browser's pacing, built by `npm run bots`; without it (run by hand, or --unpaced) the bots keep their own time
+const Pacing = process.argv.includes('--unpaced')
+  ? null
+  : await import('../.cache/bots/Pacing.js').then((m) => m.Pacing, () => null);
+if (!Pacing) console.log('the bots step by their own clocks (unpaced)');
 
 let rnd = 123456789;
 const rand = () => (rnd = (rnd * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -25,7 +32,7 @@ const q = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1,
 
 function bot(k) {
   const ws = new WebSocket(url);
-  const b = { k, ws, joined: false, seq: 1, started: 0, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
+  const b = { k, ws, joined: false, seq: 1, at: 0, acc: 0, pacing: Pacing ? new Pacing() : null, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
   ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${k + 1}`, save: null, touch: false })));
   ws.on('message', (data) => {
     const text = String(data);
@@ -33,7 +40,7 @@ function bot(k) {
     const now = performance.now();
     if (msg.t === 'welcome') {
       b.joined = true;
-      b.started = now;
+      b.at = now;
     } else if (msg.t === 'refused') b.closed = `refused: ${msg.reason}`;
     else if (msg.t === 'snap') {
       if (b.lastSnap) b.gaps.push(now - b.lastSnap);
@@ -45,6 +52,8 @@ function bot(k) {
       b.me = msg.me.body;
       // steps sent and not yet answered: the round trip and the wait in the server's queue
       b.lag.push((b.seq - 1 - msg.ack) * STEP);
+      if (typeof msg.lead === 'number') b.pacing?.heard(msg.lead, now / 1000, Math.max(0, b.seq - 1 - msg.ack) / 60);
+      else b.pacing?.reset();
     }
   });
   ws.on('close', (code) => (b.closed ||= `closed (${code})`));
@@ -58,11 +67,15 @@ const timer = setInterval(() => {
   const now = performance.now();
   for (const b of bots) {
     if (!b.joined || b.ws.readyState !== WebSocket.OPEN) continue;
-    // as a browser: one step of commands for every 1/60 s gone by, sent together each frame
-    const due = Math.floor((now - b.started) / STEP) + 1;
+    // as a browser: one step of commands for every 1/60 s gone by (a little more or less while it
+    // makes up what it is behind or ahead of the server), sent together each frame
+    const real = (now - b.at) / 1000;
+    b.at = now;
+    b.acc += b.pacing ? b.pacing.advance(real, now / 1000) : real;
     const steps = [];
     const intents = [];
-    while (b.seq + steps.length <= due && steps.length < 30) {
+    while (b.acc >= 1 / 60 && steps.length < 30) {
+      b.acc -= 1 / 60;
       const i = b.seq + steps.length;
       if (i % 45 === (b.k * 7) % 45) {
         const r = rand();

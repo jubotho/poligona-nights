@@ -143,7 +143,10 @@ for the others; `/health` says `"files":"own process"`.
   ten seconds (`server/metrics.ts`): how long its steps took (16.7 ms is all a step
   has), how late its timer came, steps of the world's time lost, the collector, the
   parts of the step that cost most, and for each player their line's round trip, how
-  many of their commands waited, were dropped or found the queue empty. A step over
+  early their steps of commands came (`early 1..3`: at worst just in time), how many
+  came too late for their step and how many of those held other keys than the server
+  went on with (only those are seen, as the own car put right), and how often the
+  browser was so far off that its steps were tied to the world's anew. A step over
   40 ms gets a line of its own at once, with its parts, and so does a collection that
   stopped the world that long. The full collection of memory (half a second on a city)
   is kept for when nobody plays (`server/collector.ts`: `world: memory collected in
@@ -153,7 +156,7 @@ for the others; `/health` says `"files":"own process"`.
   `journalctl -u poligona@main --since -1h | grep world:`; the last line's numbers are in
   `https://poligona.net/health`. To put it under load: `npm run loadtest -- --players 6
   --map <a baked map>` steps the world as the server does and times it, and
-  `node scripts/loadtest/bots.mjs --url wss://<site>/ws --players 6` plays players over
+  `npm run bots -- --url wss://<site>/ws --players 6` plays players over
   real lines and tells how evenly the world reached them.
 - **Trying the shared world locally:** `npm run build:server && npm run server` in one
   terminal, `npm run dev` in another (it forwards `/ws` to port 8080), then ОБЩ СВЯТ in

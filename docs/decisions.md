@@ -29,6 +29,16 @@ machine's node (22) lets the old memory grow by only some 60 MB over the map's g
 before it collects. The switch that lets it double had been tried and dropped as not
 needed, on the evidence of a run on a newer node (26) on another machine, which grows
 its heap by its own rule: what the machine's node does is measured on the machine.
+**A browser keeps its pace by the server, and a late step is never played late.** In the
+server's log the owner's own line lost 14 to 26 steps of commands in ten seconds, the
+bots' almost none ("сега давай това"). A browser's frames are uneven and it drops steps
+when one takes long, so its commands came now too late (the server went on with the keys
+it had, then played the late step after all, moving every step after it), now in piles
+(some thrown away, some let go by): each of those is the player's own car put right by a
+step's drive, several times a second. Now every step of the world plays the player's
+next step whether it has come or not, a step that comes late only gives its keys, and
+the server tells how early the steps come so that the browser runs a little faster or
+slower (5%) to stay just ahead (`net/Pacing.ts`).
 
 **Grey arrows point to the other players.** The owner: "сложи сиви стрелки, които сочат
 към всеки един участник, до 20, с името му, като червената". Round the screen's centre,

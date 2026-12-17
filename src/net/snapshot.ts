@@ -54,7 +54,7 @@ export class Snapshots {
   private sentJson = new Map<string, string>();
   private count = 0;
 
-  build(g: Game, s: Slot, ack: number, news: WorldNews, own: Cue[]): Snapshot {
+  build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
     const v: VehicleRow[] = [];
     const vNew: VehicleNew[] = [];
@@ -119,6 +119,7 @@ export class Snapshots {
       v, vNew, vGone, n, nNew, nGone, p, k, me: this.me(g, s),
       cues: [...news.cues, ...own], booms: news.booms, pops: news.pops,
     };
+    if (lead !== null) snap.lead = lead;
     if (dents.length) snap.dents = dents;
     return snap;
   }

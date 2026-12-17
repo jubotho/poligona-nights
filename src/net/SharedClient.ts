@@ -6,6 +6,7 @@ import type { Game } from '../Game';
 import type { Intent } from '../game/Intents';
 import type { Slot } from '../game/Slot';
 import { Mirror } from './Mirror';
+import { Pacing } from './Pacing';
 import { Prediction } from './Prediction';
 import type { NetClient } from './NetClient';
 import type { Snapshot, StepCmd } from './protocol';
@@ -42,6 +43,8 @@ export class SharedClient {
   private pending: StepCmd[] = [];
   private intents: [number, Intent][] = [];
   private readonly prediction: Prediction;
+  /** How fast this browser steps, to stay just ahead of the server. */
+  private readonly pacing = new Pacing();
   /** The newest snapshot not yet gone back to, and whether the player's own body changed since. */
   private told: Snapshot | null = null;
   private jumped = false;
@@ -70,6 +73,14 @@ export class SharedClient {
     net.onMessage((msg) => {
       if (msg.t === 'snap') this.onSnapshot(msg);
     });
+  }
+
+  /**
+   * The seconds of steps to run for `real` seconds of the wall: a little more or less
+   * while this browser makes up what it is behind or ahead of the server (`Pacing`).
+   */
+  pace(real: number): number {
+    return this.ready ? this.pacing.advance(real, this.clock()) : real;
   }
 
   /** One fixed step (60 a second), in place of `Game.step`. */
@@ -142,6 +153,8 @@ export class SharedClient {
     const now = this.clock();
     // steps sent and not yet answered: the way there and back, and the wait in the server's queue
     const answer = Math.max(0, this.seq - 1 - snap.ack) / 60;
+    if (typeof snap.lead === 'number') this.pacing.heard(snap.lead, now, answer);
+    else this.pacing.reset();
     line.answer = this.heardAt ? line.answer + (answer - line.answer) * 0.1 : answer;
     const gap = this.heardAt ? now - this.heardAt : 0;
     // the longest of the last few seconds

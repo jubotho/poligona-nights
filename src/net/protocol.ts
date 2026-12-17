@@ -117,6 +117,12 @@ export interface Snapshot {
   day: number;
   /** The last step of this player's commands the server has played. */
   ack: number;
+  /**
+   * How early their steps of commands were at worst since the last snapshot, in steps (1:
+   * the next one had come when its step did; 0 or less: late). The browser keeps its pace
+   * by it (`net/Pacing.ts`). Absent while their steps are not tied to the world's.
+   */
+  lead?: number;
   /** Cars and people that moved or changed since the last snapshot (the rest stand as they were). */
   v: VehicleRow[];
   vNew: VehicleNew[];

@@ -196,7 +196,7 @@ export class Metrics {
     if (steps.length) {
       const l = this.last;
       const parts = [...w.parts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${ms(v)}`);
-      const who = seats().map((s) => `${s.name}: rtt ${s.rtt < 0 ? '?' : Math.round(s.rtt)}ms, queue ${s.stats.fewest}..${s.stats.most}, starved ${s.stats.starved}, dropped ${s.stats.dropped}, let go ${s.stats.skipped}, backlog ${Math.round(s.backlog / 1024)}KB`);
+      const who = seats().map((s) => `${s.name}: rtt ${s.rtt < 0 ? '?' : Math.round(s.rtt)}ms, early ${s.stats.fewest}..${s.stats.most}, not in time ${s.stats.starved}, late ${s.stats.late} (${s.stats.changed} with other keys), dropped ${s.stats.dropped}, tied anew ${s.stats.retied}, backlog ${Math.round(s.backlog / 1024)}KB`);
       this.log(
         `world: ${l.seconds}s players=${l.players} cars=${l.cars} people=${l.people}` +
           ` | steps=${l.steps} mean=${ms(mean)}ms p99=${ms(p99)}ms max=${ms(max)}ms over17ms=${l.slowSteps} lost=${l.lostSteps}` +
