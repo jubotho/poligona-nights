@@ -117,7 +117,7 @@ needs HTTPS or localhost). With `?google=off` the game plays on a plain ground.
 
 ### The game server (AWS EC2, Frankfurt)
 
-Everything is served by one machine, `poligona-game` (t4g.small, Amazon Linux,
+Everything is served by one machine, `poligona-game` (t4g.large, Amazon Linux,
 Node 22), in the game's own AWS account (AWS CLI profile `poligona`), reached through
 AWS Session Manager (no SSH). Caddy gives each site https
 and serves its page; a Node server per site (`npm run build:server`,

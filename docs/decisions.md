@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**All of Sofia goes into `main`: poligona.net plays on the whole city.** Having driven
+tiles.poligona.net ("това е страшно добро"), and told that `main` still played on the
+district: "всичко качи на мейн". The branch `tiles` is merged into `main` and
+poligona.net's site takes the map `sofia` (`server/deploy/sites.json`); the machine
+goes from 4 to 8 GB (t4g.large), as two servers each hold the whole city and the builds
+run beside them ("за сървъра не се притеснявай, ако има нужда - вдигни му ресурсите").
+The story, the photos and the start stay in the district. The tag `main-before-cells`
+is `main` as it was before.
+
 **Google's city no longer moves the camera.** Driving the whole city on
 tiles.poligona.net: "имам чувството, че когато минавам през разделители нещо се бъгва
 камерата… слагахме една логика да приближи камерата, когато сме в текстура или нещо от
