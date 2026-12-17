@@ -14,6 +14,22 @@ the repository is public.
 
 ## 2026-12-17
 
+**A crash knocks parts off a car.** The owner, after the dents: "може ли на колите,
+когато се блъскат, да им се чупят разни брони, да падат цели детайли, като по
+кармагедон играта". Only the idea is taken (parts that hang, then fall and lie on the
+road), nothing of that game. Bumpers, the bonnet, the boot lid, the front doors, the
+door mirrors and a rear wing each go in two stages: a knock on their stretch of the car
+loosens them (they hang: a bumper by one end, a bonnet popped, a door ajar), a harder or
+a second one takes them off; a loose one works itself off at speed, a car that blows up
+throws them all. Decided by the code owner while building: looks only, as dents are (a
+car with no bumper drives as before, so the server's physics and the browsers' prediction
+stay one); decided on the server and told with the dents, in the same row; the fallen
+part lies on the road in each browser's own view, as smoke does (cars drive through it
+and kick it along, it sinks away after a while): making it a thing of the world would be
+one more entity for the server to step and tell, for a look. A repair puts the parts
+back; a save does not keep them. Wheels stay on: a car on three wheels would have to
+drive differently.
+
 **The police play the fast sirens; every car around is heard by its own engine.** Having
 tried them in the sound lab, the owner: "Бърза; Вой и бърза са топ", and "по-често
 използвай записани двигатели, те са доста яки, за всички коли". Each police car plays one
@@ -32,6 +48,7 @@ one are on `soundlab.html` and `?siren=<id>`, for the owner to choose.
 кола, но от топ колите". Each player now comes in behind the wheel of one of the sports
 cars (`starterVehicle.vehicles`: M5, M4, Mustang, RS 6, GT-R, AMG GT, 911, Huracán),
 picked by the seeded `g.rng`, and finds the same one again after a wreck.
+
 
 **Nothing that moves buffers runs in the world's process.** With the collector tamed and on
 the server ("Пусни го"), six players played three and a half minutes on poligona.net with

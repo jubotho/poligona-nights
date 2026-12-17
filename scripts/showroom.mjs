@@ -7,6 +7,8 @@
  *   npm run showroom -- octavia,golf,xtrail        screenshots in .smoke/showroom/
  *   npm run showroom -- octavia,golf 6 paint        6 m away, in their own colours
  *   npm run showroom -- octavia,golf 6 paint dent   each hit in a door, a front corner and the back
+ *   npm run showroom -- octavia,golf 6 paint loose  every part a crash knocks off hanging loose ("gone": off)
+ *   npm run showroom -- octavia 5 paint gone high   seen from above
  *
  * Without "paint" every car is silver so shapes are easy to compare.
  */
@@ -16,6 +18,8 @@ import { createServer } from 'vite';
 const root = new URL('..', import.meta.url).pathname;
 const [ids = 'xtrail', zoomArg, paint] = process.argv.slice(2);
 const dent = process.argv.includes('dent');
+const parts = process.argv.includes('loose') ? 1 : process.argv.includes('gone') ? 2 : 0;
+const high = process.argv.includes('high');
 const out = `${root}.smoke/showroom`;
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
@@ -33,7 +37,7 @@ await page.waitForFunction(() => window.__game);
 await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
 const distance = Number(zoomArg ?? 9);
-const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent }) => {
+const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent, parts, high }) => {
   const g = window.__game, me = window.__me;
   const home = me.vehicleUse.homeCar;
   if (me.player.vehicle) me.vehicleUse.leave(true); // a new game starts behind the wheel
@@ -61,6 +65,7 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
       hit(v.halfL, v.halfW * 0.7, -0.75, -0.66, 15); // the front right corner
       hit(-v.halfL, -v.halfW * 0.3, 1, 0, 12); // the back
     }
+    v.tag = 'showroom';
   });
   g.traffic.update = () => {}; g.peds.update = () => {};
   me.presentation.update = () => {};
@@ -70,12 +75,25 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
   const across = Math.min(list.length, 4) * 3.0;
   me.player.place(cx, cy + (distance + across * 0.6) * 14);
   me.player.lookYaw = -Math.PI / 2;
-  me.player.lookPitch = -0.12;
+  me.player.lookPitch = high ? -0.5 : -0.12;
+  if (high) me.player.z = 2.4 * 14;
   for (let k = 0; k < 2; k++) g.step(1 / 60);
-}, { ids, distance, angle, paint: paint === 'paint', dent });
+}, { ids, distance, angle, paint: paint === 'paint', dent, parts, high });
 for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {
   await setup(angle);
   await page.waitForTimeout(900);
+  if (parts) {
+    // every part in the same state (two bits each: `Vehicle.parts`), once the cars are in sight: what goes falls on the road
+    await page.evaluate((state) => {
+      for (const v of window.__game.vehicles) {
+        if (v.tag !== 'showroom') continue;
+        v.parts = 0;
+        for (let i = 0; i < 15; i++) v.parts = (v.parts | (state << (i * 2))) >>> 0;
+        v.dentRev++;
+      }
+    }, parts);
+    await page.waitForTimeout(4000);
+  }
   await page.screenshot({ path: `${out}/show-${name}.png` });
 }
 console.log(errors.length ? `errors: ${errors.join(' | ')}` : `ok, screenshots in ${out}`);

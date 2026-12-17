@@ -3,6 +3,7 @@ import { DENTS } from '../data/dents';
 import { M, clamp, clamp01, dist, lerp } from '../core/math';
 import type { Vehicle } from '../entities/Vehicle';
 import { hitDent } from './Dents';
+import { blowParts, knockParts, shakeParts } from './CarParts';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 
@@ -30,11 +31,13 @@ export class CarDamage {
   }
 
   /**
-   * Where a knock dents the car (looks only, `systems/Dents.ts`): at world point (x, y),
-   * the metal pushed along (nx, ny), as hard as an impact of `speed` m/s.
+   * What a knock leaves on the car (looks only): a dent (`systems/Dents.ts`) and parts
+   * knocked loose or off (`systems/CarParts.ts`), at world point (x, y), the metal pushed
+   * along (nx, ny), as hard as an impact of `speed` m/s.
    */
   dent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): void {
     hitDent(v, x, y, nx, ny, speed);
+    knockParts(v, x, y, nx, ny, speed);
   }
 
   explode(v: Vehicle): void {
@@ -48,6 +51,7 @@ export class CarDamage {
       driver.player.invuln = 0;
       driver.life.damage(400, 'explosion');
     }
+    blowParts(v);
     v.wreck = true;
     v.onFire = false;
     v.health = 0;
@@ -141,6 +145,8 @@ export class CarDamage {
         return;
       }
     }
+    // a part hanging loose works itself off at speed, with a clatter
+    if (live && v.parts && shakeParts(v, dt)) this.g.audio.crash(0.25, v.x, v.y);
     const hood = v.localToWorld(v.halfL * 0.6, 0);
     if (v.onFire) {
       v.fireTimer -= dt;

@@ -139,7 +139,8 @@ export class Batches {
       this.sphere.radius = o.radius;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       for (const p of o.parts) {
-        if (!shownUpTo(p.parent, o.root)) continue;
+        // gone with the part of the car it was on (`DentedBody`)
+        if (p.userData.off || !shownUpTo(p.parent, o.root)) continue;
         const mat = p.material as THREE.Material;
         const tint = p.userData.batch === 'tint';
         // the key is made again only when the part's material has been swapped

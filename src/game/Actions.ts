@@ -4,6 +4,7 @@ import type { Action, ActionOf, ActionVerb } from '../data/actions';
 import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
 import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
+import { clearParts } from '../systems/CarParts';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
@@ -123,6 +124,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     v.onFire = false;
     v.fireTimer = 0;
     clearDents(v);
+    clearParts(v);
     s.messages.notify(TEXT.notice.repaired(v.def.name), '#7ee081');
   },
   heal(s, a) {

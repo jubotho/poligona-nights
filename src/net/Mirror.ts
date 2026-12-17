@@ -131,6 +131,7 @@ export class Mirror {
       const v = this.vehicles.get(row[0]!);
       if (!v) continue;
       v.dents = readDents(row);
+      v.parts = row[2] ?? 0;
       v.dentRev = row[1]!;
     }
     for (const id of s.vGone) this.forget(this.vehicles, id);

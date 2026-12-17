@@ -27,15 +27,19 @@ const mm = (m: number): number => Math.round(m * 1000) / 1000;
 export const turn256 = (a: number): number => (((Math.round((a / TAU) * 256) % 256) + 256) % 256);
 const onGrid = (a: number): number => (turn256(a) * TAU) / 256;
 
+/** Where a knock met a car, in its own frame (m: x forward, y to the right): the point on its outline, and the push (a unit vector). */
+export interface HitPoint {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
 /**
- * A knock at world point (x, y) that pushes the car's metal along (nx, ny) (a unit vector
- * in the world), as hard as an impact of `speed` m/s. Too weak a knock leaves nothing.
+ * Where on the car's outline a knock at world point (x, y) came in, pushing its metal
+ * along (nx, ny) (a unit vector in the world): back against the push to the edge of its box.
  */
-export function hitDent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): Dent | null {
-  if (!v.alive || v.wreck) return null;
-  const kind = dentKind(v.def);
-  const depth = Math.min(DENTS.maxHit, (speed - DENTS.threshold) * DENTS.scale) * kind.give;
-  if (!(depth >= DENTS.minDepth)) return null;
+export function hitPoint(v: Vehicle, x: number, y: number, nx: number, ny: number): HitPoint | null {
   // into the car's own frame, in metres: x forward, y to the right
   const c = Math.cos(v.angle),
     s = Math.sin(v.angle);
@@ -47,7 +51,6 @@ export function hitDent(v: Vehicle, x: number, y: number, nx: number, ny: number
   if (len < 1e-6) return null;
   const dx = ux / len,
     dy = uy / len;
-  // on its outline where the push came in: back against the push to the edge of its box
   const hl = v.halfL / M,
     hw = v.halfW / M;
   let px = clamp((wx * c + wy * s) / M, -hl, hl),
@@ -61,7 +64,21 @@ export function hitDent(v: Vehicle, x: number, y: number, nx: number, ny: number
     px -= dx * t;
     py -= dy * t;
   }
-  return addDent(v, { x: px, y: py, z: kind.height, a: Math.atan2(dy, dx), depth });
+  return { x: px, y: py, dx, dy };
+}
+
+/**
+ * A knock at world point (x, y) that pushes the car's metal along (nx, ny) (a unit vector
+ * in the world), as hard as an impact of `speed` m/s. Too weak a knock leaves nothing.
+ */
+export function hitDent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): Dent | null {
+  if (!v.alive || v.wreck) return null;
+  const kind = dentKind(v.def);
+  const depth = Math.min(DENTS.maxHit, (speed - DENTS.threshold) * DENTS.scale) * kind.give;
+  if (!(depth >= DENTS.minDepth)) return null;
+  const at = hitPoint(v, x, y, nx, ny);
+  if (!at) return null;
+  return addDent(v, { x: at.x, y: at.y, z: kind.height, a: Math.atan2(at.dy, at.dx), depth });
 }
 
 /**

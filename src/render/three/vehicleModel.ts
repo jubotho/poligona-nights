@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAR_PARTS } from '../../data/carParts';
 import type { VehicleDef } from '../../data/vehicles';
 import type { Vehicle } from '../../entities/Vehicle';
 import { sideProfile, wheelRadius } from './vehicleShape';
@@ -47,6 +48,14 @@ export interface FeatureCtx {
   topAt: (x: number) => number;
   /** Wheel pivots (front pair steer); each wheel's outer side faces ±z by `side`. */
   wheels: { pivot: THREE.Object3D; side: number; radius: number }[];
+  /** The bottom of the body's sides above the road. */
+  floor: number;
+  /** Heights of the head lamps and the tail lamps themselves (m). */
+  lampH: { front: number; rear: number };
+  /** Foot of the rear window: where the boot deck, if any, starts. */
+  deckX: number;
+  /** The front door: x of its rear and front seams; null on a body with no such door. */
+  doors: [number, number] | null;
 }
 
 /**
@@ -183,10 +192,14 @@ export interface VehicleView {
   color: string;
   /** The number plates (drawn in batches; moved with a dent under them). */
   plates: THREE.Mesh[];
+  /** Where the parts of the body are, for the parts a crash knocks off (`carPartShapes.ts`). */
+  fit: FeatureCtx | null;
   /** What a dent needs to know of this body; the dents it shows (made at its first dent) and the `dentRev` they are of. */
   dentFit: Omit<DentFit, 'floor'>;
   dented: DentedBody | null;
   dentRev: number;
+  /** Its damage has been shown as it is: a part that goes from now on is seen to fall off. */
+  sheds: boolean;
 }
 
 
@@ -208,7 +221,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const bodyMat = paintMaterial(v.color);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
-    plates: [], dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false,
   };
   const st = def.style;
   const glass = glassMaterial(st.glass);
@@ -219,7 +232,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const prof = sideProfile(def);
   // everything above the road stretches for bodies taller than a saloon (crossovers, 4x4s)
   const tall = van || prof ? 1 : (st.height ?? 1.4) / 1.4;
-  let fit: Omit<FeatureCtx, 'group' | 'def' | 'L' | 'W' | 'tall' | 'view' | 'axle' | 'wheels' | 'cabinX'>;
+  let fit: Omit<FeatureCtx, 'group' | 'def' | 'L' | 'W' | 'tall' | 'view' | 'axle' | 'wheels' | 'cabinX' | 'floor' | 'lampH' | 'deckX' | 'doors'>;
   let form: BodyForm | null = null;
   let cabinX = (xs + xe) / 2;
   const wheelR = prof ? wheelRadius(def) : 0.34 * Math.sqrt(tall);
@@ -314,9 +327,24 @@ export function buildVehicle(v: Vehicle): VehicleView {
   if (face?.tails.bar) view.tails.push(batchable(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0), 'same'));
   view.dentFit.belt = fit.beltY;
   view.dentFit.roof = fit.roofY;
-  const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
+  const ctx: FeatureCtx = {
+    group, def, L, W, cabinX, tall, view, axle, wheels, ...fit,
+    floor: prof ? Math.min(...prof.body.map(([, y]) => y)) : 0.26 * tall,
+    lampH: { front: face?.lamps.height ?? 0.14, rear: face?.tails.height ?? 0.13 },
+    deckX: prof ? (prof.marks.glassRear - 0.5) * L : xs,
+    doors: prof ? (prof.door ? [(prof.door[0] - 0.5) * L, (prof.door[1] - 0.5) * L] : null) : van ? null : [cabinX - 0.05, xe - 0.06],
+  };
+  view.fit = ctx;
   if (face && front) buildFace(ctx, face);
-  for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);
+  for (const f of def.features) {
+    const from = group.children.length;
+    VEHICLE_FEATURES_3D[f]?.(ctx);
+    // what a feature builds may be a part a crash knocks off (`CAR_PARTS`): named, so it can be told from the body
+    for (const o of group.children.slice(from)) {
+      const part = CAR_PARTS.parts.find((p) => p.needs?.includes(f) && (p.zone.side === 'left' ? o.position.z < 0 : p.zone.side === 'right' ? o.position.z > 0 : true));
+      if (part) o.userData.part = part.id;
+    }
+  }
   // dozens of parts, a handful of draw calls: only what changes per frame stays apart;
   // tyres, rims, lamps, plates and the shadow are drawn with every other car's (Batches.ts)
   const live = new Set<THREE.Object3D>([...view.heads, ...view.tails]);
