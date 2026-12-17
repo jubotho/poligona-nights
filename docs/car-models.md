@@ -89,3 +89,25 @@ code-drawn car (or a 3–5k LOD) further away; every model run through one build
 LOD, wheel and lamp nodes named) and served from our server like the sounds. Sources:
 Sketchfab per car (quality and polygon count vary a lot; the Octavia RS low-poly and
 the 911 Turbo S are the right weight), or a paid pack of real models with LODs.
+
+## A whole fleet from one library (the owner, 2026-12-17)
+
+The owner turned down a mix ("не може 3 коли да имат модели, 50 да нямат… не може всичко
+да изглежда различно"): at least 50 kinds of cars, vans and lorries, all from one
+library in one style, even if plainer. What exists (December 2026):
+
+| library | vehicles | real makes | triangles / vehicle | formats | price | look |
+|---|---|---|---|---|---|---|
+| "Realistic Cars Pack Low-Poly", Mehdi Rabiee (Unity Asset Store 208723) | 100 (cars, vans, police, taxi, some trucks) | yes (seen: Audi Q3, Audi Q7, Peugeot Boxer) | ~3k | Unity package (FBX inside), 620 MB, textures 512–2048 BMP with the colour baked in; wheels separate | $299 (was $99 on sale) | realistic low-poly |
+| "Low poly vehicles mega pack", sr90 (itch.io) | 536 (267 cars, 32 trucks & buses, 34 emergency…) | no (generic, US-flavoured: muscle cars, pickups) | ~4.2k | 10 .blend files (export to GLB in Blender), 512 px atlases | $5+ | stylized, toy-like |
+| "Generic passenger car pack" + "civil service vehicles pack", comrade1280 (Sketchfab) | ~10 + ~10 | no (generic, realistic) | 6–12k | GLB | free download | realistic, close to the game's era |
+| "Vehicles Full Pack – 100 Cars", Zero Grid (Fab) | 25 × 4 upgrades | no | 7–30k | FBX, glTF, GLB | ~€47 | toon, hypercasual |
+| Kenney "Car Kit" | ~45 | no | low | OBJ, FBX, glTF | free | cartoon |
+
+Sketchfab "packs" of real cars (Traffic Racer / Traffic Rider NPC vehicles, Burnout 2)
+are rips from other games: not usable (an original game; `CLAUDE.md`). Single real
+cars on Sketchfab vary model to model, which is what the owner rejected.
+
+At ~3k triangles a car (today's code-drawn car is ~2k), a library like the first can
+draw every car from its model at every distance, with no code-drawn fallback: the
+flattening and batching already measured keep draw calls below today's.
