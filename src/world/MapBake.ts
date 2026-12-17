@@ -2,8 +2,9 @@ import { M } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { CanopyData, PhotoCarsData } from './Imagery';
 import { photoExtras } from './Imagery';
-import { cutCells, encodeMap } from './MapData';
-import type { CellRows, MapData, MapIndex } from './MapData';
+import { MAP_CELLS } from '../data/map';
+import { cutCells, encodeMap, MAP_FORMAT, overviewOf } from './MapData';
+import type { CellRows, MapData, MapIndex, OverviewRows } from './MapData';
 import { parseOsm } from './OsmParser';
 import type { OsmData } from './OsmParser';
 import { DISTRICT_PLACES, WorldMap } from './WorldMap';
@@ -21,6 +22,8 @@ export interface BakedMap {
   index: MapIndex;
   /** Each cell's rows by `cx_cy`. */
   cells: Map<string, CellRows>;
+  /** The whole map from far off (`overview.json`). */
+  overview: OverviewRows;
 }
 
 /** A 53-bit hash of a string, as hex: enough to tell one bake from the next. */
@@ -52,13 +55,14 @@ export function mapDataOf(w: WorldMap): MapData {
  */
 export function bakeMap(input: BakeInput): BakedMap {
   const world = new WorldMap(parseOsm(input.osm), 'baked', photoExtras(input.cars, input.canopy));
-  const cells = cutCells(encodeMap(mapDataOf(world)), input.cell, world.extent);
+  const cells = cutCells(encodeMap(mapDataOf(world)), input.cell, world.extent, { cells: MAP_CELLS.wideArea, seam: MAP_CELLS.seam });
+  const overview = overviewOf(world, MAP_CELLS.overview);
   const keys = [...cells.keys()].sort();
-  let id = '';
+  let id = hash(JSON.stringify(overview));
   for (const k of keys) id = hash(id + k + JSON.stringify(cells.get(k)));
   const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
   const index: MapIndex = {
-    version: 1,
+    version: MAP_FORMAT,
     id: '',
     cell: input.cell,
     bounds: world.bounds,
@@ -81,7 +85,7 @@ export function bakeMap(input: BakeInput): BakedMap {
       lamps: world.streetLamps.length,
     },
   };
-  // the id is of everything a page reads: the cells, and the index itself
+  // the id is of everything a page reads: the cells, the overview, and the index itself
   index.id = hash(id + JSON.stringify(index));
-  return { index, cells };
+  return { index, cells, overview };
 }

@@ -2,6 +2,7 @@ import { bboxOf, dist, M, polylineLength, signedArea } from '../core/math';
 import type { AABB, Vec2 } from '../core/math';
 import { project } from './GeoProjection';
 import type { Road } from './OsmParser';
+import { SpatialHashGrid } from './SpatialHashGrid';
 
 /** Geometry helpers for the OSM parser: clipping, ring clean-up and turning over/underpasses into junctions. */
 
@@ -108,9 +109,18 @@ export function linkCrossings(roads: Road[]): number {
   const drivable = roads.filter((r) => r.drivable);
   const END = 1.0 * M;
   let added = 0;
+  // every pair of roads whose boxes meet, each once, in the roads' own order: found through
+  // a grid, since trying every road against every other is hours of work on a city
+  const grid = new SpatialHashGrid<number>(200 * M);
+  drivable.forEach((r, i) => grid.insert(i, r.bbox.minX, r.bbox.minY, r.bbox.maxX, r.bbox.maxY));
+  const near: number[] = [];
   for (let a = 0; a < drivable.length; a++) {
     const ra = drivable[a]!;
-    for (let b = a + 1; b < drivable.length; b++) {
+    near.length = 0;
+    grid.query(ra.bbox.minX, ra.bbox.minY, ra.bbox.maxX, ra.bbox.maxY, near);
+    near.sort((x, y) => x - y);
+    for (const b of near) {
+      if (b <= a) continue;
       const rb = drivable[b]!;
       if (ra.bbox.minX > rb.bbox.maxX || ra.bbox.maxX < rb.bbox.minX || ra.bbox.minY > rb.bbox.maxY || ra.bbox.maxY < rb.bbox.minY) continue;
       for (let i = 0; i + 1 < ra.pts.length; i++) {

@@ -22,6 +22,14 @@ export interface MapData extends ParsedMap {
   lamps: StreetLamp[];
 }
 
+/** The format of a baked map: one that says another is not read (a bake from an older or newer build of the game). */
+export const MAP_FORMAT = 1;
+
+/** True for the index of a baked map this build can read. */
+export function readable(index: MapIndex | null | undefined): index is MapIndex {
+  return !!index && index.version === MAP_FORMAT && Array.isArray(index.cells) && index.cells.length > 0 && Array.isArray(index.start);
+}
+
 /** `index.json` of a baked map. */
 export interface MapIndex {
   version: number;
@@ -54,6 +62,85 @@ export type AreaRow = [number, number, AreaKind, string, number, number, number[
 export type PlaceRow = [number, number, string, string, number, number, number, string];
 /** [order, x, y, angle, area id, seen in the photos]. */
 export type SpotRow = [number, number, number, number, number, number];
+
+/**
+ * The whole map seen from far off (`overview.json`): its main streets and big green and
+ * water, thinned. A browser that holds only the cells round its player draws its maps
+ * from this where it holds none.
+ */
+export interface OverviewRows {
+  /** [id, class, rank, width, name, points x y…] */
+  roads: [number, RoadClass, number, number, string, number[]][];
+  /** [id, kind, points x y…] */
+  areas: [number, AreaKind, number[]][];
+}
+
+/** A street or an area of the overview, ready to draw. */
+export interface OverviewRoad { id: number; cls: RoadClass; rank: number; width: number; name: string; pts: Vec2[]; bbox: AABB }
+export interface OverviewArea { id: number; kind: AreaKind; pts: Vec2[]; bbox: AABB }
+export interface Overview { roads: OverviewRoad[]; areas: OverviewArea[] }
+
+/** A line with the points that bend it less than `tol` left out (Douglas and Peucker's way); its ends stay. */
+export function thin(pts: Vec2[], tol: number): Vec2[] {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const todo: [number, number][] = [[0, pts.length - 1]];
+  while (todo.length > 0) {
+    const [a, b] = todo.pop()!;
+    const pa = pts[a]!,
+      pb = pts[b]!;
+    const dx = pb.x - pa.x,
+      dy = pb.y - pa.y;
+    const len = Math.hypot(dx, dy);
+    let far = -1,
+      farD = tol;
+    for (let i = a + 1; i < b; i++) {
+      const p = pts[i]!;
+      const d = len < 1e-6 ? Math.hypot(p.x - pa.x, p.y - pa.y) : Math.abs((p.x - pa.x) * dy - (p.y - pa.y) * dx) / len;
+      if (d > farD) {
+        farD = d;
+        far = i;
+      }
+    }
+    if (far < 0) continue;
+    keep[far] = 1;
+    todo.push([a, far], [far, b]);
+  }
+  return pts.filter((_, i) => keep[i] === 1);
+}
+
+/** The overview of a built map: what `cfg` (`MAP_CELLS.overview`) says is seen from far off. */
+export function overviewOf(data: Pick<MapData, 'roads' | 'areas'>, cfg: { roadRank: number; areaM2: number; areaKinds: AreaKind[]; roadTol: number; areaTol: number }): OverviewRows {
+  const kinds = new Set(cfg.areaKinds);
+  const flat = (pts: Vec2[]): number[] => pts.flatMap((p) => [Math.round(p.x), Math.round(p.y)]);
+  return {
+    roads: data.roads
+      .filter((r) => r.drivable && r.rank >= cfg.roadRank)
+      .map((r) => [r.id, r.cls, r.rank, Math.round(r.width), r.name, flat(thin(r.pts, cfg.roadTol * M))]),
+    areas: data.areas
+      .filter((a) => kinds.has(a.kind) && a.area >= cfg.areaM2)
+      .map((a) => [a.id, a.kind, flat(thin(a.pts, cfg.areaTol * M))]),
+  };
+}
+
+export function decodeOverview(rows: OverviewRows): Overview {
+  const pts = (flat: number[]): Vec2[] => {
+    const out: Vec2[] = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) out.push({ x: flat[i]!, y: flat[i + 1]! });
+    return out;
+  };
+  return {
+    roads: rows.roads.map(([id, cls, rank, width, name, flat]) => {
+      const p = pts(flat);
+      return { id, cls, rank, width, name, pts: p, bbox: bboxOf(p) };
+    }),
+    areas: rows.areas.map(([id, kind, flat]) => {
+      const p = pts(flat);
+      return { id, kind, pts: p, bbox: bboxOf(p) };
+    }),
+  };
+}
 
 /** Bits of a `RoadRow`'s flags. */
 const RF = { oneway: 1, drivable: 2, traffic: 4, foot: 8, construction: 16, unpaved: 32, bridge: 64 } as const;
@@ -129,7 +216,39 @@ export function encodeMap(data: MapData): CellRows {
 }
 
 /** The map's rows cut into cells of `cell` metres, by `cx_cy`; only cells within `extent` (a park may reach far past the map). */
-export function cutCells(all: CellRows, cell: number, extent: AABB): Map<string, CellRows> {
+/** A polygon (x y…) cut to a rectangle (Sutherland and Hodgman's way); empty when nothing of it is inside. */
+export function clipToRect(xy: number[], minX: number, minY: number, maxX: number, maxY: number): number[] {
+  // each side in turn: keep what is on its inner side, adding the points where the outline crosses it
+  const side = (inp: number[], inside: (x: number, y: number) => boolean, cross: (ax: number, ay: number, bx: number, by: number) => [number, number]): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < inp.length; i += 2) {
+      const ax = inp[i]!,
+        ay = inp[i + 1]!;
+      const j = (i + 2) % inp.length;
+      const bx = inp[j]!,
+        by = inp[j + 1]!;
+      const a = inside(ax, ay),
+        b = inside(bx, by);
+      if (a) out.push(ax, ay);
+      if (a !== b) out.push(...cross(ax, ay, bx, by));
+    }
+    return out;
+  };
+  const atX = (x: number) => (ax: number, ay: number, bx: number, by: number): [number, number] => [x, ay + ((by - ay) * (x - ax)) / (bx - ax)];
+  const atY = (y: number) => (ax: number, ay: number, bx: number, by: number): [number, number] => [ax + ((bx - ax) * (y - ay)) / (by - ay), y];
+  let out = side(xy, (x) => x >= minX, atX(minX));
+  out = side(out, (x) => x <= maxX, atX(maxX));
+  out = side(out, (_, y) => y >= minY, atY(minY));
+  out = side(out, (_, y) => y <= maxY, atY(maxY));
+  return out.length >= 6 ? out.map((v) => Math.round(v * 10) / 10) : [];
+}
+
+/**
+ * Cuts the built map into cells. `wide`: a land area reaching into more than `cells`
+ * cells is cut into a piece a cell (each an area of its own, with the whole's kind, name
+ * and size), the pieces overlapping by `seam` metres.
+ */
+export function cutCells(all: CellRows, cell: number, extent: AABB, wide: { cells: number; seam: number } = { cells: Infinity, seam: 0 }): Map<string, CellRows> {
   const size = cell * M;
   const x0 = Math.floor(extent.minX / size),
     x1 = Math.floor(extent.maxX / size),
@@ -168,7 +287,28 @@ export function cutCells(all: CellRows, cell: number, extent: AABB): Map<string,
     }
   };
   boxed(all.buildings, (b) => b[11], (c) => c.buildings);
-  boxed(all.areas, (a) => a[6], (c) => c.areas);
+  // the areas, the wide ones in pieces: a piece gets an id of its own past the last area's, and
+  // a place in the order right after the whole's
+  let pieceId = all.areas.reduce((m, a) => Math.max(m, a[1]), 0) + 1;
+  const seam = wide.seam * M;
+  const whole: AreaRow[] = [];
+  for (const a of all.areas) {
+    const b = bboxOf(points(a[6]));
+    keys.clear();
+    cellsOf(b.minX, b.minY, b.maxX, b.maxY, keys);
+    if (keys.size <= wide.cells) {
+      whole.push(a);
+      continue;
+    }
+    let n = 0;
+    for (const k of [...keys].sort()) {
+      const [cx, cy] = k.split('_').map(Number) as [number, number];
+      const xy = clipToRect(a[6], cx * size - seam, cy * size - seam, (cx + 1) * size + seam, (cy + 1) * size + seam);
+      if (xy.length > 0) at(k).areas.push([a[0] + ++n / 65536, pieceId++, a[2], a[3], a[4], a[5], xy]);
+    }
+  }
+  boxed(whole, (a) => a[6], (c) => c.areas);
+  for (const c of cells.values()) c.areas.sort((p, q) => p[0] - q[0]);
   for (const l of all.landmarks) point(l[4], l[5]).landmarks.push(l);
   for (const l of all.busStops) point(l[4], l[5]).busStops.push(l);
   for (const s of all.parking) point(s[1], s[2]).parking.push(s);

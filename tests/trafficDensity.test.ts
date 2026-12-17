@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { insideCircle, TrafficDensity } from '../src/systems/TrafficDensity';
+import { insideCircle, LaneIndex, TrafficDensity } from '../src/systems/TrafficDensity';
 import type { NavEdge } from '../src/world/NavGraph';
 
 const edge = (x0: number, y0: number, x1: number, y1: number, lanes: number, cls: string): NavEdge =>
@@ -27,7 +27,7 @@ describe('TrafficDensity', () => {
       edge(0, 500, 100, 500, 3, 'primary'), // outside
       edge(-20, 20, 20, 20, 1, 'footway'), // no cars on this class
     ];
-    const d = new TrafficDensity(edges, (e) => perPx[e.road.cls] ?? 0, 50);
+    const d = new TrafficDensity(new LaneIndex(edges, 50), (e) => perPx[e.road.cls] ?? 0);
     d.around({ x: 0, y: 0 }, 100, 1);
     expect(d.target).toBeCloseTo(4.2);
     expect(d.shares.length).toBe(2);

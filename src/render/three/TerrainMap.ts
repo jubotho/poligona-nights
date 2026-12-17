@@ -107,7 +107,8 @@ export class TerrainMap {
   update(renderer: THREE.WebGLRenderer, now: number, world: WorldMap): void {
     const target = this.target;
     const px = this.pixels;
-    if (!target || !px || this.busy || !this.dirty || now - this.last < this.cfg.every * 1000) return;
+    // with the buildings round the player still to come, a roof would be taken for ground and kept
+    if (!target || !px || this.busy || !this.dirty || world.settling || now - this.last < this.cfg.every * 1000) return;
     this.last = now;
     this.dirty = false;
     this.busy = true;

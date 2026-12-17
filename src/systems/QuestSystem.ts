@@ -63,6 +63,12 @@ export interface ActiveQuest {
   done: boolean;
   /** Extra hint shown under the objective (e.g. "Lose the cops first"). */
   hint: string;
+  /**
+   * In a browser of the shared world: where the game server says this step's marker is and
+   * what its place is called. The browser holds only the map round its player, so it never
+   * works out a place by its name itself.
+   */
+  told?: { marker: QuestMarker | null; place: string };
 }
 
 interface StepCtx {
@@ -488,7 +494,21 @@ export class QuestSystem {
 
   marker(): QuestMarker | null {
     const ctx = this.ctx();
-    return ctx ? STEP_HANDLERS[ctx.step.type].marker(ctx) : null;
+    if (!ctx) return null;
+    const own = (): QuestMarker | null => STEP_HANDLERS[ctx.step.type].marker(ctx);
+    const told = ctx.q.told;
+    if (!told) return own();
+    if (!told.marker || told.marker.kind === 'place') return told.marker;
+    // someone or something that moves: where this browser draws it, while it is near enough to be drawn
+    const seen = own();
+    return seen && seen.kind !== 'place' ? seen : told.marker;
+  }
+
+  /** What the current step's place is called (what `{place}` in its text stands for). */
+  placeLabel(): string {
+    const ctx = this.ctx();
+    if (!ctx) return '';
+    return ctx.q.told ? ctx.q.told.place : ctx.step.at ? this.host.resolveAnchor(ctx.step.at).label : '';
   }
 
   /** HUD objective line with placeholders filled in. */
@@ -497,7 +517,7 @@ export class QuestSystem {
     if (!ctx) return '';
     const { step, q } = ctx;
     let text = step.text;
-    if (text.includes('{place}')) text = text.replace('{place}', step.at ? this.host.resolveAnchor(step.at).label : '');
+    if (text.includes('{place}')) text = text.replace('{place}', this.placeLabel());
     if (text.includes('{time}')) {
       // the step's time of its own, else its countdown, else what is left of the quest's
       const left = q.legLeft !== Infinity ? q.legLeft : step.seconds !== undefined || q.left === Infinity ? q.timer : q.left;

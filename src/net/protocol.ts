@@ -2,6 +2,7 @@ import type { Action } from '../core/InputManager';
 import type { SaveData, SaveStats } from '../core/SaveSystem';
 import type { DialogNode } from '../data/dialogs';
 import type { QuestDef } from '../data/quests';
+import type { QuestMarker } from '../systems/QuestSystem';
 import type { IntelMarker } from '../entities/Entity';
 import type { WorldTold } from '../Game';
 import type { GarageCar } from '../game/Garage';
@@ -72,9 +73,13 @@ export interface Me {
   indoor: string;
   down: [string, number];
   wanted: [number, number, number, number, number, number];
-  /** The quest being played: [id, step, timer, left, stepTime, hint]; its def comes once in `questDef`. */
-  /** id, step, timer, left (-1: none), time in the step, hint, the step's time left (-1: none), knocks, warning time, warning */
-  quest: [string, number, number, number, number, string, number, number, number, string] | null;
+  /**
+   * The quest being played; its def comes once in `questDef`. id, step, timer, left (-1:
+   * none), time in the step, hint, the step's time left (-1: none), knocks, warning time,
+   * warning, the step's marker ([x, y, radius, kind] or null) and what its place is called:
+   * worked out by the server, which holds the whole map.
+   */
+  quest: [string, number, number, number, number, string, number, number, number, string, [number, number, number, QuestMarker['kind']] | null, string] | null;
   questDef?: QuestDef;
   /** The conversation: [tree, node, letters shown, the node's choices offered]; the node comes once in `node`. */
   dialog: [string, string, number, number[]] | null;

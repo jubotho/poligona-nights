@@ -10,6 +10,8 @@ export interface StreamConfig {
   /** Cells asked for at once, and cells put into the world in one go. */
   parallel: number;
   perFrame: number;
+  /** Metres round the player within which a missing cell makes the map `settling` (none: never). */
+  ground?: number;
 }
 
 /** Updates before a cell that could not be had is asked for again (a few seconds of frames). */
@@ -95,6 +97,9 @@ export class MapStream {
       world.addCell(key, decodeCell(rows));
       given++;
     }
+    // (`want` is nearest first)
+    const ground = (cfg.ground ?? 0) * M;
+    world.settling = want.some((key) => !world.hasCell(key) && this.dist(key, x, y) <= ground);
     for (const key of want) {
       if (this.loading.size >= cfg.parallel) break;
       if (world.hasCell(key) || this.loading.has(key) || this.arrived.has(key) || (this.failed.get(key) ?? 0) > this.ticks) continue;

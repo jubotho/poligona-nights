@@ -29,32 +29,40 @@ export function insideCircle(a: Vec2, b: Vec2, c: Vec2, r: number): [number, num
 }
 
 /**
+ * A set of lanes, findable by place: built once for the whole map and shared by every
+ * player's measure of it (on a city, one each would cost the whole map again a player).
+ */
+export class LaneIndex {
+  readonly picker: NearPicker<NavEdge>;
+  /** Half the longest edge: a midpoint this far outside a circle can still cross it. */
+  readonly reachOut: number;
+
+  constructor(edges: NavEdge[], cell: number) {
+    this.picker = new NearPicker(edges, (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }), cell);
+    this.reachOut = edges.reduce((m, e) => Math.max(m, e.length / 2), 0);
+  }
+}
+
+/**
  * How many moving cars the lanes round a point should carry: each edge's lanes, inside
  * the circle, times the cars per km of lane its road class gets (`perKm` in world px).
- * Built over a fixed set of edges; `around` measures one circle and keeps the result,
- * so spawning can pick a lane in proportion to the cars it is short of.
+ * Measures a fixed set of lanes (a `LaneIndex`, shared); `around` measures one circle and
+ * keeps the result, so spawning can pick a lane in proportion to the cars it is short of.
  */
 export class TrafficDensity {
-  private readonly picker: NearPicker<NavEdge>;
   private readonly near: NavEdge[] = [];
   readonly shares: EdgeShare[] = [];
   /** Cars the circle should carry (fractional). */
   target = 0;
-  /** Half the longest edge: a midpoint this far outside the circle can still cross it. */
-  private readonly reachOut: number;
 
   constructor(
-    edges: NavEdge[],
+    private readonly lanes: LaneIndex,
     /** Cars per world px of lane for an edge; 0 keeps cars off it. */
     private readonly perPx: (e: NavEdge) => number,
-    cell: number,
-  ) {
-    this.picker = new NearPicker(edges, (e) => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 }), cell);
-    this.reachOut = edges.reduce((m, e) => Math.max(m, e.length / 2), 0);
-  }
+  ) {}
 
   get empty(): boolean {
-    return this.picker.empty;
+    return this.lanes.picker.empty;
   }
 
   /** Measure the circle of radius r round c, times `scale` (the hour of the day). */
@@ -62,7 +70,7 @@ export class TrafficDensity {
     this.shares.length = 0;
     this.target = 0;
     this.near.length = 0;
-    for (const e of this.picker.within(c.x, c.y, r + this.reachOut, this.near)) {
+    for (const e of this.lanes.picker.within(c.x, c.y, r + this.lanes.reachOut, this.near)) {
       const k = this.perPx(e) * scale;
       if (k <= 0) continue;
       const span = insideCircle(e.from, e.to, c, r);

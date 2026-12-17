@@ -91,6 +91,17 @@ export const HOME_AREA: AABB = projectBBox(MAP_AREA.home);
 export const inHomeArea = (x: number, y: number): boolean =>
   x >= HOME_AREA.minX && x <= HOME_AREA.maxX && y >= HOME_AREA.minY && y <= HOME_AREA.maxY;
 
+/**
+ * The district the story is set in (`bbox` of mapArea.json) in world px, however wide
+ * the baked map is: a name that is not in the home district is looked for here before
+ * the rest of the city, and relative anchors are measured in it, so the story's places
+ * stay where they are as the map grows.
+ */
+export const DISTRICT_AREA: AABB = projectBBox(MAP_AREA.bbox);
+
+export const inDistrict = (x: number, y: number): boolean =>
+  x >= DISTRICT_AREA.minX && x <= DISTRICT_AREA.maxX && y >= DISTRICT_AREA.minY && y <= DISTRICT_AREA.maxY;
+
 /** Of several places answering to one name, the ones in the home district (all of them when none is). */
 export function preferHome<T>(items: T[], at: (t: T) => Vec2): T[] {
   const home = items.filter((t) => {

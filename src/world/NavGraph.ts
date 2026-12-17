@@ -77,6 +77,10 @@ class MinHeap {
   get size(): number {
     return this.items.length;
   }
+  clear(): void {
+    this.items.length = 0;
+    this.prio.length = 0;
+  }
   push(item: number, p: number): void {
     const it = this.items,
       pr = this.prio;
@@ -336,22 +340,32 @@ export class NavGraph {
     return pred(second) ? second : null;
   }
 
-  /** A* over travel time. Returns the node sequence including both ends. */
-  findPath(from: NavNode, to: NavNode, maxExpand = 6000): NavNode[] | null {
+  /**
+   * A* over travel time. Returns the node sequence including both ends; null when there is
+   * no way, or none found within `maxExpand` junctions (a route across a whole city is
+   * tens of thousands).
+   */
+  findPath(from: NavNode, to: NavNode, maxExpand = 80000): NavNode[] | null {
     if (from === to) return [from];
-    const n = this.nodes.length;
-    const g = new Float64Array(n).fill(Infinity);
-    const came = new Int32Array(n).fill(-1);
-    const closed = new Uint8Array(n);
-    const heap = new MinHeap();
+    // the scratch is kept between searches and told apart by a stamp: a search costs what it
+    // visits, not the size of the map
+    const s = this.scratch(this.nodes.length);
+    const { g, came, seen } = s;
+    const mark = ++s.stamp;
+    const OPEN = mark * 2,
+      CLOSED = mark * 2 + 1;
+    const heap = s.heap;
+    heap.clear();
     const h = (a: NavNode): number => dist(a.x, a.y, to.x, to.y) / this.maxSpeed;
     g[from.idx] = 0;
+    came[from.idx] = -1;
+    seen[from.idx] = OPEN;
     heap.push(from.idx, h(from));
     let expanded = 0;
     while (heap.size > 0) {
       const ci = heap.pop();
-      if (closed[ci]) continue;
-      closed[ci] = 1;
+      if (seen[ci] === CLOSED) continue;
+      seen[ci] = CLOSED;
       const cur = this.nodes[ci]!;
       if (cur === to) {
         const path: NavNode[] = [];
@@ -361,16 +375,25 @@ export class NavGraph {
       if (++expanded > maxExpand) break;
       for (const e of cur.edges) {
         const ni = e.to.idx;
-        if (closed[ni]) continue;
+        if (seen[ni] === CLOSED) continue;
         const cost = g[ci]! + e.length / e.road.speed;
-        if (cost < g[ni]!) {
+        if (seen[ni] !== OPEN || cost < g[ni]!) {
           g[ni] = cost;
           came[ni] = ci;
+          seen[ni] = OPEN;
           heap.push(ni, cost + h(e.to));
         }
       }
     }
     return null;
+  }
+
+  private pathScratch: { g: Float64Array; came: Int32Array; seen: Float64Array; stamp: number; heap: MinHeap } | null = null;
+  private scratch(n: number): NonNullable<NavGraph['pathScratch']> {
+    if (!this.pathScratch || this.pathScratch.g.length < n) {
+      this.pathScratch = { g: new Float64Array(n), came: new Int32Array(n), seen: new Float64Array(n), stamp: 0, heap: new MinHeap() };
+    }
+    return this.pathScratch;
   }
 
   /** Pick the next edge for a wandering agent, avoiding U-turns when possible. */

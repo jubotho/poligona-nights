@@ -1,4 +1,4 @@
-import { inHomeArea } from './GeoProjection';
+import { DISTRICT_AREA, inDistrict, inHomeArea } from './GeoProjection';
 import { bboxOf, clamp, hashStr, M } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { NavEdge } from './NavGraph';
@@ -17,6 +17,11 @@ export class Anchors {
   private cache = new Map<string, ResolvedAnchor>();
 
   constructor(private readonly w: WorldMap) {}
+
+  /** Forgets what was resolved: the map changed (a streamed map's cells came or went). */
+  forget(): void {
+    this.cache.clear();
+  }
 
   /** `keep`: remember it (an anchor of the story); a spot only being tried is not kept. */
   resolve(spec: AnchorSpec, keep = true): ResolvedAnchor {
@@ -55,9 +60,11 @@ export class Anchors {
           }
         }
         if (pts.length === 0) return null;
-        // a street that runs on past the home district is meant where it crosses it
+        // a street that runs on past the home district is meant where it crosses it; one that
+        // does not, where it is in the story's district (a city has other streets of its name)
         const inHome = pts.filter((m) => inHomeArea(m.x, m.y));
-        if (inHome.length > 1) pts.splice(0, pts.length, ...inHome);
+        const near = inHome.length > 1 ? inHome : pts.filter((m) => inDistrict(m.x, m.y));
+        if (near.length > 1) pts.splice(0, pts.length, ...near);
         const bb = bboxOf(pts);
         const alongX = bb.maxX - bb.minX >= bb.maxY - bb.minY;
         pts.sort((a, b) => (alongX ? a.x - b.x : a.y - b.y));
@@ -85,7 +92,9 @@ export class Anchors {
         return best ? { p: best, label } : null;
       }
       case 'rel': {
-        const b = this.w.bounds;
+        // measured in the story's district when this map holds it (a wider map does not move them)
+        const d = DISTRICT_AREA;
+        const b = this.w.inBounds(d.minX, d.minY) && this.w.inBounds(d.maxX, d.maxY) ? d : this.w.bounds;
         return { p: { x: b.minX + (b.maxX - b.minX) * spec.u, y: b.minY + (b.maxY - b.minY) * spec.v }, label: '' };
       }
       case 'near': {

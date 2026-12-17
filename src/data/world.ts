@@ -119,6 +119,11 @@ export const WORLD_CONFIG = {
     photoParkedMax: 90,
     photoParkedPopIn: 80,
     /**
+     * Past the edge of the photos (a map wider than them) cars stand in the bays laid over
+     * mapped car parks: this share of the bays holds a car, the same ones every time.
+     */
+    bayFill: 0.5,
+    /**
      * Roads that are never empty, like the real boulevard: while the player is near one,
      * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).
      */

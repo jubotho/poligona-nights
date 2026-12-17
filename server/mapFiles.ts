@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { joinCells } from '../src/world/MapData';
+import { joinCells, readable } from '../src/world/MapData';
 import type { CellRows, DecodeOptions, MapData, MapIndex } from '../src/world/MapData';
 
 const CELL = /^\/api\/map\/c\/(-?\d+_-?\d+)\.json$/;
@@ -25,7 +25,7 @@ function readJson<T>(file: string): T | null {
 /** The index of the baked map in `dir`, or null when there is none. */
 export function mapIndex(dir: string): MapIndex | null {
   const index = readJson<MapIndex>(join(dir, 'index.json'));
-  return index && Array.isArray(index.cells) && index.cells.length > 0 ? index : null;
+  return readable(index) ? index : null;
 }
 
 /** The whole baked map from `dir` (the game server holds all of it); null when it is not there or not whole. */
@@ -58,7 +58,8 @@ export class MapFiles {
     const url = new URL(req.url ?? '/', 'http://x');
     if (!url.pathname.startsWith('/api/map/')) return false;
     const cell = CELL.exec(url.pathname);
-    const file = url.pathname === '/api/map/index.json' ? 'index.json' : cell ? join('c', `${cell[1]}.json`) : null;
+    const whole = url.pathname === '/api/map/overview.json';
+    const file = url.pathname === '/api/map/index.json' ? 'index.json' : whole ? 'overview.json' : cell ? join('c', `${cell[1]}.json`) : null;
     if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) {
       res.writeHead(404).end();
       return true;
@@ -70,8 +71,15 @@ export class MapFiles {
       res.writeHead(404, { 'Cache-Control': 'no-store' }).end();
       return true;
     }
-    // a cell under its map's id is that cell for good; anything else is asked again
-    const fixed = cell && url.searchParams.get('v') === this.id();
+    // a piece asked for under another bake's id (a page opened before a deploy) is refused: cells of
+    // two bakes do not fit together, and the page loads itself again on this answer
+    const v = url.searchParams.get('v');
+    if (file !== 'index.json' && v !== null && v !== this.id()) {
+      res.writeHead(409, { 'Cache-Control': 'no-store' }).end();
+      return true;
+    }
+    // a cell (or the overview) under its map's id is that for good; anything else is asked again
+    const fixed = (cell || whole) && v !== null;
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Content-Length': body.length,

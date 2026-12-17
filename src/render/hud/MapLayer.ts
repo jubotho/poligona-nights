@@ -1,7 +1,10 @@
 import type { AABB, Vec2 } from '../../core/math';
+import type { OverviewRoad } from '../../world/MapData';
 import type { Building, LandArea, Road } from '../../world/OsmParser';
 import type { WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
+
+const meets = (a: AABB, b: AABB): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 
 function trace(path: Path2D, pts: readonly Vec2[], close: boolean): void {
   pts.forEach((p, i) => (i === 0 ? path.moveTo(p.x, p.y) : path.lineTo(p.x, p.y)));
@@ -34,6 +37,7 @@ export class MapLayer {
   private tmpRoads: Road[] = [];
   private tmpAreas: LandArea[] = [];
   private tmpBuildings: Building[] = [];
+  private tmpFar: OverviewRoad[] = [];
 
   constructor(
     private readonly world: WorldMap,
@@ -56,6 +60,14 @@ export class MapLayer {
     return roads.sort((a, b) => a.rank - b.rank || Number(a.bridge) - Number(b.bridge) || a.id - b.id);
   }
 
+  /** The main streets of the whole map (its overview) in the view that this browser holds no cell of. */
+  private farRoads(view: AABB): OverviewRoad[] {
+    const out = this.tmpFar;
+    out.length = 0;
+    for (const r of this.world.overview?.roads ?? []) if (meets(r.bbox, view) && !this.world.holds(r.id)) out.push(r);
+    return out.sort((a, b) => a.rank - b.rank || a.id - b.id);
+  }
+
   private buildingsIn(view: AABB): Building[] {
     return this.world.buildingGrid.query(view.minX, view.minY, view.maxX, view.maxY, (this.tmpBuildings.length = 0, this.tmpBuildings));
   }
@@ -63,8 +75,19 @@ export class MapLayer {
   draw(ctx: CanvasRenderingContext2D, view: AABB, scale: number, detailed: boolean): void {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (this.imagery) this.drawPhoto(ctx, view, scale, detailed);
-    else this.drawVector(ctx, view, scale, detailed);
+    if (!this.imagery) return this.drawVector(ctx, view, scale, detailed);
+    // a map wider than the photos: the drawn map shows where they end
+    const b = this.imagery.grid.bounds;
+    if (view.minX < b.minX || view.minY < b.minY || view.maxX > b.maxX || view.maxY > b.maxY) this.drawVector(ctx, view, scale, detailed);
+    if (view.maxX > b.minX && view.minX < b.maxX && view.maxY > b.minY && view.minY < b.maxY) {
+      const seen: AABB = { minX: Math.max(view.minX, b.minX), minY: Math.max(view.minY, b.minY), maxX: Math.min(view.maxX, b.maxX), maxY: Math.min(view.maxY, b.maxY) };
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(seen.minX, seen.minY, seen.maxX - seen.minX, seen.maxY - seen.minY);
+      ctx.clip();
+      this.drawPhoto(ctx, seen, scale, detailed);
+      ctx.restore();
+    }
   }
 
   /** Satellite-style map: the photos, calmed down, with a thin trace down each street. */
@@ -72,6 +95,11 @@ export class MapLayer {
     this.imagery!.draw(ctx, view, scale);
     ctx.fillStyle = 'rgba(6,9,20,0.3)';
     ctx.fillRect(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY);
+    for (const r of this.farRoads(view)) {
+      ctx.strokeStyle = PHOTO_ROAD_COLOR[r.cls] ?? 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = Math.max(r.width * 0.34, (r.rank >= 7 ? 2.4 : 1.5) / scale);
+      ctx.stroke(this.path(r, false));
+    }
     for (const r of this.roadsIn(view)) {
       if (r.foot || !r.drivable) continue;
       if ((r.cls === 'service' || r.cls === 'track') && (!detailed || scale < 0.09)) continue;
@@ -87,6 +115,13 @@ export class MapLayer {
 
   /** No photos: land use, roads by class and building footprints. */
   private drawVector(ctx: CanvasRenderingContext2D, view: AABB, scale: number, detailed: boolean): void {
+    // where this browser holds no cells: the whole map from far off, under what it does hold
+    for (const a of this.world.overview?.areas ?? []) {
+      const fill = AREA_FILL[a.kind];
+      if (!fill || !meets(a.bbox, view) || this.world.holds(a.id, true)) continue;
+      ctx.fillStyle = fill;
+      ctx.fill(this.path(a, true));
+    }
     const areas = this.world.areaGrid.query(view.minX, view.minY, view.maxX, view.maxY, (this.tmpAreas.length = 0, this.tmpAreas));
     areas.sort((a, b) => a.id - b.id);
     for (const a of areas) {
@@ -94,6 +129,11 @@ export class MapLayer {
       if (!fill) continue;
       ctx.fillStyle = fill;
       ctx.fill(this.path(a, true));
+    }
+    for (const r of this.farRoads(view)) {
+      ctx.strokeStyle = ROAD_COLOR[r.cls] ?? '#5c6b90';
+      ctx.lineWidth = Math.max(r.width, (r.rank >= 7 ? 2.6 : 1.6) / scale);
+      ctx.stroke(this.path(r, false));
     }
     for (const r of this.roadsIn(view)) {
       if (r.foot && (!detailed || scale < 0.09)) continue;
