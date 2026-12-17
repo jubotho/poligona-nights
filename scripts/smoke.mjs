@@ -753,15 +753,16 @@ async function peopleChecks() {
   await p.waitForTimeout(500);
   await p.keyboard.press('f');
   await wait(() => !window.__me.player.vehicle);
-  await wait(() => window.__renderer.scene.actors.real.stats.shown > 0, 5000);
+  // a body is loaded when someone near first wears it
+  await wait(() => window.__renderer.scene.actors.real.stats.shown > 0, 10000);
   const real = await p.evaluate(() => ({ ...window.__renderer.scene.actors.real.stats, failed: window.__renderer.scene.actors.real.failed }));
   await p.screenshot({ path: `${outDir}/8-real-people.jpg`, type: 'jpeg', quality: 80 });
   check('real people (?people=1): the hero is a rigged, animated body', real.shown > 0 && !real.failed, `${real.shown} shown, ${Math.round(real.bytes / 1024)} KB ${real.failed}`);
   await p.goto(`${url}peoplelab.html`);
   await p.waitForTimeout(3000);
-  const cards = await p.evaluate(() => document.querySelectorAll('.card').length);
+  const lab = await p.evaluate(() => ({ cards: document.querySelectorAll('.card').length, groups: document.querySelectorAll('#groups button').length }));
   await p.screenshot({ path: `${outDir}/9-people-lab.jpg`, type: 'jpeg', quality: 80 });
-  check('people lab: every body with a note field', cards >= 4, `${cards} cards`);
+  check('people lab: the bodies by group, each with a note field', lab.cards >= 4 && lab.groups >= 10, `${lab.groups} groups, ${lab.cards} cards`);
   await p.close();
 }
 

@@ -1,20 +1,1182 @@
 {
-  "_": "Real people for the ?people=1 prototype: which rigged bodies and which animations are turned into public/people/ by npm run build-people (scripts/people/build.mjs). Sources are Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, Assets/), kept as downloaded in scripts/.cache/people/raw. All bodies share one Biped skeleton, so every clip drives every body. A body's textures (body, head and the see-through hair / lashes) are packed into one atlas, so a person is one mesh with one material: one draw call.",
-  "base": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/",
-  "bodies": {
-    "male_adult": { "fbx": "Avatars/Adults/Male_Adult_01/Export/Male_Adult_01.fbx", "tex": { "body": "Avatars/Adults/Male_Adult_01/Textures/m002_body_color.tga", "head": "Avatars/Adults/Male_Adult_01/Textures/m002_head_color.tga", "opacity": "Avatars/Adults/Male_Adult_01/Textures/m002_opacity_color.tga" }, "set": "m" },
-    "female_adult": { "fbx": "Avatars/Adults/Female_Adult_01/Export/Female_Adult_01.fbx", "tex": { "body": "Avatars/Adults/Female_Adult_01/Textures/f001_body_color.tga", "head": "Avatars/Adults/Female_Adult_01/Textures/f001_head_color.tga", "opacity": "Avatars/Adults/Female_Adult_01/Textures/f001_opacity_color.tga" }, "set": "f" },
-    "business_male": { "fbx": "Avatars/Professions/Business_Male_01/Export/Business_Male_01.fbx", "tex": { "body": "Avatars/Professions/Business_Male_01/Textures/m005_body_color.tga", "head": "Avatars/Professions/Business_Male_01/Textures/m005_head_color.tga", "opacity": "Avatars/Professions/Business_Male_01/Textures/m005_opacity_color.tga" }, "set": "m" },
-    "girl": { "fbx": "Avatars/Children/Female_Child_01/Export/Female_Child_01.fbx", "tex": { "body": "Avatars/Children/Female_Child_01/Textures/cf001_body_color.tga", "head": "Avatars/Children/Female_Child_01/Textures/cf001_head_color.tga" }, "set": "f" }
+ "_": "Real people for the ?people=1 prototype: which rigged bodies and which animations are turned into public/people/ by npm run build-people (scripts/people/build.mjs). Sources are Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, Assets/), kept as downloaded in scripts/.cache/people/raw. All bodies share one Biped skeleton, so every clip drives every body. A body's textures (body, head, hair, the things it wears) are packed into one atlas; what it carries that is a weapon is left out (the game is peaceful), so a person is one mesh with one material: one draw call.",
+ "base": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/",
+ "bodies": {
+  "business_female_01": {
+   "fbx": "Avatars/Professions/Business_Female_01/Export/Business_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Female_01/Textures/f014_body_color.tga",
+    "Avatars/Professions/Business_Female_01/Textures/f014_head_color.tga",
+    "Avatars/Professions/Business_Female_01/Textures/f014_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "business"
   },
-  "clips": {
-    "m_idle": "Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx",
-    "f_idle": "Animations/all_animations_max_motextr_static/f_idle_neutral_01.max.fbx",
-    "m_walk": "Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
-    "f_walk": "Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx",
-    "m_run": "Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx",
-    "f_run": "Animations/all_animations_max_motextr_xy/f_run_neutral_01.max.fbx",
-    "m_talk": "Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx"
+  "business_female_02": {
+   "fbx": "Avatars/Professions/Business_Female_02/Export/Business_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Female_02/Textures/f015_body_color.tga",
+    "Avatars/Professions/Business_Female_02/Textures/f015_glasses_opacity_color.tga",
+    "Avatars/Professions/Business_Female_02/Textures/f015_head_color.tga",
+    "Avatars/Professions/Business_Female_02/Textures/f015_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "business"
   },
-  "atlas": { "computer": 2048, "phone": 1024, "quality": 82 }
+  "business_female_03": {
+   "fbx": "Avatars/Professions/Business_Female_03/Export/Business_Female_03.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Female_03/Textures/f016_body_color.tga",
+    "Avatars/Professions/Business_Female_03/Textures/f016_head_color.tga",
+    "Avatars/Professions/Business_Female_03/Textures/f016_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "business"
+  },
+  "business_female_04": {
+   "fbx": "Avatars/Professions/Business_Female_04/Export/Business_Female_04.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Female_04/Textures/f020_body_color.tga",
+    "Avatars/Professions/Business_Female_04/Textures/f020_head_color.tga",
+    "Avatars/Professions/Business_Female_04/Textures/f020_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "business"
+  },
+  "business_male_01": {
+   "fbx": "Avatars/Professions/Business_Male_01/Export/Business_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_01/Textures/m005_body_color.tga",
+    "Avatars/Professions/Business_Male_01/Textures/m005_head_color.tga",
+    "Avatars/Professions/Business_Male_01/Textures/m005_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_02": {
+   "fbx": "Avatars/Professions/Business_Male_02/Export/Business_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_02/Textures/m008_body_color.tga",
+    "Avatars/Professions/Business_Male_02/Textures/m008_head_color.tga",
+    "Avatars/Professions/Business_Male_02/Textures/m008_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_03": {
+   "fbx": "Avatars/Professions/Business_Male_03/Export/Business_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_03/Textures/m020_body_color.tga",
+    "Avatars/Professions/Business_Male_03/Textures/m020_head_color.tga",
+    "Avatars/Professions/Business_Male_03/Textures/m020_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_04": {
+   "fbx": "Avatars/Professions/Business_Male_04/Export/Business_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_04/Textures/m015_body_color.tga",
+    "Avatars/Professions/Business_Male_04/Textures/m015_head_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_05": {
+   "fbx": "Avatars/Professions/Business_Male_05/Export/Business_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_05/Textures/m016_body_color.tga",
+    "Avatars/Professions/Business_Male_05/Textures/m016_head_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_06": {
+   "fbx": "Avatars/Professions/Business_Male_06/Export/Business_Male_06.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_06/Textures/m025_body_color.tga",
+    "Avatars/Professions/Business_Male_06/Textures/m025_head_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "business_male_07": {
+   "fbx": "Avatars/Professions/Business_Male_07/Export/Business_Male_07.fbx",
+   "tex": [
+    "Avatars/Professions/Business_Male_07/Textures/m018_body_color.tga",
+    "Avatars/Professions/Business_Male_07/Textures/m018_head_color.tga"
+   ],
+   "set": "m",
+   "group": "business"
+  },
+  "chef_female_01": {
+   "fbx": "Avatars/Professions/Chef_Female_01/Export/Chef_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Chef_Female_01/Textures/f110_body_color.tga",
+    "Avatars/Professions/Chef_Female_01/Textures/f110_head_color_a.tga"
+   ],
+   "set": "f",
+   "group": "chef"
+  },
+  "construction_female_01": {
+   "fbx": "Avatars/Professions/Construction_Female_01/Export/Construction_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Female_01/Textures/f101_body_color.tga",
+    "Avatars/Professions/Construction_Female_01/Textures/f101_head_color.tga",
+    "Avatars/Professions/Construction_Female_01/Textures/f101_helmet_color.tga"
+   ],
+   "set": "f",
+   "group": "construction"
+  },
+  "construction_male_01": {
+   "fbx": "Avatars/Professions/Construction_Male_01/Export/Construction_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_01/Textures/m111_body_color.tga",
+    "Avatars/Professions/Construction_Male_01/Textures/m111_head_color.tga",
+    "Avatars/Professions/Construction_Male_01/Textures/m111_helmet_color.tga",
+    "Avatars/Professions/Construction_Male_01/Textures/m111_opacity_color.tga",
+    "Avatars/Professions/Construction_Male_01/Textures/m111_tools_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_02": {
+   "fbx": "Avatars/Professions/Construction_Male_02/Export/Construction_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_02/Textures/m101_body_color.tga",
+    "Avatars/Professions/Construction_Male_02/Textures/m101_head_color.tga",
+    "Avatars/Professions/Construction_Male_02/Textures/m101_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_03": {
+   "fbx": "Avatars/Professions/Construction_Male_03/Export/Construction_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_03/Textures/m102_body_color.tga",
+    "Avatars/Professions/Construction_Male_03/Textures/m102_head_color.tga",
+    "Avatars/Professions/Construction_Male_03/Textures/m102_helmet_color.tga",
+    "Avatars/Professions/Construction_Male_03/Textures/m102_tools_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_04": {
+   "fbx": "Avatars/Professions/Construction_Male_04/Export/Construction_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_04/Textures/m103_body_color.tga",
+    "Avatars/Professions/Construction_Male_04/Textures/m103_head_color.tga",
+    "Avatars/Professions/Construction_Male_04/Textures/m103_helmet_color.tga",
+    "Avatars/Professions/Construction_Male_04/Textures/m103_tools_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_05": {
+   "fbx": "Avatars/Professions/Construction_Male_05/Export/Construction_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_05/Textures/m104_body_color.tga",
+    "Avatars/Professions/Construction_Male_05/Textures/m104_head_color.tga",
+    "Avatars/Professions/Construction_Male_05/Textures/m104_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_06": {
+   "fbx": "Avatars/Professions/Construction_Male_06/Export/Construction_Male_06.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_06/Textures/m105_body_color.tga",
+    "Avatars/Professions/Construction_Male_06/Textures/m105_head_color.tga",
+    "Avatars/Professions/Construction_Male_06/Textures/m105_helmet_color.tga",
+    "Avatars/Professions/Construction_Male_06/Textures/m105_tools_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_07": {
+   "fbx": "Avatars/Professions/Construction_Male_07/Export/Construction_Male_07.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_07/Textures/m107_body_color.tga",
+    "Avatars/Professions/Construction_Male_07/Textures/m107_head_color.tga",
+    "Avatars/Professions/Construction_Male_07/Textures/m107_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "construction_male_08": {
+   "fbx": "Avatars/Professions/Construction_Male_08/Export/Construction_Male_08.fbx",
+   "tex": [
+    "Avatars/Professions/Construction_Male_08/Textures/m108_body_color.tga",
+    "Avatars/Professions/Construction_Male_08/Textures/m108_head_color.tga",
+    "Avatars/Professions/Construction_Male_08/Textures/m108_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "construction"
+  },
+  "delivery_male_01": {
+   "fbx": "Avatars/Professions/Delivery_Male_01/Export/Delivery_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Delivery_Male_01/Textures/m112_body_color.tga",
+    "Avatars/Professions/Delivery_Male_01/Textures/m112_head_color.tga"
+   ],
+   "set": "m",
+   "group": "delivery"
+  },
+  "female_adult_01": {
+   "fbx": "Avatars/Adults/Female_Adult_01/Export/Female_Adult_01.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_01/Textures/f001_body_color.tga",
+    "Avatars/Adults/Female_Adult_01/Textures/f001_head_color.tga",
+    "Avatars/Adults/Female_Adult_01/Textures/f001_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_02": {
+   "fbx": "Avatars/Adults/Female_Adult_02/Export/Female_Adult_02.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_02/Textures/f002_body_color.tga",
+    "Avatars/Adults/Female_Adult_02/Textures/f002_head_color.tga",
+    "Avatars/Adults/Female_Adult_02/Textures/f002_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_03": {
+   "fbx": "Avatars/Adults/Female_Adult_03/Export/Female_Adult_03.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_03/Textures/f003_body_color.tga",
+    "Avatars/Adults/Female_Adult_03/Textures/f003_head_color.tga",
+    "Avatars/Adults/Female_Adult_03/Textures/f003_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_04": {
+   "fbx": "Avatars/Adults/Female_Adult_04/Export/Female_Adult_04.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_04/Textures/f004_body_color.tga",
+    "Avatars/Adults/Female_Adult_04/Textures/f004_head_color.tga",
+    "Avatars/Adults/Female_Adult_04/Textures/f004_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_05": {
+   "fbx": "Avatars/Adults/Female_Adult_05/Export/Female_Adult_05.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_05/Textures/f005_body_color.tga",
+    "Avatars/Adults/Female_Adult_05/Textures/f005_head_color.tga",
+    "Avatars/Adults/Female_Adult_05/Textures/f005_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_06": {
+   "fbx": "Avatars/Adults/Female_Adult_06/Export/Female_Adult_06.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_06/Textures/f202_body_color.tga",
+    "Avatars/Adults/Female_Adult_06/Textures/f202_head_color.tga",
+    "Avatars/Adults/Female_Adult_06/Textures/f202_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_07": {
+   "fbx": "Avatars/Adults/Female_Adult_07/Export/Female_Adult_07.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_07/Textures/f007_body_color.tga",
+    "Avatars/Adults/Female_Adult_07/Textures/f007_head_color.tga",
+    "Avatars/Adults/Female_Adult_07/Textures/f007_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_08": {
+   "fbx": "Avatars/Adults/Female_Adult_08/Export/Female_Adult_08.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_08/Textures/f008_body_color.tga",
+    "Avatars/Adults/Female_Adult_08/Textures/f008_head_color.tga",
+    "Avatars/Adults/Female_Adult_08/Textures/f008_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_09": {
+   "fbx": "Avatars/Adults/Female_Adult_09/Export/Female_Adult_09.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_09/Textures/f009_body_color.tga",
+    "Avatars/Adults/Female_Adult_09/Textures/f009_head_color.tga",
+    "Avatars/Adults/Female_Adult_09/Textures/f009_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_10": {
+   "fbx": "Avatars/Adults/Female_Adult_10/Export/Female_Adult_10.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_10/Textures/f201_body_color.tga",
+    "Avatars/Adults/Female_Adult_10/Textures/f201_head_color.tga",
+    "Avatars/Adults/Female_Adult_10/Textures/f201_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_11": {
+   "fbx": "Avatars/Adults/Female_Adult_11/Export/Female_Adult_11.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_11/Textures/f011_body_color.tga",
+    "Avatars/Adults/Female_Adult_11/Textures/f011_head_color.tga",
+    "Avatars/Adults/Female_Adult_11/Textures/f011_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_12": {
+   "fbx": "Avatars/Adults/Female_Adult_12/Export/Female_Adult_12.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_12/Textures/f012_body_color.tga",
+    "Avatars/Adults/Female_Adult_12/Textures/f012_head_color.tga",
+    "Avatars/Adults/Female_Adult_12/Textures/f012_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_13": {
+   "fbx": "Avatars/Adults/Female_Adult_13/Export/Female_Adult_13.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_13/Textures/f019_body_color.tga",
+    "Avatars/Adults/Female_Adult_13/Textures/f019_head_color.tga",
+    "Avatars/Adults/Female_Adult_13/Textures/f019_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_14": {
+   "fbx": "Avatars/Adults/Female_Adult_14/Export/Female_Adult_14.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_14/Textures/f017_body_color.tga",
+    "Avatars/Adults/Female_Adult_14/Textures/f017_head_color.tga",
+    "Avatars/Adults/Female_Adult_14/Textures/f017_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_15": {
+   "fbx": "Avatars/Adults/Female_Adult_15/Export/Female_Adult_15.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_15/Textures/f018_body_color.tga",
+    "Avatars/Adults/Female_Adult_15/Textures/f018_head_color.tga",
+    "Avatars/Adults/Female_Adult_15/Textures/f018_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_16": {
+   "fbx": "Avatars/Adults/Female_Adult_16/Export/Female_Adult_16.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_16/Textures/f204_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_adult_17": {
+   "fbx": "Avatars/Adults/Female_Adult_17/Export/Female_Adult_17.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Adult_17/Textures/f006_body_color.tga",
+    "Avatars/Adults/Female_Adult_17/Textures/f006_head_color.tga",
+    "Avatars/Adults/Female_Adult_17/Textures/f006_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "adult"
+  },
+  "female_child_01": {
+   "fbx": "Avatars/Children/Female_Child_01/Export/Female_Child_01.fbx",
+   "tex": [
+    "Avatars/Children/Female_Child_01/Textures/cf001_body_color.tga",
+    "Avatars/Children/Female_Child_01/Textures/cf001_head_color.tga"
+   ],
+   "set": "f",
+   "group": "child"
+  },
+  "female_child_02": {
+   "fbx": "Avatars/Children/Female_Child_02/Export/Female_Child_02.fbx",
+   "tex": [
+    "Avatars/Children/Female_Child_02/Textures/cf011_body_color.tga",
+    "Avatars/Children/Female_Child_02/Textures/cf011_head_color.tga"
+   ],
+   "set": "f",
+   "group": "child"
+  },
+  "female_party_01": {
+   "fbx": "Avatars/Adults/Female_Party_01/Export/Female_Party_01.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Party_01/Textures/f010_body_color.tga",
+    "Avatars/Adults/Female_Party_01/Textures/f010_head_color.tga",
+    "Avatars/Adults/Female_Party_01/Textures/f010_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "party"
+  },
+  "female_party_02": {
+   "fbx": "Avatars/Adults/Female_Party_02/Export/Female_Party_02.fbx",
+   "tex": [
+    "Avatars/Adults/Female_Party_02/Textures/f022_body_color.tga",
+    "Avatars/Adults/Female_Party_02/Textures/f022_head_color.tga",
+    "Avatars/Adults/Female_Party_02/Textures/f022_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "party"
+  },
+  "fire_female_01": {
+   "fbx": "Avatars/Professions/Fire_Female_01/Export/Fire_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Female_01/Textures/m131_body_color.tga",
+    "Avatars/Professions/Fire_Female_01/Textures/m131_flashlight_color.tga",
+    "Avatars/Professions/Fire_Female_01/Textures/m131_head_color.tga",
+    "Avatars/Professions/Fire_Female_01/Textures/m131_helmet_color.tga",
+    "Avatars/Professions/Fire_Female_01/Textures/m131_mask_color.tga",
+    "Avatars/Professions/Fire_Female_01/Textures/m131_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "fire"
+  },
+  "fire_female_02": {
+   "fbx": "Avatars/Professions/Fire_Female_02/Export/Fire_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Female_02/Textures/m133_body_color.tga",
+    "Avatars/Professions/Fire_Female_02/Textures/m133_flashlight_color.tga",
+    "Avatars/Professions/Fire_Female_02/Textures/m133_head_color.tga",
+    "Avatars/Professions/Fire_Female_02/Textures/m133_helmet_color.tga",
+    "Avatars/Professions/Fire_Female_02/Textures/m133_mask_color.tga",
+    "Avatars/Professions/Fire_Female_02/Textures/m133_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "fire"
+  },
+  "fire_female_03": {
+   "fbx": "Avatars/Professions/Fire_Female_03/Export/Fire_Female_03.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Female_03/Textures/m137_body_color.tga",
+    "Avatars/Professions/Fire_Female_03/Textures/m137_flashlight_color.tga",
+    "Avatars/Professions/Fire_Female_03/Textures/m137_head_color.tga",
+    "Avatars/Professions/Fire_Female_03/Textures/m137_helmet_color.tga",
+    "Avatars/Professions/Fire_Female_03/Textures/m137_mask_color.tga",
+    "Avatars/Professions/Fire_Female_03/Textures/m137_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "fire"
+  },
+  "fire_male_01": {
+   "fbx": "Avatars/Professions/Fire_Male_01/Export/Fire_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_01/Textures/m138_body_color.tga",
+    "Avatars/Professions/Fire_Male_01/Textures/m138_head_color.tga",
+    "Avatars/Professions/Fire_Male_01/Textures/m138_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_02": {
+   "fbx": "Avatars/Professions/Fire_Male_02/Export/Fire_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_02/Textures/m132_body_color.tga",
+    "Avatars/Professions/Fire_Male_02/Textures/m132_head_color.tga",
+    "Avatars/Professions/Fire_Male_02/Textures/m132_helmet_color.tga",
+    "Avatars/Professions/Fire_Male_02/Textures/m132_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_03": {
+   "fbx": "Avatars/Professions/Fire_Male_03/Export/Fire_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_03/Textures/m134_body_color.tga",
+    "Avatars/Professions/Fire_Male_03/Textures/m134_head_color.tga",
+    "Avatars/Professions/Fire_Male_03/Textures/m134_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_04": {
+   "fbx": "Avatars/Professions/Fire_Male_04/Export/Fire_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_04/Textures/m135_body_color.tga",
+    "Avatars/Professions/Fire_Male_04/Textures/m135_flashlight_color.tga",
+    "Avatars/Professions/Fire_Male_04/Textures/m135_head_color.tga",
+    "Avatars/Professions/Fire_Male_04/Textures/m135_helmet_color.tga",
+    "Avatars/Professions/Fire_Male_04/Textures/m135_mask_color.tga",
+    "Avatars/Professions/Fire_Male_04/Textures/m135_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_05": {
+   "fbx": "Avatars/Professions/Fire_Male_05/Export/Fire_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_05/Textures/m136_body_color.tga",
+    "Avatars/Professions/Fire_Male_05/Textures/m136_head_color.tga",
+    "Avatars/Professions/Fire_Male_05/Textures/m136_helmet_color.tga",
+    "Avatars/Professions/Fire_Male_05/Textures/m136_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_06": {
+   "fbx": "Avatars/Professions/Fire_Male_06/Export/Fire_Male_06.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_06/Textures/m130_body_color.tga",
+    "Avatars/Professions/Fire_Male_06/Textures/m130_head_color.tga",
+    "Avatars/Professions/Fire_Male_06/Textures/m130_helmet_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "fire_male_07": {
+   "fbx": "Avatars/Professions/Fire_Male_07/Export/Fire_Male_07.fbx",
+   "tex": [
+    "Avatars/Professions/Fire_Male_07/Textures/m139_body_color.tga",
+    "Avatars/Professions/Fire_Male_07/Textures/m139_flashlight_color.tga",
+    "Avatars/Professions/Fire_Male_07/Textures/m139_head_color.tga",
+    "Avatars/Professions/Fire_Male_07/Textures/m139_helmet_color.tga",
+    "Avatars/Professions/Fire_Male_07/Textures/m139_mask_color.tga",
+    "Avatars/Professions/Fire_Male_07/Textures/m139_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "fire"
+  },
+  "gardener_male_01": {
+   "fbx": "Avatars/Professions/Gardener_Male_01/Export/Gardener_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Gardener_Male_01/Textures/m106_body_color.tga",
+    "Avatars/Professions/Gardener_Male_01/Textures/m106_head_color.tga",
+    "Avatars/Professions/Gardener_Male_01/Textures/m106_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "gardener"
+  },
+  "male_adult_01": {
+   "fbx": "Avatars/Adults/Male_Adult_01/Export/Male_Adult_01.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_01/Textures/m002_body_color.tga",
+    "Avatars/Adults/Male_Adult_01/Textures/m002_head_color.tga",
+    "Avatars/Adults/Male_Adult_01/Textures/m002_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_02": {
+   "fbx": "Avatars/Adults/Male_Adult_02/Export/Male_Adult_02.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_02/Textures/m003_body_color.tga",
+    "Avatars/Adults/Male_Adult_02/Textures/m003_head_color.tga",
+    "Avatars/Adults/Male_Adult_02/Textures/m003_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_03": {
+   "fbx": "Avatars/Adults/Male_Adult_03/Export/Male_Adult_03.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_03/Textures/m004_body_color.tga",
+    "Avatars/Adults/Male_Adult_03/Textures/m004_head_color.tga",
+    "Avatars/Adults/Male_Adult_03/Textures/m004_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_04": {
+   "fbx": "Avatars/Adults/Male_Adult_04/Export/Male_Adult_04.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_04/Textures/m006_body_color.tga",
+    "Avatars/Adults/Male_Adult_04/Textures/m006_head_color.tga",
+    "Avatars/Adults/Male_Adult_04/Textures/m006_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_05": {
+   "fbx": "Avatars/Adults/Male_Adult_05/Export/Male_Adult_05.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_05/Textures/m009_body_color.tga",
+    "Avatars/Adults/Male_Adult_05/Textures/m009_head_color.tga",
+    "Avatars/Adults/Male_Adult_05/Textures/m009_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_06": {
+   "fbx": "Avatars/Adults/Male_Adult_06/Export/Male_Adult_06.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_06/Textures/m011_body_color.tga",
+    "Avatars/Adults/Male_Adult_06/Textures/m011_head_color.tga",
+    "Avatars/Adults/Male_Adult_06/Textures/m011_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_07": {
+   "fbx": "Avatars/Adults/Male_Adult_07/Export/Male_Adult_07.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_07/Textures/m013_body_color.tga",
+    "Avatars/Adults/Male_Adult_07/Textures/m013_head_color.tga",
+    "Avatars/Adults/Male_Adult_07/Textures/m013_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_08": {
+   "fbx": "Avatars/Adults/Male_Adult_08/Export/Male_Adult_08.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_08/Textures/m014_body_color.tga",
+    "Avatars/Adults/Male_Adult_08/Textures/m014_head_color.tga",
+    "Avatars/Adults/Male_Adult_08/Textures/m014_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_09": {
+   "fbx": "Avatars/Adults/Male_Adult_09/Export/Male_Adult_09.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_09/Textures/m017_body_color.tga",
+    "Avatars/Adults/Male_Adult_09/Textures/m017_head_color.tga",
+    "Avatars/Adults/Male_Adult_09/Textures/m017_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_10": {
+   "fbx": "Avatars/Adults/Male_Adult_10/Export/Male_Adult_10.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_10/Textures/m024_body_color.tga",
+    "Avatars/Adults/Male_Adult_10/Textures/m024_head_color.tga",
+    "Avatars/Adults/Male_Adult_10/Textures/m024_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_11": {
+   "fbx": "Avatars/Adults/Male_Adult_11/Export/Male_Adult_11.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_11/Textures/m001_body_color.tga",
+    "Avatars/Adults/Male_Adult_11/Textures/m001_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_12": {
+   "fbx": "Avatars/Adults/Male_Adult_12/Export/Male_Adult_12.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_12/Textures/m007_body_color.tga",
+    "Avatars/Adults/Male_Adult_12/Textures/m007_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_13": {
+   "fbx": "Avatars/Adults/Male_Adult_13/Export/Male_Adult_13.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_13/Textures/m010_body_color.tga",
+    "Avatars/Adults/Male_Adult_13/Textures/m010_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_14": {
+   "fbx": "Avatars/Adults/Male_Adult_14/Export/Male_Adult_14.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_14/Textures/m012_body_color.tga",
+    "Avatars/Adults/Male_Adult_14/Textures/m012_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_15": {
+   "fbx": "Avatars/Adults/Male_Adult_15/Export/Male_Adult_15.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_15/Textures/m204_body_color.tga",
+    "Avatars/Adults/Male_Adult_15/Textures/m204_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_16": {
+   "fbx": "Avatars/Adults/Male_Adult_16/Export/Male_Adult_16.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_16/Textures/m019_body_color.tga",
+    "Avatars/Adults/Male_Adult_16/Textures/m019_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_17": {
+   "fbx": "Avatars/Adults/Male_Adult_17/Export/Male_Adult_17.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_17/Textures/m022_body_color.tga",
+    "Avatars/Adults/Male_Adult_17/Textures/m022_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_18": {
+   "fbx": "Avatars/Adults/Male_Adult_18/Export/Male_Adult_18.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_18/Textures/m023_body_color.tga",
+    "Avatars/Adults/Male_Adult_18/Textures/m023_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_19": {
+   "fbx": "Avatars/Adults/Male_Adult_19/Export/Male_Adult_19.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_19/Textures/m250_body_color.tga",
+    "Avatars/Adults/Male_Adult_19/Textures/m250_head_color.tga",
+    "Avatars/Adults/Male_Adult_19/Textures/m250_keffiyeh_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_20": {
+   "fbx": "Avatars/Adults/Male_Adult_20/Export/Male_Adult_20.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_20/Textures/m027_body_color.tga",
+    "Avatars/Adults/Male_Adult_20/Textures/m027_head_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_adult_21": {
+   "fbx": "Avatars/Adults/Male_Adult_21/Export/Male_Adult_21.fbx",
+   "tex": [
+    "Avatars/Adults/Male_Adult_21/Textures/m251_body_color.tga",
+    "Avatars/Adults/Male_Adult_21/Textures/m251_head_color.tga",
+    "Avatars/Adults/Male_Adult_21/Textures/m251_keffiyeh_color.tga"
+   ],
+   "set": "m",
+   "group": "adult"
+  },
+  "male_child_01": {
+   "fbx": "Avatars/Children/Male_Child_01/Export/Male_Child_01.fbx",
+   "tex": [
+    "Avatars/Children/Male_Child_01/Textures/cm001_body_color.tga",
+    "Avatars/Children/Male_Child_01/Textures/cm001_head_color.tga"
+   ],
+   "set": "m",
+   "group": "child"
+  },
+  "male_child_02": {
+   "fbx": "Avatars/Children/Male_Child_02/Export/Male_Child_02.fbx",
+   "tex": [
+    "Avatars/Children/Male_Child_02/Textures/cm012_body_color.tga",
+    "Avatars/Children/Male_Child_02/Textures/cm012_head_color.tga"
+   ],
+   "set": "m",
+   "group": "child"
+  },
+  "medical_female_01": {
+   "fbx": "Avatars/Professions/Medical_Female_01/Export/Medical_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Female_01/Textures/f152_body_color.tga",
+    "Avatars/Professions/Medical_Female_01/Textures/f152_head_color.tga",
+    "Avatars/Professions/Medical_Female_01/Textures/f152_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "medical"
+  },
+  "medical_female_02": {
+   "fbx": "Avatars/Professions/Medical_Female_02/Export/Medical_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Female_02/Textures/f153_body_color.tga",
+    "Avatars/Professions/Medical_Female_02/Textures/f153_head_color.tga",
+    "Avatars/Professions/Medical_Female_02/Textures/f153_opacity_color.tga",
+    "Avatars/Professions/Medical_Female_02/Textures/f153_stetoskop_color.tga"
+   ],
+   "set": "f",
+   "group": "medical"
+  },
+  "medical_female_03": {
+   "fbx": "Avatars/Professions/Medical_Female_03/Export/Medical_Female_03.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Female_03/Textures/f154_head_color.tga",
+    "Avatars/Professions/Medical_Female_03/Textures/f154_opacity_color.tga",
+    "Avatars/Professions/Medical_Female_03/Textures/f154_body_color_blue.tga"
+   ],
+   "set": "f",
+   "group": "medical"
+  },
+  "medical_male_01": {
+   "fbx": "Avatars/Professions/Medical_Male_01/Export/Medical_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Male_01/Textures/m152_body_color.tga",
+    "Avatars/Professions/Medical_Male_01/Textures/m152_head_color.tga",
+    "Avatars/Professions/Medical_Male_01/Textures/m152_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "medical"
+  },
+  "medical_male_02": {
+   "fbx": "Avatars/Professions/Medical_Male_02/Export/Medical_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Male_02/Textures/m154_head_color.tga",
+    "Avatars/Professions/Medical_Male_02/Textures/m154_opacity_color.tga",
+    "Avatars/Professions/Medical_Male_02/Textures/m154_body_color_blue.tga"
+   ],
+   "set": "m",
+   "group": "medical"
+  },
+  "medical_male_03": {
+   "fbx": "Avatars/Professions/Medical_Male_03/Export/Medical_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Male_03/Textures/m153_body_color.tga",
+    "Avatars/Professions/Medical_Male_03/Textures/m153_head_color.tga",
+    "Avatars/Professions/Medical_Male_03/Textures/m153_stetoskop_color.tga"
+   ],
+   "set": "m",
+   "group": "medical"
+  },
+  "medical_male_04": {
+   "fbx": "Avatars/Professions/Medical_Male_04/Export/Medical_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Male_04/Textures/m162_body_color.tga",
+    "Avatars/Professions/Medical_Male_04/Textures/m162_head_color.tga",
+    "Avatars/Professions/Medical_Male_04/Textures/m162_protection_color.tga"
+   ],
+   "set": "m",
+   "group": "medical"
+  },
+  "medical_male_05": {
+   "fbx": "Avatars/Professions/Medical_Male_05/Export/Medical_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Medical_Male_05/Textures/m163_body_color.tga",
+    "Avatars/Professions/Medical_Male_05/Textures/m163_head_color.tga",
+    "Avatars/Professions/Medical_Male_05/Textures/m163_protection_color.tga"
+   ],
+   "set": "m",
+   "group": "medical"
+  },
+  "military_female_01": {
+   "fbx": "Avatars/Professions/Military_Female_01/Export/Military_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Female_01/Textures/sf003_head_color.tga",
+    "Avatars/Professions/Military_Female_01/Textures/sf003_body_color_acu.tga",
+    "Avatars/Professions/Military_Female_01/Textures/sf003_equipment_color_acu.tga",
+    "Avatars/Professions/Military_Female_01/Textures/sf003_helmet_color_acu.tga"
+   ],
+   "set": "f",
+   "group": "military"
+  },
+  "military_female_02": {
+   "fbx": "Avatars/Professions/Military_Female_02/Export/Military_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Female_02/Textures/sf004_head_color.tga",
+    "Avatars/Professions/Military_Female_02/Textures/sf004_body_color_acu.tga",
+    "Avatars/Professions/Military_Female_02/Textures/sf004_equipment_color_acu.tga",
+    "Avatars/Professions/Military_Female_02/Textures/sf004_helmet_color_acu.tga"
+   ],
+   "set": "f",
+   "group": "military"
+  },
+  "military_male_01": {
+   "fbx": "Avatars/Professions/Military_Male_01/Export/Military_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_01/Textures/sm002_combat_knife_color.tga",
+    "Avatars/Professions/Military_Male_01/Textures/sm002_head_color.tga",
+    "Avatars/Professions/Military_Male_01/Textures/sm002_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_01/Textures/sm002_equipment_color_acu.tga",
+    "Avatars/Professions/Military_Male_01/Textures/sm002_helmet_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "military_male_02": {
+   "fbx": "Avatars/Professions/Military_Male_02/Export/Military_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_02/Textures/sm024_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_02/Textures/sm024_head_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "military_male_03": {
+   "fbx": "Avatars/Professions/Military_Male_03/Export/Military_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_03/Textures/sm004_head_color.tga",
+    "Avatars/Professions/Military_Male_03/Textures/sm004_pistol_color.tga",
+    "Avatars/Professions/Military_Male_03/Textures/sm004_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_03/Textures/sm004_equipment_color_acu.tga",
+    "Avatars/Professions/Military_Male_03/Textures/sm004_helmet_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "military_male_04": {
+   "fbx": "Avatars/Professions/Military_Male_04/Export/Military_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_04/Textures/sm005_head_color.tga",
+    "Avatars/Professions/Military_Male_04/Textures/sm005_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_04/Textures/sm005_equipment_color_acu.tga",
+    "Avatars/Professions/Military_Male_04/Textures/sm005_helmet_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "military_male_05": {
+   "fbx": "Avatars/Professions/Military_Male_05/Export/Military_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_05/Textures/sm022_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_05/Textures/sm022_head_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "military_male_06": {
+   "fbx": "Avatars/Professions/Military_Male_06/Export/Military_Male_06.fbx",
+   "tex": [
+    "Avatars/Professions/Military_Male_06/Textures/sm021_body_color_acu.tga",
+    "Avatars/Professions/Military_Male_06/Textures/sm021_head_color_acu.tga"
+   ],
+   "set": "m",
+   "group": "military"
+  },
+  "pilot_female_01": {
+   "fbx": "Avatars/Professions/Pilot_Female_01/Export/Pilot_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Pilot_Female_01/Textures/f168_body_color.tga",
+    "Avatars/Professions/Pilot_Female_01/Textures/f168_hat_color.tga",
+    "Avatars/Professions/Pilot_Female_01/Textures/f168_head_color.tga"
+   ],
+   "set": "f",
+   "group": "pilot"
+  },
+  "pilot_female_02": {
+   "fbx": "Avatars/Professions/Pilot_Female_02/Export/Pilot_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Pilot_Female_02/Textures/f169_body_color.tga",
+    "Avatars/Professions/Pilot_Female_02/Textures/f169_hat_color.tga",
+    "Avatars/Professions/Pilot_Female_02/Textures/f169_head_color.tga"
+   ],
+   "set": "f",
+   "group": "pilot"
+  },
+  "pilot_male_01": {
+   "fbx": "Avatars/Professions/Pilot_Male_01/Export/Pilot_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Pilot_Male_01/Textures/m150_body_color.tga",
+    "Avatars/Professions/Pilot_Male_01/Textures/m150_head_color.tga"
+   ],
+   "set": "m",
+   "group": "pilot"
+  },
+  "pilot_male_02": {
+   "fbx": "Avatars/Professions/Pilot_Male_02/Export/Pilot_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Pilot_Male_02/Textures/m151_body_color.tga",
+    "Avatars/Professions/Pilot_Male_02/Textures/m151_head_color.tga"
+   ],
+   "set": "m",
+   "group": "pilot"
+  },
+  "pilot_male_03": {
+   "fbx": "Avatars/Professions/Pilot_Male_03/Export/Pilot_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Pilot_Male_03/Textures/m167_body_color.tga",
+    "Avatars/Professions/Pilot_Male_03/Textures/m167_head_color.tga"
+   ],
+   "set": "m",
+   "group": "pilot"
+  },
+  "police_female_01": {
+   "fbx": "Avatars/Professions/Police_Female_01/Export/Police_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Female_01/Textures/m157_body_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_equipment_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_head_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_helmet_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_machinegun_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_opacity_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_pistol_color.tga",
+    "Avatars/Professions/Police_Female_01/Textures/m157_shotgun_color.tga"
+   ],
+   "set": "f",
+   "group": "police"
+  },
+  "police_male_01": {
+   "fbx": "Avatars/Professions/Police_Male_01/Export/Police_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_01/Textures/m220_body_color.tga",
+    "Avatars/Professions/Police_Male_01/Textures/m220_equipment_color.tga",
+    "Avatars/Professions/Police_Male_01/Textures/m220_head_color.tga",
+    "Avatars/Professions/Police_Male_01/Textures/m220_pistol_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_02": {
+   "fbx": "Avatars/Professions/Police_Male_02/Export/Police_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_02/Textures/m158_body_color.tga",
+    "Avatars/Professions/Police_Male_02/Textures/m158_equipment_color.tga",
+    "Avatars/Professions/Police_Male_02/Textures/m158_head_color.tga",
+    "Avatars/Professions/Police_Male_02/Textures/m158_helmet_color.tga",
+    "Avatars/Professions/Police_Male_02/Textures/m158_opacity_color.tga",
+    "Avatars/Professions/Police_Male_02/Textures/m158_pistol_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_03": {
+   "fbx": "Avatars/Professions/Police_Male_03/Export/Police_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_03/Textures/m156_body_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m156_equipment_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m156_head_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m156_pistol_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m172_body_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m172_equipment_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m172_head_color.tga",
+    "Avatars/Professions/Police_Male_03/Textures/m172_pistol_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_04": {
+   "fbx": "Avatars/Professions/Police_Male_04/Export/Police_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_04/Textures/m173_body_color.tga",
+    "Avatars/Professions/Police_Male_04/Textures/m173_equipment_color.tga",
+    "Avatars/Professions/Police_Male_04/Textures/m173_head_color.tga",
+    "Avatars/Professions/Police_Male_04/Textures/m173_pistol_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_05": {
+   "fbx": "Avatars/Professions/Police_Male_05/Export/Police_Male_05.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_05/Textures/m169_body_color.tga",
+    "Avatars/Professions/Police_Male_05/Textures/m169_head_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_06": {
+   "fbx": "Avatars/Professions/Police_Male_06/Export/Police_Male_06.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_06/Textures/m175_body_color.tga",
+    "Avatars/Professions/Police_Male_06/Textures/m175_head_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "police_male_07": {
+   "fbx": "Avatars/Professions/Police_Male_07/Export/Police_Male_07.fbx",
+   "tex": [
+    "Avatars/Professions/Police_Male_07/Textures/m176_body_color.tga",
+    "Avatars/Professions/Police_Male_07/Textures/m176_head_color.tga"
+   ],
+   "set": "m",
+   "group": "police"
+  },
+  "security_female_01": {
+   "fbx": "Avatars/Professions/Security_Female_01/Export/Security_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Security_Female_01/Textures/f170_body_color.tga",
+    "Avatars/Professions/Security_Female_01/Textures/f170_hat_color.tga",
+    "Avatars/Professions/Security_Female_01/Textures/f170_head_color.tga",
+    "Avatars/Professions/Security_Female_01/Textures/f170_pistol_color.tga"
+   ],
+   "set": "f",
+   "group": "security"
+  },
+  "security_male_01": {
+   "fbx": "Avatars/Professions/Security_Male_01/Export/Security_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Security_Male_01/Textures/m171_body_color.tga",
+    "Avatars/Professions/Security_Male_01/Textures/m171_equipment_color.tga",
+    "Avatars/Professions/Security_Male_01/Textures/m171_head_color.tga"
+   ],
+   "set": "m",
+   "group": "security"
+  },
+  "sports_female_01": {
+   "fbx": "Avatars/Professions/Sports_Female_01/Export/Sports_Female_01.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Female_01/Textures/f021_body_color.tga",
+    "Avatars/Professions/Sports_Female_01/Textures/f021_head_color.tga"
+   ],
+   "set": "f",
+   "group": "sports"
+  },
+  "sports_female_02": {
+   "fbx": "Avatars/Professions/Sports_Female_02/Export/Sports_Female_02.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Female_02/Textures/f013_body_color.tga",
+    "Avatars/Professions/Sports_Female_02/Textures/f013_head_color.tga",
+    "Avatars/Professions/Sports_Female_02/Textures/f013_opacity_color.tga"
+   ],
+   "set": "f",
+   "group": "sports"
+  },
+  "sports_male_01": {
+   "fbx": "Avatars/Professions/Sports_Male_01/Export/Sports_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Male_01/Textures/m021_body_color.tga",
+    "Avatars/Professions/Sports_Male_01/Textures/m021_head_color.tga"
+   ],
+   "set": "m",
+   "group": "sports"
+  },
+  "sports_male_02": {
+   "fbx": "Avatars/Professions/Sports_Male_02/Export/Sports_Male_02.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Male_02/Textures/m301_body_color.tga",
+    "Avatars/Professions/Sports_Male_02/Textures/m301_head_color.tga"
+   ],
+   "set": "m",
+   "group": "sports"
+  },
+  "sports_male_03": {
+   "fbx": "Avatars/Professions/Sports_Male_03/Export/Sports_Male_03.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Male_03/Textures/m300_body_color.tga",
+    "Avatars/Professions/Sports_Male_03/Textures/m300_head_color.tga",
+    "Avatars/Professions/Sports_Male_03/Textures/m300_opacity_color.tga"
+   ],
+   "set": "m",
+   "group": "sports"
+  },
+  "sports_male_04": {
+   "fbx": "Avatars/Professions/Sports_Male_04/Export/Sports_Male_04.fbx",
+   "tex": [
+    "Avatars/Professions/Sports_Male_04/Textures/m026_body_color.tga",
+    "Avatars/Professions/Sports_Male_04/Textures/m026_head_color.tga"
+   ],
+   "set": "m",
+   "group": "sports"
+  },
+  "wood_male_01": {
+   "fbx": "Avatars/Professions/Wood_Male_01/Export/Wood_Male_01.fbx",
+   "tex": [
+    "Avatars/Professions/Wood_Male_01/Textures/m110_body_color.tga",
+    "Avatars/Professions/Wood_Male_01/Textures/m110_head_color.tga"
+   ],
+   "set": "m",
+   "group": "wood"
+  }
+ },
+ "clips": {
+  "m_idle": "Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx",
+  "f_idle": "Animations/all_animations_max_motextr_static/f_idle_neutral_01.max.fbx",
+  "m_walk": "Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
+  "f_walk": "Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx",
+  "m_run": "Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx",
+  "f_run": "Animations/all_animations_max_motextr_xy/f_run_neutral_01.max.fbx",
+  "m_talk": "Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx"
+ },
+ "atlas": {
+  "computer": 2048,
+  "phone": 1024,
+  "quality": 82
+ }
 }

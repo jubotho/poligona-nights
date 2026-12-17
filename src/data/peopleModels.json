@@ -1,39 +1,76 @@
 {
  "bodies": {
-  "male_adult": {
-   "set": "m",
-   "triangles": 7440,
-   "vertices": 4687,
-   "bones": 22,
-   "height": 1.823,
-   "hips": 0.895,
-   "facing": 1.571,
-   "bytes": {
-    "glb": 317916,
-    "atlas": {
-     "computer": 460116,
-     "phone": 138316
-    }
-   }
-  },
-  "female_adult": {
+  "business_female_01": {
    "set": "f",
-   "triangles": 8732,
-   "vertices": 5436,
+   "group": "business",
+   "triangles": 8966,
+   "vertices": 5998,
    "bones": 22,
-   "height": 1.739,
+   "height": 1.74,
    "hips": 0.923,
    "facing": 1.571,
    "bytes": {
-    "glb": 367668,
+    "glb": 400500,
     "atlas": {
-     "computer": 443692,
-     "phone": 133406
+     "computer": 422204,
+     "phone": 118400
     }
    }
   },
-  "business_male": {
+  "business_female_02": {
+   "set": "f",
+   "group": "business",
+   "triangles": 8640,
+   "vertices": 5671,
+   "bones": 22,
+   "height": 1.729,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 380264,
+    "atlas": {
+     "computer": 791208,
+     "phone": 219258
+    }
+   }
+  },
+  "business_female_03": {
+   "set": "f",
+   "group": "business",
+   "triangles": 8438,
+   "vertices": 5680,
+   "bones": 22,
+   "height": 1.743,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 379512,
+    "atlas": {
+     "computer": 361776,
+     "phone": 111768
+    }
+   }
+  },
+  "business_female_04": {
+   "set": "f",
+   "group": "business",
+   "triangles": 8270,
+   "vertices": 5180,
+   "bones": 22,
+   "height": 1.73,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 350508,
+    "atlas": {
+     "computer": 239414,
+     "phone": 94094
+    }
+   }
+  },
+  "business_male_01": {
    "set": "m",
+   "group": "business",
    "triangles": 7435,
    "vertices": 4609,
    "bones": 22,
@@ -48,8 +85,587 @@
     }
    }
   },
-  "girl": {
+  "business_male_02": {
+   "set": "m",
+   "group": "business",
+   "triangles": 7448,
+   "vertices": 4587,
+   "bones": 22,
+   "height": 1.822,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 312304,
+    "atlas": {
+     "computer": 261146,
+     "phone": 81626
+    }
+   }
+  },
+  "business_male_03": {
+   "set": "m",
+   "group": "business",
+   "triangles": 7810,
+   "vertices": 4843,
+   "bones": 22,
+   "height": 1.818,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 328780,
+    "atlas": {
+     "computer": 376044,
+     "phone": 117260
+    }
+   }
+  },
+  "business_male_04": {
+   "set": "m",
+   "group": "business",
+   "triangles": 7326,
+   "vertices": 4412,
+   "bones": 22,
+   "height": 1.8,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 301756,
+    "atlas": {
+     "computer": 102678,
+     "phone": 28844
+    }
+   }
+  },
+  "business_male_05": {
+   "set": "m",
+   "group": "business",
+   "triangles": 7164,
+   "vertices": 4450,
+   "bones": 22,
+   "height": 1.801,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 302908,
+    "atlas": {
+     "computer": 133632,
+     "phone": 38138
+    }
+   }
+  },
+  "business_male_06": {
+   "set": "m",
+   "group": "business",
+   "triangles": 6950,
+   "vertices": 4150,
+   "bones": 23,
+   "height": 1.809,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 284924,
+    "atlas": {
+     "computer": 99516,
+     "phone": 32740
+    }
+   }
+  },
+  "business_male_07": {
+   "set": "m",
+   "group": "business",
+   "triangles": 6722,
+   "vertices": 4004,
+   "bones": 22,
+   "height": 1.795,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 275284,
+    "atlas": {
+     "computer": 182646,
+     "phone": 47548
+    }
+   }
+  },
+  "chef_female_01": {
    "set": "f",
+   "group": "chef",
+   "triangles": 7460,
+   "vertices": 4885,
+   "bones": 22,
+   "height": 1.733,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 329192,
+    "atlas": {
+     "computer": 91568,
+     "phone": 32726
+    }
+   }
+  },
+  "construction_female_01": {
+   "set": "f",
+   "group": "construction",
+   "triangles": 8662,
+   "vertices": 5507,
+   "bones": 22,
+   "height": 1.772,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 371164,
+    "atlas": {
+     "computer": 167888,
+     "phone": 56458
+    }
+   }
+  },
+  "construction_male_01": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 10260,
+   "vertices": 7542,
+   "bones": 22,
+   "height": 1.848,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 494636,
+    "atlas": {
+     "computer": 447584,
+     "phone": 178756
+    }
+   }
+  },
+  "construction_male_02": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 8152,
+   "vertices": 5042,
+   "bones": 22,
+   "height": 1.841,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 342068,
+    "atlas": {
+     "computer": 157340,
+     "phone": 48688
+    }
+   }
+  },
+  "construction_male_03": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 9376,
+   "vertices": 6450,
+   "bones": 22,
+   "height": 1.847,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 428244,
+    "atlas": {
+     "computer": 219910,
+     "phone": 70214
+    }
+   }
+  },
+  "construction_male_04": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 9988,
+   "vertices": 6812,
+   "bones": 22,
+   "height": 1.846,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 452140,
+    "atlas": {
+     "computer": 233778,
+     "phone": 79482
+    }
+   }
+  },
+  "construction_male_05": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 7848,
+   "vertices": 4792,
+   "bones": 22,
+   "height": 1.842,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 326224,
+    "atlas": {
+     "computer": 144804,
+     "phone": 48558
+    }
+   }
+  },
+  "construction_male_06": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 9498,
+   "vertices": 6495,
+   "bones": 22,
+   "height": 1.851,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 431448,
+    "atlas": {
+     "computer": 209464,
+     "phone": 71690
+    }
+   }
+  },
+  "construction_male_07": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 8058,
+   "vertices": 4972,
+   "bones": 22,
+   "height": 1.838,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 337532,
+    "atlas": {
+     "computer": 161452,
+     "phone": 53012
+    }
+   }
+  },
+  "construction_male_08": {
+   "set": "m",
+   "group": "construction",
+   "triangles": 8474,
+   "vertices": 5394,
+   "bones": 22,
+   "height": 1.832,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 363752,
+    "atlas": {
+     "computer": 199396,
+     "phone": 60690
+    }
+   }
+  },
+  "delivery_male_01": {
+   "set": "m",
+   "group": "delivery",
+   "triangles": 6800,
+   "vertices": 4158,
+   "bones": 23,
+   "height": 1.815,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 284556,
+    "atlas": {
+     "computer": 249762,
+     "phone": 66494
+    }
+   }
+  },
+  "female_adult_01": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8732,
+   "vertices": 5436,
+   "bones": 22,
+   "height": 1.739,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 367668,
+    "atlas": {
+     "computer": 443692,
+     "phone": 133406
+    }
+   }
+  },
+  "female_adult_02": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8940,
+   "vertices": 5600,
+   "bones": 22,
+   "height": 1.731,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 378132,
+    "atlas": {
+     "computer": 485768,
+     "phone": 121668
+    }
+   }
+  },
+  "female_adult_03": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 9208,
+   "vertices": 6111,
+   "bones": 22,
+   "height": 1.739,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 408324,
+    "atlas": {
+     "computer": 497422,
+     "phone": 145556
+    }
+   }
+  },
+  "female_adult_04": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 9284,
+   "vertices": 6016,
+   "bones": 22,
+   "height": 1.762,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 403412,
+    "atlas": {
+     "computer": 449356,
+     "phone": 142808
+    }
+   }
+  },
+  "female_adult_05": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8288,
+   "vertices": 5571,
+   "bones": 22,
+   "height": 1.736,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 372548,
+    "atlas": {
+     "computer": 486386,
+     "phone": 124678
+    }
+   }
+  },
+  "female_adult_06": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 6992,
+   "vertices": 4372,
+   "bones": 22,
+   "height": 1.735,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 297600,
+    "atlas": {
+     "computer": 283872,
+     "phone": 143064
+    }
+   }
+  },
+  "female_adult_07": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8308,
+   "vertices": 5233,
+   "bones": 23,
+   "height": 1.722,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 353756,
+    "atlas": {
+     "computer": 484348,
+     "phone": 137326
+    }
+   }
+  },
+  "female_adult_08": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8276,
+   "vertices": 5274,
+   "bones": 22,
+   "height": 1.735,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 355908,
+    "atlas": {
+     "computer": 423220,
+     "phone": 121900
+    }
+   }
+  },
+  "female_adult_09": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 9032,
+   "vertices": 5712,
+   "bones": 22,
+   "height": 1.735,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 384916,
+    "atlas": {
+     "computer": 493594,
+     "phone": 133804
+    }
+   }
+  },
+  "female_adult_10": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 6460,
+   "vertices": 4227,
+   "bones": 22,
+   "height": 1.734,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 286304,
+    "atlas": {
+     "computer": 80390,
+     "phone": 35912
+    }
+   }
+  },
+  "female_adult_11": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8896,
+   "vertices": 6179,
+   "bones": 22,
+   "height": 1.736,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 410224,
+    "atlas": {
+     "computer": 376588,
+     "phone": 108920
+    }
+   }
+  },
+  "female_adult_12": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8774,
+   "vertices": 5490,
+   "bones": 22,
+   "height": 1.726,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 370940,
+    "atlas": {
+     "computer": 382002,
+     "phone": 116950
+    }
+   }
+  },
+  "female_adult_13": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8708,
+   "vertices": 5660,
+   "bones": 22,
+   "height": 1.751,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 379996,
+    "atlas": {
+     "computer": 496526,
+     "phone": 146016
+    }
+   }
+  },
+  "female_adult_14": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8724,
+   "vertices": 5669,
+   "bones": 22,
+   "height": 1.739,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 380700,
+    "atlas": {
+     "computer": 621508,
+     "phone": 158124
+    }
+   }
+  },
+  "female_adult_15": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 9832,
+   "vertices": 6532,
+   "bones": 22,
+   "height": 1.739,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 435596,
+    "atlas": {
+     "computer": 466214,
+     "phone": 137458
+    }
+   }
+  },
+  "female_adult_16": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 4344,
+   "vertices": 2833,
+   "bones": 22,
+   "height": 1.734,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 195584,
+    "atlas": {
+     "computer": 73354,
+     "phone": 22178
+    }
+   }
+  },
+  "female_adult_17": {
+   "set": "f",
+   "group": "adult",
+   "triangles": 8516,
+   "vertices": 5210,
+   "bones": 22,
+   "height": 1.751,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 353724,
+    "atlas": {
+     "computer": 504958,
+     "phone": 147714
+    }
+   }
+  },
+  "female_child_01": {
+   "set": "f",
+   "group": "child",
    "triangles": 7102,
    "vertices": 4224,
    "bones": 23,
@@ -61,6 +677,1307 @@
     "atlas": {
      "computer": 127380,
      "phone": 42036
+    }
+   }
+  },
+  "female_child_02": {
+   "set": "f",
+   "group": "child",
+   "triangles": 6870,
+   "vertices": 4210,
+   "bones": 22,
+   "height": 1.437,
+   "hips": 0.757,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 287824,
+    "atlas": {
+     "computer": 91698,
+     "phone": 32274
+    }
+   }
+  },
+  "female_party_01": {
+   "set": "f",
+   "group": "party",
+   "triangles": 10254,
+   "vertices": 7233,
+   "bones": 22,
+   "height": 1.753,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 477440,
+    "atlas": {
+     "computer": 553926,
+     "phone": 179180
+    }
+   }
+  },
+  "female_party_02": {
+   "set": "f",
+   "group": "party",
+   "triangles": 9874,
+   "vertices": 6730,
+   "bones": 22,
+   "height": 1.788,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 446924,
+    "atlas": {
+     "computer": 562122,
+     "phone": 162352
+    }
+   }
+  },
+  "fire_female_01": {
+   "set": "f",
+   "group": "fire",
+   "triangles": 11988,
+   "vertices": 9427,
+   "bones": 22,
+   "height": 1.873,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 610572,
+    "atlas": {
+     "computer": 409138,
+     "phone": 172802
+    }
+   }
+  },
+  "fire_female_02": {
+   "set": "f",
+   "group": "fire",
+   "triangles": 11932,
+   "vertices": 8924,
+   "bones": 23,
+   "height": 1.861,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 582136,
+    "atlas": {
+     "computer": 383774,
+     "phone": 167388
+    }
+   }
+  },
+  "fire_female_03": {
+   "set": "f",
+   "group": "fire",
+   "triangles": 11950,
+   "vertices": 9594,
+   "bones": 22,
+   "height": 1.855,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 619644,
+    "atlas": {
+     "computer": 457020,
+     "phone": 168538
+    }
+   }
+  },
+  "fire_male_01": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 8551,
+   "vertices": 5826,
+   "bones": 22,
+   "height": 1.857,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 388248,
+    "atlas": {
+     "computer": 183346,
+     "phone": 61864
+    }
+   }
+  },
+  "fire_male_02": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 8084,
+   "vertices": 5410,
+   "bones": 23,
+   "height": 1.861,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 362336,
+    "atlas": {
+     "computer": 298488,
+     "phone": 119760
+    }
+   }
+  },
+  "fire_male_03": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 8645,
+   "vertices": 5648,
+   "bones": 22,
+   "height": 1.857,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 378912,
+    "atlas": {
+     "computer": 244066,
+     "phone": 74214
+    }
+   }
+  },
+  "fire_male_04": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 13197,
+   "vertices": 9775,
+   "bones": 22,
+   "height": 1.857,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 637332,
+    "atlas": {
+     "computer": 450784,
+     "phone": 191142
+    }
+   }
+  },
+  "fire_male_05": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 7516,
+   "vertices": 5026,
+   "bones": 22,
+   "height": 1.845,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 337260,
+    "atlas": {
+     "computer": 303160,
+     "phone": 126822
+    }
+   }
+  },
+  "fire_male_06": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 7678,
+   "vertices": 4901,
+   "bones": 22,
+   "height": 1.873,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 331212,
+    "atlas": {
+     "computer": 236372,
+     "phone": 72890
+    }
+   }
+  },
+  "fire_male_07": {
+   "set": "m",
+   "group": "fire",
+   "triangles": 13053,
+   "vertices": 9941,
+   "bones": 22,
+   "height": 1.857,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 645764,
+    "atlas": {
+     "computer": 394642,
+     "phone": 177074
+    }
+   }
+  },
+  "gardener_male_01": {
+   "set": "m",
+   "group": "gardener",
+   "triangles": 7470,
+   "vertices": 4637,
+   "bones": 22,
+   "height": 1.812,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 315236,
+    "atlas": {
+     "computer": 417966,
+     "phone": 124746
+    }
+   }
+  },
+  "male_adult_01": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7440,
+   "vertices": 4687,
+   "bones": 22,
+   "height": 1.823,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 317916,
+    "atlas": {
+     "computer": 460116,
+     "phone": 138316
+    }
+   }
+  },
+  "male_adult_02": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7312,
+   "vertices": 4433,
+   "bones": 22,
+   "height": 1.822,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 302912,
+    "atlas": {
+     "computer": 356458,
+     "phone": 111922
+    }
+   }
+  },
+  "male_adult_03": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7200,
+   "vertices": 4426,
+   "bones": 22,
+   "height": 1.806,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 301784,
+    "atlas": {
+     "computer": 753820,
+     "phone": 214124
+    }
+   }
+  },
+  "male_adult_04": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 8684,
+   "vertices": 5448,
+   "bones": 22,
+   "height": 1.868,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 368028,
+    "atlas": {
+     "computer": 496692,
+     "phone": 137682
+    }
+   }
+  },
+  "male_adult_05": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7836,
+   "vertices": 4883,
+   "bones": 22,
+   "height": 1.812,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 331192,
+    "atlas": {
+     "computer": 448428,
+     "phone": 131970
+    }
+   }
+  },
+  "male_adult_06": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7456,
+   "vertices": 4569,
+   "bones": 22,
+   "height": 1.831,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 311384,
+    "atlas": {
+     "computer": 574902,
+     "phone": 168942
+    }
+   }
+  },
+  "male_adult_07": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7588,
+   "vertices": 4633,
+   "bones": 22,
+   "height": 1.82,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 315692,
+    "atlas": {
+     "computer": 261736,
+     "phone": 70940
+    }
+   }
+  },
+  "male_adult_08": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7364,
+   "vertices": 4482,
+   "bones": 22,
+   "height": 1.825,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 305940,
+    "atlas": {
+     "computer": 418164,
+     "phone": 133970
+    }
+   }
+  },
+  "male_adult_09": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7428,
+   "vertices": 4479,
+   "bones": 22,
+   "height": 1.821,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 306120,
+    "atlas": {
+     "computer": 469620,
+     "phone": 137018
+    }
+   }
+  },
+  "male_adult_10": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6732,
+   "vertices": 4109,
+   "bones": 22,
+   "height": 1.829,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 281296,
+    "atlas": {
+     "computer": 414760,
+     "phone": 129184
+    }
+   }
+  },
+  "male_adult_11": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6740,
+   "vertices": 3997,
+   "bones": 22,
+   "height": 1.802,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 275136,
+    "atlas": {
+     "computer": 159302,
+     "phone": 42178
+    }
+   }
+  },
+  "male_adult_12": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6722,
+   "vertices": 4043,
+   "bones": 22,
+   "height": 1.806,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 277508,
+    "atlas": {
+     "computer": 232428,
+     "phone": 55676
+    }
+   }
+  },
+  "male_adult_13": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6710,
+   "vertices": 3949,
+   "bones": 22,
+   "height": 1.805,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 272248,
+    "atlas": {
+     "computer": 197002,
+     "phone": 45632
+    }
+   }
+  },
+  "male_adult_14": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6842,
+   "vertices": 4090,
+   "bones": 22,
+   "height": 1.795,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 280844,
+    "atlas": {
+     "computer": 148230,
+     "phone": 40716
+    }
+   }
+  },
+  "male_adult_15": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7292,
+   "vertices": 4517,
+   "bones": 22,
+   "height": 1.818,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 307488,
+    "atlas": {
+     "computer": 145816,
+     "phone": 43646
+    }
+   }
+  },
+  "male_adult_16": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7064,
+   "vertices": 4237,
+   "bones": 22,
+   "height": 1.809,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 290524,
+    "atlas": {
+     "computer": 172164,
+     "phone": 48286
+    }
+   }
+  },
+  "male_adult_17": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7084,
+   "vertices": 4341,
+   "bones": 22,
+   "height": 1.812,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 296324,
+    "atlas": {
+     "computer": 167894,
+     "phone": 44200
+    }
+   }
+  },
+  "male_adult_18": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6434,
+   "vertices": 4043,
+   "bones": 22,
+   "height": 1.813,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 275748,
+    "atlas": {
+     "computer": 102822,
+     "phone": 29440
+    }
+   }
+  },
+  "male_adult_19": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6732,
+   "vertices": 4301,
+   "bones": 22,
+   "height": 1.81,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 292060,
+    "atlas": {
+     "computer": 220776,
+     "phone": 69062
+    }
+   }
+  },
+  "male_adult_20": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 7120,
+   "vertices": 4250,
+   "bones": 22,
+   "height": 1.805,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 291460,
+    "atlas": {
+     "computer": 133022,
+     "phone": 35778
+    }
+   }
+  },
+  "male_adult_21": {
+   "set": "m",
+   "group": "adult",
+   "triangles": 6682,
+   "vertices": 4337,
+   "bones": 22,
+   "height": 1.817,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 293756,
+    "atlas": {
+     "computer": 258814,
+     "phone": 82362
+    }
+   }
+  },
+  "male_child_01": {
+   "set": "m",
+   "group": "child",
+   "triangles": 6660,
+   "vertices": 3936,
+   "bones": 22,
+   "height": 1.434,
+   "hips": 0.707,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 271084,
+    "atlas": {
+     "computer": 133128,
+     "phone": 40522
+    }
+   }
+  },
+  "male_child_02": {
+   "set": "m",
+   "group": "child",
+   "triangles": 7310,
+   "vertices": 4463,
+   "bones": 22,
+   "height": 1.425,
+   "hips": 0.707,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 304596,
+    "atlas": {
+     "computer": 123236,
+     "phone": 33228
+    }
+   }
+  },
+  "medical_female_01": {
+   "set": "f",
+   "group": "medical",
+   "triangles": 8328,
+   "vertices": 5274,
+   "bones": 22,
+   "height": 1.736,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 356236,
+    "atlas": {
+     "computer": 331702,
+     "phone": 106922
+    }
+   }
+  },
+  "medical_female_02": {
+   "set": "f",
+   "group": "medical",
+   "triangles": 9264,
+   "vertices": 5967,
+   "bones": 22,
+   "height": 1.73,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 400600,
+    "atlas": {
+     "computer": 246104,
+     "phone": 101902
+    }
+   }
+  },
+  "medical_female_03": {
+   "set": "f",
+   "group": "medical",
+   "triangles": 7536,
+   "vertices": 4695,
+   "bones": 22,
+   "height": 1.735,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 319008,
+    "atlas": {
+     "computer": 458394,
+     "phone": 139648
+    }
+   }
+  },
+  "medical_male_01": {
+   "set": "m",
+   "group": "medical",
+   "triangles": 7581,
+   "vertices": 4764,
+   "bones": 22,
+   "height": 1.806,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 323000,
+    "atlas": {
+     "computer": 418444,
+     "phone": 128758
+    }
+   }
+  },
+  "medical_male_02": {
+   "set": "m",
+   "group": "medical",
+   "triangles": 7514,
+   "vertices": 4635,
+   "bones": 22,
+   "height": 1.831,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 315456,
+    "atlas": {
+     "computer": 567046,
+     "phone": 174572
+    }
+   }
+  },
+  "medical_male_03": {
+   "set": "m",
+   "group": "medical",
+   "triangles": 8126,
+   "vertices": 5210,
+   "bones": 22,
+   "height": 1.795,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 351332,
+    "atlas": {
+     "computer": 142798,
+     "phone": 44628
+    }
+   }
+  },
+  "medical_male_04": {
+   "set": "m",
+   "group": "medical",
+   "triangles": 8240,
+   "vertices": 4972,
+   "bones": 22,
+   "height": 1.817,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 338632,
+    "atlas": {
+     "computer": 206866,
+     "phone": 65750
+    }
+   }
+  },
+  "medical_male_05": {
+   "set": "m",
+   "group": "medical",
+   "triangles": 9158,
+   "vertices": 5620,
+   "bones": 22,
+   "height": 1.814,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 380532,
+    "atlas": {
+     "computer": 235750,
+     "phone": 75942
+    }
+   }
+  },
+  "military_female_01": {
+   "set": "f",
+   "group": "military",
+   "triangles": 13015,
+   "vertices": 9565,
+   "bones": 22,
+   "height": 1.772,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 624644,
+    "atlas": {
+     "computer": 538504,
+     "phone": 154152
+    }
+   }
+  },
+  "military_female_02": {
+   "set": "f",
+   "group": "military",
+   "triangles": 12957,
+   "vertices": 9581,
+   "bones": 22,
+   "height": 1.772,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 625192,
+    "atlas": {
+     "computer": 538918,
+     "phone": 151846
+    }
+   }
+  },
+  "military_male_01": {
+   "set": "m",
+   "group": "military",
+   "triangles": 14723,
+   "vertices": 11680,
+   "bones": 22,
+   "height": 1.841,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 753200,
+    "atlas": {
+     "computer": 491264,
+     "phone": 136650
+    }
+   },
+   "weaponsLeftOut": [
+    "sm002_combat_knife"
+   ]
+  },
+  "military_male_02": {
+   "set": "m",
+   "group": "military",
+   "triangles": 8231,
+   "vertices": 5166,
+   "bones": 22,
+   "height": 1.808,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 349384,
+    "atlas": {
+     "computer": 341442,
+     "phone": 97754
+    }
+   }
+  },
+  "military_male_03": {
+   "set": "m",
+   "group": "military",
+   "triangles": 14636,
+   "vertices": 10924,
+   "bones": 22,
+   "height": 1.847,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 710276,
+    "atlas": {
+     "computer": 492240,
+     "phone": 133676
+    }
+   },
+   "weaponsLeftOut": [
+    "sm004_pistol"
+   ]
+  },
+  "military_male_04": {
+   "set": "m",
+   "group": "military",
+   "triangles": 14907,
+   "vertices": 11731,
+   "bones": 22,
+   "height": 1.845,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 757184,
+    "atlas": {
+     "computer": 489392,
+     "phone": 135184
+    }
+   }
+  },
+  "military_male_05": {
+   "set": "m",
+   "group": "military",
+   "triangles": 7510,
+   "vertices": 4667,
+   "bones": 22,
+   "height": 1.825,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 317292,
+    "atlas": {
+     "computer": 307404,
+     "phone": 94476
+    }
+   }
+  },
+  "military_male_06": {
+   "set": "m",
+   "group": "military",
+   "triangles": 7386,
+   "vertices": 4559,
+   "bones": 22,
+   "height": 1.815,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 310460,
+    "atlas": {
+     "computer": 283260,
+     "phone": 84484
+    }
+   }
+  },
+  "pilot_female_01": {
+   "set": "f",
+   "group": "pilot",
+   "triangles": 8288,
+   "vertices": 5142,
+   "bones": 22,
+   "height": 1.775,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 348624,
+    "atlas": {
+     "computer": 145944,
+     "phone": 48578
+    }
+   }
+  },
+  "pilot_female_02": {
+   "set": "f",
+   "group": "pilot",
+   "triangles": 8458,
+   "vertices": 5291,
+   "bones": 22,
+   "height": 1.773,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 357860,
+    "atlas": {
+     "computer": 156164,
+     "phone": 48908
+    }
+   }
+  },
+  "pilot_male_01": {
+   "set": "m",
+   "group": "pilot",
+   "triangles": 7664,
+   "vertices": 4962,
+   "bones": 23,
+   "height": 1.836,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 334860,
+    "atlas": {
+     "computer": 79600,
+     "phone": 24150
+    }
+   }
+  },
+  "pilot_male_02": {
+   "set": "m",
+   "group": "pilot",
+   "triangles": 7798,
+   "vertices": 5068,
+   "bones": 22,
+   "height": 1.836,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 341388,
+    "atlas": {
+     "computer": 92304,
+     "phone": 27918
+    }
+   }
+  },
+  "pilot_male_03": {
+   "set": "m",
+   "group": "pilot",
+   "triangles": 7816,
+   "vertices": 4885,
+   "bones": 22,
+   "height": 1.854,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 331184,
+    "atlas": {
+     "computer": 144880,
+     "phone": 44920
+    }
+   }
+  },
+  "police_female_01": {
+   "set": "f",
+   "group": "police",
+   "triangles": 9583,
+   "vertices": 7337,
+   "bones": 22,
+   "height": 1.853,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 479004,
+    "atlas": {
+     "computer": 202668,
+     "phone": 79946
+    }
+   },
+   "weaponsLeftOut": [
+    "m157_pistol",
+    "m157_shotgun",
+    "m157_machinegun"
+   ]
+  },
+  "police_male_01": {
+   "set": "m",
+   "group": "police",
+   "triangles": 8140,
+   "vertices": 5122,
+   "bones": 22,
+   "height": 1.808,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 346448,
+    "atlas": {
+     "computer": 159200,
+     "phone": 46290
+    }
+   },
+   "weaponsLeftOut": [
+    "m220_pistol"
+   ]
+  },
+  "police_male_02": {
+   "set": "m",
+   "group": "police",
+   "triangles": 9787,
+   "vertices": 7128,
+   "bones": 22,
+   "height": 1.842,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 468588,
+    "atlas": {
+     "computer": 150656,
+     "phone": 59338
+    }
+   },
+   "weaponsLeftOut": [
+    "m158_pistol"
+   ]
+  },
+  "police_male_03": {
+   "set": "m",
+   "group": "police",
+   "triangles": 11898,
+   "vertices": 8487,
+   "bones": 22,
+   "height": 1.854,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 557572,
+    "atlas": {
+     "computer": 180730,
+     "phone": 54494
+    }
+   },
+   "weaponsLeftOut": [
+    "m172_pistol"
+   ]
+  },
+  "police_male_04": {
+   "set": "m",
+   "group": "police",
+   "triangles": 12020,
+   "vertices": 8722,
+   "bones": 22,
+   "height": 1.818,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 571328,
+    "atlas": {
+     "computer": 198888,
+     "phone": 56104
+    }
+   },
+   "weaponsLeftOut": [
+    "m173_pistol"
+   ]
+  },
+  "police_male_05": {
+   "set": "m",
+   "group": "police",
+   "triangles": 7694,
+   "vertices": 4749,
+   "bones": 22,
+   "height": 1.854,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 322876,
+    "atlas": {
+     "computer": 116156,
+     "phone": 38092
+    }
+   }
+  },
+  "police_male_06": {
+   "set": "m",
+   "group": "police",
+   "triangles": 7492,
+   "vertices": 4526,
+   "bones": 22,
+   "height": 1.811,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 309152,
+    "atlas": {
+     "computer": 147912,
+     "phone": 41170
+    }
+   }
+  },
+  "police_male_07": {
+   "set": "m",
+   "group": "police",
+   "triangles": 7598,
+   "vertices": 4659,
+   "bones": 22,
+   "height": 1.817,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 317284,
+    "atlas": {
+     "computer": 137040,
+     "phone": 43524
+    }
+   }
+  },
+  "security_female_01": {
+   "set": "f",
+   "group": "security",
+   "triangles": 8426,
+   "vertices": 5346,
+   "bones": 22,
+   "height": 1.738,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 360768,
+    "atlas": {
+     "computer": 139194,
+     "phone": 43574
+    }
+   },
+   "weaponsLeftOut": [
+    "f170_pistol"
+   ]
+  },
+  "security_male_01": {
+   "set": "m",
+   "group": "security",
+   "triangles": 9515,
+   "vertices": 6592,
+   "bones": 22,
+   "height": 1.831,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 436976,
+    "atlas": {
+     "computer": 292966,
+     "phone": 72782
+    }
+   }
+  },
+  "sports_female_01": {
+   "set": "f",
+   "group": "sports",
+   "triangles": 8480,
+   "vertices": 5067,
+   "bones": 22,
+   "height": 1.731,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 345464,
+    "atlas": {
+     "computer": 134386,
+     "phone": 44444
+    }
+   }
+  },
+  "sports_female_02": {
+   "set": "f",
+   "group": "sports",
+   "triangles": 8580,
+   "vertices": 5368,
+   "bones": 22,
+   "height": 1.733,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 362928,
+    "atlas": {
+     "computer": 420616,
+     "phone": 120596
+    }
+   }
+  },
+  "sports_male_01": {
+   "set": "m",
+   "group": "sports",
+   "triangles": 7358,
+   "vertices": 4234,
+   "bones": 22,
+   "height": 1.804,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 292004,
+    "atlas": {
+     "computer": 138718,
+     "phone": 40310
+    }
+   }
+  },
+  "sports_male_02": {
+   "set": "m",
+   "group": "sports",
+   "triangles": 8146,
+   "vertices": 5012,
+   "bones": 22,
+   "height": 1.805,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 340248,
+    "atlas": {
+     "computer": 156814,
+     "phone": 45206
+    }
+   }
+  },
+  "sports_male_03": {
+   "set": "m",
+   "group": "sports",
+   "triangles": 9534,
+   "vertices": 6458,
+   "bones": 22,
+   "height": 1.826,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 429608,
+    "atlas": {
+     "computer": 291392,
+     "phone": 87470
+    }
+   }
+  },
+  "sports_male_04": {
+   "set": "m",
+   "group": "sports",
+   "triangles": 7520,
+   "vertices": 4477,
+   "bones": 22,
+   "height": 1.807,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 306532,
+    "atlas": {
+     "computer": 142832,
+     "phone": 42266
+    }
+   }
+  },
+  "wood_male_01": {
+   "set": "m",
+   "group": "wood",
+   "triangles": 7108,
+   "vertices": 4282,
+   "bones": 22,
+   "height": 1.813,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 293284,
+    "atlas": {
+     "computer": 216178,
+     "phone": 52640
     }
    }
   }

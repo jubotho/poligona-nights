@@ -36,7 +36,12 @@ code) stays the owner's call. The prototype is on the branch `prototype/real-peo
 `?people=1` in the game, and a page to look at them and write notes on each, as for the
 sounds: "можеш да направиш една отделна страница … за да си ги гледаме и коментираме"
 (`peoplelab.html`). The owner approved downloading the sources (Microsoft Rocketbox,
-four bodies and seven animations) before they were fetched.
+four bodies and seven animations) before they were fetched. Asked how easy more kinds
+of people are, the owner said to add them all, "добави всичко, дрехите не се
+притеснявай" (each body keeps its own clothes for now): all 115 Rocketbox bodies, by
+group (adults, children, police, construction, medical…), downloaded with the owner's
+yes; what one carries that is a weapon is left out, and a body is loaded only when
+someone near wears it.
 
 **The city sounds real.** The owner asked for ready recordings of the city: traffic far
 off, birds in the morning, crickets and dogs in the evening, real sirens, steps, doors,

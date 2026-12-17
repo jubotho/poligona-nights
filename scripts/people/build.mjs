@@ -7,9 +7,10 @@
  *   src/data/peopleModels.json          what was measured: triangles, bones, sizes, speeds
  *
  * Downloads a source only when it is not in scripts/.cache/people/raw yet (never in a
- * test, never at module load). `--offline` refuses to download at all.
+ * test, never at module load). `--offline` refuses to download at all; `--only a,b`
+ * builds those bodies again and keeps the rest as they are.
  *
- *   node scripts/people/build.mjs [--offline]
+ *   node scripts/people/build.mjs [--offline] [--only <body>,<body>]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -112,25 +113,116 @@ function writeTga(file, w, h, px) {
   }
   fs.writeFileSync(file, b);
 }
-/** Box-filtered copy of `img` into the square tile at (tx, ty) of an atlas `size` wide. */
-function blit(atlas, size, img, tx, ty) {
-  const tile = size / 2,
-    k = img.w / tile;
-  if (img.w !== img.h || k < 1 || k !== Math.floor(k)) throw new Error(`a ${img.w}×${img.h} texture does not fit a ${tile} tile`);
-  for (let y = 0; y < tile; y++)
-    for (let x = 0; x < tile; x++) {
+/** `img` averaged into the square cell of `cell` pixels at (x0, y0) of an atlas `size` wide (any source size). */
+function blit(atlas, size, img, x0, y0, cell) {
+  const kx = img.w / cell,
+    ky = img.h / cell;
+  for (let y = 0; y < cell; y++) {
+    const sy0 = Math.floor(y * ky),
+      sy1 = Math.max(sy0 + 1, Math.floor((y + 1) * ky));
+    for (let x = 0; x < cell; x++) {
+      const sx0 = Math.floor(x * kx),
+        sx1 = Math.max(sx0 + 1, Math.floor((x + 1) * kx));
       const s = [0, 0, 0, 0];
-      for (let dy = 0; dy < k; dy++)
-        for (let dx = 0; dx < k; dx++) {
-          const i = ((Math.floor(y * k) + dy) * img.w + Math.floor(x * k) + dx) * 4;
+      for (let sy = sy0; sy < sy1; sy++)
+        for (let sx = sx0; sx < sx1; sx++) {
+          const i = (Math.min(sy, img.h - 1) * img.w + Math.min(sx, img.w - 1)) * 4;
           for (let c = 0; c < 4; c++) s[c] += img.px[i + c];
         }
-      const o = ((ty * tile + y) * size + tx * tile + x) * 4;
-      for (let c = 0; c < 4; c++) atlas[o + c] = Math.min(255, Math.round(s[c] / (k * k)));
+      const n = (sy1 - sy0) * (sx1 - sx0);
+      const o = ((y0 + y) * size + x0 + x) * 4;
+      for (let c = 0; c < 4; c++) atlas[o + c] = Math.min(255, Math.round(s[c] / n));
     }
+  }
 }
-/** Where each texture sits in the atlas (tile x, tile y from the top). */
-const TILES = { body: [0, 0], head: [1, 0], opacity: [0, 1] };
+/**
+ * Where each texture of a body sits in its atlas, as { x, y, s } in fractions of the atlas
+ * (from the top left): the body and the head a quarter each, the hair (the see-through
+ * texture) a quarter, what it wears (a helmet, a mask, tools) a sixteenth each.
+ */
+function layout(names) {
+  const rank = (n) => (/_body$/i.test(n) ? 0 : /_head$/i.test(n) ? 1 : SEE_THROUGH.test(n) ? 2 : 3);
+  const order = [...names.keys()].sort((a, b) => rank(names[a]) - rank(names[b]));
+  const big = [
+    [0, 0],
+    [0.5, 0],
+    [0, 0.5],
+  ];
+  const small = [
+    [0.5, 0.5],
+    [0.75, 0.5],
+    [0.5, 0.75],
+    [0.75, 0.75],
+  ];
+  const cells = [];
+  // the first three get a quarter; if one more is left over too, the last quarter as well
+  const quarters = order.length <= 4 ? 4 : 3;
+  order.forEach((i, k) => {
+    if (k < quarters) cells[i] = k < 3 ? { x: big[k][0], y: big[k][1], s: 0.5 } : { x: 0.5, y: 0.5, s: 0.5 };
+    else if (k - 3 < small.length) cells[i] = { x: small[k - 3][0], y: small[k - 3][1], s: 0.25 };
+    else throw new Error(`more than ${3 + small.length} textures: ${names.join(', ')}`);
+  });
+  return cells;
+}
+/** A flat image of one colour, for a part that has no texture of its own. */
+const flat = (color) => {
+  const px = new Uint8Array(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) px.set([Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255), 255], i * 4);
+  return { w: 4, h: 4, px };
+};
+/** What a body carries that is a weapon: left out (the game is peaceful). */
+const WEAPON = /pistol|gun|rifle|knife|shotgun|weapon|baton/i;
+/** Parts you see through in places (hair, lashes, glasses): they keep their alpha. */
+const SEE_THROUGH = /opacity/i;
+/** How many letters must change to turn `a` into `b`. */
+function distance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/** The texture of a material: `<material>_color.tga` (or one of its colourings, `_color_blue.tga`) among the body's textures. */
+const textureOf = (tex, name) => {
+  const base = (rel) => path.basename(rel).toLowerCase();
+  const n = name.toLowerCase();
+  // a variant can be named in the material (f110_A_head) and in the file (f110_head_color_a)
+  const v = /^(.+?)_([a-z])_(.+)$/.exec(n);
+  return (
+    tex.find((rel) => base(rel) === `${n}_color.tga`) ??
+    tex.find((rel) => base(rel).startsWith(`${n}_color_`)) ??
+    tex.find((rel) => base(rel) === `${n}_opacity_color.tga`) ??
+    (v ? tex.find((rel) => base(rel) === `${v[1]}_${v[3]}_color_${v[2]}.tga`) : undefined) ??
+    // a name misspelt in the model (m172_equpiment)
+    tex.find((rel) => base(rel).endsWith('_color.tga') && distance(base(rel).slice(0, -10), n) <= 2)
+  );
+};
+
+/** The geometry without the triangles of some of its groups. */
+function dropGroups(g, drop) {
+  const keep = g.groups.filter((grp) => !drop(grp));
+  if (keep.length === g.groups.length) return g;
+  const out = new THREE.BufferGeometry();
+  const count = keep.reduce((n, grp) => n + grp.count, 0);
+  for (const [k, attr] of Object.entries(g.attributes)) {
+    const n = attr.itemSize,
+      arr = new attr.array.constructor(count * n);
+    let o = 0;
+    for (const grp of keep) {
+      arr.set(attr.array.subarray(grp.start * n, (grp.start + grp.count) * n), o * n);
+      o += grp.count;
+    }
+    out.setAttribute(k, new THREE.BufferAttribute(arr, n, attr.normalized));
+  }
+  let o = 0;
+  for (const grp of keep) {
+    out.addGroup(o, grp.count, grp.materialIndex);
+    o += grp.count;
+  }
+  return out;
+}
 
 async function exportGlb(obj, animations, file) {
   // the FBX's own bookkeeping (kept by the loader as userData) would become glTF extras
@@ -212,7 +304,6 @@ function bakeFine(mesh, pose) {
   for (let i = 0; i < bones.length; i++) if (fine[i] && bones[i].parent && !fine[bones.indexOf(bones[i].parent)]) bones[i].parent.remove(bones[i]);
 }
 
-const roleOf = (name) => (/opacity/i.test(name) ? 'opacity' : /head/i.test(name) ? 'head' : 'body');
 
 // ------------------------------------------------------------------ clips (parsed first: a body takes its fingers' pose from its idle)
 const report = { bodies: {}, clips: {} };
@@ -289,34 +380,48 @@ for (const [id, rel] of Object.entries(CONF.clips)) {
 // ------------------------------------------------------------------ bodies
 /** The nodes every body has: a clip animates only those (not the Biped's footsteps or helpers). */
 let bodyNodes = null;
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
 for (const [id, def] of Object.entries(CONF.bodies)) {
+  if (only && !only.includes(id)) continue;
   const root = parseFbx(await source(def.fbx));
   root.animations = [];
   // the children's skeleton is the same Biped under another name
   root.traverse((o) => (o.name = o.name.replace(/^Bip0\d/, 'Bip01')));
-  let mesh = null;
+  const meshes = [];
   root.traverse((o) => {
-    if (o.isSkinnedMesh) mesh = o;
+    if (o.isSkinnedMesh) meshes.push(o);
   });
+  if (meshes.length !== 1) console.warn(`${id}: ${meshes.length} skinned meshes, only the largest is kept`);
+  const mesh = meshes.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count)[0];
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (mesh.geometry.index) mesh.geometry = mesh.geometry.toNonIndexed();
+  if (!mesh.geometry.groups.length) mesh.geometry.addGroup(0, mesh.geometry.attributes.position.count, 0);
+  // what it carries that is a weapon goes
+  const armed = mats.filter((m) => WEAPON.test(m.name)).map((m) => m.name);
+  mesh.geometry = dropGroups(mesh.geometry, (grp) => WEAPON.test(mats[grp.materialIndex].name));
   let g = mesh.geometry;
-  // every part's UVs into its tile of the atlas
+  // one cell of the atlas for each material left, its UVs moved into it
+  const used = [...new Set(g.groups.map((grp) => grp.materialIndex))];
+  const cells = layout(used.map((mi) => mats[mi].name));
+  const cellOf = new Map(used.map((mi, i) => [mi, cells[i]]));
   const uv = g.attributes.uv;
-  const range = {};
+  const done = new Set();
   for (const grp of g.groups) {
-    const role = roleOf(mats[grp.materialIndex].name);
-    const [tx, ty] = TILES[role];
-    const r = (range[role] ??= [Infinity, -Infinity]);
+    const { x, y, s } = cellOf.get(grp.materialIndex);
+    let lo = Infinity,
+      hi = -Infinity;
     for (let i = grp.start; i < grp.start + grp.count; i++) {
+      if (done.has(i)) continue;
+      done.add(i);
       const u = uv.getX(i),
         v = uv.getY(i);
-      r[0] = Math.min(r[0], u, v);
-      r[1] = Math.max(r[1], u, v);
-      uv.setXY(i, (u + tx) * 0.5, (v + 1 - ty) * 0.5);
+      lo = Math.min(lo, u, v);
+      hi = Math.max(hi, u, v);
+      // v counts up from the bottom, the cells down from the top
+      uv.setXY(i, x + u * s, 1 - y - s + v * s);
     }
+    if (lo < -0.01 || hi > 1.01) console.warn(`${id}: ${mats[grp.materialIndex].name} UVs ${lo.toFixed(3)}..${hi.toFixed(3)} leave their cell`);
   }
-  for (const [role, [lo, hi]] of Object.entries(range))
-    if (lo < -0.001 || hi > 1.001) console.warn(`${id}: ${role} UVs ${lo.toFixed(3)}..${hi.toFixed(3)} leave their tile`);
   bakeFine(mesh, fingers[`${def.set}_idle`] ?? []);
   g = mesh.geometry;
   g.clearGroups();
@@ -338,23 +443,32 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
   bodyNodes = bodyNodes ? new Set([...bodyNodes].filter((n) => names.has(n))) : names;
 
   // the atlas: computer and phone sizes
-  const imgs = {};
-  for (const [role, rel] of Object.entries(def.tex)) imgs[role] = readTga(await source(rel));
+  const imgs = [];
+  for (const mi of used) {
+    const m = mats[mi];
+    const rel = textureOf(def.tex, m.name);
+    if (!rel) console.warn(`${id}: ${m.name} has no texture, drawn in its flat colour`);
+    const img = rel ? readTga(await source(rel)) : flat(m.color ?? new THREE.Color(0.5, 0.5, 0.5));
+    // only the see-through parts keep their alpha
+    if (!SEE_THROUGH.test(m.name) && !SEE_THROUGH.test(rel ?? '')) for (let i = 3; i < img.px.length; i += 4) img.px[i] = 255;
+    imgs.push(img);
+  }
   const sizes = {};
   for (const [kind, size] of Object.entries({ computer: CONF.atlas.computer, phone: CONF.atlas.phone })) {
-    // the unused tile is opaque, so far-away mipmaps of the head next to it keep their edges
+    // the cells left empty are opaque, so far-away mipmaps of their neighbours keep their edges
     const atlas = new Uint8Array(size * size * 4).fill(255);
-    for (const [role, img] of Object.entries(imgs)) {
-      // only the see-through parts (hair, lashes) keep their alpha
-      if (role !== 'opacity') for (let i = 3; i < img.px.length; i += 4) img.px[i] = 255;
-      blit(atlas, size, img, ...TILES[role]);
-    }
+    imgs.forEach((img, i) => {
+      const { x, y, s } = cellOf.get(used[i]);
+      blit(atlas, size, img, Math.round(x * size), Math.round(y * size), Math.round(s * size));
+    });
     const tga = path.join(TMP, `${id}.${size}.tga`),
       png = path.join(TMP, `${id}.${size}.png`),
       webp = path.join(OUT, `${id}.${size}.webp`);
     writeTga(tga, size, size, atlas);
     execFileSync('sips', ['-s', 'format', 'png', tga, '--out', png], { stdio: 'ignore' });
     execFileSync('cwebp', ['-quiet', '-q', String(CONF.atlas.quality), '-alpha_q', '90', '-exact', png, '-o', webp]);
+    fs.rmSync(tga);
+    fs.rmSync(png);
     sizes[kind] = fs.statSync(webp).size;
   }
 
@@ -377,6 +491,7 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
   const glbSize = await exportGlb(root, [], path.join(OUT, `${id}.glb`));
   report.bodies[id] = {
     set: def.set,
+    group: def.group,
     triangles: g.index ? g.index.count / 3 : g.attributes.position.count / 3,
     vertices: g.attributes.position.count,
     bones: bones.length,
@@ -384,6 +499,7 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
     hips: +hips.toFixed(3),
     facing: +facing.toFixed(3),
     bytes: { glb: glbSize, atlas: sizes },
+    ...(armed.length ? { weaponsLeftOut: armed } : {}),
   };
   console.log(id, report.bodies[id]);
 }
@@ -395,5 +511,15 @@ for (const [id, { root, clip }] of Object.entries(parsed)) {
   console.log(id, report.clips[id]);
 }
 
-fs.writeFileSync(path.join(ROOT, 'src/data/peopleModels.json'), JSON.stringify(report, null, 1) + '\n');
+const modelsFile = path.join(ROOT, 'src/data/peopleModels.json');
+if (only) {
+  // a few bodies built again: the others stay as they were
+  const before = JSON.parse(fs.readFileSync(modelsFile, 'utf8'));
+  report.bodies = { ...before.bodies, ...report.bodies };
+} else {
+  // what an earlier build wrote for a body that is no longer listed goes
+  const made = new Set([...Object.keys(report.bodies), ...Object.keys(report.clips)]);
+  for (const f of fs.readdirSync(OUT)) if (!made.has(f.split('.')[0])) fs.rmSync(path.join(OUT, f));
+}
+fs.writeFileSync(modelsFile, JSON.stringify(report, null, 1) + '\n');
 console.log('wrote public/people/ and src/data/peopleModels.json');

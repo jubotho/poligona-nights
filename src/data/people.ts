@@ -16,13 +16,15 @@ export type Gait = 'idle' | 'walk' | 'run' | 'talk';
 export interface RealPeopleDef {
   /** Where the files are served from (our own site). */
   dir: string;
-  /** The bodies people of an NPC type may have, by type id; `crowd` for every other type. */
-  bodies: Record<string, BodyId[]>;
-  crowd: BodyId[];
+  /** The groups (police, construction, child…) people of an NPC type are drawn from, by type id; `crowd` for every other type. */
+  wears: Record<string, string[]>;
+  crowd: string[];
   /** The players' heroes. */
   hero: BodyId;
-  /** What each body is called in the people lab (peoplelab.html). */
-  labels: Record<BodyId, string>;
+  /** What a body of each group is called in the people lab (peoplelab.html), by its set (m / f). */
+  groups: Record<string, { m?: string; f?: string }>;
+  /** At most this many bodies kept loaded (a body is loaded when someone near first needs it). */
+  loaded: { computer: number; phone: number };
   /** The clip of each gait, by a body's animation set (m / f). */
   clips: Record<string, Record<Gait, ClipId>>;
   /** Slower than this (m/s): standing. */
@@ -53,15 +55,33 @@ export interface RealPeopleDef {
 
 export const REAL_PEOPLE: RealPeopleDef = {
   dir: '/people/',
-  bodies: {
-    cop: ['business_male'],
-    pensioner: ['male_adult', 'female_adult'],
-    shopkeeper: ['female_adult'],
-    burger_crew: ['female_adult', 'male_adult'],
+  wears: {
+    cop: ['police'],
+    courier: ['delivery'],
+    shopkeeper: ['business', 'adult'],
+    burger_crew: ['chef', 'adult'],
   },
-  crowd: ['male_adult', 'female_adult', 'business_male', 'girl', 'female_adult', 'male_adult'],
-  hero: 'male_adult',
-  labels: { male_adult: 'Мъж', female_adult: 'Жена', business_male: 'Мъж с костюм', girl: 'Момиче' },
+  crowd: ['adult', 'child', 'business', 'party', 'sports', 'construction', 'medical', 'gardener', 'pilot', 'security', 'wood'],
+  hero: 'male_adult_01',
+  groups: {
+    adult: { m: 'Мъж', f: 'Жена' },
+    child: { m: 'Момче', f: 'Момиче' },
+    party: { f: 'Жена с рокля' },
+    business: { m: 'Мъж с костюм', f: 'Жена с костюм' },
+    chef: { f: 'Готвачка' },
+    construction: { m: 'Строител', f: 'Строителка' },
+    delivery: { m: 'Куриер' },
+    fire: { m: 'Пожарникар', f: 'Пожарникарка' },
+    gardener: { m: 'Градинар' },
+    medical: { m: 'Лекар', f: 'Лекарка' },
+    military: { m: 'Военен', f: 'Военна' },
+    pilot: { m: 'Пилот', f: 'Пилотка' },
+    police: { m: 'Полицай', f: 'Полицайка' },
+    security: { m: 'Охранител', f: 'Охранителка' },
+    sports: { m: 'Спортист', f: 'Спортистка' },
+    wood: { m: 'Дървар' },
+  },
+  loaded: { computer: 48, phone: 20 },
   clips: {
     m: { idle: 'm_idle', walk: 'm_walk', run: 'm_run', talk: 'm_talk' },
     f: { idle: 'f_idle', walk: 'f_walk', run: 'f_run', talk: 'm_talk' },
@@ -82,3 +102,24 @@ export const REAL_PEOPLE: RealPeopleDef = {
 };
 
 export const PEOPLE_MODELS = models;
+
+const ALL = Object.keys(models.bodies) as BodyId[];
+const byType = new Map<string, BodyId[]>();
+/** The bodies people of an NPC type may wear (every body of its groups). */
+export function bodiesFor(typeId: string): BodyId[] {
+  let list = byType.get(typeId);
+  if (!list) {
+    const groups = REAL_PEOPLE.wears[typeId] ?? REAL_PEOPLE.crowd;
+    list = ALL.filter((id) => groups.includes(models.bodies[id].group));
+    byType.set(typeId, list.length ? list : ALL);
+  }
+  return byType.get(typeId)!;
+}
+
+/** What a body is called in the people lab: its group's word and its number ("Строител 3"). */
+export function bodyLabel(id: BodyId): string {
+  const m = models.bodies[id];
+  const word = REAL_PEOPLE.groups[m.group]?.[m.set as 'm' | 'f'] ?? m.group;
+  const n = /_(\d+)$/.exec(id)?.[1];
+  return n ? `${word} ${Number(n)}` : word;
+}

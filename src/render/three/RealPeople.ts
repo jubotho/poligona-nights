@@ -93,64 +93,118 @@ export class RealPeople {
   private bodies = new Map<BodyId, Body>();
   private views = new Map<object, RealPerson>();
   private free = new Map<BodyId, RealPerson[]>();
+  /** People of each body made and not yet thrown away (a body in use is never unloaded). */
+  private live = new Map<BodyId, number>();
+  private loading = new Set<BodyId>();
+  private wanted = new Map<BodyId, number>();
+  private readonly loader = new GLTFLoader();
+  private readonly textures = new THREE.TextureLoader();
+  private readonly clips = new Map<ClipId, Promise<THREE.AnimationClip>>();
+  private readonly size: number;
+  private readonly phone: boolean;
   private made = 0;
   private frame = 0;
+  /** The clips are in: bodies can come. */
   ready = false;
   failed = '';
   readonly near: number;
   readonly max: number;
   private readonly minEvery: number;
-  /** Drawn real / animated this frame; bytes loaded. */
-  stats = { shown: 0, animated: 0, bytes: 0, loadMs: 0 };
+  private readonly maxLoaded: number;
+  /** Drawn real / animated this frame; bodies loaded now; bytes loaded so far. */
+  stats = { shown: 0, animated: 0, bodies: 0, bytes: 0, loadMs: 0 };
 
-  /** `ids`: the bodies to load (default: those the game's people and heroes use). */
-  constructor(phone: boolean, ids?: BodyId[]) {
+  constructor(phone: boolean) {
+    this.phone = phone;
     this.near = phone ? REAL_PEOPLE.near.phone : REAL_PEOPLE.near.computer;
     this.max = phone ? REAL_PEOPLE.max.phone : REAL_PEOPLE.max.computer;
     this.minEvery = phone ? REAL_PEOPLE.minEvery.phone : REAL_PEOPLE.minEvery.computer;
-    const used = new Set<BodyId>([REAL_PEOPLE.hero, ...REAL_PEOPLE.crowd, ...Object.values(REAL_PEOPLE.bodies).flat()]);
-    this.load(ids ?? [...used], phone).catch((e: unknown) => {
-      this.failed = String(e);
-      console.warn('real people:', e);
-    });
+    this.maxLoaded = phone ? REAL_PEOPLE.loaded.phone : REAL_PEOPLE.loaded.computer;
+    this.size = phone ? REAL_PEOPLE.atlas.phone : REAL_PEOPLE.atlas.computer;
+    // the clips first (every body plays them), then the hero; every other body when someone near needs it
+    const t0 = performance.now();
+    const ids = [...new Set(Object.values(REAL_PEOPLE.clips).flatMap((set) => Object.values(set)))];
+    Promise.all(ids.map((id) => this.clip(id)))
+      .then(() => {
+        for (const id of ids) this.stats.bytes += PEOPLE_MODELS.clips[id].bytes;
+        this.stats.loadMs = Math.round(performance.now() - t0);
+        this.ready = true;
+        this.want(REAL_PEOPLE.hero);
+      })
+      .catch((e: unknown) => this.fail(e));
   }
 
-  /** Loads the bodies (and the clips they use) from our own site. */
-  async load(ids: BodyId[], phone: boolean): Promise<void> {
-    const t0 = performance.now();
-    const loader = new GLTFLoader();
-    const textures = new THREE.TextureLoader();
-    const size = phone ? REAL_PEOPLE.atlas.phone : REAL_PEOPLE.atlas.computer;
-    const clips = new Map<ClipId, Promise<THREE.AnimationClip>>();
-    const clip = (id: ClipId): Promise<THREE.AnimationClip> => {
-      let c = clips.get(id);
-      if (!c) clips.set(id, (c = loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`).then((g) => g.animations[0]!)));
-      return c;
-    };
-    await Promise.all(ids.map(async (id) => this.bodies.set(id, await loadBody(id, size, loader, textures, clip))));
-    let bytes = 0;
-    for (const id of ids) {
+  private fail(e: unknown): void {
+    this.failed = String(e);
+    console.warn('real people:', e);
+  }
+
+  private clip(id: ClipId): Promise<THREE.AnimationClip> {
+    let c = this.clips.get(id);
+    if (!c) this.clips.set(id, (c = this.loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`).then((g) => g.animations[0]!)));
+    return c;
+  }
+
+  /** The body if it is loaded; if not, it starts loading (a few at a time) and its people stay boxes meanwhile. */
+  private want(id: BodyId): Body | null {
+    this.wanted.set(id, this.frame);
+    const b = this.bodies.get(id);
+    if (b || !this.ready || this.loading.has(id) || this.loading.size >= 4) return b ?? null;
+    this.loading.add(id);
+    loadBody(id, this.size, this.loader, this.textures, (c) => this.clip(c))
+      .then((body) => {
+        this.bodies.set(id, body);
+        const m = PEOPLE_MODELS.bodies[id];
+        this.stats.bytes += m.bytes.glb + (this.phone ? m.bytes.atlas.phone : m.bytes.atlas.computer);
+        this.unloadSome();
+      })
+      .catch((e: unknown) => this.fail(e))
+      .finally(() => this.loading.delete(id));
+    return null;
+  }
+
+  /** Over the limit: the bodies nobody has needed for longest, and nobody wears, are let go. */
+  private unloadSome(): void {
+    const idle = [...this.bodies.keys()]
+      .filter((id) => !this.live.get(id) && this.frame - (this.wanted.get(id) ?? 0) > 60)
+      .sort((a, b) => (this.wanted.get(a) ?? 0) - (this.wanted.get(b) ?? 0));
+    while (this.bodies.size > this.maxLoaded && idle.length) {
+      const id = idle.shift()!;
+      const b = this.bodies.get(id)!;
+      b.scene.traverse((o) => {
+        const s = o as THREE.SkinnedMesh;
+        if (!s.isSkinnedMesh) return;
+        s.geometry.dispose();
+        const mat = s.material as THREE.MeshLambertMaterial;
+        mat.map?.dispose();
+        mat.dispose();
+      });
+      this.bodies.delete(id);
+      for (const p of this.free.get(id) ?? []) {
+        this.group.remove(p.root);
+        p.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
+      }
+      this.free.delete(id);
       const m = PEOPLE_MODELS.bodies[id];
-      bytes += m.bytes.glb + (phone ? m.bytes.atlas.phone : m.bytes.atlas.computer);
+      this.stats.bytes -= m.bytes.glb + (this.phone ? m.bytes.atlas.phone : m.bytes.atlas.computer);
     }
-    for (const id of clips.keys()) bytes += PEOPLE_MODELS.clips[id].bytes;
-    this.stats.bytes = bytes;
-    this.stats.loadMs = Math.round(performance.now() - t0);
-    this.ready = true;
+    this.stats.bodies = this.bodies.size;
   }
 
   /**
    * The people of this frame: the nearest `max` within `near` are drawn real (and marked
-   * `real`), everyone else is left to the boxes. `dt` is the view's time since last frame.
+   * `real`), everyone else is left to the boxes, as is anyone whose body is still loading.
+   * `dt` is the view's time since last frame.
    */
   draw(cands: Candidate[], count: number, dt: number): void {
     this.frame++;
     this.stats.shown = this.stats.animated = 0;
+    this.stats.bodies = this.bodies.size;
     if (!this.ready) return;
     const list = cands.slice(0, count).sort((a, b) => a.dist - b.dist);
     let n = 0;
     for (const c of list) {
-      c.real = n < this.max && c.dist < this.near;
+      c.real = n < this.max && c.dist < this.near && this.want(c.body) !== null;
       if (!c.real) continue;
       n++;
       let p = this.views.get(c.key);
@@ -220,22 +274,29 @@ export class RealPeople {
     p.mixer.update(step);
   }
 
-  /** A new person of this body for the lab, not tied to anyone in the game. */
+  /** A new person of this body for the lab, not tied to anyone in the game (null while it loads). */
   make(body: BodyId): RealPerson | null {
-    return this.ready ? this.take(body) : null;
+    return this.want(body) ? this.take(body) : null;
+  }
+
+  /** The lab is done with this person. */
+  release(p: RealPerson): void {
+    this.giveBack(p);
   }
 
   private take(body: BodyId): RealPerson {
     const p = this.free.get(body)?.pop() ?? new RealPerson(body, this.bodies.get(body)!, this.made++);
     if (!p.root.parent) this.group.add(p.root);
+    this.live.set(body, (this.live.get(body) ?? 0) + 1);
     return p;
   }
 
   private giveBack(p: RealPerson): void {
     p.root.visible = false;
+    this.live.set(p.body, (this.live.get(p.body) ?? 1) - 1);
     let list = this.free.get(p.body);
     if (!list) this.free.set(p.body, (list = []));
-    if (list.length < 8) {
+    if (list.length < 4 && this.bodies.has(p.body)) {
       list.push(p);
       return;
     }

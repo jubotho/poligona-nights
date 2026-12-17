@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TOUCH_FIRST } from '../core/Device';
-import { PEOPLE_MODELS, REAL_PEOPLE } from '../data/people';
+import { PEOPLE_MODELS, REAL_PEOPLE, bodyLabel } from '../data/people';
 import { TEXT } from '../data/text';
 import type { BodyId } from '../data/people';
 import { buildPerson, posePerson } from './three/personModel';
@@ -11,8 +11,8 @@ import type { Candidate, RealPerson } from './three/RealPeople';
 import { S } from './three/util';
 
 /**
- * The people lab (peoplelab.html): every real body standing, walking, running and
- * talking side by side, driven by the very code the game uses (RealPeople.pose), on a
+ * The people lab (peoplelab.html): the real bodies of one group (ten at a time) standing,
+ * walking, running and talking side by side, driven by the very code the game uses (RealPeople.pose), on a
  * floor that moves at their speed so sliding feet show, next to today's box people.
  * Notes typed under each body are kept in this browser and copied out with one button.
  */
@@ -29,11 +29,35 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 const controls = new OrbitControls(camera, canvas);
 
-const ids = Object.keys(PEOPLE_MODELS.bodies) as BodyId[];
+// the bodies by group, ten to a row
+const PAGE = 10;
+const pages: { label: string; ids: BodyId[] }[] = [];
+{
+  const byGroup = new Map<string, BodyId[]>();
+  for (const id of Object.keys(PEOPLE_MODELS.bodies) as BodyId[]) {
+    const g = PEOPLE_MODELS.bodies[id].group;
+    if (!byGroup.has(g)) byGroup.set(g, []);
+    byGroup.get(g)!.push(id);
+  }
+  const order = Object.keys(REAL_PEOPLE.groups);
+  for (const [g, list] of [...byGroup].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))) {
+    const words = REAL_PEOPLE.groups[g] ?? {};
+    const word = [words.m, words.f].filter(Boolean).join(' / ') || g;
+    // rows of even length: 11 are 6 and 5, not 10 and 1
+    const rows = Math.ceil(list.length / PAGE),
+      per = Math.ceil(list.length / rows);
+    for (let i = 0; i < list.length; i += per) {
+      const n = Math.min(per, list.length - i);
+      const part = rows > 1 ? ` ${i + 1}–${i + n}` : '';
+      pages.push({ label: `${word}${part} (${n})`, ids: list.slice(i, i + per) });
+    }
+  }
+}
 const GAP = 1.6;
-const mid = ((ids.length - 1) * GAP) / 2;
-camera.position.set(mid, 1.6, 6.5);
-controls.target.set(mid, 1.0, 0);
+let ids: BodyId[] = [];
+let mid = 0;
+camera.position.set(0, 1.6, 6.5);
+controls.target.set(0, 1.0, 0);
 controls.update();
 
 // a floor of metre squares that slides under their feet at their speed
@@ -52,7 +76,7 @@ floorTex.colorSpace = THREE.SRGBColorSpace;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex }));
 scene.add(floor);
 
-const people = new RealPeople(TOUCH_FIRST, ids);
+const people = new RealPeople(TOUCH_FIRST);
 scene.add(people.group);
 
 // ---- what they do
@@ -111,34 +135,33 @@ button($('toggles'), T.hideBoxes, (b) => {
 showSpeed();
 
 // ---- today's box people behind them, for comparison
-const boxViews: PersonView[] = ids.map((_, i) => {
-  const v = buildPerson({ shirt: ['#3b5b8c', '#b8452c', '#2d2d2d', '#d98bb0'][i % 4]!, pants: '#33373d', skin: '#d9a882', hair: '#3a2a20', hat: 'none', hatColor: '#000', build: 1 });
-  scene.add(v.group);
-  return v;
-});
+let boxViews: PersonView[] = [];
 
 // ---- the cards: numbers and notes
 const NOTES = 'peoplelab.notes';
 const notes: Record<string, string> = JSON.parse(localStorage.getItem(NOTES) ?? '{}') as Record<string, string>;
 const save = (): void => localStorage.setItem(NOTES, JSON.stringify(notes));
 const kb = (b: number): string => `${Math.round(b / 1024)} KB`;
-for (const id of ids) {
-  const m = PEOPLE_MODELS.bodies[id];
-  const card = document.createElement('div');
-  card.className = 'card';
-  card.innerHTML = `<b></b><div class="nums"></div>`;
-  card.querySelector('b')!.textContent = REAL_PEOPLE.labels[id];
-  card.querySelector('.nums')!.textContent =
-    T.numbers(m.triangles, m.bones, m.height, kb(m.bytes.glb), kb(m.bytes.atlas.computer), kb(m.bytes.atlas.phone));
-  const ta = document.createElement('textarea');
-  ta.placeholder = T.note;
-  ta.value = notes[id] ?? '';
-  ta.oninput = (): void => {
-    notes[id] = ta.value;
-    save();
-  };
-  card.appendChild(ta);
-  $('cards').appendChild(card);
+function cards(): void {
+  $('cards').replaceChildren();
+  for (const id of ids) {
+    const m = PEOPLE_MODELS.bodies[id];
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<b></b><div class="nums"></div>`;
+    card.querySelector('b')!.textContent = bodyLabel(id);
+    card.querySelector('.nums')!.textContent =
+      T.numbers(m.triangles, m.bones, m.height, kb(m.bytes.glb), kb(m.bytes.atlas.computer), kb(m.bytes.atlas.phone));
+    const ta = document.createElement('textarea');
+    ta.placeholder = T.note;
+    ta.value = notes[id] ?? '';
+    ta.oninput = (): void => {
+      notes[id] = ta.value;
+      save();
+    };
+    card.appendChild(ta);
+    $('cards').appendChild(card);
+  }
 }
 const all = $('note-all') as HTMLTextAreaElement;
 all.value = notes['*'] ?? '';
@@ -147,7 +170,8 @@ all.oninput = (): void => {
   save();
 };
 $('copy').onclick = async (): Promise<void> => {
-  const lines = [T.notesTitle, ...ids.filter((id) => notes[id]?.trim()).map((id) => `- ${REAL_PEOPLE.labels[id]} (${id}): ${notes[id]!.trim()}`)];
+  const noted = (Object.keys(PEOPLE_MODELS.bodies) as BodyId[]).filter((id) => notes[id]?.trim());
+  const lines = [T.notesTitle, ...noted.map((id) => `- ${bodyLabel(id)} (${id}): ${notes[id]!.trim()}`)];
   if (notes['*']?.trim()) lines.push(`- ${T.all}: ${notes['*'].trim()}`);
   const text = lines.join('\n');
   try {
@@ -159,15 +183,42 @@ $('copy').onclick = async (): Promise<void> => {
   }
 };
 
+// ---- the row shown: one page of a group
+let views: (RealPerson | null)[] = [];
+let cands: Candidate[] = [];
+const pageButtons: HTMLButtonElement[] = [];
+function show(page: number): void {
+  for (const p of views) if (p) people.release(p);
+  for (const v of boxViews) scene.remove(v.group);
+  ids = pages[page]!.ids;
+  mid = ((ids.length - 1) * GAP) / 2;
+  views = ids.map(() => null);
+  cands = ids.map((id, i) => ({
+    key: {},
+    body: id,
+    dist: 6,
+    real: true,
+    m: { x: i * GAP, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false },
+  }));
+  boxViews = ids.map((_, i) => {
+    const v = buildPerson({ shirt: ['#3b5b8c', '#b8452c', '#2d2d2d', '#d98bb0'][i % 4]!, pants: '#33373d', skin: '#d9a882', hair: '#3a2a20', hat: 'none', hatColor: '#000', build: 1 });
+    v.group.visible = boxes;
+    scene.add(v.group);
+    return v;
+  });
+  // the camera keeps its angle and moves along to the middle of the new row
+  const away = camera.position.clone().sub(controls.target);
+  controls.target.set(mid, 1.0, 0);
+  camera.position.copy(controls.target).add(away);
+  fitted = false;
+  pageButtons.forEach((b, i) => b.classList.toggle('on', i === page));
+  cards();
+}
+pages.forEach((p, i) => pageButtons.push(button($('groups'), p.label, () => show(i))));
+let fitted = false;
+show(0);
+
 // ---- the loop
-const views: (RealPerson | null)[] = [];
-const cands: Candidate[] = ids.map((id, i) => ({
-  key: {},
-  body: id,
-  dist: 6,
-  real: true,
-  m: { x: i * GAP, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false },
-}));
 let last = performance.now();
 let walked = 0;
 let frames = 0,
@@ -175,7 +226,8 @@ let frames = 0,
 function resize(): void {
   const w = canvas.clientWidth,
     h = canvas.clientHeight;
-  if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+  if (!fitted || canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+    fitted = true;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -197,7 +249,7 @@ function frame(now: number): void {
   if (facing === 'side') floorTex.offset.set(-walked % 1, 0);
   else floorTex.offset.set(0, walked % 1);
   ids.forEach((id, i) => {
-    if (!views[i]) views[i] = people.make(id);
+    if (!views[i] && people.ready) views[i] = people.make(id);
     const p = views[i];
     const c = cands[i]!;
     c.m.speed = v;

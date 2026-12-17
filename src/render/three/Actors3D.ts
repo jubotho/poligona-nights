@@ -9,7 +9,7 @@ import type { Vehicle } from '../../entities/Vehicle';
 import { M } from '../../core/math';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
-import { REAL_PEOPLE } from '../../data/people';
+import { REAL_PEOPLE, bodiesFor } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
@@ -184,7 +184,7 @@ export class Actors3D {
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
       if (this.real) {
-        const list = REAL_PEOPLE.bodies[n.type.id] ?? REAL_PEOPLE.crowd;
+        const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
         this.candidate(n, list[n.id % list.length]!, pv, x, y, pv.group.position.y, n.rangle(alpha), Math.hypot(n.vx, n.vy) / M, cx, cy, talking, false);
