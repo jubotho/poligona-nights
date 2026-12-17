@@ -13,6 +13,8 @@ export interface PhotoTaken {
   at: number;
   w: number;
   h: number;
+  /** Drawn in this many tiles a side (`photoShot.ts`). */
+  tiles: number;
   /** How long drawing it took, and encoding it (milliseconds). */
   drawMs: number;
   encodeMs: number;
@@ -41,10 +43,10 @@ export class Photos {
     const spec = TOUCH_FIRST ? PHOTO.shot.phone : PHOTO.shot.computer;
     const name = PHOTO.fileName(new Date());
     const t0 = performance.now();
-    let canvas: HTMLCanvasElement;
+    let canvas: HTMLCanvasElement, tiles: number;
     try {
       const { w, h } = shotSize(cssW, cssH, spec.long, spec.maxPixels);
-      canvas = scene.shoot(w, h, spec.samples);
+      ({ canvas, tiles } = scene.shoot(w, h, spec.samples));
       mark(canvas, scene.credit);
     } catch (err) {
       console.warn('[photo] not taken:', err);
@@ -52,7 +54,7 @@ export class Photos {
       return;
     }
     const t1 = performance.now();
-    const shot: PhotoTaken = { at: me.g.uiTime, w: canvas.width, h: canvas.height, drawMs: t1 - t0, encodeMs: 0, preview: preview(canvas), name, blob: null, fate: 'making' };
+    const shot: PhotoTaken = { at: me.g.uiTime, w: canvas.width, h: canvas.height, tiles, drawMs: t1 - t0, encodeMs: 0, preview: preview(canvas), name, blob: null, fate: 'making' };
     this.last = shot;
     canvas.toBlob(
       (blob) => {

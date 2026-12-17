@@ -11,7 +11,8 @@ import * as THREE from 'three';
  * anything sized in screen pixels must grow n times as points do (`scalePoints`).
  *
  * Call it right after the frame was drawn: the camera, the matrices and the batches are
- * that frame's (batches culled for the whole view hold everything a tile can see).
+ * that frame's (batches culled for the whole view hold everything a tile can see). Returns
+ * the picture and how many tiles a side it was drawn in (smoke checks every edge between them).
  */
 export function drawShot(
   renderer: THREE.WebGLRenderer,
@@ -20,7 +21,7 @@ export function drawShot(
   w: number,
   h: number,
   samples: number,
-): HTMLCanvasElement {
+): { canvas: HTMLCanvasElement; tiles: number } {
   const canvas = renderer.domElement;
   const bw = canvas.width,
     bh = canvas.height;
@@ -59,7 +60,7 @@ export function drawShot(
     // the live view back on screen (the last tile is there now)
     renderer.render(scene, camera);
   }
-  return out;
+  return { canvas: out, tiles: n };
 }
 
 /** Sub-pixel offsets, centred: a Halton (2, 3) sequence; one frame is not moved. */

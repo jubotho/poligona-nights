@@ -823,10 +823,15 @@ try {
   gameServer?.kill();
 }
 
-/** A JPEG's size and how much its pixels differ (a blank picture: almost not at all). */
-function picture(bytes) {
+/**
+ * A JPEG's size, how much its pixels differ (a blank picture: almost not at all), and, drawn
+ * in `tiles` × `tiles` tiles, whether it breaks along their edges: across each edge pixels may
+ * differ no more than across the lines beside it (a tile lighter, darker or blended otherwise
+ * than its neighbour shows up there; on the flat ground and fog of `?google=off` it stands out).
+ */
+function picture(bytes, tiles = 1) {
   const img = jpeg.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 2048 });
-  const d = img.data;
+  const { width: W, height: H, data: d } = img;
   let n = 0, sum = 0, sq = 0;
   for (let i = 0; i < d.length; i += 4 * 101) {
     const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -835,7 +840,22 @@ function picture(bytes) {
     n++;
   }
   const mean = sum / n;
-  return { w: img.width, h: img.height, mean: +mean.toFixed(1), spread: +Math.sqrt(sq / n - mean * mean).toFixed(1) };
+  const L = (x, y) => { const i = (y * W + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+  const across = {
+    x: (x) => { let s = 0, k = 0; for (let y = 0; y < H; y += 2, k++) s += Math.abs(L(x, y) - L(x - 1, y)); return s / k; },
+    y: (y) => { let s = 0, k = 0; for (let x = 0; x < W; x += 2, k++) s += Math.abs(L(x, y) - L(x, y - 1)); return s / k; },
+  };
+  const seams = [];
+  for (const [axis, size] of [['x', W], ['y', H]]) {
+    for (let k = 1; k < tiles; k++) {
+      const at = Math.round((k * size) / tiles);
+      let beside = 0;
+      for (let o = 2; o <= 12; o++) beside = Math.max(beside, across[axis](at - o), across[axis](at + o));
+      const edge = across[axis](at);
+      if (edge > beside * 2 + 0.3) seams.push(`${axis}=${at}: ${edge.toFixed(2)} (beside ${beside.toFixed(2)})`);
+    }
+  }
+  return { w: W, h: H, mean: +mean.toFixed(1), spread: +Math.sqrt(sq / n - mean * mean).toFixed(1), seams };
 }
 
 /** Where the camera is (from the hero or their car) and looks, and the view the player picked: photo mode must give them back as they were. */
@@ -878,11 +898,11 @@ async function photoChecks() {
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
   const name = download?.suggestedFilename() ?? '';
   if (download) await download.saveAs(`${outDir}/11-photo.jpg`);
-  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`)) : null;
   const taken = await game(() => {
     const l = window.__renderer.photos.last;
-    return l && { w: l.w, h: l.h, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, toast: window.__me.messages.toasts.at(-1)?.text ?? '' };
+    return l && { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, toast: window.__me.messages.toasts.at(-1)?.text ?? '' };
   });
+  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`), taken?.tiles) : null;
   check(
     'photo mode: Space takes a picture sharper than the screen (3× its pixels a side), not blank, downloaded with a notice',
     /^poligona-\d{4}-\d\d-\d\d-\d{6}\.jpg$/.test(name) && !!file && file.w === taken?.w && file.h === taken?.h && file.w > 3830 && file.w <= 3840 && Math.abs(file.w / file.h - 1280 / 800) < 0.01 && file.spread > 6 && taken.fate === 'downloaded' && /запазена/.test(taken.toast),
@@ -893,6 +913,7 @@ async function photoChecks() {
   await until(() => !window.__me.photo.open);
   await page.waitForTimeout(500);
   const after = await game(viewOf);
+  check('photo mode: the picture is drawn in tiles, and is seamless along their edges', taken?.tiles > 1 && !!file && file.seams.length === 0, `${taken?.tiles}×${taken?.tiles} tiles ${file?.seams.join('; ') ?? ''}`);
   check('Esc leaves photo mode and gives the view back as it was', !(await game(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
 }
 
@@ -1397,17 +1418,17 @@ async function phonePhoto(phone, finger, tap, pg, wait, button) {
     const bytes = new Uint8Array(await l.blob.arrayBuffer());
     let bin = '';
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { w: l.w, h: l.h, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, given: window.__shared ?? null, jpeg: btoa(bin) };
+    return { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, given: window.__shared ?? null, jpeg: btoa(bin) };
   });
   let file = null;
   if (shared) {
     writeFileSync(`${outDir}/12-photo-phone.jpg`, Buffer.from(shared.jpeg, 'base64'));
-    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`));
+    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`), shared.tiles);
     delete shared.jpeg;
   }
   check(
-    'phone: the shutter makes a picture twice the screen\'s pixels a side, not blank, and hands it to the share sheet',
-    !!shared && shared.fate === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === shared.w && file.h === shared.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6,
+    'phone: the shutter makes a picture twice the screen\'s pixels a side, seamless and not blank, and hands it to the share sheet',
+    !!shared && shared.fate === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === shared.w && file.h === shared.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6 && shared.tiles > 1 && file.seams.length === 0,
     `${path} first; ${JSON.stringify(shared)} ${JSON.stringify(file)}`,
   );
   // ✕ leaves: the view is back as it was

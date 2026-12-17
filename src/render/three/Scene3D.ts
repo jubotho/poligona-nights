@@ -302,7 +302,7 @@ export class Scene3D {
   }
 
   /** The frame just drawn, again at `w` × `h` pixels, sharper than the screen (`photoShot.ts`); call right after `render`. */
-  shoot(w: number, h: number, samples: number): HTMLCanvasElement {
+  shoot(w: number, h: number, samples: number): { canvas: HTMLCanvasElement; tiles: number } {
     return drawShot(this.renderer, this.scene, this.camera, w, h, samples);
   }
 
