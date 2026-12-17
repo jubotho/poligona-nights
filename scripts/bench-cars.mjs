@@ -1,5 +1,6 @@
 // Bench: N cars of given ids lined up in front of the third-person camera; uncapped frame rate on the real GPU.
-// node bench.mjs <url-query> <ids> <count> [cpuThrottle]
+// node scripts/bench-cars.mjs <url-query> <ids> <count> [cpuThrottle]   e.g. "&models=off" octavia,p911 40
+// (a dev server on :5187: npx vite --port 5187)
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { chromium } = require('playwright-core');
@@ -78,5 +79,5 @@ const r = await page.evaluate(async () => {
   };
 });
 await page.screenshot({ path: `.smoke/bench-${(query || 'code').replace(/[^a-z0-9]/gi, '')}-${ids.replace(/,/g, '_')}-${countArg}.png` });
-console.log(JSON.stringify({ query: query || '(code-drawn)', ids, count: +countArg, throttle: +throttle, gpu, modelBytes: bytes, ...r, errors: errors.slice(0, 3) }));
+console.log(JSON.stringify({ query: query || '(default)', ids, count: +countArg, throttle: +throttle, gpu, modelBytes: bytes, ...r, errors: errors.slice(0, 3) }));
 await browser.close();

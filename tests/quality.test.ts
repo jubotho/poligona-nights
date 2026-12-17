@@ -20,6 +20,7 @@ describe('quality steps', () => {
         expect(ladder[i]!.pixelRatio).toBeLessThanOrEqual(ladder[i - 1]!.pixelRatio);
         expect(ladder[i]!.errorTarget).toBeGreaterThanOrEqual(ladder[i - 1]!.errorTarget);
         expect(ladder[i]!.distance).toBeLessThanOrEqual(ladder[i - 1]!.distance);
+        expect(ladder[i]!.carModels).toBeLessThanOrEqual(ladder[i - 1]!.carModels);
       }
     }
   });

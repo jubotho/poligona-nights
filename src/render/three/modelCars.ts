@@ -5,35 +5,44 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAR_MODELS } from '../../data/carModels';
 import type { CarModel } from '../../data/carModels';
-import type { VehicleDef } from '../../data/vehicles';
+import type { Vehicle } from '../../entities/Vehicle';
 import { batchable } from './Batches';
+import { contactShadow, paintMaterial } from './carLook';
+import type { LampMaterials, VehicleView } from './vehicleModel';
 
 /**
- * PROTOTYPE — ready-made glTF car models in place of the code-drawn body (`CAR_MODELS`,
- * `?models=1`). A model is loaded once from our own site, the first time a car of its
- * id is drawn; until then the car is drawn in code, and is rebuilt once it has come.
+ * Ready-made glTF car bodies (`CAR_MODELS`), drawn for cars near the camera
+ * (Actors3D; further away the car is drawn in code). A model is loaded once from our
+ * own site, the first time a car of its id comes near; until it has come the car stays
+ * drawn in code.
  *
- * `?models=1`: every model is flattened once into one mesh per material, its painted
- * parts into one; the painted mesh is each car's own (its colour), every other part is
- * drawn with the same part of every other car of that model (Batches.ts), so a model
- * costs one draw call per car plus one per material however many are in sight.
- * `?models=raw`: the model as it comes, every part its own draw call on every car.
+ * Each model is flattened once into one mesh per material: its painted parts into one
+ * mesh that is each car's own (its colour, burnt when wrecked); its lamps into meshes
+ * whose material is switched when they light; everything else drawn with the same part
+ * of every other car of that model (Batches.ts). A model costs one draw call per car
+ * plus one per material, however many cars of it are in sight.
+ *
+ * `?models=off`: every car drawn in code. `?models=raw`: models drawn as they come, every
+ * part its own draw call on every car (to measure what flattening saves).
+ * `?variant=hi`: the heavier model of a car where there is one (`id@hi`).
  */
-export type ModelMode = 'off' | 'batched' | 'raw';
+export type ModelMode = 'off' | 'flat' | 'raw';
 
+let mode: ModelMode | null = null;
 export function modelMode(): ModelMode {
-  if (typeof location === 'undefined') return 'off';
-  const q = new URLSearchParams(location.search).get('models');
-  return q === '1' ? 'batched' : q === 'raw' ? 'raw' : 'off';
+  if (mode) return mode;
+  const q = typeof location === 'undefined' ? 'off' : new URLSearchParams(location.search).get('models');
+  return (mode = q === 'off' ? 'off' : q === 'raw' ? 'raw' : 'flat');
 }
 
 interface Template {
   root: THREE.Group;
+  lamps: LampMaterials | null;
 }
 
 const templates = new Map<string, Template | 'loading' | 'failed'>();
-/** What has been loaded, for measuring: bytes over the wire, triangles, textures. */
-export const modelStats = { bytes: 0, triangles: 0, textures: 0, loaded: 0, ms: 0 };
+/** What has been loaded, for measuring: triangles and textures. */
+export const modelStats = { triangles: 0, textures: 0, loaded: 0 };
 
 let loader: GLTFLoader | null = null;
 function gltfLoader(): GLTFLoader {
@@ -47,56 +56,48 @@ function gltfLoader(): GLTFLoader {
   return loader;
 }
 
-/** `&variant=hi`: the heavier model of a car where there is one (`id@hi`). */
 function specFor(id: string): CarModel | undefined {
   const variant = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('variant');
   return (variant ? CAR_MODELS[`${id}@${variant}`] : undefined) ?? CAR_MODELS[id];
 }
 
-/** This vehicle id has a ready-made model (it may still be loading). */
+/** This vehicle id has a ready-made model to draw near the camera. */
 export function hasModel(id: string): boolean {
-  return !!specFor(id);
-}
-
-/** A model is loaded for this vehicle id (and the view should be rebuilt with it). */
-export function modelReady(id: string): boolean {
-  return typeof templates.get(id) === 'object';
+  return modelMode() !== 'off' && !!specFor(id);
 }
 
 /**
- * The model body for a car of `def`, painted with `paint`; null while it loads (or if
- * there is none, or it failed): draw the car in code meanwhile.
+ * The car drawn from its model, or null while the model loads (asked for here the
+ * first time) or if it failed: draw the car in code meanwhile.
  */
-export function modelBody(def: VehicleDef, paint: THREE.Material, mode: ModelMode): THREE.Group | null {
-  const spec = specFor(def.id);
-  if (!spec || mode === 'off') return null;
-  const t = templates.get(def.id);
-  if (t === undefined) {
-    load(def, spec, mode);
-    return null;
-  }
-  if (t === 'loading' || t === 'failed') return null;
+export function buildModelVehicle(v: Vehicle): VehicleView | null {
+  const spec = specFor(v.def.id);
+  if (!spec || modelMode() === 'off') return null;
+  const t = templates.get(v.def.id);
+  if (t === undefined) load(v.def.id, v.def.length, spec);
+  if (typeof t !== 'object') return null;
+  const group = new THREE.Group();
+  const bodyMat = paintMaterial(v.color);
+  const view: VehicleView = { group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color, lamps: t.lamps ?? undefined };
   const body = t.root.clone(); // geometry, materials and textures stay shared
   body.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && m.userData.paint) m.material = paint;
+    if (!m.isMesh) return;
+    if (m.userData.paint) m.material = bodyMat;
+    if (m.userData.lamp === 'head') view.heads.push(m);
+    if (m.userData.lamp === 'tail') view.tails.push(m);
   });
-  return body;
+  group.add(batchable(contactShadow(v.def.length, v.def.width), 'same'), body);
+  return view;
 }
 
-function load(def: VehicleDef, spec: CarModel, mode: ModelMode): void {
-  templates.set(def.id, 'loading');
-  const t0 = performance.now();
-  let bytes = 0;
+function load(id: string, length: number, spec: CarModel): void {
+  templates.set(id, 'loading');
   gltfLoader().load(
     spec.url,
     (gltf) => {
-      const root = normalise(gltf.scene, def, spec);
+      const root = normalise(gltf.scene, length, spec);
       cheapGlass(root);
-      templates.set(def.id, { root: mode === 'batched' ? flatten(root, spec) : markPaint(root, spec) });
-      modelStats.bytes += bytes;
-      modelStats.loaded++;
-      modelStats.ms += performance.now() - t0;
       const seen = new Set<THREE.Texture>();
       root.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -104,20 +105,22 @@ function load(def: VehicleDef, spec: CarModel, mode: ModelMode): void {
         const g = m.geometry;
         modelStats.triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
         for (const mat of Array.isArray(m.material) ? m.material : [m.material])
-          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) seen.add(v);
+          for (const val of Object.values(mat)) if (val instanceof THREE.Texture) seen.add(val);
       });
       modelStats.textures += seen.size;
+      modelStats.loaded++;
+      templates.set(id, modelMode() === 'flat' ? flatten(root, spec) : markParts(root, spec));
     },
-    (e) => (bytes = e.loaded),
+    undefined,
     (err) => {
-      templates.set(def.id, 'failed');
+      templates.set(id, 'failed');
       console.warn(`car model ${spec.url}:`, err);
     },
   );
 }
 
 /** Turned so its long side is x (nose at +x), scaled to the car's length, centred, wheels on y = 0. */
-function normalise(scene: THREE.Object3D, def: VehicleDef, spec: CarModel): THREE.Group {
+function normalise(scene: THREE.Object3D, length: number, spec: CarModel): THREE.Group {
   const skip = spec.skip ? new RegExp(spec.skip, 'i') : null;
   if (skip) {
     const gone: THREE.Object3D[] = [];
@@ -133,8 +136,7 @@ function normalise(scene: THREE.Object3D, def: VehicleDef, spec: CarModel): THRE
   pivot.rotation.y = (size.z > size.x ? Math.PI / 2 : 0) + (spec.yaw ?? 0);
   pivot.updateMatrixWorld(true);
   let box = new THREE.Box3().setFromObject(pivot);
-  const k = def.length / (box.max.x - box.min.x);
-  pivot.scale.setScalar(k);
+  pivot.scale.setScalar(length / (box.max.x - box.min.x));
   pivot.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(pivot);
   const c = box.getCenter(new THREE.Vector3());
@@ -145,35 +147,46 @@ function normalise(scene: THREE.Object3D, def: VehicleDef, spec: CarModel): THRE
   return root;
 }
 
-function isPaint(mat: THREE.Material, spec: CarModel): boolean {
-  return !!spec.paint && new RegExp(spec.paint, 'i').test(mat.name);
+type Part = 'paint' | 'head' | 'tail' | null;
+function partOf(mat: THREE.Material, spec: CarModel): Part {
+  const is = (re?: string): boolean => !!re && new RegExp(re, 'i').test(mat.name);
+  return is(spec.paint) ? 'paint' : is(spec.tails) ? 'tail' : is(spec.heads) ? 'head' : null;
 }
 
-function markPaint(root: THREE.Group, spec: CarModel): THREE.Group {
+/** As it comes, its painted parts and lamps marked. */
+function markParts(root: THREE.Group, spec: CarModel): Template {
+  const found: { head?: THREE.Material; tail?: THREE.Material } = {};
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && !Array.isArray(m.material) && isPaint(m.material, spec)) m.userData.paint = true;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    const part = partOf(m.material, spec);
+    if (part === 'paint') m.userData.paint = true;
+    else if (part) {
+      m.userData.lamp = part;
+      found[part] ??= m.material;
+    }
   });
-  return root;
+  return { root, lamps: lampMaterials(found.head, found.tail) };
 }
 
-/** One mesh per material (all painted parts as one), in the model's own space; all but the paint batchable. */
-function flatten(root: THREE.Group, spec: CarModel): THREE.Group {
-  const buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; paint: boolean }>();
+/** One mesh per material (all painted parts as one), in the model's own space. */
+function flatten(root: THREE.Group, spec: CarModel): Template {
+  const buckets = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[]; part: Part }>();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || Array.isArray(m.material)) return;
-    const paint = isPaint(m.material, spec);
-    const key = paint ? 'paint' : m.material.uuid;
+    const part = partOf(m.material, spec);
+    const key = part ?? m.material.uuid;
     let b = buckets.get(key);
-    if (!b) buckets.set(key, (b = { mat: m.material, geos: [], paint }));
+    if (!b) buckets.set(key, (b = { mat: m.material, geos: [], part }));
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     g.morphAttributes = {};
     if (m.matrixWorld.determinant() < 0) flipWinding(g); // a mirrored part would face inward
     b.geos.push(g);
   });
   const out = new THREE.Group();
+  const found: { head?: THREE.Material; tail?: THREE.Material } = {};
   for (const b of buckets.values()) {
     let geos = b.geos;
     if (geos.some((g) => !g.index) && geos.some((g) => g.index)) geos = geos.map((g) => (g.index ? g.toNonIndexed() : g));
@@ -182,28 +195,35 @@ function flatten(root: THREE.Group, spec: CarModel): THREE.Group {
     const merged = geos.length === 1 ? geos[0]! : mergeGeometries(geos, false);
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, b.mat);
-    if (b.paint) mesh.userData.paint = true;
-    else batchable(mesh, 'same');
+    if (b.part === 'paint') mesh.userData.paint = true;
+    else {
+      // lamps too: batched by the material they wear (lit or not), switched per car
+      batchable(mesh, 'same');
+      if (b.part) {
+        mesh.userData.lamp = b.part;
+        found[b.part] = b.mat;
+      }
+    }
     out.add(mesh);
   }
-  return out;
+  return { root: out, lamps: lampMaterials(found.head, found.tail) };
 }
 
-function flipWinding(g: THREE.BufferGeometry): void {
-  if (!g.index) {
-    const n = g.getAttribute('position').count;
-    const idx: number[] = [];
-    for (let i = 0; i < n; i += 3) idx.push(i, i + 2, i + 1);
-    g.setIndex(idx);
-    return;
-  }
-  const a = g.index.array;
-  for (let i = 0; i < a.length; i += 3) {
-    const t = a[i + 1]!;
-    a[i + 1] = a[i + 2]!;
-    a[i + 2] = t;
-  }
-  g.index.needsUpdate = true;
+/** The model's own lamp glass, unlit and lit: lit, it glows in its own colours (or warm white / red). */
+function lampMaterials(head: THREE.Material | undefined, tail: THREE.Material | undefined): LampMaterials | null {
+  if (!head && !tail) return null;
+  const glow = (m: THREE.Material, color: string, strength: number): THREE.Material => {
+    const c = m.clone() as THREE.MeshStandardMaterial;
+    if (c.map) {
+      c.emissive = new THREE.Color(1, 1, 1);
+      c.emissiveMap = c.map;
+    } else c.emissive = new THREE.Color(color);
+    c.emissiveIntensity = strength;
+    return c;
+  };
+  const h = head ?? tail!,
+    t = tail ?? head!;
+  return { headOff: h, headOn: glow(h, '#fff1c4', 2.4), tailOff: t, tailOn: glow(t, '#ff2a20', 1.1), tailBrake: glow(t, '#ff2a20', 3.2) };
 }
 
 /**
@@ -224,4 +244,21 @@ function cheapGlass(root: THREE.Object3D): void {
       }
     }
   });
+}
+
+function flipWinding(g: THREE.BufferGeometry): void {
+  if (!g.index) {
+    const n = g.getAttribute('position').count;
+    const idx: number[] = [];
+    for (let i = 0; i < n; i += 3) idx.push(i, i + 2, i + 1);
+    g.setIndex(idx);
+    return;
+  }
+  const a = g.index.array;
+  for (let i = 0; i < a.length; i += 3) {
+    const t = a[i + 1]!;
+    a[i + 1] = a[i + 2]!;
+    a[i + 2] = t;
+  }
+  g.index.needsUpdate = true;
 }

@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-17
 
+**Ready-made car models near the camera, cars drawn in code further away.** Shown a
+prototype with real glTF models of an Octavia, a 911 Turbo S and a sports car in the
+real city ("батеее, така изглеждат супер брутално"), and the measurements (a realistic
+model is 20–150 times the triangles of a code-drawn car and 1–12 MB to download; drawn
+as they come they would cost a phone 50–100 draw calls a car), the owner chose the
+hybrid: "хибридно, да". A car with a model in `CAR_MODELS` is drawn from it within a
+distance of the camera that each quality step sets (`carModels` in `QUALITY`; less on a
+phone, none on the lowest step), and in code beyond it and while its model loads. A
+model is flattened to one mesh per material and drawn with every other car of its
+model (one batch per part), so draw calls stay below today's. Models come from our own
+site (`public/models/`); how the cars were measured: `docs/car-models.md`. This
+replaces "vehicles are drawn in code" in rule 6 for the cars that have a model.
+
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
 ("бибитката е много зле"); the owner asked for real sounds and different horns for
 different cars, then removed the rule that all sound is synthesised: "изобщо правило

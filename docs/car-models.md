@@ -1,16 +1,23 @@
-# Ready-made car models (glTF): assessment and prototype
+# Ready-made car models (glTF): what they cost
 
-Branch `proto/car-models`, not for `main` until the owner decides. Today every car is
-drawn in code (`CLAUDE.md` rule 6); this prototype draws a few ids from ready-made GLB
-files with `?models=1` (data: `src/data/carModels.ts`, loader: `render/three/modelCars.ts`).
+The owner chose the hybrid (`docs/decisions.md`): a car with a model in `CAR_MODELS`
+(`src/data/carModels.ts`) is drawn from it within `carModels` metres of the player
+(`QUALITY`, `src/data/quality.ts`: 60 m on a computer's sharpest step, 30 m on a phone's,
+none on a phone's lightest), and in code further away and while its model loads
+(`render/three/modelCars.ts`, switched in `Actors3D.ts`). This page is the measurement
+behind it and the budget for every model added.
 
 ## Try it
 
     npm run dev
-    http://localhost:5173/?models=1                  low-poly Octavia, 911 Turbo S, Ferrari as the Huracán
-    http://localhost:5173/?models=1&variant=hi       + the detailed Octavia and the concept car as the AMG GT
-    http://localhost:5173/?models=raw                the same models drawn as they come (no batching)
-    node scripts/bench-cars.mjs "&models=1" octavia,p911,huracan 40      fps and draw calls (dev server on :5187)
+    http://localhost:5173/?solo=1                    low-poly Octavia, 911 Turbo S, Ferrari as the Huracán, near the camera
+    http://localhost:5173/?solo=1&variant=hi         + the detailed Octavia and the concept car as the AMG GT
+    http://localhost:5173/?solo=1&models=raw         the same models drawn as they come (no batching)
+    http://localhost:5173/?solo=1&models=off         every car drawn in code
+    node scripts/bench-cars.mjs "&models=off" octavia,p911,huracan 40    fps and draw calls (dev server on :5187)
+
+(The measurements below were taken when `?models=1` turned models on for every car in
+sight; today the bench's grid of 40 cars lies within the 60 m, so the numbers hold.)
 
 The heavy files (`public/models/heavy/`) are not committed: CarConcept.glb from
 KhronosGroup/glTF-Sample-Assets, the 2019 Octavia TSI 280 from Sketchfab.
@@ -61,13 +68,20 @@ What it shows:
   three.js draw the scene twice every frame; the loader turns it into plain see-through
   glass.
 
-## What the prototype does not do yet
+## Not done yet
 
-Wheels do not turn or steer, lamps do not light at night or on braking, a wreck only
-darkens its paint, no LODs, models are fitted by length only (no per-model axle data),
-and the models are not compressed (no gltf-transform step).
+Wheels do not steer (the code-drawn ones do; a model's wheels are merged into its
+body), a wreck only darkens its paint, models are fitted by length only (no per-model
+axle data), and the models are not compressed (no gltf-transform step: it needs
+`@gltf-transform/cli` from npm). Only three ids have a model.
 
-## Recommendation
+## The budget for a new model
+
+≤ 30k triangles, ≤ 2 MB on the wire (after compression, once there is a build step),
+textures ≤ 1024 px and few of them, the paint as its own material, lamps as their own
+materials, no transmission glass (the loader replaces it anyway).
+
+## The recommendation (the owner chose it)
 
 A hybrid: real models for cars near the camera (and the player's own car), today's
 code-drawn car (or a 3–5k LOD) further away; every model run through one build step

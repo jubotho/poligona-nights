@@ -10,7 +10,6 @@ import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
-import { hasModel, modelBody, modelMode } from './modelCars';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -180,8 +179,16 @@ export interface VehicleView {
   barBlue: THREE.Mesh | null;
   wreck: boolean;
   color: string;
-  /** PROTOTYPE: drawn in code while its ready-made model loads (modelCars.ts); rebuild once it has. */
-  modelPending?: boolean;
+  /** The lamps' own materials, off and lit (a ready-made model's: modelCars.ts); the shared ones below otherwise. */
+  lamps?: LampMaterials;
+}
+
+export interface LampMaterials {
+  headOff: THREE.Material;
+  headOn: THREE.Material;
+  tailOff: THREE.Material;
+  tailOn: THREE.Material;
+  tailBrake: THREE.Material;
 }
 
 
@@ -190,6 +197,8 @@ export const HEAD_ON = new THREE.MeshLambertMaterial({ color: '#fff6d8', emissiv
 export const TAIL_OFF = new THREE.MeshPhysicalMaterial({ color: '#7a1714', metalness: 0.1, roughness: 0.15, clearcoat: 1 });
 export const TAIL_ON = new THREE.MeshLambertMaterial({ color: '#c2211c', emissive: '#ff2a20', emissiveIntensity: 1.1 });
 export const TAIL_BRAKE = new THREE.MeshLambertMaterial({ color: '#ff3a30', emissive: '#ff2a20', emissiveIntensity: 3.2 });
+/** The lamps of a car drawn in code. */
+export const CODE_LAMPS: LampMaterials = { headOff: HEAD_OFF, headOn: HEAD_ON, tailOff: TAIL_OFF, tailOn: TAIL_ON, tailBrake: TAIL_BRAKE };
 const PLATE = new THREE.PlaneGeometry(0.52, 0.11);
 const RIM_DISC = new THREE.CylinderGeometry(0.21, 0.21, 0.245, 24).rotateX(Math.PI / 2);
 /** The machined face of an alloy wheel, for a wheel of radius 1 (scaled to each wheel). */
@@ -202,15 +211,6 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const group = new THREE.Group();
   const bodyMat = paintMaterial(v.color);
   const view: VehicleView = { group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color };
-  const mode = modelMode();
-  if (mode !== 'off') {
-    const body = modelBody(def, bodyMat, mode);
-    if (body) {
-      group.add(batchable(contactShadow(L, W), 'same'), body);
-      return view;
-    }
-    view.modelPending = hasModel(def.id);
-  }
   const st = def.style;
   const glass = glassMaterial(st.glass);
   const roofMat = st.roof === 'body' ? bodyMat : trimMaterial(st.roof);

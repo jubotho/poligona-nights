@@ -43,7 +43,7 @@ export class Scene3D {
   /** The view the camera was last set up for, and what its rig reported. */
   private viewDef: ViewDef | null = null;
   /** The quality step the view is drawn at (set by the Renderer). */
-  private quality: QualityLevel = { pixelRatio: 1, errorTarget: 20, distance: 1 };
+  private quality: QualityLevel = { pixelRatio: 1, errorTarget: 20, distance: 1, carModels: 0 };
   private rig: RigFrame = { body: true };
   /** The sky dome (sun, clouds, moon, stars) and the light of the hour, from the clock. */
   private sky = new Sky3D(DAY_CYCLE.clouds.cover, DAY_CYCLE.clouds.wind);
@@ -224,6 +224,7 @@ export class Scene3D {
   /** How sharp and how far the view is drawn (src/data/quality.ts). */
   setQuality(q: QualityLevel): void {
     this.quality = q;
+    this.actors.modelNear = q.carModels;
     this.google?.setDetail(q.errorTarget);
     if (this.viewDef) this.setView(this.viewDef);
   }

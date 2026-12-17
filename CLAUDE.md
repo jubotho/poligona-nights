@@ -91,8 +91,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    responsibility (`tests/structure.test.ts`).
 6. **Imagery and sound.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
    are the minimap and the Tab map and show where parked cars stand; keep the
-   attribution on the menu and the map. Characters, vehicles, effects and UI are drawn
-   in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
+   attribution on the menu and the map. Characters, effects and UI are drawn in code;
+   vehicles too, except near the camera, where a car with a ready-made model in
+   `CAR_MODELS` is drawn from it (served from `public/models/`, flattened and batched so
+   it costs no more draw calls than a code-drawn car; within `carModels` metres, less on
+   a phone). Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
    which recording: `scripts/sounds/sounds.json`) into `public/sounds/`, served by our
    server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
    (`core/AudioSynth.ts`); a sound with no recording yet is synthesised there until it
@@ -190,11 +193,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a van, a lorry, or an articulated lorry (a tractor unit that `tows` a trailer, which is `towed`; the roads lorries keep to: `roads`) | one `heavy({...})` entry in `src/data/sofiaTrucks.ts`; a trailer is a vehicle of its own that follows its tractor's hitch (`systems/Hitches.ts`, coupled by id) |
 | how an engine sounds (its recording: `sound`; gears, exhaust pops, loudness) | `engine` (`EngineVoice`) on the vehicle in `src/data/vehicles.ts` / `sofiaCars.ts`; a recording is played by `core/RecordedEngine.ts` (grains cut where the recording had the car's revs), the synthesised stand-in and the pops are `core/EngineSound.ts`, the gear is `Vehicle.gear`. Listen to them all on `soundlab.html` |
 | a recorded sound (a horn, an engine bank, later more) | its recording and cuts in `scripts/sounds/sounds.json`, then `npm run build-sounds` (writes `public/sounds/` and `src/data/soundBanks.json`, read through `src/data/sounds.ts`); a car's horn: `horn` on the vehicle (a size's horns: `HORNS` in `sofiaCars.ts`) |
-| PROTOTYPE (branch `proto/car-models` only): a ready-made glTF body for a car, with `?models=1` | one entry in `CAR_MODELS` (`src/data/carModels.ts`), its file in `public/models/`; loaded, fitted and batched by `render/three/modelCars.ts`; the assessment: `docs/car-models.md` |
+| a ready-made 3D model of a car (glTF, drawn near the camera; in code further away and while it loads) | one entry in `CAR_MODELS` (`src/data/carModels.ts`: its file in `public/models/`, which materials are paint and lamps); loaded, fitted and flattened by `render/three/modelCars.ts`, switched by distance in `Actors3D.ts`; how far: `carModels` in `QUALITY`. What a model may weigh: `docs/car-models.md` |
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` (and `style.axles` for more than two) in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts` (vans, trucks, trailers: `heavyShape.ts`), `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else); materials that differ only in colour share a `family` and merge into one draw call per car (`mergeStatic.ts`) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts`; wings, exhaust tips, diffusers and other sports parts in `sportParts.ts`; a lorry's mirrors and visor in `heavyParts.ts` |
-| how sharp and how far the view is drawn, and when it steps down on a slow device (resolution, Google's detail, fog distance) | `QUALITY` / `QUALITY_STEPS` in `src/data/quality.ts`; picked each frame by `render/QualityGovernor.ts` (view only: the game is the same on every step). The frame rate and the step are always on screen, faint |
+| how sharp and how far the view is drawn, and when it steps down on a slow device (resolution, Google's detail, fog distance, how near cars are drawn from their models) | `QUALITY` / `QUALITY_STEPS` in `src/data/quality.ts`; picked each frame by `render/QualityGovernor.ts` (view only: the game is the same on every step). The frame rate and the step are always on screen, faint |
 | a way to look at the game (V switches: first person, third person) | one entry in `src/data/views.ts` (camera rig, field of view, draw distance, placement, the devices it is offered on) |
 | a phone's on-screen button (the command it gives, when it shows, where it sits) or the stick / look / HUD size on a phone | one entry in `TOUCH_BUTTONS` / `TOUCH_STICK` / `TOUCH` in `src/data/phone.ts`; laid out and fed by `game/TouchControls.ts`, drawn by `render/hud/TouchPad.ts` |
 | typing on a phone (the game's own keyboard: its layouts, key size; the phone's own keyboard is never used) | `NAME_KEYBOARD` in `src/data/phone.ts`; drawn by `render/NameKeyboard.ts`, under the name form (`render/JoinForm.ts`) |

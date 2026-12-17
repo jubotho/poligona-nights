@@ -14,9 +14,10 @@ import { S } from './util';
 import type { Ground } from './util';
 import { burnPaint } from './carLook';
 import { disposeMerged } from './mergeStatic';
-import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
+import { buildVehicle, CODE_LAMPS } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
-import { modelReady } from './modelCars';
+import { buildModelVehicle, hasModel } from './modelCars';
+import { M } from '../../core/math';
 
 /** People are drawn a little larger than life so they read from the camera's height. */
 export const PERSON_SCALE_3D = 1.28;
@@ -49,6 +50,10 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
 export class Actors3D {
   readonly group = new THREE.Group();
   private vehicles = new Map<Vehicle, VehicleView>();
+  /** Cars near the player drawn from their ready-made model (modelCars.ts), kept while they stay near. */
+  private models = new Map<Vehicle, VehicleView>();
+  /** Metres from the player within which a car with a ready-made model is drawn from it (`carModels` in QUALITY). */
+  modelNear = 0;
   private people = new Map<Npc, PersonView>();
   private pickups = new Map<Pickup, THREE.Group>();
   private phones = new Map<Payphone, ReturnType<typeof buildPayphone>>();
@@ -92,6 +97,14 @@ export class Actors3D {
     this.beaconMats = [this.beaconColumn, this.beaconRing, this.beaconCone].map((m) => m.material as THREE.MeshBasicMaterial);
   }
 
+  private adoptVehicle(view3: VehicleView, v: Vehicle): VehicleView {
+    // heading, then nose up / down, then leaning to a side
+    view3.group.rotation.order = 'YZX';
+    this.group.add(view3.group);
+    this.batches.adopt(view3.group, v.def.length * 0.6 + 1);
+    return view3;
+  }
+
   private dropVehicle(view3: VehicleView): void {
     this.group.remove(view3.group);
     this.batches.release(view3.group);
@@ -104,29 +117,38 @@ export class Actors3D {
     const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
 
-    // ---- vehicles
+    // ---- vehicles: near the player a car with a ready-made model is drawn from it, further away in code
     let nv = 0;
+    const me3 = me.player.vehicle ?? me.player;
+    const fx = me3.rx(alpha),
+      fy = me3.ry(alpha);
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
-      let view3 = this.vehicles.get(v);
-      if (view3?.modelPending && modelReady(v.def.id)) {
-        // PROTOTYPE: its ready-made model has come (modelCars.ts)
-        this.dropVehicle(view3);
-        view3 = undefined;
-      }
-      if (!view3) {
-        this.vehicles.set(v, (view3 = buildVehicle(v)));
-        // heading, then nose up / down, then leaning to a side
-        view3.group.rotation.order = 'YZX';
-        this.group.add(view3.group);
-        this.batches.adopt(view3.group, v.def.length * 0.6 + 1);
-      }
+      let code = this.vehicles.get(v);
+      if (!code) this.vehicles.set(v, (code = this.adoptVehicle(buildVehicle(v), v)));
+      let model = this.models.get(v);
       const x = v.rx(alpha),
         y = v.ry(alpha);
       const on = !this.space && vis(x, y);
-      view3.group.visible = on;
+      let useModel = false;
+      if (on && this.modelNear > 0 && hasModel(v.def.id)) {
+        const d = Math.hypot(x - fx, y - fy) / M;
+        // a little further to let go of it than to take it, so a car at the edge does not flicker
+        if (d < (model?.group.visible ? this.modelNear * 1.15 : this.modelNear)) {
+          const built = model ?? buildModelVehicle(v);
+          if (built && !model) this.models.set(v, (model = this.adoptVehicle(built, v)));
+          useModel = !!model;
+        } else if (model && d > this.modelNear * 2) {
+          this.dropVehicle(model);
+          this.models.delete(v);
+          model = undefined;
+        }
+      }
+      code.group.visible = on && !useModel;
+      if (model) model.group.visible = on && useModel;
       if (!on) continue;
       nv++;
+      const view3 = useModel ? model! : code;
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
@@ -135,8 +157,9 @@ export class Actors3D {
         burnPaint(view3.bodyMat, v.wreck, v.color);
       }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
-      for (const h of view3.heads) h.material = lit ? HEAD_ON : HEAD_OFF;
-      for (const t of view3.tails) t.material = v.wreck ? TAIL_OFF : v.braking && v.occupied ? TAIL_BRAKE : lit ? TAIL_ON : TAIL_OFF;
+      const lamps = view3.lamps ?? CODE_LAMPS;
+      for (const h of view3.heads) h.material = lit ? lamps.headOn : lamps.headOff;
+      for (const t of view3.tails) t.material = v.wreck ? lamps.tailOff : v.braking && v.occupied ? lamps.tailBrake : lit ? lamps.tailOn : lamps.tailOff;
       if (view3.barRed && view3.barBlue) {
         const phase = v.sirenOn ? Math.floor(time * 7) % 2 : -1;
         (view3.barRed.material as THREE.MeshLambertMaterial).emissiveIntensity = phase === 0 ? 4 : 0.15;
@@ -146,6 +169,7 @@ export class Actors3D {
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => this.dropVehicle(view3));
+    sweep(this.models, this.listed, (view3) => this.dropVehicle(view3));
 
     // ---- people
     let nn = 0;

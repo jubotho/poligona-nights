@@ -12,21 +12,23 @@ export interface QualityLevel {
   errorTarget: number;
   /** How far the street is drawn, as a part of the view's `drawDistance` (the fog comes closer). */
   distance: number;
+  /** Metres from the player within which a car with a ready-made model (`CAR_MODELS`) is drawn from it; 0 = every car drawn in code. */
+  carModels: number;
 }
 
 /** The ladder, sharpest first; a game starts on the first step. */
 export const QUALITY: { computer: QualityLevel[]; phone: QualityLevel[] } = {
   computer: [
-    { pixelRatio: 2, errorTarget: 6, distance: 1 },
-    { pixelRatio: 1.5, errorTarget: 8, distance: 1 },
-    { pixelRatio: 1.25, errorTarget: 12, distance: 0.9 },
-    { pixelRatio: 1, errorTarget: 16, distance: 0.8 },
+    { pixelRatio: 2, errorTarget: 6, distance: 1, carModels: 60 },
+    { pixelRatio: 1.5, errorTarget: 8, distance: 1, carModels: 50 },
+    { pixelRatio: 1.25, errorTarget: 12, distance: 0.9, carModels: 40 },
+    { pixelRatio: 1, errorTarget: 16, distance: 0.8, carModels: 30 },
   ],
   phone: [
-    { pixelRatio: 1.5, errorTarget: 10, distance: 1 },
-    { pixelRatio: 1.25, errorTarget: 12, distance: 1 },
-    { pixelRatio: 1, errorTarget: 16, distance: 0.85 },
-    { pixelRatio: 0.85, errorTarget: 20, distance: 0.7 },
+    { pixelRatio: 1.5, errorTarget: 10, distance: 1, carModels: 30 },
+    { pixelRatio: 1.25, errorTarget: 12, distance: 1, carModels: 25 },
+    { pixelRatio: 1, errorTarget: 16, distance: 0.85, carModels: 18 },
+    { pixelRatio: 0.85, errorTarget: 20, distance: 0.7, carModels: 0 },
   ],
 };
 
