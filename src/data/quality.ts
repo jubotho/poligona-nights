@@ -14,7 +14,7 @@ export interface QualityLevel {
   distance: number;
 }
 
-/** The ladder, sharpest first; a game starts on the first step. */
+/** The ladder, sharpest first; a device's first game starts on the first step, the next ones on the step it last settled on. */
 export const QUALITY: { computer: QualityLevel[]; phone: QualityLevel[] } = {
   computer: [
     { pixelRatio: 2, errorTarget: 6, distance: 1 },

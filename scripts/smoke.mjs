@@ -1025,10 +1025,13 @@ async function phoneChecks() {
     }, id);
   const speed = () => pg(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
 
+  // the step this phone settled on last time: the view starts there
+  await ctx.addInitScript(() => localStorage.setItem('poligona.quality.phone', '2'));
   await phone.goto(`${game0}&touch=1`);
   await wait(() => window.__game && window.__renderer, 60000);
   const boot = await pg(() => ({ touch: window.__me.input.touch, views: window.__me.views.list.map((v) => v.id).join() }));
   check('phone: on-screen controls, third person only', boot.touch && boot.views === 'phone', boot.views);
+  check('phone: the view starts at the quality step the device last settled on', (await pg(() => window.__renderer.qualityStep)) === 2);
   const start = await pg(() => {
     const b = window.__me.ui.buttons.find((b) => b.id === 'new');
     return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };

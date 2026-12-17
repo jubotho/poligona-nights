@@ -12,6 +12,30 @@ import { drawPopups } from './hud/popups';
 import { Scene3D } from './three/Scene3D';
 
 /**
+ * The quality step this device last settled on (kept in the browser, a phone and a computer
+ * apart): the next visit starts there, not at the sharpest step with a stutter down the
+ * ladder every time. The governor still steps up from it when frames are fast.
+ */
+const QUALITY_KEY = `poligona.quality.${TOUCH_FIRST ? 'phone' : 'computer'}`;
+
+function remembered(count: number): number {
+  try {
+    const n = Number(localStorage.getItem(QUALITY_KEY) ?? 0);
+    return Number.isInteger(n) ? Math.max(0, Math.min(count - 1, n)) : 0;
+  } catch {
+    return 0; // storage is off (private browsing): start at the sharpest
+  }
+}
+
+function remember(level: number): void {
+  try {
+    localStorage.setItem(QUALITY_KEY, String(level));
+  } catch {
+    /* storage is off or full: nothing is kept */
+  }
+}
+
+/**
  * Draws the game: the 3D scene (first person or behind the hero, see
  * `src/data/views.ts`) on a WebGL canvas, and over it, on the 2D canvas, the
  * floating text, a vignette and the HUD.
@@ -47,7 +71,7 @@ export class Renderer {
     this.scene = new Scene3D(canvas, world);
     const q = new URLSearchParams(location.search).get('quality');
     this.held = q === null || q === '' || !Number.isFinite(Number(q)) ? null : Math.max(0, Math.min(this.levels.length - 1, Math.round(Number(q))));
-    this.governor.level = this.held ?? 0;
+    this.governor.level = this.held ?? remembered(this.levels.length);
     this.scene.setQuality(this.quality);
     this.resize();
   }
@@ -81,6 +105,7 @@ export class Renderer {
     this.lastFrame = now;
     const judge = this.held === null && me.state === 'playing' && !document.hidden;
     if (!this.governor.frame(dt, judge)) return;
+    remember(this.governor.level);
     this.scene.setQuality(this.quality);
     this.resize();
   }
