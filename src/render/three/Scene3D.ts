@@ -16,6 +16,7 @@ import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { HeadLights3D } from './HeadLights3D';
+import { drawShot } from './photoShot';
 import { Rooms3D, keepCameraIn } from './Room3D';
 import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
@@ -296,5 +297,15 @@ export class Scene3D {
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;
+  }
+
+  /** The frame just drawn, again at `w` × `h` pixels, sharper than the screen (`photoShot.ts`); call right after `render`. */
+  shoot(w: number, h: number, samples: number): HTMLCanvasElement {
+    return drawShot(this.renderer, this.scene, this.camera, w, h, samples);
+  }
+
+  /** The attribution of Google's city on screen now; '' without the city (or in a room, where it is hidden). */
+  get credit(): string {
+    return this.google?.group.visible ? this.google.credit : '';
   }
 }
