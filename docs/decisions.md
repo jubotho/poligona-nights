@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-17
 
+**The police sound like police.** The owner: "сирената на полицията изобщо не е
+полицайка". The siren was a two-tone hi-lo, which in Sofia is not a police car: it is now
+a real patrol car's wail, each loop exactly whole cycles of it, and its stand-in while it
+loads a wail too. Other real sirens (another wail, a fast one, wail with fast) and the old
+one are on `soundlab.html` and `?siren=<id>`, for the owner to choose.
+
 **A new game starts in a random top car.** The owner: "направи старта да е със случайна
 кола, но от топ колите". Each player now comes in behind the wheel of one of the sports
 cars (`starterVehicle.vehicles`: M5, M4, Mustang, RS 6, GT-R, AMG GT, 911, Huracán),

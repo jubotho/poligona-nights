@@ -336,6 +336,30 @@
       "author": "Pole Position",
       "page": "https://sonniss.com/gameaudiogdc/",
       "url": "https://gamesounds.xyz/Sonniss.com%20-%20GDC%202019%20-%20Game%20Audio%20Bundle/Pole%20Position%20-%20FSO%20Polonez%201500%20Police%20Car%201984/polonez_1500_t17_onbrd_start_idle_steady_blips_off_engine_right_PZM.wav"
+    },
+    "62878": {
+      "title": "police siren2.wav",
+      "author": "mungous",
+      "page": "https://freesound.org/people/mungous/sounds/62878/",
+      "url": "https://cdn.freesound.org/previews/62/62878_137621-hq.mp3"
+    },
+    "469411": {
+      "title": "Police siren",
+      "author": "sofialomba",
+      "page": "https://freesound.org/people/sofialomba/sounds/469411/",
+      "url": "https://cdn.freesound.org/previews/469/469411_9715821-hq.mp3"
+    },
+    "52906": {
+      "title": "police siren.wav",
+      "author": "vlammenos",
+      "page": "https://freesound.org/people/vlammenos/sounds/52906/",
+      "url": "https://cdn.freesound.org/previews/52/52906_101023-hq.mp3"
+    },
+    "111671": {
+      "title": "policeSiren.wav",
+      "author": "FatLane",
+      "page": "https://freesound.org/people/FatLane/sounds/111671/",
+      "url": "https://cdn.freesound.org/previews/111/111671_132518-hq.mp3"
     }
   },
   "horns": [
@@ -476,12 +500,49 @@
       "fade": 0.02
     },
     {
-      "id": "siren-police",
+      "id": "siren-hilo",
       "src": 521779,
       "from": 0.05,
       "to": 8.15,
       "loop": true,
-      "fade": 0.02
+      "fade": 0.02,
+      "rms": -18
+    },
+    {
+      "id": "siren-police",
+      "src": 62878,
+      "from": 0.58,
+      "to": 7.52,
+      "loop": true,
+      "fade": 0.02,
+      "rms": -18
+    },
+    {
+      "id": "siren-wail",
+      "src": 469411,
+      "from": 1.12,
+      "to": 12.7,
+      "loop": true,
+      "fade": 0.02,
+      "rms": -18
+    },
+    {
+      "id": "siren-yelp",
+      "src": 52906,
+      "from": 5.04,
+      "to": 21.54,
+      "loop": true,
+      "fade": 0.02,
+      "rms": -18
+    },
+    {
+      "id": "siren-mixed",
+      "src": 111671,
+      "from": 16.32,
+      "to": 39.12,
+      "loop": true,
+      "fade": 0.02,
+      "rms": -18
     },
     {
       "id": "dog-1",

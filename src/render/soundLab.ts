@@ -61,14 +61,18 @@ choice('where', [
 // standing, walking, running
 choice('feet', [() => (scene.steps = 0), () => (scene.steps = 1), () => (scene.steps = 2)]);
 for (const id of [...Object.keys(HIT_SOUNDS), ...Object.keys(CLIP_SOUNDS)])
-  if (!CITY_SOUND.beds.some((b) => b.sound === id) && id !== CITY_SOUND.tyres && id !== CITY_SOUND.siren) button($('samples'), id, () => audio.sample(id));
+  if (!CITY_SOUND.beds.some((b) => b.sound === id) && id !== CITY_SOUND.tyres && !CITY_SOUND.sirens.some((s) => s.id === id)) button($('samples'), id, () => audio.sample(id));
 let siren = false;
 let skid = false;
-$('siren').onclick = () => {
-  audio.unlock();
-  siren = !siren;
-  $('siren').classList.toggle('on', siren);
-};
+// one siren at a time: pressing the one playing stops it
+for (const s of CITY_SOUND.sirens)
+  button($('sirens'), s.name, (b) => {
+    const was = b.classList.contains('on');
+    for (const o of $('sirens').children) o.classList.remove('on');
+    siren = !was;
+    b.classList.toggle('on', siren);
+    if (siren) audio.useSiren(s.id);
+  });
 $('skid').onclick = () => {
   audio.unlock();
   skid = !skid;

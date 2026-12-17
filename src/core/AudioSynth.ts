@@ -37,6 +37,8 @@ export class AudioSynth {
   private loops!: LoopEngine;
   /** The recorded engine `?engine=` puts in every car ('' = the synthesised one), undefined: each car's own. */
   private readonly forcedEngine = AudioSynth.engineParam();
+  /** The police siren's recording: `CITY_SOUND.siren`, or `?siren=<id>` to try another. */
+  private sirenId = AudioSynth.sirenParam() ?? CITY_SOUND.siren;
   private skidGain!: GainNode;
   private skidFilter!: BiquadFilterNode;
   private sirenOsc!: OscillatorNode;
@@ -90,8 +92,8 @@ export class AudioSynth {
     // the city around the player, its tyres and its siren
     this.city = new CitySound(ctx, this.master, this.sfx, this.bank);
     this.tyres = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[CITY_SOUND.tyres], this.master);
-    this.siren = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[CITY_SOUND.siren], this.master);
-    this.bank.preload([CITY_SOUND.tyres, CITY_SOUND.siren].map((id) => CLIP_SOUNDS[id]?.file).filter((f): f is string => !!f));
+    this.siren = new RecordedLoop(ctx, this.bank, CLIP_SOUNDS[this.sirenId], this.master);
+    this.bank.preload([CITY_SOUND.tyres, this.sirenId].map((id) => CLIP_SOUNDS[id]?.file).filter((f): f is string => !!f));
 
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
@@ -110,7 +112,7 @@ export class AudioSynth {
     skidSrc.connect(this.skidFilter).connect(this.skidGain).connect(this.master);
     skidSrc.start();
 
-    // European two-tone siren
+    // the siren's stand-in (a wail)
     this.sirenOsc = ctx.createOscillator();
     this.sirenOsc.type = 'square';
     const sirenFilter = ctx.createBiquadFilter();
@@ -367,6 +369,23 @@ export class AudioSynth {
     this.engine.set(on, rpm, load, gear, voice, recorded ? 0 : 1);
   }
 
+  private static sirenParam(): string | undefined {
+    if (typeof location === 'undefined') return undefined;
+    const q = new URLSearchParams(location.search).get('siren');
+    return q !== null && Object.hasOwn(CLIP_SOUNDS, q) ? q : undefined;
+  }
+
+  /** Play another police siren's recording from now on (the sound lab). */
+  useSiren(id: string): void {
+    if (id === this.sirenId || !Object.hasOwn(CLIP_SOUNDS, id)) return;
+    this.sirenId = id;
+    if (!this.ctx) return;
+    this.siren.mute();
+    this.siren = new RecordedLoop(this.ctx, this.bank, CLIP_SOUNDS[id], this.master);
+    const file = CLIP_SOUNDS[id]?.file;
+    if (file) this.bank.preload([file]);
+  }
+
   private static engineParam(): string | undefined {
     if (typeof location === 'undefined') return undefined;
     const q = new URLSearchParams(location.search).get('engine');
@@ -411,9 +430,10 @@ export class AudioSynth {
     const wail = this.siren.set(this.sirenLevel * 0.4, dt, 1, 0.15);
     this.sirenGain.gain.setTargetAtTime(wail ? 0 : this.sirenLevel * 0.055, t, 0.12);
     if (this.sirenLevel > 0.01) {
-      this.sirenPhase += dt;
-      const hi = this.sirenPhase % 1.1 < 0.55;
-      this.sirenOsc.frequency.setTargetAtTime(hi ? 585 : 435, t, 0.012);
+      // the stand-in while the recording loads: a wail, up and down every 5.4 s
+      this.sirenPhase = (this.sirenPhase + dt / 5.4) % 1;
+      const up = this.sirenPhase < 0.5 ? this.sirenPhase * 2 : 2 - this.sirenPhase * 2;
+      this.sirenOsc.frequency.setTargetAtTime(600 + 800 * up, t, 0.03);
     }
     if (this.ringLevel > 0.02) {
       this.ringTimer -= dt;

@@ -53,6 +53,14 @@ export const CITY_SOUND = {
   knock: 'knock',
   tyres: 'tyres',
   siren: 'siren-police',
+  /** The police sirens to choose from (the sound lab; `?siren=<id>` in the game), the first the game's. */
+  sirens: [
+    { id: 'siren-police', name: 'Вой (патрулка)' },
+    { id: 'siren-wail', name: 'Вой 2' },
+    { id: 'siren-yelp', name: 'Бърза' },
+    { id: 'siren-mixed', name: 'Вой и бърза' },
+    { id: 'siren-hilo', name: 'Двутонова (старата)' },
+  ],
   /** A siren is heard from this many metres off, louder as it comes; one on the player's own car at `own`. */
   sirenHeard: { reach: 170, own: 0.8 },
   /** People within `near` metres make a crowd of `crowd`. */
