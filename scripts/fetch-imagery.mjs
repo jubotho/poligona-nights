@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Bakes aerial imagery of Poligona, Sofia into public/imagery/ (tiles + manifest) for
 // the minimap and the Tab map, and finds where trees stand and cars are parked in it
-// (public/imagery/canopy.json and cars.json, scripts/imagery/detect*.mjs).
+// (data/map/canopy.json and cars.json, scripts/imagery/detect*.mjs: what `npm run bake-map`
+// builds the map's parking and tree crowns from; in git, since the photos are not).
 //
 // Run once during setup (`npm run fetch-imagery`). The game only reads the baked files.
 // Downloads are kept in scripts/.cache/imagery and never requested again, so re-running
@@ -38,6 +39,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** The area to bake: src/data/mapArea.json, shared with the game. */
 const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
 const OUT = resolve(HERE, '../public/imagery');
+/** What the map bake reads next to the street data (`npm run bake-map`). */
+const MAP_DATA = resolve(HERE, '../data/map');
 /** Untouched downloads. */
 const RAW = resolve(HERE, '.cache/imagery');
 const args = new Set(process.argv.slice(2));
@@ -184,16 +187,16 @@ async function main() {
 
   if (levels[CANOPY_ZOOM]) {
     const trees = await detectCanopy(levels[CANOPY_ZOOM], CANOPY_ZOOM, tilePath, BBOX);
-    await writeFile(resolve(OUT, 'canopy.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CANOPY_ZOOM, trees }));
+    await writeFile(resolve(MAP_DATA, 'canopy.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CANOPY_ZOOM, trees }));
     console.log(`canopy: ${trees.length} tree crowns`);
   }
   if (levels[CARS_ZOOM]) {
     try {
-      const map = JSON.parse(await readFile(resolve(HERE, '../public/poligona_map.json'), 'utf8'));
+      const map = JSON.parse(await readFile(resolve(HERE, '../data/map/osm.json'), 'utf8'));
       const { center } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
       const debug = DEBUG ? { debugAt: [center.lat, center.lon], debugOut: resolve(HERE, '.cache/cars_preview.jpg') } : {};
       const cars = await detectCars(levels[CARS_ZOOM], CARS_ZOOM, tilePath, map, debug);
-      await writeFile(resolve(OUT, 'cars.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CARS_ZOOM, cars }));
+      await writeFile(resolve(MAP_DATA, 'cars.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CARS_ZOOM, cars }));
       console.log(`cars: ${cars.length} parked cars`);
     } catch (err) {
       console.warn(`cars: skipped (${err.message})`);

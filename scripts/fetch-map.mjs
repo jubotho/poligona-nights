@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Bakes the real OpenStreetMap geometry of Poligona, Sofia into public/poligona_map.json.
+// Fetches the real OpenStreetMap geometry of the played area into data/map/osm.json: what
+// `npm run bake-map` builds the map's cells from.
 // Run once during setup (`npm run fetch-map`); the game only reads the baked file.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -14,7 +15,7 @@ const ENDPOINTS = [
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The area to bake: src/data/mapArea.json, shared with the game. */
 const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
-const OUT = resolve(HERE, '../public/poligona_map.json');
+const OUT = resolve(HERE, '../data/map/osm.json');
 const RAW_CACHE = resolve(HERE, '.cache/overpass_raw.json');
 
 const QUERY = `
@@ -174,7 +175,7 @@ try {
   raw = await fetchOverpass();
 } catch (err) {
   console.error(`Could not fetch the map: ${err.message}`);
-  console.error('Existing public/poligona_map.json (if any) was left untouched.');
+  console.error('Existing data/map/osm.json (if any) was left untouched.');
   process.exit(1);
 }
 const elements = normalize(raw);

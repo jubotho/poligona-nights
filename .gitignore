@@ -8,6 +8,9 @@ scripts/.cache
 
 # baked aerial photos (~100 MB of build output, rebuilt by npm run fetch-imagery)
 public/imagery
+
+# the baked map's cells (built from data/map by npm run bake-map, before every build)
+public/map
 .smoke
 
 # local secrets (API keys): never commit

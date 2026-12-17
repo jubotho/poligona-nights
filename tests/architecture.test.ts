@@ -83,7 +83,7 @@ const CYRILLIC: Record<string, string> = {
 
 /** Code that asks Overpass itself: the fallback for a missing baked map (rule 7). */
 const OVERPASS_FALLBACK: Record<string, string> = {
-  'src/world/MapLoader.ts': 'asks Overpass once when public/poligona_map.json is missing',
+  'src/world/MapLoader.ts': 'asks Overpass once when data/map/osm.json is missing',
 };
 const OVERPASS = /overpass[-.\w]*\.(de|systems|coffee|ru|fr)\b|\/api\/interpreter/;
 /** Where places and their photos come from; only our server's import may ask them. */

@@ -241,7 +241,7 @@ describe('OsmParser + WorldMap', () => {
   });
 
   it('parses the baked Poligona map into a connected, usable world', () => {
-    const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+    const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
     const data = JSON.parse(readFileSync(file, 'utf8')) as OsmData;
     const parsed = parseOsm(data);
     expect(parsed.buildings.length).toBeGreaterThan(50);
@@ -290,7 +290,7 @@ describe('OsmParser + WorldMap', () => {
 
 describe('Real-world extras (imagery, labels, blocks)', () => {
   const bakedMap = (): OsmData =>
-    JSON.parse(readFileSync(fileURLToPath(new URL('../public/poligona_map.json', import.meta.url)), 'utf8')) as OsmData;
+    JSON.parse(readFileSync(fileURLToPath(new URL('../data/map/osm.json', import.meta.url)), 'utf8')) as OsmData;
   // the tile ranges `npm run fetch-imagery` bakes for zoom 17 and 19
   const manifest: ImageryManifest = {
     version: 1, source: 'test', attribution: 'test imagery', tileSize: 256,

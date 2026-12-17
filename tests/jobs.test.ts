@@ -25,7 +25,7 @@ let places: Places;
 const centres: { x: number; y: number }[] = [];
 
 beforeAll(() => {
-  const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+  const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
   world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
   places = new Places(world);
   const start = world.resolveAnchor(WORLD_CONFIG.playerStart);

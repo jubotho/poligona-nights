@@ -623,7 +623,7 @@ describe('Mission content', () => {
   });
 
   it('starts behind the wheel of the M5 on Tsarigradsko shose, heading out towards Mladost', () => {
-    const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+    const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
@@ -645,7 +645,7 @@ describe('Mission content', () => {
   });
 
   it('anchors every objective to the real Poligona map: on the map, out of walls, reachable by road', () => {
-    const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+    const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
     const anchors: { name: string; spec: AnchorSpec }[] = [
       { name: 'player start', spec: WORLD_CONFIG.playerStart },

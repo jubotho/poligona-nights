@@ -100,7 +100,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    engine: `core/LoopEngine.ts`); a sound with no recording yet (most cars' engines) is
    synthesised there until it gets one, and is the stand-in while a recording loads.
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
-   baked once into `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once
+   fetched once into `data/map/osm.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`
    rebuilds from them). Real places come only from our server's places import (`npm run
    fetch-places`, on the machine): every answer kept in its `raw/` and never asked again,
@@ -206,11 +206,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
+| how the map is cut into cells, and what a cell holds | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...` |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | a part many people or cars share (same shape; same material, or any flat colour) | mark it `batchable` (`render/three/Batches.ts`): all of them are one draw call. A phone pays per draw call, so a new person or car part is batched or merged, never one more mesh per model |
 | the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
-| where parked cars stand | with baked photos: `public/imagery/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts`, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
+| where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); without: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`) |
 | how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each `SKY` keyframe in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |
@@ -292,6 +293,13 @@ and reachable by road).
   alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
   them a `rel` fallback for the procedural map. Two places of one name (two branches of
   a chain) are told apart by their mapped street: `{ kind: 'landmark', name, street }`.
+- **The map is baked, in cells.** The world is built once, by the bake: `new
+  WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
+  `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only
+  those: the game server and a game alone read every cell (`WorldMap.fromData`), which
+  works nothing out again. So what shapes the world (`osmTags`, `ROAD_WIDTHS`,
+  `streetLights`, parking) takes effect at the next bake, which every build runs. A
+  street, building or area has one id across the cells it lies in.
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
   (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
   over/underpasses become real junctions in `linkCrossings`; road islands are bridged
@@ -334,8 +342,9 @@ and reachable by road).
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Vite dev server (http://localhost:5173) |
-| `npm run fetch-map` | Re-bake `public/poligona_map.json` from Overpass |
-| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map), parked cars and tree crowns into `public/imagery/` (`-- --offline` to rebuild from cache) |
+| `npm run fetch-map` | Fetch the street data of the played area from Overpass into `data/map/osm.json` |
+| `npm run bake-map` | Build the world from `data/map/` and cut it into cells in `public/map/` (runs by itself before `dev`, `build` and `check`) |
+| `npm run fetch-imagery` | Bake aerial tiles (minimap, Tab map) into `public/imagery/`, and the parked cars and tree crowns found in them into `data/map/` (`-- --offline` to rebuild from cache) |
 | `npm run fetch-places` | The places import into `server/.cache/places/` (on the server: README, *The places store*; `-- --offline` rebuilds from `raw/`, `-- --budget N`) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |

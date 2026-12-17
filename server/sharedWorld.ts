@@ -4,8 +4,6 @@
  * `Seat` (a slot in the game), sends commands and is sent snapshots of the world around
  * it (`src/net/`). The world stands still while nobody plays.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { WebSocket } from 'ws';
 import { NET } from '../src/data/net';
 import { Game } from '../src/Game';
@@ -13,26 +11,20 @@ import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { Seat } from '../src/net/Seat';
 import type { WorldNews } from '../src/net/snapshot';
 import { SoundCues } from '../src/net/SoundCues';
-import { bakedWorld, imageryExtras } from '../src/world/MapLoader';
-import type { WorldMap } from '../src/world/WorldMap';
+import { WorldMap } from '../src/world/WorldMap';
+import { readMap } from './mapFiles';
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
 
-function readJson<T>(file: string): T | null {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8')) as T;
-  } catch {
-    return null;
-  }
-}
-
-/** The world the browsers load: the baked map from the site, the imagery extras from where Caddy serves them. */
-export function loadWorld(siteDir: string, imageryDir: string): WorldMap {
-  const extras = imageryExtras(readJson(join(imageryDir, 'manifest.json')), readJson(join(imageryDir, 'cars.json')), readJson(join(imageryDir, 'canopy.json')));
-  const world = bakedWorld(readJson(join(siteDir, 'poligona_map.json')), extras);
-  if (!world) throw new Error(`no baked map in ${siteDir}`);
-  return world;
+/**
+ * The world the browsers load: the baked map (`npm run bake-map`), all of it. The tree
+ * crowns and street lamps stay out: only a view asks for them.
+ */
+export function loadWorld(mapDir: string): WorldMap {
+  const map = readMap(mapDir, { noView: true });
+  if (!map) throw new Error(`no baked map in ${mapDir} (npm run bake-map)`);
+  return WorldMap.fromData(map.data, 'baked');
 }
 
 interface Client {

@@ -1,6 +1,7 @@
 import { M } from '../core/math';
 import type { AABB } from '../core/math';
 import { MAP_CENTER, project } from './GeoProjection';
+import type { WorldExtras } from './WorldMap';
 
 /** Inclusive range of slippy-map tiles baked for one zoom level. */
 export interface TileRange {
@@ -31,6 +32,15 @@ export interface CanopyData {
 /** `public/imagery/cars.json`: parked cars found in the imagery, as [lat, lon, heading° clockwise from north]. */
 export interface PhotoCarsData {
   cars: [number, number, number][];
+}
+
+/** The parked cars and tree crowns found in the photos, where they stand on the map: what a map is built with. */
+export function photoExtras(cars: PhotoCarsData | null, canopy: CanopyData | null): Pick<WorldExtras, 'photoCars' | 'crowns'> {
+  return {
+    // heading clockwise from north → angle from east, y south
+    photoCars: cars?.cars?.map(([lat, lon, h]) => ({ ...project(lat, lon), angle: ((h - 90) * Math.PI) / 180 })),
+    crowns: canopy?.trees?.map(([lat, lon, r]) => ({ ...project(lat, lon), r })),
+  };
 }
 
 const DEG = Math.PI / 180;

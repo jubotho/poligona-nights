@@ -4,6 +4,9 @@ import type { Vec2 } from '../core/math';
 import type { NavEdge } from './NavGraph';
 import type { AnchorSpec, ResolvedAnchor, WorldMap } from './WorldMap';
 
+/** A point this near a road's centre line (world px) is on it. */
+const ON_LINE = 0.05;
+
 /**
  * Turns anchors — places described by what they are (a landmark, a street, a
  * junction, a point near another anchor) — into positions on this map, snapped to
@@ -117,8 +120,9 @@ export class Anchors {
     const rx = -e.dirY,
       ry = e.dirX;
     if (mode === 'curb') {
-      // stand on the pavement, on the side the requested point is on
-      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= 0 ? 1 : -1;
+      // stand on the pavement, on the side the requested point is on (a point on the road's
+      // own line, as a street's middle is, takes the right-hand side: never left to rounding)
+      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;
       for (const s of [side, -side]) {
         const off = e.road.width / 2 + 1.5 * M;
         const cx = hit.x + rx * off * s,
@@ -131,7 +135,7 @@ export class Anchors {
     if (mode === 'park') {
       // pulled off the tarmac the way people park on streets without marked bays: on the side
       // the requested point is on, facing the way traffic on that side drives
-      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= 0 ? 1 : -1;
+      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;
       for (const s of [side, -side]) {
         const off = e.road.width / 2 + 1.25 * M;
         const cx = hit.x + rx * off * s,

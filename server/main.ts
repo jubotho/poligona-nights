@@ -1,6 +1,7 @@
 /**
  * The game's server: Google's 3D tiles kept on our disk (server/tiles.ts), the real
- * places of the district (server/places.ts), and the shared world everyone plays in
+ * places of the district (server/places.ts), the baked map in cells (server/mapFiles.ts),
+ * and the shared world everyone plays in
  * together on `/ws` (server/sharedWorld.ts). Caddy in front of it gives https and serves the page itself
  * (server/deploy/). Built by `npm run build:server` into dist-server/main.js.
  *
@@ -9,16 +10,17 @@
  *   TILES_CACHE_DIR     where the tiles are kept (server/.cache/tiles)
  *   CESIUM_ION_TOKEN    Cesium ion's token for Google's tiles (or GOOGLE_TILES_KEY)
  *   PLACES_DB           the places store the import writes (server/.cache/places/places.sqlite)
- *   SITE_DIR            the built page, for the baked map (../site next to this file, else public/)
- *   IMAGERY_DIR         the baked aerial photos' data, for the parked cars (SITE_DIR/imagery, else
- *                       next to TILES_CACHE_DIR: on the machine both live in /var/lib/poligona)
+ *   MAP_DIR             the baked map (`npm run bake-map`): SITE_DIR/map, else ../site/map next to
+ *                       this file (a deployed build), else public/map
+ *   SITE_DIR            the built page (only for its map/)
  */
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { GOOGLE_3D } from '../src/data/google3d';
+import { MapFiles, mapIndex } from './mapFiles';
 import { PlaceStore } from './places';
 import { SharedWorld, loadWorld } from './sharedWorld';
 import { TileCache } from './tiles';
@@ -38,18 +40,20 @@ const places = new PlaceStore({
   db: env.PLACES_DB || fileURLToPath(new URL('../server/.cache/places/places.sqlite', import.meta.url)),
 });
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-const siteDir = env.SITE_DIR || [here('../site'), here('../public')].find((d) => existsSync(join(d, 'poligona_map.json'))) || here('../public');
-const imageryDir =
-  [env.IMAGERY_DIR, join(siteDir, 'imagery'), env.TILES_CACHE_DIR && join(dirname(env.TILES_CACHE_DIR), 'imagery')]
+const mapDir =
+  [env.MAP_DIR, env.SITE_DIR && join(env.SITE_DIR, 'map'), here('../site/map'), here('../public/map')]
     .filter((d): d is string => !!d)
-    .find((d) => existsSync(join(d, 'manifest.json'))) ?? join(siteDir, 'imagery');
-const shared = new SharedWorld(loadWorld(siteDir, imageryDir), (Math.random() * 2 ** 32) >>> 0);
-console.log(`shared world: map from ${siteDir}, parked cars from ${imageryDir}`);
+    .find((d) => existsSync(join(d, 'index.json'))) ?? here('../public/map');
+const mapFiles = new MapFiles(mapDir);
+const world = loadWorld(mapDir);
+const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0);
+console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
 
 const server = createServer((req, res) => {
   void (async () => {
     if (await tiles.handle(req, res)) return;
     if (await places.handle(req, res)) return;
+    if (await mapFiles.handle(req, res)) return;
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: true, players: shared.players, tiles: { configured: tiles.configured, ...tiles.stats }, places: places.available }));

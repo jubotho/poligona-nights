@@ -1,11 +1,12 @@
 import { TEXT } from '../data/text';
-import { MAP_BBOX, project } from './GeoProjection';
-import type { CanopyData, ImageryManifest, PhotoCarsData } from './Imagery';
+import { MAP_BBOX } from './GeoProjection';
+import type { ImageryManifest } from './Imagery';
+import { joinCells } from './MapData';
+import type { CellRows, MapIndex } from './MapData';
 import { parseOsm } from './OsmParser';
 import type { OsmData } from './OsmParser';
 import { generateProceduralOsm } from './ProceduralMap';
 import { WorldMap } from './WorldMap';
-import type { WorldExtras } from './WorldMap';
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 
@@ -43,55 +44,35 @@ async function fetchJson<T>(path: string): Promise<T | null> {
 }
 
 /**
- * Optional aerial imagery baked by `npm run fetch-imagery`: the tile manifest (the
- * minimap and the Tab map), the parked cars and the tree crowns detected in the photos.
- * They only make sense on the real map.
+ * The aerial photos' manifest, baked by `npm run fetch-imagery`: the minimap and the Tab
+ * map draw them. (The parked cars and tree crowns found in them are in the baked map.)
  */
-async function loadImageryExtras(): Promise<WorldExtras> {
+async function loadImagery(): Promise<ImageryManifest | null> {
   // `?imagery=off` plays without the photos even when they are baked: how a public build looks
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'off') return {};
-  const [manifest, cars, canopy] = await Promise.all([
-    fetchJson<ImageryManifest>('imagery/manifest.json'),
-    fetchJson<PhotoCarsData>('imagery/cars.json'),
-    fetchJson<CanopyData>('imagery/canopy.json'),
-  ]);
-  return imageryExtras(manifest, cars, canopy);
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('imagery') === 'off') return null;
+  const manifest = await fetchJson<ImageryManifest>('imagery/manifest.json');
+  return manifest && manifest.levels && Object.keys(manifest.levels).length > 0 ? manifest : null;
+}
+
+/** The baked map from our server (`server/mapFiles.ts`), all of its cells; null when there is none. */
+async function loadBaked(): Promise<{ index: MapIndex; cells: CellRows[] } | null> {
+  const index = await fetchJson<MapIndex>('api/map/index.json');
+  if (!index || !Array.isArray(index.cells) || index.cells.length === 0) return null;
+  const cells = await Promise.all(index.cells.map((key) => fetchJson<CellRows>(`api/map/c/${key}.json?v=${index.id}`)));
+  return cells.every((c): c is CellRows => c !== null) ? { index, cells } : null;
 }
 
 /**
- * The extras from the imagery files as read (null: not there). The game server reads the
- * same files from its disk (`server/sharedWorld.ts`), so it parks cars where the browsers do.
- */
-export function imageryExtras(manifest: ImageryManifest | null, cars: PhotoCarsData | null, canopy: CanopyData | null): WorldExtras {
-  if (!manifest || !manifest.levels || Object.keys(manifest.levels).length === 0) return {};
-  return {
-    imagery: manifest,
-    // heading clockwise from north → angle from east, y south
-    photoCars: cars?.cars?.map(([lat, lon, h]) => ({ ...project(lat, lon), angle: ((h - 90) * Math.PI) / 180 })),
-    crowns: canopy?.trees?.map(([lat, lon, r]) => ({ ...project(lat, lon), r })),
-  };
-}
-
-/** The baked map as read from its file, with its imagery extras; null when the file is not a map. */
-export function bakedWorld(json: unknown, extras: WorldExtras): WorldMap | null {
-  return looksValid(json) ? new WorldMap(parseOsm(json), 'baked', extras) : null;
-}
-
-/**
- * Loads the world. Order: baked local file → one live Overpass request →
- * procedural city. The network is only ever touched when the baked file is missing.
+ * Loads the world. Order: the baked map from our server → one live Overpass request →
+ * procedural city. Overpass is only ever touched when the baked map is missing.
  */
 export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): Promise<WorldMap> {
   try {
     onStatus(TEXT.loading.streets);
-    const res = await fetch(`${import.meta.env.BASE_URL}poligona_map.json`);
-    if (res.ok) {
-      const json: unknown = await res.json();
-      if (looksValid(json)) {
-        onStatus(TEXT.loading.imagery);
-        const parsed = parseOsm(json);
-        return new WorldMap(parsed, 'baked', await loadImageryExtras());
-      }
+    const baked = await loadBaked();
+    if (baked) {
+      onStatus(TEXT.loading.imagery);
+      return WorldMap.fromData(joinCells(baked.index, baked.cells), 'baked', await loadImagery());
     }
   } catch (err) {
     console.warn('[map] baked map unavailable:', err);
