@@ -1,10 +1,15 @@
+import { ENGINE_BANKS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { EngineSound } from './EngineSound';
 import { clamp, clamp01 } from './math';
+import { RecordedEngine } from './RecordedEngine';
+import { SoundBank } from './SoundBank';
 
 /**
- * Fully procedural sound: every effect is synthesised with the Web Audio API,
- * there are no audio files. `unlock()` must be called from a user gesture.
+ * The game's sound, with the Web Audio API: real recordings where the game has them
+ * (horns and engines, `src/data/sounds.ts`, loaded by `SoundBank`), the rest synthesised
+ * for now, and a synthesised stand-in while a recording loads. `unlock()` must be called
+ * from a user gesture.
  */
 export class AudioSynth {
   private ctx: AudioContext | null = null;
@@ -14,6 +19,11 @@ export class AudioSynth {
   /** The horn's saturation curve, made once. */
   private hornCurve?: Float32Array<ArrayBuffer>;
   muted = false;
+
+  private bank!: SoundBank;
+  /** The recorded engines heard so far, by bank, and the one playing. */
+  private recorded = new Map<string, RecordedEngine>();
+  private recording: RecordedEngine | null = null;
 
   // continuous voices
   private engine!: EngineSound;
@@ -56,6 +66,10 @@ export class AudioSynth {
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    // recordings: every horn now (small), an engine when its car is first driven
+    this.bank = new SoundBank(ctx);
+    this.bank.preload(Object.values(HORN_SOUNDS).map((h) => h.file));
 
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
@@ -185,14 +199,42 @@ export class AudioSynth {
     this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
   }
   /**
-   * A car horn: the two notes of a pair of disc horns (a third apart), each a pair of
-   * slightly detuned saws, driven into saturation for the brassy blare, cut to the band
-   * a horn shouts in and held at full strength, not a decaying beep.
+   * A car horn for `dur` seconds: the recorded horn number `kind` (`HORN_IDS`), its pitch
+   * moved by `pitch` (a car of its own); without one, or while it loads, a synthesised horn.
    */
-  horn(x?: number, y?: number, dur = 0.6): void {
+  horn(x?: number, y?: number, dur = 0.6, kind = -1, pitch = 1): void {
     if (!this.ctx) return;
     const sp = this.spatial(x, y, 1500);
     if (sp.vol < 0.03) return;
+    const sound = HORN_SOUNDS[HORN_IDS[kind] ?? ''];
+    const buf = sound ? this.bank.get(sound.file) : null;
+    if (buf) this.recordedHorn(buf, sp, dur, pitch);
+    else this.synthHorn(sp, dur);
+  }
+
+  private recordedHorn(buf: AudioBuffer, sp: { vol: number; pan: number }, dur: number, pitch: number): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = clamp(pitch, 0.8, 1.25);
+    const len = Math.min(dur, buf.duration / src.playbackRate.value);
+    const env = ctx.createGain();
+    const level = sp.vol * SOUND_MIX.horn;
+    env.gain.setValueAtTime(level, t);
+    env.gain.setValueAtTime(level, t + len);
+    env.gain.linearRampToValueAtTime(0.0001, t + len + 0.06);
+    src.connect(env).connect(this.out(sp.pan));
+    src.start(t);
+    src.stop(t + len + 0.08);
+  }
+
+  /**
+   * The synthesised horn: the two notes of a pair of disc horns (a third apart), each a
+   * pair of slightly detuned saws, driven into saturation for the brassy blare.
+   */
+  private synthHorn(sp: { vol: number; pan: number }, dur: number): void {
+    if (!this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const drive = ctx.createGain();
@@ -283,10 +325,29 @@ export class AudioSynth {
     [392, 330, 262, 196].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.32, 0.09, this.sfx, i * 0.2, 0.02));
   }
   // ------------------------------------------------------------- continuous
-  /** The player's engine. `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. */
+  /**
+   * The player's engine. `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation.
+   * Its recording when the voice names one and it has loaded (the synthesised engine then
+   * keeps only the exhaust's pops), else the synthesised engine.
+   */
   setEngine(on: boolean, rpm = 0, load = 0, voice: EngineVoice = { idle: 60, range: 150, rough: 0.4 }, gear = 0): void {
     if (!this.ctx) return;
-    this.engine.set(on, rpm, load, gear, voice);
+    const rec = on && voice.sound ? this.recordedEngine(voice.sound) : null;
+    if (this.recording && this.recording !== rec) this.recording.set(false, 0, 0, 0, 1);
+    this.recording = rec;
+    rec?.set(true, rpm, load, gear, voice.loud ?? 1);
+    this.engine.set(on, rpm, load, gear, voice, rec ? 0 : 1);
+  }
+
+  private recordedEngine(id: string): RecordedEngine | null {
+    const have = this.recorded.get(id);
+    if (have) return have;
+    const bank = ENGINE_BANKS[id];
+    const buf = bank ? this.bank.get(bank.file) : null;
+    if (!bank || !buf) return null;
+    const rec = new RecordedEngine(this.ctx!, this.master, bank, buf);
+    this.recorded.set(id, rec);
+    return rec;
   }
 
   /** Filtered-noise tyre screech while drifting. */
@@ -309,6 +370,7 @@ export class AudioSynth {
   /** Per-frame scheduler for the patterned sounds (siren tones, phone bell). */
   update(dt: number): void {
     if (!this.ctx) return;
+    this.recording?.update();
     const t = this.ctx.currentTime;
     this.sirenGain.gain.setTargetAtTime(this.sirenLevel * 0.055, t, 0.12);
     if (this.sirenLevel > 0.01) {

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Звуци — Нощи в Полигона</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; background: #111418; color: #e8e8e8; margin: 0; padding: 16px; }
+      h1 { font-size: 20px; margin: 0 0 12px; }
+      h2 { font-size: 16px; margin: 20px 0 8px; color: #9fb4c8; }
+      button { font: inherit; padding: 10px 14px; margin: 4px; border-radius: 8px; border: 0; background: #2a3440; color: #fff; }
+      button.on { background: #b8452c; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      input[type='range'] { width: min(520px, 90vw); }
+      .hint { color: #8a96a3; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>Звуци на играта</h1>
+    <p class="hint">Пусни бибитка или двигател. Плъзгачът е оборотите, „Газ“ е газта. „Ускорение“ минава през предавките както в играта. Първото докосване зарежда звуците: докосни страницата веднъж, преди да слушаш.</p>
+    <h2>Бибитки</h2>
+    <div class="row" id="horns"></div>
+    <h2>Двигатели</h2>
+    <div class="row" id="engines"></div>
+    <div class="row">
+      <span>Обороти</span><input id="rpm" type="range" min="0.2" max="1" step="0.005" value="0.2" />
+    </div>
+    <div class="row">
+      <button id="gas">Газ</button><button id="pull">Ускорение</button><button id="stop">Спри</button>
+    </div>
+    <script type="module" src="/src/render/soundLab.ts"></script>
+  </body>
+</html>

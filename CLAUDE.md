@@ -89,11 +89,14 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    or `switch`es on a content id. New *behaviours* are engine work, new *content* data.
 5. **No monoliths.** Split a file past 1300 lines into focused modules by
    responsibility (`tests/structure.test.ts`).
-6. **Imagery.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
+6. **Imagery and sound.** Aerial photos baked by `npm run fetch-imagery` into `public/imagery/`
    are the minimap and the Tab map and show where parked cars stand; keep the
-   attribution on the menu and the map. Characters,
-   vehicles, effects and UI are drawn in code; all sound is Web Audio synthesis
-   (`src/core/AudioSynth.ts`): no `<audio>`, no sprite sheets.
+   attribution on the menu and the map. Characters, vehicles, effects and UI are drawn
+   in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
+   which recording: `scripts/sounds/sounds.json`) into `public/sounds/`, served by our
+   server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
+   (`core/AudioSynth.ts`); a sound with no recording yet is synthesised there until it
+   gets one, and is the stand-in while a recording loads.
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
    baked once into `public/poligona_map.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`
@@ -185,7 +188,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |
 | a van, a lorry, or an articulated lorry (a tractor unit that `tows` a trailer, which is `towed`; the roads lorries keep to: `roads`) | one `heavy({...})` entry in `src/data/sofiaTrucks.ts`; a trailer is a vehicle of its own that follows its tractor's hitch (`systems/Hitches.ts`, coupled by id) |
-| how an engine sounds (pitch, gears, a V8's lope, turbo whistle, exhaust pops, loudness) | `engine` (`EngineVoice`) on the vehicle in `src/data/vehicles.ts` / `sofiaCars.ts`; voiced by `core/EngineSound.ts`, the gear is `Vehicle.gear` |
+| how an engine sounds (its recording: `sound`; gears, exhaust pops, loudness) | `engine` (`EngineVoice`) on the vehicle in `src/data/vehicles.ts` / `sofiaCars.ts`; a recording is played by `core/RecordedEngine.ts` (grains cut where the recording had the car's revs), the synthesised stand-in and the pops are `core/EngineSound.ts`, the gear is `Vehicle.gear`. Listen to them all on `soundlab.html` |
+| a recorded sound (a horn, an engine bank, later more) | its recording and cuts in `scripts/sounds/sounds.json`, then `npm run build-sounds` (writes `public/sounds/` and `src/data/soundBanks.json`, read through `src/data/sounds.ts`); a car's horn: `horn` on the vehicle (a size's horns: `HORNS` in `sofiaCars.ts`) |
 | a vehicle's real body shape (kind, bonnet, windscreen, belt line, pillars…) and face (grille, intake, lamps) | `style.shape` / `style.face` (and `style.axles` for more than two) in `src/data/vehicles.ts`; turned into 3D bodies by `render/three/vehicleShape.ts` (vans, trucks, trailers: `heavyShape.ts`), `bodyProfile.ts` and `carFace.ts` |
 | how car surfaces look (paint, glass, chrome, tyres, plates, reflections, contact shadow) | `src/render/three/carLook.ts` (only cars use PBR materials, so the reflection environment touches nothing else); materials that differ only in colour share a `family` and merge into one draw call per car (`mergeStatic.ts`) |
 | a vehicle part | `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts`; wings, exhaust tips, diffusers and other sports parts in `sportParts.ts`; a lorry's mirrors and visor in `heavyParts.ts` |
@@ -337,6 +341,7 @@ and reachable by road).
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run build-sounds` | Cut the horns and engine banks out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
 
 ## Keeping this file
 

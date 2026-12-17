@@ -50,6 +50,12 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
   define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"' },
   // in development the shared world is `npm run server` on 8080; the page reaches it through /ws
   server: { port: 5173, strictPort: false, proxy: { '/ws': { target: `ws://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}`, ws: true } } },
-  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 900 },
+  // the game, and the sound lab where its recorded horns and engines are listened to (soundlab.html)
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+    rollupOptions: isSsrBuild ? undefined : { input: { main: 'index.html', soundlab: 'soundlab.html' } },
+  },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 }));

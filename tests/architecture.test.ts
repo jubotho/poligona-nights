@@ -37,7 +37,7 @@ function code(file: string): string {
 
 const ALL = sources('src');
 /** A browser global used as code (not inside a string such as an OSM tag). */
-const BROWSER = /(?<![\w'".-])(document|window|localStorage|sessionStorage|navigator|location|requestAnimationFrame)(?![\w'"-])/;
+const BROWSER = /(?<![\w'".-])(document|window|localStorage|sessionStorage|navigator|location|requestAnimationFrame|fetch)(?![\w'"-])/;
 const RANDOM = /Math\.random/;
 const CYR = /[А-Яа-яЁё]/;
 const isRender = (f: string): boolean => f.startsWith('src/render/');
@@ -51,6 +51,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/InputManager.ts': 'keyboard, mouse and touch become commands here',
   'src/core/AudioSynth.ts': 'Web Audio',
   'src/core/Device.ts': 'phone or computer, decided once',
+  'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
@@ -61,6 +62,7 @@ const BROWSER_EDGE: Record<string, string> = {
 const UNSEEDED: Record<string, string> = {
   'src/core/AudioSynth.ts': 'noise and pitch of synthesised sounds',
   'src/core/EngineSound.ts': 'timing and pitch of exhaust pops',
+  'src/core/RecordedEngine.ts': 'where in the recording each grain of an engine is cut',
 };
 
 /**

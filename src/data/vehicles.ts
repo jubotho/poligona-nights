@@ -39,6 +39,8 @@ export interface VehicleDef {
   siren: boolean;
   /** How the engine sounds (voiced by core/AudioSynth.ts) and how many gears it pulls through. */
   engine: EngineVoice;
+  /** Its horn: one in `HORN_SOUNDS` (`src/data/sounds.ts`); a synthesised one without. */
+  horn?: string;
   /** Road classes it is sent onto in traffic (any when omitted): lorries keep to the big roads. */
   roads?: RoadClass[];
   /** A tractor unit: the trailer (a vehicle id) it pulls, coupled `at` metres behind its centre. */
@@ -109,6 +111,8 @@ export interface CarFace {
  * the redline; the optional rest is what makes a sports car sound like one.
  */
 export interface EngineVoice {
+  /** The recorded engine it sounds like: a bank in `ENGINE_BANKS` (`src/data/sounds.ts`); synthesised without one. */
+  sound?: string;
   idle: number;
   range: number;
   /** Harshness 0..1: a rough diesel to a smooth six. */
@@ -187,7 +191,8 @@ const BASE: VehicleDef[] = [
     grip: 25, driftGrip: 7, steer: 0.58, health: 110,
     colors: ['#f2c21a', '#f5c800', '#eab308'],
     trafficWeight: 3, parkedWeight: 0.6, driver: 'cabbie', crew: [], siren: false,
-    engine: { idle: 62, range: 150, rough: 0.35 },
+    engine: { sound: 'car', idle: 62, range: 150, rough: 0.35 },
+    horn: 'car-1',
     style: { cabinStart: 0.2, cabinEnd: 0.68, corner: 0.34, taper: 0.1, roof: 'body', glass: '#1c2733', trim: '#2a2a2a' },
     features: ['taxiSign', 'checker'],
   },
@@ -197,7 +202,8 @@ const BASE: VehicleDef[] = [
     grip: 23, driftGrip: 6.5, steer: 0.58, health: 100,
     colors: ['#8a2f2a', '#2f4f7a', '#d8d4c8', '#3c5a45', '#6d6f76', '#b98b4a', '#1f2a3a', '#7a8fa3', '#5e3a2c'],
     trafficWeight: 1.5, parkedWeight: 1.5, driver: 'civilian', crew: [], siren: false,
-    engine: { idle: 55, range: 135, rough: 0.5 },
+    engine: { sound: 'car', idle: 55, range: 135, rough: 0.5 },
+    horn: 'car-5',
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.26, taper: 0.06, roof: 'body', glass: '#1a232d', trim: '#c9c9c9' },
     features: ['chromeBumpers'],
   },
@@ -207,7 +213,8 @@ const BASE: VehicleDef[] = [
     grip: 30, driftGrip: 7.5, steer: 0.6, health: 95,
     colors: ['#d92b3a', '#0e8fd6', '#18a374', '#16171c', '#e8e8ee', '#7a2bd6'],
     trafficWeight: 0.4, parkedWeight: 0.5, driver: 'civilian', crew: [], siren: false,
-    engine: { idle: 78, range: 240, rough: 0.2 },
+    engine: { sound: 'flat4', idle: 78, range: 240, rough: 0.2 },
+    horn: 'car-2',
     style: { cabinStart: 0.24, cabinEnd: 0.6, corner: 0.44, taper: 0.2, roof: '#15161a', glass: '#10161d', trim: '#111111' },
     features: ['spoiler', 'stripe', 'hoodVents'],
   },
@@ -219,7 +226,8 @@ const BASE: VehicleDef[] = [
     grip: 26, driftGrip: 7, steer: 0.58, health: 160,
     colors: ['#d8601c'],
     trafficWeight: 0, parkedWeight: 0, driver: 'civilian', crew: [], siren: false,
-    engine: { idle: 58, range: 150, rough: 0.3 },
+    engine: { sound: 'car', idle: 58, range: 150, rough: 0.3 },
+    horn: 'car-4',
     // T32 facelift, Tekna: 4690 × 1820 × 1710 mm (roof rails on top), wheelbase 2705 mm
     style: {
       cabinStart: 0.04, cabinEnd: 0.7, corner: 0.3, taper: 0.08, roof: 'body', glass: '#131b24', trim: '#17181b', height: 1.7,
@@ -238,7 +246,8 @@ const BASE: VehicleDef[] = [
     grip: 20, driftGrip: 6, steer: 0.5, health: 190,
     colors: ['#e9e6dc', '#c7ccd1', '#3d5f8a', '#8e2f2f', '#4a4f55'],
     trafficWeight: 0.6, parkedWeight: 0.6, driver: 'civilian', crew: [], siren: false,
-    engine: { idle: 46, range: 105, rough: 0.7, gears: 6 },
+    engine: { sound: 'diesel', idle: 46, range: 105, rough: 0.7, gears: 6 },
+    horn: 'van',
     style: { cabinStart: 0.72, cabinEnd: 0.9, corner: 0.2, taper: 0.05, roof: 'body', glass: '#1b242e', trim: '#2a2a2a', height: 2.5, wheelbase: 3.3, shape: PANEL_VAN, face: PANEL_VAN_FACE },
     features: ['mirrors'],
   },
@@ -248,7 +257,8 @@ const BASE: VehicleDef[] = [
     grip: 29, driftGrip: 7.5, steer: 0.6, health: 170,
     colors: ['#f1f3f6'],
     trafficWeight: 0, parkedWeight: 0, driver: 'cop', crew: ['cop', 'cop'], siren: true,
-    engine: { idle: 68, range: 190, rough: 0.3 },
+    engine: { sound: 'turbo4', idle: 68, range: 190, rough: 0.3 },
+    horn: 'car-3',
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.08, roof: '#f1f3f6', glass: '#16202b', trim: '#1c3f8f' },
     features: ['policeLivery', 'lightbar', 'bullbar'],
   },
@@ -258,7 +268,8 @@ const BASE: VehicleDef[] = [
     grip: 27, driftGrip: 7, steer: 0.58, health: 150,
     colors: ['#121317', '#1a1420', '#231a14'],
     trafficWeight: 0, parkedWeight: 0, driver: 'tracksuit', crew: [], siren: false,
-    engine: { idle: 60, range: 170, rough: 0.45 },
+    engine: { sound: 'v8us', idle: 60, range: 170, rough: 0.45 },
+    horn: 'car-2',
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.1, roof: 'body', glass: '#05070a', trim: '#b8962e' },
     features: ['chromeBumpers'],
   },

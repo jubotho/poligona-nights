@@ -62,6 +62,12 @@ function watch(p) {
   });
 }
 watch(page);
+// the recorded sounds this page has fetched (horns, engines), by path
+const soundsHeard = new Set();
+page.on('response', (r) => {
+  const path = new URL(r.url()).pathname;
+  if (path.startsWith('/sounds/') && r.ok()) soundsHeard.add(path);
+});
 
 const game = (fn, arg) => page.evaluate(fn, arg);
 const steps = (n) => game((k) => { for (let i = 0; i < k; i++) window.__game.step(1 / 60); }, n);
@@ -143,6 +149,19 @@ try {
   const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.distanceDriven, stolen: window.__me.stats.vehiclesStolen, wanted: window.__me.wanted.level }));
   check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
+  // the car sounds like its recording: its engine bank loads and plays, and H blows its own horn
+  await page.keyboard.press('h');
+  const honked = await until(() => window.__me.player.vehicle?.hornTimer > 0, 3000).then((h) => !!h);
+  await page.keyboard.down('w');
+  await until(() => !!window.__me.audio.recording, 8000);
+  await page.keyboard.up('w');
+  const sound = await game(() => ({ engine: window.__me.player.vehicle?.def.engine.sound, horn: window.__me.player.vehicle?.def.horn, playing: !!window.__me.audio.recording }));
+  const heard = [...soundsHeard];
+  check(
+    'the car sounds like its recording: its engine and its horn',
+    sound.playing && honked && heard.some((f) => f.startsWith(`/sounds/engines/${sound.engine}.`)) && heard.some((f) => f.startsWith(`/sounds/horns/${sound.horn}.`)),
+    `${sound.engine} ${sound.playing ? 'playing' : 'silent'}, horn ${sound.horn} ${honked ? 'blown' : 'silent'}; fetched ${heard.length} sounds`,
+  );
   await shot('2-driving');
 
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt

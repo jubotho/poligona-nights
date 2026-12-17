@@ -2,7 +2,8 @@ import type { EngineVoice } from '../data/vehicles';
 import { clamp01, lerp } from './math';
 
 /**
- * The player's engine, synthesised: two detuned saws and a square sub through a
+ * The player's engine, synthesised (the fallback while a recorded one loads, and the
+ * exhaust's pops over it): two detuned saws and a square sub through a
  * soft saturator and a low-pass that opens with the revs. A vehicle's `EngineVoice`
  * adds what makes a sports car: the lope of a big V8 (the note's volume pulsing at a
  * quarter of its pitch), a turbo's whistle under load, and pops from the exhaust when
@@ -80,8 +81,11 @@ export class EngineSound {
     this.whistle.connect(this.whistleGain).connect(this.gain);
   }
 
-  /** `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. */
-  set(on: boolean, rpm: number, load: number, gear: number, voice: EngineVoice): void {
+  /**
+   * `rpm` 0..1, `load` 0..1 (throttle), `gear` from the simulation. `tone` 0 keeps only
+   * the exhaust's pops and the gear changes, under a recorded engine (`RecordedEngine`).
+   */
+  set(on: boolean, rpm: number, load: number, gear: number, voice: EngineVoice, tone = 1): void {
     const t = this.ctx.currentTime;
     if (!on) {
       this.gain.gain.setTargetAtTime(0, t, 0.08);
@@ -107,7 +111,7 @@ export class EngineSound {
     const open = clamp01(rpm * 0.7 + load * 0.3);
     this.filter.frequency.setTargetAtTime(lerp(260, 1500 + sport * 1300, open) * (0.8 + voice.rough * 0.5), t, 0.05);
     this.whistle.frequency.setTargetAtTime(1700 + 3400 * rpm, t, 0.08);
-    this.whistleGain.gain.setTargetAtTime(whine * 0.16 * load * rpm * rpm, t, 0.12);
+    this.whistleGain.gain.setTargetAtTime(whine * 0.16 * load * rpm * rpm * tone, t, 0.12);
 
     // a gear change cuts the power for a moment; a sports exhaust barks
     if (gear !== this.prevGear) {
@@ -121,7 +125,7 @@ export class EngineSound {
     if (crackle > 0 && this.prevLoad > 0.5 && load < 0.1 && rpm > 0.45) this.pops(3 + Math.round(crackle * 7), crackle, loud, 0.05, 0.9);
     this.prevLoad = load;
 
-    const level = (0.055 + 0.05 * load + 0.03 * rpm) * loud;
+    const level = (0.055 + 0.05 * load + 0.03 * rpm) * loud * tone;
     this.gain.gain.setTargetAtTime(t < this.cutUntil ? level * 0.35 : level, t, t < this.cutUntil ? 0.015 : 0.04);
   }
 

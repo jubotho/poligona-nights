@@ -29,7 +29,7 @@ export class SoundCues extends AudioSynth {
   }
 
   private note(name: CueName, args: (number | undefined)[]): void {
-    if (this.cues.length < 64) this.cues.push([name, ...args.map((a) => (a === undefined ? NaN : Math.round(a * 100) / 100))]);
+    if (this.cues.length < 64) this.cues.push([name, ...args.map((a) => (a === undefined ? NaN : Math.round(a * 1000) / 1000))]);
   }
 
   override explosion(x?: number, y?: number, size = 1): void {
@@ -44,8 +44,8 @@ export class SoundCues extends AudioSynth {
   override door(x?: number, y?: number): void {
     this.note('door', [x, y]);
   }
-  override horn(x?: number, y?: number, dur = 0.6): void {
-    this.note('horn', [x, y, dur]);
+  override horn(x?: number, y?: number, dur = 0.6, kind = -1, pitch = 1): void {
+    this.note('horn', [x, y, dur, kind, pitch]);
   }
   override pickup(): void {
     this.note('pickup', []);

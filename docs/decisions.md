@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-17
 
+**Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
+("бибитката е много зле"); the owner asked for real sounds and different horns for
+different cars, then removed the rule that all sound is synthesised: "изобщо правило
+всичко да синтезираме сами не трябва да има, премахни го, искаме реализъм, това ни е
+фокуса … трябва да използваме истински звуци", with ready-made horns and engines, "супер
+яки и брутални за спортните коли, това е изключително важно". So sound comes from real
+recordings (Freesound, approved by the owner, cut by `npm run build-sounds`, served from
+our server), synthesis only for what has no recording yet. Each car has its own horn (a
+size's horns, one per model, the pitch a little different per car); each engine is a
+bank cut from a real engine idling, pulling and coasting, played in grains matched to the
+revs; the sports cars have their own (a V10 for the Huracán, a V8 for the M4 and AMG GT,
+a flat six for the 911…). `soundlab.html` lets the owner listen to every one of them.
+
 **A phone types on the game's own keyboard.** Lying sideways, the owner's phone keyboard
 covered the whole page, the name field too, and a form that fits above it was not enough
 ("така не става"). Of the owner's choices (make players hold the phone upright, a smaller

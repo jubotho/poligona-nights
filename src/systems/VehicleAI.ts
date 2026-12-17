@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M, angleDiff, clamp, clamp01, dist, lerp } from '../core/math';
+import { hornOf } from '../data/sounds';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
@@ -240,7 +241,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     if (b.honk <= 0) {
       b.honk = g.rng.range(2.5, 5);
       v.hornTimer = 0.35;
-      g.audio.horn(v.x, v.y, 0.45);
+      g.audio.horn(v.x, v.y, 0.45, ...hornOf(v.def.horn, v.id));
     }
   }
   // Break stand-offs instead of gridlocking: drive around something that will never

@@ -1,0 +1,503 @@
+{
+ "_": "The recordings the game plays and where each sound is cut from them (seconds). An engine pull or coast gives the pitch the engine has at its start and end (hz, measured with scripts/sounds/analyse.mjs on the whole recording; only their ratio and order matter within a bank); top: how far above its highest pull a bank may be pitched. npm run build-sounds turns this into public/sounds/ and src/data/soundBanks.json.",
+ "sources": {
+  "19026": {
+   "title": "claxon.wav",
+   "author": "han1",
+   "page": "https://freesound.org/people/han1/sounds/19026/",
+   "url": "https://cdn.freesound.org/previews/19/19026_45540-hq.mp3"
+  },
+  "22882": {
+   "title": "idle truck.flac",
+   "author": "tim.kahn",
+   "page": "https://freesound.org/people/tim.kahn/sounds/22882/",
+   "url": "https://cdn.freesound.org/previews/22/22882_7037-hq.mp3"
+  },
+  "55385": {
+   "title": "CivicSI.Accelerating.Garage.wav",
+   "author": "rfhache",
+   "page": "https://freesound.org/people/rfhache/sounds/55385/",
+   "url": "https://cdn.freesound.org/previews/55/55385_201367-hq.mp3"
+  },
+  "58202": {
+   "title": "car horn.wav",
+   "author": "THE_bizniss",
+   "page": "https://freesound.org/people/THE_bizniss/sounds/58202/",
+   "url": "https://cdn.freesound.org/previews/58/58202_382028-hq.mp3"
+  },
+  "112075": {
+   "title": "Lambo idle and rev.mp3",
+   "author": "cheesepuff",
+   "page": "https://freesound.org/people/cheesepuff/sounds/112075/",
+   "url": "https://cdn.freesound.org/previews/112/112075_682033-hq.mp3"
+  },
+  "131930": {
+   "title": "Industrial Air Horn",
+   "author": "mcpable",
+   "page": "https://freesound.org/people/mcpable/sounds/131930/",
+   "url": "https://cdn.freesound.org/previews/131/131930_1542102-hq.mp3"
+  },
+  "144007": {
+   "title": "Starting, idling and reving of a bus engine",
+   "author": "cdltbz",
+   "page": "https://freesound.org/people/cdltbz/sounds/144007/",
+   "url": "https://cdn.freesound.org/previews/144/144007_2588390-hq.mp3"
+  },
+  "144137": {
+   "title": "2 Car Horns",
+   "author": "alukahn",
+   "page": "https://freesound.org/people/alukahn/sounds/144137/",
+   "url": "https://cdn.freesound.org/previews/144/144137_2041615-hq.mp3"
+  },
+  "148780": {
+   "title": "porsche 911 carrera s autobahn.mp3",
+   "author": "mrpeet",
+   "page": "https://freesound.org/people/mrpeet/sounds/148780/",
+   "url": "https://cdn.freesound.org/previews/148/148780_1308995-hq.mp3"
+  },
+  "182474": {
+   "title": "car horn.wav",
+   "author": "keweldog",
+   "page": "https://freesound.org/people/keweldog/sounds/182474/",
+   "url": "https://cdn.freesound.org/previews/182/182474_3153523-hq.mp3"
+  },
+  "183654": {
+   "title": "DynoJet Scion FR-S",
+   "author": "dezoris",
+   "page": "https://freesound.org/people/dezoris/sounds/183654/",
+   "url": "https://cdn.freesound.org/previews/183/183654_89652-hq.mp3"
+  },
+  "205511": {
+   "title": "mustang 9.wav",
+   "author": "VacekH",
+   "page": "https://freesound.org/people/VacekH/sounds/205511/",
+   "url": "https://cdn.freesound.org/previews/205/205511_1970026-hq.mp3"
+  },
+  "339703": {
+   "title": "Audi V8 Acceleration Sound",
+   "author": "FFKoenigsegg20012017",
+   "page": "https://freesound.org/people/FFKoenigsegg20012017/sounds/339703/",
+   "url": "https://cdn.freesound.org/previews/339/339703_6037438-hq.mp3"
+  },
+  "403981": {
+   "title": "Bus horn long.wav",
+   "author": "arundasstp",
+   "page": "https://freesound.org/people/arundasstp/sounds/403981/",
+   "url": "https://cdn.freesound.org/previews/403/403981_7778467-hq.mp3"
+  },
+  "415275": {
+   "title": "BMWM3_02.wav",
+   "author": "ikbenraar",
+   "page": "https://freesound.org/people/ikbenraar/sounds/415275/",
+   "url": "https://cdn.freesound.org/previews/415/415275_754558-hq.mp3"
+  },
+  "415276": {
+   "title": "BMWM3_01.wav",
+   "author": "ikbenraar",
+   "page": "https://freesound.org/people/ikbenraar/sounds/415276/",
+   "url": "https://cdn.freesound.org/previews/415/415276_754558-hq.mp3"
+  },
+  "431396": {
+   "title": "car horn.wav",
+   "author": "mariadrrs",
+   "page": "https://freesound.org/people/mariadrrs/sounds/431396/",
+   "url": "https://cdn.freesound.org/previews/431/431396_6096938-hq.mp3"
+  },
+  "433584": {
+   "title": "Car Starting and Accelerating",
+   "author": "jackthemurray",
+   "page": "https://freesound.org/people/jackthemurray/sounds/433584/",
+   "url": "https://cdn.freesound.org/previews/433/433584_5618682-hq.mp3"
+  },
+  "451697": {
+   "title": "school bus truck int horn honk.flac",
+   "author": "kyles",
+   "page": "https://freesound.org/people/kyles/sounds/451697/",
+   "url": "https://cdn.freesound.org/previews/451/451697_612689-hq.mp3"
+  },
+  "461679": {
+   "title": "05 Horn.wav",
+   "author": "15HPanska_Ruttner_Jan",
+   "page": "https://freesound.org/people/15HPanska_Ruttner_Jan/sounds/461679/",
+   "url": "https://cdn.freesound.org/previews/461/461679_9679617-hq.mp3"
+  },
+  "496171": {
+   "title": "Import car revs on Chassis Dyno with Turbo.wav",
+   "author": "editboy23",
+   "page": "https://freesound.org/people/editboy23/sounds/496171/",
+   "url": "https://cdn.freesound.org/previews/496/496171_1784475-hq.mp3"
+  },
+  "504565": {
+   "title": "Bus Truck Horn Blast (wav)",
+   "author": "DominikBraun",
+   "page": "https://freesound.org/people/DominikBraun/sounds/504565/",
+   "url": "https://cdn.freesound.org/previews/504/504565_9634739-hq.mp3"
+  },
+  "569613": {
+   "title": "Car Horn_Irritated driver stuck in traffic.wav",
+   "author": "wanaki",
+   "page": "https://freesound.org/people/wanaki/sounds/569613/",
+   "url": "https://cdn.freesound.org/previews/569/569613_2731292-hq.mp3"
+  }
+ },
+ "horns": [
+  {
+   "id": "car-1",
+   "src": 58202,
+   "from": 0.05,
+   "to": 1.33
+  },
+  {
+   "id": "car-2",
+   "src": 144137,
+   "from": 0.44,
+   "to": 2.27
+  },
+  {
+   "id": "car-3",
+   "src": 182474,
+   "from": 1.62,
+   "to": 2.59
+  },
+  {
+   "id": "car-4",
+   "src": 569613,
+   "from": 0.7,
+   "to": 2.03
+  },
+  {
+   "id": "car-5",
+   "src": 431396,
+   "from": 2.03,
+   "to": 3.04
+  },
+  {
+   "id": "small-1",
+   "src": 19026,
+   "from": 0.29,
+   "to": 0.63
+  },
+  {
+   "id": "small-2",
+   "src": 461679,
+   "from": 1.91,
+   "to": 2.17
+  },
+  {
+   "id": "van",
+   "src": 403981,
+   "from": 0.65,
+   "to": 3.38
+  },
+  {
+   "id": "bus",
+   "src": 451697,
+   "from": 3.72,
+   "to": 6.03
+  },
+  {
+   "id": "truck-1",
+   "src": 131930,
+   "from": 0.37,
+   "to": 2.07
+  },
+  {
+   "id": "truck-2",
+   "src": 504565,
+   "from": 15.36,
+   "to": 18.43
+  }
+ ],
+ "engines": [
+  {
+   "id": "turbo4",
+   "idle": {
+    "src": 496171,
+    "from": 27.6,
+    "to": 30.4
+   },
+   "on": [
+    {
+     "src": 496171,
+     "from": 11.5,
+     "to": 25,
+     "hz": [
+      81,
+      206
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 496171,
+     "from": 25,
+     "to": 26.9,
+     "hz": [
+      206,
+      40
+     ]
+    }
+   ]
+  },
+  {
+   "id": "flat4",
+   "idle": {
+    "src": 183654,
+    "from": 0.2,
+    "to": 3
+   },
+   "on": [
+    {
+     "src": 183654,
+     "from": 12,
+     "to": 22.6,
+     "hz": [
+      35,
+      61
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 183654,
+     "from": 23.6,
+     "to": 29.5,
+     "hz": [
+      60,
+      31
+     ]
+    }
+   ]
+  },
+  {
+   "id": "civic",
+   "idle": {
+    "src": 55385,
+    "from": 38.6,
+    "to": 41.6
+   },
+   "on": [
+    {
+     "src": 55385,
+     "from": 29.9,
+     "to": 34.2,
+     "hz": [
+      88,
+      194
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 55385,
+     "from": 36.2,
+     "to": 38.4,
+     "hz": [
+      189,
+      43
+     ]
+    }
+   ]
+  },
+  {
+   "id": "car",
+   "idle": {
+    "src": 433584,
+    "from": 2.6,
+    "to": 9.9
+   },
+   "on": [
+    {
+     "src": 433584,
+     "from": 10.5,
+     "to": 16,
+     "hz": [
+      60,
+      100
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 433584,
+     "from": 17,
+     "to": 19,
+     "hz": [
+      97,
+      49
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v8m3",
+   "idle": {
+    "src": 415275,
+    "from": 74,
+    "to": 76.4
+   },
+   "on": [
+    {
+     "src": 415275,
+     "from": 7.5,
+     "to": 16.9,
+     "hz": [
+      101,
+      121
+     ]
+    },
+    {
+     "src": 415275,
+     "from": 17.6,
+     "to": 22,
+     "hz": [
+      135,
+      181
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 415276,
+     "from": 16,
+     "to": 27.2,
+     "hz": [
+      135,
+      53
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v8us",
+   "idle": {
+    "src": 205511,
+    "from": 17,
+    "to": 22.4
+   },
+   "on": [
+    {
+     "src": 339703,
+     "from": 3.5,
+     "to": 6.6,
+     "hz": [
+      61,
+      82
+     ]
+    }
+   ],
+   "off": [],
+   "top": 1.3
+  },
+  {
+   "id": "flat6",
+   "idle": {
+    "src": 148780,
+    "from": 29.6,
+    "to": 32
+   },
+   "on": [
+    {
+     "src": 148780,
+     "from": 21.1,
+     "to": 25.1,
+     "hz": [
+      141,
+      186
+     ]
+    }
+   ],
+   "off": [],
+   "top": 1.2
+  },
+  {
+   "id": "v10",
+   "idle": {
+    "src": 112075,
+    "from": 2.6,
+    "to": 15.8
+   },
+   "on": [
+    {
+     "src": 112075,
+     "from": 44.6,
+     "to": 50.6,
+     "hz": [
+      56,
+      106
+     ]
+    },
+    {
+     "src": 112075,
+     "from": 58.6,
+     "to": 62.6,
+     "hz": [
+      146,
+      173
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 112075,
+     "from": 43,
+     "to": 44.5,
+     "hz": [
+      111,
+      63
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bus",
+   "idle": {
+    "src": 144007,
+    "from": 10,
+    "to": 20
+   },
+   "on": [
+    {
+     "src": 144007,
+     "from": 50.5,
+     "to": 63.6,
+     "hz": [
+      31,
+      66
+     ]
+    }
+   ],
+   "off": [
+    {
+     "src": 144007,
+     "from": 64,
+     "to": 68,
+     "hz": [
+      64,
+      28
+     ]
+    }
+   ]
+  },
+  {
+   "id": "diesel",
+   "idle": {
+    "src": 22882,
+    "from": 0.2,
+    "to": 6.2
+   },
+   "on": [
+    {
+     "src": 22882,
+     "from": 7.6,
+     "to": 10.6,
+     "hz": [
+      28,
+      65
+     ]
+    }
+   ],
+   "off": []
+  }
+ ]
+}
