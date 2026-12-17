@@ -12,6 +12,14 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-18
+
+**The try-out site tiles.poligona.net is gone.** With the map in cells and all of Sofia
+in `main` (2026-12-17), the owner: "махни tiles.poligona.net". Its entry left
+`server/deploy/sites.json` (the machine stops a site taken off the list), and its unit's
+files and DNS name were removed by hand. The wide map `sofia` stays: poligona.net plays
+on it.
+
 ## 2026-12-17
 
 **One player can ride in another's car.** The owner: "докато играч А кара кола - играч Б
