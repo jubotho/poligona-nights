@@ -111,7 +111,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    Store; locally: `.env.local`; never commit either). A session (billed) is opened only
    for a tile not on that disk and used for `server.sessionHours`; automated runs
    (`smoke`, `showroom`) open the page with `?google=off`. The browser keeps tiles for
-   `cacheDays` (30) days (`public/google-tiles-sw.js`; a 404 from our server, a tile its disk never heard of, drops the kept tilesets), phones too: a phone may hold
+   `cacheDays` (30) days (`public/google-tiles-sw.js`; a 404 from our server, a tile its disk never heard of, drops the kept tilesets; tilesets are asked past the HTTP cache, which keeps them only a day), phones too: a phone may hold
    fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. Always show the
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
    `src/data/quality.ts`.

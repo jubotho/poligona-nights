@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 /** The browser's tile cache (public/google-tiles-sw.js), run against a fake service-worker world. */
-function worker(answer: (url: string) => number) {
+function worker(answer: (url: string) => number, asked: { url: string; cache?: string }[] = []) {
   const stores = new Map<string, Map<string, Response>>();
   const open = (name: string): Map<string, Response> => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -27,7 +27,10 @@ function worker(answer: (url: string) => number) {
     open: async (name: string) => cacheOf(open(name)),
     delete: async (name: string) => stores.delete(name),
   };
-  const fetch = async (req: Request) => new Response(`tile ${req.url}`, { status: answer(req.url) });
+  const fetch = async (req: Request, init?: RequestInit) => {
+    asked.push({ url: new URL(req.url).pathname, cache: init?.cache });
+    return new Response(`tile ${req.url}`, { status: answer(req.url) });
+  };
   runInNewContext(readFileSync('public/google-tiles-sw.js', 'utf8'), { self, caches, fetch, URL, Headers, Response, Request, Date, Number, String });
 
   /** One request through the worker, and everything it set off. */
@@ -62,5 +65,16 @@ describe('the browser tile cache', () => {
     expect(await w.get('/v1/3dtiles/datasets/a/files/y.glb')).toBe(404);
     // the tiles stay (they are what they are); the tilesets that named the unknown tile go
     expect(w.kept()).toEqual(['/v1/3dtiles/datasets/a/files/x.glb']);
+  });
+
+  it('asks our server itself for a tileset, past the HTTP cache an old machine filled', async () => {
+    const asked: { url: string; cache?: string }[] = [];
+    const w = worker(() => 200, asked);
+    await w.get('/v1/3dtiles/datasets/a/files/b.json');
+    await w.get('/v1/3dtiles/datasets/a/files/x.glb');
+    expect(asked).toEqual([
+      { url: '/v1/3dtiles/datasets/a/files/b.json', cache: 'no-store' },
+      { url: '/v1/3dtiles/datasets/a/files/x.glb', cache: undefined },
+    ]);
   });
 });

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { TileCache, stripSessions } from '../server/tiles';
+import { TileCache, cacheControl, stripSessions } from '../server/tiles';
 import type { TilesConfig } from '../server/tiles';
 
 const ROOT_JSON = JSON.stringify({
@@ -170,3 +170,11 @@ describe('the server keeps Google’s tiles', () => {
 async function rmTile(dir: string, path: string): Promise<void> {
   rmSync(join(dir, path), { force: true });
 }
+
+describe('how long a browser keeps a tile', () => {
+  it('keeps a model for good and a tileset only a day (it names tiles only a disk that holds it knows)', () => {
+    expect(cacheControl('datasets/a/files/x.glb', 30)).toBe(`public, max-age=${30 * 86400}, immutable`);
+    expect(cacheControl('datasets/a/files/b.json', 30)).toBe('public, max-age=86400');
+    expect(cacheControl('root.json', 30)).toBe('public, max-age=86400');
+  });
+});

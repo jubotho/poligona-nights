@@ -91,6 +91,18 @@ function sessionIn(text: string): string | null {
   return m ? m[1]! : null;
 }
 
+/**
+ * How long the browser's HTTP cache may keep a tile. A model (.glb) never changes: kept
+ * `browserDays`. A tileset (.json) names the tiles below it, which only a server whose
+ * disk holds that tileset will fetch: kept a day, never as immutable, so a browser does
+ * not go on asking a new disk for what an old one named (the service worker keeps them
+ * for `cacheDays` itself, `public/google-tiles-sw.js`).
+ */
+export function cacheControl(path: string, browserDays: number): string {
+  if (path.endsWith('.json')) return 'public, max-age=86400';
+  return `public, max-age=${Math.round(browserDays * 86400)}, immutable`;
+}
+
 function contentType(path: string): string {
   if (path.endsWith('.json')) return 'application/json';
   if (path.endsWith('.glb')) return 'model/gltf-binary';
@@ -143,11 +155,10 @@ export class TileCache {
     const path = url.pathname.slice(TILES_PREFIX.length);
     try {
       const body = await this.tile(path);
-      const days = path === ROOT ? 1 : this.cfg.browserDays;
       res.writeHead(200, {
         'Content-Type': contentType(path),
         'Content-Length': body.length,
-        'Cache-Control': `public, max-age=${Math.round(days * 86400)}${path === ROOT ? '' : ', immutable'}`,
+        'Cache-Control': cacheControl(path, this.cfg.browserDays),
       });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch (err) {
