@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-// Fetches the real OpenStreetMap geometry of the played area into data/map/osm.json: what
-// `npm run bake-map` builds the map's cells from.
-// Run once during setup (`npm run fetch-map`); the game only reads the baked file.
+// Fetches the real OpenStreetMap geometry of an area into osm.json: what `npm run bake-map`
+// builds the map's cells from. The game only reads the baked cells.
+//
+//   node scripts/fetch-map.mjs                  the district (src/data/mapArea.json `bbox`) into data/map/osm.json, in git
+//   node scripts/fetch-map.mjs --area city      the wide area (`city` there) into scripts/.cache/map/<its name>/osm.json
+//   ... --offline                               no network: build osm.json again from the kept answers
+//
+// A wide area is asked in pieces (`piece` degrees a side), one request each with a pause
+// between, and every answer is kept (scripts/.cache/overpass): a run that stops goes on
+// where it was, and nothing is ever asked twice.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const ENDPOINTS = [
@@ -13,13 +20,43 @@ const ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** The area to bake: src/data/mapArea.json, shared with the game. */
-const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
-const OUT = resolve(HERE, '../data/map/osm.json');
-const RAW_CACHE = resolve(HERE, '.cache/overpass_raw.json');
+/** The areas: src/data/mapArea.json, shared with the game. */
+const MAP_AREA = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
+const AREA = process.argv.includes('--area') ? process.argv[process.argv.indexOf('--area') + 1] : '';
+const WIDE = AREA ? MAP_AREA[AREA] : null;
+if (AREA && !WIDE?.bbox) {
+  console.error(`no area "${AREA}" in src/data/mapArea.json`);
+  process.exit(1);
+}
+const BBOX = WIDE ? WIDE.bbox : MAP_AREA.bbox;
+const OUT = WIDE ? resolve(HERE, `.cache/map/${WIDE.name}/osm.json`) : resolve(HERE, '../data/map/osm.json');
+const RAW_DIR = resolve(HERE, `.cache/overpass/${WIDE ? WIDE.name : 'district'}`);
+/** Seconds between two requests of a wide area. */
+const PAUSE = 12;
 
-const QUERY = `
-[out:json][timeout:180][bbox:${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}];
+/** The area cut into pieces of at most `piece` degrees a side (one piece: the whole of it). */
+function pieces() {
+  const step = WIDE?.piece;
+  if (!step) return [{ key: 'all', ...BBOX }];
+  const out = [];
+  const rows = Math.ceil((BBOX.north - BBOX.south) / step - 1e-9),
+    cols = Math.ceil((BBOX.east - BBOX.west) / (step * 1.4) - 1e-9);
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      out.push({
+        key: `${i}_${j}`,
+        south: BBOX.south + ((BBOX.north - BBOX.south) * i) / rows,
+        north: BBOX.south + ((BBOX.north - BBOX.south) * (i + 1)) / rows,
+        west: BBOX.west + ((BBOX.east - BBOX.west) * j) / cols,
+        east: BBOX.west + ((BBOX.east - BBOX.west) * (j + 1)) / cols,
+      });
+    }
+  }
+  return out;
+}
+
+const query = (b) => `
+[out:json][timeout:180][bbox:${b.south},${b.west},${b.north},${b.east}];
 (
   way["highway"];
   way["building"];
@@ -87,12 +124,12 @@ function stitchRings(members) {
   return rings;
 }
 
-async function fetchOverpass() {
-  // `--offline` re-normalises the cached raw response without touching the network.
-  if (process.argv.includes('--offline')) {
-    console.log(`Using cached raw response ${RAW_CACHE}`);
-    return JSON.parse(await readFile(RAW_CACHE, 'utf8'));
-  }
+/** One piece's answer: the kept one if there is one, else asked now (and kept). `asked` says which. */
+async function fetchPiece(piece) {
+  const kept = resolve(RAW_DIR, `${piece.key}.json`);
+  if (existsSync(kept)) return { json: JSON.parse(await readFile(kept, 'utf8')), asked: false };
+  if (process.argv.includes('--offline')) throw new Error(`--offline, and no kept answer ${kept}`);
+  const QUERY = query(piece);
   let lastErr;
   for (let attempt = 0; attempt < 4; attempt++) {
     for (const url of ENDPOINTS) {
@@ -116,9 +153,9 @@ async function fetchOverpass() {
         const json = JSON.parse(text);
         if (!Array.isArray(json.elements) || json.elements.length === 0) throw new Error('empty response');
         console.log(`ok (${json.elements.length} elements)`);
-        await mkdir(dirname(RAW_CACHE), { recursive: true });
-        await writeFile(RAW_CACHE, text);
-        return json;
+        await mkdir(RAW_DIR, { recursive: true });
+        await writeFile(kept, text);
+        return { json, asked: true };
       } catch (err) {
         console.log(`failed: ${err.message}`);
         lastErr = err;
@@ -131,14 +168,14 @@ async function fetchOverpass() {
   throw lastErr;
 }
 
-function normalize(raw) {
-  const elements = [];
-  const seenWays = new Set();
-  let synthetic = -1;
+/** Adds one answer's elements to `elements`; what an earlier piece already gave (the `seen` sets) is left out. */
+function normalize(raw, elements, seen) {
+  const seenWays = seen.ways;
   for (const el of raw.elements) {
     if (el.type === 'node') {
       const tags = slimTags(el.tags);
-      if (!tags) continue;
+      if (!tags || seen.nodes.has(el.id)) continue;
+      seen.nodes.add(el.id);
       elements.push({ type: 'node', id: el.id, lat: r7(el.lat), lon: r7(el.lon), tags });
     } else if (el.type === 'way') {
       if (seenWays.has(el.id) || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
@@ -156,29 +193,36 @@ function normalize(raw) {
       elements.push(way);
     } else if (el.type === 'relation' && Array.isArray(el.members)) {
       const tags = slimTags(el.tags);
-      if (!tags || !(tags.building || tags.landuse || tags.leisure)) continue;
+      if (!tags || !(tags.building || tags.landuse || tags.leisure) || seen.relations.has(el.id)) continue;
+      seen.relations.add(el.id);
       for (const ring of stitchRings(el.members)) {
         elements.push({
           type: 'way',
-          id: synthetic--,
+          id: seen.synthetic--,
           tags,
           geometry: ring.map((p) => ({ lat: r7(p.lat), lon: r7(p.lon) })),
         });
       }
     }
   }
-  return elements;
 }
 
-let raw;
+const elements = [];
+const seen = { nodes: new Set(), ways: new Set(), relations: new Set(), synthetic: -1 };
+const todo = pieces();
 try {
-  raw = await fetchOverpass();
+  for (const [i, piece] of todo.entries()) {
+    if (todo.length > 1) console.log(`piece ${i + 1} of ${todo.length} (${piece.key})`);
+    const { json, asked } = await fetchPiece(piece);
+    normalize(json, elements, seen);
+    // never hammer: a pause after every request that went out
+    if (asked && i + 1 < todo.length) await new Promise((r) => setTimeout(r, PAUSE * 1000));
+  }
 } catch (err) {
   console.error(`Could not fetch the map: ${err.message}`);
-  console.error('Existing data/map/osm.json (if any) was left untouched.');
+  console.error(`Existing ${OUT} (if any) was left untouched; the answers so far are kept in ${RAW_DIR}.`);
   process.exit(1);
 }
-const elements = normalize(raw);
 const count = (pred) => elements.filter(pred).length;
 const stats = {
   roads: count((e) => e.type === 'way' && e.tags.highway),

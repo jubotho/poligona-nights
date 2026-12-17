@@ -3,6 +3,8 @@ import { MAP_BBOX } from './GeoProjection';
 import type { ImageryManifest } from './Imagery';
 import { joinCells } from './MapData';
 import type { CellRows, MapIndex } from './MapData';
+import { MapStream } from './MapStream';
+import type { StreamConfig } from './MapStream';
 import { parseOsm } from './OsmParser';
 import type { OsmData } from './OsmParser';
 import { generateProceduralOsm } from './ProceduralMap';
@@ -54,25 +56,41 @@ async function loadImagery(): Promise<ImageryManifest | null> {
   return manifest && manifest.levels && Object.keys(manifest.levels).length > 0 ? manifest : null;
 }
 
-/** The baked map from our server (`server/mapFiles.ts`), all of its cells; null when there is none. */
-async function loadBaked(): Promise<{ index: MapIndex; cells: CellRows[] } | null> {
-  const index = await fetchJson<MapIndex>('api/map/index.json');
-  if (!index || !Array.isArray(index.cells) || index.cells.length === 0) return null;
-  const cells = await Promise.all(index.cells.map((key) => fetchJson<CellRows>(`api/map/c/${key}.json?v=${index.id}`)));
-  return cells.every((c): c is CellRows => c !== null) ? { index, cells } : null;
+const cellUrl = (index: MapIndex, key: string): string => `api/map/c/${key}.json?v=${index.id}`;
+
+/** The world, and what keeps it loaded round the player when only a part of it is held. */
+export interface OpenMap {
+  world: WorldMap;
+  stream: MapStream | null;
+  /** The baked map's id (''): the game server says its own on joining, and they must be one map. */
+  id: string;
 }
 
 /**
- * Loads the world. Order: the baked map from our server → one live Overpass request →
- * procedural city. Overpass is only ever touched when the baked map is missing.
+ * Opens the world. The baked map comes from our server (`server/mapFiles.ts`): streamed
+ * for a player (only the cells round them, `MapStream`), all of it when `whole` (a game
+ * alone, which runs the whole simulation here). Without a baked map: one live Overpass
+ * request, else a procedural city; Overpass is only ever touched when the map is missing.
  */
-export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): Promise<WorldMap> {
+export async function openMap(onStatus: (msg: string) => void, whole: boolean, cfg: StreamConfig): Promise<OpenMap> {
   try {
     onStatus(TEXT.loading.streets);
-    const baked = await loadBaked();
-    if (baked) {
-      onStatus(TEXT.loading.imagery);
-      return WorldMap.fromData(joinCells(baked.index, baked.cells), 'baked', await loadImagery());
+    const index = await fetchJson<MapIndex>('api/map/index.json');
+    if (index && Array.isArray(index.cells) && index.cells.length > 0) {
+      const imagery = loadImagery();
+      if (whole) {
+        const cells = await Promise.all(index.cells.map((key) => fetchJson<CellRows>(cellUrl(index, key))));
+        if (cells.every((c): c is CellRows => c !== null)) {
+          onStatus(TEXT.loading.imagery);
+          return { world: WorldMap.fromData(joinCells(index, cells), 'baked', await imagery), stream: null, id: index.id };
+        }
+      } else {
+        const world = WorldMap.streamed(index, await imagery);
+        const stream = new MapStream(world, index, (key) => fetchJson<CellRows>(cellUrl(index, key)), cfg);
+        // the streets round the start before anything is shown; what is slow to come joins later
+        await stream.settle(index.start[0], index.start[1], () => new Promise((done) => setTimeout(done, 16)));
+        if (world.roads.length > 0) return { world, stream, id: index.id };
+      }
     }
   } catch (err) {
     console.warn('[map] baked map unavailable:', err);
@@ -80,10 +98,10 @@ export async function loadWorldMap(onStatus: (msg: string) => void = () => {}): 
   try {
     onStatus(TEXT.loading.overpass);
     const parsed = parseOsm(await fetchLiveOverpass());
-    return new WorldMap(parsed, 'overpass');
+    return { world: new WorldMap(parsed, 'overpass'), stream: null, id: '' };
   } catch (err) {
     console.warn('[map] live Overpass failed, generating a procedural district:', err);
   }
   onStatus(TEXT.loading.offline);
-  return new WorldMap(parseOsm(generateProceduralOsm()), 'procedural');
+  return { world: new WorldMap(parseOsm(generateProceduralOsm()), 'procedural'), stream: null, id: '' };
 }

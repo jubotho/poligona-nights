@@ -8,7 +8,11 @@ import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
 import { askName } from './render/JoinForm';
 import { Renderer } from './render/Renderer';
-import { loadWorldMap } from './world/MapLoader';
+import { TOUCH_FIRST } from './core/Device';
+import { MAP_CELLS } from './data/map';
+import type { WorldTold } from './Game';
+import { openMap } from './world/MapLoader';
+import type { MapStream } from './world/MapStream';
 import type { WorldMap } from './world/WorldMap';
 
 /** Simulation always advances in exactly these steps (60 Hz). */
@@ -25,6 +29,8 @@ declare global {
     __renderer?: Renderer;
     /** In the shared world: this browser's side of it (what it moves on ahead, what the server last said). */
     __client?: SharedClient;
+    /** What keeps the map loaded round the player, when the page holds only a part of it. */
+    __stream?: MapStream | null;
   }
 }
 
@@ -32,7 +38,12 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const bootEl = document.getElementById('boot')!;
   const statusEl = document.getElementById('boot-status')!;
-  const world = await loadWorldMap((msg) => (statusEl.textContent = msg));
+  // a player plays only in the shared world, and holds only the map round them; the game
+  // alone stays for automated runs (`npm run smoke`, `showroom`), which drive it step by
+  // step with no server and so need the whole map here
+  const solo = new URLSearchParams(location.search).get('solo') === '1';
+  const { world, stream, id: mapId } = await openMap((msg) => (statusEl.textContent = msg), solo, { ...MAP_CELLS, ...(TOUCH_FIRST ? MAP_CELLS.phone : {}) });
+  window.__stream = stream;
 
   const input = new InputManager(canvas);
   const audio = new AudioSynth();
@@ -43,9 +54,7 @@ async function boot(): Promise<void> {
   const game = new Game(world, audio, seed);
   const me = game.addSlot({ input, audio });
   me.camera.projector = renderer.scene.projector;
-  // a player plays only in the shared world; the game alone stays for automated runs
-  // (`npm run smoke`, `showroom`), which drive it step by step with no server
-  me.session.sharedOnly = new URLSearchParams(location.search).get('solo') !== '1';
+  me.session.sharedOnly = !solo;
   /** What this page plays: the game alone, or the shared world (then `client` stands in for its steps). */
   let cur: { game: Game; me: typeof me; client: SharedClient | null } = { game, me, client: null };
   window.__game = game;
@@ -56,7 +65,7 @@ async function boot(): Promise<void> {
     // the tap is a gesture: fill a phone's screen before its keyboard comes up for the name
     input.fillScreen();
     input.unlockPointer();
-    void joinShared(world, input, audio, renderer, (next) => {
+    void joinShared(world, mapId, input, audio, renderer, (next) => {
       cur = next;
       window.__game = next.game;
       window.__me = next.me;
@@ -91,6 +100,11 @@ async function boot(): Promise<void> {
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
     const { me, client } = cur;
+    // the map follows the player: cells coming into reach are asked for, the ones left behind let go
+    if (stream) {
+      const at = me.focus();
+      stream.update(at.x, at.y);
+    }
     me.controls.frame(real);
     input.endFrame();
     acc += real;
@@ -115,7 +129,7 @@ async function boot(): Promise<void> {
  * Into the shared world: a name, the line to the game server, and a game of this page's
  * own that only shows what the server says (`SharedClient`). Leaving it reloads the page.
  */
-async function joinShared(world: WorldMap, input: InputManager, audio: AudioSynth, renderer: Renderer, play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void): Promise<void> {
+async function joinShared(world: WorldMap, mapId: string, input: InputManager, audio: AudioSynth, renderer: Renderer, play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void): Promise<void> {
   let error = '';
   for (;;) {
     const name = await askName(error);
@@ -125,10 +139,15 @@ async function joinShared(world: WorldMap, input: InputManager, audio: AudioSynt
       error = TEXT.net.unreachable;
       continue;
     }
+    let told: WorldTold | undefined;
+    let serverMap = mapId;
     const answer = await new Promise<'welcome' | 'full' | 'name' | 'closed'>((done) => {
       net.onMessage((m) => {
-        if (m.t === 'welcome') done('welcome');
-        else if (m.t === 'refused') done(m.reason);
+        if (m.t === 'welcome') {
+          told = m.told;
+          serverMap = m.map;
+          done('welcome');
+        } else if (m.t === 'refused') done(m.reason);
       });
       void net.closed().then(() => done('closed'));
       net.send({ t: 'join', name, save: SaveSystem.load(), touch: input.touch });
@@ -138,7 +157,13 @@ async function joinShared(world: WorldMap, input: InputManager, audio: AudioSynt
       error = answer === 'full' ? TEXT.net.full : answer === 'name' ? TEXT.net.badName : TEXT.net.unreachable;
       continue;
     }
-    const game = new Game(world, audio, 1);
+    // the server was rebuilt on a newer map since this page loaded: load the page again, once
+    if (serverMap && mapId && serverMap !== mapId && sessionStorage.getItem('poligona.map') !== serverMap) {
+      sessionStorage.setItem('poligona.map', serverMap);
+      location.reload();
+      return;
+    }
+    const game = new Game(world, audio, 1, told);
     game.shared = true;
     const me = game.addSlotAsIs({ input, audio, name });
     me.camera.projector = renderer.scene.projector;

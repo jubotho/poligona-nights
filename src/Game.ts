@@ -21,8 +21,18 @@ import { PhysicsSystem } from './systems/PhysicsSystem';
 import { DayClock } from './systems/DayClock';
 import { TrafficSystem } from './systems/TrafficSystem';
 import { Rooms } from './world/Rooms';
+import type { RoomTold } from './world/Rooms';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
+
+/**
+ * What the game server placed on the whole map and tells a browser on joining: a browser
+ * holds only the cells round its player, so it can place none of these itself.
+ */
+export interface WorldTold {
+  payphones: Payphone[];
+  rooms: RoomTold[];
+}
 
 /** Events of the world as a whole: every player hears them (`broadcast`). */
 type WorldEvent = 'EXPLOSION' | 'VEHICLE_DESTROYED' | 'TIME_OF_DAY_CHANGED';
@@ -87,6 +97,11 @@ export class Game {
     readonly audio: AudioSynth,
     /** The seed this game's randomness grows from: the same seed and commands replay the same game. */
     readonly seed: number,
+    /**
+     * Given, this game is a browser's picture of the server's (`net/Mirror.ts`): it places
+     * nothing from the map and puts nothing on the streets, everything is told.
+     */
+    told?: WorldTold,
   ) {
     this.rng = new Rng(seed);
     this.clock = new DayClock((ph) => {
@@ -94,13 +109,17 @@ export class Game {
       for (const s of this.slots) if (s.state === 'playing') s.messages.notify(ph.name, ph.accent);
     });
     this.fx = new FxSystem(new Rng(seed ^ 0x5bd1e995));
-    this.rooms = new Rooms(world);
+    this.rooms = new Rooms(world, told?.rooms);
     this.hitches = new Hitches(this);
     this.physics = new PhysicsSystem(this);
     this.carDamage = new CarDamage(this);
     this.traffic = new TrafficSystem(this);
     this.peds = new PedestrianSystem(this);
 
+    if (told) {
+      this.payphones = told.payphones;
+      return;
+    }
     for (const q of QUESTS) {
       const a = world.resolveAnchor(q.payphone);
       this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label });

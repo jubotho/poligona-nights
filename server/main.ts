@@ -46,7 +46,7 @@ const mapDir =
     .find((d) => existsSync(join(d, 'index.json'))) ?? here('../public/map');
 const mapFiles = new MapFiles(mapDir);
 const world = loadWorld(mapDir);
-const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0);
+const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
 console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
 
 const server = createServer((req, res) => {

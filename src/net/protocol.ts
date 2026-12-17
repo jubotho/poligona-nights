@@ -3,6 +3,7 @@ import type { SaveData, SaveStats } from '../core/SaveSystem';
 import type { DialogNode } from '../data/dialogs';
 import type { QuestDef } from '../data/quests';
 import type { IntelMarker } from '../entities/Entity';
+import type { WorldTold } from '../Game';
 import type { GarageCar } from '../game/Garage';
 import type { Intent } from '../game/Intents';
 import type { Cue } from './SoundCues';
@@ -33,7 +34,8 @@ export type ClientMsg =
   | { t: 'ping' };
 
 export type ServerMsg =
-  | { t: 'welcome'; you: number; name: string }
+  /** You are in, as `name`; the map the server plays on (its bake's id) and what it placed on it. */
+  | { t: 'welcome'; you: number; name: string; map: string; told: WorldTold }
   | { t: 'refused'; reason: 'full' | 'name' }
   | Snapshot;
 

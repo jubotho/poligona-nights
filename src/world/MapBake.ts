@@ -1,4 +1,5 @@
 import { M } from '../core/math';
+import { WORLD_CONFIG } from '../data/world';
 import type { CanopyData, PhotoCarsData } from './Imagery';
 import { photoExtras } from './Imagery';
 import { cutCells, encodeMap } from './MapData';
@@ -55,20 +56,23 @@ export function bakeMap(input: BakeInput): BakedMap {
   const keys = [...cells.keys()].sort();
   let id = '';
   for (const k of keys) id = hash(id + k + JSON.stringify(cells.get(k)));
+  const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
   const index: MapIndex = {
     version: 1,
-    id,
+    id: '',
     cell: input.cell,
     bounds: world.bounds,
     extent: world.extent,
     cells: keys,
     districts: world.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind)).map((l) => [l.name, Math.round(l.x), Math.round(l.y)]),
+    start: [Math.round(start.x), Math.round(start.y)],
     source: input.osm.source ?? 'OpenStreetMap contributors (ODbL)',
     fetched: input.osm.fetched ?? '',
     counts: {
       km2: Math.round(((world.bounds.maxX - world.bounds.minX) * (world.bounds.maxY - world.bounds.minY)) / (M * M) / 1e4) / 100,
       cells: keys.length,
       roads: world.roads.length,
+      junctions: world.nav.nodes.length,
       buildings: world.buildings.length,
       areas: world.areas.length,
       places: world.landmarks.length,
@@ -77,5 +81,7 @@ export function bakeMap(input: BakeInput): BakedMap {
       lamps: world.streetLamps.length,
     },
   };
+  // the id is of everything a page reads: the cells, and the index itself
+  index.id = hash(id + JSON.stringify(index));
   return { index, cells };
 }

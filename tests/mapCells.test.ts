@@ -9,14 +9,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { AudioSynth } from '../src/core/AudioSynth';
+import { InputManager } from '../src/core/InputManager';
 import { M, Rng } from '../src/core/math';
 import { MAP_CELLS } from '../src/data/map';
 import { QUESTS } from '../src/data/quests';
 import { WORLD_CONFIG } from '../src/data/world';
+import { Game } from '../src/Game';
+import type { NetClient } from '../src/net/NetClient';
+import type { ClientMsg, ServerMsg } from '../src/net/protocol';
+import { Seat } from '../src/net/Seat';
+import { SharedClient } from '../src/net/SharedClient';
 import { MapFiles, readMap } from '../server/mapFiles';
 import { bakeMap } from '../src/world/MapBake';
 import type { BakedMap, BakeInput } from '../src/world/MapBake';
 import { cellKey, decodeCell, joinCells } from '../src/world/MapData';
+import { MapStream } from '../src/world/MapStream';
 import { parseOsm } from '../src/world/OsmParser';
 import { photoExtras } from '../src/world/Imagery';
 import { WorldMap } from '../src/world/WorldMap';
@@ -213,6 +221,172 @@ describe('a streamed map (a browser in the shared world)', () => {
     expect(w.nav).toBe(w.nav);
     for (const k of round(2)) w.addCell(k, decodeCell(baked.cells.get(k)!));
     expect(w.nav.nodes.length).toBeGreaterThan(nodes);
+  });
+});
+
+describe('the map following a player (world/MapStream.ts)', () => {
+  const cfg = { hold: 500, release: 800, parallel: 4, perFrame: 2 };
+  /** A stream whose cells come when `deliver` is called: as a line to the server would bring them. */
+  const stream = (fail = new Set<string>()): { w: WorldMap; s: MapStream; asked: string[]; deliver: () => Promise<void> } => {
+    const w = WorldMap.streamed(baked.index);
+    const asked: string[] = [];
+    const waiting: (() => void)[] = [];
+    const s = new MapStream(
+      w,
+      baked.index,
+      (key) =>
+        new Promise((done) => {
+          asked.push(key);
+          waiting.push(() => done(fail.has(key) ? null : baked.cells.get(key)!));
+        }),
+      cfg,
+    );
+    const deliver = async (): Promise<void> => {
+      for (const go of waiting.splice(0)) go();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { w, s, asked, deliver };
+  };
+  /** Updates and deliveries until nothing more is on its way. */
+  const settle = async (t: ReturnType<typeof stream>, x: number, y: number): Promise<void> => {
+    for (let i = 0; i < 200; i++) {
+      t.s.update(x, y);
+      await t.deliver();
+      if (t.s.pending === 0 && t.s.ready(x, y)) return;
+    }
+    throw new Error('the stream never settled');
+  };
+
+  it('loads the cells round the player, nearest first, a few at a time', async () => {
+    const t = stream();
+    const [x, y] = baked.index.start;
+    t.s.update(x, y);
+    // no more than `parallel` asked at once, and the first is the cell the player stands in
+    expect(t.asked.length).toBe(cfg.parallel);
+    const size = baked.index.cell * M;
+    expect(t.asked[0]).toBe(cellKey(Math.floor(x / size), Math.floor(y / size)));
+    await t.deliver();
+    const before = t.w.rev;
+    t.s.update(x, y);
+    expect(t.w.rev - before).toBe(cfg.perFrame);
+    await settle(t, x, y);
+    expect(t.s.ready(x, y)).toBe(true);
+    // everything within reach, and no cell asked for twice
+    expect(new Set(t.asked).size).toBe(t.asked.length);
+    expect(t.w.isInsideBuilding(x, y)).toBe(whole.isInsideBuilding(x, y));
+    expect(t.w.roadClearance(x + 300 * M, y)).toBeCloseTo(whole.roadClearance(x + 300 * M, y), 6);
+    expect([...t.w.cellKeys].length).toBeLessThan(baked.cells.size / 2);
+  });
+
+  it('lets go of what is left behind, and never more than a player in one place needs', async () => {
+    const t = stream();
+    const [x, y] = baked.index.start;
+    await settle(t, x, y);
+    const held = [...t.w.cellKeys].length;
+    // a drive of two kilometres east, a few metres a frame
+    let most = held;
+    for (let d = 0; d <= 2000; d += 5) {
+      t.s.update(x + d * M, y);
+      if (d % 50 === 0) await t.deliver();
+      most = Math.max(most, [...t.w.cellKeys].length);
+    }
+    await settle(t, x + 2000 * M, y);
+    const there = [...t.w.cellKeys];
+    expect(most).toBeLessThan(held * 2.2);
+    // nothing within reach is missing, nothing past the release distance is kept
+    const size = baked.index.cell * M;
+    for (const key of there) {
+      const [cx, cy] = key.split('_').map(Number) as [number, number];
+      const dx = Math.max(cx * size - (x + 2000 * M), 0, x + 2000 * M - (cx + 1) * size),
+        dy = Math.max(cy * size - y, 0, y - (cy + 1) * size);
+      expect(Math.hypot(dx, dy) / M, key).toBeLessThanOrEqual(cfg.release);
+    }
+    expect(t.w.hasCell(cellKey(Math.floor(x / size), Math.floor(y / size)))).toBe(false);
+  });
+
+  it('asks again later for a cell that could not be had, and plays on meanwhile', async () => {
+    const [x, y] = baked.index.start;
+    const size = baked.index.cell * M;
+    const here = cellKey(Math.floor(x / size), Math.floor(y / size));
+    const fail = new Set([here]);
+    const t = stream(fail);
+    for (let i = 0; i < 40; i++) {
+      t.s.update(x, y);
+      await t.deliver();
+    }
+    expect(t.w.hasCell(here)).toBe(false);
+    expect(t.s.ready(x, y)).toBe(false);
+    expect(t.asked.filter((k) => k === here).length).toBe(1);
+    expect([...t.w.cellKeys].length).toBeGreaterThan(3);
+    // the line is back
+    fail.clear();
+    for (let i = 0; i < 300 && !t.w.hasCell(here); i++) {
+      t.s.update(x, y);
+      await t.deliver();
+    }
+    expect(t.w.hasCell(here)).toBe(true);
+    expect(t.asked.filter((k) => k === here).length).toBe(2);
+  });
+});
+
+describe('a browser in the shared world, holding only the map round its player', () => {
+  it('draws the server\'s world and drives in it: the phones and rooms are told, no road graph is ever built', () => {
+    // the server: the whole map
+    const g = new Game(whole, new AudioSynth(), 9);
+    g.shared = true;
+    g.resetWorld();
+    const seat = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    const told = { payphones: g.payphones, rooms: g.rooms.told() };
+
+    // the browser: the cells round the start, and what the server's welcome told (as it comes over the line)
+    const w = WorldMap.streamed(baked.index);
+    const size = baked.index.cell * M;
+    const [sx, sy] = baked.index.start;
+    for (let cx = Math.floor(sx / size) - 2; cx <= Math.floor(sx / size) + 2; cx++) {
+      for (let cy = Math.floor(sy / size) - 2; cy <= Math.floor(sy / size) + 2; cy++) {
+        const rows = baked.cells.get(cellKey(cx, cy));
+        if (rows) w.addCell(cellKey(cx, cy), decodeCell(rows));
+      }
+    }
+    const c = new Game(w, new AudioSynth(), 1, JSON.parse(JSON.stringify(told)) as typeof told);
+    c.shared = true;
+    expect(c.payphones.map((p) => [p.id, p.x, p.y])).toEqual(g.payphones.map((p) => [p.id, p.x, p.y]));
+    expect(c.rooms.list.map((r) => [r.def.id, r.x, r.y, r.solids.length])).toEqual(g.rooms.list.map((r) => [r.def.id, r.x, r.y, r.solids.length]));
+    expect(c.rooms.list[0]!.def).toBe(g.rooms.list[0]!.def);
+    expect(c.vehicles.length + c.npcs.length + c.pickups.length).toBe(0);
+
+    const input = new InputManager(null);
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    let clock = 0;
+    const client = new SharedClient(c, me, net, () => clock);
+    const deliver = (): void => {
+      const snap = seat.snapshot(g, { cues: [], booms: [], pops: [] });
+      if (snap) for (const h of handlers) h(snap);
+    };
+    deliver();
+    expect(client.ready).toBe(true);
+    input.hold('up');
+    for (let i = 0; i < 4 * 60; i++) {
+      clock += 1 / 60;
+      client.step(1 / 60);
+      client.frame(1 / 60);
+      seat.beforeStep();
+      g.uiTime += 1 / 60;
+      g.step(1 / 60);
+      seat.afterStep();
+      if (i % 2 === 1) deliver();
+    }
+    const mine = me.player.vehicle!,
+      theirs = seat.slot!.player.vehicle!;
+    expect(Math.hypot(theirs.x - sx, theirs.y - sy)).toBeGreaterThan(10 * M);
+    expect(Math.hypot(mine.x - theirs.x, mine.y - theirs.y)).toBeLessThan(2 * M);
+    expect(c.vehicles.length).toBeGreaterThan(5);
+    // nothing on the page asked for a route or a pavement: the graphs were never built
+    expect((w as unknown as { navs: unknown }).navs).toBeNull();
   });
 });
 

@@ -98,6 +98,8 @@ interface Baked {
   partial?: boolean;
   /** The parts of town by name, from the map's index (a streamed map never holds them all). */
   districts?: { name: string; x: number; y: number }[];
+  /** How much the whole map holds, from its index. */
+  counts?: Record<string, number>;
 }
 
 const BUILDING_CELL = 30 * M;
@@ -142,6 +144,7 @@ export class WorldMap {
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
   private readonly anchors = new Anchors(this);
   private lamps: StreetLamp[] | null = null;
+  private readonly counts: Record<string, number> | null;
   private lampGrid: SpatialHashGrid<StreetLamp> | null = null;
   private navs: { nav: NavGraph; ped: NavGraph; rev: number } | null = null;
   /** A streamed map's cells, and how many of them hold each street, building and area. */
@@ -183,15 +186,16 @@ export class WorldMap {
   }
 
   /** A baked map to be streamed, empty: its cells are given as the player moves (`addCell`). */
-  static streamed(index: Pick<MapIndex, 'bounds' | 'extent' | 'districts'>, imagery: ImageryManifest | null = null): WorldMap {
+  static streamed(index: Pick<MapIndex, 'bounds' | 'extent' | 'districts'> & Partial<Pick<MapIndex, 'counts'>>, imagery: ImageryManifest | null = null): WorldMap {
     const empty: ParsedMap = { bounds: index.bounds, extent: index.extent, roads: [], buildings: [], areas: [], landmarks: [], busStops: [] };
     const districts = index.districts.map(([name, x, y]) => ({ name, x, y }));
-    return new WorldMap(empty, 'baked', { imagery }, { parkingSpots: [], lamps: [], partial: true, districts });
+    return new WorldMap(empty, 'baked', { imagery }, { parkingSpots: [], lamps: [], partial: true, districts, counts: index.counts });
   }
 
   constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}, baked: Baked | null = null) {
     this.imagery = extras.imagery ?? null;
     this.partial = baked?.partial ?? false;
+    this.counts = baked?.counts ?? null;
     this.districts = baked?.districts;
     this.crowns = extras.crowns ?? [];
     for (const c of this.crowns) this.indexCrown(c);
@@ -344,9 +348,14 @@ export class WorldMap {
   private changed(): void {
     this.rev++;
     this.byId = undefined;
+    // the road graphs were of the cells held before: built again only if someone asks
+    this.navs = null;
   }
 
   get stats(): Record<string, number | string> {
+    // of a streamed map: the whole map's, as its index counts them (it holds only a part)
+    const all = this.counts;
+    if (this.partial && all) return { source: this.source, roads: all.roads ?? 0, buildings: all.buildings ?? 0, navNodes: all.junctions ?? 0 };
     return {
       source: this.source,
       roads: this.roads.length,
