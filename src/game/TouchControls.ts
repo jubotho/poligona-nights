@@ -1,7 +1,8 @@
-import { safeArea } from '../core/Device';
+import { buzz, safeArea } from '../core/Device';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
-import type { TouchMode } from '../data/phone';
+import { TEXT } from '../data/text';
+import type { TouchMode, TouchSetting } from '../data/phone';
 import type { Slot } from './Slot';
 import { hitRect } from './types';
 import type { TouchButton, TouchLayout } from './types';
@@ -9,15 +10,16 @@ import type { TouchButton, TouchLayout } from './types';
 /**
  * Fingers → commands on a phone (src/data/phone.ts says which buttons and where).
  * Each frame, before anything reads the commands: lay the buttons out for what the
- * player is doing (driving, on foot, the map), give each new finger a meaning (a
+ * player is doing (driving, on foot, the map, photo mode), give each new finger a meaning (a
  * button, the walking stick, turning the view, a click in menus) and keep feeding
  * it until it lifts. The layout is left in `s.ui.touch` for the HUD to draw
- * (render/hud/TouchPad.ts).
+ * (render/hud/TouchPad.ts). A press and a knock are felt as a buzz, where the phone can.
  */
 export class TouchControls {
   private readonly layout: TouchLayout = { mode: 'none', buttons: [], stick: null, portrait: false, inset: { l: 0, r: 0, t: 0, b: 0 } };
   private insetFor = '';
   private stickAt = { x: 0, y: 0 };
+  private jolt = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -41,6 +43,16 @@ export class TouchControls {
       s.session.save();
     }
     L.mode = this.mode();
+    const tilt = inp.tilt;
+    if (tilt?.on && tilt.failed()) {
+      // the player said no to the sensor, or the phone has none: the buttons steer again
+      tilt.set(false);
+      s.messages.notify(TEXT.notice.noTilt, '#ff4d5e');
+    }
+    // a knock is felt as well as seen
+    const jolt = s.camera.jolt;
+    if (jolt - this.jolt > TOUCH.buzz.jolt) buzz(TOUCH.buzz.knock + TOUCH.buzz.knockMore * jolt);
+    this.jolt = jolt;
     // playing: the screen must not dim under a thumb that holds the gas
     inp.keepAwake(s.state === 'playing');
     this.place(w, h);
@@ -53,6 +65,8 @@ export class TouchControls {
       if (f.isNew) f.owner = this.claim(f, w, h);
       this.feed(f, w, h);
     }
+    // the phone turned like a wheel steers the car
+    if (L.mode === 'car' && tilt?.on) inp.stick.x = tilt.steer;
     if (!L.stick && L.mode === 'foot') {
       const s = Math.min(w, h);
       const x = L.inset.l * TOUCH.thumbInset + TOUCH_STICK.x * s,
@@ -64,8 +78,15 @@ export class TouchControls {
   private mode(): TouchMode {
     const s = this.s;
     if (s.state !== 'playing' || s.dialog.active || s.player.dead) return 'none';
+    if (s.photo.open) return 'photo';
     if (s.mapOpen) return 'map';
     return s.player.vehicle ? 'car' : 'foot';
+  }
+
+  /** A setting the phone keeps for itself: is it on, and can this phone do it at all. */
+  private setting(id: TouchSetting): { on: boolean; can: boolean } {
+    const tilt = this.s.input.tilt;
+    return id === 'tilt' ? { on: !!tilt?.on, can: !!tilt?.available } : { on: false, can: false };
   }
 
   /** The buttons of this mode, where they are on this screen. */
@@ -77,13 +98,14 @@ export class TouchControls {
     L.buttons.length = 0;
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
+      if ((def.unless && this.setting(def.unless).on) || (def.toggles && !this.setting(def.toggles).can)) continue;
       // bottom corners: under the thumbs, clear of the notch anyway
       const side = def.from[0] === 'b' ? TOUCH.thumbInset : 1;
       const cx = def.from[1] === 'l' ? ins.l * side + def.x * s : w - ins.r * side - def.x * s;
       const cy = def.from[0] === 't' ? ins.t + def.y * s : h - ins.b - def.y * s;
       const bw = def.w * s,
         bh = def.h * s;
-      L.buttons.push({ def, rect: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, label: def.context ? prompt.toUpperCase() : def.label, down: false });
+      L.buttons.push({ def, rect: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, label: def.context ? prompt.toUpperCase() : def.label, down: false, on: !!def.toggles && this.setting(def.toggles).on });
     }
   }
 
@@ -114,7 +136,18 @@ export class TouchControls {
     const mode = this.layout.mode;
     const b = this.buttonAt(f.x, f.y);
     if (b) {
-      if (!b.def.hold) inp.tap(b.def.action);
+      buzz(TOUCH.buzz.press);
+      const tilt = inp.tilt;
+      if (b.def.toggles === 'tilt' && tilt) {
+        // as the finger lifts: an iPhone lets its sensor be asked for only from a gesture
+        // (InputManager asks right after); a finger already gone was a tap shorter than a frame
+        const flip = (): void => {
+          tilt.set(!tilt.on);
+          s.messages.notify(tilt.on ? TEXT.notice.tiltOn : TEXT.notice.tiltOff, '#28e0ff');
+        };
+        if (f.up) flip();
+        else f.lifted = flip;
+      } else if (!b.def.hold && b.def.action) inp.tap(b.def.action);
       return 'b:' + b.def.id;
     }
     if (mode === 'car' || mode === 'foot') {
@@ -127,6 +160,11 @@ export class TouchControls {
         this.stickAt = { x: f.x, y: f.y };
         return 'stick';
       }
+      return 'look';
+    }
+    if (mode === 'photo') {
+      // a finger turns the camera round the hero; a second one pinches it nearer or further
+      for (const o of inp.touches!.fingers.values()) if (o !== f && o.owner === 'look' && !o.up) return 'pinch';
       return 'look';
     }
     // menus, talking, the map: a finger is a mouse, a second one on the map pinches
@@ -151,7 +189,7 @@ export class TouchControls {
       }
       // a held button: the finger may slide onto its neighbour (◀ to ▶, gas to brake)
       const b = own.def.group ? this.buttonAt(f.x, f.y, own.def.group) : this.buttonAt(f.x, f.y) === own ? own : null;
-      if (b) {
+      if (b?.def.action) {
         inp.hold(b.def.action);
         b.down = true;
       }
@@ -174,6 +212,8 @@ export class TouchControls {
       }
       if (!f.up) L.stick = { x: this.stickAt.x, y: this.stickAt.y, kx: this.stickAt.x + dx, ky: this.stickAt.y + dy, r: R, active: true };
     } else if (f.owner === 'look') {
+      // two fingers pinching in photo mode only bring the camera nearer, they do not turn it
+      if (L.mode === 'photo' && [...inp.touches!.fingers.values()].some((o) => o.owner === 'pinch' && !o.up)) return;
       inp.turn.yaw += (f.x - f.px) * TOUCH.look;
       inp.turn.pitch -= (f.y - f.py) * TOUCH.look;
     } else if (f.owner === 'mouse') {
@@ -187,7 +227,7 @@ export class TouchControls {
       }
     } else if (f.owner === 'pinch') {
       let other: Finger | undefined;
-      for (const o of inp.touches!.fingers.values()) if (o.owner === 'mouse') other = o;
+      for (const o of inp.touches!.fingers.values()) if (o.owner === 'mouse' || o.owner === 'look') other = o;
       if (!other) return;
       const now = Math.hypot(f.x - other.x, f.y - other.y),
         before = Math.hypot(f.px - other.px, f.py - other.py);

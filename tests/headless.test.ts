@@ -165,6 +165,25 @@ describe('the simulation without a browser', () => {
     expect(Math.hypot(end.x - x0, end.y - y0)).toBeGreaterThan(50);
   });
 
+  it('a stick steers the car as far as it is pushed (a phone turned like a wheel), the keys all the way', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    const car = me.player.vehicle!;
+    me.input.stick.x = 0.4;
+    g.step(1 / 60);
+    expect(car.input.steer).toBeCloseTo(0.4, 5);
+    me.input.stick.x = 0;
+    me.input.hold('left');
+    g.step(1 / 60);
+    expect(car.input.steer).toBe(-1);
+    // on foot the stick still walks
+    me.input.hold('left', false);
+    me.vehicleUse.leave(true);
+    me.input.stick.x = 1;
+    g.step(1 / 60);
+    expect(Math.hypot(me.player.moveX, me.player.moveY)).toBeCloseTo(1, 5);
+  });
+
   it('replays: the same seed and the same commands give the same game', () => {
     const a = drive(headlessGame(42), 4);
     const b = drive(headlessGame(42), 4);

@@ -104,6 +104,7 @@ export class Session {
     const s = this.s;
     s.state = 'playing';
     s.mapOpen = false;
+    s.photo.close();
     s.audio.unlock();
     s.audio.uiSelect();
   }

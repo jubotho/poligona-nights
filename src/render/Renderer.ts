@@ -1,5 +1,6 @@
 import { TOUCH_FIRST } from '../core/Device';
 import { TOUCH } from '../data/phone';
+import { PHOTO } from '../data/photo';
 import { QUALITY, QUALITY_STEPS } from '../data/quality';
 import type { QualityLevel } from '../data/quality';
 import { QualityGovernor } from './QualityGovernor';
@@ -9,7 +10,32 @@ import { HudRenderer } from './HudRenderer';
 import { ImageryLayer } from './ImageryLayer';
 import { MapLayer } from './hud/MapLayer';
 import { drawPopups } from './hud/popups';
+import { Photos } from './Photos';
 import { Scene3D } from './three/Scene3D';
+
+/**
+ * The quality step this device last settled on (kept in the browser, a phone and a computer
+ * apart): the next visit starts there, not at the sharpest step with a stutter down the
+ * ladder every time. The governor still steps up from it when frames are fast.
+ */
+const QUALITY_KEY = `poligona.quality.${TOUCH_FIRST ? 'phone' : 'computer'}`;
+
+function remembered(count: number): number {
+  try {
+    const n = Number(localStorage.getItem(QUALITY_KEY) ?? 0);
+    return Number.isInteger(n) ? Math.max(0, Math.min(count - 1, n)) : 0;
+  } catch {
+    return 0; // storage is off (private browsing): start at the sharpest
+  }
+}
+
+function remember(level: number): void {
+  try {
+    localStorage.setItem(QUALITY_KEY, String(level));
+  } catch {
+    /* storage is off or full: nothing is kept */
+  }
+}
 
 /**
  * Draws the game: the 3D scene (first person or behind the hero, see
@@ -33,6 +59,10 @@ export class Renderer {
   /** `?quality=N` holds a step (testing); null: the governor picks. */
   private readonly held: number | null;
   private lastFrame = -1;
+  /** Pictures of photo mode: taken, marked, saved or shared. */
+  readonly photos = new Photos();
+  /** Photo mode is open: Google's city as detailed and the street as deep as `PHOTO.quality`'s step. */
+  private photo = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -43,18 +73,21 @@ export class Renderer {
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
-    this.hud = new HudRenderer(new MapLayer(world, this.imagery), world);
+    this.hud = new HudRenderer(new MapLayer(world, this.imagery), world, this.photos);
     this.scene = new Scene3D(canvas, world);
     const q = new URLSearchParams(location.search).get('quality');
     this.held = q === null || q === '' || !Number.isFinite(Number(q)) ? null : Math.max(0, Math.min(this.levels.length - 1, Math.round(Number(q))));
-    this.governor.level = this.held ?? 0;
+    this.governor.level = this.held ?? remembered(this.levels.length);
     this.scene.setQuality(this.quality);
     this.resize();
   }
 
-  /** The quality step the view is drawn at now. */
+  /** The quality step the view is drawn at now; photo mode holds the detail and depth of `PHOTO.quality`'s (the screen's sharpness stays). */
   get quality(): QualityLevel {
-    return this.levels[this.governor.level]!;
+    const q = this.levels[this.governor.level]!;
+    if (!this.photo) return q;
+    const sharp = this.levels[Math.min(PHOTO.quality, this.levels.length - 1)]!;
+    return { pixelRatio: q.pixelRatio, errorTarget: Math.min(q.errorTarget, sharp.errorTarget), distance: Math.max(q.distance, sharp.distance) };
   }
 
   get qualityStep(): number {
@@ -74,13 +107,23 @@ export class Renderer {
     this.scene.resize(this.w, this.h, Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
   }
 
-  /** Judges this frame's speed; on a new quality step, draws at it from now on. */
+  /**
+   * Judges this frame's speed; on a new quality step, draws at it from now on. While photo
+   * mode is open Google's city loads as for the sharpest step (`quality`), and its frames
+   * (a still view, no need to be quick) are not judged.
+   */
   private pace(me: Slot): void {
     const now = performance.now();
     const dt = this.lastFrame < 0 ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
-    const judge = this.held === null && me.state === 'playing' && !document.hidden;
+    if (me.photo.open !== this.photo) {
+      this.photo = me.photo.open;
+      this.scene.setQuality(this.quality);
+      return;
+    }
+    const judge = this.held === null && me.state === 'playing' && !this.photo && !document.hidden;
     if (!this.governor.frame(dt, judge)) return;
+    remember(this.governor.level);
     this.scene.setQuality(this.quality);
     this.resize();
   }
@@ -92,18 +135,24 @@ export class Renderer {
     me.camera.resize(this.w, this.h);
     this.imagery?.beginFrame();
     s3.render(me, alpha);
+    // the shutter: this frame again, sharper, with nothing of the HUD canvas in it
+    if (me.photo.takeShot()) this.photos.take(me, s3, this.w, this.h);
+    else if (!me.photo.open) this.photos.drop();
     const W = this.canvas.width,
       H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, W, H);
-    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.46, W / 2, H / 2, Math.hypot(W, H) * 0.64);
-    vg.addColorStop(0, 'rgba(6,4,18,0)');
-    vg.addColorStop(1, `rgba(6,4,18,${(0.26 + 0.2 * me.g.clock.lights).toFixed(3)})`);
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
-    drawPopups(ctx, me.g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
+    // photo mode shows the view as the picture will be: no vignette, no floating text
+    if (!me.photo.open) {
+      const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.46, W / 2, H / 2, Math.hypot(W, H) * 0.64);
+      vg.addColorStop(0, 'rgba(6,4,18,0)');
+      vg.addColorStop(1, `rgba(6,4,18,${(0.26 + 0.2 * me.g.clock.lights).toFixed(3)})`);
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+      drawPopups(ctx, me.g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
+    }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length });
     this.stats.vehicles = s3.stats.vehicles;

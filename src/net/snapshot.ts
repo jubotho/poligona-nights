@@ -4,8 +4,9 @@ import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+import { writeDents } from './dentRow';
 import { NF, PF, VF } from './protocol';
-import type { Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow } from './protocol';
+import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow } from './protocol';
 import type { Cue } from './SoundCues';
 
 const r1 = (x: number): number => Math.round(x * 10) / 10;
@@ -47,6 +48,8 @@ export class Snapshots {
   private knownN = new Map<number, string>();
   /** What each was last described as (`vNew` / `nNew`): a quest's tag or owner can change. */
   private described = new Map<number, string>();
+  /** The `dentRev` each car's dents were last told at (none: 0). */
+  private dentsTold = new Map<number, number>();
   private sent = new Map<string, unknown>();
   private sentJson = new Map<string, string>();
   private count = 0;
@@ -55,6 +58,7 @@ export class Snapshots {
     const f = s.focus();
     const v: VehicleRow[] = [];
     const vNew: VehicleNew[] = [];
+    const dents: DentRow[] = [];
     const seenV = new Map<number, string>();
     const addV = (o: Vehicle): void => {
       if (seenV.has(o.id) || !o.alive) return;
@@ -65,6 +69,10 @@ export class Snapshots {
       const desc: VehicleNew = [o.id, o.def.id, o.color, o.tag, o.owner, o.trailerId ?? 0, o.towedById ?? 0];
       if (this.redescribe(o.id, desc)) vNew.push(desc);
       if (was !== json) v.push(row);
+      if (o.dentRev !== (this.dentsTold.get(o.id) ?? 0)) {
+        dents.push(writeDents(o));
+        this.dentsTold.set(o.id, o.dentRev);
+      }
     };
     if (s.player.vehicle) addV(s.player.vehicle);
     for (const o of g.vehicleGrid.queryRadius(f.x, f.y, NET.reach.vehicles * M)) addV(o);
@@ -88,6 +96,7 @@ export class Snapshots {
     const nGone = [...this.knownN.keys()].filter((id) => !seenN.has(id));
     this.knownN = seenN;
     for (const id of [...vGone, ...nGone]) this.described.delete(id);
+    for (const id of vGone) this.dentsTold.delete(id);
 
     const p: PlayerRow[] = [];
     for (const o of g.slots) {
@@ -105,11 +114,13 @@ export class Snapshots {
       k.push([pk.id, pk.def.id, r1(pk.x), r1(pk.y), pk.active ? 1 : 0, pk.tag]);
     }
 
-    return {
+    const snap: Snapshot = {
       t: 'snap', time: r3(g.time), hour: r3(g.clock.hour), day: g.clock.day, ack,
       v, vNew, vGone, n, nNew, nGone, p, k, me: this.me(g, s),
       cues: [...news.cues, ...own], booms: news.booms, pops: news.pops,
     };
+    if (dents.length) snap.dents = dents;
+    return snap;
   }
 
   /** True when `desc` differs from what this player was told (and remembers it). */

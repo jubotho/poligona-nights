@@ -11,7 +11,8 @@ import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { SharedClient } from '../src/net/SharedClient';
 import { Game } from '../src/Game';
-import type { StepCmd } from '../src/net/protocol';
+import type { Snapshot, StepCmd } from '../src/net/protocol';
+import { clearDents } from '../src/systems/Dents';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
 import { Pace } from '../server/pace';
 import { parseOsm } from '../src/world/OsmParser';
@@ -268,6 +269,45 @@ describe('the shared world', () => {
     expect(Math.hypot(bobi!.player.x - other.slot!.player.x, bobi!.player.y - other.slot!.player.y)).toBeLessThan(1 * 14);
   });
 
+  it('a car\'s dents reach the browser exactly, once each time they change, and only from the server', () => {
+    const g = sharedWorld();
+    const seat = new Seat();
+    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    new SharedClient(c, me, net, () => 0);
+    const deliver = (): Snapshot => {
+      const snap = structuredClone(seat.snapshot(g, news())!);
+      for (const h of handlers) h(snap);
+      return snap;
+    };
+    const first = deliver();
+    expect(first.dents).toBeUndefined();
+    const car = seat.slot!.player.vehicle!;
+    const mine = me.player.vehicle!;
+    expect(mine.id).toBe(car.id);
+    // a knock on the server: the next snapshot tells it, the one after says nothing more
+    const at = car.localToWorld(car.halfL, 0);
+    g.carDamage.dent(car, at.x, at.y, -Math.cos(car.angle), -Math.sin(car.angle), 16);
+    g.carDamage.dent(car, at.x, at.y + 14, -Math.cos(car.angle), -Math.sin(car.angle), 9);
+    expect(car.dents.length).toBeGreaterThan(0);
+    const told = deliver();
+    expect(told.dents?.length).toBe(1);
+    expect(mine.dents).toEqual(car.dents);
+    expect(mine.dentRev).toBe(car.dentRev);
+    expect(JSON.stringify(told.dents).length).toBeLessThan(80);
+    expect(deliver().dents).toBeUndefined();
+    // repaired: told once more, the browser's car is whole again
+    clearDents(car);
+    expect(deliver().dents).toEqual([[car.id, car.dentRev]]);
+    expect(mine.dents).toEqual([]);
+    expect(deliver().dents).toBeUndefined();
+  });
+
   it('a browser saves nothing until the server has told what the player has', () => {
     const g = sharedWorld();
     const seat = new Seat();
@@ -386,10 +426,11 @@ describe('the shared world', () => {
     expect(pushed - touched).toBeLessThanOrEqual(2);
     // and the two never sink into each other more than a step's drive
     expect(deepest).toBeLessThan(0.6 * 14);
-    // the browser and the server end up agreeing
+    // the browser and the server end up agreeing, on the dents too (only the server makes them)
     for (const id of [ca.id, cb.id]) {
       const s = g.vehicles.find((v) => v.id === id)!, b = c.vehicles.find((v) => v.id === id)!;
       expect(Math.hypot(s.x - b.x - b.ox, s.y - b.y - b.oy)).toBeLessThan(1 * 14);
+      expect(b.dents).toEqual(s.dents);
     }
   });
 

@@ -12,8 +12,9 @@
  * Needs the Chromium build that matches playwright-core (`npx playwright-core install chromium`).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import jpeg from 'jpeg-js';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -51,11 +52,18 @@ const shared0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
+/** Pages being closed: what they were still fetching (a body someone near began to wear) is cut off, which is no error of the game. */
+const closing = new WeakSet();
+/** Close a page, or a context with its pages. */
+async function shut(x) {
+  for (const p of typeof x.pages === 'function' ? x.pages() : [x]) closing.add(p);
+  await x.close();
+}
 function watch(p) {
   p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   p.on('console', (m) => {
     // the software GL used headless reports its own performance notes; those are not ours
-    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`);
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()}`);
   });
   p.on('request', (r) => {
     if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
@@ -73,7 +81,7 @@ const game = (fn, arg) => page.evaluate(fn, arg);
 const steps = (n) => game((k) => { for (let i = 0; i < k; i++) window.__game.step(1 / 60); }, n);
 // keys are read by the game's own frames, which a software GPU can make slow: wait for the
 // outcome (up to a limit) instead of a fixed time, and let the check report what happened
-const until = (fn, ms = 10000) => page.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
+const until = (fn, ms = 10000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).catch(() => {});
 const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
 try {
@@ -258,6 +266,58 @@ try {
   });
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
   check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
+
+  // ---- a car thrown into a wall is dented where it hit, and drawn so (looks only)
+  const crash = await game(() => {
+    const g = window.__game, me = window.__me, w = g.world, M = 14, p = me.player;
+    const near = [...w.buildings].filter((b) => !b.canopy).sort((a, b) => Math.hypot(a.bbox.minX - p.x, a.bbox.minY - p.y) - Math.hypot(b.bbox.minX - p.x, b.bbox.minY - p.y));
+    for (const b of near.slice(0, 200)) {
+      for (let i = 0; i < b.pts.length; i++) {
+        const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length], len = Math.hypot(c.x - a.x, c.y - a.y);
+        if (len < 12 * M) continue;
+        const mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+        let nx = -(c.y - a.y) / len, ny = (c.x - a.x) / len;
+        if (w.isInsideBuilding(mx + nx * M, my + ny * M)) { nx = -nx; ny = -ny; }
+        const contact = { nx: 0, ny: 0, depth: 0, building: null };
+        let clear = true;
+        for (let d = 2; d <= 12 && clear; d += 0.5) if (w.circleVsBuildings(mx + nx * d * M, my + ny * d * M, 1.6 * M, contact)) clear = false;
+        if (!clear) continue;
+        const v = g.spawnVehicle('golf', mx + nx * 6 * M, my + ny * 6 * M, Math.atan2(-ny, -nx));
+        v.color = '#c9ced3';
+        v.vx = -nx * 16 * M;
+        v.vy = -ny * 16 * M;
+        for (let k = 0; k < 90; k++) {
+          for (const o of g.vehicles) if (o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 25 * M) o.alive = false;
+          g.step(1 / 60);
+        }
+        // stand off its front corner, looking at the crushed nose
+        const f = v.localToWorld(0.6 * M, 4 * M), nose = v.localToWorld(v.halfL, 0);
+        p.place(f.x, f.y, 0);
+        p.lookYaw = Math.atan2(nose.y - f.y, nose.x - f.x);
+        p.lookPitch = -0.25;
+        window.__dented = v;
+        return { dents: v.dents.length, depth: v.dents[0]?.depth ?? 0, front: (v.dents[0]?.x ?? 0) > v.def.length / 2 - 0.3, health: v.health / v.def.health };
+      }
+    }
+    return { dents: -1 };
+  });
+  // drawn once the car is in view: the body pressed in, the draw calls as they were
+  await until(() => {
+    const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    return !!view && view.dentRev === v.dentRev && view.dented?.stats.moved > 0;
+  }, 10000);
+  const drawn = await game(() => {
+    const v = window.__dented, view = window.__renderer.scene.actors.vehicles.get(v);
+    return view?.dented ? { ...view.dented.stats, meshes: view.group.children.length } : null;
+  });
+  await page.waitForTimeout(400);
+  await shot('2b-dent');
+  check(
+    'a car thrown into a wall is dented at its nose, and its body is drawn dented',
+    crash.dents > 0 && crash.front && crash.depth > 0.05 && !!drawn && drawn.moved > 50 && drawn.vertices > drawn.base && drawn.most <= 0.3,
+    JSON.stringify({ crash, drawn }),
+  );
+  await game(() => { if (window.__dented) window.__dented.alive = false; });
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
@@ -653,6 +713,9 @@ try {
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
+  // ---- photo mode: C, the mouse turns the camera round the hero, Space takes a sharper picture (downloaded), Esc gives the view back
+  await photoChecks();
+
   // ---- the day: T jumps to the next part of the day; a sunset over the west
   const day0 = await game(() => window.__game.clock.phase.id);
   await page.keyboard.press('t');
@@ -682,6 +745,21 @@ try {
   });
   await shot('4-night');
   check('street lamps light the night', lamps.lit > 4 && lamps.on > 0.9, JSON.stringify(lamps));
+  // ... and so do the headlights of the cars round the player (their own car, whatever else is about); by day nothing does
+  await game(() => {
+    const g = window.__game, me = window.__me, p = me.player;
+    const mine = p.vehicle;
+    if (mine && !mine.wreck && !mine.onFire) return;
+    if (mine) me.vehicleUse.leave(true);
+    const f = me.focus();
+    me.vehicleUse.enter(g.spawnVehicle(g.vehicles.find((v) => v.alive && !v.def.towed && !v.def.tows).def.id, f.x, f.y, 0));
+  });
+  await page.waitForFunction(() => window.__renderer.scene.beams.count > 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
+  const beamsNight = await game(() => window.__renderer.scene.beams.count);
+  await game(() => window.__game.clock.set(12));
+  await page.waitForFunction(() => window.__renderer.scene.beams.count === 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
+  const beamsDay = await game(() => window.__renderer.scene.beams.count);
+  check('headlights light the street ahead of the cars at night, and not by day', beamsNight > 0 && beamsDay === 0, `${beamsNight} cars at night, ${beamsDay} by day`);
 
   // ---- a minute of simulation with the street running (and the clock: 12 hours of day in 8 minutes)
   const soak = await game(() => {
@@ -732,7 +810,7 @@ try {
   check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
   await page.waitForTimeout(500);
   // the phone gets the (software) GPU to itself
-  await page.close();
+  await shut(page);
   await peopleChecks();
   await phoneChecks();
   await sharedChecks();
@@ -743,6 +821,100 @@ try {
   await browser.close();
   await server.close();
   gameServer?.kill();
+}
+
+/**
+ * A JPEG's size, how much its pixels differ (a blank picture: almost not at all), and, drawn
+ * in `tiles` × `tiles` tiles, whether it breaks along their edges: across each edge pixels may
+ * differ no more than across the lines beside it (a tile lighter, darker or blended otherwise
+ * than its neighbour shows up there; on the flat ground and fog of `?google=off` it stands out).
+ */
+function picture(bytes, tiles = 1) {
+  const img = jpeg.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 2048 });
+  const { width: W, height: H, data: d } = img;
+  let n = 0, sum = 0, sq = 0;
+  for (let i = 0; i < d.length; i += 4 * 101) {
+    const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    sum += l;
+    sq += l * l;
+    n++;
+  }
+  const mean = sum / n;
+  const L = (x, y) => { const i = (y * W + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+  const across = {
+    x: (x) => { let s = 0, k = 0; for (let y = 0; y < H; y += 2, k++) s += Math.abs(L(x, y) - L(x - 1, y)); return s / k; },
+    y: (y) => { let s = 0, k = 0; for (let x = 0; x < W; x += 2, k++) s += Math.abs(L(x, y) - L(x, y - 1)); return s / k; },
+  };
+  const seams = [];
+  for (const [axis, size] of [['x', W], ['y', H]]) {
+    for (let k = 1; k < tiles; k++) {
+      const at = Math.round((k * size) / tiles);
+      let beside = 0;
+      for (let o = 2; o <= 12; o++) beside = Math.max(beside, across[axis](at - o), across[axis](at + o));
+      const edge = across[axis](at);
+      if (edge > beside * 2 + 0.3) seams.push(`${axis}=${at}: ${edge.toFixed(2)} (beside ${beside.toFixed(2)})`);
+    }
+  }
+  return { w: W, h: H, mean: +mean.toFixed(1), spread: +Math.sqrt(sq / n - mean * mean).toFixed(1), seams };
+}
+
+/** Where the camera is (from the hero or their car) and looks, and the view the player picked: photo mode must give them back as they were. */
+function viewOf() {
+  const me = window.__me, c = window.__renderer.scene.camera, p = me.player, f = me.focus();
+  const d = c.getWorldDirection(c.position.clone());
+  return { id: me.views.current.id, yaw: p.lookYaw, pitch: p.lookPitch, x: c.position.x - f.x / 14, y: c.position.y, z: c.position.z - f.y / 14, dx: d.x, dy: d.y, dz: d.z, fov: c.fov };
+}
+function sameView(a, b) {
+  return a.id === b.id && Math.abs(a.yaw - b.yaw) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01 && a.fov === b.fov && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.1 && Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz) < 0.02;
+}
+
+/** Photo mode on a computer: the main page, on foot in third person. */
+async function photoChecks() {
+  await page.waitForTimeout(400);
+  const before = await game(viewOf);
+  await page.keyboard.press('c');
+  await until(() => window.__me.photo.open);
+  await page.waitForTimeout(400);
+  const opened = await game(() => ({ open: window.__me.photo.open, halted: window.__me.halted, minimap: window.__me.ui.minimapRect, buttons: window.__me.ui.buttons.map((b) => b.id).join() }));
+  check('C opens photo mode: the HUD gives way to a shutter and ✕, the player is out of the action', opened.open && opened.halted && !opened.minimap && opened.buttons === 'shutter,close_photo', JSON.stringify(opened));
+  // a drag turns the camera round the hero; the wheel takes it further
+  const o0 = await game(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist, x: window.__renderer.scene.camera.position.x, z: window.__renderer.scene.camera.position.z }));
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.waitForTimeout(250);
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(400 + i * 30, 300 - i * 4);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  await page.mouse.wheel(0, 300);
+  await until((d) => window.__me.photo.dist > d * 1.1, 5000, o0.dist);
+  await page.waitForTimeout(400);
+  const o1 = await game(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist, x: window.__renderer.scene.camera.position.x, z: window.__renderer.scene.camera.position.z }));
+  check('photo mode: a drag turns the camera round the hero, the wheel takes it further', o1.yaw - o0.yaw > 0.5 && o1.dist > o0.dist * 1.1 && Math.hypot(o1.x - o0.x, o1.z - o0.z) > 1, `${(o1.yaw - o0.yaw).toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
+  await shot('11-photo-mode');
+  // Space: the picture, sharper than the screen, downloaded under a name of its own
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
+  const name = download?.suggestedFilename() ?? '';
+  if (download) await download.saveAs(`${outDir}/11-photo.jpg`);
+  const taken = await game(() => {
+    const l = window.__renderer.photos.last;
+    return l && { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, toast: window.__me.messages.toasts.at(-1)?.text ?? '' };
+  });
+  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`), taken?.tiles) : null;
+  check(
+    'photo mode: Space takes a picture sharper than the screen (3× its pixels a side), not blank, downloaded with a notice',
+    /^poligona-\d{4}-\d\d-\d\d-\d{6}\.jpg$/.test(name) && !!file && file.w === taken?.w && file.h === taken?.h && file.w > 3830 && file.w <= 3840 && Math.abs(file.w / file.h - 1280 / 800) < 0.01 && file.spread > 6 && taken.fate === 'downloaded' && /запазена/.test(taken.toast),
+    `${name} ${JSON.stringify(file)} ${JSON.stringify(taken)}`,
+  );
+  // Esc leaves: the view is back as it was
+  await page.keyboard.press('Escape');
+  await until(() => !window.__me.photo.open);
+  await page.waitForTimeout(500);
+  const after = await game(viewOf);
+  check('photo mode: the picture is drawn in tiles, and is seamless along their edges', taken?.tiles > 1 && !!file && file.seams.length === 0, `${taken?.tiles}×${taken?.tiles} tiles ${file?.seams.join('; ') ?? ''}`);
+  check('Esc leaves photo mode and gives the view back as it was', !(await game(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
 }
 
 /** Real people: the hero and the people near them are rigged, animated bodies; the people lab opens. */
@@ -767,7 +939,7 @@ async function peopleChecks() {
   const lab = await p.evaluate(() => ({ cards: document.querySelectorAll('.card').length, groups: document.querySelectorAll('#groups button').length }));
   await p.screenshot({ path: `${outDir}/9-people-lab.jpg`, type: 'jpeg', quality: 80 });
   check('people lab: the bodies by group, each with a note field', lab.cards >= 4 && lab.groups >= 10, `${lab.groups} groups, ${lab.cards} cards`);
-  await p.close();
+  await shut(p);
 }
 
 /** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
@@ -781,8 +953,9 @@ async function sharedChecks() {
     }
   };
   for (let i = 0; i < 100 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
-  const join = async (name) => {
+  const join = async (name, before) => {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    if (before) await ctx.addInitScript(before);
     const p = await ctx.newPage();
     watch(p);
     await p.goto(shared0);
@@ -821,11 +994,17 @@ async function sharedChecks() {
       .then(() => true, () => false);
     const focused = await p.evaluate(() => document.activeElement === document.querySelector('form input'));
     check('name form: fits the strip a sideways phone keyboard leaves, and the field keeps its focus', fits && focused, `fits ${fits}, focused ${focused}`);
-    await ctx.close();
+    await shut(ctx);
   }
-  const a = await join('Ана');
+  // Ана's browser holds the note of a page that was playing and ended without a goodbye (a phone killed the tab)
+  const a = await join('Ана', () => {
+    if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
+    sessionStorage.setItem('smoke.crumb', '1');
+  });
   const b = await join('Боби');
   check('shared world: the menu offers it, a name and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  const goneLine = gameLog.split('\n').find((l) => l.startsWith('[gone]')) ?? '';
+  check('a page that ended without a word (a phone killed the tab): the next one tells the server, once', /"step":3/.test(goneLine) && /"played":90/.test(goneLine) && gameLog.split('[gone]').length === 2, goneLine);
   check('shared world: the server counts both players', (await health())?.players === 2, JSON.stringify(await health()));
   await b.p.waitForFunction(() => window.__game.slots.some((s) => s.name === 'Ана' && s.player.vehicle), null, { timeout: 5000 }).catch(() => {});
   const seen = await b.p.evaluate(() => {
@@ -972,8 +1151,37 @@ async function sharedChecks() {
   const line = await b.p.evaluate(() => window.__me.ui.line && { answer: Math.round(window.__me.ui.line.answer * 1000), gap: Math.round(window.__me.ui.line.gap * 1000) });
   check('shared world: the page tells how its line to the server is doing', !!line && line.answer >= 0 && line.answer < 2000 && line.gap > 0, JSON.stringify(line));
 
-  await a.ctx.close();
-  await b.ctx.close();
+  // photo mode in the shared world: Боби is out of the action as on the map (the server is told only `halt`):
+  // his car stands while he holds the gas, as Ана sees it, and drives again once he leaves
+  const bobiCar = () => a.p.evaluate(() => {
+    const v = window.__game.slots.find((s) => s.name === 'Боби')?.player.vehicle;
+    return v ? { x: v.x, y: v.y } : null;
+  });
+  const own = () => b.p.evaluate(() => {
+    const v = window.__me.player.vehicle;
+    return { open: window.__me.photo.open, halted: window.__me.halted, throttle: v?.input.throttle ?? -1, brake: v?.input.brake ?? -1 };
+  });
+  await b.p.keyboard.press('c');
+  await b.p.waitForFunction(() => window.__me.photo.open, null, { timeout: 5000 }).catch(() => {});
+  await b.p.waitForTimeout(500);
+  const bFrom = await bobiCar();
+  await b.p.keyboard.down('w');
+  await b.p.waitForTimeout(1500);
+  const inPhoto = await own();
+  const bTo = await bobiCar();
+  await b.p.keyboard.press('c');
+  await b.p.waitForFunction(() => !window.__me.photo.open && window.__me.player.vehicle?.input.throttle === 1, null, { timeout: 5000 }).catch(() => {});
+  const afterPhoto = await own();
+  await b.p.keyboard.up('w');
+  const stood = bFrom && bTo ? Math.hypot(bTo.x - bFrom.x, bTo.y - bFrom.y) / 14 : -1;
+  check(
+    'shared world: in photo mode the car stands while its driver holds the gas, and drives again after',
+    inPhoto.open && inPhoto.halted && inPhoto.throttle === 0 && inPhoto.brake === 1 && stood >= 0 && stood < 0.3 && !afterPhoto.open && afterPhoto.throttle === 1,
+    JSON.stringify({ inPhoto, stood: +stood.toFixed(2), afterPhoto }),
+  );
+
+  await shut(a.ctx);
+  await shut(b.ctx);
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
   {
@@ -1003,13 +1211,24 @@ async function sharedChecks() {
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
     check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
-    await ctx.close();
+    await shut(ctx);
   }
 }
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 async function phoneChecks() {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  // the phone's share sheet, as a phone's browser offers it (headless has none): it notes what it was given
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!d?.files?.length });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (d) => {
+        const f = d.files[0];
+        window.__shared = { name: f.name, type: f.type, size: f.size, n: (window.__shared?.n ?? 0) + 1 };
+      },
+    });
+  });
   const phone = await ctx.newPage();
   watch(phone);
   await phone.bringToFront();
@@ -1028,10 +1247,13 @@ async function phoneChecks() {
     }, id);
   const speed = () => pg(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
 
+  // the step this phone settled on last time: the view starts there
+  await ctx.addInitScript(() => localStorage.setItem('poligona.quality.phone', '2'));
   await phone.goto(`${game0}&touch=1`);
   await wait(() => window.__game && window.__renderer, 60000);
   const boot = await pg(() => ({ touch: window.__me.input.touch, views: window.__me.views.list.map((v) => v.id).join() }));
   check('phone: on-screen controls, third person only', boot.touch && boot.views === 'phone', boot.views);
+  check('phone: the view starts at the quality step the device last settled on', (await pg(() => window.__renderer.qualityStep)) === 2);
   const start = await pg(() => {
     const b = window.__me.ui.buttons.find((b) => b.id === 'new');
     return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
@@ -1048,10 +1270,45 @@ async function phoneChecks() {
   await phone.screenshot({ path: `${outDir}/8-phone-driving.jpg`, type: 'jpeg', quality: 80 });
   await finger('touchEnd', []);
   check('phone: GAS and ▶ drive and steer', driving.kmh > 10 && driving.steer === 1, `${driving.kmh.toFixed(0)} km/h, steer ${driving.steer}`);
+  // the camera while driving: the shared world does not stop for a picture, so the car must stand first
+  const moving = (await speed()) * 3.6;
+  await tap(await button('photo'), 19);
+  await wait(() => /Спри/.test(window.__me.messages.toasts.at(-1)?.text ?? ''), 3000);
+  const refused = await pg(() => ({ open: window.__me.photo.open, toast: window.__me.messages.toasts.at(-1)?.text }));
+  check('phone: photo mode is not offered while the car drives, a notice says to stop', !refused.open && /Спри/.test(refused.toast ?? ''), `${moving.toFixed(0)} km/h: ${refused.toast}`);
   const brake = await button('brake');
   await finger('touchStart', [{ ...brake, id: 4 }]);
   await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
   await finger('touchEnd', []);
+  // the page is covered with a thumb still down (a call, the app switcher): no lift will come, so it lets go by itself
+  await finger('touchStart', [{ ...right, id: 5 }]);
+  await wait(() => window.__me.input.isDown('right'), 3000);
+  const heldBefore = await pg(() => window.__me.input.isDown('right'));
+  await pg(() => window.dispatchEvent(new Event('pagehide')));
+  await wait(() => !window.__me.input.isDown('right'), 3000);
+  check('phone: a page that is covered lets go of the held buttons', heldBefore && !(await pg(() => window.__me.input.isDown('right'))));
+  await finger('touchEnd', []);
+  // НАКЛОН: the phone itself is the wheel; the sensor is asked as the finger lifts, ◀ ▶ step aside
+  await tap(await button('tilt'), 6);
+  await wait(() => window.__me.input.tilt.on && !window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), 3000);
+  const tiltOn = await pg(() => ({ on: window.__me.input.tilt.on, arrows: window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), lit: window.__me.ui.touch.buttons.find((b) => b.def.id === 'tilt')?.on }));
+  // what the sensor says for a phone leaning back 30° and turned 20° to the right, as the page lies on this screen
+  await pg(() => {
+    const R = Math.PI / 180, a = (screen.orientation?.angle ?? 0) * R, k = Math.cos(30 * R);
+    const right = -Math.sin(20 * R) * k, up = Math.cos(20 * R) * k;
+    const ux = right * Math.cos(a) + up * Math.sin(a), uy = -right * Math.sin(a) + up * Math.cos(a);
+    const beta = Math.asin(uy), gamma = Math.asin(-ux / Math.cos(beta));
+    window.__smokeTilt = setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: beta / R, gamma: gamma / R })), 30);
+  });
+  await wait(() => (window.__me.player.vehicle?.input.steer ?? 0) > 0.55, 4000);
+  const tiltSteer = await pg(() => window.__me.player.vehicle?.input.steer);
+  await phone.screenshot({ path: `${outDir}/8-phone-tilt.jpg`, type: 'jpeg', quality: 80 });
+  await pg(() => clearInterval(window.__smokeTilt));
+  await tap(await button('tilt'), 6);
+  await wait(() => !window.__me.input.tilt.on && window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), 3000);
+  const tiltOff = await pg(() => ({ on: window.__me.input.tilt.on, arrows: window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), steer: window.__me.input.stick.x }));
+  check('phone: НАКЛОН makes the phone the wheel (turned 20° of 30°: two thirds of the lock), and gives the ◀ ▶ back', tiltOn.on && !tiltOn.arrows && tiltOn.lit && tiltSteer > 0.55 && tiltSteer < 0.75 && !tiltOff.on && tiltOff.arrows && tiltOff.steer === 0, JSON.stringify({ tiltOn, tiltSteer, tiltOff }));
+  await phonePhoto(phone, finger, tap, pg, wait, button);
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);
@@ -1116,7 +1373,73 @@ async function phoneChecks() {
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
-  await ctx.close();
+  await shut(ctx);
+}
+
+/** Photo mode on a phone, in the stopped car: the camera button, a drag, a pinch, the shutter (the share sheet), ✕. */
+async function phonePhoto(phone, finger, tap, pg, wait, button) {
+  await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 0.05 * 14, 8000);
+  await phone.waitForTimeout(600);
+  const before = await pg(viewOf);
+  await tap(await button('photo'), 20);
+  await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
+  await phone.waitForTimeout(300);
+  const ids = await pg(() => window.__me.ui.touch?.buttons.map((b) => b.def.id).join());
+  check('phone: the camera button opens photo mode, with only a shutter and ✕ on screen', (await pg(() => window.__me.photo.open)) && ids === 'shutter,close_photo', ids);
+  // one finger turns the camera round the car, two pinch it nearer
+  const o0 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
+  await finger('touchStart', [{ x: 300, y: 200, id: 21 }]);
+  for (let i = 1; i <= 5; i++) {
+    await finger('touchMove', [{ x: 300 + i * 30, y: 200, id: 21 }]);
+    await phone.waitForTimeout(60);
+  }
+  await finger('touchEnd', []);
+  await phone.waitForTimeout(200);
+  const turned = (await pg(() => window.__me.photo.yaw)) - o0.yaw;
+  await finger('touchStart', [{ x: 360, y: 200, id: 22 }]);
+  await phone.waitForTimeout(150);
+  await finger('touchStart', [{ x: 360, y: 200, id: 22 }, { x: 440, y: 200, id: 23 }]);
+  await phone.waitForTimeout(150);
+  for (let i = 1; i <= 5; i++) {
+    await finger('touchMove', [{ x: 360 - i * 20, y: 200, id: 22 }, { x: 440 + i * 20, y: 200, id: 23 }]);
+    await phone.waitForTimeout(60);
+  }
+  await finger('touchEnd', []);
+  await phone.waitForTimeout(200);
+  const o1 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
+  check('phone: in photo mode a drag turns the camera, two fingers bring it nearer (without turning it)', turned > 0.4 && o1.dist < o0.dist * 0.8 && Math.abs(o1.yaw - o0.yaw - turned) < 0.05, `${turned.toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
+  await phone.screenshot({ path: `${outDir}/12-phone-photo-mode.jpg`, type: 'jpeg', quality: 80 });
+  // the shutter: the picture goes to the share sheet (at the next tap, if making it outlasted the tap's own)
+  await tap(await button('shutter'), 24);
+  await wait(() => ['shared', 'waiting', 'downloaded', 'failed'].includes(window.__renderer.photos.last?.fate), 60000);
+  const path = await pg(() => window.__renderer.photos.last?.fate);
+  if (path === 'waiting') await tap({ x: 420, y: 330 }, 25);
+  await wait(() => !!window.__shared, 5000);
+  const shared = await pg(async () => {
+    const l = window.__renderer.photos.last;
+    if (!l?.blob) return null;
+    const bytes = new Uint8Array(await l.blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, given: window.__shared ?? null, jpeg: btoa(bin) };
+  });
+  let file = null;
+  if (shared) {
+    writeFileSync(`${outDir}/12-photo-phone.jpg`, Buffer.from(shared.jpeg, 'base64'));
+    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`), shared.tiles);
+    delete shared.jpeg;
+  }
+  check(
+    'phone: the shutter makes a picture twice the screen\'s pixels a side, seamless and not blank, and hands it to the share sheet',
+    !!shared && shared.fate === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === shared.w && file.h === shared.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6 && shared.tiles > 1 && file.seams.length === 0,
+    `${path} first; ${JSON.stringify(shared)} ${JSON.stringify(file)}`,
+  );
+  // ✕ leaves: the view is back as it was
+  await tap(await button('close_photo'), 26);
+  await wait(() => !window.__me.photo.open);
+  await phone.waitForTimeout(500);
+  const after = await pg(viewOf);
+  check('phone: ✕ leaves photo mode and gives the view back as it was', !(await pg(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
 }
 
 console.log(results.join('\n'));

@@ -125,6 +125,43 @@ export class HudKit {
     c.stroke();
   }
 
+  /** A camera's shutter button: a white ring round a white disc, pressed in when `down`. */
+  shutter(c: CanvasRenderingContext2D, x: number, y: number, r: number, down: boolean): void {
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.45)';
+    c.shadowBlur = 8;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fillStyle = 'rgba(8,8,18,0.28)';
+    c.fill();
+    c.lineWidth = Math.max(3, r * 0.1);
+    c.strokeStyle = '#ffffff';
+    c.stroke();
+    c.restore();
+    c.beginPath();
+    c.arc(x, y, r * (down ? 0.66 : 0.76), 0, TAU);
+    c.fillStyle = down ? 'rgba(255,255,255,0.75)' : '#ffffff';
+    c.fill();
+  }
+
+  /** A small camera (photo mode's button), `s` across. */
+  camera(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
+    c.fillStyle = ink;
+    c.strokeStyle = ink;
+    rr(c, x - s * 0.5, y - s * 0.28, s, s * 0.66, s * 0.12);
+    c.fill();
+    rr(c, x - s * 0.2, y - s * 0.4, s * 0.4, s * 0.16, s * 0.05);
+    c.fill();
+    c.beginPath();
+    c.arc(x, y + s * 0.05, s * 0.21, 0, TAU);
+    c.fillStyle = 'rgba(8,8,18,0.9)';
+    c.fill();
+    c.beginPath();
+    c.arc(x, y + s * 0.05, s * 0.11, 0, TAU);
+    c.fillStyle = ink;
+    c.fill();
+  }
+
   star(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
     c.beginPath();
     for (let i = 0; i < 10; i++) {

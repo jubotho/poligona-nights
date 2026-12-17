@@ -6,6 +6,7 @@
  *
  *   npm run showroom -- octavia,golf,xtrail        screenshots in .smoke/showroom/
  *   npm run showroom -- octavia,golf 6 paint        6 m away, in their own colours
+ *   npm run showroom -- octavia,golf 6 paint dent   each hit in a door, a front corner and the back
  *
  * Without "paint" every car is silver so shapes are easy to compare.
  */
@@ -14,6 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
 const root = new URL('..', import.meta.url).pathname;
 const [ids = 'xtrail', zoomArg, paint] = process.argv.slice(2);
+const dent = process.argv.includes('dent');
 const out = `${root}.smoke/showroom`;
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
@@ -31,7 +33,7 @@ await page.waitForFunction(() => window.__game);
 await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
 const distance = Number(zoomArg ?? 9);
-const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) => {
+const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent }) => {
   const g = window.__game, me = window.__me;
   const home = me.vehicleUse.homeCar;
   if (me.player.vehicle) me.vehicleUse.leave(true); // a new game starts behind the wheel
@@ -49,6 +51,16 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) =
     v.place(x0 - Math.sin(angle) * across + Math.cos(angle) * along, y0 + Math.cos(angle) * across + Math.sin(angle) * along, angle);
     v.vx = v.vy = 0;
     if (!paint && id !== 'xtrail') v.color = '#b1b6bb';
+    if (dent) {
+      // knocks as the physics gives them: a point on the car, the push (world), m/s
+      const hit = (lx, ly, dx, dy, speed) => {
+        const p = v.localToWorld(lx, ly), c = Math.cos(v.angle), s = Math.sin(v.angle);
+        g.carDamage.dent(v, p.x, p.y, dx * c - dy * s, dx * s + dy * c, speed);
+      };
+      hit(0.2 * 14, v.halfW, 0, -1, 16); // the right-hand doors
+      hit(v.halfL, v.halfW * 0.7, -0.75, -0.66, 15); // the front right corner
+      hit(-v.halfL, -v.halfW * 0.3, 1, 0, 12); // the back
+    }
   });
   g.traffic.update = () => {}; g.peds.update = () => {};
   me.presentation.update = () => {};
@@ -60,7 +72,7 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint }) =
   me.player.lookYaw = -Math.PI / 2;
   me.player.lookPitch = -0.12;
   for (let k = 0; k < 2; k++) g.step(1 / 60);
-}, { ids, distance, angle, paint: paint === 'paint' });
+}, { ids, distance, angle, paint: paint === 'paint', dent });
 for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {
   await setup(angle);
   await page.waitForTimeout(900);

@@ -36,7 +36,12 @@ export class TouchPad {
   private button(c: CanvasRenderingContext2D, b: TouchButton): void {
     const d = b.def;
     const { x, y, w, h } = b.rect;
-    const round = d.icon === 'pause' || d.icon === 'close';
+    if (d.icon === 'shutter') {
+      this.k.shutter(c, x + w / 2, y + h / 2, Math.min(w, h) / 2, b.down);
+      return;
+    }
+    const round = d.icon === 'pause' || d.icon === 'close' || d.icon === 'camera';
+    const solid = d.solid || b.on;
     const r = round ? Math.min(w, h) / 2 : Math.min(w, h) * 0.3;
     c.save();
     if (d.solid) {
@@ -45,18 +50,18 @@ export class TouchPad {
       c.shadowBlur = 10 + 6 * Math.sin(this.k.t * 3.2);
     }
     rr(c, x, y, w, h, r);
-    if (d.solid) {
+    if (solid) {
       c.globalAlpha = b.down ? 1 : 0.92;
       c.fillStyle = d.color;
     } else c.fillStyle = b.down ? 'rgba(255,255,255,0.32)' : 'rgba(8,8,18,0.36)';
     c.fill();
     c.restore();
     rr(c, x, y, w, h, r);
-    c.strokeStyle = d.solid ? 'rgba(255,255,255,0.85)' : b.down ? d.color : withAlpha(d.color, 0.6);
+    c.strokeStyle = solid ? 'rgba(255,255,255,0.85)' : b.down ? d.color : withAlpha(d.color, 0.6);
     c.lineWidth = b.down ? 3 : 2;
     c.stroke();
 
-    const ink = d.solid ? '#160a02' : d.color;
+    const ink = solid ? '#160a02' : d.color;
     const cx = x + w / 2,
       cy = y + h / 2;
     c.fillStyle = ink;
@@ -75,6 +80,8 @@ export class TouchPad {
     } else if (d.icon === 'pause') {
       c.fillRect(cx - s * 0.15, cy - s * 0.18, s * 0.1, s * 0.36);
       c.fillRect(cx + s * 0.05, cy - s * 0.18, s * 0.1, s * 0.36);
+    } else if (d.icon === 'camera') {
+      this.k.camera(c, cx, cy, s * 0.52, ink);
     } else if (d.icon === 'close') {
       c.beginPath();
       c.moveTo(cx - s * 0.17, cy - s * 0.17);

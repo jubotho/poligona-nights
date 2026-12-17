@@ -2,6 +2,7 @@ import { CITY_SOUND } from '../data/citySounds';
 import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
+import { soundPastSilentSwitch } from './Device';
 import { EngineSound } from './EngineSound';
 import { LoopEngine } from './LoopEngine';
 import { clamp, clamp01 } from './math';
@@ -65,6 +66,7 @@ export class AudioSynth {
     const AC: typeof AudioContext | undefined =
       window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
+    soundPastSilentSwitch();
     const ctx = (this.ctx = new AC());
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -213,6 +215,12 @@ export class AudioSynth {
   /** A short click (a payphone with nobody on the line). */
   click(): void {
     if (this.ctx) this.tone('square', 1300, 900, 0.025, 0.08, this.sfx);
+  }
+  /** A camera's shutter, opening and closing (synthesised until it has a recording). */
+  shutter(): void {
+    if (!this.ctx) return;
+    this.noise(0.03, 4200, 0.24, this.sfx, 'highpass');
+    this.noise(0.045, 2600, 0.2, this.sfx, 'bandpass', 1.4, 0.075);
   }
   door(x?: number, y?: number): void {
     if (!this.ctx) return;

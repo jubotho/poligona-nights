@@ -15,7 +15,9 @@ export interface GarageCar {
 /**
  * The cars the player bought (a shop's `giveVehicle`). They are the player's own
  * (no theft), never cleared away, and wait where they were last left, across saves.
- * A car that burns out is gone.
+ * A car that burns out is gone. The save keeps which car and where, not its damage: a
+ * car comes back from a save whole, its health full and its dents gone (while the game
+ * runs it keeps both, being the same car).
  */
 export class Garage {
   cars: Vehicle[] = [];

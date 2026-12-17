@@ -5,12 +5,14 @@ import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
+import { PhotoHud } from './hud/PhotoHud';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
 import { TouchPad } from './hud/TouchPad';
 import { TOUCH } from '../data/phone';
 import { TEXT } from '../data/text';
 import type { MapLayer } from './hud/MapLayer';
+import type { Photos } from './Photos';
 
 /**
  * Screen-space UI, drawn on the 2D canvas over either view. This file only decides
@@ -25,14 +27,16 @@ export class HudRenderer {
   private readonly menus: Menus;
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
+  private readonly photo: PhotoHud;
 
-  constructor(map: MapLayer, world: WorldMap) {
+  constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
     this.status = new StatusHud(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
+    this.photo = new PhotoHud(this.k, photos);
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
@@ -53,6 +57,15 @@ export class HudRenderer {
     c.globalAlpha = 1;
     if (me.state === 'menu') {
       this.menus.menu(c, me, w, h);
+      this.pad.rotate(c, me, w, h);
+      return;
+    }
+    if (me.photo.open) {
+      // photo mode: a clean view, its few controls, what became of the last picture
+      this.photo.draw(c, me, w, h);
+      this.status.toasts(c, me, w);
+      this.pad.controls(c, me);
+      this.fps(c, me, w, h, perf);
       this.pad.rotate(c, me, w, h);
       return;
     }

@@ -14,6 +14,27 @@ the repository is public.
 
 ## 2026-12-17
 
+**What we take from another browser driving game.** Shown what a browser port of an old
+street-racing game does well (its own code for phones, its free roam and its looks; none
+of that game's art, sound or data is ours to take), the owner chose: the phone and
+browser things, "всичко без геймпад и волан"; talking between players (set phrases,
+friends, kept names) "засега не"; the picture (cars' headlights lighting the city,
+visible dents, a photo mode) "ооо да, яко"; and of the shared world's ideas "някои от
+нещата дали ни трябват - аз не мога да преценя ти ми кажи", so those are the code
+owner's call. Done for phones: sound past an iPhone's silent switch, the screen kept
+awake after the page comes back, nothing left held when the page is covered, a page
+that loads again when the phone takes its graphics away, a buzz under the thumbs, the
+quality step remembered, a `[gone]` line in the server's log when a phone killed the
+tab, and steering by turning the phone like a wheel (НАКЛОН). Left out on judgement,
+not forgotten: measuring the screen's refresh rate (our steps do not follow it) and a
+service worker for the page itself (a page that loses its server already loads again).
+A gamepad and a wheel stay unbuilt until asked. Decided while building the
+picture: dents are looks only and are not kept in a save (it does not keep a car's health
+either); a picture can be taken only from a car that stands (under 6 km/h), since in the
+shared world nothing stops for one player, and the player is then out of the action as on
+the map; a picture carries `poligona.net` and the city's attribution; nothing is sent
+anywhere by the game, the player saves or shares it.
+
 **A step leaves nothing behind for the collector.** With the routes fixed and on the
 server ("Слей PR 7"), its new log showed the next cause within a minute of six players:
 a full collection of memory stopped the world for 539 ms and 20 steps were lost, with

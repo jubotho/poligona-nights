@@ -19,6 +19,8 @@ import { Batches } from './Batches';
 import { S } from './util';
 import type { Ground } from './util';
 import { burnPaint } from './carLook';
+import type { Beam } from './HeadLights3D';
+import { DentedBody } from './DentedBody';
 import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
@@ -70,6 +72,9 @@ export class Actors3D {
   private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
   private readonly markMat = new THREE.MeshBasicMaterial({ color: JOB_MARK.color, transparent: true, opacity: 0.95, depthWrite: false });
   stats = { vehicles: 0, npcs: 0 };
+  /** The cars in sight with their headlights on this frame (the first `beamCount` of the list; `HeadLights3D` lights the city with the nearest). */
+  readonly beams: Beam[] = [];
+  beamCount = 0;
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
   /** Real animated people near the camera; null: boxes only (`?people=0`). */
@@ -118,6 +123,9 @@ export class Actors3D {
 
     // ---- vehicles
     let nv = 0;
+    this.beamCount = 0;
+    // one car's dents are pressed in a frame: a pile-up spreads over a few frames
+    let pressed = false;
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
       let view3 = this.vehicles.get(v);
@@ -136,12 +144,33 @@ export class Actors3D {
       nv++;
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
+      if (v.dentRev !== view3.dentRev && !pressed) {
+        // pressed in once each time its dents change (made at the first), never every frame
+        view3.dentRev = v.dentRev;
+        if (v.dents.length || view3.dented) {
+          pressed = true;
+          view3.dented ??= this.dentable(view3);
+          view3.dented.show(v.dents);
+        }
+      }
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
         view3.wreck = v.wreck;
         view3.color = v.color;
         burnPaint(view3.bodyMat, v.wreck, v.color);
       }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
+      if (lit && !v.def.towed) {
+        const a = v.rangle(alpha),
+          g = view3.group.position;
+        const b = (this.beams[this.beamCount++] ??= { x: 0, y: 0, z: 0, dx: 1, dz: 0, halfWidth: 1, d: 0 });
+        b.dx = Math.cos(a);
+        b.dz = Math.sin(a);
+        b.x = g.x + b.dx * v.def.length * 0.5;
+        b.z = g.z + b.dz * v.def.length * 0.5;
+        b.y = g.y;
+        b.halfWidth = v.def.width * 0.5;
+        b.d = Math.hypot(x - cx, y - cy) * S;
+      }
       for (const h of view3.heads) h.material = lit ? HEAD_ON : HEAD_OFF;
       for (const t of view3.tails) t.material = v.wreck ? TAIL_OFF : v.braking && v.occupied ? TAIL_BRAKE : lit ? TAIL_ON : TAIL_OFF;
       if (view3.barRed && view3.barBlue) {
@@ -156,6 +185,7 @@ export class Actors3D {
       this.group.remove(view3.group);
       this.batches.release(view3.group);
       view3.bodyMat.dispose();
+      view3.dented?.dispose();
       disposeMerged(view3.group);
     });
 
@@ -358,6 +388,12 @@ export class Actors3D {
     m.indoor = !!this.space;
     this.candViews[this.ncand] = pv;
     this.ncand++;
+  }
+
+  /** The dents of a car's body: its static parts (not the flashing beacons), the lamps and plates moved with them. */
+  private dentable(view3: VehicleView): DentedBody {
+    const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
+    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit);
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. */

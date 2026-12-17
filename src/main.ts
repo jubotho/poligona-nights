@@ -8,6 +8,7 @@ import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
 import { askName } from './render/JoinForm';
 import { Renderer } from './render/Renderer';
+import { leaveCrumbs } from './core/Breadcrumb';
 import { TOUCH_FIRST } from './core/Device';
 import { MAP_CELLS } from './data/map';
 import type { WorldTold } from './Game';
@@ -83,7 +84,8 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', () => renderer.resize());
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    // photo mode keeps the view it was opened from, to give it back as it was
+    if (e.code !== 'KeyV' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || cur.me.photo.open) return;
     cur.me.messages.notify(TEXT.notice.view(cur.me.views.next().label), '#28e0ff');
   });
   window.addEventListener('beforeunload', () => {
@@ -92,6 +94,18 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) audio.quiet();
   });
+  // the graphics were taken away: the page loads itself again once it is looked at (not
+  // over and over, on a device that takes them every time)
+  renderer.scene.onContextLost = () => {
+    if (cur.me.state !== 'menu') cur.me.session.save();
+    const again = (): void => {
+      if (document.hidden || Date.now() - Number(sessionStorage.getItem('poligona.gl') ?? 0) < 30000) return;
+      sessionStorage.setItem('poligona.gl', String(Date.now()));
+      location.reload();
+    };
+    document.addEventListener('visibilitychange', again);
+    again();
+  };
   bootEl.classList.add('hidden');
   canvas.focus();
 
@@ -99,6 +113,8 @@ async function boot(): Promise<void> {
   let last = performance.now();
   let acc = 0;
   let fps = 60;
+  // a phone that kills the tab says nothing: the next page tells our server (automated runs do not)
+  if (!solo) leaveCrumbs(() => ({ playing: cur.me.state === 'playing', touch: TOUCH_FIRST, step: renderer.qualityStep, fps: Math.round(fps), shared: cur.client !== null }));
   const frame = (now: number): void => {
     // never backwards: a frame's time can be earlier than the clock read before it (a page
     // just opened, a tab coming back), and time owed would stop the game until it is paid
@@ -125,7 +141,7 @@ async function boot(): Promise<void> {
     if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
     client?.frame(real);
     audio.update(real);
-    canvas.style.cursor = me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
+    canvas.style.cursor = me.photo.open ? 'grab' : me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
     renderer.render(me, acc / STEP, fps);
     requestAnimationFrame(frame);
   };

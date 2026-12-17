@@ -79,12 +79,14 @@ export class SharedClient {
     const s = this.me;
     const p = s.player;
     const inp = s.input;
-    const free = s.state === 'playing' && !s.mapOpen;
+    const free = s.state === 'playing' && !s.halted;
 
     this.pending.push({
       held: free ? HELD.filter((a) => inp.isDown(a)) : [],
       stick: free ? [inp.stick.x, inp.stick.y] : [0, 0],
-      look: [p.lookYaw, p.lookPitch, p.aimX, p.aimY],
+      // where the player looks: in photo mode along its camera, so the server's view of them
+      // (what may appear or go out of sight) follows the picture, not the view left behind
+      look: [s.photo.open ? s.photo.yaw : p.lookYaw, p.lookPitch, p.aimX, p.aimY],
     });
     const seq = this.seq++;
 

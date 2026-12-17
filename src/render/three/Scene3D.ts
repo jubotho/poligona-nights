@@ -4,6 +4,7 @@ import type { Slot } from '../../game/Slot';
 import type { CameraProjector } from '../../core/Camera';
 import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
+import { PHOTO } from '../../data/photo';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import { newSky, skyAt, sunDirection } from '../../systems/DayClock';
 import type { QualityLevel } from '../../data/quality';
@@ -15,6 +16,8 @@ import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
+import { HeadLights3D } from './HeadLights3D';
+import { drawShot } from './photoShot';
 import { Rooms3D, keepCameraIn } from './Room3D';
 import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
@@ -53,6 +56,8 @@ export class Scene3D {
   private sunV = new THREE.Vector3();
   /** Street lamps: poles, glowing lamps and the light they throw on the city. */
   private lamps: StreetLights3D;
+  /** The headlights of the cars round the camera, as light on the city. */
+  readonly beams: HeadLights3D;
   private google: GoogleTiles3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
@@ -74,6 +79,12 @@ export class Scene3D {
   /** The real ground under a point; in a room, its floor. */
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
 
+  /**
+   * The browser took the graphics away (a phone, the page long in the background): what
+   * was drawn is gone, and the city's textures cannot be made again from what is kept.
+   */
+  onContextLost: (() => void) | null = null;
+
   constructor(
     /** The 2D canvas (HUD); the WebGL canvas is slipped in right underneath it. */
     hudCanvas: HTMLCanvasElement,
@@ -81,14 +92,21 @@ export class Scene3D {
   ) {
     const n = WORLD_CONFIG.streetLights.nearest;
     this.lamps = new StreetLights3D(world, TOUCH_FIRST ? n.phone : n.computer);
+    const cars = WORLD_CONFIG.headlights.nearest;
+    this.beams = new HeadLights3D(TOUCH_FIRST ? cars.phone : cars.computer);
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.onContextLost?.();
+    });
     this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group, this.tags.group);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
-    const tint = (m: THREE.Material): void => this.sky.tint(m, this.lamps.uniforms);
+    const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
+    const tint = (m: THREE.Material): void => this.sky.tint(m, lights);
     this.scene.fog = this.fog;
     this.scene.background = this.sky.haze;
     if (wantsGoogleTiles()) {
@@ -247,7 +265,8 @@ export class Scene3D {
   render(me: Slot, alpha: number): void {
     const here = me.indoors.here;
     if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
-    const view = me.views.current;
+    // photo mode has a lens of its own; the player's view waits untouched
+    const view = me.photo.open ? PHOTO.view : me.views.current;
     if (view !== this.viewDef) this.setView(view);
 
     // the view's rig places the camera
@@ -268,6 +287,8 @@ export class Scene3D {
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground);
+    // the cars found lit light the city ahead of them (in a room there is no city)
+    this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
     this.tags.sync(me, alpha, this.actors.space, this.ground);
     this.fx.sync(me.g.fx, this.ground);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
@@ -278,5 +299,15 @@ export class Scene3D {
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;
+  }
+
+  /** The frame just drawn, again at `w` × `h` pixels, sharper than the screen (`photoShot.ts`); call right after `render`. */
+  shoot(w: number, h: number, samples: number): { canvas: HTMLCanvasElement; tiles: number } {
+    return drawShot(this.renderer, this.scene, this.camera, w, h, samples);
+  }
+
+  /** The attribution of Google's city on screen now; '' without the city (or in a room, where it is hidden). */
+  get credit(): string {
+    return this.google?.group.visible ? this.google.credit : '';
   }
 }

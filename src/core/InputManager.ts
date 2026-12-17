@@ -1,10 +1,11 @@
 import { LOOK_SENSITIVITY } from '../data/views';
 import { TOUCH_FIRST, enterFullscreen, screenOn } from './Device';
+import { Tilt } from './Tilt';
 import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -21,6 +22,10 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'NumpadEnter'],
   horn: ['KeyH'],
+  /** Photo mode, in and out. */
+  photo: ['KeyC'],
+  /** In photo mode: take the picture. */
+  shutter: ['Space', 'Enter', 'NumpadEnter'],
 };
 
 const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape']);
@@ -39,7 +44,9 @@ export class InputManager {
   readonly touch = TOUCH_FIRST;
   /** The fingers on the screen (made into commands by game/TouchControls.ts); null on a computer. */
   readonly touches: TouchInput | null;
-  /** Walking from a stick, -1..1 (x to the right, y towards the player); zero when unused. */
+  /** Steering by tilting the phone (core/Tilt.ts); null where no finger is the main pointer. */
+  readonly tilt: Tilt | null;
+  /** A stick, -1..1 (x to the right, y towards the player): walking, and x steers a car; zero when unused. */
   readonly stick = { x: 0, y: 0 };
   /** How far the view was turned this frame, radians (the captured mouse, a finger's drag). */
   readonly turn = { yaw: 0, pitch: 0 };
@@ -69,11 +76,14 @@ export class InputManager {
   constructor(private readonly target: HTMLCanvasElement | null) {
     if (!target) {
       this.touches = null;
+      this.tilt = null;
       return;
     }
+    this.tilt = this.touch ? new Tilt() : null;
     this.touches = this.touch
       ? new TouchInput(target, () => {
           this.gesture();
+          this.tilt?.gesture();
           if (this.awake) screenOn(true);
           if (this.fullscreenWanted) enterFullscreen();
         })
@@ -81,6 +91,11 @@ export class InputManager {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    // a hidden or covered page gets no key-up and no lifted finger: nothing stays held
+    window.addEventListener('pagehide', this.onBlur);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.onBlur();
+    });
     target.addEventListener('mousemove', this.onMouseMove);
     target.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -137,6 +152,8 @@ export class InputManager {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // macOS gives no key-up for a key let go while Cmd is down: W would drive on by itself
+    if (e.key === 'Meta') this.held.clear();
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (PREVENT.has(e.code)) e.preventDefault();
     this.gesture();
@@ -150,6 +167,7 @@ export class InputManager {
     this.held.clear();
     this.mouse.down = false;
     this.mouse.rightDown = false;
+    this.touches?.liftAll();
   };
   private updateMouse(e: MouseEvent): void {
     const r = this.target!.getBoundingClientRect();

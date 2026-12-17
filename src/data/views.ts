@@ -9,8 +9,8 @@ import type { DeviceKind } from '../core/Device';
  * W (or the stick) walks where you look.
  */
 
-/** Camera behaviours the 3D renderer knows. */
-export type RigKind = 'shoulder' | 'eye';
+/** Camera behaviours the 3D renderer knows (`orbit`: photo mode's, src/data/photo.ts). */
+export type RigKind = 'shoulder' | 'eye' | 'orbit';
 
 export interface ViewDef {
   id: string;

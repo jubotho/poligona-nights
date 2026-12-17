@@ -1,6 +1,7 @@
 /**
  * The game's server: Google's 3D tiles kept on our disk (server/tiles.ts), the real
  * places of the district (server/places.ts), the baked map in cells (server/mapFiles.ts),
+ * a log line for a page that a phone killed (server/gone.ts),
  * and the shared world everyone plays in
  * together on `/ws` (server/sharedWorld.ts). Caddy in front of it gives https and serves the page itself
  * (server/deploy/). Built by `npm run build:server` into dist-server/main.js.
@@ -19,6 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { GOOGLE_3D } from '../src/data/google3d';
+import { GoneLog } from './gone';
 import { MapFiles, mapIndex } from './mapFiles';
 import { PlaceStore } from './places';
 import { SharedWorld, loadWorld } from './sharedWorld';
@@ -44,6 +46,7 @@ const mapDir =
     .filter((d): d is string => !!d)
     .find((d) => mapIndex(d) !== null) ?? here('../public/map');
 const mapFiles = new MapFiles(mapDir);
+const gone = new GoneLog();
 const world = loadWorld(mapDir);
 const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
 console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
@@ -56,6 +59,7 @@ const server = createServer((req, res) => {
     if (await tiles.handle(req, res)) return;
     if (await places.handle(req, res)) return;
     if (await mapFiles.handle(req, res)) return;
+    if (await gone.handle(req, res)) return;
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: true, players: shared.players, world: shared.metrics.last, tiles: { configured: tiles.configured, ...tiles.stats }, places: places.available }));

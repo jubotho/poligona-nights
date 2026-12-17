@@ -1,6 +1,8 @@
 import { TEXT } from '../data/text';
+import { DENTS } from '../data/dents';
 import { M, clamp, clamp01, dist, lerp } from '../core/math';
 import type { Vehicle } from '../entities/Vehicle';
+import { hitDent } from './Dents';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 
@@ -25,6 +27,14 @@ export class CarDamage {
     const caught = v.damage(amount, by !== null);
     if (by) v.lastHitBy = by.id;
     if (caught && driver) driver.messages.notify(TEXT.notice.fire(driver.input.touch), '#ff4d5e');
+  }
+
+  /**
+   * Where a knock dents the car (looks only, `systems/Dents.ts`): at world point (x, y),
+   * the metal pushed along (nx, ny), as hard as an impact of `speed` m/s.
+   */
+  dent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): void {
+    hitDent(v, x, y, nx, ny, speed);
   }
 
   explode(v: Vehicle): void {
@@ -75,6 +85,15 @@ export class CarDamage {
       v.vx += Math.cos(a) * k;
       v.vy += Math.sin(a) * k;
       v.spin += g.rng.range(-3, 3) * f;
+      // dented on the side that faces the blast, pushed away from it
+      const c = Math.cos(v.angle),
+        s = Math.sin(v.angle);
+      const lx = clamp((x - v.x) * c + (y - v.y) * s, -v.halfL, v.halfL),
+        ly = clamp(-(x - v.x) * s + (y - v.y) * c, -v.halfW, v.halfW);
+      const px = v.x + lx * c - ly * s,
+        py = v.y + lx * s + ly * c;
+      const pd = Math.hypot(px - x, py - y);
+      if (pd > 1e-3) this.dent(v, px, py, (px - x) / pd, (py - y) / pd, DENTS.blast * f);
       this.damage(v, BLAST_DAMAGE * f * 0.9, by, 'explosion');
       // a destroyed car goes up moments later: chain explosions
       if (v.health <= 0 && v.chainTimer < 0) v.chainTimer = g.rng.range(0.2, 0.55);

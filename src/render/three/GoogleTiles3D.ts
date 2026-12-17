@@ -111,6 +111,12 @@ export class GoogleTiles3D {
     document.body.appendChild(a);
   }
 
+  /** The attribution on screen now (it goes into a picture too). */
+  get credit(): string {
+    this.updateAttribution();
+    return this.attrText;
+  }
+
   /** How sharp the city is: the screen-space error tiles are refined to (pixels). */
   setDetail(errorTarget: number): void {
     this.tiles.errorTarget = errorTarget;

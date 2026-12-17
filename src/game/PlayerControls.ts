@@ -59,8 +59,11 @@ export class PlayerControls {
       return;
     }
 
+    // photo mode lasts while playing (a phone held upright pauses; the hero went down; someone talks)
+    if (s.photo.open && (s.state !== 'playing' || s.player.dead || s.life.downKind || s.dialog.active)) s.photo.close();
     if (inp.pressed('pause')) {
-      if (s.mapOpen) s.mapOpen = false;
+      if (s.photo.open) s.photo.close();
+      else if (s.mapOpen) s.mapOpen = false;
       else if (s.state === 'paused') {
         s.state = 'playing';
         inp.lockPointer();
@@ -89,6 +92,11 @@ export class PlayerControls {
 
     // the hour is everyone's in the shared world: only a player alone may skip it
     if (inp.pressed('time') && !s.g.shared) s.g.clock.next();
+    if (s.photo.open) {
+      s.photo.frame();
+      this.tellHalted();
+      return;
+    }
     if (inp.pressed('map') && !s.dialog.active && !s.player.dead) {
       s.mapOpen = !s.mapOpen;
       s.audio.uiMove();
@@ -111,6 +119,10 @@ export class PlayerControls {
 
     // ---- gameplay edges
     const p = s.player;
+    if (inp.pressed('photo') && s.photo.tryOpen()) {
+      this.tellHalted();
+      return;
+    }
     if (inp.pressed('interact')) this.intend({ do: 'interact' });
     if (inp.pressed('action') && !p.vehicle) this.intend({ do: 'jump' });
     if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });
@@ -122,7 +134,7 @@ export class PlayerControls {
     this.look(dtReal);
   }
 
-  /** The shared world goes on while a player is paused or on the map: the server hears so, and stops their hero. */
+  /** The shared world goes on while a player is paused, on the map or taking a picture: the server hears so, and stops their hero. */
   private tellHalted(): void {
     const s = this.s;
     if (!s.g.shared || s.halted === this.halted) return;
@@ -134,7 +146,8 @@ export class PlayerControls {
   private pointer(): void {
     const s = this.s;
     const inp = s.input;
-    const free = s.state === 'playing' && !s.mapOpen && !s.dialog.active;
+    // photo mode lets the mouse go: it drags the camera and clicks the shutter
+    const free = s.state === 'playing' && !s.mapOpen && !s.photo.open && !s.dialog.active;
     if (!free) inp.unlockPointer();
     if (free && inp.lockLost && !s.player.dead) {
       s.state = 'paused';
@@ -178,7 +191,9 @@ export class PlayerControls {
     const p = s.player;
     const locked = s.dialog.active || p.dead;
     const stick = !p.vehicle && (inp.stick.x !== 0 || inp.stick.y !== 0);
-    const x = locked ? 0 : stick ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
+    // in a car the stick only steers (a phone turned like a wheel), as far as it is pushed
+    const wheel = !!p.vehicle && inp.stick.x !== 0;
+    const x = locked ? 0 : stick || wheel ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
     const v = p.vehicle;
     if (v) {
