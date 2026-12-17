@@ -4,6 +4,8 @@
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
 # Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
+# A site with a `map` plays on that wide map (npm run push-map put it in S3) in place of
+# the district its own build bakes: a new bake is brought down whole, then switched to.
 #
 # Who may write what: root alone writes the control checkout (/opt/poligona/control,
 # where this script lives) and /etc/poligona; `poligona-build` fetches and builds the
@@ -25,7 +27,8 @@ SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
 install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos"
-install -d "$DATA/imagery"
+install -d "$DATA/imagery" "$DATA/map"
+BUCKET=$(jq -r .imageryBucket "$SITES")
 install -d -o poligona-build -g poligona-build "$BASE/sites"
 
 # the token, from Parameter Store into a file only root reads (systemd hands it to the
@@ -42,13 +45,52 @@ if token=$(aws ssm get-parameter --name "$(jq -r .tokenParameter "$SITES")" --wi
 fi
 unset token
 
-deploy_site() { # branch port
-  local branch=$1 port=$2 dir=$BASE/sites/$1
-  if ! [[ $branch =~ ^[A-Za-z0-9._-]+$ ]] || ! [[ $port =~ ^[0-9]+$ ]]; then
+# The wide map `name`, as S3 has it now: a bake this disk does not have is brought down
+# whole into its own folder, then `current` is pointed at it. Says (returns 0) when the
+# map changed, so the sites on it start again. Any failure leaves the disk as it was.
+sync_map() { # name
+  local name=$1 want have
+  [[ $name =~ ^[a-z0-9-]+$ ]] || return 1
+  want=$(aws s3 cp --quiet "s3://$BUCKET/map/$name/current" - 2>/dev/null) || return 1
+  [[ $want =~ ^[a-f0-9]{6,32}$ ]] || return 1
+  have=$(readlink "$DATA/map/$name/current" 2>/dev/null || true)
+  [ "$want" = "$have" ] && return 1
+  install -d "$DATA/map/$name" || return 1
+  aws s3 sync --quiet --delete "s3://$BUCKET/map/$name/$want" "$DATA/map/$name/$want" || return 1
+  [ "$(jq -r .id "$DATA/map/$name/$want/index.json" 2>/dev/null)" = "$want" ] || return 1
+  ln -sfn "$want" "$DATA/map/$name/current.new" || return 1
+  mv -T "$DATA/map/$name/current.new" "$DATA/map/$name/current" || return 1
+  # the bakes before the last one go: nothing reads them any more
+  find "$DATA/map/$name" -mindepth 1 -maxdepth 1 -type d ! -name "$want" ! -name "${have:-$want}" -exec rm -rf {} + || true
+  echo "map $name is now $want"
+}
+
+MAP_CHANGED=' ' # the names of the maps that changed in this run, a space round each
+while read -r name; do
+  [ -n "$name" ] && sync_map "$name" && MAP_CHANGED="$MAP_CHANGED$name "
+done < <(jq -r '[.sites[].map // empty] | unique[]' "$SITES")
+
+deploy_site() { # branch port [map]
+  local branch=$1 port=$2 map=${3:-} dir=$BASE/sites/$1
+  if ! [[ $branch =~ ^[A-Za-z0-9._-]+$ ]] || ! [[ $port =~ ^[0-9]+$ ]] || ! [[ $map =~ ^[a-z0-9-]*$ ]]; then
     echo "skipping site '$branch' (port '$port'): a branch name of letters, digits, . _ - only" >&2
     return 1
   fi
-  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "/etc/poligona/$branch.env"
+  local env=/etc/poligona/$branch.env restart=0
+  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "$env.new"
+  # a wide map and the room it needs (the server holds all of it); without one on the disk
+  # the server plays on the district its build baked
+  if [ -n "$map" ]; then
+    printf 'MAP_DIR=%s/map/%s/current\nNODE_OPTIONS=--max-old-space-size=%s\n' "$DATA" "$map" "$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .heapMb // 3000 | floor' "$SITES")" >> "$env.new"
+    [[ $MAP_CHANGED == *" $map "* ]] && restart=1
+  fi
+  if cmp -s "$env.new" "$env"; then
+    rm "$env.new"
+  else
+    # a site that is not up yet is started by its first build, below
+    [ -f "$env" ] && restart=1
+    mv "$env.new" "$env"
+  fi
   if [ ! -d "$dir/repo/.git" ]; then
     builder mkdir -p "$dir"
     builder git clone --quiet --branch "$branch" --single-branch "$REPO" "$dir/repo"
@@ -79,16 +121,16 @@ deploy_site() { # branch port
     echo "$sha" > "$dir/deployed"
     # keep the last three builds
     ls -1dt "$dir"/releases/* | tail -n +4 | xargs -r rm -rf
-  elif [ "$secrets_changed" = 1 ] || ! systemctl is-active --quiet "poligona@$branch"; then
+  elif [ "$secrets_changed" = 1 ] || [ "$restart" = 1 ] || ! systemctl is-active --quiet "poligona@$branch"; then
     systemctl enable --quiet "poligona@$branch"
     systemctl restart "poligona@$branch"
   fi
 }
 
 # one site failing leaves the others, Caddy and the photos alone
-while read -r branch port; do
-  deploy_site "$branch" "$port" </dev/null || echo "site $branch not deployed" >&2
-done < <(jq -r '.sites[] | "\(.branch) \(.port)"' "$SITES")
+while read -r branch port map; do
+  deploy_site "$branch" "$port" "$map" </dev/null || echo "site $branch not deployed" >&2
+done < <(jq -r '.sites[] | "\(.branch) \(.port) \(.map // "")"' "$SITES")
 
 # a site taken off the list stops
 for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do
@@ -112,8 +154,8 @@ fi
 # the aerial photos (npm run push-imagery puts them in S3), at most hourly
 stamp=$DATA/imagery/.synced
 if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mmin +60)" ]; then
-  aws s3 sync --quiet --delete --exclude .synced "s3://$(jq -r .imageryBucket "$SITES")/imagery" "$DATA/imagery" && touch "$stamp" || echo "imagery not synced" >&2
+  aws s3 sync --quiet --delete --exclude .synced "s3://$BUCKET/imagery" "$DATA/imagery" && touch "$stamp" || echo "imagery not synced" >&2
   # the place photos (the places import puts them on this disk and in S3): S3 fills in
   # what a new disk lacks, never deletes what the import has just made
-  runuser -u poligona -- aws s3 sync --quiet "s3://$(jq -r .imageryBucket "$SITES")/photos" "$DATA/photos" || echo "place photos not synced" >&2
+  runuser -u poligona -- aws s3 sync --quiet "s3://$BUCKET/photos" "$DATA/photos" || echo "place photos not synced" >&2
 fi
