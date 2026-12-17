@@ -3,6 +3,7 @@ import { clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/m
 import type { AABB, Vec2 } from '../core/math';
 import { Anchors } from './Anchors';
 import type { ImageryManifest } from './Imagery';
+import type { CellData, MapData, MapIndex } from './MapData';
 import { NavGraph } from './NavGraph';
 import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
@@ -13,7 +14,7 @@ import { buildStreetLamps } from './StreetLamps';
 import type { StreetLamp } from './StreetLamps';
 
 /** OSM `place` values that name a part of town. */
-const DISTRICT_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
+export const DISTRICT_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
 
 export type MapSource = 'baked' | 'overpass' | 'procedural';
 
@@ -73,6 +74,12 @@ export interface ParkingSpot { x: number; y: number; angle: number; area: number
 
 export type GroundKind = 'road' | 'ground' | AreaKind;
 
+/** A street, building or area of a streamed map, and how many of its cells hold it. */
+interface Held<T> {
+  item: T;
+  n: number;
+}
+
 /** Optional real-world extras baked next to the street data. */
 export interface WorldExtras {
   /** Aerial imagery manifest (the renderers stream the tiles). */
@@ -83,31 +90,51 @@ export interface WorldExtras {
   crowns?: Crown[];
 }
 
+/** What a world from the baked map is given instead of working it out (`MapData`, or nothing yet: a streamed map). */
+interface Baked {
+  parkingSpots: ParkingSpot[];
+  lamps: StreetLamp[];
+  /** Only the cells round a player are held, and they come and go. */
+  partial?: boolean;
+  /** The parts of town by name, from the map's index (a streamed map never holds them all). */
+  districts?: { name: string; x: number; y: number }[];
+}
+
 const BUILDING_CELL = 30 * M;
 
+/**
+ * The map the game is played on: streets, buildings, land, places, parking, lamps, and
+ * the questions the simulation and the view ask of them (walls, roads, anchors, routes).
+ *
+ * It comes in three ways. From raw street data (`new WorldMap(parseOsm(…))`: the bake, the
+ * fallback maps, tests) it works the world out: joins road islands, lays parking and
+ * lamps. From the baked map (`fromData`: the game server, a game alone) it only indexes
+ * what the bake worked out. Streamed (`streamed`: a browser in the shared world) it
+ * holds just the cells round its player, which come and go (`addCell` / `removeCell`).
+ */
 export class WorldMap {
   readonly bounds: AABB;
   readonly extent: AABB;
-  readonly roads: Road[];
-  readonly buildings: Building[];
-  readonly areas: LandArea[];
-  readonly landmarks: Landmark[];
-  readonly busStops: Landmark[];
+  /** Everything held, in the map's own order. A streamed map's lists change with its cells: never keep one, ask again (`rev`). */
+  roads: Road[];
+  buildings: Building[];
+  areas: LandArea[];
+  landmarks: Landmark[];
+  busStops: Landmark[];
   readonly source: MapSource;
+  /** Streamed: only the cells round a player are here. Ask it about near things, never about the whole city. */
+  readonly partial: boolean;
+  /** Goes up each time a cell comes or goes: what was worked out from the lists is worked out again. */
+  rev = 0;
 
   readonly buildingGrid = new SpatialHashGrid<Building>(BUILDING_CELL);
   readonly roadGrid = new SpatialHashGrid<Road>(BUILDING_CELL);
   readonly areaGrid = new SpatialHashGrid<LandArea>(BUILDING_CELL * 2);
   /** Tree crowns from the aerial photos (none without them): the 3D view keeps them off the ground. */
-  readonly crowns: Crown[];
+  crowns: Crown[];
   readonly crownGrid = new SpatialHashGrid<Crown>(BUILDING_CELL);
 
-  /** Drivable graph (traffic, police, GPS). */
-  readonly nav: NavGraph;
-  /** Walkable graph (footways + streets with pavements). */
-  readonly pedNav: NavGraph;
-
-  readonly parkingSpots: ParkingSpot[] = [];
+  parkingSpots: ParkingSpot[] = [];
   /** Aerial imagery of this map, when it has been baked. */
   readonly imagery: ImageryManifest | null;
 
@@ -115,10 +142,15 @@ export class WorldMap {
   readonly nodeRoads = new Map<number, { road: Road; i: number }[]>();
   private readonly anchors = new Anchors(this);
   private lamps: StreetLamp[] | null = null;
+  private lampGrid: SpatialHashGrid<StreetLamp> | null = null;
+  private navs: { nav: NavGraph; ped: NavGraph; rev: number } | null = null;
+  /** A streamed map's cells, and how many of them hold each street, building and area. */
+  private cells = new Map<string, CellData>();
+  private held = { roads: new Map<number, Held<Road>>(), buildings: new Map<number, Held<Building>>(), areas: new Map<number, Held<LandArea>>() };
   private tmpB: Building[] = [];
   private tmpR: Road[] = [];
 
-  /** Street lamps along the roads (laid out the first time they are asked for). */
+  /** Street lamps along the roads (from the bake; laid out the first time they are asked for on a map with none). */
   get streetLamps(): StreetLamp[] {
     return (this.lamps ??= buildStreetLamps(
       this.roads,
@@ -127,10 +159,42 @@ export class WorldMap {
     ));
   }
 
-  constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}) {
+  /** The lamps within `r` of a point (world px), into `out`. */
+  lampsNear(x: number, y: number, r: number, out: StreetLamp[] = []): StreetLamp[] {
+    if (!this.lampGrid) {
+      this.lampGrid = new SpatialHashGrid<StreetLamp>(40 * M);
+      for (const l of this.streetLamps) this.lampGrid.insert(l, l.x, l.y, l.x, l.y);
+    }
+    return this.lampGrid.queryRadius(x, y, r, out);
+  }
+
+  /** Drivable graph (traffic, police, GPS). Of a streamed map: of what it holds now, built again after its cells change. */
+  get nav(): NavGraph {
+    return this.graphs().nav;
+  }
+  /** Walkable graph (footways + streets with pavements). */
+  get pedNav(): NavGraph {
+    return this.graphs().ped;
+  }
+
+  /** The whole map from the bake: nothing is worked out, only indexed. */
+  static fromData(data: MapData, source: MapSource = 'baked', imagery: ImageryManifest | null = null): WorldMap {
+    return new WorldMap(data, source, { imagery, crowns: data.crowns }, data);
+  }
+
+  /** A baked map to be streamed, empty: its cells are given as the player moves (`addCell`). */
+  static streamed(index: Pick<MapIndex, 'bounds' | 'extent' | 'districts'>, imagery: ImageryManifest | null = null): WorldMap {
+    const empty: ParsedMap = { bounds: index.bounds, extent: index.extent, roads: [], buildings: [], areas: [], landmarks: [], busStops: [] };
+    const districts = index.districts.map(([name, x, y]) => ({ name, x, y }));
+    return new WorldMap(empty, 'baked', { imagery }, { parkingSpots: [], lamps: [], partial: true, districts });
+  }
+
+  constructor(parsed: ParsedMap, source: MapSource = 'baked', extras: WorldExtras = {}, baked: Baked | null = null) {
     this.imagery = extras.imagery ?? null;
+    this.partial = baked?.partial ?? false;
+    this.districts = baked?.districts;
     this.crowns = extras.crowns ?? [];
-    for (const c of this.crowns) this.crownGrid.insert(c, c.x - c.r * M, c.y - c.r * M, c.x + c.r * M, c.y + c.r * M);
+    for (const c of this.crowns) this.indexCrown(c);
     this.bounds = parsed.bounds;
     this.extent = parsed.extent;
     this.roads = parsed.roads;
@@ -140,35 +204,146 @@ export class WorldMap {
     this.busStops = parsed.busStops;
     this.source = source;
 
-    for (const b of this.buildings) this.buildingGrid.insert(b, b.bbox.minX, b.bbox.minY, b.bbox.maxX, b.bbox.maxY);
-    stitchRoadIslands(this);
-    for (const r of this.roads) {
-      const h = r.width / 2;
-      this.roadGrid.insert(r, r.bbox.minX - h, r.bbox.minY - h, r.bbox.maxX + h, r.bbox.maxY + h);
-      r.nodeIds.forEach((id, i) => {
-        let list = this.nodeRoads.get(id);
-        if (!list) this.nodeRoads.set(id, (list = []));
-        list.push({ road: r, i });
-      });
-    }
-    for (const a of this.areas) this.areaGrid.insert(a, a.bbox.minX, a.bbox.minY, a.bbox.maxX, a.bbox.maxY);
-    for (const lm of this.landmarks) lm.indoor = lm.kind !== 'building' && lm.kind !== 'block' && this.isInsideBuilding(lm.x, lm.y);
+    for (const b of this.buildings) this.indexBuilding(b);
+    if (!baked) stitchRoadIslands(this);
+    for (const r of this.roads) this.indexRoad(r);
+    for (const a of this.areas) this.indexArea(a);
+    if (!baked) for (const lm of this.landmarks) lm.indoor = lm.kind !== 'building' && lm.kind !== 'block' && this.isInsideBuilding(lm.x, lm.y);
 
+    if (!this.partial) this.graphs();
+
+    if (baked) {
+      this.parkingSpots = baked.parkingSpots;
+      this.lamps = baked.lamps;
+    } else if (extras.photoCars?.length) buildPhotoParking(this, extras.photoCars);
+    else buildParking(this);
+  }
+
+  private indexBuilding(b: Building): void {
+    this.buildingGrid.insert(b, b.bbox.minX, b.bbox.minY, b.bbox.maxX, b.bbox.maxY);
+  }
+  private indexRoad(r: Road): void {
+    const h = r.width / 2;
+    this.roadGrid.insert(r, r.bbox.minX - h, r.bbox.minY - h, r.bbox.maxX + h, r.bbox.maxY + h);
+    r.nodeIds.forEach((id, i) => {
+      let list = this.nodeRoads.get(id);
+      if (!list) this.nodeRoads.set(id, (list = []));
+      list.push({ road: r, i });
+    });
+  }
+  private indexArea(a: LandArea): void {
+    this.areaGrid.insert(a, a.bbox.minX, a.bbox.minY, a.bbox.maxX, a.bbox.maxY);
+  }
+  private indexCrown(c: Crown): void {
+    this.crownGrid.insert(c, c.x - c.r * M, c.y - c.r * M, c.x + c.r * M, c.y + c.r * M);
+  }
+
+  private graphs(): { nav: NavGraph; ped: NavGraph; rev: number } {
+    if (this.navs && this.navs.rev === this.rev) return this.navs;
     const blocked = (e: NavEdge): boolean => this.segmentBlocked(e.from.x, e.from.y, e.to.x, e.to.y);
     const isExit = (n: { x: number; y: number }): boolean => !this.inBounds(n.x, n.y, -4 * M);
-    this.nav = NavGraph.fromRoads(this.roads, (r) => (r as Road).drivable);
-    this.nav.removeEdges(blocked);
-    this.nav.finalize(isExit);
-    this.pedNav = NavGraph.fromRoads(this.roads, (r) => {
+    const nav = NavGraph.fromRoads(this.roads, (r) => (r as Road).drivable);
+    nav.removeEdges(blocked);
+    nav.finalize(isExit);
+    const ped = NavGraph.fromRoads(this.roads, (r) => {
       const road = r as Road;
       if (road.construction) return false;
       return road.foot || (road.drivable && road.cls !== 'trunk' && road.cls !== 'primary' && road.cls !== 'link');
     });
-    this.pedNav.removeEdges(blocked);
-    this.pedNav.finalize(isExit);
+    ped.removeEdges(blocked);
+    ped.finalize(isExit);
+    return (this.navs = { nav, ped, rev: this.rev });
+  }
 
-    if (extras.photoCars?.length) buildPhotoParking(this, extras.photoCars);
-    else buildParking(this);
+  // ------------------------------------------------------------------ cells
+  /** A streamed map's cells, as `cx_cy`. */
+  get cellKeys(): IterableIterator<string> {
+    return this.cells.keys();
+  }
+  hasCell(key: string): boolean {
+    return this.cells.has(key);
+  }
+
+  /** A streamed map takes a cell: what it holds joins the lists and the grids (a street already here from a neighbour stays one). */
+  addCell(key: string, cell: CellData): void {
+    if (!this.partial) throw new Error('only a streamed map takes cells');
+    if (this.cells.has(key)) return;
+    const take = <T extends { id: number }>(by: Map<number, Held<T>>, item: T, list: T[], index: (t: T) => void): T => {
+      const h = by.get(item.id);
+      if (h) {
+        h.n++;
+        return h.item;
+      }
+      by.set(item.id, { item, n: 1 });
+      list.push(item);
+      index(item);
+      return item;
+    };
+    const own: CellData = {
+      roads: cell.roads.map((r) => take(this.held.roads, r, this.roads, (x) => this.indexRoad(x))),
+      buildings: cell.buildings.map((b) => take(this.held.buildings, b, this.buildings, (x) => this.indexBuilding(x))),
+      areas: cell.areas.map((a) => take(this.held.areas, a, this.areas, (x) => this.indexArea(x))),
+      landmarks: cell.landmarks, busStops: cell.busStops, parking: cell.parking, crowns: cell.crowns, lamps: cell.lamps,
+    };
+    this.landmarks.push(...own.landmarks);
+    this.busStops.push(...own.busStops);
+    this.parkingSpots.push(...own.parking);
+    for (const c of own.crowns) {
+      this.crowns.push(c);
+      this.indexCrown(c);
+    }
+    const lamps = this.streetLamps;
+    for (const l of own.lamps) {
+      lamps.push(l);
+      this.lampGrid?.insert(l, l.x, l.y, l.x, l.y);
+    }
+    this.cells.set(key, own);
+    this.changed();
+  }
+
+  /** A streamed map lets a cell go: what no other cell of it holds leaves the lists and the grids. */
+  removeCell(key: string): void {
+    const own = this.cells.get(key);
+    if (!own) return;
+    this.cells.delete(key);
+    const gone = new Set<unknown>();
+    const drop = <T extends { id: number }>(by: Map<number, Held<T>>, item: T, unindex: (t: T) => void): void => {
+      const h = by.get(item.id);
+      if (!h || --h.n > 0) return;
+      by.delete(item.id);
+      unindex(h.item);
+      gone.add(h.item);
+    };
+    for (const r of own.roads) {
+      drop(this.held.roads, r, (x) => {
+        this.roadGrid.remove(x);
+        for (const id of x.nodeIds) {
+          const left = this.nodeRoads.get(id)?.filter((e) => e.road !== x);
+          if (left?.length) this.nodeRoads.set(id, left);
+          else this.nodeRoads.delete(id);
+        }
+      });
+    }
+    for (const b of own.buildings) drop(this.held.buildings, b, (x) => this.buildingGrid.remove(x));
+    for (const a of own.areas) drop(this.held.areas, a, (x) => this.areaGrid.remove(x));
+    for (const c of own.crowns) this.crownGrid.remove(c);
+    for (const l of own.lamps) this.lampGrid?.remove(l);
+    for (const list of [own.landmarks, own.busStops, own.parking, own.crowns, own.lamps]) for (const item of list) gone.add(item);
+    const keep = <T>(list: T[]): T[] => list.filter((item) => !gone.has(item));
+    this.roads = keep(this.roads);
+    this.buildings = keep(this.buildings);
+    this.areas = keep(this.areas);
+    this.landmarks = keep(this.landmarks);
+    this.busStops = keep(this.busStops);
+    this.parkingSpots = keep(this.parkingSpots);
+    this.crowns = keep(this.crowns);
+    this.lamps = keep(this.streetLamps);
+    this.changed();
+  }
+
+  private changed(): void {
+    this.rev++;
+    this.byId = undefined;
   }
 
   get stats(): Record<string, number | string> {
@@ -334,7 +509,9 @@ export class WorldMap {
     let best: LandArea | null = null;
     for (const a of this.areaGrid.query(x, y, x, y)) {
       if (x < a.bbox.minX || x > a.bbox.maxX || y < a.bbox.minY || y > a.bbox.maxY) continue;
-      if ((!best || a.rank >= best.rank) && pointInPolygon(x, y, a.pts)) best = a;
+      // the higher rank wins, of one rank the smaller area (the detail inside the zone): the same whatever order they came in
+      if (best && (a.rank < best.rank || (a.rank === best.rank && (a.area > best.area || (a.area === best.area && a.id < best.id))))) continue;
+      if (pointInPolygon(x, y, a.pts)) best = a;
     }
     return best ? best.kind : 'ground';
   }
@@ -355,7 +532,7 @@ export class WorldMap {
   districtAt(x: number, y: number): string | null {
     if (inHomeArea(x, y)) return null;
     this.districts ??= this.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind));
-    let best: Landmark | null = null,
+    let best: { name: string } | null = null,
       bestD = Infinity;
     for (const l of this.districts) {
       const d = (l.x - x) ** 2 + (l.y - y) ** 2;
@@ -366,7 +543,7 @@ export class WorldMap {
     }
     return best?.name ?? null;
   }
-  private districts: Landmark[] | undefined;
+  private districts: { name: string; x: number; y: number }[] | undefined;
   private byId: Map<number, Landmark> | undefined;
 
   /** `street`: only a place whose mapped address is on that street (two branches of one chain); `id`: that one. */

@@ -17,7 +17,7 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
 
-const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
 const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
 
 function sharedWorld(): Game {

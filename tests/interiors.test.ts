@@ -166,7 +166,7 @@ describe('Buying at a counter', () => {
 });
 
 describe('Rooms on the real map', () => {
-  const file = fileURLToPath(new URL('../public/poligona_map.json', import.meta.url));
+  const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
   const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
 
   it('puts every room behind its real door, inside its real building', () => {
