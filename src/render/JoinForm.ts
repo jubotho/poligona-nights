@@ -1,19 +1,21 @@
 import { TEXT } from '../data/text';
 import { NET } from '../data/net';
 import { TOUCH_FIRST, enterFullscreen } from '../core/Device';
+import { nameKeyboard } from './NameKeyboard';
 
 const NAME_KEY = 'poligona-nights-name';
-/** Below this much visible height (a phone lying sideways, its keyboard up) the form is one row at the top. */
+/** Below this much visible height the form is one row at the top. */
 const COMPACT_BELOW = 300;
 
 /**
- * Asking the name to play under in the shared world: a small form over the game (a real
- * text field, so a phone shows its keyboard and any alphabet can be typed). Remembers the
- * last name. Resolves with the name, or null when the player goes back.
+ * Asking the name to play under in the shared world: a small form over the game.
+ * Remembers the last name. Resolves with the name, or null when the player goes back.
  *
- * It keeps to the part of the page the keyboard leaves (`visualViewport`): a phone lying
- * sideways has only a strip above its keyboard, so there the form is one row, the field
- * and the button, at the top of that strip.
+ * On a computer it is a real text field (any alphabet). On a phone the phone's own
+ * keyboard never comes up (lying sideways it can cover the whole page, field and all):
+ * the field is read-only and the game's own keyboard (`NameKeyboard`) sits under it, the
+ * form one row at the top. It keeps to the part of the page the browser shows
+ * (`visualViewport`), and is one row there too whenever that is short.
  */
 export function askName(error = ''): Promise<string | null> {
   return new Promise((done) => {
@@ -61,13 +63,19 @@ export function askName(error = ''): Promise<string | null> {
     const line = document.createElement('div');
     line.append(field, back, join);
     box.append(title, ask, line, note);
+    const pad = TOUCH_FIRST ? nameKeyboard(field, NET.nameMax, () => (note.textContent = '')) : null;
+    if (pad) {
+      field.readOnly = true;
+      field.inputMode = 'none';
+      field.tabIndex = -1;
+      box.append(pad.el);
+    }
     wrap.append(box);
     document.body.append(wrap);
     // the game listens for keys on the page: what is typed here is the form's
     const keep = (e: Event): void => e.stopPropagation();
     for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel']) box.addEventListener(t, keep);
-    // on a phone the keyboard would hide what went wrong: the player taps the field when ready
-    if (!error || !TOUCH_FIRST) setTimeout(() => field.focus(), 0);
+    if (!pad) setTimeout(() => field.focus(), 0);
 
     const vv = window.visualViewport;
     let compact: boolean | null = null;
@@ -77,18 +85,19 @@ export function askName(error = ''): Promise<string | null> {
       wrap.style.top = `${top}px`;
       wrap.style.height = `${height}px`;
       wrap.style.bottom = 'auto';
-      const small = height < COMPACT_BELOW;
+      const small = !!pad || height < COMPACT_BELOW;
       if (small === compact) return;
       compact = small;
       title.style.display = ask.style.display = small ? 'none' : '';
       wrap.style.alignItems = small ? 'flex-start' : 'center';
       box.style.padding = small ? '6px 8px' : '22px 22px 18px';
-      box.style.width = small ? 'min(560px,96vw)' : 'min(360px,88vw)';
+      box.style.width = pad ? 'min(760px,98vw)' : small ? 'min(560px,96vw)' : 'min(360px,88vw)';
+      box.style.boxSizing = 'border-box';
       box.style.marginTop = small ? '4px' : '0';
       field.style.padding = small ? '6px 10px' : '10px 12px';
       note.style.margin = small ? '2px 0 0' : '8px 0 0';
       note.style.minHeight = small ? '0' : '18px';
-      // sideways with the keyboard up: [field][ВЛЕЗ][НАЗАД] in one row; else the field over [НАЗАД][ВЛЕЗ]
+      // a phone, or little room: [field][ВЛЕЗ][НАЗАД] in one row; else the field over [НАЗАД][ВЛЕЗ]
       line.style.cssText = `display:flex;gap:${small ? 8 : 10}px;align-items:center;flex-wrap:${small ? 'nowrap' : 'wrap'};justify-content:flex-end;`;
       field.style.flex = small ? '1 1 0' : '1 1 100%';
       field.style.minWidth = '0';
@@ -103,6 +112,7 @@ export function askName(error = ''): Promise<string | null> {
     window.addEventListener('resize', fit);
 
     const close = (name: string | null): void => {
+      pad?.dispose();
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
@@ -117,7 +127,7 @@ export function askName(error = ''): Promise<string | null> {
       const name = field.value.trim();
       if (!name) {
         note.textContent = TEXT.net.badName;
-        field.focus();
+        if (!pad) field.focus();
         return;
       }
       try {

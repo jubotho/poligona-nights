@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-17
 
+**A phone types on the game's own keyboard.** Lying sideways, the owner's phone keyboard
+covered the whole page, the name field too, and a form that fits above it was not enough
+("така не става"). Of the owner's choices (make players hold the phone upright, a smaller
+keyboard, our own small keyboard with letters and digits) the agent took our own: the
+game is played sideways, and a page cannot make the phone's keyboard smaller. On a phone
+the field is read-only and the game's keyboard (Bulgarian, laid out phonetically, and
+Latin, with digits) sits under it; a computer keeps its real field. Later typing on a
+phone (free conversations) uses the same keyboard.
+
 **Only the shared world.** "Премахни single player версията изцяло, само multiplayer".
 The menu has one button, ИГРАЙ: a name, then you are in the shared world; there is no
 playing alone and no new game for a player. The engine keeps the game for one player

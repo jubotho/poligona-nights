@@ -107,3 +107,18 @@ export const TOUCH_HELP: [string, string][] = [
   ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
   ['❚❚', 'Пауза'],
 ];
+
+/**
+ * The game's own keyboard for typing a name on a phone (`render/NameKeyboard.ts`): a
+ * phone's own keyboard lying sideways can cover the whole page, field and all. Each
+ * layout is rows of keys, one character each; `label` is what its switch key reads.
+ * Bulgarian is laid out phonetically, as on a Bulgarian phone.
+ */
+export const NAME_KEYBOARD: { layouts: { id: string; label: string; rows: string[] }[]; keyHeight: number } = {
+  layouts: [
+    { id: 'bg', label: 'АБВ', rows: ['1234567890', 'явертъуиопч', 'асдфгхйклшщ', 'зьцжбнмю'] },
+    { id: 'lat', label: 'ABC', rows: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] },
+  ],
+  /** CSS pixels; a row gets smaller when the screen is too short for all of them. */
+  keyHeight: 44,
+};

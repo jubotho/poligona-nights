@@ -877,6 +877,37 @@ async function sharedChecks() {
 
   await a.ctx.close();
   await b.ctx.close();
+
+  // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    watch(p);
+    await p.goto(`${shared0}&touch=1`);
+    await p.waitForFunction(() => window.__game && window.__renderer && window.__me.ui.buttons.length > 0, null, { timeout: 60000 }).catch(() => {});
+    await p.evaluate(() => localStorage.removeItem('poligona-nights-name'));
+    const play = await p.evaluate(() => {
+      const b = window.__me.ui.buttons.find((b) => b.id === 'shared');
+      return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
+    });
+    if (play) await p.touchscreen.tap(play.x, play.y);
+    const form = await p.waitForSelector('form [data-key]', { timeout: 5000 }).then(() => true, () => false);
+    await p.evaluate(() => (document.querySelector('form input').value = ''));
+    for (const k of ['д', 'и', 'space', 'layout', 'b', 'erase', '7']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    const typed = await p.evaluate(() => {
+      const f = document.querySelector('form input');
+      const keys = [...document.querySelectorAll('form [data-key]')];
+      return { value: f?.value, readOnly: !!f?.readOnly, fits: keys.length > 30 && keys.every((k) => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 28; }) };
+    });
+    await p.screenshot({ path: `${outDir}/10-phone-name.jpg`, type: 'jpeg', quality: 80 });
+    check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits, JSON.stringify(typed));
+    await p.tap('form button[type=submit]').catch(() => {});
+    const joined = await p
+      .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
+      .then(() => true, () => false);
+    check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
+    await ctx.close();
+  }
 }
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */

@@ -47,6 +47,8 @@ export const TEXT = {
     joined: (name: string): string => `Ти си в общия свят като ${name}`,
     lost: 'Връзката с общия свят прекъсна.',
     pausedNote: 'Светът не спира: докато си в паузата, героят ти стои.',
+    /** The game's own keyboard on a phone (`NAME_KEYBOARD` in `phone.ts`). */
+    keys: { space: 'интервал', shift: '⇧', erase: '⌫' },
   },
   pause: {
     title: 'ПАУЗА',
