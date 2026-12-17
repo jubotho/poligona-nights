@@ -13,3 +13,6 @@ public/imagery
 # local secrets (API keys): never commit
 .env.local
 .env.*.local
+
+# prototype: heavy reference car models, not committed (proto/car-models)
+public/models/heavy

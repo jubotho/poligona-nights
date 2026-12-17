@@ -47,9 +47,15 @@ function gltfLoader(): GLTFLoader {
   return loader;
 }
 
+/** `&variant=hi`: the heavier model of a car where there is one (`id@hi`). */
+function specFor(id: string): CarModel | undefined {
+  const variant = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('variant');
+  return (variant ? CAR_MODELS[`${id}@${variant}`] : undefined) ?? CAR_MODELS[id];
+}
+
 /** This vehicle id has a ready-made model (it may still be loading). */
 export function hasModel(id: string): boolean {
-  return !!CAR_MODELS[id];
+  return !!specFor(id);
 }
 
 /** A model is loaded for this vehicle id (and the view should be rebuilt with it). */
@@ -62,7 +68,7 @@ export function modelReady(id: string): boolean {
  * there is none, or it failed): draw the car in code meanwhile.
  */
 export function modelBody(def: VehicleDef, paint: THREE.Material, mode: ModelMode): THREE.Group | null {
-  const spec = CAR_MODELS[def.id];
+  const spec = specFor(def.id);
   if (!spec || mode === 'off') return null;
   const t = templates.get(def.id);
   if (t === undefined) {
@@ -86,6 +92,7 @@ function load(def: VehicleDef, spec: CarModel, mode: ModelMode): void {
     spec.url,
     (gltf) => {
       const root = normalise(gltf.scene, def, spec);
+      cheapGlass(root);
       templates.set(def.id, { root: mode === 'batched' ? flatten(root, spec) : markPaint(root, spec) });
       modelStats.bytes += bytes;
       modelStats.loaded++;
@@ -197,4 +204,24 @@ function flipWinding(g: THREE.BufferGeometry): void {
     a[i + 2] = t;
   }
   g.index.needsUpdate = true;
+}
+
+/**
+ * Glass that lets light through (KHR_materials_transmission) makes three.js draw the
+ * whole scene a second time, into a texture, every frame: plain see-through glass instead.
+ */
+function cheapGlass(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      const p = mat as THREE.MeshPhysicalMaterial;
+      if (p.transmission > 0) {
+        p.transmission = 0;
+        p.transparent = true;
+        p.opacity = Math.min(p.opacity, 0.45);
+        p.depthWrite = false;
+      }
+    }
+  });
 }
