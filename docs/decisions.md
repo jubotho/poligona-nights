@@ -82,6 +82,12 @@ ready-made map-tile format) the owner took the cells: "направи всичк
 (its own site) until the owner says it works. The server may grow as it needs: "за
 сървъра не се притеснявай, ако има нужда - вдигни му ресурсите, това не е никакъв
 проблем".
+Built and measured the same day on all of Sofia inside the ring road (327 km², 82 000
+streets, 102 000 buildings, 2134 cells): the bake takes 10 s, the game server starts on
+it in 7 s and holds about 1 GB (1.4 GB while starting), a browser holds the same 23
+cells round its player as on the district alone, a route across the whole city is found
+in 25 ms, and none of the story's 35 places moved. The story stays in its district; the
+photos, photographed cars and tree crowns still cover only the district.
 
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
 ("бибитката е много зле"); the owner asked for real sounds and different horns for

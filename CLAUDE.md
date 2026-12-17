@@ -169,8 +169,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Factions are a closed union in code** (`'civ' | 'police' | 'gang'` in
   `entities/Vehicle.ts`), not data; `gang` is left from the armed game (a crew).
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
-- **The game server holds the whole map in memory** and reads every cell when it starts:
-  fine for a city, not for a country. Its simulation already only looks near players, so
+- **The game server holds the whole map in memory** and reads every cell when it starts
+  (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so
   what would have to change is the road graph (routes) and where the cells are kept.
 - **The page's game behind the menu** is a whole small game on the part of the map round
   the start (its own traffic, people, phones): it asks that part for places by name and
