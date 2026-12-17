@@ -26,6 +26,7 @@
     "build-people": "node scripts/people/build.mjs",
     "fetch-places": "npm run build:places && node dist-server/places/main.js",
     "push-imagery": "node scripts/push-imagery.mjs",
+    "push-map": "node scripts/push-map.mjs",
     "showroom": "node scripts/showroom.mjs"
   },
   "devDependencies": {
