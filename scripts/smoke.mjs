@@ -36,7 +36,7 @@ mkdirSync(outDir, { recursive: true });
 const gamePort = 18000 + Math.floor(Math.random() * 2000);
 process.env.GAME_SERVER_PORT = String(gamePort);
 const gameServer = existsSync(`${root}dist-server/main.js`)
-  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles` }, stdio: ['ignore', 'pipe', 'pipe'] })
+  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles` }, stdio: ['ignore', 'pipe', 'pipe'] })
   : null;
 let gameLog = '';
 gameServer?.stdout.on('data', (d) => (gameLog += d));
@@ -1034,6 +1034,10 @@ async function sharedChecks() {
   const goneLine = gameLog.split('\n').find((l) => l.startsWith('[gone]')) ?? '';
   check('a page that ended without a word (a phone killed the tab): the next one tells the server, once', /"step":3/.test(goneLine) && /"played":90/.test(goneLine) && gameLog.split('[gone]').length === 2, goneLine);
   check('shared world: the server counts both players', (await health())?.players === 2, JSON.stringify(await health()));
+  // the tiles, the places and the map are answered by a process of their own (server/files.ts), so they never stop the world
+  const mapFrom = async (port) => fetch(`http://127.0.0.1:${port}/api/map/index.json`).then((r) => r.status, () => 0);
+  const filesOwn = { own: await mapFrom(gamePort + 2000), world: await mapFrom(gamePort), says: (await health())?.files };
+  check('the game server answers the map from a process of its own (and from the world\'s, should that be down)', filesOwn.own === 200 && filesOwn.world === 200 && filesOwn.says === 'own process', JSON.stringify(filesOwn));
   await b.p.waitForFunction(() => window.__game.slots.some((s) => s.name === 'Ана' && s.player.vehicle), null, { timeout: 5000 }).catch(() => {});
   const seen = await b.p.evaluate(() => {
     const ana = window.__game.slots.find((s) => s.name === 'Ана');

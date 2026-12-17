@@ -6,8 +6,13 @@
  * together on `/ws` (server/sharedWorld.ts). Caddy in front of it gives https and serves the page itself
  * (server/deploy/). Built by `npm run build:server` into dist-server/main.js.
  *
+ * The tiles, the places, the map and the page's word are answered by a process of their
+ * own when `FILES_PORT` is set (server/files.ts: this file again, started by the world's
+ * process), so that their memory and their work never stop the world.
+ *
  * Environment:
  *   PORT, HOST          where it listens (8080, 127.0.0.1)
+ *   FILES_PORT          where the files' process listens (unset: this process answers them too)
  *   TILES_CACHE_DIR     where the tiles are kept (server/.cache/tiles)
  *   CESIUM_ION_TOKEN    Cesium ion's token for Google's tiles (or GOOGLE_TILES_KEY)
  *   PLACES_DB           the places store the import writes (server/.cache/places/places.sqlite)
@@ -15,86 +20,78 @@
  *                       this file (a deployed build), else public/map
  *   SITE_DIR            the built page (only for its map/)
  */
-import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { fork } from 'node:child_process';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { GOOGLE_3D } from '../src/data/google3d';
 import { missingFlags } from './collector';
-import { GoneLog } from './gone';
-import { MapFiles, mapIndex } from './mapFiles';
-import { PlaceStore } from './places';
+import { Files, fileServer, mapDirOf, runFiles } from './files';
+import type { FilesHealth, FilesWord } from './files';
+import { mapIndex } from './mapFiles';
 import { SharedWorld, loadWorld } from './sharedWorld';
-import { TileCache } from './tiles';
 
 const env = process.env;
-const tiles = new TileCache({
-  cacheDir: env.TILES_CACHE_DIR || fileURLToPath(new URL('../server/.cache/tiles', import.meta.url)),
-  ionToken: env.CESIUM_ION_TOKEN || undefined,
-  googleKey: env.GOOGLE_TILES_KEY || undefined,
-  ionAsset: GOOGLE_3D.ion.asset,
-  rootDays: GOOGLE_3D.server.rootDays,
-  sessionHours: GOOGLE_3D.server.sessionHours,
-  browserDays: GOOGLE_3D.cacheDays,
-});
+const host = env.HOST || '127.0.0.1';
+const filesPort = Number(env.FILES_PORT) || 0;
+/** Set for the process that only answers the files (`runWorld` starts it). */
+const FILES_ROLE = 'POLIGONA_FILES';
 
-const places = new PlaceStore({
-  db: env.PLACES_DB || fileURLToPath(new URL('../server/.cache/places/places.sqlite', import.meta.url)),
-});
-const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
-const mapDir =
-  [env.MAP_DIR, env.SITE_DIR && join(env.SITE_DIR, 'map'), here('../site/map'), here('../public/map')]
-    .filter((d): d is string => !!d)
-    .find((d) => mapIndex(d) !== null) ?? here('../public/map');
-const mapFiles = new MapFiles(mapDir);
-const gone = new GoneLog();
-const world = loadWorld(mapDir);
-const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
-console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
-if (missingFlags().length) console.log(`world: node was started without ${missingFlags().join(' ')}: full collections of memory will come while people play (server/collector.ts)`);
+if (env[FILES_ROLE]) runFiles(env, filesPort, host);
+else runWorld();
 
-const server = createServer((req, res) => {
-  // what went out on this line for this request (one at a time on a line: Caddy does not pipeline)
-  const sent = req.socket.bytesWritten;
-  res.on('finish', () => shared.metrics.http(req.socket.bytesWritten - sent));
-  void (async () => {
-    if (await tiles.handle(req, res)) return;
-    if (await places.handle(req, res)) return;
-    if (await mapFiles.handle(req, res)) return;
-    if (await gone.handle(req, res)) return;
-    if (req.url === '/health') {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, players: shared.players, world: shared.metrics.last, tiles: { configured: tiles.configured, ...tiles.stats }, places: places.available }));
+function runWorld(): void {
+  const mapDir = mapDirOf(env);
+  const world = loadWorld(mapDir);
+  const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
+  console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
+  if (missingFlags().length) console.log(`world: node was started without ${missingFlags().join(' ')}: full collections of memory will come while people play (server/collector.ts)`);
+
+  // the files: here too, for a machine with no process for them, and while that process is down
+  const files = new Files(env);
+  let told: FilesHealth | null = null;
+  if (filesPort) {
+    const start = (): void => {
+      const child = fork(fileURLToPath(import.meta.url), [], { env: { ...env, [FILES_ROLE]: '1' }, execArgv: [] });
+      child.on('message', (word: FilesWord) => {
+        told = { tiles: word.tiles, places: word.places };
+        shared.metrics.http(word.bytes, word.requests);
+      });
+      child.on('exit', (code, signal) => {
+        told = null;
+        console.log(`world: the files' process ended (${signal ?? code}): started again`);
+        setTimeout(start, 1000).unref();
+      });
+    };
+    start();
+  }
+  const health = (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (req.url !== '/health') return false;
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, players: shared.players, world: shared.metrics.last, files: filesPort ? (told ? 'own process' : 'down') : 'here', ...(told ?? files.health) }));
+    return true;
+  };
+  const server = fileServer(files, (bytes) => shared.metrics.http(bytes), health);
+
+  // the shared world: one line per player (Caddy passes /ws through)
+  // Snapshots are compressed (a phone's data plan), with small buffers: zlib's own are 16 KB, each filled
+  // over many messages and so alive long enough to outlive the young generation: a megabyte a second of
+  // buffers that only a full collection frees, and V8 runs one for every 64 MB of them (server/collector.ts)
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: 64 * 1024,
+    perMessageDeflate: { threshold: 512, zlibDeflateOptions: { chunkSize: 4096 }, zlibInflateOptions: { chunkSize: 1024 } },
+  });
+  server.on('upgrade', (req, socket, head) => {
+    if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') {
+      socket.destroy();
       return;
     }
-    res.writeHead(404).end();
-  })().catch((err: unknown) => {
-    console.error(err);
-    if (!res.headersSent) res.writeHead(500);
-    res.end();
+    sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws));
   });
-});
+  shared.start();
 
-// the shared world: one line per player (Caddy passes /ws through)
-// Snapshots are compressed (a phone's data plan), with small buffers: zlib's own are 16 KB, each filled
-// over many messages and so alive long enough to outlive the young generation: a megabyte a second of
-// buffers that only a full collection frees, and V8 runs one for every 64 MB of them (server/collector.ts)
-const sockets = new WebSocketServer({
-  noServer: true,
-  maxPayload: 64 * 1024,
-  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { chunkSize: 4096 }, zlibInflateOptions: { chunkSize: 1024 } },
-});
-server.on('upgrade', (req, socket, head) => {
-  if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') {
-    socket.destroy();
-    return;
-  }
-  sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws));
-});
-shared.start();
-
-const port = Number(env.PORT) || 8080;
-const host = env.HOST || '127.0.0.1';
-server.listen(port, host, () => {
-  console.log(`poligona server on ${host}:${port}, tiles ${tiles.configured ? 'from Google' : 'from disk only (no token)'}`);
-});
+  const port = Number(env.PORT) || 8080;
+  server.listen(port, host, () => {
+    console.log(`poligona server on ${host}:${port}, tiles ${files.health.tiles.configured ? 'from Google' : 'from disk only (no token)'}${filesPort ? `, files on ${filesPort}` : ''}`);
+  });
+}
