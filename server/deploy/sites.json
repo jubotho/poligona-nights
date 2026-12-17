@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/jubotho/poligona-nights.git",
   "sites": [
-    { "branch": "main", "host": "poligona.net", "port": 8080 },
+    { "branch": "main", "host": "poligona.net", "port": 8080, "map": "sofia", "heapMb": 3000 },
     { "branch": "multiplayer", "host": "mp.poligona.net", "port": 8081 },
     { "branch": "tiles", "host": "tiles.poligona.net", "port": 8082, "map": "sofia", "heapMb": 3000 }
   ],
