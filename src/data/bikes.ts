@@ -44,6 +44,12 @@ export const MOTORBIKES = {
    * its side slides to a stop at `bikeSlide` m/s². Nobody is hurt: nobody bleeds, nobody dies.
    */
   throw: { at: 7, atPlayer: 13, keep: 0.6, up: 0.12, upMost: 3, bounce: 0.5, slide: 20, bikeSlide: 30, lie: 1.4, getUp: 1.1, gravity: 9.8 },
+  /**
+   * How much tighter than a real bike a lean turns it: the lean is the one a real bike
+   * would show, the turn this many times as tight (a real one at speed swings wider than a
+   * car turns, and felt sluggish to play).
+   */
+  turn: 3,
   /** A bike nobody rides leans on its side stand (radians, to the left). */
   stand: 0.2,
   /** How far below the seat a rider's eyes are when tucked and upright (m above the seat). */

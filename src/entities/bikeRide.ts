@@ -1,11 +1,13 @@
 import { M, approach, clamp, clamp01, lerp } from '../core/math';
+import { MOTORBIKES } from '../data/bikes';
 import type { VehicleDef } from '../data/vehicles';
 
 /**
  * How a motorbike rides (`VehicleDef.bike`). A bike turns by leaning: the rider asks for a
  * lean, the bike gets there at its `leanRate`, never past its `lean`, and the lean and the
  * speed make the turn (tan lean = v² / (r g)): fast, a lean makes a wide sweep; slow, the
- * same lean a tight one. Walking pace, the bars turn the wheel as on a bicycle.
+ * same lean a tight one; the turn is `MOTORBIKES.turn` times as tight as a real bike's, the
+ * lean the real one. Walking pace, the bars turn the wheel as on a bicycle.
  *
  * The bike's whole state is the front wheel's angle (`Vehicle.steerAngle`), which the turn
  * the lean makes gives: the lean is worked back out of it and the speed (`bikeLean`), so a
@@ -14,7 +16,8 @@ import type { VehicleDef } from '../data/vehicles';
  * worked out of the throttle and the speed, never kept.
  */
 
-const G = 9.81;
+/** Gravity, made as much stronger as a lean turns tighter than a real bike's. */
+const G = 9.81 * MOTORBIKES.turn;
 /** Below this (m/s) the bars turn the wheel directly; above `LEAN_FROM` + `LEAN_RAMP` the lean alone steers. */
 const LEAN_FROM = 1.5;
 const LEAN_RAMP = 3.5;

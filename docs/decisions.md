@@ -135,6 +135,12 @@ slide on the road that stops within a few metres), the bike down on its side scr
 a stop over a third of the way it did (`MOTORBIKES.throw.bikeSlide`), and a player is
 thrown only by a knock past `atPlayer` (a rider of the traffic still past `at`).
 
+**Bikes turn tighter than real ones.** The owner: "моторите завиват прекалено малко,
+трябва да са по-маневрени / добре се накланят, но завиването е малко". The lean stays
+the one a real bike shows; the turn it makes is `MOTORBIKES.turn` (3) times as tight
+(the lean and the turn worked out with gravity that many times stronger), so a bike now
+turns tighter than a car at any speed, where a real one at speed swung wider.
+
 **A crash knocks parts off a car.** The owner, after the dents: "може ли на колите,
 когато се блъскат, да им се чупят разни брони, да падат цели детайли, като по
 кармагедон играта". Only the idea is taken (parts that hang, then fall and lie on the

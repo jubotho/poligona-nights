@@ -76,9 +76,16 @@ describe('a motorbike rides by its own physics', () => {
     ride(v, 1.5, { steer: 1, throttle: 0.2 });
     const lean = bikeLean(v.def, v.speed, v.steerAngle);
     expect(lean).toBeCloseTo(v.def.bike!.lean, 1);
-    // the turn is the one the lean makes at this speed: tan(lean) = v ω / g
+    // the turn is the one the lean makes at this speed, `turn` times as tight as a real
+    // bike's: tan(lean) = v ω / (g turn)
     const vs = v.speed / M;
-    expect(Math.abs(v.omega)).toBeCloseTo((9.81 * Math.tan(lean)) / vs, 1);
+    expect(Math.abs(v.omega)).toBeCloseTo((9.81 * MOTORBIKES.turn * Math.tan(lean)) / vs, 1);
+    // tighter than a car turns at this speed
+    const car = bike('octavia');
+    car.vx = car.speed = v.speed;
+    ride(car, 1.5, { steer: 1, throttle: 0.6 });
+    expect(car.speed).toBeGreaterThan(v.speed * 0.9);
+    expect(vs / Math.abs(v.omega)).toBeLessThan((car.speed / M / Math.abs(car.omega)) * 0.8);
     // let go: it stands up again
     ride(v, 1.5, { throttle: 0.2 });
     expect(Math.abs(bikeLean(v.def, v.speed, v.steerAngle))).toBeLessThan(0.05);
