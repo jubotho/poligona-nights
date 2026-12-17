@@ -12,6 +12,7 @@ import { Seat } from '../src/net/Seat';
 import type { WorldNews } from '../src/net/snapshot';
 import { SoundCues } from '../src/net/SoundCues';
 import { WorldMap } from '../src/world/WorldMap';
+import { Collector } from './collector';
 import { readMap } from './mapFiles';
 import { Metrics, watchGame } from './metrics';
 import { Pace, STEP, TICK_BUDGET_MS } from './pace';
@@ -28,8 +29,7 @@ export function loadWorld(mapDir: string): WorldMap {
   if (!map) throw new Error(`no baked map in ${mapDir} (npm run bake-map)`);
   const world = WorldMap.fromData(map.data, 'baked');
   // what a world builds the first time it is asked, built now: not in the first player's first steps
-  world.nav.warm();
-  world.pedNav.warm();
+  world.warm();
   return world;
 }
 
@@ -69,6 +69,8 @@ export class SharedWorld {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastPing = 0;
   private lastError = 0;
+  /** The full collection of memory, kept for when nobody plays. */
+  private readonly collector = new Collector();
   /** What the world costs and how it keeps its pace (the server's log, `/health`). */
   readonly metrics: Metrics;
 
@@ -81,6 +83,7 @@ export class SharedWorld {
     this.game = new Game(world, this.street, seed);
     this.game.shared = true;
     this.game.resetWorld();
+    this.game.places.warm();
     this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius)]));
     this.game.fx.onPopup = (p) => this.news.pops.push([p.text, Math.round(p.x), Math.round(p.y), p.color, p.size]);
     this.metrics = new Metrics(this.game, watchGame(this.game));
@@ -91,6 +94,8 @@ export class SharedWorld {
   }
 
   start(): void {
+    // the garbage of loading the map and making the world: gone before anyone plays
+    this.collector.now('the world is ready');
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
@@ -187,6 +192,7 @@ export class SharedWorld {
         return r;
       }),
     );
+    this.collector.tick(this.players, now);
     if (this.players === 0) {
       this.pace.reset();
       return;

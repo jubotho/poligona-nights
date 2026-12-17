@@ -586,6 +586,18 @@ export class WorldMap {
   private districts: { name: string; x: number; y: number }[] | undefined;
   private byId: Map<number, Landmark> | undefined;
 
+  /**
+   * Builds now what a world builds the first time it is asked (the road graphs' grids,
+   * the places by id, the neighbourhoods): on a city each takes a moment, so the game
+   * server does it before anyone plays, never in a step.
+   */
+  warm(): void {
+    this.nav.warm();
+    this.pedNav.warm();
+    this.byId ??= new Map(this.landmarks.map((l) => [l.id, l]));
+    this.districts ??= this.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind));
+  }
+
   /** `street`: only a place whose mapped address is on that street (two branches of one chain); `id`: that one. */
   findLandmark(name: string, street?: string, id?: number): Landmark | null {
     if (this.partial) this.asks++;

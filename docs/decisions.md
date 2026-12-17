@@ -44,6 +44,19 @@ loadtest -- --garbage`); they now use their cells again (`SpatialHashGrid.clear`
 the heap stands still. The full collection itself still takes half a second when it
 comes (the map is a gigabyte of small objects): it must come rarely.
 
+**The full collection is ours to time: when nobody plays.** With that merged too ("Слей
+и двата"), six players for two minutes on poligona.net still met one stall of 0.6 s (23
+steps lost). V8 itself asked for it, for two reasons its trace named: the buffers of the
+sockets' compression (16 KB each, alive just long enough to outlive the young
+generation: a megabyte a second that only a full collection frees, and V8 runs one for
+every 64 MB of them), and a server that leaves little garbage looks idle to it, so it
+collects in full "to give memory back" (its memory reducer). The compression now works
+in small buffers, node is started without the reducer (`NODE_FLAGS`,
+`server/collector.ts`), and the server runs the full collection itself once the last
+player has left. The same log showed a step of 85 ms each time someone with a job first
+appeared for a player: every player sorted the whole city's places out by kind for
+themselves; that is the world's now, done once at the start (`g.places`).
+
 **The shared world must hold several players on the whole city, and the server says how
 it is doing.** The first evening several people played together on poligona.net (six,
 on the map of all Sofia): "беше ИЗКЛЮЗИТЕЛНО неработещ мултиплеъра: прескачаше, коли се

@@ -141,7 +141,12 @@ listed in `server/deploy/sites.json` (branch, host, port).
   has), how late its timer came, steps of the world's time lost, the collector, the
   parts of the step that cost most, and for each player their line's round trip, how
   many of their commands waited, were dropped or found the queue empty. A step over
-  40 ms gets a line of its own at once, with its parts. Read them with
+  40 ms gets a line of its own at once, with its parts, and so does a collection that
+  stopped the world that long. The full collection of memory (half a second on a city)
+  is kept for when nobody plays (`server/collector.ts`: `world: memory collected in
+  full`), which needs node started with the switch there (a server started without it
+  says so in its first lines) and `outside=` in the line, the buffers, standing still
+  while people play. Read them with
   `journalctl -u poligona@main --since -1h | grep world:`; the last line's numbers are in
   `https://poligona.net/health`. To put it under load: `npm run loadtest -- --players 6
   --map <a baked map>` steps the world as the server does and times it, and
@@ -156,7 +161,8 @@ listed in `server/deploy/sites.json` (branch, host, port).
   disk to the bucket's `places/` and back down) and Caddy's certificates
   (`/var/lib/caddy/.local/share/caddy`, or Caddy asks for new ones before the DNS
   points at it). Then `CONTROL_BRANCH=main bash server/deploy/install.sh` from a
-  checkout of the repo. To keep the address (the DNS and the Google key's IP
+  checkout of the repo (again whenever that file's units change: a deploy does not
+  rewrite them). To keep the address (the DNS and the Google key's IP
   restriction), move its Elastic IP to the new machine.
 
 ### The places store

@@ -22,17 +22,34 @@ const TRIES = 48;
  * where it can be reached: on the map, out of walls and by a road of the core network.
  */
 export class Places {
-  private pickers = new Map<string, NearPicker<Landmark>>();
+  private pickers: Map<string, NearPicker<Landmark>> | null = null;
   private found: Landmark[] = [];
 
+  /** One for a world (`g.places`), for all its players: it is the whole map's places, sorted out once. */
   constructor(private readonly w: WorldMap) {}
 
-  private picker(kind: string): NearPicker<Landmark> {
-    let p = this.pickers.get(kind);
-    if (!p) {
-      const all = this.w.landmarks.filter((l) => l.kind === kind && l.name && this.w.inBounds(l.x, l.y));
-      this.pickers.set(kind, (p = new NearPicker(all, (l) => l, 100 * M)));
+  /**
+   * Sorts the map's places out by kind, in one pass over them all. Done the first time a
+   * place is asked for; a city's worth takes a moment, so the game server does it before
+   * anyone plays.
+   */
+  warm(): void {
+    if (this.pickers) return;
+    const byKind = new Map<string, Landmark[]>();
+    for (const l of this.w.landmarks) {
+      if (!l.name || !this.w.inBounds(l.x, l.y)) continue;
+      let list = byKind.get(l.kind);
+      if (!list) byKind.set(l.kind, (list = []));
+      list.push(l);
     }
+    this.pickers = new Map();
+    for (const [kind, all] of byKind) this.pickers.set(kind, new NearPicker(all, (l) => l, 100 * M));
+  }
+
+  private picker(kind: string): NearPicker<Landmark> {
+    this.warm();
+    let p = this.pickers!.get(kind);
+    if (!p) this.pickers!.set(kind, (p = new NearPicker<Landmark>([], (l) => l, 100 * M)));
     return p;
   }
 

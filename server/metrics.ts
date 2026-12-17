@@ -104,6 +104,7 @@ export class Metrics {
   private elu = performance.eventLoopUtilization();
   private readonly loop = monitorEventLoopDelay({ resolution: 10 });
   private lastSlow = 0;
+  private lastSlowMs = 0;
   /** The last window's numbers, for `/health`. */
   last: Record<string, number> = {};
 
@@ -120,7 +121,10 @@ export class Metrics {
         this.w.gc++;
         this.w.gcMs += e.duration;
         this.w.gcMax = Math.max(this.w.gcMax, e.duration);
-        if ((e as unknown as { detail?: { kind?: number } }).detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR) this.w.gcMajor++;
+        const major = (e as unknown as { detail?: { kind?: number } }).detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR;
+        if (major) this.w.gcMajor++;
+        // told at once, like a slow step: this is the world standing still
+        if (e.duration >= SLOW_STEP && this.game.slots.length) this.log(`world: the collector stopped everything for ${ms(e.duration)}ms (${major ? 'a full collection' : 'a small one'})`);
       }
     }).observe({ entryTypes: ['gc'] });
   }
@@ -136,9 +140,11 @@ export class Metrics {
     const parts = this.parts.take();
     for (const [k, v] of parts) this.w.parts.set(k, (this.w.parts.get(k) ?? 0) + v);
     if (took < SLOW_STEP) return;
+    // at most one a second, but never a worse one hidden behind a lesser
     const now = performance.now();
-    if (now - this.lastSlow < 1000) return;
+    if (now - this.lastSlow < 1000 && took <= this.lastSlowMs) return;
     this.lastSlow = now;
+    this.lastSlowMs = took;
     const what = [...parts].filter(([, v]) => v > 2).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${ms(v)}`);
     this.log(`world: slow step ${ms(took)}ms (${what.join(', ') || 'none of the watched parts: the collector, or the machine'})`);
   }
@@ -173,7 +179,8 @@ export class Metrics {
     const mean = steps.reduce((a, b) => a + b, 0) / Math.max(1, steps.length);
     const p99 = steps[Math.min(steps.length - 1, Math.floor(steps.length * 0.99))] ?? 0;
     const max = steps[steps.length - 1] ?? 0;
-    const heap = process.memoryUsage().heapUsed / 1e6;
+    const mem = process.memoryUsage();
+    const heap = mem.heapUsed / 1e6;
     const g = this.game;
     this.last = {
       seconds: Math.round(span), players: g.slots.length, cars: g.vehicles.length, people: g.npcs.length,
@@ -181,6 +188,8 @@ export class Metrics {
       slowSteps: steps.filter((s) => s > 1000 / 60).length, lostSteps: w.lost, tickLate: +w.late.toFixed(1),
       loopDelayMax: +(this.loop.max / 1e6).toFixed(1), busy: +elu.utilization.toFixed(3), cpu: +((cpu.user + cpu.system) / 1e6 / span).toFixed(3),
       gc: w.gc, gcMajor: w.gcMajor, gcMs: +w.gcMs.toFixed(1), gcMax: +w.gcMax.toFixed(1), heapMb: Math.round(heap),
+      // memory outside V8's heap that it is told of (buffers, compression): 64 MB more of it since the last full collection asks for one
+      outsideMb: +(mem.external / 1e6).toFixed(1), buffersMb: +(mem.arrayBuffers / 1e6).toFixed(1),
       snapshots: w.snaps, snapshotBytes: w.snapBytes, http: w.http, httpBytes: w.httpBytes,
     };
     // a world nobody played in this window has nothing to say
@@ -192,7 +201,7 @@ export class Metrics {
         `world: ${l.seconds}s players=${l.players} cars=${l.cars} people=${l.people}` +
           ` | steps=${l.steps} mean=${ms(mean)}ms p99=${ms(p99)}ms max=${ms(max)}ms over17ms=${l.slowSteps} lost=${l.lostSteps}` +
           ` | tick late max=${ms(w.late)}ms loop delay max=${ms(this.loop.max / 1e6)}ms busy=${Math.round(elu.utilization * 100)}% cpu=${Math.round((l.cpu ?? 0) * 100)}%` +
-          ` | gc=${l.gc} major=${l.gcMajor} ${ms(w.gcMs)}ms max=${ms(w.gcMax)}ms heap=${l.heapMb}MB` +
+          ` | gc=${l.gc} major=${l.gcMajor} ${ms(w.gcMs)}ms max=${ms(w.gcMax)}ms heap=${l.heapMb}MB outside=${l.outsideMb}MB (buffers ${l.buffersMb})` +
           ` | snaps=${w.snaps} ${ms(w.snapMs / Math.max(1, w.snaps))}ms each ${Math.round(w.snapBytes / 1024)}KB` +
           ` | http=${w.http} ${(w.httpBytes / 1e6).toFixed(1)}MB` +
           ` | parts(ms): ${parts.join(', ')}` +

@@ -152,16 +152,20 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   `ack` and letting the browser step a little faster or slower would avoid both.
 - **Nothing a step does may grow with the map.** The server steps the whole city for
   everyone on one thread: a step that takes 50 ms is a jump on every player's screen.
-  Routes are bounded (`systems/Routes.ts`); still found in one go, with a cap: a police
+  Routes are bounded (`systems/Routes.ts`), and what a world builds the first time it is
+  asked is built before anyone plays (`WorldMap.warm`, `g.places.warm`: add to them, never
+  build from the whole map in a step); still found in one go, with a cap: a police
   car's way (`VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
   time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
 - **A full collection of the server's memory stops the world for half a second.** The
   map is over a gigabyte of small objects, and the collector's full run walks them all
-  (about 0.5 s on the machine's two cores). It runs when memory that outlived the young
-  generation piles up, so a step must leave none behind (the grids of what moves no
-  longer do: `SpatialHashGrid.clear`; `npm run loadtest -- --garbage F` shows who does).
-  It still comes now and then; the map kept as numbers in typed arrays would make it
-  short, and the tiles downloaded in the same process add to it.
+  (about 0.5 s on the machine's two cores). So it is run when nobody plays
+  (`server/collector.ts`), and while people play V8 runs one only when memory that
+  outlived the young generation has piled up: in its heap (a step must leave little
+  behind: `npm run loadtest -- --garbage F` shows who does, now mostly the snapshots) or
+  outside it (buffers: `outside` in the server's line must stand still). A session that
+  never empties still meets one in the end; the map kept as numbers in typed arrays
+  would make it short, and the tiles downloaded in the same process add buffers.
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what
@@ -213,7 +217,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a kind of mapped place (the Bulgarian word put before its name, its group, whether jobs may send you there) | one entry in `PLACE_KINDS` in `src/data/placeKinds.ts`; every kind on the map: `docs/places-inventory.md` (`node scripts/places-inventory.mjs`) |
-| a small job someone on the street asks for (who asks, where they stand, the places it names by kind and distance, its hours, its variants and lines; a leg's own time: `leg`; a load that breaks: `fragile`) | one entry in `JOB_TEMPLATES` in `src/data/jobs.ts`; how often people appear: `ENCOUNTERS`. Filled in from the real map by `systems/JobGenerator.ts` (places: `world/Places.ts`), met through `game/Encounters.ts`, run as a quest (`QuestSystem.offer`); the red arrow is `Gps.main`, the blue one to jobs `Gps.side` |
+| a small job someone on the street asks for (who asks, where they stand, the places it names by kind and distance, its hours, its variants and lines; a leg's own time: `leg`; a load that breaks: `fragile`) | one entry in `JOB_TEMPLATES` in `src/data/jobs.ts`; how often people appear: `ENCOUNTERS`. Filled in from the real map by `systems/JobGenerator.ts` (places: `g.places`, `world/Places.ts`, one for the world), met through `game/Encounters.ts`, run as a quest (`QuestSystem.offer`); the red arrow is `Gps.main`, the blue one to jobs `Gps.side` |
 | a quest objective kind | `STEP_HANDLERS` in `src/systems/QuestSystem.ts` |
 | how cars take damage, burn and blow up (fire, wrecks, the blast, tyre marks) | `systems/CarDamage.ts` (the world's); getting in and out, a player's own car: `game/VehicleUse.ts` (on the `Slot`) |
 | how a hit car shows a dent where it was hit (looks only: how hard a knock must be, how deep, how many a car keeps, the bowl's shape, which kinds of body dent how much) | `DENTS` in `src/data/dents.ts`; made where a crash's damage is worked out (`CarDamage.dent`, `systems/Dents.ts`: numbers on `Vehicle.dents`, `dentRev`), never in a browser running ahead; told only when they change (`dents` in the snapshot, `net/dentRow.ts`); a repair clears them, a save does not keep them; pressed into the car's own merged body at its first dent and at each change (`render/three/DentedBody.ts`: made finer round the dents by `refine.ts`, shaped by `dentShape.ts`), the same draw calls |
@@ -266,6 +270,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured. What a player sees of their own line, faintly after the frames a second: `UiState.line` (`net/SharedClient.ts`), `TEXT.hud.line` |
 | something the page tells our server about itself (today: the tab was killed by the phone while playing, no error and no event) | what `main.ts` puts in the note of `core/Breadcrumb.ts`; a `[gone]` line in the server's log (`server/gone.ts`) |
+| when the game server's memory is collected in full (never while people play: the switches node is started with, the collection once the world is empty) | `server/collector.ts` (`NODE_FLAGS`, also in `server/deploy/deploy.sh` and `npm run server`; the unit that reads them: `server/deploy/install.sh`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),

@@ -21,6 +21,7 @@ import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
 import { DayClock } from './systems/DayClock';
 import { TrafficSystem } from './systems/TrafficSystem';
+import { Places } from './world/Places';
 import { Rooms } from './world/Rooms';
 import type { RoomTold } from './world/Rooms';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
@@ -86,6 +87,8 @@ export class Game {
   readonly clock: DayClock;
   /** The routes being looked for, a little each step. */
   readonly routes = new Routes();
+  /** The map's places by kind, to pick a real one near a point (jobs name them). */
+  readonly places: Places;
 
   /** Simulation time in seconds. */
   time = 0;
@@ -107,6 +110,7 @@ export class Game {
     told?: WorldTold,
   ) {
     this.rng = new Rng(seed);
+    this.places = new Places(world);
     this.clock = new DayClock((ph) => {
       this.broadcast('TIME_OF_DAY_CHANGED', { phase: ph.id });
       for (const s of this.slots) if (s.state === 'playing') s.messages.notify(ph.name, ph.accent);

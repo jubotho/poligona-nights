@@ -78,6 +78,8 @@ deploy_site() { # branch port [map]
   fi
   local env=/etc/poligona/$branch.env restart=0
   printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "$env.new"
+  # how node is started (the unit's $NODE_FLAGS): when memory is collected in full, server/collector.ts
+  printf 'NODE_FLAGS=--no-memory-reducer\n' >> "$env.new"
   # a wide map and the room it needs (the server holds all of it); without one on the disk
   # the server plays on the district its build baked
   if [ -n "$map" ]; then

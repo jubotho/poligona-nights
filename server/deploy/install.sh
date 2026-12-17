@@ -41,7 +41,7 @@ EnvironmentFile=/etc/poligona/%i.env
 EnvironmentFile=-/etc/poligona/secrets.env
 Environment=TILES_CACHE_DIR=/var/lib/poligona/tiles
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/env node /opt/poligona/sites/%i/current/server/main.js
+ExecStart=/usr/bin/env node $NODE_FLAGS /opt/poligona/sites/%i/current/server/main.js
 Restart=always
 RestartSec=2
 
