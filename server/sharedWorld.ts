@@ -24,7 +24,11 @@ const MAX_STEPS = 5;
 export function loadWorld(mapDir: string): WorldMap {
   const map = readMap(mapDir, { noView: true });
   if (!map) throw new Error(`no baked map in ${mapDir} (npm run bake-map)`);
-  return WorldMap.fromData(map.data, 'baked');
+  const world = WorldMap.fromData(map.data, 'baked');
+  // what a world builds the first time it is asked, built now: not in the first player's first steps
+  world.nav.warm();
+  world.pedNav.warm();
+  return world;
 }
 
 interface Client {

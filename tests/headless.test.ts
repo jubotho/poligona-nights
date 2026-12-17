@@ -8,6 +8,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
 import { QUESTS } from '../src/data/quests';
+import { WORLD_CONFIG } from '../src/data/world';
 import type { StoryQuestDef } from '../src/data/quests';
 import { Game } from '../src/Game';
 import type { Slot } from '../src/game/Slot';
@@ -50,6 +51,107 @@ function drive(game: { g: Game; me: Slot }, seconds: number): { x: number; y: nu
 /** Moving ambient cars within `r` of a point. */
 const trafficNear = (g: Game, x: number, y: number, r: number): number =>
   g.vehicles.filter((v) => v.alive && v.brain?.kind === 'traffic' && dist(v.x, v.y, x, y) < r).length;
+
+describe('the GPS', () => {
+  /** How many routes were looked for while `fn` ran. */
+  function searches(g: Game, fn: () => void): number {
+    const nav = g.world.nav;
+    const search = nav.search.bind(nav);
+    let n = 0;
+    nav.search = (...a: Parameters<typeof search>) => {
+      n++;
+      return search(...a);
+    };
+    fn();
+    nav.search = search;
+    return n;
+  }
+  const steps = (g: Game, n: number): void => {
+    for (let i = 0; i < n; i++) g.step(1 / 60);
+  };
+
+  it('looks for a route once and keeps it while the player follows it; leaving it, or a new end, looks again', () => {
+    const { g, me } = headlessGame(3);
+    me.state = 'playing';
+    const p = me.player;
+    const car = p.vehicle!;
+    const put = (x: number, y: number): void => {
+      car.place(x, y, car.angle);
+      car.vx = car.vy = 0;
+      p.place(x, y, p.angle);
+    };
+    // somewhere a good way off, by road
+    const nav = g.world.nav;
+    const from = nav.nearestCore(p.x, p.y)!;
+    const far = [...nav.nodes].filter((n) => n.core).sort((a, b) => dist(b.x, b.y, from.x, from.y) - dist(a.x, a.y, from.x, from.y))[40]!;
+    let asked = searches(g, () => {
+      me.gps.toggleWaypoint(far.x, far.y, 0);
+      steps(g, 240);
+    });
+    expect(asked).toBe(1);
+    const path = me.gps.path;
+    expect(path.length).toBeGreaterThan(10);
+    expect(dist(path[0]!.x, path[0]!.y, p.x, p.y)).toBeLessThan(40 * M);
+    expect(dist(path[path.length - 1]!.x, path[path.length - 1]!.y, far.x, far.y)).toBeLessThan(1 * M);
+
+    // carried along the route: it only gets shorter, nothing is looked for
+    const along = path[6]!;
+    asked = searches(g, () => {
+      put(along.x, along.y);
+      steps(g, 120);
+    });
+    expect(asked).toBe(0);
+    expect(me.gps.path.length).toBeLessThan(path.length);
+    expect(me.gps.path.length).toBeGreaterThan(2);
+    expect(dist(me.gps.path[0]!.x, me.gps.path[0]!.y, p.x, p.y)).toBeLessThan(40 * M);
+
+    // put down well off the route: a new one, from there
+    const off = [...nav.nodes].filter((n) => n.core && me.gps.path.every((q) => dist(q.x, q.y, n.x, n.y) > 150 * M))[0]!;
+    asked = searches(g, () => {
+      put(off.x, off.y);
+      steps(g, 240);
+    });
+    expect(asked).toBe(1);
+    expect(dist(me.gps.path[0]!.x, me.gps.path[0]!.y, off.x, off.y)).toBeLessThan(40 * M);
+
+    // a new end: the old route is gone at once, the new one comes
+    const other = [...nav.nodes].filter((n) => n.core && dist(n.x, n.y, far.x, far.y) > 600 * M && dist(n.x, n.y, p.x, p.y) > 600 * M)[0]!;
+    me.gps.toggleWaypoint(other.x, other.y, 0);
+    steps(g, 240);
+    const end = me.gps.path[me.gps.path.length - 1]!;
+    expect(dist(end.x, end.y, other.x, other.y)).toBeLessThan(1 * M);
+  });
+
+  it('never spends more than the step\'s allowance on routes, however many players ask', () => {
+    const g = headlessWorld(5);
+    const players = [join(g), join(g), join(g), join(g)];
+    const nav = g.world.nav;
+    let most = 0;
+    const search = nav.search.bind(nav);
+    const jobs: ReturnType<typeof search>[] = [];
+    nav.search = (...a: Parameters<typeof search>) => {
+      const job = search(...a);
+      jobs.push(job);
+      return job;
+    };
+    const far = [...nav.nodes].filter((n) => n.core);
+    players.forEach((s, i) => {
+      s.state = 'playing';
+      const to = far[(i * 977 + 13) % far.length]!;
+      s.gps.toggleWaypoint(to.x, to.y, 0);
+    });
+    let before = 0;
+    for (let i = 0; i < 600; i++) {
+      g.step(1 / 60);
+      const now = jobs.reduce((a, j) => a + j.expanded, 0);
+      most = Math.max(most, now - before);
+      before = now;
+    }
+    // each asks at once for a little, then all share the step's allowance
+    expect(most).toBeLessThanOrEqual(WORLD_CONFIG.routes.perStep + players.length * WORLD_CONFIG.routes.atOnce);
+    for (const s of players) expect(s.gps.path.length).toBeGreaterThan(1);
+  });
+});
 
 describe('the simulation without a browser', () => {
   it('runs in Node: the streets fill and the commands drive the car', () => {

@@ -1,30 +1,58 @@
 import { TEXT } from '../data/text';
-import { M, dist } from '../core/math';
+import { WORLD_CONFIG } from '../data/world';
+import { M, closestT, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { Slot } from './Slot';
 import type { QuestMarker } from '../systems/QuestSystem';
+import type { PathSearch } from '../world/NavGraph';
 
 /** Where an arrow points; `side`: a job's (the blue arrow), not the main line's (the red one). */
 export type GpsTarget = QuestMarker & { label: string; side: boolean };
 
-/** The GPS: what the arrows point at, the route, the player's waypoint and street name. */
+/** How far along a kept route the player is looked for: this many junctions ahead, or this far (m). */
+const AHEAD = { nodes: 40, metres: 700 };
+
+/**
+ * The GPS: what the arrows point at, the route, the player's waypoint and street name.
+ *
+ * A route is looked for once (a little each step: `systems/Routes.ts`) and then kept: as
+ * the player drives it, what is behind them is dropped. It is looked for again only when
+ * they leave it, or its end moves.
+ */
 export class Gps {
   waypoint: Vec2 | null = null;
+  /** What the maps draw: from the player along the route to its end. */
   path: Vec2[] = [];
   streetName = '';
   private routeTimer = 0;
   private streetTimer = 0;
+  /** The kept route from the start of the stretch the player is on: the junctions still ahead, after the one behind. */
+  private route: Vec2[] = [];
+  /** Where the kept route leads, where it was asked from, and whether there was a way. */
+  private planned: { tx: number; ty: number; fx: number; fy: number; found: boolean } | null = null;
+  /** The route being looked for, and where to. */
+  private search: { job: PathSearch; tx: number; ty: number; fx: number; fy: number } | null = null;
 
   constructor(private readonly s: Slot) {}
 
   clear(): void {
     this.waypoint = null;
-    this.path = [];
+    this.forget();
   }
 
   /** Recompute the route on the next step (the target changed). */
   reroute(): void {
     this.routeTimer = 0;
+    this.forget();
+  }
+
+  /** No route, kept or looked for. */
+  private forget(): void {
+    this.search?.job.cancel();
+    this.search = null;
+    this.planned = null;
+    this.route = [];
+    if (this.path.length) this.path = [];
   }
 
   /** What the route and the beacon lead to: the main line first, else the job being done. */
@@ -96,17 +124,77 @@ export class Gps {
       this.waypoint = null;
       s.messages.notify(TEXT.gps.reached, '#28e0ff');
     }
+    // a route looked for has been found (or there is none)
+    const found = this.search;
+    if (found?.job.done) {
+      this.search = null;
+      const nodes = found.job.path;
+      const ok = !!nodes && nodes.length >= 2;
+      // from where it was asked: the way to the first junction is part of the route
+      this.route = ok ? [{ x: found.fx, y: found.fy }, ...nodes.map((n) => ({ x: n.x, y: n.y }))] : [];
+      this.planned = { tx: found.tx, ty: found.ty, fx: found.fx, fy: found.fy, found: ok };
+      if (!ok) this.path = [];
+      this.routeTimer = 0;
+    }
     if (this.routeTimer > 0) return;
     this.routeTimer = 0.7;
     const t = this.target();
-    this.path = [];
-    if (!t) return;
+    if (!t) {
+      this.forget();
+      return;
+    }
+    const cfg = WORLD_CONFIG.routes;
+    const p = this.planned;
+    // the kept route still leads to where the arrow points
+    const same = !!p && dist(p.tx, p.ty, t.x, t.y) < cfg.moved * M;
+    // and the player is on it: only what is behind them is dropped
+    if (same && p!.found && this.follow(f, t)) return;
+    // there was no way from here: asked for again once the player is somewhere else
+    if (same && !p!.found && dist(p!.fx, p!.fy, f.x, f.y) < cfg.retry * M) return;
+    // one search at a time: an end that keeps moving must not keep every search from finishing
+    if (this.search) return;
+    // the arrow points somewhere else now: the old route is not drawn while the new one is looked for
+    if (p && !same && dist(p.tx, p.ty, t.x, t.y) > cfg.offRoute * M) {
+      this.route = [];
+      this.path = [];
+    }
     const nav = s.g.world.nav;
     const a = nav.nearestCore(f.x, f.y, 150 * M),
       b = nav.nearestCore(t.x, t.y, 150 * M);
-    if (!a || !b) return;
-    const route = nav.findPath(a, b);
-    if (!route || route.length < 2) return;
-    this.path = [{ x: f.x, y: f.y }, ...route.map((n) => ({ x: n.x, y: n.y })), { x: t.x, y: t.y }];
+    if (!a || !b) {
+      this.planned = { tx: t.x, ty: t.y, fx: f.x, fy: f.y, found: false };
+      this.route = [];
+      this.path = [];
+      return;
+    }
+    this.search = { job: s.g.routes.ask(nav, a, b), tx: t.x, ty: t.y, fx: f.x, fy: f.y };
+  }
+
+  /**
+   * Is the player still on the kept route? Then what they have passed is dropped and the
+   * path is drawn from where they are. Looked for only a little way along it: a route
+   * that doubles back on itself must not be cut short.
+   */
+  private follow(f: Vec2, t: Vec2): boolean {
+    const r = this.route;
+    let best = Infinity,
+      at = -1,
+      along = 0;
+    for (let i = 0; i < r.length && i < AHEAD.nodes && along < AHEAD.metres * M; i++) {
+      const a = r[i]!,
+        b = r[i + 1] ?? t;
+      const k = closestT(f.x, f.y, a.x, a.y, b.x, b.y);
+      const d = dist(f.x, f.y, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
+      if (d < best) {
+        best = d;
+        at = i;
+      }
+      along += dist(a.x, a.y, b.x, b.y);
+    }
+    if (at < 0 || best > WORLD_CONFIG.routes.offRoute * M) return false;
+    // the stretch the player is on stays (its far end is the next junction to draw to)
+    if (at > 0) this.route = r.slice(at);
+    this.path = [{ x: f.x, y: f.y }, ...this.route.slice(1), { x: t.x, y: t.y }];
+    return true;
   }
 }

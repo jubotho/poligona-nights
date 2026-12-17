@@ -1,10 +1,14 @@
 import type { Game } from '../Game';
 import { M, angleDiff, clamp, clamp01, dist, lerp } from '../core/math';
 import { hornOf } from '../data/sounds';
+import { WORLD_CONFIG } from '../data/world';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge } from '../world/NavGraph';
+
+/** A pursuit's way to where its player was last seen is found at once, so with a short breath. */
+const CHASE = WORLD_CONFIG.routes.chase;
 
 const tmpV: Vehicle[] = [];
 const tmpN: Npc[] = [];
@@ -365,7 +369,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
       const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
       const lead = aware ? 1.2 : 0;
       const to = nav.nearestCore(goalX + t.vx * lead, goalY + t.vy * lead, 120 * M);
-      b.path = from && to ? (nav.findPath(from, to) ?? []) : [];
+      b.path = from && to ? (nav.findPath(from, to, CHASE.visits, CHASE.haste) ?? []) : [];
       b.pathI = b.path.length > 1 ? 1 : 0;
     }
     let node = b.path[b.pathI];

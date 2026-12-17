@@ -14,6 +14,22 @@ the repository is public.
 
 ## 2026-12-17
 
+**The shared world must hold several players on the whole city, and the server says how
+it is doing.** The first evening several people played together on poligona.net (six,
+on the map of all Sofia): "беше ИЗКЛЮЗИТЕЛНО неработещ мултиплеъра: прескачаше, коли се
+връщаха назад, напред, все едно назад във времето… ако нямаш достатъчно метрики - добави
+си, но трябва да го оправим". The server's log had nothing to tell what had happened, so
+it now writes a line every ten seconds while anyone plays (how long the steps took, how
+late its timer came, steps and commands lost, the collector, each player's line:
+`server/metrics.ts`) and a line at once for a step that took far too long; `npm run
+loadtest` and `scripts/loadtest/bots.mjs` play several players against it. Measured
+with them: each player's GPS looked for its route anew every 0.7 s, over the whole
+city's streets since that morning (a route of 8 km: 15 to 30 ms here, three times that
+on the server, the whole world standing still meanwhile), and a step that long loses
+the world's time and the players' commands, which is what was seen. A route is now
+looked for once, a little each step within an allowance all the players share
+(`systems/Routes.ts`), and kept while the player follows it.
+
 **Every vehicle sounds like a real engine.** The owner found all four recorded engines
 "доста готини" and approved every download from the free bundles: "сваляй на воля и
 вкарвай в симулатора… колкото повече и по-яки, толкова по-добре"; the owner listens on

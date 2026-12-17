@@ -59,6 +59,19 @@ export const WORLD_CONFIG = {
   policeStation: { kind: 'landmark', name: 'пл. Тракия', snap: 'curb', fallback: rel(0.1, 0.65) } as AnchorSpec,
   startingCash: 250,
   /**
+   * Looking for a way through the streets. A route may lead across the whole city, so it is
+   * looked for a little each step (`systems/Routes.ts`): `perStep` junctions visited a step
+   * for all the players together (what a step may spend on routes, however many ask),
+   * `atOnce` of them the moment one is asked for (a way to somewhere near is there at
+   * once). The GPS keeps a route while the player is within `offRoute` metres of it and
+   * its end has not moved by `moved` metres, and after finding no way tries again once the
+   * player has gone `retry` metres. A police car's way to where its player was last seen is
+   * found at once, so it is short of breath: `chase.visits` junctions at most, leaning
+   * `chase.haste` times harder towards the goal than the quickest way would (1: the
+   * quickest way; 2 finds one a few percent slower five times sooner).
+   */
+  routes: { perStep: 1000, atOnce: 400, offRoute: 45, moved: 25, retry: 150, chase: { visits: 6000, haste: 2 } },
+  /**
    * Your car: the BMW M5, the fastest in the game. A new game starts behind its wheel
    * (`startInside`). It is yours (driving off in it is no theft), it is never cleared away,
    * and a new one is waiting at `at` after a wreck.
