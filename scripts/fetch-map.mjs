@@ -131,7 +131,9 @@ async function fetchPiece(piece) {
   if (process.argv.includes('--offline')) throw new Error(`--offline, and no kept answer ${kept}`);
   const QUERY = query(piece);
   let lastErr;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // a wide area takes many requests and Overpass has bad hours: wait longer each time, for a long while
+  const attempts = WIDE ? 12 : 4;
+  for (let attempt = 0; attempt < attempts; attempt++) {
     for (const url of ENDPOINTS) {
       try {
         process.stdout.write(`→ ${url} … `);
@@ -161,7 +163,7 @@ async function fetchPiece(piece) {
         lastErr = err;
       }
     }
-    const wait = 15 * (attempt + 1);
+    const wait = (WIDE ? 40 : 15) * (attempt + 1);
     console.log(`  all endpoints busy, waiting ${wait}s before retrying…`);
     await new Promise((r) => setTimeout(r, wait * 1000));
   }

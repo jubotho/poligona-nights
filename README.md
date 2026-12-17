@@ -15,8 +15,9 @@ are no weapons and no blood, the police only arrest, and cars pass through peopl
   switches to first person and back. A phone plays in third person only.
 - Vite + TypeScript (strict) + Vitest. One runtime dependency: `three`.
 - Characters, vehicles, effects, UI and all sound are procedural.
-- Real OpenStreetMap geometry (≈700 roads, ≈230 buildings, real street and
-  landmark names) baked into `public/poligona_map.json`
+- Real OpenStreetMap geometry (real streets, buildings, street and landmark names),
+  built once into a world and cut into cells (`npm run bake-map`); a player's browser
+  holds only the cells round them
 - Fixed 60 Hz simulation with interpolated rendering
 - Content (vehicles, people, dialogs, missions) lives in `src/data/`
 
@@ -30,16 +31,41 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-The baked map is committed, so no network access is needed to play. To refresh it
-from OpenStreetMap:
+The district's street data is committed (`data/map/`), and `npm run dev`, `build` and
+`check` bake it into the map's cells by themselves (`public/map/`, build output), so no
+network access is needed to play. To refresh the street data from OpenStreetMap:
 
 ```bash
-npm run fetch-map              # one Overpass request, writes public/poligona_map.json
-npm run fetch-map -- --offline # re-process the cached raw response, no network
+npm run fetch-map              # one Overpass request, writes data/map/osm.json
+npm run fetch-map -- --offline # re-process the kept answer, no network
 ```
 
-If `public/poligona_map.json` is missing at runtime the game makes a single live
-Overpass request, and if that fails too it generates a procedural district.
+If the baked map is missing at runtime the game makes a single live Overpass request,
+and if that fails too it generates a procedural district.
+
+### The map
+
+The world is built once, by the bake (`npm run bake-map`: streets joined into one
+network, parking, street lamps), and cut into cells 400 m a side: `index.json` and one
+file a cell. The game server reads them all; a player's browser asks our server
+(`/api/map/...`) only for the cells round its player and lets go of the ones left
+behind, so the map can grow to a city without the page growing with it.
+
+The district (`bbox` in `src/data/mapArea.json`) is the map in git: tests, `smoke` and
+a fresh clone play on it. The wide map (`city` there: Sofia inside the ring road) is
+too big for git, so it is made on a computer and handed to the machine:
+
+```bash
+npm run fetch-map -- --area city   # its streets, in pieces, a pause between; every answer is kept
+NODE_OPTIONS=--max-old-space-size=12000 npm run bake-map -- --area city
+AWS_PROFILE=poligona npm run push-map   # to S3; the machine switches to it within a minute
+```
+
+A site whose entry in `server/deploy/sites.json` has `"map": "sofia"` plays on it
+(`heapMb`: the memory its server may use); without a pushed map it plays on the
+district its own build baked. The aerial photos, the photographed parked cars and the
+tree crowns cover only the district: outside it the maps are drawn from the street
+data and cars park in the mapped car parks.
 
 ### Aerial imagery
 
@@ -102,7 +128,10 @@ listed in `server/deploy/sites.json` (branch, host, port).
   the machine reads it, the page never has it.
 - **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
-  within the hour (the shared world reads its parked cars from them too).
+  within the hour.
+- **A wide map** is not in git either: `npm run push-map` puts a bake in the bucket
+  (`map/<name>/<its id>/`), and the machine brings it down whole before it switches the
+  sites that play on it over (*The map* above).
 - **Trying the shared world locally:** `npm run build:server && npm run server` in one
   terminal, `npm run dev` in another (it forwards `/ws` to port 8080), then ОБЩ СВЯТ in
   the menu of two tabs.
@@ -226,8 +255,9 @@ where each kind of change goes (its extension-point table). `docs/decisions.md` 
 why. In short:
 
 ```text
-scripts/         fetch-map, fetch-imagery (bake the real district), smoke, showroom
-public/          poligona_map.json (baked OSM), imagery/ (aerial photos, baked)
+scripts/         fetch-map, fetch-imagery, map/ (bake the real district), smoke, showroom
+data/map/        the district's street data, photographed cars and tree crowns (what the bake reads)
+public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked)
 src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render
 src/Game.ts      simulation root: entities, systems, step order, spawning
 src/data/        all content and tunables (vehicles, people, story, text, phone, views)
