@@ -79,7 +79,7 @@ deploy_site() { # branch port [map]
   local env=/etc/poligona/$branch.env restart=0
   printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "$env.new"
   # how node is started (the unit's $NODE_FLAGS): when memory is collected in full, server/collector.ts
-  printf 'NODE_FLAGS=--no-memory-reducer\n' >> "$env.new"
+  printf 'NODE_FLAGS=--no-memory-reducer --heap-growing-percent=100\n' >> "$env.new"
   # a process of its own for the tiles, the places and the map (server/files.ts), where the site has a port for it
   local files_port
   files_port=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .filesPort // empty' "$SITES")
