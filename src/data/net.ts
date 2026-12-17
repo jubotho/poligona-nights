@@ -1,9 +1,10 @@
 /**
- * The grey arrows round the screen's centre, one to each other player in the shared world
- * with their name and how far: at most `max`, nearest first, none nearer than `near` m
- * (their name is over them there).
+ * The other players in the shared world, in grey: an arrow round the screen's centre to
+ * each, with their name and how far (none nearer than `near` m: their name is over them
+ * there), and a dot on the minimap (held at its rim) and on the Tab map (named). At most
+ * `max`, nearest first.
  */
-export const PLAYER_ARROWS = { max: 20, near: 14, color: '#a9adb6' };
+export const PLAYER_MARKS = { max: 20, near: 14, color: '#a9adb6' };
 
 /** How the shared world travels between the game server and the players' browsers (`src/net/`). */
 export const NET = {

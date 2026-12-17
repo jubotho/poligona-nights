@@ -4,7 +4,7 @@ import { getCharacter } from '../../data/characters';
 import { JOB_MARK } from '../../data/jobs';
 import type { GpsTarget } from '../../game/Gps';
 import { MAX_STARS } from '../../data/wanted';
-import { PLAYER_ARROWS } from '../../data/net';
+import { PLAYER_MARKS } from '../../data/net';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
@@ -266,7 +266,7 @@ export class StatusHud {
   gpsArrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     if (me.dialog.active || me.player.dead) return;
     for (const o of me.gps.players()) {
-      if (o.metres >= PLAYER_ARROWS.near) this.arrow(c, me, w, h, o, PLAYER_ARROWS.color, 1.24, 0.7, o.label);
+      if (o.metres >= PLAYER_MARKS.near) this.arrow(c, me, w, h, o, PLAYER_MARKS.color, 1.24, 0.7, o.label);
     }
     const main = me.gps.main();
     if (main) this.arrow(c, me, w, h, main, PINK, 1);

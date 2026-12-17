@@ -1,6 +1,7 @@
 import { TEXT } from '../../data/text';
 import { TAU } from '../../core/math';
 import { JOB_MARK } from '../../data/jobs';
+import { PLAYER_MARKS } from '../../data/net';
 import { TOUCH } from '../../data/phone';
 import type { AABB } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
@@ -103,6 +104,7 @@ export class Minimap {
       for (const n of me.g.npcs) if (n.active && n.type.faction === 'police') dot(n.x, n.y, 2.4, blink ? '#4d8dff' : '#ff3b4e');
     }
     for (const v of me.g.vehicles) if (v.brain?.faction === 'gang' && !v.wreck) dot(v.x, v.y, 3.2, '#ff4d5e');
+    for (const o of me.gps.players()) dot(o.x, o.y, 3.4, PLAYER_MARKS.color, true);
     if (me.gps.waypoint) dot(me.gps.waypoint.x, me.gps.waypoint.y, 4, CYAN, true);
     const target = me.quests.marker();
     if (target) {

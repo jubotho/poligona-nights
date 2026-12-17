@@ -4,6 +4,7 @@ import { M, TAU, dist, polylineLength } from '../../core/math';
 import type { AABB, Vec2 } from '../../core/math';
 import { getCharacter } from '../../data/characters';
 import { QUESTS } from '../../data/quests';
+import { PLAYER_MARKS } from '../../data/net';
 import { unproject } from '../../world/GeoProjection';
 import type { Rect } from '../../game/types';
 import type { Slot } from '../../game/Slot';
@@ -247,6 +248,20 @@ export class TacticalMap {
         c.arc(sx(v.x), sy(v.y), 5, 0, TAU);
         c.fill();
       }
+    }
+    for (const o of me.gps.players()) {
+      const x = sx(o.x),
+        y = sy(o.y);
+      if (!on(x, y)) continue;
+      c.fillStyle = '#05060c';
+      c.beginPath();
+      c.arc(x, y, 6.5, 0, TAU);
+      c.fill();
+      c.fillStyle = PLAYER_MARKS.color;
+      c.beginPath();
+      c.arc(x, y, 5, 0, TAU);
+      c.fill();
+      this.label(c, o.label, x, y - 11, `800 ${11 * u}px ${UI}`, '#ffffff', true);
     }
     // player
     c.save();

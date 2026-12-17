@@ -47,8 +47,11 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     // the point the camera orbits: over the right shoulder, or above the car
     const ox = px - fz * place.side,
       oz = pz + fx * place.side;
-    // a van, a lorry and its trailer: the camera rises over the roof and stands back past the load
-    const tall = car ? Math.max(0, (car.def.style.height ?? 1.5) - 1.5) * 1.2 : 0;
+    // a van, a lorry and its trailer: the camera rises over the roof, stands back past the
+    // load and looks down on it a little
+    const above = car ? Math.max(0, (car.def.style.height ?? 1.5) - 1.5) : 0;
+    const tall = above * (view.tall?.rise ?? 1.2);
+    const drop = above * (view.tall?.drop ?? 0);
     const long = car ? Math.max(0, Hitches.reachBehind(car.def) - 2.4) : 0;
     const oy = ground(px, pz) + place.up + tall + (car ? 0 : p.rz(alpha) * S);
     const dx = Math.cos(pitch) * fx,
@@ -63,7 +66,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     const cx = ox - dx * back,
       cz = oz - dz * back;
     camera.position.set(cx, Math.max(ground(cx, cz) + 0.35, oy - dy * back), cz);
-    camera.lookAt(ox + dx * 20, oy + dy * 20, oz + dz * 20);
+    camera.lookAt(ox + dx * 20, oy + dy * 20 - drop, oz + dz * 20);
     // back to a wall the camera ends up in the hero's head: look from the eyes instead
     out.body = car !== null || back > 1.1;
   },

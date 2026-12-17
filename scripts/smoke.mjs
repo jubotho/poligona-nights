@@ -715,6 +715,8 @@ try {
   const hasTrailer = await haul(200);
   await page.keyboard.up('d');
   await page.keyboard.up('w');
+  await page.waitForTimeout(400);
+  await shot('2d-lorry');
   const artic = await game(() => {
     const g = window.__game, me = window.__me, a = window.__artic, t = a.tractor;
     const out = { driving: me.player.vehicle === t, metres: Math.hypot(t.x - a.from.x, t.y - a.from.y) / 14, worst: a.worst, bend: a.bend };
@@ -1193,7 +1195,8 @@ async function sharedChecks() {
       if (touched < 0 && (stuck > 60 || (charge && Math.abs(d) > 1.5 && t - since > 1500))) [charge, since, stuck] = [!charge, t, 0];
       const go = touched < 0 || step - touched < 18;
       inp.hold('down', go && !charge);
-      inp.hold('up', go && charge);
+      // a knock, not a wreck: the cars start as random top cars, and one flat out from 22 m can catch fire
+      inp.hold('up', go && charge && v.speed < 11 * 14);
       inp.hold('left', go && (charge ? d < -0.03 : d > 0.03));
       inp.hold('right', go && (charge ? d > 0.03 : d < -0.03));
       if (touched >= 0 && step - touched > 90) break;

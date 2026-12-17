@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-17
 
+**Grey dots for the other players on both maps; the camera rides higher behind a lorry.**
+The owner: "сложи сиви точки на другите играчи и на картата" and "за камион мръдни
+камерата малко по-отгоре да се вижда, под по-плитък ъгъл". The minimap holds each other
+player's dot at its rim when they are further; the Tab map names them. Behind a van or a
+lorry the camera rises 2 m (was 1.2) for each metre the body stands above a car's and
+looks down on the load a little (`tall` in `src/data/views.ts`).
+
 **The old memory may double before V8 collects it.** With the files in a process of their
 own ("Слей PR 14"), two minutes of 590 requests in ten seconds no longer touched the
 world (its memory outside the heap stood at 24 MB, its thread did less). One full
@@ -22,6 +29,7 @@ machine's node (22) lets the old memory grow by only some 60 MB over the map's g
 before it collects. The switch that lets it double had been tried and dropped as not
 needed, on the evidence of a run on a newer node (26) on another machine, which grows
 its heap by its own rule: what the machine's node does is measured on the machine.
+
 **Grey arrows point to the other players.** The owner: "сложи сиви стрелки, които сочат
 към всеки един участник, до 20, с името му, като червената". Round the screen's centre,
 outside the red and the blue ones, smaller: one to each other player, nearest first, at

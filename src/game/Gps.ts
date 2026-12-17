@@ -1,5 +1,5 @@
 import { TEXT } from '../data/text';
-import { PLAYER_ARROWS } from '../data/net';
+import { PLAYER_MARKS } from '../data/net';
 import { WORLD_CONFIG } from '../data/world';
 import { M, closestT, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
@@ -96,7 +96,7 @@ export class Gps {
     return best;
   }
 
-  /** The other players in the world (the grey arrows), nearest first, each named; at most `PLAYER_ARROWS.max`. */
+  /** The other players in the world (the grey arrows), nearest first, each named; at most `PLAYER_MARKS.max`. */
   players(): (GpsTarget & { metres: number })[] {
     const s = this.s;
     const f = s.focus();
@@ -107,7 +107,7 @@ export class Gps {
       out.push({ x: p.x, y: p.y, radius: 0, kind: 'person', label: o.name, side: false, metres: dist(p.x, p.y, f.x, f.y) / M });
     }
     out.sort((a, b) => a.metres - b.metres);
-    return out.slice(0, PLAYER_ARROWS.max);
+    return out.slice(0, PLAYER_MARKS.max);
   }
 
   /** The objective of a job (not a story mission) being done. */
