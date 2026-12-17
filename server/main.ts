@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { GOOGLE_3D } from '../src/data/google3d';
+import { missingFlags } from './collector';
 import { GoneLog } from './gone';
 import { MapFiles, mapIndex } from './mapFiles';
 import { PlaceStore } from './places';
@@ -50,6 +51,7 @@ const gone = new GoneLog();
 const world = loadWorld(mapDir);
 const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
 console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
+if (missingFlags().length) console.log(`world: node was started without ${missingFlags().join(' ')}: full collections of memory will come while people play (server/collector.ts)`);
 
 const server = createServer((req, res) => {
   // what went out on this line for this request (one at a time on a line: Caddy does not pipeline)
@@ -74,7 +76,14 @@ const server = createServer((req, res) => {
 });
 
 // the shared world: one line per player (Caddy passes /ws through)
-const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 512 } });
+// Snapshots are compressed (a phone's data plan), with small buffers: zlib's own are 16 KB, each filled
+// over many messages and so alive long enough to outlive the young generation: a megabyte a second of
+// buffers that only a full collection frees, and V8 runs one for every 64 MB of them (server/collector.ts)
+const sockets = new WebSocketServer({
+  noServer: true,
+  maxPayload: 64 * 1024,
+  perMessageDeflate: { threshold: 512, zlibDeflateOptions: { chunkSize: 4096 }, zlibInflateOptions: { chunkSize: 1024 } },
+});
 server.on('upgrade', (req, socket, head) => {
   if (new URL(req.url ?? '/', 'http://x').pathname !== '/ws') {
     socket.destroy();

@@ -12,6 +12,7 @@ import { Seat } from '../src/net/Seat';
 import type { WorldNews } from '../src/net/snapshot';
 import { SoundCues } from '../src/net/SoundCues';
 import { WorldMap } from '../src/world/WorldMap';
+import { Collector } from './collector';
 import { readMap } from './mapFiles';
 import { Metrics, watchGame } from './metrics';
 import { Pace, STEP, TICK_BUDGET_MS } from './pace';
@@ -68,6 +69,8 @@ export class SharedWorld {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastPing = 0;
   private lastError = 0;
+  /** The full collection of memory, kept for when nobody plays. */
+  private readonly collector = new Collector();
   /** What the world costs and how it keeps its pace (the server's log, `/health`). */
   readonly metrics: Metrics;
 
@@ -91,6 +94,8 @@ export class SharedWorld {
   }
 
   start(): void {
+    // the garbage of loading the map and making the world: gone before anyone plays
+    this.collector.now('the world is ready');
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
@@ -187,6 +192,7 @@ export class SharedWorld {
         return r;
       }),
     );
+    this.collector.tick(this.players, now);
     if (this.players === 0) {
       this.pace.reset();
       return;

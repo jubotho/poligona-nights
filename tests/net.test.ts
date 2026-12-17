@@ -14,6 +14,7 @@ import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
 import { clearDents } from '../src/systems/Dents';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
+import { Collector } from '../server/collector';
 import { Pace } from '../server/pace';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -44,6 +45,34 @@ function run(g: Game, seats: Seat[], seconds: number, held: StepCmd['held'][]): 
     for (const s of seats) s.afterStep();
   }
 }
+
+describe('the full collection of the server\'s memory', () => {
+  it('is run once nobody has played for a while, never while anyone plays, and not again until someone has', () => {
+    const lines: string[] = [];
+    let runs = 0;
+    const c = new Collector((l) => lines.push(l), () => (runs++, { ms: 480, freedMb: 62 }));
+    // an empty world that nobody has played in: nothing to collect
+    for (let t = 0; t < 60000; t += 8) c.tick(0, t);
+    expect(runs).toBe(0);
+    // people play for ten minutes: never
+    for (let t = 60000; t < 660000; t += 8) c.tick(t < 300000 ? 3 : 1, t);
+    expect(runs).toBe(0);
+    // the last one has left, another joins a second later (a page loaded again): not yet
+    for (let t = 660000; t < 661000; t += 8) c.tick(0, t);
+    for (let t = 661000; t < 670000; t += 8) c.tick(1, t);
+    expect(runs).toBe(0);
+    // empty for a few seconds: once, and told
+    for (let t = 670000; t < 800000; t += 8) c.tick(0, t);
+    expect(runs).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('480 ms');
+    expect(lines[0]).toContain('62 MB');
+    // and again only after the next session
+    for (let t = 800000; t < 802000; t += 8) c.tick(2, t);
+    for (let t = 802000; t < 900000; t += 8) c.tick(0, t);
+    expect(runs).toBe(2);
+  });
+});
 
 describe('the pace of the shared world', () => {
   const steps = (p: Pace): number => {

@@ -145,6 +145,18 @@ describe('Architecture', () => {
     }
   });
 
+  it('starts the game server with the switches its collector needs, on the machine and here', () => {
+    const read = (f: string): string => readFileSync(join(root, f), 'utf8');
+    const flags = /NODE_FLAGS = \[([^\]]+)\]/.exec(read('server/collector.ts'))![1]!.split(',').map((f) => f.trim().replace(/'/g, ''));
+    expect(flags.length).toBeGreaterThan(0);
+    const started = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts.server!;
+    for (const f of flags) {
+      expect(read('server/deploy/deploy.sh'), `deploy.sh: NODE_FLAGS with ${f}`).toMatch(new RegExp(`NODE_FLAGS=.*${f}`));
+      expect(started, `npm run server: ${f}`).toContain(f);
+    }
+    expect(read('server/deploy/install.sh')).toContain('node $NODE_FLAGS ');
+  });
+
   it('never puts a tiles token or key in the page: it asks only our server', () => {
     const page = [...sources('src'), 'public/google-tiles-sw.js'];
     for (const f of page) {
