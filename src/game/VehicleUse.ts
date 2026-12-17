@@ -12,6 +12,8 @@ import type { Slot } from './Slot';
 export class VehicleUse {
   /** The player's own car. */
   homeCar: Vehicle | null = null;
+  /** Which of `starterVehicle.vehicles` this player's car is. */
+  private homeId = '';
   /** The car the player last got into. */
   lastCar: Vehicle | null = null;
   private lastDriveX = 0;
@@ -157,9 +159,11 @@ export class VehicleUse {
   parkHomeCar(): void {
     const g = this.s.g;
     const cfg = WORLD_CONFIG.starterVehicle;
+    // one of the top cars, picked once: after a wreck the same one is waiting
+    this.homeId ||= g.rng.pick(cfg.vehicles);
     const at = this.freeSpotNear(g.world.resolveAnchor(cfg.at));
     g.clearSpot(at.x, at.y);
-    const v = g.spawnVehicle(cfg.vehicle, at.x, at.y, at.angle, { owner: this.s.id });
+    const v = g.spawnVehicle(this.homeId, at.x, at.y, at.angle, { owner: this.s.id });
     v.parked = true;
     v.persistent = true;
     v.playerOwned = true;

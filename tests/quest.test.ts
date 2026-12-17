@@ -603,7 +603,7 @@ describe('Mission content', () => {
       if (a.do === 'message') expect(CHARACTER_BY_ID[a.from]).toBeDefined();
     }
     for (const p of WORLD_CONFIG.pickups) expect(PICKUP_BY_ID[p.pickup]).toBeDefined();
-    expect(VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]).toBeDefined();
+    for (const id of WORLD_CONFIG.starterVehicle.vehicles) expect(VEHICLE_BY_ID[id]).toBeDefined();
     for (const v of Object.values(VEHICLE_BY_ID)) for (const c of [v.driver, ...v.crew]) expect(NPC_BY_ID[c]).toBeDefined();
   });
 
@@ -622,12 +622,11 @@ describe('Mission content', () => {
     }
   });
 
-  it('starts behind the wheel of the M5 on Tsarigradsko shose, heading out towards Mladost', () => {
+  it('starts behind the wheel of a top car on Tsarigradsko shose, heading out towards Mladost', () => {
     const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
     const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
-    const def = VEHICLE_BY_ID[WORLD_CONFIG.starterVehicle.vehicle]!;
     expect(WORLD_CONFIG.starterVehicle.startInside).toBe(true);
     expect(Math.hypot(car.x - start.x, car.y - start.y)).toBeLessThan(1);
     // in a lane of the boulevard, facing the way it drives (south-east), the Shell payphone ahead
@@ -638,10 +637,13 @@ describe('Mission content', () => {
     expect(Math.sin(car.angle)).toBeGreaterThan(0.5);
     const shell = world.resolveAnchor({ kind: 'landmark', name: 'Shell', snap: 'none' });
     expect(Math.hypot(shell.x - car.x, shell.y - car.y) / M).toBeLessThan(200);
-    // faster than anything common in traffic (only the rare sports cars beat it), and yours alone
-    expect(def.maxSpeed).toBeGreaterThanOrEqual(Math.max(...VEHICLES.filter((v) => v.trafficWeight >= 1).map((v) => v.maxSpeed)));
-    expect(def.trafficWeight + def.parkedWeight).toBe(0);
-    expect(def.colors).toHaveLength(1);
+    // each is faster than anything common in traffic, and none of them is common
+    const common = Math.max(...VEHICLES.filter((v) => v.trafficWeight >= 1).map((v) => v.maxSpeed));
+    for (const id of WORLD_CONFIG.starterVehicle.vehicles) {
+      const def = VEHICLE_BY_ID[id]!;
+      expect(def.maxSpeed, id).toBeGreaterThan(common);
+      expect(def.trafficWeight, id).toBeLessThan(1);
+    }
   });
 
   it('anchors every objective to the real Poligona map: on the map, out of walls, reachable by road', () => {

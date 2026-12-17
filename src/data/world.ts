@@ -72,11 +72,12 @@ export const WORLD_CONFIG = {
    */
   routes: { perStep: 1000, atOnce: 400, offRoute: 45, moved: 25, retry: 150, chase: { visits: 6000, haste: 2 } },
   /**
-   * Your car: the BMW M5, the fastest in the game. A new game starts behind its wheel
-   * (`startInside`). It is yours (driving off in it is no theft), it is never cleared away,
-   * and a new one is waiting at `at` after a wreck.
+   * Your car: one of the top cars, picked at random (`g.rng`) each time a player comes into
+   * the game. A new game starts behind its wheel (`startInside`). It is yours (driving off
+   * in it is no theft), it is never cleared away, and the same one is waiting at `at` after
+   * a wreck.
    */
-  starterVehicle: { vehicle: 'm5', at: START, startInside: true },
+  starterVehicle: { vehicles: ['m5', 'm4', 'mustang', 'rs6', 'gtr', 'amggt', 'p911', 'huracan'], at: START, startInside: true },
   playerLook: { shirt: '#c8473b', pants: '#27303d', skin: '#e2b48c', hair: '#2a2018', hat: 'none', hatColor: '#000000', build: 1.08 },
   pickups: [
     { pickup: 'medkit', at: { kind: 'landmark', name: 'Галантус', snap: 'curb', fallback: rel(0.06, 0.6) } },

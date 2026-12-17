@@ -391,10 +391,10 @@ courtyard) or `none`. Always give named anchors a
 ### Where the game starts, and the family car
 
 `playerStart` and `starterVehicle` in `src/data/world.ts` are anchors like any other.
-The game opens on ул. „Иван Абаджиев“ in front of бл. 55, beside the car named in
-`starterVehicle` (an entry of `src/data/vehicles.ts`). That car belongs to the player:
+The game opens behind the wheel on бул. „Цариградско шосе“, in one of the top cars listed
+in `starterVehicle.vehicles`, picked at random for each player. That car belongs to the player:
 driving off in it is not a theft, the ambient traffic never clears it away, and after a
-wreck a new one is parked in the same place once nobody is looking. The 3D camera looks
+wreck the same car is parked in the same place once nobody is looking. The 3D camera looks
 north, so keep the start beside a tall block, not straight north of it, or the game
 opens on a see-through building.
 

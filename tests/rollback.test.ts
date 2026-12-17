@@ -37,6 +37,18 @@ function put(v: Vehicle, of: { x: number; y: number; angle: number }, d: number,
 }
 
 /** Only the two players and their cars on the street, and nobody else comes. */
+/** Put a player behind the wheel of an M5 of their own where their car stands. */
+function inM5(g: Game, s: Slot): void {
+  const old = s.player.vehicle!;
+  s.vehicleUse.leave(true);
+  old.alive = false;
+  const v = g.spawnVehicle('m5', old.x, old.y, old.angle, { owner: s.id });
+  v.persistent = true;
+  v.playerOwned = true;
+  s.vehicleUse.homeCar = v;
+  s.vehicleUse.enter(v);
+}
+
 function alone(g: Game, a: Slot, b: Slot): void {
   const keep = new Set([a.player.vehicle, b.player.vehicle]);
   for (const v of g.vehicles) if (!keep.has(v)) v.alive = false;
@@ -59,6 +71,8 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
     other = new Seat();
   seat.receive(g, { t: 'join', name: 'Ана', save: null, touch }, new Set());
   other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+  // the drives below are measured for the M5: a new game picks a top car at random
+  for (const s of [seat.slot!, other.slot!]) inM5(g, s);
   arrange(g, seat.slot!, other.slot!);
   g.rebuildGrids();
 

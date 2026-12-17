@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-17
 
+**A new game starts in a random top car.** The owner: "направи старта да е със случайна
+кола, но от топ колите". Each player now comes in behind the wheel of one of the sports
+cars (`starterVehicle.vehicles`: M5, M4, Mustang, RS 6, GT-R, AMG GT, 911, Huracán),
+picked by the seeded `g.rng`, and finds the same one again after a wreck.
+
 **Nothing that moves buffers runs in the world's process.** With the collector tamed and on
 the server ("Пусни го"), six players played three and a half minutes on poligona.net with
 not one step lost. Then a real player joined, their browser asked for the tiles of their
