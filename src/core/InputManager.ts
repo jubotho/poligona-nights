@@ -1,5 +1,6 @@
 import { LOOK_SENSITIVITY } from '../data/views';
 import { TOUCH_FIRST, enterFullscreen, screenOn } from './Device';
+import { Tilt } from './Tilt';
 import { TouchInput } from './TouchInput';
 
 export type Action =
@@ -39,7 +40,9 @@ export class InputManager {
   readonly touch = TOUCH_FIRST;
   /** The fingers on the screen (made into commands by game/TouchControls.ts); null on a computer. */
   readonly touches: TouchInput | null;
-  /** Walking from a stick, -1..1 (x to the right, y towards the player); zero when unused. */
+  /** Steering by tilting the phone (core/Tilt.ts); null where no finger is the main pointer. */
+  readonly tilt: Tilt | null;
+  /** A stick, -1..1 (x to the right, y towards the player): walking, and x steers a car; zero when unused. */
   readonly stick = { x: 0, y: 0 };
   /** How far the view was turned this frame, radians (the captured mouse, a finger's drag). */
   readonly turn = { yaw: 0, pitch: 0 };
@@ -69,11 +72,14 @@ export class InputManager {
   constructor(private readonly target: HTMLCanvasElement | null) {
     if (!target) {
       this.touches = null;
+      this.tilt = null;
       return;
     }
+    this.tilt = this.touch ? new Tilt() : null;
     this.touches = this.touch
       ? new TouchInput(target, () => {
           this.gesture();
+          this.tilt?.gesture();
           if (this.awake) screenOn(true);
           if (this.fullscreenWanted) enterFullscreen();
         })

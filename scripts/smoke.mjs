@@ -1067,6 +1067,26 @@ async function phoneChecks() {
   await wait(() => !window.__me.input.isDown('right'), 3000);
   check('phone: a page that is covered lets go of the held buttons', heldBefore && !(await pg(() => window.__me.input.isDown('right'))));
   await finger('touchEnd', []);
+  // НАКЛОН: the phone itself is the wheel; the sensor is asked as the finger lifts, ◀ ▶ step aside
+  await tap(await button('tilt'), 6);
+  await wait(() => window.__me.input.tilt.on && !window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), 3000);
+  const tiltOn = await pg(() => ({ on: window.__me.input.tilt.on, arrows: window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), lit: window.__me.ui.touch.buttons.find((b) => b.def.id === 'tilt')?.on }));
+  // what the sensor says for a phone leaning back 30° and turned 20° to the right, as the page lies on this screen
+  await pg(() => {
+    const R = Math.PI / 180, a = (screen.orientation?.angle ?? 0) * R, k = Math.cos(30 * R);
+    const right = -Math.sin(20 * R) * k, up = Math.cos(20 * R) * k;
+    const ux = right * Math.cos(a) + up * Math.sin(a), uy = -right * Math.sin(a) + up * Math.cos(a);
+    const beta = Math.asin(uy), gamma = Math.asin(-ux / Math.cos(beta));
+    window.__smokeTilt = setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: beta / R, gamma: gamma / R })), 30);
+  });
+  await wait(() => (window.__me.player.vehicle?.input.steer ?? 0) > 0.55, 4000);
+  const tiltSteer = await pg(() => window.__me.player.vehicle?.input.steer);
+  await phone.screenshot({ path: `${outDir}/8-phone-tilt.jpg`, type: 'jpeg', quality: 80 });
+  await pg(() => clearInterval(window.__smokeTilt));
+  await tap(await button('tilt'), 6);
+  await wait(() => !window.__me.input.tilt.on && window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), 3000);
+  const tiltOff = await pg(() => ({ on: window.__me.input.tilt.on, arrows: window.__me.ui.touch.buttons.some((b) => b.def.id === 'steer_left'), steer: window.__me.input.stick.x }));
+  check('phone: НАКЛОН makes the phone the wheel (turned 20° of 30°: two thirds of the lock), and gives the ◀ ▶ back', tiltOn.on && !tiltOn.arrows && tiltOn.lit && tiltSteer > 0.55 && tiltSteer < 0.75 && !tiltOff.on && tiltOff.arrows && tiltOff.steer === 0, JSON.stringify({ tiltOn, tiltSteer, tiltOff }));
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);

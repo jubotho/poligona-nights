@@ -1,7 +1,8 @@
 import { buzz, safeArea } from '../core/Device';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
-import type { TouchMode } from '../data/phone';
+import { TEXT } from '../data/text';
+import type { TouchMode, TouchSetting } from '../data/phone';
 import type { Slot } from './Slot';
 import { hitRect } from './types';
 import type { TouchButton, TouchLayout } from './types';
@@ -42,6 +43,12 @@ export class TouchControls {
       s.session.save();
     }
     L.mode = this.mode();
+    const tilt = inp.tilt;
+    if (tilt?.on && tilt.failed()) {
+      // the player said no to the sensor, or the phone has none: the buttons steer again
+      tilt.set(false);
+      s.messages.notify(TEXT.notice.noTilt, '#ff4d5e');
+    }
     // a knock is felt as well as seen
     const jolt = s.camera.jolt;
     if (jolt - this.jolt > TOUCH.buzz.jolt) buzz(TOUCH.buzz.knock + TOUCH.buzz.knockMore * jolt);
@@ -58,6 +65,8 @@ export class TouchControls {
       if (f.isNew) f.owner = this.claim(f, w, h);
       this.feed(f, w, h);
     }
+    // the phone turned like a wheel steers the car
+    if (L.mode === 'car' && tilt?.on) inp.stick.x = tilt.steer;
     if (!L.stick && L.mode === 'foot') {
       const s = Math.min(w, h);
       const x = L.inset.l * TOUCH.thumbInset + TOUCH_STICK.x * s,
@@ -73,6 +82,12 @@ export class TouchControls {
     return s.player.vehicle ? 'car' : 'foot';
   }
 
+  /** A setting the phone keeps for itself: is it on, and can this phone do it at all. */
+  private setting(id: TouchSetting): { on: boolean; can: boolean } {
+    const tilt = this.s.input.tilt;
+    return id === 'tilt' ? { on: !!tilt?.on, can: !!tilt?.available } : { on: false, can: false };
+  }
+
   /** The buttons of this mode, where they are on this screen. */
   private place(w: number, h: number): void {
     const s = Math.min(w, h),
@@ -82,13 +97,14 @@ export class TouchControls {
     L.buttons.length = 0;
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
+      if ((def.unless && this.setting(def.unless).on) || (def.toggles && !this.setting(def.toggles).can)) continue;
       // bottom corners: under the thumbs, clear of the notch anyway
       const side = def.from[0] === 'b' ? TOUCH.thumbInset : 1;
       const cx = def.from[1] === 'l' ? ins.l * side + def.x * s : w - ins.r * side - def.x * s;
       const cy = def.from[0] === 't' ? ins.t + def.y * s : h - ins.b - def.y * s;
       const bw = def.w * s,
         bh = def.h * s;
-      L.buttons.push({ def, rect: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, label: def.context ? prompt.toUpperCase() : def.label, down: false });
+      L.buttons.push({ def, rect: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, label: def.context ? prompt.toUpperCase() : def.label, down: false, on: !!def.toggles && this.setting(def.toggles).on });
     }
   }
 
@@ -120,7 +136,17 @@ export class TouchControls {
     const b = this.buttonAt(f.x, f.y);
     if (b) {
       buzz(TOUCH.buzz.press);
-      if (!b.def.hold) inp.tap(b.def.action);
+      const tilt = inp.tilt;
+      if (b.def.toggles === 'tilt' && tilt) {
+        // as the finger lifts: an iPhone lets its sensor be asked for only from a gesture
+        // (InputManager asks right after); a finger already gone was a tap shorter than a frame
+        const flip = (): void => {
+          tilt.set(!tilt.on);
+          s.messages.notify(tilt.on ? TEXT.notice.tiltOn : TEXT.notice.tiltOff, '#28e0ff');
+        };
+        if (f.up) flip();
+        else f.lifted = flip;
+      } else if (!b.def.hold && b.def.action) inp.tap(b.def.action);
       return 'b:' + b.def.id;
     }
     if (mode === 'car' || mode === 'foot') {
@@ -157,7 +183,7 @@ export class TouchControls {
       }
       // a held button: the finger may slide onto its neighbour (◀ to ▶, gas to brake)
       const b = own.def.group ? this.buttonAt(f.x, f.y, own.def.group) : this.buttonAt(f.x, f.y) === own ? own : null;
-      if (b) {
+      if (b?.def.action) {
         inp.hold(b.def.action);
         b.down = true;
       }
