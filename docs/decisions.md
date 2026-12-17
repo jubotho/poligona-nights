@@ -69,6 +69,20 @@ crickets and dogs, sirens, steps, doors, tyres, crashes, voices) are to come fro
 recordings; real car models and real walking animation are being assessed apart, with
 their weight on phones.
 
+**The map is cut into pieces, with all of Sofia in mind; tried on tiles.poligona.net.**
+"трябва да помислиш за генерално архитектурно решение да нацепим картите … картата ще
+става само по-голяма, например представи си цяла София, не може всичко да се зарежда".
+Measured that day: the 9.6 km² district is 1.2 MB to download and 87 MB of memory once
+built, all of it loaded and built at every start; all of Sofia would be about 26 times
+that, more than a phone's browser or the server's 2 GB hold. Of the ways to do it (one
+smaller file, our own cells loaded around the players, districts as separate worlds, a
+ready-made map-tile format) the owner took the cells: "направи всичко нужно, мисли си за
+цяла София", "в отделен бранч, който може да се тества, за да не счупим main, т.е. да
+мога да отворя tiles.poligona.net и да го видя". So the work lives on the branch `tiles`
+(its own site) until the owner says it works. The server may grow as it needs: "за
+сървъра не се притеснявай, ако има нужда - вдигни му ресурсите, това не е никакъв
+проблем".
+
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad
 ("бибитката е много зле"); the owner asked for real sounds and different horns for
 different cars, then removed the rule that all sound is synthesised: "изобщо правило
