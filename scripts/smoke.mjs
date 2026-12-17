@@ -51,11 +51,18 @@ const shared0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
+/** Pages being closed: what they were still fetching (a body someone near began to wear) is cut off, which is no error of the game. */
+const closing = new WeakSet();
+/** Close a page, or a context with its pages. */
+async function shut(x) {
+  for (const p of typeof x.pages === 'function' ? x.pages() : [x]) closing.add(p);
+  await x.close();
+}
 function watch(p) {
   p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   p.on('console', (m) => {
     // the software GL used headless reports its own performance notes; those are not ours
-    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`);
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()}`);
   });
   p.on('request', (r) => {
     if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
@@ -682,7 +689,16 @@ try {
   });
   await shot('4-night');
   check('street lamps light the night', lamps.lit > 4 && lamps.on > 0.9, JSON.stringify(lamps));
-  // ... and so do the headlights of the cars round the player; by day nothing does
+  // ... and so do the headlights of the cars round the player (their own car, whatever else is about); by day nothing does
+  await game(() => {
+    const g = window.__game, me = window.__me, p = me.player;
+    const mine = p.vehicle;
+    if (mine && !mine.wreck && !mine.onFire) return;
+    if (mine) me.vehicleUse.leave(true);
+    const f = me.focus();
+    me.vehicleUse.enter(g.spawnVehicle(g.vehicles.find((v) => v.alive && !v.def.towed && !v.def.tows).def.id, f.x, f.y, 0));
+  });
+  await page.waitForFunction(() => window.__renderer.scene.beams.count > 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
   const beamsNight = await game(() => window.__renderer.scene.beams.count);
   await game(() => window.__game.clock.set(12));
   await page.waitForFunction(() => window.__renderer.scene.beams.count === 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
@@ -738,7 +754,7 @@ try {
   check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
   await page.waitForTimeout(500);
   // the phone gets the (software) GPU to itself
-  await page.close();
+  await shut(page);
   await peopleChecks();
   await phoneChecks();
   await sharedChecks();
@@ -773,7 +789,7 @@ async function peopleChecks() {
   const lab = await p.evaluate(() => ({ cards: document.querySelectorAll('.card').length, groups: document.querySelectorAll('#groups button').length }));
   await p.screenshot({ path: `${outDir}/9-people-lab.jpg`, type: 'jpeg', quality: 80 });
   check('people lab: the bodies by group, each with a note field', lab.cards >= 4 && lab.groups >= 10, `${lab.groups} groups, ${lab.cards} cards`);
-  await p.close();
+  await shut(p);
 }
 
 /** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
@@ -828,7 +844,7 @@ async function sharedChecks() {
       .then(() => true, () => false);
     const focused = await p.evaluate(() => document.activeElement === document.querySelector('form input'));
     check('name form: fits the strip a sideways phone keyboard leaves, and the field keeps its focus', fits && focused, `fits ${fits}, focused ${focused}`);
-    await ctx.close();
+    await shut(ctx);
   }
   // Ана's browser holds the note of a page that was playing and ended without a goodbye (a phone killed the tab)
   const a = await join('Ана', () => {
@@ -982,8 +998,8 @@ async function sharedChecks() {
   await b.p.screenshot({ path: `${outDir}/9-shared-world.jpg`, type: 'jpeg', quality: 80 });
   check('shared world: one drives, the other sees the car go, with the name over it', watched.moved > 8 && watched.tags >= 1, `${watched.moved.toFixed(1)} m, ${watched.tags} names`);
 
-  await a.ctx.close();
-  await b.ctx.close();
+  await shut(a.ctx);
+  await shut(b.ctx);
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
   {
@@ -1013,7 +1029,7 @@ async function sharedChecks() {
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
     check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
-    await ctx.close();
+    await shut(ctx);
   }
 }
 
@@ -1157,7 +1173,7 @@ async function phoneChecks() {
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
-  await ctx.close();
+  await shut(ctx);
 }
 
 console.log(results.join('\n'));
