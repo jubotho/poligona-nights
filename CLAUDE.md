@@ -145,11 +145,9 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Architecture debt (known gaps: fix the one your task touches, never deepen one)
 
-- **The browser does not pace its steps to the server.** Commands that pile up after a
-  stall are let go by one at a time on the server (`Seat.drain`, down to
-  `NET.commandTarget`), each costing the own car a one-step correction, and while a page
-  stalls the server drives on with the keys last held. Sending how many wait next to
-  `ack` and letting the browser step a little faster or slower would avoid both.
+- **The server may make up a stall before it hears the lines.** The steps it missed are
+  stepped in one tick; the players' commands of that time, if still in the sockets then,
+  come after their steps (`late` in the log) and only their newest keys count.
 - **Nothing a step does may grow with the map.** The server steps the whole city for
   everyone on one thread: a step that takes 50 ms is a jump on every player's screen.
   Routes are bounded (`systems/Routes.ts`), and what a world builds the first time it is
@@ -386,7 +384,11 @@ and reachable by road).
   `showroom`), which step the game with no server, on the whole map; never offer it to
   a player. The game server
   (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
-  (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s, and
+  (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s (its
+  steps are tied to the world's: every step of the world plays the next of the player's,
+  come or not; one that comes after its step is never played late, the server takes its
+  keys; the browser steps a little faster or slower to stay just ahead, `net/Pacing.ts`,
+  by the `lead` each snapshot tells; never move a player's steps to make up for a line), and
   gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
   controls it is driven with. The browser (`net/SharedClient.ts`, in place of
   `Game.step`) moves its own car or hero and the cars near it (`NET.predict`) on ahead,
@@ -426,7 +428,7 @@ and reachable by road).
 | `npm run test` | Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
-| `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `node scripts/loadtest/bots.mjs --url ws://…/ws`: the same over real lines to a running server, as the players feel it |
+| `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `npm run bots -- --url ws://…/ws`: the same over real lines to a running server, as the players feel it, pacing themselves as a browser does |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check` then `smoke`: run before calling any change done |
 | `npm run build` | Typecheck + production build into `dist/` |

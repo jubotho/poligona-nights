@@ -59,14 +59,34 @@ export const NET = {
   contactLead: 0.25,
   /** Speed limit for ordinary glides (m/s). Cars about to touch can catch up faster. */
   glideSpeed: 12,
-  /** Steps of commands the server keeps waiting for a player (more are dropped: a lagging line). */
-  commandQueue: 8,
   /**
-   * How many of them should wait: one, to ride out an uneven line. A stall leaves more
-   * behind for good (one comes and one is played each step), and every one waiting is
-   * input felt later; so when more than this have waited through `commandDrain` steps in
-   * a row, the server lets one go by (one whose keys are the next one's too).
+   * A player's steps are tied to the world's: each step of the world plays the next step
+   * of their commands, come or not (one that comes after its step is not played late: the
+   * server went on with the keys it had, and takes the newest keys from it). A browser
+   * may run `commandQueue` steps ahead of the world (room for all the steps of a stall the
+   * server makes up, `server/pace.ts`, and then some) and `commandBehind` behind it; past
+   * that its steps are tied anew where they now are (ahead: the oldest waiting are
+   * dropped), which the player sees as their car put right.
+   */
+  commandQueue: 24,
+  commandBehind: 8,
+  /**
+   * How far ahead a browser should run: at the worst moment of an uneven line its next
+   * step of commands should still be this many steps early. Every step more is input the
+   * world feels a step later.
    */
   commandTarget: 1,
-  commandDrain: 12,
+  /**
+   * How a browser keeps to that (`net/Pacing.ts`): the server tells in every snapshot how
+   * early the player's steps came at worst since the last one; the browser takes the
+   * least of that over `window` seconds, and when it is under `commandTarget` or more
+   * than `spare` over it, runs its own steps `rate` faster or slower than the wall until
+   * the difference is made up (`most` steps at a time when gaining: one message held up
+   * long must not buy a second of input delay), then waits `settle` seconds past a round
+   * trip before it looks again. Clearly behind (`urgent` steps under, `urgentFor`
+   * snapshots in a row: a page that lost steps, not a message held up), it does not wait
+   * for the window and gains all of it.
+   * Running a little faster or slower is never seen; a step dropped or played late is.
+   */
+  pace: { window: 1, spare: 1, most: 2, rate: 0.05, settle: 0.1, urgent: 2, urgentFor: 6 },
 };

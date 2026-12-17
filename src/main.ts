@@ -130,7 +130,8 @@ async function boot(): Promise<void> {
     }
     me.controls.frame(real);
     input.endFrame();
-    acc += real;
+    // in the shared world a little faster or slower than the wall, to stay just ahead of the server
+    acc += client ? client.pace(real) : real;
     let steps = 0;
     while (acc >= STEP && steps < MAX_STEPS) {
       if (client) client.step(STEP);
@@ -138,7 +139,9 @@ async function boot(): Promise<void> {
       acc -= STEP;
       steps++;
     }
-    if (steps === MAX_STEPS) acc = 0; // drop the backlog instead of spiralling
+    // drop the backlog instead of spiralling, but not the part of a step left over: a slow page
+    // that lost it every frame ran slower than the world for good
+    if (steps === MAX_STEPS) acc = Math.min(acc, STEP);
     client?.frame(real);
     audio.update(real);
     canvas.style.cursor = me.photo.open ? 'grab' : me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
