@@ -6,6 +6,7 @@ import { GOOGLE_3D } from './src/data/google3d';
 import { MapFiles } from './server/mapFiles';
 import { PlaceStore } from './server/places';
 import { TileCache } from './server/tiles';
+import { readVersions } from './scripts/whatsnew/log';
 
 /**
  * In development (and `vite preview`) Vite's own server answers `/v1/3dtiles/…`,
@@ -44,8 +45,18 @@ function tilesFromOurServer(env: Record<string, string>): Plugin {
   };
 }
 
+/** `virtual:whats-new`: the versions and what each brought, read from git's history when the page is built (src/data/whatsNew.ts). */
+function whatsNew(): Plugin {
+  const id = '\0virtual:whats-new';
+  return {
+    name: 'poligona-whats-new',
+    resolveId: (s) => (s === 'virtual:whats-new' ? id : undefined),
+    load: (s) => (s === id ? `export default ${JSON.stringify(readVersions(process.cwd()))};` : undefined),
+  };
+}
+
 export default defineConfig(({ mode, isSsrBuild }) => ({
-  plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), ''))],
+  plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), '')), whatsNew()],
   // the game server's bundle (npm run build:server) carries no page files
   publicDir: isSsrBuild ? false : 'public',
   // the game server runs from its own folder with no node_modules: everything goes in its bundle

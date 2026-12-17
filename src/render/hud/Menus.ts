@@ -2,6 +2,8 @@ import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
 import { QUESTS } from '../../data/quests';
+import { latestVersions } from '../../data/whatsNew';
+import type { Version } from '../../data/whatsNew';
 import type { Slot } from '../../game/Slot';
 import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
@@ -10,6 +12,9 @@ import type { HudKit } from './kit';
 
 /** Title screen and pause screen. */
 export class Menus {
+  /** The newest versions, for the start screen. */
+  private readonly versions: Version[] = latestVersions();
+
   constructor(
     private readonly k: HudKit,
     private readonly map: MapLayer,
@@ -29,6 +34,37 @@ export class Menus {
     c.stroke();
     this.k.text(c, label, x + w / 2, y + h / 2 + 6 * this.k.u, `700 ${16 * this.k.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
     me.ui.buttons.push({ id, rect: { x, y, w, h } });
+  }
+
+  /** The newest versions and what each brought, as much as fits in `maxH`. */
+  private whatsNew(c: CanvasRenderingContext2D, x: number, y: number, w: number, maxH: number): void {
+    const u = this.k.u;
+    const line = 17 * u;
+    const font = `${13 * u}px ${UI}`;
+    // lay it out first, to size the panel
+    const rows: { text: string; head: boolean }[] = [];
+    c.font = font;
+    for (const v of this.versions) {
+      rows.push({ text: TEXT.whatsNew.when(v.at), head: true });
+      for (const item of v.items) for (const [i, part] of wrap(c, item, w - 44 * u).entries()) rows.push({ text: (i ? '  ' : '• ') + part, head: false });
+    }
+    let h = 44 * u;
+    let n = 0;
+    for (const r of rows) {
+      const dh = r.head ? line + 6 * u : line;
+      if (h + dh > maxH) break;
+      h += dh;
+      n++;
+    }
+    if (n === 0) return;
+    this.k.panel(c, x, y, w, h, 'rgba(255,255,255,0.12)');
+    this.k.text(c, TEXT.whatsNew.title, x + 16 * u, y + 26 * u, `800 ${13 * u}px ${MONO}`, AMBER, 'left', false);
+    let ry = y + 30 * u;
+    for (const r of rows.slice(0, n)) {
+      ry += r.head ? line + 6 * u : line;
+      if (r.head) this.k.text(c, r.text, x + 16 * u, ry, `700 ${11.5 * u}px ${MONO}`, CYAN, 'left', false);
+      else this.k.text(c, r.text, x + 20 * u, ry, font, '#e6e6f0', 'left', false);
+    }
   }
 
   private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
@@ -104,6 +140,10 @@ export class Menus {
       this.k.panel(c, cx, cy, cw, 226 * u, 'rgba(255,255,255,0.12)');
       this.controlsList(c, cx + 20, cy + 30 * u, 170 * u);
     }
+    // what's new: a column right of the buttons, where there is room for one
+    const pw = Math.min(360 * u, w / 2 - bw / 2 - 48);
+    if (pw > 200 && this.versions.length) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+
     const st = this.world.stats;
     this.k.text(
       c, `${TEXT.menu.worldStats(st.roads, st.buildings, st.navNodes, st.source === 'baked')}  ·  Map data © OpenStreetMap contributors${this.map.imagery ? '  ·  ' + this.map.imagery.grid.attribution : ''}`,
@@ -159,4 +199,19 @@ export class Menus {
     else this.button(c, me, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
     this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
+}
+
+/** `text` broken into lines no wider than `w` in the canvas's current font. */
+function wrap(c: CanvasRenderingContext2D, text: string, w: number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of text.split(' ')) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && c.measureText(next).width > w) {
+      out.push(cur);
+      cur = word;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
 }

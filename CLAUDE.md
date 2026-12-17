@@ -24,6 +24,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 **While you work**
 - Content is data (`src/data/`); engine code reads registries and never names content.
+- **Every commit is a version and tells the player what is new**: one or more lines
+  `Ново: <a short Bulgarian sentence>` (at most 70 characters) in its message, or
+  `Ново: -` when nobody playing sees it. The start screen lists the newest five; the
+  `commit-msg` hook refuses a commit without one.
 - One change per commit. Several agents work in parallel worktrees: rebase on `main`
   before you start and before you push, and push as soon as `npm run verify` passes.
   Never leave finished work only on your machine.
@@ -52,7 +56,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   ghosts. Only the player can end up in hospital, by staying in a burning car. The
   armed game is in git tag `v1.3.0`; do not bring violence back unless asked.
 - **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
-  (`src/data/text.ts`) or the story data. Code, comments, commits and docs are English;
+  (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
+  commits and docs are English;
   credits for map data and imagery stay as their owners write them.
 - **Small.** Only Google's city with first and third person. The top-down and tilted
   views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
@@ -213,6 +218,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how long the day and the night last, the sky and light of each hour (keyframes), the parts of the day (sunrise, day, sunset, night) | `DAY_CYCLE` / `SKY` / `PHASES` in `src/data/timeOfDay.ts`; the clock is `systems/DayClock.ts` (in `Game.step`, kept in the save), the sky dome, sun, clouds, moon, stars and the city's tint are `render/three/Sky3D.ts`; shooting stars and comets (from the seed and the clock, never `Math.random`) `render/three/nightSky.ts` |
 | street lamps (spacing by road class, height, colour, how far they light) | `streetLights` in `src/data/world.ts`; laid along the roads by `world/StreetLamps.ts` (`WorldMap.streetLamps`), drawn and lighting Google's city in `render/three/StreetLights3D.ts` |
 | the light cars' headlights throw on the city at night (reach, width, colour, how many cars at once) | `headlights` in `src/data/world.ts`; the nearest lit cars `Actors3D` finds, as a pool of light in the city's shader: `render/three/HeadLights3D.ts` (no light is drawn and no shadow cast: a phone pays a short loop a pixel) |
+| what's new on the start screen (the newest versions and what each brought) | the `Ново:` lines of each commit's message, read out of git when the page is built (`scripts/whatsnew/log.ts`, the module `virtual:whats-new` in `vite.config.ts`); how many are shown and the versions from before: `src/data/whatsNew.ts`; drawn by `render/hud/Menus.ts` |
 | a word the player reads outside the story (menus, HUD, map, prompts, notices) | `TEXT` in `src/data/text.ts`, in Bulgarian; a place's name as the player reads it: `label` on its anchor |
 | a way to draw a face in a portrait (hair style, facial hair) | one entry in `HAIR` / `BEARDS` in `src/render/portraitParts.ts` plus its name in `PortraitSpec` (`src/data/characters.ts`); eyes, smile, blush, brows, T-shirt are `PortraitSpec` fields |
 | a kind of mapped place (the Bulgarian word put before its name, its group, whether jobs may send you there) | one entry in `PLACE_KINDS` in `src/data/placeKinds.ts`; every kind on the map: `docs/places-inventory.md` (`node scripts/places-inventory.mjs`) |

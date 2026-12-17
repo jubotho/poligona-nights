@@ -1,0 +1,46 @@
+import { execFileSync } from 'node:child_process';
+
+/**
+ * What's new, read from git: every commit on main is a version, and its message tells
+ * the player what changed in lines that begin `Ново:` (short, in Bulgarian; `Ново: -`
+ * for a change nobody sees). `.githooks/commit-msg` asks for them. The build puts the
+ * versions in the page as the module `virtual:whats-new` (vite.config.ts); the start
+ * screen shows the newest (`src/data/whatsNew.ts`).
+ */
+export interface Version {
+  /** The commit's short hash. */
+  id: string;
+  /** When it was committed, ISO 8601. */
+  at: string;
+  items: string[];
+}
+
+/** The word a line of what's new begins with. */
+export const NEW_LINE = /^Ново:\s*(.*)$/;
+
+/** Commits as `git log --format=%h%x1f%cI%x1f%B%x1e` writes them, newest first, into versions (those with something to tell). */
+export function parseLog(log: string): Version[] {
+  const out: Version[] = [];
+  for (const rec of log.split('\x1e')) {
+    const [id, at, body] = rec.replace(/^\s+/, '').split('\x1f');
+    if (!id || !at || body === undefined) continue;
+    const items: string[] = [];
+    for (const line of body.split('\n')) {
+      const m = NEW_LINE.exec(line.trim());
+      const text = m?.[1]?.trim();
+      if (text && text !== '-' && text !== '—') items.push(text);
+    }
+    if (items.length) out.push({ id, at, items });
+  }
+  return out;
+}
+
+/** The versions of the checkout at `cwd`, newest first (none when git or its history is not there). */
+export function readVersions(cwd: string, commits = 400): Version[] {
+  try {
+    const log = execFileSync('git', ['log', `-n${commits}`, '--format=%h%x1f%cI%x1f%B%x1e'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return parseLog(log);
+  } catch {
+    return [];
+  }
+}

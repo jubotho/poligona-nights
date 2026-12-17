@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-17
 
+**The start screen tells what is new.** "при нова версия - давай какво е новото
+последните 5 версии / всеки комит в мейн - е нова версия и трябва да носи какво е новото
+… измисли как да го организираш … текстовете трябва да са кратки". Each commit tells it
+in its own message, in lines `Ново: …` (short, Bulgarian; `Ново: -` for what no player
+sees), and the build reads them out of git: no file that every commit edits, so agents
+working side by side never meet in it (the top of this file is such a place, and does
+conflict). The `commit-msg` hook refuses a commit without one; the start screen lists
+the newest five versions, each by its date and time. The versions before this were
+written once by hand (`EARLIER` in `src/data/whatsNew.ts`).
+
 **People with a job stand out in the open.** "Сайт-квестовете прекалено често хората са в
 някакви храсти или във въздуха… не ги слагай в дървета и в храсти, а на по-открити и
 видими места". Someone who asks for a job, and the places a job sends you to, stand on the

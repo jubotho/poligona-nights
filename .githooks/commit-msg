@@ -1,0 +1,26 @@
+#!/bin/sh
+# Every commit on main is a version of the game, and tells the player what is new in it:
+# one or more lines that begin "Ново:" in its message, short, in Bulgarian (at most 70
+# characters), e.g. "Ново: Колите на задна скорост са по-бързи." A change nobody playing
+# sees (docs, tests, the server's insides) writes "Ново: -". The start screen lists the
+# newest five (scripts/whatsnew/log.ts, src/data/whatsNew.ts). Merges need none.
+msg="$1"
+[ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
+# what git itself writes (a fixup, a revert's default) is let through too
+head -n1 "$msg" | grep -qE '^(fixup!|squash!|amend!)' && exit 0
+lines=$(grep -E '^Ново:' "$msg")
+if [ -z "$lines" ]; then
+  echo "commit-msg: tell the player what is new: a line 'Ново: <short Bulgarian sentence>'" >&2
+  echo "            (or 'Ново: -' when nobody playing sees the change). See CLAUDE.md, Every task." >&2
+  exit 1
+fi
+long=$(printf '%s\n' "$lines" | while IFS= read -r l; do
+  t=${l#Ново:}
+  [ "$(printf '%s' "$t" | LC_ALL=en_US.UTF-8 wc -m)" -gt 71 ] && printf '%s\n' "$t"
+done)
+if [ -n "$long" ]; then
+  echo "commit-msg: keep each 'Ново:' line short (70 characters at most):" >&2
+  printf '%s\n' "$long" >&2
+  exit 1
+fi
+exit 0

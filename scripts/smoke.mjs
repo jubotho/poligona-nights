@@ -1062,6 +1062,7 @@ async function sharedChecks() {
     await p.goto(shared0);
     await p.waitForFunction(() => window.__game && window.__renderer && window.__me.ui.buttons.length > 0, null, { timeout: 30000 }).catch(() => {});
     const ids = await p.evaluate(() => window.__me.ui.buttons.map((b) => b.id).join());
+    await p.screenshot({ path: `${outDir}/8-menu.jpg`, type: 'jpeg', quality: 80 });
     await p.keyboard.press('Enter');
     const form = await p.waitForSelector('form input', { timeout: 5000 }).then(() => true, () => false);
     check('menu: a player is offered only the shared world, and Enter asks the name', ids === 'shared' && form, ids);

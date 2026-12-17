@@ -20,6 +20,16 @@ export const TEXT = {
     failed: 'Играта не можа да тръгне: ',
   },
 
+  /** The start screen's list of the newest versions (`src/data/whatsNew.ts`). */
+  whatsNew: {
+    title: 'КАКВО НОВО',
+    when: (iso: string): string => {
+      const d = new Date(iso);
+      const months = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
+      return `${d.getDate()} ${months[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    },
+  },
+
   menu: {
     start: 'ЗАПОЧНИ',
     continue: 'ПРОДЪЛЖИ',
