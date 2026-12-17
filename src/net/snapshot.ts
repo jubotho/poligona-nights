@@ -5,12 +5,15 @@ import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
-import { NF, PF, VF } from './protocol';
+import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow } from './protocol';
+import { flingCode } from '../entities/Fling';
 import type { Cue } from './SoundCues';
 
 const r1 = (x: number): number => Math.round(x * 10) / 10;
 const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+/** A motorbike's front wheel turns a few thousandths of a radian at speed, and its lean is worked out from it. */
+const r5 = (x: number): number => Math.round(x * 100000) / 100000;
 
 /** What happened in the world since the last snapshot, the same for everyone. */
 export interface WorldNews {
@@ -26,12 +29,12 @@ export function vehicleFlags(v: Vehicle): number {
     (v.input.handbrake ? VF.handbrake : 0) | (v.hornTimer > 0 ? VF.horn : 0) | (v.parked ? VF.parked : 0) |
     (v.playerOwned ? VF.playerOwned : 0) | (f === 'police' ? VF.police : 0) | (f === 'gang' ? VF.crew : 0) |
     (v.driver === 'ai' ? VF.ai : 0) | (v.persistent ? VF.persistent : 0) | (v.input.throttle > 0.05 ? VF.throttle : 0) |
-    (v.input.throttle < -0.05 ? VF.reverse : 0)
+    (v.input.throttle < -0.05 ? VF.reverse : 0) | (v.fallen ? VF.fallen : 0)
   );
 }
 
 export const vehicleRow = (v: Vehicle): VehicleRow => [
-  v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
+  v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), v.def.bike ? r5(v.steerAngle) : r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
   r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
 ];
 
@@ -102,7 +105,7 @@ export class Snapshots {
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
-      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0);
+      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor]);
     }
 
@@ -135,8 +138,8 @@ export class Snapshots {
   private npcRow(o: Npc, s: Slot): NpcRow {
     const flags =
       (Math.hypot(o.vx, o.vy) > 0.3 * M ? NF.moving : 0) | (o.fading ? NF.fading : 0) | (o.hails === s.id ? NF.hailsYou : 0) |
-      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0);
-    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor];
+      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
+    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z)];
   }
 
   /** The same object as last time (by reference): no need to send it. */
@@ -162,7 +165,7 @@ export class Snapshots {
     const m = s.messages;
     const now = g.uiTime;
     const me: Me = {
-      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0],
+      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0)],
       life: [Math.round(h.health), h.dead ? 1 : 0, r3(h.deadTime), r3(h.hurtFlash), r3(h.invuln), h.cash],
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],

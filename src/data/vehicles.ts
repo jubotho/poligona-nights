@@ -1,4 +1,6 @@
 import type { RoadClass } from '../world/OsmParser';
+import type { BikeStyle } from './bikes';
+import { SOFIA_BIKES } from './bikes';
 import { SOFIA_CARS } from './sofiaCars';
 import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 
@@ -49,6 +51,18 @@ export interface VehicleDef {
   tows?: { trailer: string; at: number };
   /** A trailer: coupled to its tractor unit `kingpin` metres behind its own front. Never driven or parked on its own. */
   towed?: { kingpin: number };
+  /**
+   * A motorbike (`src/data/bikes.ts`): it leans into turns and rides by its own physics
+   * (`entities/bikeRide.ts`), and is drawn as a bike with its rider (`render/three/bikeModel.ts`).
+   */
+  bike?: BikeStyle;
+  /**
+   * How it is driven in traffic, where it differs from a car's: its share of the road's
+   * speed (`cruise`, and `busy` on a busy road: `WORLD_CONFIG.ambient.busyRoads`), how
+   * often it appears on a busy road (`busyWeight`, in place of `trafficWeight`), and
+   * whether it changes lanes (or, narrow enough, rides between them) to get past a slower car.
+   */
+  pace?: { cruise?: [number, number]; busy?: [number, number]; busyWeight?: number; overtake?: boolean };
   style: {
     /** Cabin position along the body, 0 = rear bumper, 1 = front bumper. */
     cabinStart: number;
@@ -277,8 +291,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars, vans and lorries Sofia drives (sofiaCars.ts, sofiaTrucks.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS];
+/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts). */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

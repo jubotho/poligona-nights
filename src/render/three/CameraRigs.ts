@@ -4,6 +4,8 @@ import { M } from '../../core/math';
 import { PHOTO } from '../../data/photo';
 import type { RigKind, ViewDef } from '../../data/views';
 import { Hitches } from '../../systems/Hitches';
+import { MOTORBIKES } from '../../data/bikes';
+import { bikeLean } from '../../entities/bikeRide';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -37,7 +39,8 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
   shoulder({ me, alpha, view, camera, ground }, out) {
     const p = me.player;
     const car = p.vehicle;
-    const place = car ? view.car : view.foot;
+    camera.up.set(0, 1, 0);
+    const place = car ? ((car.def.bike && view.bike) || view.car) : view.foot;
     const px = (car ? car.rx(alpha) : p.rx(alpha)) * S,
       pz = (car ? car.ry(alpha) : p.ry(alpha)) * S;
     const yaw = p.lookYaw + me.camera.shakeYaw,
@@ -77,8 +80,22 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     const yaw = p.lookYaw + me.camera.shakeYaw,
       pitch = p.lookPitch + me.camera.shakePitch;
     let x: number, y: number, z: number;
+    camera.up.set(0, 1, 0);
     const cab = car?.def.style.shape?.cab;
-    if (car && cab) {
+    const bike = car?.def.bike;
+    if (car && bike) {
+      // the rider's eyes: over the seat, lower the more they tuck, leaning with the bike
+      const a = car.rangle(alpha);
+      const lean = bikeLean(car.def, car.speed, car.steerAngle);
+      const eyes = MOTORBIKES.eyes.upright + (MOTORBIKES.eyes.tucked - MOTORBIKES.eyes.upright) * bike.tuck;
+      const ahead = 0.05 + bike.tuck * 0.25;
+      const h = bike.seat + eyes;
+      x = car.rx(alpha) * S + Math.cos(a) * ahead - Math.sin(a) * Math.sin(lean) * h;
+      z = car.ry(alpha) * S + Math.sin(a) * ahead + Math.cos(a) * Math.sin(lean) * h;
+      y = ground(x, z) + Math.cos(lean) * h;
+      // the horizon tilts as the bike leans
+      camera.up.set(-Math.sin(a) * Math.sin(lean), Math.cos(lean), Math.cos(a) * Math.sin(lean));
+    } else if (car && cab) {
       // a van's or a lorry's cab: in the driver's seat, behind the windscreen
       const a = car.rangle(alpha);
       const ahead = car.def.length / 2 - cab.windows * 0.55;
@@ -109,6 +126,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
    * fades out), never shaken.
    */
   orbit({ me, alpha, view, camera, ground }, out) {
+    camera.up.set(0, 1, 0);
     const p = me.player;
     const car = p.vehicle;
     const ph = me.photo;

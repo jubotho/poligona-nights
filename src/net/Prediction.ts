@@ -1,4 +1,5 @@
 import { M, angleDiff } from '../core/math';
+import { flingOf } from '../entities/Fling';
 import { NET } from '../data/net';
 import type { Entity } from '../entities/Entity';
 import type { DriveInput, Vehicle } from '../entities/Vehicle';
@@ -147,6 +148,8 @@ export class Prediction {
       p.z = z;
       p.vz = vz;
       p.pz = pz;
+      // thrown off a motorbike: the throw goes on from the server's word too
+      p.fling = flingOf(snap.me.body[9], snap.me.body[10]);
     }
 
     // and the steps since, again (what only the view and the sound count goes on from where it was)

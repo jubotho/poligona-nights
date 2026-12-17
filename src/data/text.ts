@@ -162,6 +162,8 @@ export const TEXT = {
     take: (car: string): string => `Вземи ${car}`,
     /** Into another player's car, beside them: they drive. */
     ride: (driver: string): string => `Качи се при ${driver}`,
+    /** Getting on a motorbike: you get on it, not into it. */
+    mount: (bike: string): string => `Качи се на ${bike}`,
     goIn: (place: string): string => `Влез: ${place}`,
     goOut: 'Излез на улицата',
   },

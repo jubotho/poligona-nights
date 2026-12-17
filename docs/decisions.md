@@ -99,6 +99,24 @@ km/h), pulling almost as hard as first gear. An officer at a stopped car's door 
 arrest bar in 5 s (on foot it stays 1.6 s), so a car boxed in still has a moment to get
 away; the times are data (`ARREST` in `src/data/wanted.ts`).
 
+**Motorbikes, fast ones on Цариградско, and a fall throws the rider.** The owner:
+"искам да генерираш и да имаме модели на мотори, яки и бързи, и да си имат собствена
+фидика. Освен спрели, да карат и доста бързо по Цариградско шосе, особени пистови
+мотори", and then: "от мотор когато паднеш, ти или друг, спрямо скоростта трябва да
+отхвърча". Real bikes seen in Sofia (superbikes, nakeds, an adventure bike, scooters),
+drawn in code from their real sizes, a real person on each. Decided by the code owner:
+a bike's own physics is a lean (it leans into a turn at its own rate, and the lean makes
+the turn, as on a real bike; the front wheel lifts under full throttle low down, the back
+under hard braking), worked out from what a car's row already holds (the front wheel's
+angle, the speed, the throttle), so the server, the snapshots and the browsers'
+prediction needed no new state for the ride. On Цариградско the superbikes come far more
+often and ride well over the others, changing lanes round slower cars or riding between
+them. A knock above `MOTORBIKES.throw.at` throws the rider off with the bike's speed:
+through the air, down on the road, sliding, lying, up again, nobody hurt (the game is
+peaceful), whoever rides, a player or a rider of the traffic; decided where a crash's
+damage is, on the server, and told in the rows (the throw's phase, the bike `fallen`). A
+bike has no dents nor parts to lose.
+
 **A crash knocks parts off a car.** The owner, after the dents: "може ли на колите,
 когато се блъскат, да им се чупят разни брони, да падат цели детайли, като по
 кармагедон играта". Only the idea is taken (parts that hang, then fall and lie on the

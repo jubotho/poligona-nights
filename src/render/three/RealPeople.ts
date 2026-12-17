@@ -3,6 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PEOPLE_MODELS, REAL_PEOPLE } from '../../data/people';
 import type { BodyId, ClipId, Gait } from '../../data/people';
+import { riderBones, seatRider } from './riderPose';
+import type { Ride, RiderBones } from './riderPose';
+import { MOTORBIKES } from '../../data/bikes';
+import type { FlingPhase } from '../../entities/Fling';
 
 /**
  * Real people: rigged bodies with recorded animation for the
@@ -44,6 +48,10 @@ export interface Motion {
   /** In the air: the pose holds. */
   air: boolean;
   indoor: boolean;
+  /** Riding a motorbike: sat on it (riderPose.ts) in place of standing where `x / y / z` say. */
+  ride: Ride | null;
+  /** Thrown off one (entities/Fling.ts): the phase, and how long it has lasted (s). */
+  fling: { phase: FlingPhase; t: number } | null;
 }
 
 /** One person wanting to be drawn real this frame (reused from frame to frame). */
@@ -67,6 +75,8 @@ export class RealPerson {
   used = 0;
   /** Frames posed (spread by `n`, so those animated every 2nd or 3rd frame take turns). */
   ticks: number;
+  /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
+  bones: RiderBones | null | undefined;
   constructor(
     readonly body: BodyId,
     b: Body,
@@ -263,10 +273,22 @@ export class RealPeople {
     const m = c.m;
     const r = p.root;
     r.visible = true;
+    if (m.ride) {
+      // on a motorbike: standing still underneath, sat on it every frame (it leans and steers)
+      for (const g of GAITS) p.actions[g].setEffectiveWeight((p.weights[g] = g === 'idle' ? 1 : 0));
+      p.mixer.update(dt);
+      p.acc = 0;
+      if (p.bones === undefined) p.bones = riderBones(r);
+      if (p.bones) seatRider(r, p.bones, b.facing, m.ride);
+      this.stats.animated++;
+      return;
+    }
     r.position.set(m.x, m.y, m.z);
-    r.rotation.y = b.facing - m.angle;
+    // upright (a rider's pose tilts the whole body with the bike)
+    r.rotation.set(0, b.facing - m.angle, 0);
     const size = REAL_PEOPLE.scale * (m.indoor ? REAL_PEOPLE.indoorScale : 1);
     r.scale.setScalar(size);
+    if (m.fling) tumble(r, m, size);
     if (m.air) {
       // the pose holds in a jump, and goes on from there on landing
       p.acc = 0;
@@ -333,6 +355,35 @@ export class RealPeople {
     p.mixer.stopAllAction();
     p.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
   }
+}
+
+const fwdV = new THREE.Vector3(),
+  sideV = new THREE.Vector3(),
+  hipV = new THREE.Vector3(),
+  tq = new THREE.Quaternion();
+
+/**
+ * Thrown off a motorbike: head over heels through the air, about the hips; on the road on
+ * their back, feet first, sliding and lying; then up again, about the feet.
+ */
+function tumble(r: THREE.Object3D, m: Motion, size: number): void {
+  const f = m.fling!;
+  const T = MOTORBIKES.throw;
+  const lying = Math.PI / 2;
+  const tilt = f.phase === 'air' ? -f.t * 7 : f.phase === 'up' ? lying * (1 - Math.min(1, f.t / T.getUp)) : lying;
+  // across the way they face, to their right
+  fwdV.set(Math.cos(m.angle), 0, Math.sin(m.angle));
+  sideV.set(-fwdV.z, 0, fwdV.x);
+  tq.setFromAxisAngle(sideV, tilt);
+  r.quaternion.premultiply(tq);
+  if (f.phase === 'air') {
+    // turned about the hips: the feet go round them
+    const h = 0.9 * size;
+    hipV.set(0, h, 0).applyQuaternion(tq);
+    r.position.y += h - hipV.y;
+    r.position.x -= hipV.x;
+    r.position.z -= hipV.z;
+  } else r.position.y += 0.14 * Math.sin(tilt);
 }
 
 async function loadBody(

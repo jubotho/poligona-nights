@@ -2,6 +2,7 @@ import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
+import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
 import type { Npc } from './Npc';
 
@@ -41,6 +42,9 @@ export interface VehicleBrain {
   panic: number;
   /** How far over to the kerb it has pulled for a siren, 0..1. */
   aside: number;
+  /** Getting past a slower car (`pace.overtake`): seconds before it may change lanes again, and how far it rides over the line to the next lane, 0..1. */
+  pass: number;
+  split: number;
   blockedBy: number;
 }
 
@@ -69,7 +73,7 @@ export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rp
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 
@@ -127,6 +131,9 @@ export class Vehicle extends Entity {
   partWear: number[] = [];
   /** Goes up whenever `dents` or `parts` change: the view and the snapshot look only at this. */
   dentRev = 0;
+
+  /** A motorbike that went down in a crash: it lies on its side until someone rides it again. */
+  fallen = false;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
@@ -228,8 +235,9 @@ export class Vehicle extends Entity {
     const dead = this.wreck || this.onFire;
     const engineHealth = this.healthFrac < 0.3 ? 0.78 : 1;
     const maxV = d.maxSpeed * M * engineHealth * (this.surface < 1 ? 0.72 : 1);
-    const accel = d.accel * M * engineHealth;
     const throttle = dead ? 0 : clamp(inp.throttle, -1, 1);
+    // a bike's front wheel up in the air: it pulls a little less at the balance point
+    const accel = d.accel * M * engineHealth * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
     const parkedBrake = this.driver === 'none';
 
     this.braking = false;
@@ -278,10 +286,17 @@ export class Vehicle extends Entity {
     if (this.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
     this.skid = this.surface < 1 ? skid * 0.5 : skid;
 
-    // steering: lock shrinks with speed
-    const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
-    this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
-    const wheelbase = d.length * M * 0.6;
+    let wheelbase: number;
+    if (d.bike) {
+      // a bike leans into the turn, and the lean makes it (entities/bikeRide.ts)
+      this.steerAngle = bikeSteer(d, vf, this.steerAngle, dead ? 0 : inp.steer, dt);
+      wheelbase = bikeWheelbase(d) * M;
+    } else {
+      // steering: lock shrinks with speed
+      const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
+      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
+      wheelbase = d.length * M * 0.6;
+    }
     let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
     if (handbrake) steerOmega *= 1.3;
     this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);

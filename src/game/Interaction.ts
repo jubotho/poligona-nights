@@ -89,7 +89,7 @@ export class Interaction {
     if (!v) return;
     const driver = v.driver === 'player' ? s.g.slot(v.driverSlot) : null;
     if (driver) this.setPrompt(TEXT.prompt.ride(driver.name), v.x, v.y);
-    else this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : TEXT.prompt.enter)(v.def.name), v.x, v.y);
+    else this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : v.def.bike ? TEXT.prompt.mount : TEXT.prompt.enter)(v.def.name), v.x, v.y);
   }
 
   /** The interact key was pressed. */

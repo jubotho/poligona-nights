@@ -52,6 +52,9 @@ const shared0 = `${url}?google=off`;
 const browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];
+// loads that failed (told with the console errors, to say which)
+const loadsFailed = [];
+const began = Date.now();
 /** Pages being closed: what they were still fetching (a body someone near began to wear) is cut off, which is no error of the game. */
 const closing = new WeakSet();
 /** Close a page, or a context with its pages. */
@@ -63,10 +66,14 @@ function watch(p) {
   p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   p.on('console', (m) => {
     // the software GL used headless reports its own performance notes; those are not ours
-    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()}`);
+    if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message') && !closing.has(p)) errors.push(`${m.type()}: ${m.text()} [on ${new URL(p.url()).pathname}${new URL(p.url()).search}, after ${Math.round((Date.now() - began) / 1000)} s, ${results.length} checks done]`);
   });
   p.on('request', (r) => {
     if (!r.url().startsWith(url.replace(/\/$/, ''))) errors.push(`outside request: ${r.url()}`);
+  });
+  // which load failed, next to the error it caused
+  p.on('requestfailed', (r) => {
+    loadsFailed.push(`${r.url().replace(url.replace(/\/$/, ''), '')} (${r.failure()?.errorText ?? '?'})`);
   });
 }
 watch(page);
@@ -323,6 +330,7 @@ try {
         p.lookYaw = Math.atan2(nose.y - f.y, nose.x - f.x);
         p.lookPitch = -0.25;
         window.__dented = v;
+        window.__wall = { mx, my, nx, ny };
         return { dents: v.dents.length, depth: v.dents[0]?.depth ?? 0, front: (v.dents[0]?.x ?? 0) > v.def.length / 2 - 0.3, health: v.health / v.def.health };
       }
     }
@@ -371,6 +379,44 @@ try {
     JSON.stringify({ lost, fell }),
   );
   await game(() => { if (window.__dented) window.__dented.alive = false; });
+
+  // ---- a superbike: ridden at the same wall, its rider thrown off as fast as they went, the bike down; unhurt, they get up
+  const thrown = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player, M = 14, w = window.__wall;
+    if (!w) return { why: 'no wall' };
+    const v = g.spawnVehicle('r1', w.mx + w.nx * 9 * M, w.my + w.ny * 9 * M, Math.atan2(-w.ny, -w.nx));
+    p.place(v.x, v.y, 0);
+    me.vehicleUse.enter(v);
+    if (p.vehicle !== v) return { why: 'not on the bike' };
+    v.vx = -w.nx * 18 * M;
+    v.vy = -w.ny * 18 * M;
+    v.speed = 18 * M;
+    const health = p.health;
+    let k = 0;
+    for (; k < 120 && !p.fling; k++) {
+      for (const o of g.vehicles) if (o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 25 * M) o.alive = false;
+      g.step(1 / 60);
+    }
+    window.__bike = v;
+    return { k, phase: p.fling?.phase ?? null, off: !p.vehicle, fallen: v.fallen, vx: Math.hypot(p.vx, p.vy) / M, z: p.z / M, health };
+  });
+  await until(() => {
+    const v = window.__bike, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    return !!view?.bike && view.bike.shownLean < -0.9;
+  }, 10000);
+  await shot('2d-bike');
+  const up = await game(() => {
+    const g = window.__game, p = window.__me.player, v = window.__bike, view = window.__renderer.scene.actors.vehicles.get(v);
+    let k = 0;
+    for (; k < 60 * 10 && p.fling; k++) g.step(1 / 60);
+    return { k, standing: !p.fling && !p.dead && !p.vehicle, health: p.health, lean: view?.bike?.shownLean ?? 0, stand: view?.bike?.stand.visible ?? true };
+  });
+  check(
+    'a superbike ridden into a wall throws its rider off as fast as they went, lies down on its side, and the rider gets up unhurt',
+    !thrown.why && thrown.off && thrown.fallen && thrown.vx > 8 && up.standing && up.health === thrown.health && up.lean < -0.9 && !up.stand,
+    JSON.stringify({ thrown, up }),
+  );
+  await game(() => { if (window.__bike) window.__bike.alive = false; });
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
@@ -897,7 +943,7 @@ try {
   await peopleChecks();
   await phoneChecks();
   await sharedChecks();
-  check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
+  check('no console errors', errors.length === 0, [...errors.slice(0, 5), ...(errors.length ? loadsFailed.slice(0, 5).map((f) => `failed: ${f}`) : [])].join(' | '));
 } catch (err) {
   check('smoke run', false, String(err?.stack ?? err));
 } finally {

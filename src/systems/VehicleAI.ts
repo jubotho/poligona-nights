@@ -170,6 +170,74 @@ function nextLane(v: Vehicle, g: Game, e: NavEdge): NavEdge | null {
   return (roads && nav.nextEdge(e, r, (o) => o.traffic && o.to !== e.from && roads.includes(o.road.cls))) || nav.nextEdge(e, r, (o) => o.traffic);
 }
 
+/** How far back a lane is watched for a faster car coming up (px), and how soon it must not arrive (s). */
+const WATCH_BACK = 45 * M,
+  WATCH_TIME = 2.5;
+
+/**
+ * Nothing on the line `off` across `e` (a lane's centre, or the line between two) from
+ * `behind` px back to `ahead` px on of the car, keeping `gap` px between their sides, and
+ * nothing faster coming up behind that would be on it within `WATCH_TIME`: room to move
+ * over onto it.
+ */
+function laneClear(v: Vehicle, g: Game, e: NavEdge, off: number, behind: number, ahead: number, gap = 0.4 * M): boolean {
+  const fx = e.dirX,
+    fy = e.dirY;
+  const back = Math.max(behind, WATCH_BACK);
+  const mid = (ahead - back) / 2;
+  tmpV.length = 0;
+  g.vehicleGrid.queryRadius(v.x + fx * mid, v.y + fy * mid, (ahead + back) / 2 + 5 * M, tmpV);
+  // where the car is across the edge now, against the lane's line
+  const across = -(v.x - e.from.x) * fy + (v.y - e.from.y) * fx;
+  const mine = v.vx * fx + v.vy * fy;
+  for (const o of tmpV) {
+    if (o === v || !o.alive) continue;
+    const dx = o.x - v.x,
+      dy = o.y - v.y;
+    const along = dx * fx + dy * fy;
+    if (along < -back || along > ahead) continue;
+    const side = -(o.x - e.from.x) * fy + (o.y - e.from.y) * fx;
+    if (Math.abs(side - across) < v.halfW + o.halfW && Math.abs(along) < v.halfL + o.halfL) return false;
+    if (Math.abs(side - off) >= v.halfW + o.halfW + gap) continue;
+    if (along >= -behind) return false;
+    // further back: only one coming up faster, that would be on us soon
+    const closing = o.vx * fx + o.vy * fy - mine;
+    if (closing > 0 && -along - v.halfL - o.halfL < closing * WATCH_TIME) return false;
+  }
+  return true;
+}
+
+/**
+ * Getting past a slower car (`pace.overtake`): over into a clear lane beside, or, too
+ * narrow to need one (a motorbike), along the line between the lanes.
+ */
+function overtake(v: Vehicle, g: Game, e: NavEdge, slow: boolean, dt: number): void {
+  const b = v.brain!;
+  b.pass -= dt;
+  const narrow = v.def.width < 1.2;
+  if (slow && b.pass <= 0 && e.lanes > 1) {
+    b.pass = 2.5;
+    const look = 8 * M + Math.max(0, v.speed) * 1.6;
+    for (const lane of b.lane % 2 ? [b.lane - 1, b.lane + 1] : [b.lane + 1, b.lane - 1]) {
+      if (lane < 0 || lane >= e.lanes) continue;
+      if (laneClear(v, g, e, laneOffset(e, lane), 9 * M, look)) {
+        b.lane = lane;
+        b.split = 0;
+        return;
+      }
+    }
+  }
+  if (!narrow || e.lanes < 2) {
+    b.split = 0;
+    return;
+  }
+  // between the lanes while the cars stay in them, where there is room on the line between
+  // (a lorry beside leaves none); back into its own lane only once that is clear beside it
+  const line = laneOffset(e, b.lane) + (b.lane < e.lanes - 1 ? -1 : 1) * e.road.laneWidth * 0.5;
+  if (slow && laneClear(v, g, e, line, v.halfL + 2 * M, v.halfL + 4 * M + Math.max(0, v.speed) * 0.8, 0.1 * M)) b.split = Math.min(1, b.split + dt * 0.9);
+  else if (b.split > 0 && laneClear(v, g, e, laneOffset(e, b.lane), v.halfL + 1.5 * M, v.halfL + 2 * M)) b.split = Math.max(0, b.split - dt * 0.9);
+}
+
 /** Ambient traffic: follow lanes of the road graph, keep gaps, yield at junctions, make way for a siren. */
 export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   const b = v.brain!;
@@ -208,8 +276,11 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   // make way for a siren: slow down, and pull over to the kerb for one coming up behind
   const way = b.faction === 'civ' ? sirenNear(v, g) : 0;
   b.aside = clamp(b.aside + (way === 2 ? dt : -dt) * 0.8, 0, 1);
-  const aside = (edge: NavEdge, off: number): number =>
-    b.aside > 0 ? Math.max(off, Math.min(off + b.aside * SIREN.aside * M, edge.road.width / 2 - v.halfW - 0.3 * M)) : off;
+  const aside = (edge: NavEdge, off: number): number => {
+    // riding the line to the next lane in (towards the middle), or out from the innermost
+    if (b.split > 0 && edge.lanes > 1) off += (b.lane < edge.lanes - 1 ? -1 : 1) * b.split * edge.road.laneWidth * 0.5;
+    return b.aside > 0 ? Math.max(off, Math.min(off + b.aside * SIREN.aside * M, edge.road.width / 2 - v.halfW - 0.3 * M)) : off;
+  };
 
   // look-ahead point on the lane centre line (spilling onto the next edge near corners)
   const look = clamp(Math.abs(v.speed) * 0.55, 5.5 * M, 15 * M);
@@ -284,6 +355,8 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
     allowed = Math.max(allowed, 2.3 * M);
   }
+  // a quick one gets past: over into the next lane, or (a bike) between the lanes
+  if (v.def.pace?.overtake && b.faction === 'civ' && way === 0) overtake(v, g, e, scan.blocker === 1 && scan.aligned > 0.8 && allowed < target * 0.85, dt);
   target = Math.min(target, allowed);
   holdSpeed(v, target);
   if (!blocked || squeezing) unstick(v, g, dt, target > 1 * M);

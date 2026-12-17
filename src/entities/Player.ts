@@ -1,6 +1,8 @@
 import { M, angleLerp, clamp, damp, lerp } from '../core/math';
 import { ON_FOOT } from '../data/onFoot';
 import { Entity } from './Entity';
+import { stepFling } from './Fling';
+import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
 
 /** The player on foot: walking, running, jumping, where they look, health. */
@@ -33,6 +35,8 @@ export class Player extends Entity {
   z = 0;
   vz = 0;
   pz = 0;
+  /** Thrown off a motorbike: flying, sliding, lying, getting up (entities/Fling.ts); nobody steers them meanwhile. */
+  fling: Fling | null = null;
   /** Seconds of invulnerability left (respawn). */
   invuln = 0;
   walkPhase = 0;
@@ -60,6 +64,7 @@ export class Player extends Entity {
   override place(x: number, y: number, angle = this.angle): void {
     super.place(x, y, angle);
     this.z = this.pz = this.vz = 0;
+    this.fling = null;
   }
 
   get inVehicle(): boolean {
@@ -103,6 +108,12 @@ export class Player extends Entity {
       return;
     }
     if (this.vehicle) return;
+    if (this.fling) {
+      this.moving = false;
+      this.wantJump = false;
+      stepFling(this, dt);
+      return;
+    }
 
     let mx = this.moveX,
       my = this.moveY;

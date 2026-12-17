@@ -4,6 +4,7 @@ import { M, clamp, clamp01, dist, lerp } from '../core/math';
 import type { Vehicle } from '../entities/Vehicle';
 import { hitDent } from './Dents';
 import { blowParts, knockParts, shakeParts } from './CarParts';
+import { knockBike } from './BikeCrash';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 
@@ -37,6 +38,8 @@ export class CarDamage {
    * along (nx, ny), as hard as an impact of `speed` m/s.
    */
   dent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): void {
+    // a motorbike has no metal to dent: it goes down, and throws its rider (systems/BikeCrash.ts)
+    if (v.def.bike) return knockBike(this.g, v, speed);
     hitDent(v, x, y, nx, ny, speed);
     knockParts(v, x, y, nx, ny, speed);
   }
@@ -164,12 +167,13 @@ export class CarDamage {
     }
     // tyre marks from the rear wheels
     const sliding = v.skid > 0.12 && Math.hypot(v.vx, v.vy) > 2 * M;
-    for (let i = 0; i < 2; i++) {
+    // a motorbike leaves one mark
+    for (let i = v.def.bike ? 1 : 0; i < 2; i++) {
       if (!sliding) {
         v.skidPrev[i] = null;
         continue;
       }
-      const w = v.localToWorld(-v.halfL * 0.62, (i === 0 ? -1 : 1) * v.halfW * 0.8);
+      const w = v.localToWorld(-v.halfL * 0.62, v.def.bike ? 0 : (i === 0 ? -1 : 1) * v.halfW * 0.8);
       const prev = v.skidPrev[i];
       if (prev && dist(prev.x, prev.y, w.x, w.y) < 3 * M) {
         if (v.surface >= 1) fx.skid(prev.x, prev.y, w.x, w.y, 3.2, clamp01(v.skid) * 0.6);
