@@ -69,7 +69,9 @@ export class NameTags3D {
       const far = Math.hypot(x - f.x, y - f.y) * S > READ_METRES;
       tag.sprite.visible = !far && p.indoor === space;
       if (!tag.sprite.visible) continue;
-      const over = v ? (v.def.style.height ?? 1.4) + 0.8 : 2.2 + p.rz(alpha) * S;
+      // in a car: the driver's name over it, those riding along stacked above
+      const seat = v && v.driverSlot !== s.id ? 1 + me.g.inCar(v).filter((o) => o.id !== v.driverSlot && o.id < s.id).length : 0;
+      const over = v ? (v.def.style.height ?? 1.4) + 0.8 + seat * 0.45 : 2.2 + p.rz(alpha) * S;
       tag.sprite.position.set(x * S, ground(x * S, y * S) + over, y * S);
     }
     for (const [s, tag] of this.tags) {

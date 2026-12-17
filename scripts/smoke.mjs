@@ -1269,6 +1269,68 @@ async function sharedChecks() {
     JSON.stringify({ inPhoto, stood: +stood.toFixed(2), afterPhoto }),
   );
 
+  // riding along: Боби gets out, walks up to Ана's standing car and gets in beside her (F);
+  // she drives and he only rides, then once it stands he gets out again
+  const anaCar = () => window.__game.slots.find((s) => s.name === 'Ана')?.player.vehicle;
+  // F until it is done (a press may land while the page is busy): `until` is checked in the page
+  const pressUntil = async (page, key, until, ms = 12000) => {
+    for (const end = Date.now() + ms; Date.now() < end; ) {
+      if (await page.evaluate(until)) return true;
+      await page.keyboard.press(key);
+      await page.waitForTimeout(400);
+    }
+    return page.evaluate(until);
+  };
+  await b.p.waitForFunction(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 14, null, { timeout: 5000 }).catch(() => {});
+  const outOwn = await pressUntil(b.p, 'f', () => !window.__me.player.vehicle);
+  const why = await b.p.evaluate(() => ({ speed: +((window.__me.player.vehicle?.speed ?? 0) / 14).toFixed(1), toasts: window.__me.messages.toasts.map((t) => t.text), photo: window.__me.photo.open, halted: window.__me.halted, state: window.__me.state, dialog: window.__me.dialog.active }));
+  const walked = await Promise.resolve(outOwn).then(async (out) => out && b.p.waitForFunction((src) => {
+    const me = window.__me, p = me.player, v = eval(src)();
+    if (!v) return false;
+    const c = Math.cos(v.angle), s = Math.sin(v.angle), dx = p.x - v.x, dy = p.y - v.y;
+    const d = Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - v.halfL), Math.max(0, Math.abs(-dx * s + dy * c) - v.halfW)) / 14;
+    // running at it; stuck on something (a parked car, a wall) for a moment, round it to one side
+    const w = (window.__walk ??= { x: p.x, y: p.y, t: performance.now(), off: 0 });
+    if (performance.now() - w.t > 1000) {
+      w.off = Math.hypot(p.x - w.x, p.y - w.y) < 0.8 * 14 ? (w.off ? 0 : 1.1) : 0;
+      Object.assign(w, { x: p.x, y: p.y, t: performance.now() });
+    }
+    p.lookYaw = Math.atan2(v.y - p.y, v.x - p.x) + w.off;
+    me.input.hold('up', d > 1);
+    me.input.hold('run', d > 3);
+    return d <= 1;
+  }, anaCar.toString(), { timeout: 30000, polling: 50 }).then(() => true, () => false));
+  await b.p.evaluate(() => (window.__me.input.hold('up', false), window.__me.input.hold('run', false)));
+  await pressUntil(b.p, 'f', () => !!window.__me.player.vehicle);
+  const inBeside = await a.p.waitForFunction(() => {
+    const v = window.__me.player.vehicle;
+    return !!v && window.__game.slots.find((s) => s.name === 'Боби')?.player.vehicle === v;
+  }, null, { timeout: 5000 }).then(() => true, () => false);
+  const rideFrom = await a.p.evaluate(() => ({ x: window.__me.player.vehicle.x, y: window.__me.player.vehicle.y }));
+  // he holds the gas and the wheel, she drives: the car goes her way, with him in it
+  await b.p.keyboard.down('a');
+  await a.p.keyboard.down('w');
+  await a.p.waitForTimeout(2000);
+  await a.p.keyboard.up('w');
+  await b.p.keyboard.up('a');
+  const riding = await b.p.evaluate(() => ({ driving: !!window.__me.driving, inCar: !!window.__me.player.vehicle }));
+  await b.p.keyboard.press('f');
+  await b.p.waitForTimeout(300);
+  const heldIn = await b.p.evaluate(() => !!window.__me.player.vehicle);
+  await a.p.keyboard.down(' ');
+  await a.p.waitForFunction(() => Math.abs(window.__me.player.vehicle.speed) < 0.5 * 14, null, { timeout: 8000 }).catch(() => {});
+  await a.p.keyboard.up(' ');
+  const rode = await a.p.evaluate((from) => {
+    const v = window.__me.player.vehicle, bobi = window.__game.slots.find((s) => s.name === 'Боби');
+    return { moved: Math.hypot(v.x - from.x, v.y - from.y) / 14, with: bobi ? Math.hypot(bobi.player.x - v.x, bobi.player.y - v.y) / 14 : -1 };
+  }, rideFrom);
+  const gotOff = await pressUntil(b.p, 'f', () => !window.__me.player.vehicle);
+  check(
+    'shared world: one gets into another\'s car beside them and only rides, out again once it stands',
+    walked && inBeside && !riding.driving && riding.inCar && heldIn && rode.moved > 2.5 && rode.with >= 0 && rode.with < 1.5 && gotOff,
+    JSON.stringify({ why, walked, inBeside, riding, heldIn, moved: +rode.moved.toFixed(1), with: +rode.with.toFixed(2), gotOff }),
+  );
+
   await shut(a.ctx);
   await shut(b.ctx);
 

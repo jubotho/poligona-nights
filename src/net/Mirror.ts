@@ -243,7 +243,7 @@ export class Mirror {
       let o = this.players.get(slot);
       if (!o || o.player.id !== heroId) {
         if (o) this.drop(o);
-        o = this.g.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), name });
+        o = this.g.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), name, id: slot });
         o.player = new Player(heroId);
         o.state = 'playing';
         this.players.set(slot, o);

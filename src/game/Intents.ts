@@ -51,17 +51,20 @@ export function playIntent(s: Slot, it: Intent): boolean {
     case 'jump':
       if (!p.vehicle) p.wantJump = true;
       return true;
-    case 'horn':
-      if (!p.vehicle) return false;
+    case 'horn': {
+      // the driver's: one riding along has no horn
+      const v = s.driving;
+      if (!v) return false;
       // a police car's horn switches its siren on and off
-      if (p.vehicle.def.siren) {
-        p.vehicle.sirenOn = !p.vehicle.sirenOn;
+      if (v.def.siren) {
+        v.sirenOn = !v.sirenOn;
         return true;
       }
-      p.vehicle.hornTimer = 0.6;
-      s.audio.horn(p.vehicle.x, p.vehicle.y, 0.6, ...hornOf(p.vehicle.def.horn, p.vehicle.id));
-      s.g.peds.panic(p.vehicle.x, p.vehicle.y, 7 * M);
+      v.hornTimer = 0.6;
+      s.audio.horn(v.x, v.y, 0.6, ...hornOf(v.def.horn, v.id));
+      s.g.peds.panic(v.x, v.y, 7 * M);
       return true;
+    }
     case 'choose':
       return s.dialog.choose(it.i);
     case 'advance':

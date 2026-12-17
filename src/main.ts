@@ -166,11 +166,13 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
       continue;
     }
     let told: WorldTold | undefined;
+    let you = 0;
     let serverMap = mapId;
     const answer = await new Promise<'welcome' | 'full' | 'name' | 'closed'>((done) => {
       net.onMessage((m) => {
         if (m.t === 'welcome') {
           told = m.told;
+          you = m.you;
           serverMap = m.map;
           done('welcome');
         } else if (m.t === 'refused') done(m.reason);
@@ -191,7 +193,7 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
     }
     const game = new Game(world, audio, 1, told);
     game.shared = true;
-    const me = game.addSlotAsIs({ input, audio, name });
+    const me = game.addSlotAsIs({ input, audio, name, id: you });
     me.camera.projector = renderer.scene.projector;
     me.state = 'playing';
     me.session.hasSave = true;

@@ -80,7 +80,8 @@ export class TouchControls {
     if (s.state !== 'playing' || s.dialog.active || s.player.dead) return 'none';
     if (s.photo.open) return 'photo';
     if (s.mapOpen) return 'map';
-    return s.player.vehicle ? 'car' : 'foot';
+    // riding with someone: no wheel, no pedals, only the way out
+    return s.driving ? 'car' : s.player.vehicle ? 'ride' : 'foot';
   }
 
   /** A setting the phone keeps for itself: is it on, and can this phone do it at all. */
@@ -150,7 +151,7 @@ export class TouchControls {
       } else if (!b.def.hold && b.def.action) inp.tap(b.def.action);
       return 'b:' + b.def.id;
     }
-    if (mode === 'car' || mode === 'foot') {
+    if (mode === 'car' || mode === 'ride' || mode === 'foot') {
       const mm = s.ui.minimapRect;
       if (mm && hitRect(mm, f.x, f.y)) {
         inp.tap('map');

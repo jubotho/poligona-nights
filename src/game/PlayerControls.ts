@@ -195,8 +195,11 @@ export class PlayerControls {
     const wheel = !!p.vehicle && inp.stick.x !== 0;
     const x = locked ? 0 : stick || wheel ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
-    const v = p.vehicle;
-    if (v) {
+    const v = s.driving;
+    if (p.vehicle && !v) {
+      // riding with someone: they drive
+      p.moveX = p.moveY = 0;
+    } else if (v) {
       v.input.throttle = -y;
       v.input.steer = x;
       v.input.brake = 0;

@@ -486,7 +486,7 @@ describe('a browser in the shared world, holding only the map round its player',
     expect(c.vehicles.length + c.npcs.length + c.pickups.length).toBe(0);
 
     const input = new InputManager(null);
-    const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+    const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;

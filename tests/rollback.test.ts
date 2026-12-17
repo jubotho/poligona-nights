@@ -80,7 +80,7 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
   c.shared = true;
   const input = new InputManager(null);
   (input as { touch: boolean }).touch = touch;
-  const me = c.addSlotAsIs({ input, audio: new AudioSynth() });
+  const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
   me.state = 'playing';
   const handlers: ((m: ServerMsg) => void)[] = [];
   const up: { at: number; m: ClientMsg }[] = [];

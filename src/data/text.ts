@@ -160,6 +160,8 @@ export const TEXT = {
     talk: (name: string): string => `Говори с ${name}`,
     enter: (car: string): string => `Влез в ${car}`,
     take: (car: string): string => `Вземи ${car}`,
+    /** Into another player's car, beside them: they drive. */
+    ride: (driver: string): string => `Качи се при ${driver}`,
     goIn: (place: string): string => `Влез: ${place}`,
     goOut: 'Излез на улицата',
   },
@@ -182,6 +184,8 @@ export const TEXT = {
     audioOff: 'Без звук',
     view: (label: string): string => `${label} · V сменя`,
     tooFast: 'Караш твърде бързо, за да слезеш',
+    /** A passenger: off only once the car has (almost) stopped. */
+    rideStop: 'Изчакай колата да спре, за да слезеш',
     fire: (touch: boolean): string => `МОТОРЪТ ГОРИ — ${touch ? 'СЛЕЗ!' : 'СЛЕЗ! [F]'}`,
     bail: (place: string, cost: number): string => `Пуснаха те при ${place} — гаранцията струва $${cost}`,
     patched: (place: string, cost: number): string => `Превързаха те при ${place} — сметката е $${cost}`,
