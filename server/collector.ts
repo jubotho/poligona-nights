@@ -6,15 +6,18 @@
  * - Node is started with `NODE_FLAGS` (on the machine: server/deploy/deploy.sh; here:
  *   `npm run server`). Left to itself V8 collects in full "to give memory back" when
  *   little memory is asked for (its memory reducer), which is exactly a world that steps
- *   without leaving garbage: every minute or two of play. The server's memory is its own
- *   (`heapMb` of the site): there is nobody to give it back to. The switch works only on
- *   node's command line (not in NODE_OPTIONS, not set once running).
+ *   without leaving garbage: every minute or two of play. And the V8 of the machine's node
+ *   lets the old memory grow by only a twentieth before it collects again (60 MB over a
+ *   gigabyte: every three or four minutes of six people playing); it is told to let it
+ *   double. The server's memory is its own (`heapMb` of the site): there is nobody to give
+ *   it back to, and room to grow. Both switches work only on node's command line (not in
+ *   NODE_OPTIONS, not set once running).
  * - The full collection is run by us when nobody plays: once the world is ready, and each
  *   time the last player has left. What a session left behind is gone before the next.
  *
  * V8 still collects in full by itself in two cases, so neither may come about in play:
- * the old memory reaching its limit (about twice what the last full collection left: a
- * step must leave little behind, `npm run loadtest -- --garbage F`), and 64 MB more of
+ * the old memory reaching its limit (twice what the last full collection left, by the
+ * switch: a step must leave little behind, `npm run loadtest -- --garbage F`), and 64 MB more of
  * memory outside its heap, which is buffers that outlived the young generation (`outside`
  * in the log's line: it must stand still while people play; the sockets' compression
  * once filled it by a megabyte a second, server/main.ts).
@@ -25,8 +28,12 @@ import { runInNewContext } from 'node:vm';
 /** Nobody has played for this long (s): the time to collect. */
 const EMPTY_FOR = 5;
 
-/** What node must be started with: no collections to give memory back. */
-export const NODE_FLAGS = ['--no-memory-reducer'];
+/**
+ * What node must be started with: no collections to give memory back, and the old memory
+ * may double before V8 collects it (how much it lets it grow by itself differs from one
+ * node to the next: measure on the machine's, not on a newer one).
+ */
+export const NODE_FLAGS = ['--no-memory-reducer', '--heap-growing-percent=100'];
 
 /** Those of `NODE_FLAGS` this server was started without. */
 export function missingFlags(): string[] {

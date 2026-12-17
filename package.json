@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "build:server": "vite build --ssr server/main.ts --outDir dist-server --emptyOutDir --logLevel warn && npm run build:places",
     "build:places": "vite build --ssr scripts/places/main.ts --outDir dist-server/places --emptyOutDir --logLevel warn",
-    "server": "node --no-memory-reducer dist-server/main.js",
+    "server": "node --no-memory-reducer --heap-growing-percent=100 dist-server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run && npm run bake-map && vite build --logLevel warn && npm run build:server",

@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-17
 
+**The old memory may double before V8 collects it.** With the files in a process of their
+own ("Слей PR 14"), two minutes of 590 requests in ten seconds no longer touched the
+world (its memory outside the heap stood at 24 MB, its thread did less). One full
+collection still came after four minutes of six players, 34 steps lost: the V8 of the
+machine's node (22) lets the old memory grow by only some 60 MB over the map's gigabyte
+before it collects. The switch that lets it double had been tried and dropped as not
+needed, on the evidence of a run on a newer node (26) on another machine, which grows
+its heap by its own rule: what the machine's node does is measured on the machine.
 **Grey arrows point to the other players.** The owner: "сложи сиви стрелки, които сочат
 към всеки един участник, до 20, с името му, като червената". Round the screen's centre,
 outside the red and the blue ones, smaller: one to each other player, nearest first, at
