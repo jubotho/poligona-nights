@@ -10,6 +10,7 @@ import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
+import { hasModel, modelBody, modelMode } from './modelCars';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -179,6 +180,8 @@ export interface VehicleView {
   barBlue: THREE.Mesh | null;
   wreck: boolean;
   color: string;
+  /** PROTOTYPE: drawn in code while its ready-made model loads (modelCars.ts); rebuild once it has. */
+  modelPending?: boolean;
 }
 
 
@@ -199,6 +202,15 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const group = new THREE.Group();
   const bodyMat = paintMaterial(v.color);
   const view: VehicleView = { group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color };
+  const mode = modelMode();
+  if (mode !== 'off') {
+    const body = modelBody(def, bodyMat, mode);
+    if (body) {
+      group.add(batchable(contactShadow(L, W), 'same'), body);
+      return view;
+    }
+    view.modelPending = hasModel(def.id);
+  }
   const st = def.style;
   const glass = glassMaterial(st.glass);
   const roofMat = st.roof === 'body' ? bodyMat : trimMaterial(st.roof);

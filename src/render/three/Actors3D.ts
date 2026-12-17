@@ -16,6 +16,7 @@ import { burnPaint } from './carLook';
 import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
+import { modelReady } from './modelCars';
 
 /** People are drawn a little larger than life so they read from the camera's height. */
 export const PERSON_SCALE_3D = 1.28;
@@ -91,6 +92,13 @@ export class Actors3D {
     this.beaconMats = [this.beaconColumn, this.beaconRing, this.beaconCone].map((m) => m.material as THREE.MeshBasicMaterial);
   }
 
+  private dropVehicle(view3: VehicleView): void {
+    this.group.remove(view3.group);
+    this.batches.release(view3.group);
+    view3.bodyMat.dispose();
+    disposeMerged(view3.group);
+  }
+
   /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`. */
   sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground): void {
     const view = me.camera.viewBounds(40 * 14);
@@ -101,6 +109,11 @@ export class Actors3D {
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
       let view3 = this.vehicles.get(v);
+      if (view3?.modelPending && modelReady(v.def.id)) {
+        // PROTOTYPE: its ready-made model has come (modelCars.ts)
+        this.dropVehicle(view3);
+        view3 = undefined;
+      }
       if (!view3) {
         this.vehicles.set(v, (view3 = buildVehicle(v)));
         // heading, then nose up / down, then leaning to a side
@@ -132,12 +145,7 @@ export class Actors3D {
     }
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
-    sweep(this.vehicles, this.listed, (view3) => {
-      this.group.remove(view3.group);
-      this.batches.release(view3.group);
-      view3.bodyMat.dispose();
-      disposeMerged(view3.group);
-    });
+    sweep(this.vehicles, this.listed, (view3) => this.dropVehicle(view3));
 
     // ---- people
     let nn = 0;
