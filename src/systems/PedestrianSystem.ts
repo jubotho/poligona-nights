@@ -16,17 +16,22 @@ const DESPAWN = 120 * M;
  * fright (a horn, a car blowing up).
  */
 export class PedestrianSystem {
-  private edges: NearPicker<NavEdge>;
+  /** The pavements people may appear on: worked out the first time someone is put on the street. */
+  private picks: NearPicker<NavEdge> | null = null;
   private timer = 0;
 
   constructor(private readonly g: Game) {
+    g.bus.on('EXPLOSION', (e) => this.panic(e.x, e.y, e.radius + 42 * M));
+  }
+
+  private get edges(): NearPicker<NavEdge> {
+    const g = this.g;
     const mid = (e: NavEdge): { x: number; y: number } => ({ x: (e.from.x + e.to.x) / 2, y: (e.from.y + e.to.y) / 2 });
-    this.edges = new NearPicker(
+    return (this.picks ??= new NearPicker(
       g.world.pedNav.edges.filter((e) => g.world.inBounds(mid(e).x, mid(e).y)),
       mid,
       40 * M,
-    );
-    g.bus.on('EXPLOSION', (e) => this.panic(e.x, e.y, e.radius + 42 * M));
+    ));
   }
 
   /** People on the pavements round a point, whoever is looking (game start). */

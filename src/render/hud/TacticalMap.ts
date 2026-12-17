@@ -24,13 +24,20 @@ interface StreetLabel {
 export class TacticalMap {
   private placed: Rect[] = [];
   private streetLabels: StreetLabel[] = [];
+  /** The map's `rev` the labels were made for: they are made again when its cells change. */
+  private labelsOf = -1;
 
   constructor(
     private readonly k: HudKit,
     private readonly map: MapLayer,
     private readonly world: WorldMap,
-  ) {
-    // one label per street name, on its longest piece
+  ) {}
+
+  /** One label per street name, on its longest piece: of the streets the map holds now. */
+  private labels(): StreetLabel[] {
+    const world = this.world;
+    if (this.labelsOf === world.rev) return this.streetLabels;
+    this.labelsOf = world.rev;
     const best = new Map<string, { len: number; label: StreetLabel }>();
     for (const r of world.roads) {
       if (!r.name || r.foot || r.length < 30 * M) continue;
@@ -54,7 +61,7 @@ export class TacticalMap {
       const prev = best.get(r.name);
       if (!prev || r.length > prev.len) best.set(r.name, { len: r.length, label: mid });
     }
-    this.streetLabels = [...best.values()].map((b) => b.label).sort((a, b) => b.rank - a.rank);
+    return (this.streetLabels = [...best.values()].map((b) => b.label).sort((a, b) => b.rank - a.rank));
   }
 
   private label(c: CanvasRenderingContext2D, s: string, x: number, y: number, font: string, color: string, force = false): boolean {
@@ -245,7 +252,7 @@ export class TacticalMap {
     this.label(c, TEXT.map.you, sx(f.x), sy(f.y) + 24, `800 ${11 * u}px ${UI}`, '#ffffff', true);
 
     // ---- street names along the roads
-    for (const s of this.streetLabels) {
+    for (const s of this.labels()) {
       if (s.rank < 6 && z < 0.075) continue;
       if (s.rank < 5 && z < 0.12) continue;
       const x = sx(s.x),

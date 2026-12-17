@@ -49,6 +49,8 @@ export class TerrainMap {
   private worker: Worker | null = null;
   /** The footprints and crowns, for measuring on the page. */
   private fp: Footprints | null = null;
+  /** The map's `rev` the footprints were packed at (-1: never). */
+  private fpOf = -1;
   private mask: CanvasRenderingContext2D | null = null;
 
   constructor(
@@ -109,7 +111,7 @@ export class TerrainMap {
     this.last = now;
     this.dirty = false;
     this.busy = true;
-    if (!this.fp) this.start(world);
+    if (!this.fp || this.fpOf !== world.rev) this.start(world);
     const cx = this.cx,
       cz = this.cz;
     // draw the city alone, in heights; then hand it back to the main scene
@@ -142,9 +144,18 @@ export class TerrainMap {
       });
   }
 
-  /** The first measurement: the footprints and crowns go to the worker, or stay for the page. */
+  /**
+   * Before the first measurement, and again whenever the map's cells have changed: the
+   * footprints and crowns it holds go to the worker, or stay for the page.
+   */
   private start(world: WorldMap): void {
     const fp = (this.fp = packFootprints(world.buildings, world.crowns));
+    const first = this.fpOf === -1;
+    this.fpOf = world.rev;
+    if (!first) {
+      this.worker?.postMessage({ kind: 'init', cfg: this.cfg, fp } satisfies TerrainRequest);
+      return;
+    }
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return;
     try {
       const w = new Worker(new URL('./terrainWorker.ts', import.meta.url), { type: 'module' });

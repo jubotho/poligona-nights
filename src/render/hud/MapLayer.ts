@@ -25,14 +25,12 @@ const PHOTO_ROAD_COLOR: Record<string, string> = {
 /**
  * The flat map of the district, used by the minimap and the Tab map: the aerial
  * photos with the streets traced over them, or a blueprint-style vector map when the
- * photos have not been baked. Paths are built once; the caller sets up the
- * world → screen transform and `scale` (screen px per world px).
+ * photos have not been baked. A street's, building's or area's path is built the first
+ * time it is drawn and goes with it when the map lets its cell go; the caller sets up
+ * the world → screen transform and `scale` (screen px per world px).
  */
 export class MapLayer {
-  private roads: Path2D[] = [];
-  private order: number[] = [];
-  private buildings: Path2D[] = [];
-  private areas: Path2D[] = [];
+  private paths = new WeakMap<object, Path2D>();
   private tmpRoads: Road[] = [];
   private tmpAreas: LandArea[] = [];
   private tmpBuildings: Building[] = [];
@@ -41,18 +39,21 @@ export class MapLayer {
     private readonly world: WorldMap,
     /** Aerial photos of the district, when they have been baked. */
     readonly imagery: ImageryLayer | null,
-  ) {
-    for (const r of world.roads) {
-      trace((this.roads[r.id] = new Path2D()), r.pts, false);
-      this.order[r.id] = r.rank * 100000 + (r.bridge ? 50000 : 0) + r.id;
+  ) {}
+
+  private path(of: { pts: readonly Vec2[] }, close: boolean): Path2D {
+    let p = this.paths.get(of);
+    if (!p) {
+      trace((p = new Path2D()), of.pts, close);
+      this.paths.set(of, p);
     }
-    for (const b of world.buildings) trace((this.buildings[b.id] = new Path2D()), b.pts, true);
-    for (const a of world.areas) trace((this.areas[a.id] = new Path2D()), a.pts, true);
+    return p;
   }
 
   private roadsIn(view: AABB): Road[] {
     const roads = this.world.roadGrid.query(view.minX, view.minY, view.maxX, view.maxY, (this.tmpRoads.length = 0, this.tmpRoads));
-    return roads.sort((a, b) => this.order[a.id]! - this.order[b.id]!);
+    // lesser streets under greater ones, bridges over their own class
+    return roads.sort((a, b) => a.rank - b.rank || Number(a.bridge) - Number(b.bridge) || a.id - b.id);
   }
 
   private buildingsIn(view: AABB): Building[] {
@@ -76,12 +77,12 @@ export class MapLayer {
       if ((r.cls === 'service' || r.cls === 'track') && (!detailed || scale < 0.09)) continue;
       ctx.strokeStyle = PHOTO_ROAD_COLOR[r.cls] ?? 'rgba(255,255,255,0.5)';
       ctx.lineWidth = Math.max(r.width * (r.rank >= 6 ? 0.34 : 0.22), (r.rank >= 7 ? 2.4 : r.rank >= 5 ? 1.5 : 1) / scale);
-      ctx.stroke(this.roads[r.id]!);
+      ctx.stroke(this.path(r, false));
     }
     if (!detailed || scale < 0.12) return;
     ctx.strokeStyle = 'rgba(120,220,255,0.5)';
     ctx.lineWidth = 1.2 / scale;
-    for (const b of this.buildingsIn(view)) if (!b.canopy) ctx.stroke(this.buildings[b.id]!);
+    for (const b of this.buildingsIn(view)) if (!b.canopy) ctx.stroke(this.path(b, true));
   }
 
   /** No photos: land use, roads by class and building footprints. */
@@ -92,22 +93,22 @@ export class MapLayer {
       const fill = AREA_FILL[a.kind];
       if (!fill) continue;
       ctx.fillStyle = fill;
-      ctx.fill(this.areas[a.id]!);
+      ctx.fill(this.path(a, true));
     }
     for (const r of this.roadsIn(view)) {
       if (r.foot && (!detailed || scale < 0.09)) continue;
       if ((r.cls === 'service' || r.cls === 'track') && scale < 0.045) continue;
       ctx.strokeStyle = ROAD_COLOR[r.cls] ?? '#5c6b90';
       ctx.lineWidth = Math.max(r.foot ? r.width * 0.6 : r.width, (r.rank >= 7 ? 2.6 : r.rank >= 5 ? 1.6 : 1) / scale);
-      ctx.stroke(this.roads[r.id]!);
+      ctx.stroke(this.path(r, false));
     }
     ctx.fillStyle = '#232d4d';
     ctx.strokeStyle = '#4558a0';
     ctx.lineWidth = 1 / scale;
     for (const b of this.buildingsIn(view)) {
       if (b.canopy) continue;
-      ctx.fill(this.buildings[b.id]!);
-      if (detailed) ctx.stroke(this.buildings[b.id]!);
+      ctx.fill(this.path(b, true));
+      if (detailed) ctx.stroke(this.path(b, true));
     }
   }
 }

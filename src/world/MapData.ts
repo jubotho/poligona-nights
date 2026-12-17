@@ -36,6 +36,8 @@ export interface MapIndex {
   cells: string[];
   /** The parts of town by name, [name, x, y]: a browser names where its player is without holding the city. */
   districts: [string, number, number][];
+  /** Where a new game starts (`WORLD_CONFIG.playerStart` on this map): the cells a page loads first are round it. */
+  start: [number, number];
   /** Where the map data is from, as its owner writes it, and when it was fetched. */
   source: string;
   fetched: string;

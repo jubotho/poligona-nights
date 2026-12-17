@@ -55,32 +55,51 @@ interface Area {
  * by none.
  */
 export class TrafficSystem {
-  private readonly lanes: NavEdge[];
-  private readonly busyDefs: BusyDef[];
+  /**
+   * Where cars may appear, from the map: worked out the first time the streets are filled,
+   * so a page that only draws the server's world (and holds only part of the map) never does.
+   */
+  private picks: { lanes: NavEdge[]; busyDefs: BusyDef[]; parking: NearPicker<ParkingSpot>; photoSpots: boolean } | null = null;
   private readonly reach = WORLD_CONFIG.ambient.traffic.reach * M;
   private readonly despawn = this.reach + DESPAWN_BEYOND;
   /** The areas round the players, by `Slot.id` (0: the start, before anyone is there). */
   private readonly areas = new Map<number, Area>();
   private readonly busyByRoad = new Map<NavRoad, number>();
-  private parking: NearPicker<ParkingSpot>;
   private spots = new Map<Vehicle, ParkingSpot>();
-  /** The parking spots are where the aerial photos show real cars. */
-  private readonly photoSpots: boolean;
   private nearSpots: ParkingSpot[] = [];
   private foci: Vec2[] = [];
   private timer = 0;
   /** Response units with the siren on (civilians give way to them). */
   sirens: Vehicle[] = [];
 
-  constructor(private readonly g: Game) {
+  constructor(private readonly g: Game) {}
+
+  private fromMap(): NonNullable<TrafficSystem['picks']> {
+    if (this.picks) return this.picks;
+    const g = this.g;
     // spawn places are looked up around each player, so the size of the map does not matter
-    this.parking = new NearPicker(g.world.parkingSpots, (p) => p, 50 * M);
-    this.photoSpots = g.world.parkingSpots.some((p) => p.photo);
-    this.busyDefs = WORLD_CONFIG.ambient.busyRoads.map((def) => {
-      const names = def.name.split('|');
-      return { def, edges: g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n))) };
+    return (this.picks = {
+      parking: new NearPicker(g.world.parkingSpots, (p) => p, 50 * M),
+      photoSpots: g.world.parkingSpots.some((p) => p.photo),
+      busyDefs: WORLD_CONFIG.ambient.busyRoads.map((def) => {
+        const names = def.name.split('|');
+        return { def, edges: g.world.nav.edges.filter((e) => e.traffic && names.some((n) => e.road.name.includes(n))) };
+      }),
+      lanes: g.world.nav.edges.filter((e) => e.traffic && this.busyOf(e) < 0),
     });
-    this.lanes = g.world.nav.edges.filter((e) => e.traffic && this.busyOf(e) < 0);
+  }
+  private get lanes(): NavEdge[] {
+    return this.fromMap().lanes;
+  }
+  private get busyDefs(): BusyDef[] {
+    return this.fromMap().busyDefs;
+  }
+  private get parking(): NearPicker<ParkingSpot> {
+    return this.fromMap().parking;
+  }
+  /** The parking spots are where the aerial photos show real cars. */
+  private get photoSpots(): boolean {
+    return this.fromMap().photoSpots;
   }
 
   /** The area round a player (made the first time they need one). */
@@ -113,10 +132,11 @@ export class TrafficSystem {
 
   /** The busy road an edge belongs to (its index in `busyDefs`), -1 for none. */
   private busyOf(e: NavEdge | null | undefined): number {
-    if (!e || this.busyDefs.length === 0) return -1;
+    const defs = WORLD_CONFIG.ambient.busyRoads;
+    if (!e || defs.length === 0) return -1;
     let b = this.busyByRoad.get(e.road);
     if (b === undefined) {
-      b = this.busyDefs.findIndex((x) => x.def.name.split('|').some((n) => e.road.name.includes(n)));
+      b = defs.findIndex((def) => def.name.split('|').some((n) => e.road.name.includes(n)));
       this.busyByRoad.set(e.road, b);
     }
     return b;

@@ -60,7 +60,12 @@ export class SharedWorld {
   private lastPing = 0;
   private lastError = 0;
 
-  constructor(world: WorldMap, seed: number) {
+  constructor(
+    world: WorldMap,
+    seed: number,
+    /** The id of the baked map this world is on: a browser must hold the same one. */
+    private readonly mapId = '',
+  ) {
     this.game = new Game(world, this.street, seed);
     this.game.shared = true;
     this.game.resetWorld();
@@ -104,7 +109,7 @@ export class SharedWorld {
         const taken = new Set(this.game.slots.map((s) => s.name.toLowerCase()));
         const r = c.seat.receive(this.game, msg, taken);
         if (r === 'joined' && c.seat.slot) {
-          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name });
+          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, told: { payphones: this.game.payphones, rooms: this.game.rooms.told() } });
           console.log(`joined: ${c.seat.slot.name} (${this.players} playing)`);
         } else if (r === 'refused' || r === 'name') {
           this.send(c, { t: 'refused', reason: r === 'name' ? 'name' : 'full' });

@@ -4,7 +4,7 @@ import type { Footprints, GroundCfg } from './groundImage';
 /**
  * The terrain worker: turns each height image of Google's city into ground
  * (groundImage.ts) off the page's thread, so the game never waits for it. Gets the
- * footprints and crowns once, then one image at a time; hands the image's buffer back
+ * footprints and crowns (again when the map's cells change), then one image at a time; hands the image's buffer back
  * with the result, so the page reuses it.
  */
 
@@ -35,7 +35,8 @@ scope.onmessage = (ev) => {
   if (m.kind === 'init') {
     cfg = m.cfg;
     fp = m.fp;
-    ctx = new OffscreenCanvas(cfg.texels, cfg.texels).getContext('2d', { willReadFrequently: true });
+    // the footprints come again whenever the map's cells change: the canvas stays
+    ctx ??= new OffscreenCanvas(cfg.texels, cfg.texels).getContext('2d', { willReadFrequently: true });
     return;
   }
   const r = cfg && fp && ctx ? groundImage(m.px, offGround(ctx, cfg, fp, m.cx, m.cz), cfg) : null;

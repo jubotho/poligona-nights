@@ -206,7 +206,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something random in the simulation | `g.rng` (gameplay) or `fx.rng` (effects); never `Math.random` |
 | a new kind of camera (how it follows the hero / the car) | `CAMERA_RIGS` in `src/render/three/CameraRigs.ts` plus its name in `RigKind` |
 | how the minimap and the Tab map draw the district (photos, traced streets, vector fallback) | `src/render/hud/MapLayer.ts` |
-| how the map is cut into cells, and what a cell holds | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...` |
+| how the map is cut into cells, what a cell holds, how much of the map a browser holds round its player | `MAP_CELLS` in `src/data/map.ts`; a cell's rows and how they are read: `world/MapData.ts`; the bake (the world built once, then cut): `world/MapBake.ts`, run by `scripts/map/main.ts` (`npm run bake-map`, before every build and dev server: the cells are build output, `public/map/`, never in git); given to the page by `server/mapFiles.ts` at `/api/map/...`; kept round the player by `world/MapStream.ts` |
+| something the game server places on the whole map that a browser must know (phones, rooms) | a field of `WorldTold` (`src/Game.ts`), sent once in `welcome` (`net/protocol.ts`): a browser cannot place it, it holds only part of the map |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | a part many people or cars share (same shape; same material, or any flat colour) | mark it `batchable` (`render/three/Batches.ts`): all of them are one draw call. A phone pays per draw call, so a new person or car part is batched or merged, never one more mesh per model |
@@ -300,6 +301,15 @@ and reachable by road).
   works nothing out again. So what shapes the world (`osmTags`, `ROAD_WIDTHS`,
   `streetLights`, parking) takes effect at the next bake, which every build runs. A
   street, building or area has one id across the cells it lies in.
+- **A player's browser holds only the map round them** (`WorldMap.streamed`,
+  `world.partial`): `MapStream` loads the cells coming into reach and lets go of the ones
+  left behind, so the map can be a city. Code that runs in a browser (the view, the HUD,
+  prediction) asks the world about near things only (the grids, `lampsNear`,
+  `isInsideBuilding`…), never keeps one of its lists (`world.roads`…: they change, `rev`
+  says when), and never asks for a route, an anchor or a place by name: those are the
+  game server's, which holds the whole map and tells the browser (the GPS path, the
+  street name, `WorldTold`). A streamed map builds its road graphs only if asked, of
+  what it holds then (the streets behind the menu).
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
   (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
   over/underpasses become real junctions in `linkCrossings`; road islands are bridged
@@ -312,7 +322,8 @@ and reachable by road).
 - **The shared world.** A player plays only in the one shared world (`g.shared`: no
   rooms, no accounts, a name): the menu has one button (`session.sharedOnly`). Playing
   alone (`g.solo`: it pauses) is only for automated runs, `?solo=1` (`smoke`,
-  `showroom`), which step the game with no server; never offer it to a player. The game server
+  `showroom`), which step the game with no server, on the whole map; never offer it to
+  a player. The game server
   (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
   (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s, and
   gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
@@ -334,8 +345,9 @@ and reachable by road).
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
   (and `window.__client`, this browser's side of the shared world)
-  expose the running game for debugging and browser automation; `__game.step(1 / 60)`
-  in a loop fast-forwards the simulation.
+  expose the running game for debugging and browser automation (`window.__stream`: what
+  keeps the map loaded round the player); `__game.step(1 / 60)` in a loop fast-forwards
+  the simulation.
 
 ## Commands
 

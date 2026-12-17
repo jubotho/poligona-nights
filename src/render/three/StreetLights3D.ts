@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
-import { SpatialHashGrid } from '../../world/SpatialHashGrid';
 import type { StreetLamp } from '../../world/StreetLamps';
 import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
@@ -71,7 +70,7 @@ export class StreetLights3D {
     uLampColor: { value: new THREE.Vector3() },
     uLampRadius: { value: CFG.radius },
   };
-  private grid: SpatialHashGrid<StreetLamp> | null = null;
+  private found: StreetLamp[] = [];
   private poles: THREE.InstancedMesh;
   private heads: THREE.InstancedMesh;
   private headMat: THREE.MeshBasicMaterial;
@@ -137,14 +136,10 @@ export class StreetLights3D {
   }
 
   private place(x: number, z: number, ground: Ground): void {
-    if (!this.grid) {
-      this.grid = new SpatialHashGrid<StreetLamp>(40 * M);
-      for (const l of this.world.streetLamps) this.grid.insert(l, l.x, l.y, l.x, l.y);
-    }
     const r = CFG.drawn;
     const near = this.near;
     near.length = 0;
-    for (const l of this.grid.queryRadius(x * M, z * M, r * M)) {
+    for (const l of this.world.lampsNear(x * M, z * M, r * M, (this.found.length = 0, this.found))) {
       const d = Math.hypot(l.x * S - x, l.y * S - z);
       if (d < r) near.push({ l, d, y: 0 });
     }

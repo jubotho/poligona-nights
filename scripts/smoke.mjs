@@ -834,6 +834,50 @@ async function sharedChecks() {
   });
   check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
 
+  // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
+  const part = await a.p.evaluate(async () => {
+    const g = window.__game, w = g.world, f = window.__me.focus();
+    const all = (await (await fetch('api/map/index.json')).json()).cells.length;
+    return {
+      partial: w.partial, held: [...w.cellKeys].length, all, roads: w.roads.length, allRoads: w.stats.roads,
+      walls: w.buildingGrid.queryRadius(f.x, f.y, 200 * 14).length, lamps: w.lampsNear(f.x, f.y, 200 * 14).length,
+      phones: g.payphones.length, rooms: g.rooms.list.length, street: window.__me.gps.streetName,
+    };
+  });
+  check(
+    'shared world: the page holds only the cells round its player, with their walls and lamps; phones, rooms and the street name come from the server',
+    part.partial && part.held > 4 && part.held < part.all / 2 && part.roads < part.allRoads && part.walls > 5 && part.lamps > 5 && part.phones > 0 && part.rooms > 0 && !!part.street,
+    JSON.stringify(part),
+  );
+  // the map follows a point: two kilometres on, the cells there are held and the ones left behind are let go
+  const moved = await a.p.evaluate(async () => {
+    const w = window.__game.world, s = window.__stream, f = window.__me.focus();
+    const before = new Set(w.cellKeys);
+    const x = Math.min(w.bounds.maxX - 300 * 14, f.x + 2000 * 14), y = f.y;
+    // the page's own frames keep the map round the player: for this check the point is ours
+    const update = s.update.bind(s);
+    s.update = () => {};
+    const tick = async () => {
+      update(x, y);
+      await new Promise((r) => setTimeout(r, 16));
+    };
+    for (let i = 0; i < 600 && !(s.ready(x, y) && s.pending === 0); i++) await tick();
+    // a cell left behind goes one a frame
+    for (let i = 0; i < 60; i++) await tick();
+    const there = { ready: s.ready(x, y), held: [...w.cellKeys].length, kept: [...w.cellKeys].filter((k) => before.has(k)).length, walls: w.buildingGrid.queryRadius(x, y, 200 * 14).length };
+    // and back to the player, where the page's own frames keep it
+    s.update = update;
+    for (let i = 0; i < 900 && !(s.ready(f.x, f.y) && s.pending === 0); i++) await new Promise((r) => setTimeout(r, 16));
+    await new Promise((r) => setTimeout(r, 500));
+    // playing on, nothing on the page asks for a route or a pavement: the road graphs (the server's work) are never built here
+    return { ...there, before: before.size, back: s.ready(f.x, f.y), graphs: w.navs !== null };
+  });
+  check(
+    'shared world: the map follows the player, loading what comes into reach and letting go of what is left behind; the page builds no road graph',
+    moved.ready && moved.walls > 0 && moved.kept < moved.before && moved.held < moved.before * 2 && moved.back && !moved.graphs,
+    JSON.stringify(moved),
+  );
+
   // Ана drives into Боби's standing car: on her screen it moves in the step they touch, not a round trip later.
   // Counted in steps of the simulation (a headless page's frames are slow and uneven), on the cars as they are drawn.
   const knock = await a.p.evaluate(async () => {
