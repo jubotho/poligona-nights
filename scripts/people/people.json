@@ -1,0 +1,20 @@
+{
+  "_": "Real people for the ?people=1 prototype: which rigged bodies and which animations are turned into public/people/ by npm run build-people (scripts/people/build.mjs). Sources are Microsoft Rocketbox (github.com/microsoft/Microsoft-Rocketbox, Assets/), kept as downloaded in scripts/.cache/people/raw. All bodies share one Biped skeleton, so every clip drives every body. A body's textures (body, head and the see-through hair / lashes) are packed into one atlas, so a person is one mesh with one material: one draw call.",
+  "base": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets/",
+  "bodies": {
+    "male_adult": { "fbx": "Avatars/Adults/Male_Adult_01/Export/Male_Adult_01.fbx", "tex": { "body": "Avatars/Adults/Male_Adult_01/Textures/m002_body_color.tga", "head": "Avatars/Adults/Male_Adult_01/Textures/m002_head_color.tga", "opacity": "Avatars/Adults/Male_Adult_01/Textures/m002_opacity_color.tga" }, "set": "m" },
+    "female_adult": { "fbx": "Avatars/Adults/Female_Adult_01/Export/Female_Adult_01.fbx", "tex": { "body": "Avatars/Adults/Female_Adult_01/Textures/f001_body_color.tga", "head": "Avatars/Adults/Female_Adult_01/Textures/f001_head_color.tga", "opacity": "Avatars/Adults/Female_Adult_01/Textures/f001_opacity_color.tga" }, "set": "f" },
+    "business_male": { "fbx": "Avatars/Professions/Business_Male_01/Export/Business_Male_01.fbx", "tex": { "body": "Avatars/Professions/Business_Male_01/Textures/m005_body_color.tga", "head": "Avatars/Professions/Business_Male_01/Textures/m005_head_color.tga", "opacity": "Avatars/Professions/Business_Male_01/Textures/m005_opacity_color.tga" }, "set": "m" },
+    "girl": { "fbx": "Avatars/Children/Female_Child_01/Export/Female_Child_01.fbx", "tex": { "body": "Avatars/Children/Female_Child_01/Textures/cf001_body_color.tga", "head": "Avatars/Children/Female_Child_01/Textures/cf001_head_color.tga" }, "set": "f" }
+  },
+  "clips": {
+    "m_idle": "Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx",
+    "f_idle": "Animations/all_animations_max_motextr_static/f_idle_neutral_01.max.fbx",
+    "m_walk": "Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
+    "f_walk": "Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx",
+    "m_run": "Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx",
+    "f_run": "Animations/all_animations_max_motextr_xy/f_run_neutral_01.max.fbx",
+    "m_talk": "Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx"
+  },
+  "atlas": { "computer": 2048, "phone": 1024, "quality": 82 }
+}

@@ -6,7 +6,13 @@ import { WORLD_CONFIG } from '../../data/world';
 import type { Payphone, Pickup } from '../../entities/Entity';
 import type { Npc } from '../../entities/Npc';
 import type { Vehicle } from '../../entities/Vehicle';
+import { M } from '../../core/math';
+import { TOUCH_FIRST } from '../../core/Device';
+import { ON_FOOT } from '../../data/onFoot';
+import { REAL_PEOPLE } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
+import { RealPeople, wantsRealPeople } from './RealPeople';
+import type { Candidate } from './RealPeople';
 import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
@@ -66,6 +72,13 @@ export class Actors3D {
   stats = { vehicles: 0, npcs: 0 };
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
+  /** Real animated people near the camera (`?people=1`, a prototype); null: boxes only. */
+  readonly real = wantsRealPeople() ? new RealPeople(TOUCH_FIRST) : null;
+  /** This frame's people who may be drawn real, and their box views (reused). */
+  private cands: Candidate[] = [];
+  private candViews: PersonView[] = [];
+  private ncand = 0;
+  private lastTime = -1;
 
   /** Draw the viewer's own hero (not when the camera is in the hero's eyes). */
   showBody = true;
@@ -74,6 +87,7 @@ export class Actors3D {
 
   constructor() {
     this.group.add(this.batches.group);
+    if (this.real) this.group.add(this.real.group);
 
     const add = (geo: THREE.BufferGeometry, opacity: number, order: number, depthTest = true): THREE.Mesh => {
       const mesh = new THREE.Mesh(
@@ -95,6 +109,12 @@ export class Actors3D {
   sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground): void {
     const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
+    const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
+    this.lastTime = time;
+    this.ncand = 0;
+    const p0 = me.player.vehicle ?? me.player;
+    const cx = p0.rx(alpha),
+      cy = p0.ry(alpha);
 
     // ---- vehicles
     let nv = 0;
@@ -163,6 +183,12 @@ export class Actors3D {
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: Math.hypot(n.vx, n.vy) > 6, lying: false, air: false });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S);
+      if (this.real) {
+        const list = REAL_PEOPLE.bodies[n.type.id] ?? REAL_PEOPLE.crowd;
+        const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
+        const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
+        this.candidate(n, list[n.id % list.length]!, pv, x, y, pv.group.position.y, n.rangle(alpha), Math.hypot(n.vx, n.vy) / M, cx, cy, talking, false);
+      }
       if (n.hails === me.id) {
         let mark = this.marks.get(n);
         if (!mark) {
@@ -208,6 +234,17 @@ export class Actors3D {
       posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead, air: p.airborne });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = ground(x * S, y * S) + p.rz(alpha) * S;
+      // knocked out: the boxes lie down, the real body has no such pose yet
+      if (this.real && !p.dead) {
+        // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
+        const speed = Math.hypot(p.vx, p.vy) / M || (p.moving ? (p.wantRun ? ON_FOOT.run : ON_FOOT.walk) : 0);
+        this.candidate(s, REAL_PEOPLE.hero, pv, x, y, pv.group.position.y, p.rangle(alpha), speed, cx, cy, false, p.airborne);
+      }
+    }
+    // the nearest people drawn real, in place of their boxes
+    if (this.real) {
+      this.real.draw(this.cands, this.ncand, dt);
+      for (let i = 0; i < this.ncand; i++) if (this.cands[i]!.real) this.candViews[i]!.group.visible = false;
     }
     this.listed.clear();
     for (const s of me.g.slots) this.listed.add(s);
@@ -284,6 +321,43 @@ export class Actors3D {
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
       }
     }
+  }
+
+  /** Someone who may be drawn real this frame (positions in world units, `gy` in scene metres). */
+  private candidate(
+    key: object,
+    body: Candidate['body'],
+    pv: PersonView,
+    x: number,
+    y: number,
+    gy: number,
+    angle: number,
+    speed: number,
+    cx: number,
+    cy: number,
+    talking: boolean,
+    air: boolean,
+  ): void {
+    let c = this.cands[this.ncand];
+    if (!c) {
+      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false } };
+      this.cands.push(c);
+    }
+    c.key = key;
+    c.body = body;
+    c.real = false;
+    c.dist = Math.hypot(x - cx, y - cy) / M;
+    const m = c.m;
+    m.x = x * S;
+    m.y = gy;
+    m.z = y * S;
+    m.angle = angle;
+    m.speed = speed;
+    m.talking = talking;
+    m.air = air;
+    m.indoor = !!this.space;
+    this.candViews[this.ncand] = pv;
+    this.ncand++;
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. */

@@ -199,4 +199,21 @@ export const TEXT = {
       careful: (left: number): string => (left ? `Внимателно! Още ${left + 1} удара и се чупи` : 'Внимателно! Още един удар и се чупи'),
     },
   },
+  /** The people lab (peoplelab.html), where the owner looks at the real people and writes notes. */
+  peopleLab: {
+    gaits: { idle: 'Стои', walk: 'Върви', run: 'Тича', talk: 'Говори' },
+    speed: (ms: number): string => `${ms.toFixed(1)} м/с (${(ms * 3.6).toFixed(1)} км/ч)`,
+    likeHero: 'Като героя в играта (3,4 м/с)',
+    faceUs: 'Обърни към нас',
+    profile: 'Обърни в профил',
+    hideBoxes: 'Скрий кутиите',
+    showBoxes: 'Покажи кутиите',
+    numbers: (tris: number, bones: number, height: number, model: string, atlas: string, phone: string): string =>
+      `${tris} триъгълника · ${bones} кости · ${height.toFixed(2)} м · модел ${model} · текстура ${atlas} (телефон ${phone})`,
+    note: 'Бележка за този човек…',
+    notesTitle: 'Бележки за хората (peoplelab):',
+    all: 'Общо',
+    copied: 'Копирано.',
+    notCopied: 'Не можах да копирам: текстът е в полето „Общо“.',
+  },
 };

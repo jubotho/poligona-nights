@@ -1,0 +1,119 @@
+{
+ "bodies": {
+  "male_adult": {
+   "set": "m",
+   "triangles": 7440,
+   "vertices": 4687,
+   "bones": 22,
+   "height": 1.823,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 317916,
+    "atlas": {
+     "computer": 460116,
+     "phone": 138316
+    }
+   }
+  },
+  "female_adult": {
+   "set": "f",
+   "triangles": 8732,
+   "vertices": 5436,
+   "bones": 22,
+   "height": 1.739,
+   "hips": 0.923,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 367668,
+    "atlas": {
+     "computer": 443692,
+     "phone": 133406
+    }
+   }
+  },
+  "business_male": {
+   "set": "m",
+   "triangles": 7435,
+   "vertices": 4609,
+   "bones": 22,
+   "height": 1.806,
+   "hips": 0.895,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 313504,
+    "atlas": {
+     "computer": 386636,
+     "phone": 119118
+    }
+   }
+  },
+  "girl": {
+   "set": "f",
+   "triangles": 7102,
+   "vertices": 4224,
+   "bones": 23,
+   "height": 1.431,
+   "hips": 0.757,
+   "facing": 1.571,
+   "bytes": {
+    "glb": 290136,
+    "atlas": {
+     "computer": 127380,
+     "phone": 42036
+    }
+   }
+  }
+ },
+ "clips": {
+  "m_idle": {
+   "duration": 11.667,
+   "tracks": 24,
+   "rootY": 0.895,
+   "speed": 0,
+   "bytes": 96872
+  },
+  "f_idle": {
+   "duration": 15.533,
+   "tracks": 24,
+   "rootY": 0.919,
+   "speed": 0,
+   "bytes": 126844
+  },
+  "m_walk": {
+   "duration": 1.2,
+   "tracks": 24,
+   "rootY": 0.878,
+   "speed": 1.01,
+   "bytes": 37848
+  },
+  "f_walk": {
+   "duration": 1.2,
+   "tracks": 24,
+   "rootY": 0.894,
+   "speed": 1.21,
+   "bytes": 37636
+  },
+  "m_run": {
+   "duration": 0.733,
+   "tracks": 24,
+   "rootY": 0.883,
+   "speed": 2.88,
+   "bytes": 30640
+  },
+  "f_run": {
+   "duration": 0.767,
+   "tracks": 24,
+   "rootY": 0.897,
+   "speed": 2.77,
+   "bytes": 31416
+  },
+  "m_talk": {
+   "duration": 35.567,
+   "tracks": 24,
+   "rootY": 0.895,
+   "speed": 0,
+   "bytes": 253432
+  }
+ }
+}

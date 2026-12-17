@@ -185,6 +185,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts` (marked by a blue column over its door and on both maps: `PLACE_MARK`); a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |
+| real animated people (prototype, `?people=1`: rigged bodies near the camera, boxes beyond) | the bodies and clips in `scripts/people/people.json`, then `npm run build-people` (writes `public/people/` and `src/data/peopleModels.json`); who wears which body, gaits, distances, how many: `REAL_PEOPLE` in `src/data/people.ts`; drawn by `render/three/RealPeople.ts`; looked at and noted in `peoplelab.html` |
 | an AI behaviour | `BRAINS` in `src/entities/Npc.ts` |
 | how cars and people meet (moving cars pass through people, a standing car is solid, nobody is hurt) | `vehiclesVsPeople` and `SOLID_BELOW` in `src/systems/PhysicsSystem.ts` |
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |
@@ -343,6 +344,7 @@ and reachable by road).
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
 | `npm run build-sounds` | Cut the game's sounds out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
 
 ## Keeping this file

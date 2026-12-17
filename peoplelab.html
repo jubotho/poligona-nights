@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Хора — Нощи в Полигона</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; background: #111418; color: #e8e8e8; margin: 0; }
+      header { padding: 12px 16px 0; }
+      h1 { font-size: 20px; margin: 0 0 6px; }
+      h2 { font-size: 16px; margin: 16px 0 8px; color: #9fb4c8; }
+      #view { position: relative; }
+      canvas { display: block; width: 100%; height: 58vh; touch-action: none; }
+      #fps { position: absolute; right: 10px; bottom: 8px; color: #fff8; font-size: 13px; }
+      main { padding: 0 16px 24px; }
+      button { font: inherit; padding: 10px 14px; margin: 3px; border-radius: 8px; border: 0; background: #2a3440; color: #fff; }
+      button.on { background: #b8452c; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      input[type='range'] { width: min(420px, 80vw); }
+      .hint { color: #8a96a3; font-size: 14px; margin: 4px 0; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+      .card { background: #1b2129; border-radius: 10px; padding: 10px; }
+      .card b { font-size: 17px; }
+      .card .nums { color: #9fb4c8; font-size: 13px; margin: 4px 0 6px; }
+      textarea { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; font-size: 15px; background: #0e1216; color: #e8e8e8; border: 1px solid #2f3a46; border-radius: 6px; padding: 6px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Хора на играта: истински анимирани модели</h1>
+      <p class="hint">Пробен вариант (в играта: <code>?people=1</code>). Въртиш и приближаваш с мишката или с пръст. Земята се движи със скоростта им, за да се види дали краката се пързалят. Отдолу пиши бележки за всеки човек; „Копирай бележките“ ги слага в клипборда, за да ги пратиш.</p>
+    </header>
+    <div id="view"><canvas id="gl"></canvas><div id="fps"></div></div>
+    <main>
+      <div class="row" id="gaits"></div>
+      <div class="row"><span>Скорост</span><input id="speed" type="range" min="0" max="7" step="0.05" value="0" /><span id="speedLabel"></span></div>
+      <div class="row" id="toggles"></div>
+      <h2>Хората</h2>
+      <div class="cards" id="cards"></div>
+      <h2>Общо</h2>
+      <textarea id="note-all" placeholder="Обща бележка: как ти се струват, кое да е различно…"></textarea>
+      <div class="row"><button id="copy">Копирай бележките</button><span id="copied" class="hint"></span></div>
+    </main>
+    <script type="module" src="/src/render/peopleLab.ts"></script>
+  </body>
+</html>

@@ -20,6 +20,7 @@
     "fetch-map": "node scripts/fetch-map.mjs",
     "fetch-imagery": "node scripts/fetch-imagery.mjs",
     "build-sounds": "node scripts/sounds/build.mjs",
+    "build-people": "node scripts/people/build.mjs",
     "fetch-places": "npm run build:places && node dist-server/places/main.js",
     "push-imagery": "node scripts/push-imagery.mjs",
     "showroom": "node scripts/showroom.mjs"
