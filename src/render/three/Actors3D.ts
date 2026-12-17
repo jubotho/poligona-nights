@@ -20,6 +20,7 @@ import { S } from './util';
 import type { Ground } from './util';
 import { burnPaint } from './carLook';
 import type { Beam } from './HeadLights3D';
+import { DentedBody } from './DentedBody';
 import { disposeMerged } from './mergeStatic';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
@@ -123,6 +124,8 @@ export class Actors3D {
     // ---- vehicles
     let nv = 0;
     this.beamCount = 0;
+    // one car's dents are pressed in a frame: a pile-up spreads over a few frames
+    let pressed = false;
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
       let view3 = this.vehicles.get(v);
@@ -141,6 +144,15 @@ export class Actors3D {
       nv++;
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
+      if (v.dentRev !== view3.dentRev && !pressed) {
+        // pressed in once each time its dents change (made at the first), never every frame
+        view3.dentRev = v.dentRev;
+        if (v.dents.length || view3.dented) {
+          pressed = true;
+          view3.dented ??= this.dentable(view3);
+          view3.dented.show(v.dents);
+        }
+      }
       if (v.wreck !== view3.wreck || v.color !== view3.color) {
         view3.wreck = v.wreck;
         view3.color = v.color;
@@ -173,6 +185,7 @@ export class Actors3D {
       this.group.remove(view3.group);
       this.batches.release(view3.group);
       view3.bodyMat.dispose();
+      view3.dented?.dispose();
       disposeMerged(view3.group);
     });
 
@@ -375,6 +388,12 @@ export class Actors3D {
     m.indoor = !!this.space;
     this.candViews[this.ncand] = pv;
     this.ncand++;
+  }
+
+  /** The dents of a car's body: its static parts (not the flashing beacons), the lamps and plates moved with them. */
+  private dentable(view3: VehicleView): DentedBody {
+    const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
+    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit);
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. */

@@ -263,7 +263,11 @@ export class PhysicsSystem {
         this.impulse(v, jt, tx, ty, rx, ry);
         this.reportHit(v, c.building, -vn);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
-        if (-vn > 4 * M && this.mode === 'world') g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+        if (this.mode === 'world') {
+          if (-vn > 4 * M) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+          // the wall pushes the metal in where the car met it
+          g.carDamage.dent(v, v.x + rx, v.y + ry, c.nx, c.ny, -vn / M);
+        }
       }
       if (!any) break;
     }
@@ -424,6 +428,11 @@ export class PhysicsSystem {
     this.reportHit(a, b, impact);
     this.reportHit(b, a, impact);
     this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : a);
+    if (this.mode === 'world') {
+      // each car's metal is pushed in toward its own middle, the lighter car's more
+      g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
+      g.carDamage.dent(b, cx, cy, m.nx, m.ny, ((impact / M) * 2 * ma) / total);
+    }
     if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
       const sa = g.driverOf(a),

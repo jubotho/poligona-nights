@@ -266,6 +266,58 @@ try {
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
   check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
 
+  // ---- a car thrown into a wall is dented where it hit, and drawn so (looks only)
+  const crash = await game(() => {
+    const g = window.__game, me = window.__me, w = g.world, M = 14, p = me.player;
+    const near = [...w.buildings].filter((b) => !b.canopy).sort((a, b) => Math.hypot(a.bbox.minX - p.x, a.bbox.minY - p.y) - Math.hypot(b.bbox.minX - p.x, b.bbox.minY - p.y));
+    for (const b of near.slice(0, 200)) {
+      for (let i = 0; i < b.pts.length; i++) {
+        const a = b.pts[i], c = b.pts[(i + 1) % b.pts.length], len = Math.hypot(c.x - a.x, c.y - a.y);
+        if (len < 12 * M) continue;
+        const mx = (a.x + c.x) / 2, my = (a.y + c.y) / 2;
+        let nx = -(c.y - a.y) / len, ny = (c.x - a.x) / len;
+        if (w.isInsideBuilding(mx + nx * M, my + ny * M)) { nx = -nx; ny = -ny; }
+        const contact = { nx: 0, ny: 0, depth: 0, building: null };
+        let clear = true;
+        for (let d = 2; d <= 12 && clear; d += 0.5) if (w.circleVsBuildings(mx + nx * d * M, my + ny * d * M, 1.6 * M, contact)) clear = false;
+        if (!clear) continue;
+        const v = g.spawnVehicle('golf', mx + nx * 6 * M, my + ny * 6 * M, Math.atan2(-ny, -nx));
+        v.color = '#c9ced3';
+        v.vx = -nx * 16 * M;
+        v.vy = -ny * 16 * M;
+        for (let k = 0; k < 90; k++) {
+          for (const o of g.vehicles) if (o !== v && Math.hypot(o.x - v.x, o.y - v.y) < 25 * M) o.alive = false;
+          g.step(1 / 60);
+        }
+        // stand off its front corner, looking at the crushed nose
+        const f = v.localToWorld(0.6 * M, 4 * M), nose = v.localToWorld(v.halfL, 0);
+        p.place(f.x, f.y, 0);
+        p.lookYaw = Math.atan2(nose.y - f.y, nose.x - f.x);
+        p.lookPitch = -0.25;
+        window.__dented = v;
+        return { dents: v.dents.length, depth: v.dents[0]?.depth ?? 0, front: (v.dents[0]?.x ?? 0) > v.def.length / 2 - 0.3, health: v.health / v.def.health };
+      }
+    }
+    return { dents: -1 };
+  });
+  // drawn once the car is in view: the body pressed in, the draw calls as they were
+  await until(() => {
+    const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    return !!view && view.dentRev === v.dentRev && view.dented?.stats.moved > 0;
+  }, 10000);
+  const drawn = await game(() => {
+    const v = window.__dented, view = window.__renderer.scene.actors.vehicles.get(v);
+    return view?.dented ? { ...view.dented.stats, meshes: view.group.children.length } : null;
+  });
+  await page.waitForTimeout(400);
+  await shot('2b-dent');
+  check(
+    'a car thrown into a wall is dented at its nose, and its body is drawn dented',
+    crash.dents > 0 && crash.front && crash.depth > 0.05 && !!drawn && drawn.moved > 50 && drawn.vertices > drawn.base && drawn.most <= 0.3,
+    JSON.stringify({ crash, drawn }),
+  );
+  await game(() => { if (window.__dented) window.__dented.alive = false; });
+
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);

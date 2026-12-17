@@ -48,6 +48,12 @@ export type ServerMsg =
 export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 /** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
 export type VehicleNew = [number, string, string, string, number, number, number];
+/**
+ * A car's dents, sent only when they change (and when a player first hears of a dented
+ * car): [id, rev, then for each dent x, y, z (cm, the car's own frame: forward, right,
+ * up), which way it was pushed (256ths of a turn), depth (mm)]. See `net/dentRow.ts`.
+ */
+export type DentRow = number[];
 /** A person as they move: [id, x, y, angle, flags, vehicleId, indoor]. */
 export type NpcRow = [number, number, number, number, number, number, string];
 /** A person the first time: [id, type, look, character, tag, owner]. */
@@ -115,6 +121,8 @@ export interface Snapshot {
   vNew: VehicleNew[];
   /** Ids out of reach or gone from the world: forget them. */
   vGone: number[];
+  /** Cars whose dents changed since this player was last told (absent: none did). */
+  dents?: DentRow[];
   n: NpcRow[];
   nNew: NpcNew[];
   nGone: number[];

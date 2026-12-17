@@ -10,6 +10,8 @@ import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
+import type { DentedBody } from './DentedBody';
+import type { DentFit } from './dentShape';
 
 /**
  * Procedural 3D vehicles built from boxes, sized and coloured from their
@@ -179,6 +181,12 @@ export interface VehicleView {
   barBlue: THREE.Mesh | null;
   wreck: boolean;
   color: string;
+  /** The number plates (drawn in batches; moved with a dent under them). */
+  plates: THREE.Mesh[];
+  /** What a dent needs to know of this body; the dents it shows (made at its first dent) and the `dentRev` they are of. */
+  dentFit: Omit<DentFit, 'floor'>;
+  dented: DentedBody | null;
+  dentRev: number;
 }
 
 
@@ -198,7 +206,10 @@ export function buildVehicle(v: Vehicle): VehicleView {
     W = def.width;
   const group = new THREE.Group();
   const bodyMat = paintMaterial(v.color);
-  const view: VehicleView = { group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color };
+  const view: VehicleView = {
+    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
+    plates: [], dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0,
+  };
   const st = def.style;
   const glass = glassMaterial(st.glass);
   const roofMat = st.roof === 'body' ? bodyMat : trimMaterial(st.roof);
@@ -262,6 +273,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
     p.position.set(end > 0 ? fit.noseX(py) + 0.012 : fit.tailX(py) - 0.012, py, 0);
     p.rotation.y = (end * Math.PI) / 2;
     group.add(p);
+    view.plates.push(p);
   }
   // wheels: tyres and rims on pivots, those ahead of the middle following the steering
   const wheels: FeatureCtx['wheels'] = [];
@@ -277,6 +289,8 @@ export function buildVehicle(v: Vehicle): VehicleView {
       pivot.add(tyre, rim);
       group.add(pivot);
       wheels.push({ pivot, side, radius: wheelR });
+      // a front wheel turned to full lock reaches further out and in
+      view.dentFit.wheels.push({ x: ax, y: wheelR, z: pivot.position.z, r: wheelR, half: 0.125 + (ax > 0 ? wheelR * Math.sin(def.steer) : 0) });
       if (ax > 0) view.steer.push(pivot);
     }
   }
@@ -298,6 +312,8 @@ export function buildVehicle(v: Vehicle): VehicleView {
     view.tails.push(lamp(TAIL_OFF, -1, tw, face?.tails.height ?? 0.13, fit.rearY, tz));
   }
   if (face?.tails.bar) view.tails.push(batchable(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0), 'same'));
+  view.dentFit.belt = fit.beltY;
+  view.dentFit.roof = fit.roofY;
   const ctx: FeatureCtx = { group, def, L, W, cabinX, tall, view, axle, wheels, ...fit };
   if (face && front) buildFace(ctx, face);
   for (const f of def.features) VEHICLE_FEATURES_3D[f]?.(ctx);

@@ -42,6 +42,20 @@ export interface VehicleBrain {
   blockedBy: number;
 }
 
+/**
+ * A dent in a car's body (looks only: `systems/Dents.ts`). Numbers on the grid the
+ * shared world sends them on, so every browser draws the same: where, in the car's own
+ * frame (m, to the cm: x forward, y to the right, z above the road), which way the
+ * metal was pushed (`a`, radians in that frame, in 256ths of a turn) and how deep (m, to the mm).
+ */
+export interface Dent {
+  x: number;
+  y: number;
+  z: number;
+  a: number;
+  depth: number;
+}
+
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
@@ -92,6 +106,10 @@ export class Vehicle extends Entity {
   lastHitByPlayer = false;
   /** The player (`Slot.id`) who last hit it, 0: nobody. */
   lastHitBy = 0;
+  /** Where its body was hit (looks only), changed by `systems/Dents.ts` alone. */
+  dents: Dent[] = [];
+  /** Goes up whenever `dents` change: the view and the snapshot look only at this. */
+  dentRev = 0;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';

@@ -13,6 +13,7 @@ import { Player } from '../entities/Player';
 import { Vehicle, makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+import { readDents } from './dentRow';
 import { NF, PF, VF } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow } from './protocol';
 
@@ -109,6 +110,12 @@ export class Mirror {
     const mine = s.me.body[8];
     if ((this.me.player.vehicle?.id ?? 0) !== mine) this.me.player.vehicle = this.vehicle(mine);
     for (const row of s.v) this.vehicleRow(row, s.time);
+    for (const row of s.dents ?? []) {
+      const v = this.vehicles.get(row[0]!);
+      if (!v) continue;
+      v.dents = readDents(row);
+      v.dentRev = row[1]!;
+    }
     for (const id of s.vGone) this.forget(this.vehicles, id);
 
     for (const [id, type, look, character, tag, owner] of s.nNew) {
