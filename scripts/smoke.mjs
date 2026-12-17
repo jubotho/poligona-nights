@@ -781,8 +781,9 @@ async function sharedChecks() {
     }
   };
   for (let i = 0; i < 100 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
-  const join = async (name) => {
+  const join = async (name, before) => {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    if (before) await ctx.addInitScript(before);
     const p = await ctx.newPage();
     watch(p);
     await p.goto(shared0);
@@ -823,9 +824,15 @@ async function sharedChecks() {
     check('name form: fits the strip a sideways phone keyboard leaves, and the field keeps its focus', fits && focused, `fits ${fits}, focused ${focused}`);
     await ctx.close();
   }
-  const a = await join('Ана');
+  // Ана's browser holds the note of a page that was playing and ended without a goodbye (a phone killed the tab)
+  const a = await join('Ана', () => {
+    if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
+    sessionStorage.setItem('smoke.crumb', '1');
+  });
   const b = await join('Боби');
   check('shared world: the menu offers it, a name and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  const goneLine = gameLog.split('\n').find((l) => l.startsWith('[gone]')) ?? '';
+  check('a page that ended without a word (a phone killed the tab): the next one tells the server, once', /"step":3/.test(goneLine) && /"played":90/.test(goneLine) && gameLog.split('[gone]').length === 2, goneLine);
   check('shared world: the server counts both players', (await health())?.players === 2, JSON.stringify(await health()));
   await b.p.waitForFunction(() => window.__game.slots.some((s) => s.name === 'Ана' && s.player.vehicle), null, { timeout: 5000 }).catch(() => {});
   const seen = await b.p.evaluate(() => {

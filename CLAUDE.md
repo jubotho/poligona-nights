@@ -251,6 +251,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
 | something the game server answers (tiles, places, later the rooms) | a module in `server/` routed by path in `server/main.ts`; Caddy sends `/v1/3dtiles/*`, `/api/*` and `/ws` to it (`server/deploy/caddyfile.mjs`) |
 | something the game server measures about itself (a line in its log every few seconds while anyone plays, `/health`) | `server/metrics.ts` (`Metrics`; a part of the step to time: `watchGame`); a player's line: `SeatStats` in `net/Seat.ts`. Nothing in the game knows it is measured |
+| something the page tells our server about itself (today: the tab was killed by the phone while playing, no error and no event) | what `main.ts` puts in the note of `core/Breadcrumb.ts`; a `[gone]` line in the server's log (`server/gone.ts`) |
 | an architecture rule that code can break | a check in `tests/architecture.test.ts` |
 
 Tests that guard all this: `tests/architecture.test.ts` (the engine rules above),

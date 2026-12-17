@@ -8,6 +8,7 @@ import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
 import { askName } from './render/JoinForm';
 import { Renderer } from './render/Renderer';
+import { leaveCrumbs } from './core/Breadcrumb';
 import { TOUCH_FIRST } from './core/Device';
 import { MAP_CELLS } from './data/map';
 import type { WorldTold } from './Game';
@@ -111,6 +112,8 @@ async function boot(): Promise<void> {
   let last = performance.now();
   let acc = 0;
   let fps = 60;
+  // a phone that kills the tab says nothing: the next page tells our server (automated runs do not)
+  if (!solo) leaveCrumbs(() => ({ playing: cur.me.state === 'playing', touch: TOUCH_FIRST, step: renderer.qualityStep, fps: Math.round(fps), shared: cur.client !== null }));
   const frame = (now: number): void => {
     // never backwards: a frame's time can be earlier than the clock read before it (a page
     // just opened, a tab coming back), and time owed would stop the game until it is paid
