@@ -25,6 +25,11 @@ answer as long as the machine says, at most `cdn.maxDays` = 7. Tilesets are neve
 by it (a new disk must not be asked for what an old one named), nor the page; files of a
 build with no version in their names are checked with the machine each time.
 
+**Chains' logos.** Offered the logos of the chains a place belongs to (OSM's `brand:wikidata`,
+the brand's logo on Wikidata and Commons, free), the owner: "това е яко, хайде да го видим".
+A branch's record carries its chain's `logo` (one 256 px WebP per brand, transparent), apart
+from its photos: a logo is not a picture of the place.
+
 **The places of all Sofia from OSM, a run that tells how far it is.** With the game on all
 of Sofia, the owner: "ОСМ - да, пусни го да върви и ми давай report до къде е, трябва ми
 статус, не просто да збие някакъв скрипт за два часа". The places import asks OSM over the

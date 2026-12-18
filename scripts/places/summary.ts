@@ -32,6 +32,7 @@ export function summary(db: string): string {
     ['website', (r) => r.website],
     ['e-mail', (r) => r.email],
     ['photo', (r) => r.photos.length],
+    ["the chain's logo", (r) => r.logo],
     ['Google rating', (r) => r.rating],
     ['price level', (r) => r.price !== null],
     ['brand', (r) => r.brand],

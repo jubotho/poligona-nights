@@ -39,6 +39,9 @@ export function imageSize(b: Buffer): { width: number; height: number } | null {
 /** The served name of photo `n` of a place at a width. */
 export const photoName = (placeId: string, n: number, width: number): string => `${placeId}-${n}-${width}.webp`;
 
+/** The served name of a chain's logo (its brand's Wikidata item). */
+export const logoName = (brand: string): string => `logo-${brand}-${PLACES_IMPORT.logoWidth}.webp`;
+
 let cwebp: boolean | null = null;
 function haveCwebp(): boolean {
   if (cwebp === null) {
@@ -62,18 +65,31 @@ export async function resizePhoto(original: string, photosDir: string, placeId: 
   if (!size) return null;
   await mkdir(photosDir, { recursive: true });
   for (const w of PLACES_IMPORT.photoWidths) {
-    const out = join(photosDir, photoName(placeId, n, w));
-    if (existsSync(out)) continue;
-    if (!haveCwebp()) return null;
-    const tmp = `${out}.part`;
-    // never wider than the original; a picture cwebp cannot read (a CMYK JPEG) is left out
-    try {
-      execFileSync('cwebp', ['-quiet', '-q', '78', '-mt', '-resize', String(Math.min(w, size.width)), '0', '-metadata', 'none', original, '-o', tmp], { stdio: ['ignore', 'ignore', 'pipe'] });
-    } catch {
-      rmSync(tmp, { force: true });
-      return null;
-    }
-    await rename(tmp, out);
+    if (!(await webp(original, join(photosDir, photoName(placeId, n, w)), Math.min(w, size.width)))) return null;
   }
   return size;
+}
+
+/** A chain's logo at `logoWidth` (never wider than drawn), keeping its transparency. */
+export async function resizeLogo(original: string, photosDir: string, brand: string): Promise<{ width: number; height: number } | null> {
+  if (!existsSync(original)) return null;
+  const size = imageSize(readFileSync(original));
+  if (!size) return null;
+  await mkdir(photosDir, { recursive: true });
+  return (await webp(original, join(photosDir, logoName(brand)), Math.min(PLACES_IMPORT.logoWidth, size.width))) ? size : null;
+}
+
+/** `out` made from `original` at `width`, once; false when cwebp is missing or cannot read it (a CMYK JPEG). */
+async function webp(original: string, out: string, width: number): Promise<boolean> {
+  if (existsSync(out)) return true;
+  if (!haveCwebp()) return false;
+  const tmp = `${out}.part`;
+  try {
+    execFileSync('cwebp', ['-quiet', '-q', '78', '-mt', '-alpha_q', '100', '-resize', String(width), '0', '-metadata', 'none', original, '-o', tmp], { stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch {
+    rmSync(tmp, { force: true });
+    return false;
+  }
+  await rename(tmp, out);
+  return true;
 }

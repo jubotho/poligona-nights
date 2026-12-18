@@ -48,6 +48,8 @@ export interface PlaceRecord {
   /** 'permanently' / 'temporarily' when Google says the place is closed. */
   closed: string | null;
   photos: PlacePhoto[];
+  /** The chain's logo, for a branch of one OSM names (`brand:wikidata`); null otherwise. */
+  logo: PlaceLogo | null;
   /** Where it came from: `osm`, `google`, `commons`. */
   sources: string[];
   googleId: string | null;
@@ -55,6 +57,16 @@ export interface PlaceRecord {
   tags: Record<string, string>;
   /** When the record was built (ISO date). */
   updated: string;
+}
+
+export interface PlaceLogo {
+  /** Served path, `/photos/logo-<Wikidata id>-256.webp`, transparent where the logo is. */
+  src: string;
+  width: number;
+  height: number;
+  /** The brand's Wikidata item. */
+  brand: string;
+  author: string;
 }
 
 export interface PlacePhoto {

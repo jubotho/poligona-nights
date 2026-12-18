@@ -181,6 +181,7 @@ describe('The places import', () => {
     expect(by.n2.phone).toBe('02 123 4567');
     expect(by.n2.rating).toBe(4.3);
     expect(by.n2.sources).toEqual(['osm', 'google']);
+    expect(by.n1.logo).toBeNull();
     expect(by.n1.hours && isOpenAt(by.n1.hours, 6, 21 * 60)).toBe(true);
     expect(by.n4.kind).toBe('bus_stop');
     expect(by.w3.name).toBe('бл. 57');
@@ -193,6 +194,7 @@ describe('The places import', () => {
       expect(by.n5.photos[0].source).toBe('commons');
       expect(by.n5.photos[0].author).toBe('Мария, CC BY-SA 4.0, Wikimedia Commons');
       expect(by.n5.sources).toContain('commons');
+      expect(by.n2.logo).toEqual({ src: '/photos/logo-Q2-256.webp', width: 64, height: 48, brand: 'Q2', author: 'Мария, CC BY-SA 4.0, Wikimedia Commons' });
     }
     // Lidl has hours nowhere: details asked; Марешки has them in OSM but no phone: asked too
     expect(src.asked.filter((u) => u.includes('/places/G') && u.includes('?languageCode')).length).toBe(3);

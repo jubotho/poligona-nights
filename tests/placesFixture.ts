@@ -50,7 +50,7 @@ export function fakeSources(): { fetch: typeof fetch; asked: string[] } {
   const a = near(0, 0);
   const elements = [
     { type: 'node', id: 1, ...a, tags: { amenity: 'pharmacy', name: 'Марешки', opening_hours: 'Mo-Su 08:00-22:00' } },
-    { type: 'node', id: 2, ...near(200, 0), tags: { shop: 'supermarket', name: 'Lidl', brand: 'Lidl' } },
+    { type: 'node', id: 2, ...near(200, 0), tags: { shop: 'supermarket', name: 'Lidl', brand: 'Lidl', 'brand:wikidata': 'Q2' } },
     { type: 'way', id: 3, center: near(400, 0), tags: { building: 'apartments', 'addr:housenumber': '57' } },
     { type: 'node', id: 4, ...near(600, 0), tags: { highway: 'bus_stop', public_transport: 'platform', name: 'Блок 57' } },
     { type: 'node', id: 5, ...near(800, 0), tags: { amenity: 'place_of_worship', name: 'Св. Николай', wikidata: 'Q1' } },
@@ -76,6 +76,7 @@ export function fakeSources(): { fetch: typeof fetch; asked: string[] } {
     if (url.includes('/places/GC?'))
       return json({ id: 'GC', regularOpeningHours: { periods: [{ open: { day: 1, hour: 7, minute: 0 }, close: { day: 1, hour: 19, minute: 0 } }] }, priceLevel: 'PRICE_LEVEL_INEXPENSIVE' });
     if (url.includes('/places/')) return new Response('{"error":{"code":404}}', { status: 404 });
+    if (url.includes('Special:EntityData/Q2.json')) return json({ entities: { Q2: { claims: { P154: [{ mainsnak: { datavalue: { value: 'Lidl-Logo.svg' } } }] } } } });
     if (url.includes('Special:EntityData/Q1.json')) return json({ entities: { Q1: { claims: { P18: [{ mainsnak: { datavalue: { value: 'Църква.png' } } }] } } } });
     if (url.includes('commons.wikimedia.org/w/api.php'))
       return json({ query: { pages: { '1': { imageinfo: [{ thumburl: 'https://upload.example/c.png', thumbwidth: 64, thumbheight: 48, mime: 'image/png', extmetadata: { Artist: { value: '<a>Мария</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } });

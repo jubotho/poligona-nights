@@ -7,7 +7,7 @@ import { PLACE_KINDS } from '../../src/data/placeKinds';
 import { BRAND_NAMES, GOOGLE_BROAD_TYPES, GOOGLE_KINDS, GOOGLE_SKIP_TYPES, NAME_KINDS, READING } from '../../src/data/places';
 import { PX_PER_METER, project } from '../../src/world/GeoProjection';
 import { formatHours, fromGooglePeriods, parseOsmHours, type WeekHours } from '../../src/world/openingHours';
-import type { PlacePhoto, PlaceRecord } from '../../src/world/placeRecord';
+import type { PlaceLogo, PlacePhoto, PlaceRecord } from '../../src/world/placeRecord';
 import { hasCyrillic, hasLatin, toBulgarian } from '../../src/world/translit';
 import type { GoogleDetails, GooglePlace } from './google';
 import { googleGroups, osmGroup, type Matches } from './match';
@@ -24,6 +24,8 @@ export interface BuildInput {
   details: Map<string, GoogleDetails>;
   /** Photos by record id. */
   photos: Map<string, PlacePhoto[]>;
+  /** Chains' logos by their brand's Wikidata item. */
+  logos?: Map<string, PlaceLogo>;
   updated: string;
 }
 
@@ -131,6 +133,7 @@ export function buildRecords(input: BuildInput): PlaceRecord[] {
       summary: t.description ?? null,
       closed: (g?.businessStatus && CLOSED[g.businessStatus]) || null,
       photos: ph,
+      logo: input.logos?.get(t['brand:wikidata'] ?? '') ?? null,
       sources,
       googleId: gid,
       tags: t,
@@ -172,6 +175,7 @@ export function buildRecords(input: BuildInput): PlaceRecord[] {
       summary: null,
       closed: (g.businessStatus && CLOSED[g.businessStatus]) || null,
       photos: photos.get(id) ?? [],
+      logo: null,
       sources: ['google'],
       googleId: g.id,
       tags: {},

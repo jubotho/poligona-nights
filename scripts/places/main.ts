@@ -27,14 +27,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import SITES from '../../server/deploy/sites.json';
 import MAP_AREA from '../../src/data/mapArea.json';
 import { PLACES_IMPORT } from '../../src/data/places';
-import type { PlacePhoto } from '../../src/world/placeRecord';
+import type { PlaceLogo, PlacePhoto } from '../../src/world/placeRecord';
 import { buildRecords, googleKind, lacksDetails } from './build';
 import { Calls, type Source } from './calls';
 import { Commons, commonsFileOf } from './commons';
 import { Google, type GoogleDetails, type GooglePlace } from './google';
 import { matchPlaces, metres, osmGroup } from './match';
 import { fetchOsmPlaces, type OsmArea, type OsmPlace } from './osm';
-import { photoName, resizePhoto } from './photos';
+import { logoName, photoName, resizeLogo, resizePhoto } from './photos';
 import { Progress } from './progress';
 import { writeStore } from './store';
 import { summary } from './summary';
@@ -189,6 +189,21 @@ async function importPlaces(opt: ImportOptions, calls: Calls, progress: Progress
     if (p) await addPhoto(o.id, p.file, p.author, 'commons');
     progress.tick();
   }
+  // the chains' logos: one per brand OSM names by its Wikidata item (free)
+  const logos = new Map<string, PlaceLogo>();
+  const brands = [...new Set(osm.map((o) => o.tags['brand:wikidata']?.trim()).filter((q): q is string => !!q && /^Q\d+$/.test(q)))].sort();
+  progress.phase('logos', brands.length);
+  for (const q of brands) {
+    const title = await commons.wikidataImage(q, 'P154');
+    const p = title ? await commons.photo(title, PLACES_IMPORT.logoWidth * 2) : null;
+    const size = p ? await resizeLogo(join(raw, p.file), photosDir, q) : null;
+    if (p && size) {
+      const w = Math.min(PLACES_IMPORT.logoWidth, size.width);
+      logos.set(q, { src: `/photos/${logoName(q)}`, width: w, height: Math.round((size.height * w) / size.width), brand: q, author: p.author });
+    }
+    progress.tick();
+  }
+  progress.count('logos', logos.size);
   if (opt.google) {
     progress.phase('google-photos', ours.length + theirs.length);
     for (const gid of [...ours, ...theirs]) {
@@ -207,7 +222,7 @@ async function importPlaces(opt: ImportOptions, calls: Calls, progress: Progress
 
   // 6. the store
   progress.phase('store');
-  const records = buildRecords({ bbox: osmArea.bbox, osm, google, matches, details, photos, updated: new Date().toISOString().slice(0, 10) });
+  const records = buildRecords({ bbox: osmArea.bbox, osm, google, matches, details, photos, logos, updated: new Date().toISOString().slice(0, 10) });
   const db = join(opt.data, 'places', 'places.sqlite');
   const meta = {
     built: new Date().toISOString(),

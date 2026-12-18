@@ -29,6 +29,8 @@ export const PLACES_IMPORT = {
   refreshMonths: 6,
   /** Photos fetched per place (the first is the one a job shows). */
   photosPerPlace: 1,
+  /** The width a chain's logo (its brand's Wikidata logo) is kept at, WebP. */
+  logoWidth: 256,
   /** Widths each photo is resized to, WebP. */
   photoWidths: [320, 1024],
   /** The width the original is asked for (what is kept in S3). */
