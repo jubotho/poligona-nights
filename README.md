@@ -176,7 +176,8 @@ for the others; `/health` says `"files":"own process"`.
 Every real place of the area (OSM's every tag, Google's photos, hours, phones and
 websites, Commons' photos) is imported once on the server into one SQLite file and
 served by it: `/api/places/near?x=&y=&r=&kind=&group=`, `/api/places/place/<id>`,
-`/api/places/all?page=`, `/api/places/meta` (`server/places.ts`), photos at
+`/api/places/all?page=`, `/api/places/meta`, and how far the import's last run is,
+`/api/places/progress` (`server/places.ts`), photos at
 `/photos/<id>-<n>-<320|1024>.webp`. The page never asks Google, Overpass or Wikimedia.
 What the store holds: `docs/places-store.md`.
 
@@ -192,6 +193,13 @@ What the store holds: `docs/places-store.md`.
     --data /var/lib/poligona --budget 6000 --upload --summary /var/lib/poligona/places/summary.md
   journalctl -u poligona-places-import -f
   ```
+
+  OSM is asked over the whole city (`city` in `mapArea.json`) in pieces, ten seconds
+  apart, kept in `raw/osm/<city>/`; a piece no Overpass server gives is asked on the next
+  run (`osmMissing` in the meta). Google is asked only over the district. `--area
+  district` takes OSM over the district alone. While it runs, `progress.json` beside the
+  store (`/api/places/progress`) tells the phase, how many of its items are done and the
+  calls made.
 
   The machine runs it by itself on the 2nd of each month with `--dollars 0`
   (`poligona-places-monthly.timer`, from `install.sh`): only Google's free calls, so each

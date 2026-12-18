@@ -1,10 +1,13 @@
 /**
- * OpenStreetMap, every tag: one Overpass query over the played area for everything
- * that can be a place, kept as it came (`raw/osm/overpass.json`). The baked game map
- * (scripts/fetch-map.mjs) stays the geometry; this is the richer file keyed by OSM id.
+ * OpenStreetMap, every tag: an Overpass query for everything that can be a place, kept
+ * as it came: the district in one (`raw/osm/overpass.json`), the city in pieces of its
+ * `piece` degrees (`raw/osm/<city>/<row>_<col>.json`, as `npm run fetch-map` cuts it),
+ * one at a time with a pause. The baked game map (scripts/fetch-map.mjs) stays the
+ * geometry; this is the richer file keyed by OSM id.
  */
 import { PLACES_IMPORT } from '../../src/data/places';
 import type { Calls } from './calls';
+import type { Progress } from './progress';
 
 export interface BBox {
   south: number;
@@ -40,6 +43,70 @@ const ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 export const OSM_FILE = 'osm/overpass.json';
+
+/** What OSM is asked for: the district (no `piece`: one query) or the city in pieces. */
+export interface OsmArea {
+  name: string;
+  bbox: BBox;
+  piece?: number;
+}
+
+export interface OsmPiece extends BBox {
+  key: string;
+  file: string;
+}
+
+/** The area cut into pieces of at most `piece` degrees of latitude (1.4 × of longitude) a side. */
+export function osmPieces(area: OsmArea): OsmPiece[] {
+  const b = area.bbox;
+  if (!area.piece) return [{ key: 'all', file: OSM_FILE, ...b }];
+  const rows = Math.ceil((b.north - b.south) / area.piece - 1e-9);
+  const cols = Math.ceil((b.east - b.west) / (area.piece * 1.4) - 1e-9);
+  const out: OsmPiece[] = [];
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const key = `${i}_${j}`;
+      out.push({
+        key,
+        file: `osm/${area.name}/${key}.json`,
+        south: b.south + ((b.north - b.south) * i) / rows,
+        north: b.south + ((b.north - b.south) * (i + 1)) / rows,
+        west: b.west + ((b.east - b.west) * j) / cols,
+        east: b.west + ((b.east - b.west) * (j + 1)) / cols,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The places OSM has in the area, one piece after another (a place on two pieces once).
+ * A piece no server gives now is left out (`missing`) and asked on the next run.
+ */
+export async function fetchOsmPlaces(
+  calls: Calls,
+  area: OsmArea,
+  refreshDays?: number,
+  progress?: Progress,
+  retryMs: number = PLACES_IMPORT.overpassRetryMs,
+): Promise<{ places: OsmPlace[]; missing: string[] }> {
+  const pieces = osmPieces(area);
+  const byId = new Map<string, OsmPlace>();
+  const missing: string[] = [];
+  progress?.phase('osm', pieces.length);
+  for (const piece of pieces) {
+    try {
+      for (const p of osmPlaces(await fetchOsm(calls, piece, refreshDays, piece.file, pieces.length > 1, retryMs))) byId.set(p.id, p);
+    } catch (e) {
+      if (pieces.length === 1) throw e;
+      missing.push(piece.key);
+      progress?.count('osmMissing', missing.join(' '));
+    }
+    progress?.count('osmPlaces', byId.size);
+    progress?.tick(`piece ${piece.key}, ${byId.size} places`);
+  }
+  return { places: [...byId.values()], missing };
+}
 const SKIP_KINDS = new Set<string>(PLACES_IMPORT.skipKinds);
 
 export function overpassQuery(b: BBox): string {
@@ -55,18 +122,23 @@ ${keys.map((k) => `  nwr["${k}"];`).join('\n')}
 out tags center;`;
 }
 
-export async function fetchOsm(calls: Calls, bbox: BBox, refreshDays?: number): Promise<OsmElement[]> {
+/**
+ * One query's elements, from raw/ or asked of each server in turn (twice round, a
+ * minute apart). A piece of the city may hold nothing (`mayBeEmpty`); the district not.
+ */
+export async function fetchOsm(calls: Calls, bbox: BBox, refreshDays?: number, file = OSM_FILE, mayBeEmpty = false, retryMs: number = PLACES_IMPORT.overpassRetryMs): Promise<OsmElement[]> {
   const body = `data=${encodeURIComponent(overpassQuery(bbox))}`;
   let lastError: unknown = null;
-  for (const url of ENDPOINTS) {
+  for (const [round, url] of [...ENDPOINTS, ...ENDPOINTS].entries()) {
+    if (round === ENDPOINTS.length) await new Promise((r) => setTimeout(r, retryMs));
     try {
       const data = await calls.json<{ elements: OsmElement[] }>(
-        OSM_FILE,
+        file,
         'overpass',
         undefined,
         (f) => f(url, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT } }),
         // Overpass says a timeout or a full server in `remark`, with what it got so far
-        { maxDays: refreshDays, valid: (d) => Array.isArray(d.elements) && d.elements.length > 0 && !(d as { remark?: string }).remark },
+        { maxDays: refreshDays, valid: (d) => Array.isArray(d.elements) && (mayBeEmpty || d.elements.length > 0) && !(d as { remark?: string }).remark },
       );
       if (!data) throw new Error('OSM is not kept in raw/ and may not be asked now (--offline or the budget)');
       return data.elements;

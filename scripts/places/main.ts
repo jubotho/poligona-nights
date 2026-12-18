@@ -3,12 +3,16 @@
  * OSM, Google Places and Wikimedia Commons, into one SQLite store. Runs on our server
  * (Google's key works only from there); every answer is kept in raw/ and never asked
  * again, so a run that stops resumes, and `--offline` rebuilds the store from raw/.
+ * OSM is asked over the whole city (`city` in mapArea.json, in pieces), Google only over
+ * the district (its free calls a month cover about that); how far a run is, is in
+ * places/progress.json (`/api/places/progress`).
  *
- *   node dist-server/places/main.js [--data DIR] [--offline] [--budget N] [--dollars D]
- *     [--refresh] [--no-google] [--upload] [--summary FILE]
+ *   node dist-server/places/main.js [--data DIR] [--area city|district] [--offline]
+ *     [--budget N] [--dollars D] [--refresh] [--no-google] [--upload] [--summary FILE]
  *
  * --data      where places/places.sqlite, places/raw/ and photos/ are (server/.cache here,
  *             /var/lib/poligona on the server)
+ * --area      where OSM's places are taken from: the city (the default) or the district
  * --budget    calls this run may make, all sources (PLACES_IMPORT.defaultBudget)
  * --dollars   what this month's Google calls may cost above the free ones (monthDollars)
  * --refresh   ask again what is older than PLACES_IMPORT.refreshMonths (OSM, details)
@@ -29,8 +33,9 @@ import { Calls, type Source } from './calls';
 import { Commons, commonsFileOf } from './commons';
 import { Google, type GoogleDetails, type GooglePlace } from './google';
 import { matchPlaces, metres, osmGroup } from './match';
-import { fetchOsm, osmPlaces, type OsmPlace } from './osm';
+import { fetchOsmPlaces, type OsmArea, type OsmPlace } from './osm';
 import { photoName, resizePhoto } from './photos';
+import { Progress } from './progress';
 import { writeStore } from './store';
 import { summary } from './summary';
 
@@ -41,8 +46,14 @@ export interface ImportOptions {
   dollars: number;
   refresh: boolean;
   google: boolean;
+  /** OSM over the city (in pieces) or only the district (the default here; the command's is the city). */
+  area?: 'city' | 'district';
+  /** Where to write how far the run is (default places/progress.json; null: nowhere). */
+  progressFile?: string | null;
   fetch?: typeof fetch;
   log?: (s: string) => void;
+  /** The wait before asking a failed piece of the city again (PLACES_IMPORT.overpassRetryMs). */
+  overpassRetryMs?: number;
   /** Pauses between calls (PLACES_IMPORT.gapMs; none in tests). */
   gapMs?: Record<Source, number>;
 }
@@ -54,6 +65,8 @@ export interface ImportResult {
   monthDollars: number;
   stopped: string | null;
   db: string;
+  /** Pieces of the city OSM did not give this run (asked again on the next). */
+  osmMissing: string[];
 }
 
 /** Kinds worth a Text Search when Google's grid did not match them (not stops, blocks, lockers). */
@@ -66,28 +79,49 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
   await mkdir(raw, { recursive: true });
   const refreshDays = opt.refresh ? PLACES_IMPORT.refreshMonths * 30 : undefined;
   const calls = new Calls({ rawDir: raw, offline: opt.offline, budget: opt.budget, dollars: opt.dollars, gapMs: opt.gapMs ?? PLACES_IMPORT.gapMs, fetch: opt.fetch });
+  const progress = new Progress(opt.progressFile === undefined ? join(opt.data, 'places', 'progress.json') : opt.progressFile, log, () => calls.made);
+  try {
+    const r = await importPlaces(opt, calls, progress, log, raw, photosDir, refreshDays);
+    progress.finish(r.stopped);
+    return r;
+  } catch (e) {
+    progress.finish(calls.stopped, e);
+    throw e;
+  }
+}
+
+async function importPlaces(opt: ImportOptions, calls: Calls, progress: Progress, log: (s: string) => void, raw: string, photosDir: string, refreshDays: number | undefined): Promise<ImportResult> {
+  // Google over the district; OSM over the city or the district
   const bbox = MAP_AREA.bbox;
+  const city = opt.area === 'city' ? MAP_AREA.city : undefined;
+  const osmArea: OsmArea = city ? { name: city.name, bbox: city.bbox, piece: city.piece } : { name: 'district', bbox };
 
   const inside = (p: { lat: number; lon: number }): boolean => p.lat >= bbox.south && p.lat <= bbox.north && p.lon >= bbox.west && p.lon <= bbox.east;
 
   // 1. OSM
-  const osm = osmPlaces(await fetchOsm(calls, bbox, refreshDays));
-  log(`OSM: ${osm.length} places`);
+  const { places: osm, missing: osmMissing } = await fetchOsmPlaces(calls, osmArea, refreshDays, progress, opt.overpassRetryMs);
+  log(`OSM: ${osm.length} places${osmMissing.length ? `; pieces not given now: ${osmMissing.join(' ')}` : ''}`);
 
   // 2. Google: the grid, then a Text Search for each OSM place it did not match
   const google = new Map<string, GooglePlace>();
   const g = new Google(calls);
   if (opt.google) {
+    progress.phase('google-grid');
     for (const p of await g.grid(bbox)) google.set(p.id, p);
     log(`Google grid: ${google.size} places`);
+    progress.count('googlePlaces', google.size);
     let m = matchPlaces(osm, [...google.values()]);
     const inReview = new Set(m.review.map((r) => r.osm));
-    for (const o of osm) {
+    const unmatched = osm.filter((o) => {
       const group = osmGroup(o.kind, o.kindKey);
-      const name = o.tags.name ?? o.tags.brand;
-      if (!group || FIND_SKIP.has(group) || !name || m.pairs.has(o.id) || inReview.has(o.id) || !inside(o)) continue;
-      for (const p of await g.find(o.id, name, o.lat, o.lon)) if (!google.has(p.id)) google.set(p.id, p);
+      return group && !FIND_SKIP.has(group) && (o.tags.name ?? o.tags.brand) && !m.pairs.has(o.id) && !inReview.has(o.id) && inside(o);
+    });
+    progress.phase('google-find', unmatched.length);
+    for (const o of unmatched) {
+      for (const p of await g.find(o.id, (o.tags.name ?? o.tags.brand)!, o.lat, o.lon)) if (!google.has(p.id)) google.set(p.id, p);
+      progress.tick();
     }
+    progress.count('googlePlaces', google.size);
     m = matchPlaces(osm, [...google.values()]);
     log(`Google: ${google.size} places, ${m.pairs.size} matched to OSM, ${m.review.length} to review`);
   }
@@ -123,14 +157,16 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
 
   // 3. details (hours, phone, website, rating) where OSM lacks one, for the places OSM has
   const details = new Map<string, GoogleDetails>();
-  const detailsOf = async (gids: string[]): Promise<void> => {
-    for (const gid of gids) {
-      if (!lacksDetails(googleOf.get(gid) ?? null)) continue;
+  const detailsOf = async (phase: string, gids: string[]): Promise<void> => {
+    const todo = gids.filter((gid) => lacksDetails(googleOf.get(gid) ?? null));
+    progress.phase(phase, todo.length);
+    for (const gid of todo) {
       const d = await g.details(gid, refreshDays);
       if (d) details.set(gid, d);
+      progress.tick();
     }
   };
-  if (opt.google) await detailsOf(ours);
+  if (opt.google) await detailsOf('google-details', ours);
 
   // 4. photos: Commons first where OSM names an image (free), else Google's first
   const photos = new Map<string, PlacePhoto[]>();
@@ -144,15 +180,19 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
     list.push({ small: `/photos/${photoName(id, n, small)}`, large: `/photos/${photoName(id, n, large)}`, width: size.width, height: size.height, author, source });
     photos.set(id, list);
   };
-  for (const o of osm) {
+  const pictured = osm.filter((o) => commonsFileOf(o.tags) || /^Q\d+$/.test(o.tags.wikidata ?? ''));
+  progress.phase('commons', pictured.length);
+  for (const o of pictured) {
     let title = commonsFileOf(o.tags);
-    if (!title && /^Q\d+$/.test(o.tags.wikidata ?? '')) title = await commons.wikidataImage(o.tags.wikidata);
-    if (!title) continue;
-    const p = await commons.photo(title);
+    if (!title) title = await commons.wikidataImage(o.tags.wikidata);
+    const p = title ? await commons.photo(title) : null;
     if (p) await addPhoto(o.id, p.file, p.author, 'commons');
+    progress.tick();
   }
   if (opt.google) {
+    progress.phase('google-photos', ours.length + theirs.length);
     for (const gid of [...ours, ...theirs]) {
+      progress.tick();
       const id = recordId(gid);
       const place = google.get(gid)!;
       const want = PLACES_IMPORT.photosPerPlace - (photos.get(id)?.length ?? 0);
@@ -162,16 +202,19 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
       }
     }
     // 5. then the details of Google's own places, while the month's money lasts
-    await detailsOf(theirs);
+    await detailsOf('google-details-own', theirs);
   }
 
   // 6. the store
-  const records = buildRecords({ bbox, osm, google, matches, details, photos, updated: new Date().toISOString().slice(0, 10) });
+  progress.phase('store');
+  const records = buildRecords({ bbox: osmArea.bbox, osm, google, matches, details, photos, updated: new Date().toISOString().slice(0, 10) });
   const db = join(opt.data, 'places', 'places.sqlite');
   const meta = {
     built: new Date().toISOString(),
-    area: MAP_AREA.name,
-    bbox,
+    area: city ? `Sofia: OSM over the city map ${city.name}, Google over ${MAP_AREA.name}` : MAP_AREA.name,
+    bbox: osmArea.bbox,
+    googleBbox: bbox,
+    osmMissing,
     places: records.length,
     calls: calls.made,
     kept: calls.kept,
@@ -183,7 +226,8 @@ export async function runImport(opt: ImportOptions): Promise<ImportResult> {
   writeFileSync(join(opt.data, 'places', 'review.json'), `${JSON.stringify(matches.review, null, 1)}\n`);
   log(`store: ${records.length} places in ${db}; calls ${JSON.stringify(calls.made)}, from raw/ ${JSON.stringify(calls.kept)}`);
   log(`Google this month: ${JSON.stringify(calls.month)}, about $${meta.monthDollars} above the free calls${calls.stopped ? `; stopped: ${calls.stopped}` : ''}`);
-  return { places: records.length, calls: calls.made, kept: calls.kept, monthDollars: meta.monthDollars, stopped: calls.stopped, db };
+  progress.count('places', records.length);
+  return { places: records.length, calls: calls.made, kept: calls.kept, monthDollars: meta.monthDollars, stopped: calls.stopped, db, osmMissing };
 }
 
 function arg(name: string): string | undefined {
@@ -211,6 +255,7 @@ if (isMain) {
     dollars: Number(arg('dollars') ?? PLACES_IMPORT.monthDollars),
     refresh: flag('refresh'),
     google: !flag('no-google'),
+    area: (arg('area') ?? (MAP_AREA.city ? 'city' : 'district')) as 'city' | 'district',
   })
     .then((r) => {
       const out = arg('summary');

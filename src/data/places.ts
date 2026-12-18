@@ -42,8 +42,10 @@ export const PLACES_IMPORT = {
   defaultBudget: 4000,
   /** What a month of Google calls may cost above the free calls, in dollars (`--dollars`). */
   monthDollars: 20,
-  /** Pause between two calls to one source, ms. */
-  gapMs: { overpass: 0, google: 120, commons: 500 },
+  /** Pause between two calls to one source, ms (Overpass: between two pieces of the city). */
+  gapMs: { overpass: 10_000, google: 120, commons: 500 },
+  /** A piece of the city no Overpass server gives is asked of them all once more after this, ms. */
+  overpassRetryMs: 60_000,
 } as const;
 
 /**

@@ -6,15 +6,16 @@
  *   GET /api/places/place/<id>                                one place
  *   GET /api/places/all?page=&size=                            the whole area, in pages
  *   GET /api/places/meta                                       when it was built, counts
+ *   GET /api/places/progress                                   how far the import's last run is
  *
  * Positions are game metres from the world origin (`PlaceRecord`). The file is opened
  * when first asked for and opened again when the import has replaced it; without one
  * every answer is 503 and the game falls back to its baked map.
  * In development Vite's server answers the same (vite.config.ts), photos too.
  */
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export const PLACES_PREFIX = '/api/places/';
@@ -73,6 +74,11 @@ export class PlaceStore {
     if (this.cfg.photosDir && url.pathname.startsWith(PHOTOS_PREFIX)) return this.photo(url.pathname.slice(PHOTOS_PREFIX.length), res);
     if (!url.pathname.startsWith(PLACES_PREFIX)) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'GET only' });
+    // the import writes it beside the store, also while there is no store yet
+    if (url.pathname === `${PLACES_PREFIX}progress`) {
+      const file = join(dirname(this.cfg.db), 'progress.json');
+      return existsSync(file) ? sendRaw(res, 200, readFileSync(file, 'utf8'), 0) : send(res, 404, { error: 'the import has not run here' });
+    }
     const db = this.open();
     if (!db) return send(res, 503, { error: 'no places store yet' }, 0);
     const [what, ...rest] = url.pathname.slice(PLACES_PREFIX.length).split('/');
@@ -123,7 +129,7 @@ export class PlaceStore {
         return send(res, 200, Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)])), 60);
       }
       default:
-        return send(res, 404, { error: 'near, place/<id>, all or meta' });
+        return send(res, 404, { error: 'near, place/<id>, all, meta or progress' });
     }
   }
 

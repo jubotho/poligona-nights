@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -6,6 +6,8 @@ import { Calls, skuDollars } from '../scripts/places/calls';
 import { cellCircle, topCells } from '../scripts/places/google';
 import { matchPlaces, metres, nameAgreement } from '../scripts/places/match';
 import { runImport } from '../scripts/places/main';
+import { osmPieces } from '../scripts/places/osm';
+import type { ProgressState } from '../scripts/places/progress';
 import { imageSize } from '../scripts/places/photos';
 import { readStore } from '../scripts/places/store';
 import { summary } from '../scripts/places/summary';
@@ -222,6 +224,45 @@ describe('The places import', () => {
       expect(readStore(second.db).records.length).toBe(6);
     } finally {
       rmSync(d2, { recursive: true, force: true });
+    }
+  });
+
+  it('takes OSM over the whole city in pieces, Google only over the district, and says how far it is', async () => {
+    const d4 = mkdtempSync(join(tmpdir(), 'places-city-'));
+    try {
+      const city = MAP_AREA.city;
+      const pieces = osmPieces({ name: city.name, bbox: city.bbox, piece: city.piece });
+      const first = pieces[0];
+      // the first piece fails on every server this run
+      const failing = (base: typeof globalThis.fetch): typeof globalThis.fetch =>
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          const body = decodeURIComponent(String(init?.body ?? ''));
+          if (String(input).includes('/api/interpreter') && body.includes(`[bbox:${first.south},${first.west},`)) return new Response('busy', { status: 504 });
+          return base(input, init);
+        }) as typeof globalThis.fetch;
+      const src = fakeSources();
+      const opts = { data: d4, offline: false, budget: 1000, dollars: 20, refresh: false, google: true, log: () => {}, gapMs: NO_GAP, area: 'city' as const, overpassRetryMs: 0 };
+      const r = await runImport({ ...opts, fetch: failing(src.fetch) });
+      expect(r.osmMissing).toEqual([first.key]);
+      const ids = readStore(r.db).records.map((p) => p.id);
+      expect(ids).toContain('n7'); // 5 km off: outside the district, inside the city
+      expect(ids.filter((id) => id === 'n1')).toHaveLength(1); // every piece gave it: kept once
+      const nearby = src.asked.filter((u) => u.endsWith('places:searchNearby')).length;
+      expect(nearby).toBeGreaterThan(0);
+      const progress = JSON.parse(readFileSync(join(d4, 'places', 'progress.json'), 'utf8')) as ProgressState;
+      expect(progress.finished).not.toBeNull();
+      expect(progress.phase).toBeNull();
+      expect(progress.phases[0]).toMatchObject({ name: 'osm', done: pieces.length, of: pieces.length });
+      expect(progress.counts.osmMissing).toBe(first.key);
+      expect(progress.counts.places).toBe(ids.length);
+      // the next run asks only the piece that failed, and Google nothing again
+      const again = fakeSources();
+      const second = await runImport({ ...opts, fetch: again.fetch });
+      expect(second.osmMissing).toEqual([]);
+      expect(again.asked.filter((u) => u.includes('/api/interpreter'))).toHaveLength(1);
+      expect(again.asked.filter((u) => u.includes('places.googleapis.com'))).toEqual([]);
+    } finally {
+      rmSync(d4, { recursive: true, force: true });
     }
   });
 

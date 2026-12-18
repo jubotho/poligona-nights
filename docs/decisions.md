@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-18
 
+**The places of all Sofia from OSM, a run that tells how far it is.** With the game on all
+of Sofia, the owner: "ОСМ - да, пусни го да върви и ми давай report до къде е, трябва ми
+статус, не просто да збие някакъв скрипт за два часа". The places import asks OSM over the
+city map's area, in its pieces, ten seconds apart (free, and polite to Overpass); Google
+stays on the district, whose free calls a month it about fills, so past the district a
+place has only what OSM knows until more is decided. A run writes how far it is
+(`places/progress.json`, served at `/api/places/progress`): its phase, how many of the
+phase's items are done of how many, the calls made, and why it stopped.
+
 **Planes turn tighter than real ones.** The owner, after flying the 747: "направи ги
 по-маневрени, боинг 747 пробвах, завива прекалено бавно, може би е реалистично, но не е
 практично". A bank turns a plane `PLANES.turn` (3) times as tight as a real one, as if

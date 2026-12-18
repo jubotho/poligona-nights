@@ -49,6 +49,10 @@ describe('/api/places', () => {
     expect((page.body.places as unknown[]).length).toBe(2);
     expect((await ask('/api/places/near?x=abc&y=0')).status).toBe(400);
     expect((await ask('/api/places/meta')).body.places).toBe(6);
+    const progress = await ask('/api/places/progress');
+    expect(progress.status).toBe(200);
+    expect(progress.body.finished).toBeTruthy();
+    expect((progress.body.counts as { places: number }).places).toBe(6);
     expect(await store.handle({ url: '/v1/3dtiles/root.json', method: 'GET' } as never, {} as never)).toBe(false);
     store.close();
   });
