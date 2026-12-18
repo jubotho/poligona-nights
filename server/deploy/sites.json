@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/jubotho/poligona-nights.git",
   "sites": [
-    { "branch": "main", "host": "poligona.net", "origin": "origin.poligona.net", "aliases": ["poligona.net"], "port": 8080, "filesPort": 8180, "map": "sofia", "heapMb": 3000 },
+    { "branch": "main", "host": "poligona.net", "origin": "origin.poligona.net", "aliases": ["poligona.net"], "port": 8080, "filesPort": 8180, "map": "sofia", "heapMb": 3000, "players": "poligona-players" },
     { "branch": "multiplayer", "host": "mp.poligona.net", "port": 8081 }
   ],
   "redirects": [
@@ -10,5 +10,7 @@
   "cdn": { "maxDays": 7, "priceClass": "PriceClass_100" },
   "data": "/var/lib/poligona",
   "imageryBucket": "poligona-game-imagery-f3dcef",
-  "tokenParameter": "/poligona/cesium-ion-token"
+  "tokenParameter": "/poligona/cesium-ion-token",
+  "region": "eu-central-1",
+  "machineRole": "poligona-game"
 }
