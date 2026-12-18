@@ -26,7 +26,7 @@ git -C "$BASE/control" reset --quiet --hard FETCH_HEAD
 SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
-install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos"
+install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players"
 install -d "$DATA/imagery" "$DATA/map"
 BUCKET=$(jq -r .imageryBucket "$SITES")
 install -d -o poligona-build -g poligona-build "$BASE/sites"
@@ -84,6 +84,15 @@ deploy_site() { # branch port [map]
   local files_port
   files_port=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .filesPort // empty' "$SITES")
   if [[ "$files_port" =~ ^[0-9]+$ ]]; then printf 'FILES_PORT=%s\n' "$files_port" >> "$env.new"; fi
+  # the players it remembers: a DynamoDB table (`npm run players-table`), else a folder of the site's own
+  local players
+  players=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .players // empty' "$SITES")
+  if [[ "$players" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    printf 'PLAYERS_TABLE=%s\nAWS_REGION=%s\n' "$players" "$(jq -r '.region // "eu-central-1"' "$SITES")" >> "$env.new"
+  else
+    install -d -o poligona -g poligona "$DATA/players/$branch"
+    printf 'PLAYERS_DIR=%s/players/%s\n' "$DATA" "$branch" >> "$env.new"
+  fi
   # a wide map and the room it needs (the server holds all of it); without one on the disk
   # the server plays on the district its build baked
   if [ -n "$map" ]; then
