@@ -473,6 +473,75 @@ try {
   );
   await game(() => { if (window.__plane) window.__plane.alive = false; });
 
+  // ---- a fire engine: in at the wheel, R held sprays where the view looks and puts a burning car out; the horn is its siren
+  const fireEngine = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player;
+    if (p.vehicle) me.vehicleUse.leave(true);
+    const v = g.spawnVehicle('firetruck', p.x, p.y, p.angle);
+    me.vehicleUse.enter(v);
+    window.__engine = v;
+    return { in: p.vehicle === v, hose: !!v.hose };
+  });
+  await page.keyboard.down('r');
+  await page.waitForTimeout(700);
+  // a car burning where the water lands
+  const lit = await game(() => {
+    const g = window.__game, v = window.__engine, M = 14;
+    const n = v.localToWorld(v.def.hose.at * M, 0), a = v.angle + v.hose.yaw;
+    let r = v.hose.reach;
+    const wall = g.world.raycast(n.x, n.y, n.x + Math.cos(a) * r, n.y + Math.sin(a) * r);
+    if (wall) r *= wall.t;
+    const w = g.spawnVehicle('octavia', n.x + Math.cos(a) * r, n.y + Math.sin(a) * r, 0);
+    w.wreck = true;
+    w.fire = 1;
+    w.persistent = true;
+    window.__burning = w;
+    return { on: v.hose.on, reach: r / M };
+  });
+  await page.waitForTimeout(800);
+  const waterDrawn = await game(() => window.__renderer.scene.water.drops.count);
+  await shot('2f-fire-engine');
+  // R still held: the game stepped on (a headless page draws slower than the game runs)
+  const doused = await game(() => {
+    for (let i = 0; i < 60 * 4 && window.__burning.fire > 0; i++) window.__game.step(1 / 60);
+    return window.__burning.fire;
+  });
+  await page.keyboard.up('r');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('h');
+  await page.waitForTimeout(200);
+  const hoseOff = await game(() => ({ on: window.__engine.hose.on, siren: window.__engine.sirenOn }));
+  check(
+    'a fire engine: R sprays where the view looks, the water is drawn and puts a burning car out; let go, it stops; the horn is its siren',
+    fireEngine.in && fireEngine.hose && lit.on && waterDrawn > 50 && doused === 0 && !hoseOff.on && hoseOff.siren,
+    JSON.stringify({ fireEngine, lit, waterDrawn, doused, hoseOff }),
+  );
+  // ---- the fire brigade: two cars burning near each other, out of sight; an engine comes and puts them out
+  const brigade = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    me.vehicleUse.leave(true);
+    window.__engine.alive = false;
+    window.__burning.alive = false;
+    const p = me.player;
+    const hit = g.world.nav.nearestEdge(p.x - Math.cos(p.lookYaw) * 140 * M, p.y - Math.sin(p.lookYaw) * 140 * M, 120 * M, (e) => e.from.core && e.to.core);
+    if (!hit) return { why: 'no road' };
+    const cars = [-4, 4].map((s) => {
+      const c = g.spawnVehicle('octavia', hit.x + hit.edge.dirX * s * M, hit.y + hit.edge.dirY * s * M, Math.atan2(hit.edge.dirY, hit.edge.dirX));
+      g.carDamage.explode(c);
+      return c;
+    });
+    let sent = 0, sprayed = false, k = 0, last = '';
+    for (; k < 60 * 120 && cars.some((c) => c.fire > 0); k++) {
+      g.step(1 / 60);
+      const e = g.vehicles.filter((v) => v.alive && v.brain?.kind === 'brigade');
+      sent = Math.max(sent, e.length);
+      if (e.some((v) => v.hose.on)) sprayed = true;
+      if (e[0]) last = `${e[0].brain.state} ${Math.round(Math.hypot(e[0].x - cars[0].x, e[0].y - cars[0].y) / M)} m at ${Math.round(e[0].x)},${Math.round(e[0].y)} ${Math.round(e[0].speed / M)} m/s; fire at ${Math.round(cars[0].x)},${Math.round(cars[0].y)}`;
+    }
+    return { sent, sprayed, s: Math.round(k / 60), out: cars.every((c) => c.fire === 0), last, from: Math.round(Math.hypot(hit.x - p.x, hit.y - p.y) / M) };
+  });
+  check('two cars burning near each other bring the fire brigade: an engine drives there and puts them out', !brigade.why && brigade.sent === 1 && brigade.sprayed && brigade.out, JSON.stringify(brigade));
+
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);

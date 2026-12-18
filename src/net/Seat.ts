@@ -1,5 +1,4 @@
 import { InputManager } from '../core/InputManager';
-import type { Action } from '../core/InputManager';
 import { parseSave } from '../core/SaveSystem';
 import { clamp } from '../core/math';
 import { NET } from '../data/net';
@@ -8,13 +7,13 @@ import type { Game } from '../Game';
 import { isIntent, playIntent } from '../game/Intents';
 import type { Slot } from '../game/Slot';
 import type { Intent } from '../game/Intents';
+import { HELD } from './protocol';
 import type { ClientMsg, Snapshot, StepCmd } from './protocol';
 import { Snapshots } from './snapshot';
 import type { WorldNews } from './snapshot';
 import { SoundCues } from './SoundCues';
 
 /** The held commands a player's steps may carry (edges travel as intents). */
-const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run'];
 const IS_HELD = new Set<string>(HELD);
 /** Control characters, invisible marks and the ones that turn text around. */
 const UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g;

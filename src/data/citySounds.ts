@@ -71,6 +71,8 @@ export const CITY_SOUND = {
   traffic: { voices: { computer: 3, phone: 2 }, reach: 55, level: 0.55 },
   /** A siren is heard from this many metres off, louder as it comes; one on the player's own car at `own`. */
   sirenHeard: { reach: 170, own: 0.8 },
+  /** A fire engine's water is heard from this many metres off its nozzle or where it lands. */
+  waterHeard: 45,
   /** People within `near` metres make a crowd of `crowd`. */
   people: { near: 32, crowd: 8 },
   /** The street heard from inside a room or a car: quieter and duller. */

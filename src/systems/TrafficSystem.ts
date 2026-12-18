@@ -5,6 +5,7 @@ import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
+import { FIRE } from '../data/fire';
 import { WORLD_CONFIG } from '../data/world';
 import type { BusyRoad } from '../data/world';
 import { VEHICLES } from '../data/vehicles';
@@ -185,6 +186,7 @@ export class TrafficSystem {
         continue;
       }
       if (v.brain.kind === 'pursuit') drivePursuit(v, g, dt);
+      else if (v.brain.kind === 'brigade') g.brigade.drive(v, dt);
       else if (v.driver === 'ai') driveTraffic(v, g, dt);
     }
 
@@ -206,6 +208,8 @@ export class TrafficSystem {
       const trailer = v.trailerId ? g.hitches.trailerOf(v) : null;
       const hidden = !g.anyoneSees(v.x, v.y, v.radius + 2 * M) && !(trailer && g.anyoneSees(trailer.x, trailer.y, trailer.radius + 2 * M));
       if (v.wreck) {
+        // one still burning stays for the fire brigade (`FIRE.keepBurning`)
+        if (v.fire > 0 && v.wreckTime < FIRE.keepBurning && d < FIRE.near * M) continue;
         if ((v.wreckTime > 40 && hidden) || v.wreckTime > 120) this.remove(v);
         continue;
       }

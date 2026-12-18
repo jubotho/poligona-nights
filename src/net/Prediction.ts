@@ -359,4 +359,10 @@ function setCar(v: Vehicle, row: VehicleRow): void {
     f.pz = f.z;
     f.pbank = f.bank;
   }
+  // a fire engine's cannon as the server had it (where it is aimed stays this browser's)
+  const h = v.hose;
+  if (h && !f) {
+    h.yaw = h.pyaw = row[15] ?? h.yaw;
+    h.reach = row[16] ?? h.reach;
+  }
 }

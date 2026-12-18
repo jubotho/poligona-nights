@@ -208,6 +208,17 @@ export class Mirror {
     if (!unit) v.brain = null;
     else if (v.brain?.faction !== unit) v.brain = makeBrain('pursuit', unit);
     v.health = health;
+    v.fire = f & VF.burning ? 1 : 0;
+    const h = v.hose;
+    if (h && !v.flight && driverSlot !== this.me.id) {
+      // another's cannon, as told (the one this player drives is aimed here and put right by `Prediction`)
+      h.on = !!(f & VF.spray);
+      h.yaw = h.pyaw = h.wantYaw = row[15] ?? h.yaw;
+      h.reach = h.wantReach = row[16] ?? h.reach;
+    }
+    // a plane's height and bank (a fire engine's tail is its cannon)
+    const z = v.flight ? (row[15] ?? 0) : 0,
+      bank = v.flight ? (row[17] ?? 0) : 0;
     // the car this player drives is theirs to move (SharedClient): the rest follow the server
     if (v === this.me.player.vehicle) {
       this.track.delete(v);
@@ -215,7 +226,7 @@ export class Mirror {
     }
     // a car moved on ahead here (`Prediction`) is put where the server says by it, from its row
     if (this.ahead.has(v)) {
-      this.sample(v, t, x, y, angle, false, row[15] ?? 0, row[17] ?? 0);
+      this.sample(v, t, x, y, angle, false, z, bank);
       return;
     }
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
@@ -230,7 +241,7 @@ export class Mirror {
       fl.lever = row[18] ?? 0;
       v.input.pitch = row[19] ?? 0;
     }
-    this.sample(v, t, x, y, angle, true, row[15] ?? 0, row[17] ?? 0);
+    this.sample(v, t, x, y, angle, true, z, bank);
   }
 
   private npcRow([id, x, y, angle, f, vehicleId, indoor, z]: NpcRow, t: number): void {

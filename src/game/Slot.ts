@@ -189,6 +189,7 @@ export class Slot {
     if (v && v.driverSlot === this.id) {
       v.driver = 'none';
       v.driverSlot = 0;
+      if (v.hose) v.hose.on = false;
       this.player.vehicle = null;
     }
     for (const o of g.vehicles) {
@@ -227,6 +228,7 @@ export class Slot {
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;
         v.input.brake = 1;
+        if (v.hose) v.hose.on = false;
       }
     }
   }

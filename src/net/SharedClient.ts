@@ -1,4 +1,3 @@
-import type { Action } from '../core/InputManager';
 import { M } from '../core/math';
 import { NET } from '../data/net';
 import type { Entity } from '../entities/Entity';
@@ -9,11 +8,11 @@ import { Mirror } from './Mirror';
 import { Pacing } from './Pacing';
 import { Prediction } from './Prediction';
 import type { NetClient } from './NetClient';
+import { HELD } from './protocol';
 import type { Snapshot, StepCmd } from './protocol';
 import { playCues } from './SoundCues';
 
 /** The held commands that travel each step (the rest are intents). */
-const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run'];
 /** Seconds between saves of what the server says this player has. */
 const SAVE_EVERY = 20;
 /** What is left of a correction in the view shrinks by `k` each step, by `most` at most: a long glide takes its time. */
@@ -116,6 +115,7 @@ export class SharedClient {
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;
         v.input.brake = 1;
+        if (v.hose) v.hose.on = false;
       }
     }
     this.prediction.step(seq, dt);
@@ -129,6 +129,7 @@ export class SharedClient {
 
     g.time += dt;
     g.carDamage.updateLooks(dt);
+    g.hoses.update(dt, false);
     g.fx.update(dt);
     s.present(dt);
     this.sinceSave += dt;

@@ -47,6 +47,7 @@ export class Presentation {
     a.setPhoneRing(ring * ring);
     const siren = this.siren(f.x, f.y);
     a.setSiren(siren.level, siren.id);
+    a.setWater(this.water(f.x, f.y));
     a.setTraffic(this.trafficEngines(f.x, f.y, v));
   }
 
@@ -75,7 +76,11 @@ export class Presentation {
    */
   private siren(x: number, y: number): { level: number; id?: string } {
     const { reach, own } = CITY_SOUND.sirenHeard;
-    const sirenOf = (v: Vehicle): string => CITY_SOUND.siren[hash32(v.id) % CITY_SOUND.siren.length]!;
+    const sirenOf = (v: Vehicle): string => {
+      // a fire engine has its own (`sirens` on the vehicle)
+      const list = v.def.sirens ?? CITY_SOUND.siren;
+      return list[hash32(v.id) % list.length]!;
+    };
     const mine = this.s.player.vehicle;
     if (mine?.sirenOn) return { level: own, id: sirenOf(mine) };
     const r = reach * M;
@@ -90,6 +95,20 @@ export class Presentation {
       }
     }
     return near && d < r ? { level: 0.2 + 0.8 * (1 - d / r), id: sirenOf(near) } : { level: 0 };
+  }
+
+  /** How loud the water of the nearest cannon that sprays is here: at the nozzle or where it lands, whichever is nearer. */
+  private water(x: number, y: number): number {
+    const r = CITY_SOUND.waterHeard * M;
+    let level = 0;
+    for (const v of this.s.g.vehicles) {
+      const h = v.hose;
+      if (!h?.on || !v.alive || Math.abs(v.x - x) > r + h.reach || Math.abs(v.y - y) > r + h.reach) continue;
+      const a = v.angle + h.yaw;
+      const d = Math.min(dist(v.x, v.y, x, y), dist(v.x + Math.cos(a) * h.reach, v.y + Math.sin(a) * h.reach, x, y));
+      level = Math.max(level, v === this.s.player.vehicle ? 0.8 : clamp01(1 - d / r));
+    }
+    return level;
   }
 
   /** How many people are near the player, as a share of a crowd (`CITY_SOUND.people`). */

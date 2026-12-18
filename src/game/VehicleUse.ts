@@ -101,6 +101,7 @@ export class VehicleUse {
     this.lastDriveY = v.y;
     g.audio.door(v.x, v.y);
     if (v.def.plane) s.messages.notify(TEXT.notice.planeKeys(s.input.touch), '#28e0ff');
+    if (v.def.hose) s.messages.notify(TEXT.notice.hoseKeys(s.input.touch), '#28e0ff');
     if (stolen) {
       s.stats.vehiclesStolen++;
       s.bus.emit('VEHICLE_STOLEN', { vehicle: v, hijacked });
@@ -142,6 +143,7 @@ export class VehicleUse {
     v.driver = 'none';
     v.driverSlot = 0;
     v.sirenOn = false;
+    if (v.hose) v.hose.on = false;
     v.lastUsed = g.time;
     v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
     v.input.handbrake = false;

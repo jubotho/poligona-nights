@@ -48,6 +48,8 @@ function heavy(o: {
   roads?: RoadClass[];
   tows?: VehicleDef['tows'];
   towed?: VehicleDef['towed'];
+  /** A working vehicle with a crew of its own (a fire engine): who drives it, its siren, its cannon, its own drive. */
+  service?: Pick<VehicleDef, 'driver' | 'crew' | 'sirens' | 'hose' | 'horn'> & Partial<Pick<VehicleDef, 'maxSpeed' | 'accel' | 'health'>>;
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   return {
@@ -56,6 +58,7 @@ function heavy(o: {
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,
+    ...(o.service ? { ...o.service, siren: true } : {}),
     style: {
       cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: 'body', glass: '#141c25', trim: '#18191c',
       height, wheelbase, axles: o.axles, shape: o.shape, face: o.face,
@@ -189,6 +192,30 @@ export const SOFIA_TRUCKS: VehicleDef[] = [
     },
     features: ['truckMirrors'],
     roads: LORRY_ROADS,
+  }),
+
+  // ---- the fire brigade: never in traffic, sent to a fire (`FIRE.brigade`, src/data/fire.ts)
+  heavy({
+    // a MAN TGM 13.290 with a Rosenbauer body, as Sofia's fire stations run them: 8000 × 2500 × 3200 mm,
+    // wheelbase 4200 mm, the crew cab for six 2.95 m tall; red, the white band, the blue beacons, the ladder and the roof cannon
+    id: 'firetruck', name: 'Пожарна', kind: 'truck', dims: [8.0, 2.5, 3.2, 4.2], weight: [0, 0],
+    colors: ['#c3161c'],
+    shape: {
+      kind: 'truck', ground: 0.55, nose: 0, belt: 1.72, beltRise: 0, bonnet: 0, windscreen: 0.16, rearWindow: 0, deck: 0,
+      tumblehome: 0.95, pillars: PILLARS, cab: { windows: 2.1, length: 2.75, height: 2.95 }, cargo: { floor: 1.05, top: 3.15, color: 'body' },
+      corner: 0.14, lamps: { front: 0.78, rear: 1.2 }, wheel: 0.47,
+    },
+    face: {
+      grille: { width: 0.62, height: 0.46, drop: -0.6, mesh: '#121315', bars: { dir: 'horizontal', count: 5, color: '#2c2e32' } },
+      lamps: { width: 0.17, height: 0.13, drl: 'l' },
+      tails: { width: 0.14, height: 0.1 },
+    },
+    features: ['truckMirrors', 'fireLivery', 'fireBeacons', 'roofLadder', 'monitor'],
+    service: {
+      driver: 'firefighter', crew: ['firefighter', 'firefighter'], sirens: ['siren-hilo', 'siren-wail'], horn: 'truck-1',
+      maxSpeed: 27, accel: 5.2, health: 340,
+      hose: { at: 0.9, height: 3.6, reach: 34, near: 6, turn: 1.8, lift: 20 },
+    },
   }),
 
   // ---- articulated lorries, now and then: a tractor unit and its trailer

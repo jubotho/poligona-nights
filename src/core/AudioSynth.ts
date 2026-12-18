@@ -57,6 +57,9 @@ export class AudioSynth {
   private traffic: { engine: LoopEngine; pan: StereoPannerNode | null; key: number }[] = [];
   private skidGain!: GainNode;
   private skidFilter!: BiquadFilterNode;
+  /** A water cannon's rush: noise, low and broad (no recording yet). */
+  private waterGain!: GainNode;
+  private waterLevel = 0;
   private sirenOsc!: OscillatorNode;
   private sirenGain!: GainNode;
   private sirenPhase = 0;
@@ -127,6 +130,20 @@ export class AudioSynth {
     this.skidGain.gain.value = 0;
     skidSrc.connect(this.skidFilter).connect(this.skidGain).connect(this.master);
     skidSrc.start();
+    const waterSrc = ctx.createBufferSource();
+    waterSrc.buffer = this.noiseBuf;
+    waterSrc.loop = true;
+    waterSrc.playbackRate.value = 0.83;
+    const waterLow = ctx.createBiquadFilter();
+    waterLow.type = 'lowpass';
+    waterLow.frequency.value = 2600;
+    const waterHigh = ctx.createBiquadFilter();
+    waterHigh.type = 'highpass';
+    waterHigh.frequency.value = 260;
+    this.waterGain = ctx.createGain();
+    this.waterGain.gain.value = 0;
+    waterSrc.connect(waterHigh).connect(waterLow).connect(this.waterGain).connect(this.master);
+    waterSrc.start();
 
     // the siren's stand-in (a wail)
     this.sirenOsc = ctx.createOscillator();
@@ -413,6 +430,11 @@ export class AudioSynth {
     this.skidLevel = clamp01(intensity);
   }
 
+  /** A water cannon spraying, 0..1 (the nearest one: louder in it, or near where it lands). */
+  setWater(level: number): void {
+    this.waterLevel = clamp01(level);
+  }
+
   /** One recorded sound by its id, as it is (the sound lab). */
   sample(id: string): void {
     if (!this.ctx) return;
@@ -474,6 +496,7 @@ export class AudioSynth {
     const squeal = this.tyres.set(k > 0.04 ? k * 0.45 : 0, dt, 0.9 + k * 0.2, 0.06);
     this.skidGain.gain.setTargetAtTime(squeal ? 0 : k * 0.2, t, 0.05);
     this.skidFilter.frequency.setTargetAtTime(1500 + k * 900, t, 0.08);
+    this.waterGain.gain.setTargetAtTime(this.waterLevel * 0.16, t, 0.12);
     const wail = this.siren.set(this.sirenLevel * 0.4, dt, 1, 0.15);
     this.sirenGain.gain.setTargetAtTime(wail ? 0 : this.sirenLevel * 0.055, t, 0.12);
     if (this.sirenLevel > 0.01) {
@@ -506,11 +529,13 @@ export class AudioSynth {
     this.scene = null;
     this.sirenLevel = 0;
     this.ringLevel = 0;
+    this.waterLevel = 0;
     if (!this.ctx) return;
     // at once: a hidden page gets no more frames to fade them in
     const t = this.ctx.currentTime;
     this.sirenGain.gain.setTargetAtTime(0, t, 0.05);
     this.skidGain.gain.setTargetAtTime(0, t, 0.05);
+    this.waterGain.gain.setTargetAtTime(0, t, 0.05);
     this.siren.mute();
     this.tyres.mute();
     this.city.mute();

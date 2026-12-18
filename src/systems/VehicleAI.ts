@@ -5,7 +5,7 @@ import { WORLD_CONFIG } from '../data/world';
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
-import type { NavEdge } from '../world/NavGraph';
+import type { NavEdge, NavNode } from '../world/NavGraph';
 
 /** A pursuit's way to where its player was last seen is found at once, so with a short breath. */
 const CHASE = WORLD_CONFIG.routes.chase;
@@ -14,14 +14,14 @@ const tmpV: Vehicle[] = [];
 const tmpN: Npc[] = [];
 
 /** Pure-pursuit steering toward a world point. Returns the heading error (rad). */
-function steerTo(v: Vehicle, tx: number, ty: number): number {
+export function steerTo(v: Vehicle, tx: number, ty: number): number {
   const err = angleDiff(v.angle, Math.atan2(ty - v.y, tx - v.x));
   v.input.steer = clamp(err * 2.6, -1, 1);
   return err;
 }
 
 /** Throttle / brake to hold a forward speed (px/s). */
-function holdSpeed(v: Vehicle, target: number): void {
+export function holdSpeed(v: Vehicle, target: number): void {
   const inp = v.input;
   const diff = target - v.speed;
   inp.handbrake = false;
@@ -119,7 +119,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
 }
 
 /** Shared recovery when the car is pressed against something. True while reversing. */
-function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): boolean {
+export function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): boolean {
   const b = v.brain!;
   if (b.reversing > 0) {
     b.reversing -= dt;
@@ -423,7 +423,6 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   const d = dist(v.x, v.y, t.x, t.y);
   const wanted = chased.wanted;
 
-  b.repath -= dt;
   const targetSpeed = Math.hypot(t.vx, t.vy);
   const sees = d < 34 * M && g.world.lineOfSight(v.x, v.y, t.x, t.y);
   // Police only know where the suspect was last seen (radioed by whoever has eyes
@@ -459,44 +458,67 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
     if (!t.inVehicle || targetSpeed < 4 * M) want = Math.min(want, 4 * M + d * 0.9);
     b.path.length = 0;
   } else {
-    if (b.repath <= 0 || b.pathI >= b.path.length) {
-      b.repath = 1.3 + g.rng.range(0, 0.5);
-      const nav = g.world.nav;
-      const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
-      const lead = aware ? 1.2 : 0;
-      const to = nav.nearestCore(goalX + t.vx * lead, goalY + t.vy * lead, 120 * M);
-      b.path = from && to ? (nav.findPath(from, to, CHASE.visits, CHASE.haste) ?? []) : [];
-      b.pathI = b.path.length > 1 ? 1 : 0;
-    }
-    let node = b.path[b.pathI];
-    while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
-    if (!node) {
-      const err = steerTo(v, goalX, goalY);
-      want = top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);
-    } else {
-      // keep to the right of the centre line while following the route
-      const prev = b.path[b.pathI - 1] ?? node;
-      const sl = dist(prev.x, prev.y, node.x, node.y) || 1;
-      const ox = (-(node.y - prev.y) / sl) * 1.5 * M,
-        oy = ((node.x - prev.x) / sl) * 1.5 * M;
-      const err = steerTo(v, node.x + ox, node.y + oy);
-      want = top * 0.82 * clamp(1 - Math.abs(err) * 0.6, 0.35, 1);
-      const after = b.path[b.pathI + 1];
-      if (after) {
-        const turn = Math.abs(angleDiff(Math.atan2(node.y - v.y, node.x - v.x), Math.atan2(after.y - node.y, after.x - node.x)));
-        const corner = lerp(want, 6.5 * M, clamp01(turn / 1.3));
-        want = Math.min(want, Math.sqrt(corner * corner + 2 * 7 * M * dist(v.x, v.y, node.x, node.y)));
-      }
-    }
+    // where they were going, a moment ahead
+    const lead = aware ? 1.2 : 0;
+    want = followRoute(v, g, dt, goalX, goalY, goalX + t.vx * lead, goalY + t.vy * lead);
   }
   // weave around whatever is in the way (but never dodge the target itself)
+  want = weave(v, g, want);
+  holdSpeed(v, want);
+  v.input.handbrake = Math.abs(v.input.steer) > 0.95 && v.speed > 16 * M;
+  unstick(v, g, dt, want > 1 * M);
+}
+
+/**
+ * Along the road graph towards (goalX, goalY), the way found again every second or so
+ * (`to`: where the way is looked for, if not the goal itself), keeping to the right of the
+ * centre line and slowing for the corners: steers the car, and gives the speed it wants
+ * (px/s). The search is a short one, with a cap (`WORLD_CONFIG.routes.chase`): for
+ * somewhere near (a pursuit, a fire engine on its way).
+ */
+export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goalY: number, toX = goalX, toY = goalY): number {
+  const b = v.brain!;
+  const top = v.def.maxSpeed * M;
+  b.repath -= dt;
+  if (b.repath <= 0 || b.pathI >= b.path.length) {
+    b.repath = 1.3 + g.rng.range(0, 0.5);
+    const nav = g.world.nav;
+    const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
+    const to = nav.nearestCore(toX, toY, 120 * M);
+    b.path = from && to ? (nav.findPath(from, to, CHASE.visits, CHASE.haste) ?? []) : [];
+    b.pathI = b.path.length > 1 ? 1 : 0;
+  }
+  let node: NavNode | undefined = b.path[b.pathI];
+  while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
+  // at the route's end (the junction nearest the goal): on to the goal itself, never round that junction
+  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < 7.5 * M) node = undefined;
+  if (!node) {
+    const err = steerTo(v, goalX, goalY);
+    return top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);
+  }
+  // keep to the right of the centre line while following the route
+  const prev = b.path[b.pathI - 1] ?? node;
+  const sl = dist(prev.x, prev.y, node.x, node.y) || 1;
+  const ox = (-(node.y - prev.y) / sl) * 1.5 * M,
+    oy = ((node.x - prev.x) / sl) * 1.5 * M;
+  const err = steerTo(v, node.x + ox, node.y + oy);
+  let want = top * 0.82 * clamp(1 - Math.abs(err) * 0.6, 0.35, 1);
+  const after = b.path[b.pathI + 1];
+  if (after) {
+    const turn = Math.abs(angleDiff(Math.atan2(node.y - v.y, node.x - v.x), Math.atan2(after.y - node.y, after.x - node.x)));
+    const corner = lerp(want, 6.5 * M, clamp01(turn / 1.3));
+    want = Math.min(want, Math.sqrt(corner * corner + 2 * 7 * M * dist(v.x, v.y, node.x, node.y)));
+  }
+  return want;
+}
+
+/** Steer round whatever is in the way ahead (a person, a car no player drives), never slower than a crawl: the speed it may go. */
+export function weave(v: Vehicle, g: Game, want: number): number {
   const allowed = scanAhead(v, g, 6 * M + Math.max(0, v.speed) * 0.6, scan);
   if (scan.blocker !== 0 && !scan.isPlayer && allowed < want) {
     const dodge = scan.side >= 0 ? -1 : 1;
     v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
-    want = Math.max(Math.min(want, allowed + 9 * M), scan.blocker === 2 ? 3 * M : 6 * M);
+    return Math.max(Math.min(want, allowed + 9 * M), scan.blocker === 2 ? 3 * M : 6 * M);
   }
-  holdSpeed(v, want);
-  v.input.handbrake = Math.abs(v.input.steer) > 0.95 && v.speed > 16 * M;
-  unstick(v, g, dt, want > 1 * M);
+  return want;
 }

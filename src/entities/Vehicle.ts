@@ -7,6 +7,8 @@ import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
 import { fly, newFlight } from './flight';
 import type { Flight } from './flight';
+import { newHose, slewHose } from './hose';
+import type { Hose } from './hose';
 import type { Npc } from './Npc';
 
 export interface DriveInput {
@@ -23,7 +25,8 @@ export interface DriveInput {
 
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
 export interface VehicleBrain {
-  kind: 'traffic' | 'pursuit';
+  /** Traffic, a pursuit unit, or a fire engine sent to a fire (`systems/FireBrigade.ts`). */
+  kind: 'traffic' | 'pursuit' | 'brigade';
   /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following
@@ -39,6 +42,9 @@ export interface VehicleBrain {
   crewOut: Npc[];
   crewLeft: number;
   deployTimer: number;
+  // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
+  call: number;
+  target: number;
   // shared
   stuck: number;
   reversing: number;
@@ -78,7 +84,7 @@ export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rp
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 
@@ -120,6 +126,10 @@ export class Vehicle extends Entity {
   /** Burnt-out shell: a static obstacle. */
   wreck = false;
   wreckTime = 0;
+  /** How much of a wreck still burns, 0..1 (`FIRE.wreckBurns`); water puts it out (`systems/Hoses.ts`). */
+  fire = 0;
+  /** Seconds of water a burning car has had (it goes out at `FIRE.water.save`). */
+  doused = 0;
   /** Set when an explosion should set this vehicle off shortly (chain reactions). */
   chainTimer = -1;
   lastHitByPlayer = false;
@@ -141,6 +151,8 @@ export class Vehicle extends Entity {
   fallen = false;
   /** A plane's height, climb, bank and throttle lever (`entities/flight.ts`); null for everything else. */
   readonly flight: Flight | null;
+  /** A water cannon on its roof (`entities/hose.ts`); null for everything else. */
+  readonly hose: Hose | null;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
@@ -183,6 +195,7 @@ export class Vehicle extends Entity {
     this.inertia = (def.mass * (def.length * def.length + def.width * def.width) * M * M) / 12 * 1.3;
     this.health = def.health;
     this.flight = def.plane ? newFlight() : null;
+    this.hose = def.hose ? newHose(def.hose) : null;
   }
 
   override beginStep(): void {
@@ -192,6 +205,7 @@ export class Vehicle extends Entity {
       f.pz = f.z;
       f.pbank = f.bank;
     }
+    if (this.hose) this.hose.pyaw = this.hose.yaw;
   }
 
   /** Someone drives it, or it is a trailer behind a driven tractor. */
@@ -245,6 +259,7 @@ export class Vehicle extends Entity {
   update(dt: number): void {
     if (this.hornTimer > 0) this.hornTimer -= dt;
     if (this.impactCooldown > 0) this.impactCooldown -= dt;
+    if (this.hose) slewHose(this, dt);
     // a plane flies by its own physics
     if (this.flight) return fly(this, dt);
     const d = this.def;

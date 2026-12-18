@@ -11,6 +11,11 @@ export const TEXT = {
   tagline: 'История по истинските улици на Полигона',
   place: 'КВ. ПОЛИГОНА · СОФИЯ  ·  42.6636° N  23.3833° E',
 
+  /** Words written on vehicles. */
+  vehicle: {
+    fireEngine: 'ПОЖАРНА',
+  },
+
   loading: {
     streets: 'Зареждам улиците на Полигона…',
     imagery: 'Зареждам снимките от въздуха…',
@@ -95,6 +100,7 @@ export const TEXT = {
     ['Tab', 'Карта (влачи, скролвай, клик = точка)'],
     ['T / V', 'Напред до изгрев / ден / залез / нощ · първо / трето лице'],
     ['H / C', 'Клаксон · фото режим: снимай'],
+    ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
     ['M / Esc', 'Без звук · пауза'],
   ] as [string, string][],
 
@@ -199,6 +205,8 @@ export const TEXT = {
     /** On getting into a plane: how it flies. */
     planeKeys: (touch: boolean): string =>
       touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа' : 'W / S газ · A / D завой · Space нагоре · Shift надолу',
+    hoseKeys: (touch: boolean): string =>
+      touch ? 'ВОДА пръска натам, накъдето гледаш · БИБИТКА пуска сирената' : 'Ляв бутон или R: вода натам, накъдето гледаш · H: сирена',
     /** A passenger: off only once the car has (almost) stopped. */
     rideStop: 'Изчакай колата да спре, за да слезеш',
     fire: (touch: boolean): string => `МОТОРЪТ ГОРИ — ${touch ? 'СЛЕЗ!' : 'СЛЕЗ! [F]'}`,
