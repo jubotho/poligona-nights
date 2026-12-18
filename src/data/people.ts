@@ -49,6 +49,13 @@ export interface RealPeopleDef {
   scale: number;
   /** In a room. */
   indoorScale: number;
+  /**
+   * A file that would not load (a dropped line, a browser busy loading the city, a reload
+   * in the middle of a deploy) is asked for again after `first` seconds, twice as long each
+   * time, never more than `most` apart: never given up on, or one bad moment would leave
+   * everyone a box until the page is loaded again.
+   */
+  retry: { first: number; most: number };
   /** The texture atlas (pixels): the hero's on a computer and a phone, and everyone else's (four times less memory than 2048). */
   atlas: { computer: number; phone: number; crowd: number };
 }
@@ -105,6 +112,7 @@ export const REAL_PEOPLE: RealPeopleDef = {
   minEvery: { computer: 1, phone: 2 },
   scale: 1.08,
   indoorScale: 1,
+  retry: { first: 2, most: 60 },
   atlas: { computer: 2048, phone: 1024, crowd: 1024 },
 };
 

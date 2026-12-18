@@ -113,8 +113,11 @@ export class RealPeople {
   /** The atlas of the hero's body and of everyone else's. */
   private readonly heroSize: number;
   private readonly crowdSize: number;
-  /** A body that would not load: the frame to try again at, and how many tries failed. */
+  /** A body that would not load: when to try again (seconds, `now()`), and how many tries failed. */
   private broken = new Map<BodyId, { at: number; tries: number }>();
+  /** The clips: being loaded, and if they would not load, when to try again and how many tries failed. */
+  private clipsLoading = false;
+  private clipsBroken = { at: 0, tries: 0 };
   private made = 0;
   private frame = 0;
   /** The clips are in: bodies can come. */
@@ -136,7 +139,17 @@ export class RealPeople {
     this.heroSize = phone ? REAL_PEOPLE.atlas.phone : REAL_PEOPLE.atlas.computer;
     // the lab looks closely at every body: all at the hero's sharpness
     this.crowdSize = sharp ? this.heroSize : Math.min(this.heroSize, REAL_PEOPLE.atlas.crowd);
-    // the clips first (every body plays them), then the hero; every other body when someone near needs it
+    this.loadClips();
+  }
+
+  /**
+   * The clips first (every body plays them), then the hero; every other body when someone
+   * near needs it. Asked again each frame until they are in: one that would not load is
+   * tried again later (`REAL_PEOPLE.retry`), or one bad moment would leave everyone a box.
+   */
+  private loadClips(): void {
+    if (this.ready || this.clipsLoading || now() < this.clipsBroken.at) return;
+    this.clipsLoading = true;
     const t0 = performance.now();
     const ids = [...new Set(Object.values(REAL_PEOPLE.clips).flatMap((set) => Object.values(set)))];
     Promise.all(ids.map((id) => this.clip(id)))
@@ -144,9 +157,15 @@ export class RealPeople {
         for (const id of ids) this.stats.bytes += PEOPLE_MODELS.clips[id].bytes;
         this.stats.loadMs = Math.round(performance.now() - t0);
         this.ready = true;
+        this.failed = '';
         this.want(REAL_PEOPLE.hero);
       })
-      .catch((e: unknown) => this.fail(e));
+      .catch((e: unknown) => {
+        const tries = ++this.clipsBroken.tries;
+        this.clipsBroken.at = now() + retryAfter(tries);
+        this.fail(e);
+      })
+      .finally(() => (this.clipsLoading = false));
   }
 
   private fail(e: unknown): void {
@@ -154,9 +173,16 @@ export class RealPeople {
     console.warn('real people:', e);
   }
 
+  /** A clip, loaded once; one that would not load is forgotten, so the next ask loads it again. */
   private clip(id: ClipId): Promise<THREE.AnimationClip> {
     let c = this.clips.get(id);
-    if (!c) this.clips.set(id, (c = this.loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`).then((g) => g.animations[0]!)));
+    if (!c) {
+      const p = (c = this.loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`).then((g) => g.animations[0]!));
+      this.clips.set(id, p);
+      p.catch(() => {
+        if (this.clips.get(id) === p) this.clips.delete(id);
+      });
+    }
     return c;
   }
 
@@ -165,9 +191,9 @@ export class RealPeople {
     this.wanted.set(id, this.frame);
     const b = this.bodies.get(id);
     if (b || !this.ready || this.loading.has(id) || this.loading.size >= 4) return b ?? null;
-    // one that failed waits longer each time (a missing file, a phone out of signal), then gives up
+    // one that failed waits longer each time (a missing file, a phone out of signal), and is never given up on
     const broken = this.broken.get(id);
-    if (broken && (broken.tries >= 5 || this.frame < broken.at)) return null;
+    if (broken && now() < broken.at) return null;
     this.loading.add(id);
     const size = this.sizeOf(id);
     loadBody(id, size, this.loader, this.textures, (c) => this.clip(c))
@@ -180,7 +206,7 @@ export class RealPeople {
       })
       .catch((e: unknown) => {
         const tries = (broken?.tries ?? 0) + 1;
-        this.broken.set(id, { at: this.frame + 300 * 2 ** tries, tries });
+        this.broken.set(id, { at: now() + retryAfter(tries), tries });
         this.fail(e);
       })
       .finally(() => this.loading.delete(id));
@@ -201,6 +227,7 @@ export class RealPeople {
   /** One frame passed: for a page that poses people itself and never calls `draw` (the people lab). */
   tick(): void {
     this.frame++;
+    this.loadClips();
   }
 
   /** Over the limit: the bodies nobody has needed for longest, and nobody wears, are let go. */
@@ -239,6 +266,7 @@ export class RealPeople {
     this.frame++;
     this.stats.shown = this.stats.animated = 0;
     this.stats.bodies = this.bodies.size;
+    this.loadClips();
     if (!this.ready) return;
     const list = cands.slice(0, count).sort((a, b) => a.dist - b.dist);
     let n = 0;
@@ -384,6 +412,14 @@ function tumble(r: THREE.Object3D, m: Motion, size: number): void {
     r.position.x -= hipV.x;
     r.position.z -= hipV.z;
   } else r.position.y += 0.14 * Math.sin(tilt);
+}
+
+/** The view's clock, seconds. */
+const now = (): number => performance.now() / 1000;
+
+/** Seconds to wait before asking again for a file that would not load `tries` times. */
+function retryAfter(tries: number): number {
+  return Math.min(REAL_PEOPLE.retry.most, REAL_PEOPLE.retry.first * 2 ** (tries - 1));
 }
 
 async function loadBody(
