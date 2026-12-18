@@ -10,7 +10,8 @@ import type { Action } from '../core/InputManager';
  */
 
 /** Which controls are on screen: driving, on foot, the map, photo mode, or none (menus, talking). */
-export type TouchMode = 'car' | 'ride' | 'foot' | 'map' | 'photo' | 'none';
+/** What the player is doing: driving, flying a plane, riding along, on foot, on the map, taking a photo. */
+export type TouchMode = 'car' | 'plane' | 'ride' | 'foot' | 'map' | 'photo' | 'none';
 export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter';
 /** A choice the phone keeps for itself (it is no command to the game): steering by tilting. */
 export type TouchSetting = 'tilt';
@@ -45,24 +46,27 @@ export interface TouchButtonDef {
 
 export const TOUCH_BUTTONS: TouchButtonDef[] = [
   // ---- driving: steer with the left thumb, gas and brake with the right
-  { id: 'steer_left', action: 'left', hold: true, modes: ['car'], unless: 'tilt', label: '', icon: 'left', from: 'bl', x: 0.17, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
-  { id: 'steer_right', action: 'right', hold: true, modes: ['car'], unless: 'tilt', label: '', icon: 'right', from: 'bl', x: 0.47, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
+  { id: 'steer_left', action: 'left', hold: true, modes: ['car', 'plane'], unless: 'tilt', label: '', icon: 'left', from: 'bl', x: 0.17, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
+  { id: 'steer_right', action: 'right', hold: true, modes: ['car', 'plane'], unless: 'tilt', label: '', icon: 'right', from: 'bl', x: 0.47, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
   // ... or the phone itself is the wheel (TOUCH_TILT): just over the ◀ ▶ it stands in for
-  { id: 'tilt', toggles: 'tilt', modes: ['car'], label: 'НАКЛОН', from: 'bl', x: 0.17, y: 0.43, w: 0.27, h: 0.1, color: '#28e0ff' },
-  { id: 'gas', action: 'up', hold: true, modes: ['car'], label: 'ГАЗ', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
-  { id: 'brake', action: 'down', hold: true, modes: ['car'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
+  { id: 'tilt', toggles: 'tilt', modes: ['car', 'plane'], label: 'НАКЛОН', from: 'bl', x: 0.17, y: 0.43, w: 0.27, h: 0.1, color: '#28e0ff' },
+  { id: 'gas', action: 'up', hold: true, modes: ['car', 'plane'], label: 'ГАЗ', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
+  { id: 'brake', action: 'down', hold: true, modes: ['car', 'plane'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
   { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
+  // a plane: the nose up and down, where a car has its drift and its horn
+  { id: 'climb', action: 'action', hold: true, modes: ['plane'], label: 'НАГОРЕ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#28e0ff' },
+  { id: 'dive', action: 'run', hold: true, modes: ['plane'], label: 'НАДОЛУ', from: 'br', x: 0.64, y: 0.14, w: 0.2, h: 0.16, color: '#ffc233' },
   // getting out has to be obvious: big, filled, with a door, away from the pedals
-  { id: 'get_out', action: 'interact', modes: ['car', 'ride'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.36, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
+  { id: 'get_out', action: 'interact', modes: ['car', 'plane', 'ride'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.36, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
   { id: 'jump', action: 'action', modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
 
   // ---- everywhere in play; the minimap opens the map, the small camera under ❚❚ photo mode
-  { id: 'pause', action: 'pause', modes: ['car', 'ride', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
-  { id: 'photo', action: 'photo', modes: ['car', 'ride', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff' },
+  { id: 'pause', action: 'pause', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
+  { id: 'photo', action: 'photo', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff' },
   { id: 'close_map', action: 'map', modes: ['map'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
 
   // ---- photo mode: a drag turns the camera, two fingers pinch it nearer; the shutter by the right thumb, ✕ leaves

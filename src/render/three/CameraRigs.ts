@@ -6,6 +6,9 @@ import type { RigKind, ViewDef } from '../../data/views';
 import { Hitches } from '../../systems/Hitches';
 import { MOTORBIKES } from '../../data/bikes';
 import { bikeLean } from '../../entities/bikeRide';
+import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
+import type { Vehicle } from '../../entities/Vehicle';
+import { PLANE_GROUND } from './planeModel';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -27,6 +30,11 @@ export interface RigFrame {
 
 export type CameraRig = (ctx: RigContext, out: RigFrame) => void;
 
+/** Where a plane is drawn up and down: the ground under it (smoothed in flight) plus its height (m). */
+function planeBase(car: Vehicle, alpha: number, ground: Ground, x: number, z: number): number {
+  return (PLANE_GROUND.get(car) ?? ground(x, z)) + shownHeight(car, alpha) * S;
+}
+
 /** Never closer to a wall than this behind the hero (metres). */
 const WALL_GAP = 0.45;
 
@@ -40,7 +48,11 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     const p = me.player;
     const car = p.vehicle;
     camera.up.set(0, 1, 0);
-    const place = car ? ((car.def.bike && view.bike) || view.car) : view.foot;
+    const plane = car?.def.plane;
+    // behind a plane as far as it is long, over its fin
+    const place = plane
+      ? { back: car!.def.length * 0.85 + 6, up: (car!.def.style.height ?? 3) * 0.5 + 2, side: 0 }
+      : car ? ((car.def.bike && view.bike) || view.car) : view.foot;
     const px = (car ? car.rx(alpha) : p.rx(alpha)) * S,
       pz = (car ? car.ry(alpha) : p.ry(alpha)) * S;
     const yaw = p.lookYaw + me.camera.shakeYaw,
@@ -52,11 +64,11 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       oz = pz + fx * place.side;
     // a van, a lorry and its trailer: the camera rises over the roof, stands back past the
     // load and looks down on it a little
-    const above = car ? Math.max(0, (car.def.style.height ?? 1.5) - 1.5) : 0;
+    const above = car && !plane ? Math.max(0, (car.def.style.height ?? 1.5) - 1.5) : 0;
     const tall = above * (view.tall?.rise ?? 1.2);
     const drop = above * (view.tall?.drop ?? 0);
     const long = car ? Math.max(0, Hitches.reachBehind(car.def) - 2.4) : 0;
-    const oy = ground(px, pz) + place.up + tall + (car ? 0 : p.rz(alpha) * S);
+    const oy = (plane ? planeBase(car!, alpha, ground, px, pz) : ground(px, pz)) + place.up + tall + (car ? 0 : p.rz(alpha) * S);
     const dx = Math.cos(pitch) * fx,
       dy = Math.sin(pitch),
       dz = Math.cos(pitch) * fz;
@@ -64,12 +76,14 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
     // walls: the photographed city (its trees, lamps, the barriers down a boulevard) never
     // moves the camera, or it would jump in and out as you drive past them
     let back = place.back + long;
-    const hit = me.g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
+    // in the air the map's walls are below: they never pull the camera in
+    const hit = car && airborne(car) ? null : me.g.world.raycast(px * M, pz * M, (ox - dx * back) * M, (oz - dz * back) * M);
     if (hit) back = Math.max(0.3, back * hit.t - WALL_GAP);
     const cx = ox - dx * back,
       cz = oz - dz * back;
     camera.position.set(cx, Math.max(ground(cx, cz) + 0.35, oy - dy * back), cz);
-    camera.lookAt(ox + dx * 20, oy + dy * 20 - drop, oz + dz * 20);
+    const ahead = plane ? Math.max(20, car!.def.length) : 20;
+    camera.lookAt(ox + dx * ahead, oy + dy * ahead - drop, oz + dz * ahead);
     // back to a wall the camera ends up in the hero's head: look from the eyes instead
     out.body = car !== null || back > 1.1;
   },
@@ -95,6 +109,29 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       y = ground(x, z) + Math.cos(lean) * h;
       // the horizon tilts as the bike leans
       camera.up.set(-Math.sin(a) * Math.sin(lean), Math.cos(lean), Math.cos(a) * Math.sin(lean));
+    } else if (car?.def.plane) {
+      // the pilot's seat: behind the windscreen, the horizon tilting as the plane banks
+      // the seat's place in the plane, turned as the model is (heading, then nose, then bank: Actors3D)
+      const P = car.def.plane;
+      const a = car.rangle(alpha);
+      const bank = shownBank(car, alpha),
+        nose = noseUp(car);
+      const ahead = P.windows === 'cabin' ? car.def.length * 0.12 : car.def.length * 0.45;
+      const up = P.belly + P.body * 0.78;
+      const turn = (lx: number, ly: number): [number, number, number] => {
+        // bank about the length, then the nose up, then the heading
+        const by = ly * Math.cos(bank),
+          bz = ly * Math.sin(bank);
+        const px2 = lx * Math.cos(nose) - by * Math.sin(nose),
+          py2 = lx * Math.sin(nose) + by * Math.cos(nose);
+        return [px2 * Math.cos(a) - bz * Math.sin(a), py2, px2 * Math.sin(a) + bz * Math.cos(a)];
+      };
+      const [ex, ey, ez] = turn(ahead, up);
+      x = car.rx(alpha) * S + ex;
+      z = car.ry(alpha) * S + ez;
+      y = planeBase(car, alpha, ground, car.rx(alpha) * S, car.ry(alpha) * S) + ey;
+      const [ux, uy, uz] = turn(0, 1);
+      camera.up.set(ux, uy, uz);
     } else if (car && cab) {
       // a van's or a lorry's cab: in the driver's seat, behind the windscreen
       const a = car.rangle(alpha);
@@ -138,7 +175,7 @@ export const CAMERA_RIGS: Record<RigKind, CameraRig> = {
       tx += Math.cos(a) * mid;
       tz += Math.sin(a) * mid;
     }
-    const ty = ground(tx, tz) + (car ? Math.max(view.car.up, (car.def.style.height ?? 1.5) * 0.5) : view.foot.up + p.rz(alpha) * S);
+    const ty = (car?.def.plane ? planeBase(car, alpha, ground, tx, tz) : ground(tx, tz)) + (car ? Math.max(view.car.up, (car.def.style.height ?? 1.5) * 0.5) : view.foot.up + p.rz(alpha) * S);
     const dx = Math.cos(ph.pitch) * Math.cos(ph.yaw),
       dy = Math.sin(ph.pitch),
       dz = Math.cos(ph.pitch) * Math.sin(ph.yaw);

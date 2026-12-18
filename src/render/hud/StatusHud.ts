@@ -1,3 +1,4 @@
+import { airspeed, stallSpeed } from '../../entities/flight';
 import { TEXT } from '../../data/text';
 import { M, TAU, clamp, clamp01, dist } from '../../core/math';
 import { getCharacter } from '../../data/characters';
@@ -177,7 +178,8 @@ export class StatusHud {
     const x = w - pw - 16,
       y = h - ph - 34;
     this.k.panel(c, x, y, pw, ph, 'rgba(40,224,255,0.4)');
-    const kmh = Math.round((Math.abs(v.speed) / M) * 3.6);
+    const kmh = Math.round((v.flight ? airspeed(v) : Math.abs(v.speed) / M) * 3.6);
+    if (v.flight) this.flightLine(c, v, x + 12, y + 33 * u, pw - 24, `700 ${10.5 * u}px ${UI}`);
     this.k.text(c, v.def.name.toUpperCase(), x + 12, y + 19 * u, `700 ${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.75)', 'left', false);
     this.k.text(c, String(kmh), x + pw - 58 * u, y + 70 * u, `${46 * u}px ${DISPLAY}`, v.speed < -5 ? AMBER : '#ffffff', 'right', false);
     this.k.text(c, v.speed < -5 ? TEXT.hud.reverse : TEXT.hud.kmh, x + pw - 14, y + 70 * u, `700 ${11 * u}px ${UI}`, CYAN, 'right', false);
@@ -200,7 +202,9 @@ export class StatusHud {
     const x = w / 2 - pw / 2,
       y = h - ph - 26 - this.k.inset.b;
     this.k.panel(c, x, y, pw, ph, 'rgba(40,224,255,0.4)');
-    const kmh = Math.round((Math.abs(v.speed) / M) * 3.6);
+    const kmh = Math.round((v.flight ? airspeed(v) : Math.abs(v.speed) / M) * 3.6);
+    // a plane: its height and throttle above the panel
+    if (v.flight) this.flightLine(c, v, x, y - 8 * u, pw, `700 ${10 * u}px ${UI}`);
     this.k.text(c, String(kmh), x + pw * 0.62, y + 32 * u, `${30 * u}px ${DISPLAY}`, v.speed < -5 ? AMBER : '#ffffff', 'right', false);
     this.k.text(c, v.speed < -5 ? TEXT.hud.reverse : TEXT.hud.kmh, x + pw * 0.66, y + 32 * u, `700 ${10 * u}px ${UI}`, CYAN, 'left', false);
     const f = v.healthFrac;
@@ -210,6 +214,15 @@ export class StatusHud {
     rr(c, x + 10, y + ph - 11 * u, Math.max(5 * u, (pw - 20) * f), 5 * u, 2.5 * u);
     c.fillStyle = v.onFire ? (Math.floor(this.k.t * 8) % 2 ? '#ff3b4e' : AMBER) : f > 0.5 ? GREEN : f > 0.25 ? AMBER : '#ff3b4e';
     c.fill();
+  }
+
+  /** A plane's height over the ground and its throttle lever on one line, and a warning as its wings stall. */
+  private flightLine(c: CanvasRenderingContext2D, v: NonNullable<Slot['player']['vehicle']>, x: number, y: number, w: number, font: string): void {
+    const f = v.flight!;
+    const metres = Math.round(f.z / M);
+    this.k.text(c, `${metres} ${TEXT.hud.metres}`, x, y, font, '#ffffff', 'left', false);
+    this.k.text(c, `${TEXT.hud.lever} ${Math.round(f.lever * 100)}%`, x + w, y, font, CYAN, 'right', false);
+    if (f.z > 0 && airspeed(v) < stallSpeed(v) * 1.08 && Math.floor(this.k.t * 4) % 2) this.k.text(c, TEXT.hud.stall, x + w / 2, y, font, '#ff3b4e', 'center', false);
   }
 
   pager(c: CanvasRenderingContext2D, me: Slot, h: number): void {

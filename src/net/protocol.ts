@@ -43,9 +43,10 @@ export type ServerMsg =
 /**
  * A vehicle as it moves: [id, x, y, angle, vx, vy, steerAngle, flags, health, skid,
  * driverSlot, spin, throttle, steer, brake]: everything its physics moves from, and the
- * controls it is driven with, so a browser can move it on ahead of the server.
+ * controls it is driven with, so a browser can move it on ahead of the server. A plane
+ * goes on with [height, climb (px, px/s), bank, throttle lever, pitch control] (`Flight`).
  */
-export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
 /** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
 export type VehicleNew = [number, string, string, string, number, number, number];
 /**

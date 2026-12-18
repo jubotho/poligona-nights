@@ -1,6 +1,8 @@
 import type { RoadClass } from '../world/OsmParser';
 import type { BikeStyle } from './bikes';
 import { SOFIA_BIKES } from './bikes';
+import type { PlaneStyle } from './planes';
+import { SOFIA_PLANES } from './planes';
 import { SOFIA_CARS } from './sofiaCars';
 import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 
@@ -56,6 +58,12 @@ export interface VehicleDef {
    * (`entities/bikeRide.ts`), and is drawn as a bike with its rider (`render/three/bikeModel.ts`).
    */
   bike?: BikeStyle;
+  /**
+   * An aeroplane (`src/data/planes.ts`): it rolls on its wheels and flies by its own
+   * physics (`entities/flight.ts`), and is drawn as a plane (`render/three/planeModel.ts`).
+   * Its `width` is its fuselage's, `maxSpeed` its top speed level, `accel` its engines' pull.
+   */
+  plane?: PlaneStyle;
   /**
    * How it is driven in traffic, where it differs from a car's: its share of the road's
    * speed (`cruise`, and `busy` on a busy road: `WORLD_CONFIG.ambient.busyRoads`), how
@@ -292,7 +300,7 @@ const BASE: VehicleDef[] = [
 ];
 
 /** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES];
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

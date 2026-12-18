@@ -114,7 +114,7 @@ export class SharedClient {
       p.moveX = p.moveY = 0;
       const v = s.driving;
       if (v) {
-        v.input.throttle = v.input.steer = 0;
+        v.input.throttle = v.input.steer = v.input.pitch = 0;
         v.input.brake = 1;
       }
     }

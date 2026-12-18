@@ -14,6 +14,29 @@ the repository is public.
 
 ## 2026-12-18
 
+**Planes at Sofia airport, flown by their own physics.** The owner: "трябват ми модели
+на самолети / малки самолети и големи самолети като боинг 747 / които да са на летището в
+София / и да мога да ги карам / да мога да летя с тях / да имат собствена физика / големите
+самолети да им трябва писта за да излетят, примерно да вдигнат скорост 400 или 500км/ч /
+малките и 100км/ч да им стига или там 200км/ч знам ли". Six real planes, from their spec
+sheets: a Cessna 172, an aerobatic Extra 330, a Pilatus PC-12, an Airbus A320, a Boeing
+737-800 and a Boeing 747-400, in made-up paint (no airline's). They stand at the airport's
+real stands, read once from OpenStreetMap (Terminal 1 and 2, the small stands, the general
+aviation apron), with a 747 and a Cessna lined up on runway 09/27, and a plane left
+elsewhere goes back to its stand after a while. Taking one is no theft.
+
+How they fly: W / S move the throttle lever, A / D bank (on the ground: the nose wheel),
+Space pulls the nose up, Shift pushes it down; let go and it levels itself. The wings
+lift as the square of the speed, so a plane leaves the ground only near its own lift-off
+speed, and only when pulled up. These are the real ones, not the owner's example of
+400–500 km/h: a 747 lifts off at about 300 km/h after some 2.2 km of the 3.6 km runway
+(at 500 km/h it would need more runway than Sofia has), an A320 at about 245 km/h after
+1.2 km, a Cessna at about 90 km/h after under 200 m; each is one number (`rotate`). A
+plane climbs to 3 km at most; a hard landing (or one with a wing down) is a crash, as a
+car's. A plane that catches fire in the air loses its engines but can be glided down,
+and goes up only once on the ground; nobody gets out in the air; a plane flies over buildings lower than it is. Up high
+the view reaches up to ten times as far, so the city is seen below. Planes show no dents.
+
 **The sun sets at ten, a world starts at ten in the morning.** "в колко часа е тъмно?", then
 "10:00 - ок, но 17:30 е много рано за залез, залез в 21:30, 22:00 здрач": the evening's
 sky (the golden hour, the sunset, the dusk, the first night) is four hours later, the sun

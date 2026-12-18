@@ -33,10 +33,15 @@ export function vehicleFlags(v: Vehicle): number {
   );
 }
 
-export const vehicleRow = (v: Vehicle): VehicleRow => [
-  v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), v.def.bike ? r5(v.steerAngle) : r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
-  r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
-];
+export function vehicleRow(v: Vehicle): VehicleRow {
+  const row: VehicleRow = [
+    v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), v.def.bike ? r5(v.steerAngle) : r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
+    r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
+  ];
+  const f = v.flight;
+  if (f) row.push(r1(f.z), r1(f.vz), r3(f.bank), r3(f.lever), r3(v.input.pitch));
+  return row;
+}
 
 /**
  * What the game server tells one player, 30 times a second (`NET.snapshotHz`): the world

@@ -3,6 +3,7 @@ import { M, angleLerp, clamp } from '../core/math';
 import { MAP_ZOOM } from '../data/map';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
+import { noseUp } from '../entities/flight';
 import type { Intent } from './Intents';
 import { playIntent } from './Intents';
 import type { Slot } from './Slot';
@@ -171,7 +172,10 @@ export class PlayerControls {
       // driving: the camera settles back behind the car (at once from the driver's eyes)
       const k = 1 - Math.exp(-(s.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
       p.lookYaw = angleLerp(p.lookYaw, v.angle, k);
-      p.lookPitch += (-0.06 - p.lookPitch) * k;
+      // flying: the camera looks along the plane's climb, a little from above
+      const eye = s.views.current.rig === 'eye';
+      const level = v.flight ? (eye ? clamp(noseUp(v), -1.2, 1.2) : clamp(noseUp(v) * 0.7, -0.9, 0.9) - 0.12) : -0.06;
+      p.lookPitch += (level - p.lookPitch) * k;
     }
     const f = s.focus();
     const fx = Math.cos(p.lookYaw),
@@ -203,7 +207,11 @@ export class PlayerControls {
       v.input.throttle = -y;
       v.input.steer = x;
       v.input.brake = 0;
-      v.input.handbrake = !locked && inp.isDown('action');
+      if (v.def.plane) {
+        // a plane: Space pulls the nose up, Shift pushes it down
+        v.input.handbrake = false;
+        v.input.pitch = locked ? 0 : (inp.isDown('action') ? 1 : 0) - (inp.isDown('run') ? 1 : 0);
+      } else v.input.handbrake = !locked && inp.isDown('action');
       p.moveX = p.moveY = 0;
     } else {
       // W walks where you look, A / D step sideways

@@ -24,6 +24,9 @@ interface Sample {
   x: number;
   y: number;
   a: number;
+  /** A plane's height and bank. */
+  z: number;
+  b: number;
 }
 type Moving = { x: number; y: number; angle: number; px: number; py: number; pangle: number; ox: number; oy: number; oa: number };
 
@@ -170,7 +173,7 @@ export class Mirror {
     }
   }
 
-  private sample(o: Moving, t: number, x: number, y: number, a: number, move = true): void {
+  private sample(o: Moving, t: number, x: number, y: number, a: number, move = true, z = 0, b = 0): void {
     let list = this.track.get(o);
     if (!list) {
       this.track.set(o, (list = []));
@@ -180,7 +183,7 @@ export class Mirror {
         o.angle = o.pangle = a;
       }
     }
-    list.push({ t, x, y, a });
+    list.push({ t, x, y, a, z, b });
     if (list.length > 6) list.shift();
   }
 
@@ -212,7 +215,7 @@ export class Mirror {
     }
     // a car moved on ahead here (`Prediction`) is put where the server says by it, from its row
     if (this.ahead.has(v)) {
-      this.sample(v, t, x, y, angle, false);
+      this.sample(v, t, x, y, angle, false, row[15] ?? 0, row[17] ?? 0);
       return;
     }
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
@@ -221,7 +224,13 @@ export class Mirror {
     v.vx = vx;
     v.vy = vy;
     v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
-    this.sample(v, t, x, y, angle);
+    const fl = v.flight;
+    if (fl) {
+      fl.vz = row[16] ?? 0;
+      fl.lever = row[18] ?? 0;
+      v.input.pitch = row[19] ?? 0;
+    }
+    this.sample(v, t, x, y, angle, true, row[15] ?? 0, row[17] ?? 0);
   }
 
   private npcRow([id, x, y, angle, f, vehicleId, indoor, z]: NpcRow, t: number): void {
@@ -393,6 +402,11 @@ export class Mirror {
       o.x = o.px = lerp(a.x, b.x, k);
       o.y = o.py = lerp(a.y, b.y, k);
       o.angle = o.pangle = angleLerp(a.a, b.a, k);
+      const f = (o as Vehicle).flight;
+      if (f) {
+        f.z = f.pz = lerp(a.z, b.z, k);
+        f.bank = f.pbank = lerp(a.b, b.b, k);
+      }
       const was = this.released.get(o as Vehicle);
       if (was) {
         this.released.delete(o as Vehicle);

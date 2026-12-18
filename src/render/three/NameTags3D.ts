@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
 import { UI } from '../hud/kit';
 import { S } from './util';
+import { shownHeight } from '../../entities/flight';
+import { PLANE_GROUND } from './planeModel';
 import type { Ground } from './util';
 
 /** How far a name can be read, metres; how tall it stands on screen (a share of the view's height). */
@@ -71,8 +73,15 @@ export class NameTags3D {
       if (!tag.sprite.visible) continue;
       // in a car: the driver's name over it, those riding along stacked above
       const seat = v && v.driverSlot !== s.id ? 1 + me.g.inCar(v).filter((o) => o.id !== v.driverSlot && o.id < s.id).length : 0;
+      // a plane full of friends shows its pilot's name only
+      if (v?.def.plane && seat > 0) {
+        tag.sprite.visible = false;
+        continue;
+      }
       const over = v ? (v.def.style.height ?? 1.4) + 0.8 + seat * 0.45 : 2.2 + p.rz(alpha) * S;
-      tag.sprite.position.set(x * S, ground(x * S, y * S) + over, y * S);
+      // a plane's over the ground it is drawn over, as high as it is drawn
+      const base = v?.flight ? (PLANE_GROUND.get(v) ?? ground(x * S, y * S)) + shownHeight(v, alpha) * S : ground(x * S, y * S);
+      tag.sprite.position.set(x * S, base + over, y * S);
     }
     for (const [s, tag] of this.tags) {
       if (seen.has(s)) continue;

@@ -1,3 +1,4 @@
+import { airborne } from '../entities/flight';
 import { TEXT } from '../data/text';
 import { DENTS } from '../data/dents';
 import { M, clamp, clamp01, dist, lerp } from '../core/math';
@@ -29,7 +30,7 @@ export class CarDamage {
     const caught = v.damage(amount, by !== null);
     if (by) v.lastHitBy = by.id;
     // everyone in it hears that it burns: the driver and those riding along
-    if (caught) for (const s of this.g.inCar(v)) s.messages.notify(TEXT.notice.fire(s.input.touch), '#ff4d5e');
+    if (caught) for (const s of this.g.inCar(v)) s.messages.notify(airborne(v) ? TEXT.notice.fireAloft : TEXT.notice.fire(s.input.touch), '#ff4d5e');
   }
 
   /**
@@ -40,6 +41,8 @@ export class CarDamage {
   dent(v: Vehicle, x: number, y: number, nx: number, ny: number, speed: number): void {
     // a motorbike has no metal to dent: it goes down, and throws its rider (systems/BikeCrash.ts)
     if (v.def.bike) return knockBike(this.g, v, speed);
+    // a plane's body is not shaped like a car's: it shows no dents (yet)
+    if (v.def.plane) return;
     hitDent(v, x, y, nx, ny, speed);
     knockParts(v, x, y, nx, ny, speed);
   }
@@ -153,7 +156,8 @@ export class CarDamage {
     if (live && v.parts && shakeParts(v, dt)) this.g.audio.crash(0.25, v.x, v.y);
     const hood = v.localToWorld(v.halfL * 0.6, 0);
     if (v.onFire) {
-      v.fireTimer -= dt;
+      // a plane burning in the air comes down first: it goes up only once on the ground
+      if (!airborne(v)) v.fireTimer -= dt;
       fx.fire(hood.x, hood.y, 1.3, true);
       if (fx.rng.next() < 0.5) fx.smoke(hood.x, hood.y, 1.5, 0.95, true);
       if (fx.rng.next() < 0.2) fx.light(hood.x, hood.y, 9 * M, '255,150,60', 0.12);

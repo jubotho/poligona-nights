@@ -418,6 +418,61 @@ try {
   );
   await game(() => { if (window.__bike) window.__bike.alive = false; });
 
+  // ---- a plane: taken up into the air, flown with the keys (W more throttle, Space the nose up), not left in the air, landed
+  const aloft = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player, M = 14;
+    if (p.vehicle) me.vehicleUse.leave(true);
+    const v = g.spawnVehicle('c172', p.x, p.y, p.angle);
+    me.vehicleUse.enter(v);
+    if (p.vehicle !== v) return { why: 'not in the plane' };
+    // already flying: 150 m up at 180 km/h, half throttle
+    v.flight.z = v.flight.pz = 150 * M;
+    v.vx = Math.cos(v.angle) * 50 * M;
+    v.vy = Math.sin(v.angle) * 50 * M;
+    v.speed = 50 * M;
+    v.flight.lever = 0.5;
+    window.__plane = v;
+    return { z: v.flight.z / M };
+  });
+  await page.keyboard.down('w');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(1800);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('w');
+  await page.waitForTimeout(600);
+  await shot('2e-plane');
+  const flying = await game(() => {
+    const me = window.__me, v = window.__plane, M = 14, sc = window.__renderer.scene, view = sc.actors.vehicles.get(v);
+    return { z: v.flight.z / M, lever: v.flight.lever, drawn: view?.group.position.y ?? 0, camera: sc.camera.position.y, fog: sc.fog.far, gear: view?.plane?.gear.visible, inPlane: me.player.vehicle === v };
+  });
+  await page.keyboard.press('f');
+  await page.waitForTimeout(300);
+  const stayed = await game(() => window.__me.player.vehicle === window.__plane);
+  const landed = await game(() => {
+    const g = window.__game, me = window.__me, v = window.__plane, M = 14;
+    // brought down to just over the ground, gently, at 110 km/h, throttle closed
+    v.flight.z = 0.5 * M;
+    v.flight.vz = -1 * M;
+    v.flight.lever = 0;
+    v.vx = Math.cos(v.angle) * 30 * M;
+    v.vy = Math.sin(v.angle) * 30 * M;
+    let k = 0, health = -1;
+    for (; k < 60 * 60 && (v.flight.z > 0 || Math.abs(v.speed) > 1 * M); k++) {
+      v.input.throttle = v.flight.z > 0 ? 0 : -1;
+      g.step(1 / 60);
+      // how it took the touchdown (rolling out, it may meet a wall of the district)
+      if (health < 0 && v.flight.z === 0) health = v.health;
+    }
+    const out = me.vehicleUse.leave();
+    return { k, z: v.flight.z, health, full: v.def.health, out };
+  });
+  check(
+    'a plane flies on the keys: more throttle, the nose pulled up climbs; drawn up there, the view reaches far, the wheels folded; nobody gets out in the air; a gentle landing, then out',
+    !aloft.why && flying.inPlane && flying.z > aloft.z + 3 && flying.lever > 0.6 && flying.drawn > 120 && flying.camera > 120 && flying.fog > 420 * 1.5 && flying.gear === false && stayed && landed.z === 0 && landed.health === landed.full && landed.out,
+    JSON.stringify({ aloft, flying, stayed, landed }),
+  );
+  await game(() => { if (window.__plane) window.__plane.alive = false; });
+
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);
