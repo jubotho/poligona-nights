@@ -40,6 +40,8 @@ export interface SaveData {
    * player's on the same device.
    */
   name?: string;
+  /** The achievement the player goes by (its name under theirs), one they earned; none: no title. */
+  title?: string;
   savedAt: number;
 }
 
@@ -146,6 +148,7 @@ export function parseSave(raw: unknown): SaveData | null {
         muted: !!data.muted,
         garage: Array.isArray(data.garage) ? data.garage : [],
         ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
+        ...(typeof data.title === 'string' && data.title && data.title.length <= KEY_LENGTH ? { title: data.title } : {}),
         savedAt: typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) ? data.savedAt : 0,
   };
 }

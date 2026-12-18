@@ -16,7 +16,9 @@ export type Intent =
   | { do: 'choose'; i: number }
   | { do: 'advance' }
   | { do: 'waypoint'; x: number; y: number; r: number }
-  | { do: 'halt'; on: boolean };
+  | { do: 'halt'; on: boolean }
+  /** Go by this achievement's name (one earned; `''`: by none). */
+  | { do: 'title'; id: string };
 
 const finite = (...xs: unknown[]): boolean => xs.every((x) => typeof x === 'number' && Number.isFinite(x));
 
@@ -36,6 +38,8 @@ export function isIntent(it: unknown): it is Intent {
       return finite(o.x, o.y, o.r) && (o.r as number) >= 0 && (o.r as number) < 2000 * M;
     case 'halt':
       return typeof o.on === 'boolean';
+    case 'title':
+      return typeof o.id === 'string' && o.id.length <= 80;
     default:
       return false;
   }
@@ -77,6 +81,10 @@ export function playIntent(s: Slot, it: Intent): boolean {
       // in the shared world only: the world goes on, this player's hero stands still
       if (s.state === 'menu') return false;
       s.state = it.on ? 'paused' : 'playing';
+      return true;
+    case 'title':
+      if (it.id && !s.achievements.has(it.id)) return false;
+      s.title = it.id;
       return true;
   }
 }

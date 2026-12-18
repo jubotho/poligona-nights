@@ -10,38 +10,58 @@ import type { Stand } from './util';
 const READ_METRES = 450;
 const SCREEN_HEIGHT = 0.035;
 
+/** A title's line under the name, as tall as a share of the name's (64 px a line). */
+const TITLE_LINE = 40;
+const GOLD = '#ffd34d';
+
 interface Tag {
   sprite: THREE.Sprite;
-  name: string;
-  aspect: number;
+  /** What it was painted with: the name, and the words of the title under it. */
+  painted: string;
+  /** Its height, a share of a name alone. */
+  tall: number;
 }
 
-function paint(name: string): { tex: THREE.CanvasTexture; aspect: number } {
+/** The name, and under it in gold the title the player goes by. */
+function paint(name: string, title: string): { tex: THREE.CanvasTexture; aspect: number; tall: number } {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
-  const font = `700 44px ${UI}`;
+  const font = `700 44px ${UI}`,
+    small = `italic 600 28px ${UI}`;
   ctx.font = font;
-  const w = Math.ceil(ctx.measureText(name).width) + 44;
+  let w = ctx.measureText(name).width;
+  if (title) {
+    ctx.font = small;
+    w = Math.max(w, ctx.measureText(title).width);
+  }
+  w = Math.ceil(w) + 44;
+  const h = 64 + (title ? TITLE_LINE : 0);
   c.width = w;
-  c.height = 64;
-  ctx.font = font;
+  c.height = h;
   ctx.fillStyle = 'rgba(8,10,18,0.62)';
   ctx.beginPath();
-  ctx.roundRect(0, 0, w, 64, 20);
+  ctx.roundRect(0, 0, w, h, 20);
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.font = font;
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(name, w / 2, 34);
+  if (title) {
+    ctx.font = small;
+    ctx.fillStyle = GOLD;
+    ctx.fillText(title, w / 2, 64 + TITLE_LINE / 2 - 6);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return { tex, aspect: w / 64 };
+  return { tex, aspect: w / h, tall: h / 64 };
 }
 
 /**
  * The names of the other players in the shared world, floating over their hero, or over
- * their car while they drive. Always the same size on screen and seen through walls, so a
- * friend can be found; the viewer's own name is not drawn.
+ * their car while they drive, each with the title they go by under it (`slot.title`: an
+ * achievement's name). Always the same size on screen and seen through walls, so a friend
+ * can be found; the viewer's own name is not drawn.
  */
 export class NameTags3D {
   readonly group = new THREE.Group();
@@ -54,13 +74,17 @@ export class NameTags3D {
       if (s === me || !s.name) continue;
       seen.add(s);
       let tag = this.tags.get(s);
-      if (!tag || tag.name !== s.name) {
+      const title = s.title ? (me.g.achievements.get(s.title)?.name ?? '') : '';
+      const painted = `${s.name}\n${title}`;
+      if (!tag || tag.painted !== painted) {
         if (tag) this.drop(tag);
-        const { tex, aspect } = paint(s.name);
+        const { tex, aspect, tall } = paint(s.name, title);
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true });
-        tag = { sprite: new THREE.Sprite(mat), name: s.name, aspect };
+        tag = { sprite: new THREE.Sprite(mat), painted, tall };
         tag.sprite.renderOrder = 10;
-        tag.sprite.scale.set(SCREEN_HEIGHT * aspect, SCREEN_HEIGHT, 1);
+        tag.sprite.scale.set(SCREEN_HEIGHT * tall * aspect, SCREEN_HEIGHT * tall, 1);
+        // the name stays where it was: a title hangs under it
+        tag.sprite.center.set(0.5, 1 - 0.5 / tall);
         this.tags.set(s, tag);
         this.group.add(tag.sprite);
       }

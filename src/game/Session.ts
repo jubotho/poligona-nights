@@ -33,6 +33,7 @@ export class Session {
     if (s.quests.active) s.quests.fail('');
     s.stats = emptyStats();
     s.flags = {};
+    s.title = '';
     // on your own the world starts afresh too; a shared one goes on
     const g = s.g;
     if (g.solo === s) {
@@ -71,7 +72,7 @@ export class Session {
     s.messages.notify(TEXT.notice.restored, '#7ee081');
   }
 
-  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their cars. */
+  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their title, their cars. */
   restore(save: SaveData): void {
     const s = this.s;
     s.player.cash = Math.max(0, Math.round(save.cash));
@@ -79,6 +80,8 @@ export class Session {
     s.quests.completed = new Set(save.completedQuests.filter((q) => typeof q === 'string'));
     s.flags = save.flags;
     s.stats = save.stats;
+    // only one they earned
+    s.title = save.title && save.stats.seen.achievement?.includes(save.title) ? save.title : '';
     s.garage.restore(save.garage);
   }
 
@@ -96,6 +99,7 @@ export class Session {
       cash: p.cash, completedQuests: [...s.quests.completed],
       flags: s.flags, stats: s.stats, hour: s.g.clock.hour, day: s.g.clock.day, muted: s.audio.muted, garage: s.garage.snapshot(),
       ...(s.g.shared && s.name ? { name: s.name } : {}),
+      ...(s.title ? { title: s.title } : {}),
     };
   }
 

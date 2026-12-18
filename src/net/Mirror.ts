@@ -17,7 +17,7 @@ import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
-import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow } from './protocol';
+import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
 
 /** Where a thing was at a moment of the server's time. */
 interface Sample {
@@ -157,6 +157,7 @@ export class Mirror {
     for (const id of s.nGone) this.forget(this.npcs, id);
 
     this.playerRows(s.p, s.time);
+    if (s.who) this.whoRows(s.who);
     this.pickups(s);
     this.mine(s.me);
   }
@@ -272,6 +273,7 @@ export class Mirror {
         o.player = new Player(heroId);
         o.state = 'playing';
         this.players.set(slot, o);
+        this.tellWho(o);
       }
       const h = o.player;
       o.name = name;
@@ -288,8 +290,25 @@ export class Mirror {
       if (seen.has(slot)) continue;
       this.drop(o);
       this.players.delete(slot);
+      this.who.delete(slot);
       this.track.delete(o.player);
     }
+  }
+
+  /** What the other players are: told once and when it changes, kept by slot while they stay. */
+  private readonly who = new Map<number, WhoRow>();
+
+  private whoRows(rows: WhoRow[]): void {
+    for (const row of rows) {
+      this.who.set(row[0], row);
+      const o = this.players.get(row[0]);
+      if (o) this.tellWho(o);
+    }
+  }
+
+  private tellWho(o: Slot): void {
+    const row = this.who.get(o.id);
+    o.title = row?.[1] ?? '';
   }
 
   private drop(o: Slot): void {
@@ -389,6 +408,7 @@ export class Mirror {
     s.vehicleUse.homeCar = this.vehicle(m.homeCar);
     if (m.completed) s.quests.completed = new Set(m.completed);
     if (m.flags) s.flags = m.flags;
+    if (m.title !== undefined) s.title = m.title;
     if (m.stats) s.stats = applyStatsTold(s.stats, m.stats);
     if (m.garage) s.garage.told = m.garage;
     if (m.intel) s.intel = m.intel;

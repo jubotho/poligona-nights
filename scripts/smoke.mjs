@@ -1070,6 +1070,16 @@ try {
   const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_5')?.rect);
   if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
   await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'ach_next'));
+  // an earned one's row makes its name the player's title; the save keeps it
+  const wear = await game(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:hood.in.')));
+  if (wear) await page.mouse.click(wear.rect.x + wear.rect.w / 2, wear.rect.y + wear.rect.h / 2);
+  await until(() => !!window.__me.title);
+  await shot('5c-achievements-title');
+  const worn = await game(() => {
+    window.__me.session.save();
+    return { title: window.__me.title, kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').title ?? '' };
+  });
+  check('an earned achievement chosen on its page is the player\'s title, kept in the save', !!wear && worn.title === wear.id.slice('title:'.length) && worn.kept === worn.title, JSON.stringify(worn));
   const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_next')?.rect);
   if (nextBtn) await page.mouse.click(nextBtn.x + nextBtn.w / 2, nextBtn.y + nextBtn.h / 2);
   await until(() => window.__me.page.first > 0);
@@ -1446,6 +1456,26 @@ async function sharedChecks() {
   check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
   check("shared world: the server finds the sights round a player (the region they stand in), the page is told how many there are", told.regions > 0 && told.sights > 100, JSON.stringify(told));
   check('shared world: the server earns the achievements, the page is told them and knows the same book', told.earned > 0 && told.book > 500, JSON.stringify(told));
+  // Ана goes by one she earned: the server hears it, keeps it, and Боби sees it under her name
+  {
+    const id = await a.p.evaluate(() => {
+      const id = window.__me.stats.seen.achievement?.find((a) => a.startsWith('hood.in.')) ?? '';
+      window.__me.controls.intend({ do: 'title', id });
+      return id;
+    });
+    await a.p.waitForFunction((id) => window.__me.title === id, id, { timeout: 5000 }).catch(() => {});
+    await b.p.waitForFunction((id) => window.__game.slots.find((s) => s.name === 'Ана')?.title === id, id, { timeout: 5000 }).catch(() => {});
+    const her = await b.p.evaluate(() => {
+      const ana = window.__game.slots.find((s) => s.name === 'Ана');
+      return { title: ana?.title ?? '', words: ana ? (window.__game.achievements.get(ana.title)?.name ?? '') : '' };
+    });
+    const mine = await a.p.evaluate(() => window.__me.title);
+    // one not earned is refused
+    await a.p.evaluate(() => window.__me.controls.intend({ do: 'title', id: 'air.ceiling' }));
+    await a.p.waitForTimeout(400);
+    const still = await a.p.evaluate(() => window.__me.title);
+    check('shared world: a title chosen is the server\'s, told back, and seen by the others under the name', !!id && mine === id && her.title === id && !!her.words && still === id, JSON.stringify({ id, mine, her, still }));
+  }
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {

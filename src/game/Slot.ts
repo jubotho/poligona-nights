@@ -109,6 +109,12 @@ export class Slot {
   /** The stats page is open over the pause screen (the view only). */
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
+  /**
+   * The achievement they go by, one they earned (`''`: none): its name stands under theirs
+   * over their hero (`render/three/NameTags3D.ts`). Chosen on the achievements page (the
+   * `title` intent), kept in the save.
+   */
+  title = '';
   /** Markers dialogs revealed on this player's map. */
   intel: IntelMarker[] = [];
   /** Layout written by the HUD each frame so input can hit-test it. */

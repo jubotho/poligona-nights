@@ -84,6 +84,11 @@ export type NpcRow = [number, number, number, number, number, number, string, nu
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
 /** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor]. */
 export type PlayerRow = [number, number, string, number, number, number, number, number, number, string];
+/**
+ * What another player is, as others see it, sent when it changes (and the first time a
+ * player is heard of): [slot, title (the id of the achievement they go by, '' none)].
+ */
+export type WhoRow = [number, string];
 /** A pickup: [id, def, x, y, active, tag]. */
 export type PickupRow = [number, string, number, number, number, string];
 
@@ -131,6 +136,8 @@ export interface Me {
   flags?: Record<string, string | number | boolean>;
   /** What changed of their stats (`net/statsTold.ts`). */
   stats?: StatsTold;
+  /** The achievement they go by ('' none). */
+  title?: string;
   garage?: GarageCar[];
   intel?: IntelMarker[];
 }
@@ -160,6 +167,8 @@ export interface Snapshot {
   nNew: NpcNew[];
   nGone: number[];
   p: PlayerRow[];
+  /** What the other players are, for those of `p` whose changed (absent: none). */
+  who?: WhoRow[];
   k: PickupRow[];
   me: Me;
   /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */

@@ -7,10 +7,14 @@ export type PageId = (typeof PAUSE_PAGES)[number];
 
 const isPage = (id: string): id is PageId => (PAUSE_PAGES as readonly string[]).includes(id);
 
+/** A row of an earned achievement is a button: the player goes by its name (or no more, if they did). */
+export const TITLE_CHOICE = 'title:';
+
 /**
  * The page open over the pause screen (❚❚ → СТАТИСТИКА, ПОСТИЖЕНИЯ: `render/hud/StatsPage.ts`,
  * `AchievementsPage.ts`), and where the achievements page is: its tab (`ACHIEVEMENT_GROUPS`)
- * and its first row. The view only; its buttons' choices come here (`PlayerControls`).
+ * and its first row. The view only; its buttons' choices come here (`PlayerControls`), and
+ * the one the world must hear (a title chosen) goes on as an intent.
  */
 export class PausePage {
   open: PageId | '' = '';
@@ -34,6 +38,9 @@ export class PausePage {
     } else if (choice.startsWith('ach_tab_')) {
       this.tab = Math.max(0, Math.min(ACHIEVEMENT_GROUPS.length - 1, Number(choice.slice('ach_tab_'.length)) || 0));
       this.first = 0;
+    } else if (choice.startsWith(TITLE_CHOICE)) {
+      const id = choice.slice(TITLE_CHOICE.length);
+      this.s.controls.intend({ do: 'title', id: id === this.s.title ? '' : id });
     } else if (choice === 'ach_prev') this.first = Math.max(0, this.first - this.rows);
     else if (choice === 'ach_next') {
       if (this.first + this.rows < this.inTab()) this.first += this.rows;

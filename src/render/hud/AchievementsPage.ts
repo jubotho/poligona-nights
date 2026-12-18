@@ -2,6 +2,7 @@ import type { SaveStats } from '../../core/SaveSystem';
 import { ACHIEVEMENT_GROUPS } from '../../data/achievements';
 import type { AchievementDef } from '../../data/achievements';
 import { TEXT } from '../../data/text';
+import { TITLE_CHOICE } from '../../game/PausePage';
 import type { Slot } from '../../game/Slot';
 import { AMBER, CYAN, DISPLAY, MONO, PINK, UI } from './kit';
 import type { HudKit } from './kit';
@@ -44,7 +45,8 @@ class Earned {
  * The achievements page over the pause screen (pause → ПОСТИЖЕНИЯ): a tab for each group
  * (`ACHIEVEMENT_GROUPS`, with how many of it are earned), its achievements a page at a time,
  * the earned first; each with what to do, how far the player is and what it pays. A secret
- * one not yet earned is "???". Its buttons' choices go to `slot.page`.
+ * one not yet earned is "???". An earned one is a button: the player goes by its name (their
+ * title, under their name for everyone), or no more. Its buttons' choices go to `slot.page`.
  */
 export class AchievementsPage {
   private readonly earned = new Earned();
@@ -76,6 +78,10 @@ export class AchievementsPage {
     }
     const all = book.list;
     k.text(c, TEXT.achievements.of(earned.size, all.length), x0 + pw, y0 + 44 * u, `800 ${20 * u}px ${MONO}`, GOLD, 'right', false);
+    // the title they go by, or how to choose one
+    const title = me.title ? book.get(me.title)?.name : '';
+    c.font = `${title ? 'italic 600' : '400'} ${13 * u}px ${UI}`;
+    k.text(c, fit(c, title ? TEXT.achievements.titleIs(title) : TEXT.achievements.titleHow, pw * 0.55), x0 + pw, y0 + 66 * u, c.font, title ? GOLD : 'rgba(255,255,255,0.55)', 'right', false);
 
     // the tabs, in as many lines as they need
     let tx = x0,
@@ -132,8 +138,18 @@ export class AchievementsPage {
     const k = this.k;
     const book = me.g.achievements;
     const hidden = !!a.secret && !done;
-    c.fillStyle = done ? 'rgba(255,211,77,0.10)' : 'rgba(255,255,255,0.05)';
+    const worn = done && me.title === a.id;
+    const m = me.input.mouse;
+    const hover = done && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h - 6 * u;
+    c.fillStyle = worn ? 'rgba(255,211,77,0.24)' : done ? (hover ? 'rgba(255,211,77,0.17)' : 'rgba(255,211,77,0.10)') : 'rgba(255,255,255,0.05)';
     c.fillRect(x, y, w, h - 6 * u);
+    if (worn) {
+      c.strokeStyle = GOLD;
+      c.lineWidth = 1.5;
+      c.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 7.5 * u);
+    }
+    // earned: the row is the button that makes it their title
+    if (done) me.ui.buttons.push({ id: `${TITLE_CHOICE}${a.id}`, rect: { x, y, w, h: h - 6 * u } });
     // a mark: earned, or not yet
     k.text(c, done ? '★' : '☆', x + 14 * u, y + 27 * u, `${20 * u}px ${UI}`, done ? GOLD : 'rgba(255,255,255,0.35)', 'center', false);
     const right = 230 * u;
@@ -148,7 +164,7 @@ export class AchievementsPage {
     k.text(c, pays, x + w - 12 * u, y + 19 * u, `700 ${13 * u}px ${MONO}`, done ? GOLD : AMBER, 'right', false);
     const need = book.need(a);
     if (done) {
-      k.text(c, TEXT.achievements.done, x + w - 12 * u, y + 37 * u, `800 ${11 * u}px ${MONO}`, GOLD, 'right', false);
+      k.text(c, worn ? TEXT.achievements.worn : TEXT.achievements.done, x + w - 12 * u, y + 37 * u, `800 ${11 * u}px ${MONO}`, GOLD, 'right', false);
       return;
     }
     if ('id' in a.goal) return;

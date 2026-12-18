@@ -7,7 +7,7 @@ import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
-import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow } from './protocol';
+import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
 import type { Cue } from './SoundCues';
 
@@ -66,6 +66,8 @@ export class Snapshots {
   private stats = new StatsSender();
   /** `achievements.earned` when the stats were last told. */
   private earnedTold = 0;
+  /** What each other player was last told to be (`WhoRow`'s JSON), by slot. */
+  private whoTold = new Map<number, string>();
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -112,12 +114,22 @@ export class Snapshots {
     for (const id of vGone) this.dentsTold.delete(id);
 
     const p: PlayerRow[] = [];
+    const who: WhoRow[] = [];
+    const here = new Set<number>();
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
       const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor]);
+      here.add(o.id);
+      const row: WhoRow = [o.id, o.title];
+      const json = JSON.stringify(row);
+      if (this.whoTold.get(o.id) === json) continue;
+      this.whoTold.set(o.id, json);
+      who.push(row);
     }
+    // one who left is told again if they come back
+    for (const id of this.whoTold.keys()) if (!here.has(id)) this.whoTold.delete(id);
 
     const k: PickupRow[] = [];
     const reach = NET.reach.pickups * M;
@@ -134,6 +146,7 @@ export class Snapshots {
     };
     if (lead !== null) snap.lead = lead;
     if (dents.length) snap.dents = dents;
+    if (who.length) snap.who = who;
     return snap;
   }
 
@@ -202,6 +215,7 @@ export class Snapshots {
     const completed = [...s.quests.completed];
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;
+    if (!this.sameJson('title', s.title)) me.title = s.title;
     // what the browser saves: a car bought or burnt out goes with the money it cost, in
     // the same snapshot; where the cars stand now and then is enough, and what changed of the stats
     const k = this.count++;

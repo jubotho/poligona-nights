@@ -234,3 +234,43 @@ describe('telling a browser what was earned', () => {
     expect(snaps.build(g, me, 0, null, news, []).me.stats?.seen?.achievement).toContain('road.km1');
   });
 });
+
+describe('a title: the name of one earned, under the player\'s', () => {
+  it('is taken only of one earned, kept in the save, dropped when the save never earned it', async () => {
+    const { playIntent } = await import('../src/game/Intents');
+    const { g, me } = play();
+    run(g, 3);
+    const hood = `hood.in.${me.districtNotice.here}`;
+    expect(playIntent(me, { do: 'title', id: 'air.ceiling' })).toBe(false);
+    expect(me.title).toBe('');
+    expect(playIntent(me, { do: 'title', id: hood })).toBe(true);
+    expect(me.title).toBe(hood);
+    const kept = parseSave(JSON.parse(JSON.stringify({ ...me.session.data(), version: 1, savedAt: 1 })))!;
+    expect(kept.title).toBe(hood);
+    // a save that says it goes by one it never earned goes by none
+    const other = play();
+    other.me.session.restore({ ...kept, stats: { n: {}, best: {}, seen: {} } });
+    expect(other.me.title).toBe('');
+    other.me.session.restore(kept);
+    expect(other.me.title).toBe(hood);
+    expect(playIntent(me, { do: 'title', id: '' })).toBe(true);
+    expect(me.title).toBe('');
+  });
+
+  it('is told to the others when it changes, and to the player themself', () => {
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const snaps = new Snapshots();
+    const news = { cues: [], booms: [], pops: [] };
+    const first = snaps.build(g, me, 0, null, news, []);
+    expect(first.who).toEqual([[you.id, '']]);
+    expect(snaps.build(g, me, 0, null, news, []).who).toBeUndefined();
+    you.title = `hood.in.${you.districtNotice.here}`;
+    expect(snaps.build(g, me, 0, null, news, []).who).toEqual([[you.id, you.title]]);
+    const yours = new Snapshots();
+    expect(yours.build(g, you, 0, null, news, []).me.title).toBe(you.title);
+    expect(yours.build(g, you, 0, null, news, []).me.title).toBeUndefined();
+  });
+});
