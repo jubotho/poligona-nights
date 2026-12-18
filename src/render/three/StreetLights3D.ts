@@ -81,6 +81,10 @@ export class StreetLights3D {
   private lastZ = Infinity;
   private lastAt = 0;
   private near: { l: StreetLamp; d: number; y: number }[] = [];
+  /** Where a lamp of a bridge's road reaches its deck (scene metres); null: a lamp of the street. */
+  private onBridge = new WeakMap<StreetLamp, { x: number; z: number } | null>();
+  /** The map's `rev` those were found at: a cell that came since may bring a lamp's bridge. */
+  private bridgesOf = -1;
   private m4 = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private up = new THREE.Vector3(0, 1, 0);
@@ -119,8 +123,12 @@ export class StreetLights3D {
     this.group.add(this.poles, this.heads, this.glow);
   }
 
-  /** Per frame: `x`, `z` the camera (metres), `lights` 0–1 how far the street lights are on. */
-  update(x: number, z: number, lights: number, ground: Ground): void {
+  /**
+   * Per frame: `x`, `z` the camera (metres), `lights` 0–1 how far the street lights are on;
+   * `ground` the street, `deck` a bridge's deck at a point (NaN where there is none), which
+   * a bridge's lamps stand on.
+   */
+  update(x: number, z: number, lights: number, ground: Ground, deck: Ground): void {
     const u = this.uniforms;
     u.uLampOn.value = lights;
     this.glowMat.opacity = lights * 0.9;
@@ -132,16 +140,16 @@ export class StreetLights3D {
     this.lastX = x;
     this.lastZ = z;
     this.lastAt = now;
-    this.place(x, z, ground);
+    this.place(x, z, ground, deck);
   }
 
-  private place(x: number, z: number, ground: Ground): void {
+  private place(x: number, z: number, ground: Ground, deck: Ground): void {
     const r = CFG.drawn;
     const near = this.near;
     near.length = 0;
     for (const l of this.world.lampsNear(x * M, z * M, r * M, (this.found.length = 0, this.found))) {
       const d = Math.hypot(l.x * S - x, l.y * S - z);
-      if (d < r) near.push({ l, d, y: 0 });
+      if (d < r && !this.underDeck(l, ground, deck)) near.push({ l, d, y: 0 });
     }
     near.sort((a, b) => a.d - b.d);
     if (near.length > POLES) near.length = POLES;
@@ -149,7 +157,9 @@ export class StreetLights3D {
       const n = near[i]!;
       const lx = n.l.x * S,
         lz = n.l.y * S;
-      n.y = ground(lx, lz);
+      const on = this.bridgeOf(n.l);
+      const d = on ? deck(on.x, on.z) : NaN;
+      n.y = d === d ? d : ground(lx, lz);
       this.q.setFromAxisAngle(this.up, -n.l.angle);
       this.m4.compose(this.at.set(lx, n.y, lz), this.q, this.one);
       this.poles.setMatrixAt(i, this.m4);
@@ -167,5 +177,31 @@ export class StreetLights3D {
     pos.needsUpdate = true;
     this.glow.geometry.setDrawRange(0, near.length);
     this.uniforms.uLampCount.value = Math.min(this.slots, near.length);
+  }
+
+  /** The deck a lamp of a bridge's road stands by (the nearest point of its road), once a lamp. */
+  private bridgeOf(l: StreetLamp): { x: number; z: number } | null {
+    if (this.bridgesOf !== this.world.rev) {
+      this.bridgesOf = this.world.rev;
+      this.onBridge = new WeakMap();
+    }
+    let on = this.onBridge.get(l);
+    if (on !== undefined) return on;
+    const hit = this.world.nearestRoad(l.x, l.y, 30 * M, (r) => r.drivable);
+    const reach = (CFG.kerb + CFG.moveBack + 1) * M;
+    // the lamp's own road is the one its arm reaches over
+    const ahead = hit ? Math.cos(l.angle) * (hit.x - l.x) + Math.sin(l.angle) * (hit.y - l.y) : 0;
+    on = hit && hit.road.bridge && hit.dist <= hit.road.width / 2 + reach && ahead > hit.dist * 0.7 ? { x: hit.x * S, z: hit.y * S } : null;
+    this.onBridge.set(l, on);
+    return on;
+  }
+
+  /** A street's lamp under a bridge whose deck is too low for it: its head would come up through the deck, and light it. */
+  private underDeck(l: StreetLamp, ground: Ground, deck: Ground): boolean {
+    if (this.bridgeOf(l)) return false;
+    const x = l.x * S,
+      z = l.y * S;
+    const over = deck(x, z) - ground(x, z);
+    return over > 1 && over < CFG.height + 1.5;
   }
 }

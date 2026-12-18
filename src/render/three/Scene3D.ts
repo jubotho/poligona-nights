@@ -27,7 +27,8 @@ import { TOUCH_FIRST } from '../../core/Device';
 import { WORLD_CONFIG } from '../../data/world';
 import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
-import type { Ground } from './util';
+import type { Ground, Stand } from './util';
+import { Decks } from './Decks';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
 const AIM_HEIGHT = 1.1;
@@ -79,6 +80,14 @@ export class Scene3D {
   private readonly street: Ground = (x, z) => this.google?.terrain.heightAt(x, z) ?? 0;
   /** The real ground under a point; in a room, its floor. */
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
+  /** A bridge's deck at a point; NaN where there is none. */
+  private readonly deckAt: Ground = (x, z) => this.google?.terrain.deckAt(x, z) ?? NaN;
+  /** Who is on a bridge's deck and who on the street under it. */
+  private readonly decks = new Decks(this.street, this.deckAt);
+  /** The world being drawn (its roads tell a bridge's deck from the street). */
+  private world: WorldMap;
+  /** The ground a car or a person stands on: a bridge's deck or the street under it; in a room, its floor. */
+  readonly stand: Stand = (key, x, z) => (this.floor !== null ? this.ground : this.decks.under(key, x, z, this.world));
 
   /**
    * The browser took the graphics away (a phone, the page long in the background): what
@@ -92,6 +101,7 @@ export class Scene3D {
     world: WorldMap,
   ) {
     const n = WORLD_CONFIG.streetLights.nearest;
+    this.world = world;
     this.lamps = new StreetLights3D(world, TOUCH_FIRST ? n.phone : n.computer);
     const cars = WORLD_CONFIG.headlights.nearest;
     this.beams = new HeadLights3D(TOUCH_FIRST ? cars.phone : cars.computer);
@@ -207,7 +217,7 @@ export class Scene3D {
     nightAt(me.g.time, me.g.clock.day, me.g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
     this.sky.sync(s, sun, me.g.time, this.camera, this.night);
     const c = this.camera.position;
-    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street);
+    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street, this.deckAt);
     // by day the sun lights the street, by night the moon (opposite it)
     const k = sun.y >= 0 ? 1 : -1;
     this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);
@@ -287,12 +297,15 @@ export class Scene3D {
     const view = me.photo.open ? PHOTO.view : me.views.current;
     if (view !== this.viewDef) this.setView(view);
 
-    // the view's rig places the camera
+    // the view's rig places the camera, on the ground of what it follows
     const c = this.camera;
-    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.ground }, this.rig);
+    this.world = me.g.world;
+    const p0 = me.player,
+      focus = p0.vehicle ?? p0;
+    // the hero keeps one state in their car and out of it: getting out on a bridge leaves them on it
+    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.stand(p0, focus.rx(alpha) * S, focus.ry(alpha) * S) }, this.rig);
     this.rise(c.position.y - this.ground(c.position.x, c.position.z));
     if (here && this.floor !== null) {
-      const p0 = me.player;
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);
       if (view.rig !== 'eye') this.rig.body = head > 0.9;
     }
@@ -305,10 +318,10 @@ export class Scene3D {
     const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground);
+    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand);
     // the cars found lit light the city ahead of them (in a room there is no city)
     this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
-    this.tags.sync(me, alpha, this.actors.space, this.ground);
+    this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);

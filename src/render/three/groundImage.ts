@@ -1,6 +1,8 @@
 import { M } from '../../core/math';
 import type { Building } from '../../world/OsmParser';
 import type { Crown } from '../../world/WorldMap';
+import type { Bridges } from './deckImage';
+import { deckImage } from './deckImage';
 import { fillHoles, planeBumps, smooth } from './heightField';
 
 /**
@@ -29,9 +31,11 @@ export interface Footprints {
   boxes: Float64Array;
   pts: Float32Array;
   crowns: Float32Array;
+  /** The bridges' roads (deckImage.ts). */
+  bridges: Bridges;
 }
 
-export function packFootprints(buildings: readonly Building[], crowns: readonly Crown[]): Footprints {
+export function packFootprints(buildings: readonly Building[], crowns: readonly Crown[], bridges: Bridges): Footprints {
   let count = 0;
   for (const b of buildings) count += b.pts.length;
   const boxes = new Float64Array(buildings.length * 6);
@@ -47,7 +51,7 @@ export function packFootprints(buildings: readonly Building[], crowns: readonly 
   });
   const cr = new Float32Array(crowns.length * 3);
   crowns.forEach((c, i) => cr.set([c.x, c.y, c.r], i * 3));
-  return { boxes, pts, crowns: cr };
+  return { boxes, pts, crowns: cr, bridges };
 }
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -97,13 +101,21 @@ export function offGround(c: Ctx2D, cfg: GroundCfg, fp: Footprints, cx: number, 
   return c.getImageData(0, 0, n, n).data;
 }
 
+/** Ground heights and their errors, rows from north to south as GroundGrid.merge takes them; the same for the bridges' decks (null: none in the image). */
+export interface GroundOut {
+  h: Float32Array;
+  e: Float32Array;
+  deck: { h: Float32Array; e: Float32Array } | null;
+}
+
 /**
- * Height image (red: height, green: something drawn, blue: how coarse its tile is) and
- * the off-ground mask → ground heights and their errors, rows from north to south as
- * GroundGrid.merge takes them; null while too little of the city has come in.
+ * Height image (red: height, green: something drawn, blue: how coarse its tile is), the
+ * off-ground mask and the bridges → the ground (under a bridge: filled in from round it)
+ * and the decks; null while too little of the city has come in.
  */
-export function groundImage(px: Float32Array, off: Uint8ClampedArray, cfg: GroundCfg): { h: Float32Array; e: Float32Array } | null {
+export function groundImage(px: Float32Array, off: Uint8ClampedArray, cfg: GroundCfg, fp: Footprints, cx: number, cz: number): GroundOut | null {
   const n = cfg.texels;
+  const deck = deckImage(px, cfg, fp.bridges, cx, cz);
   const h = new Float32Array(n * n);
   const e = new Float32Array(n * n);
   const known = new Uint8Array(n * n);
@@ -111,7 +123,7 @@ export function groundImage(px: Float32Array, off: Uint8ClampedArray, cfg: Groun
   for (let k = 0; k < n * n; k++) {
     h[k] = px[k * 4]!;
     e[k] = px[k * 4 + 2]!;
-    if (px[k * 4 + 1]! > 0.5 && off[k * 4 + 3] === 0) {
+    if (px[k * 4 + 1]! > 0.5 && off[k * 4 + 3] === 0 && !deck?.on[k]) {
       known[k] = 1;
       count++;
     }
@@ -126,13 +138,20 @@ export function groundImage(px: Float32Array, off: Uint8ClampedArray, cfg: Groun
   // rows of the image run from the south edge; the grid's from north to south
   const gh = new Float32Array(n * n),
     ge = new Float32Array(n * n);
+  const dh = deck && new Float32Array(n * n),
+    de = deck && new Float32Array(n * n);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const d = Math.min(i, j, n - 1 - i, n - 1 - j);
+      const worse = d < edge ? (edge - d) * 100 : 0;
       const k = (n - 1 - j) * n + i;
       gh[k] = h[j * n + i]!;
-      ge[k] = e[j * n + i]! + (d < edge ? (edge - d) * 100 : 0);
+      ge[k] = e[j * n + i]! + worse;
+      if (deck && dh && de) {
+        dh[k] = deck.h[j * n + i]!;
+        de[k] = deck.e[j * n + i]! + worse;
+      }
     }
   }
-  return { h: gh, e: ge };
+  return { h: gh, e: ge, deck: dh && de ? { h: dh, e: de } : null };
 }

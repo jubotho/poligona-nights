@@ -3,6 +3,7 @@ import type { TilesRenderer } from '3d-tiles-renderer';
 import type { GOOGLE_3D } from '../../data/google3d';
 import type { WorldMap } from '../../world/WorldMap';
 import { GroundGrid } from './GroundGrid';
+import { packBridges } from './deckImage';
 import { groundImage, offGround, packFootprints } from './groundImage';
 import type { Footprints } from './groundImage';
 import type { TerrainReply, TerrainRequest } from './terrainWorker';
@@ -28,12 +29,16 @@ export type TerrainCfg = typeof GOOGLE_3D.terrain;
  * player has moved on to a new step. The image moves in whole steps, so every
  * measurement lands on the same cells. Turning it into ground (groundImage.ts: roofs and
  * crowns cut out, parked cars planed off, holes filled, ripples smoothed) runs in a
- * worker (terrainWorker.ts), so the game never waits for it; on the page only where
+ * worker (terrainWorker.ts), so the game never waits for it. A bridge's deck is kept
+ * apart from the ground under it (`deckAt`, deckImage.ts): who stands on which is the
+ * view's to tell (Decks.ts); on the page only where
  * there is no worker. Nothing of it is stored: it lives in memory while the city is on
  * screen.
  */
 export class TerrainMap {
   private readonly grid: GroundGrid;
+  /** The bridges' decks, apart from the ground under them (deckImage.ts). */
+  private readonly decks: GroundGrid;
   private readonly cam: THREE.OrthographicCamera;
   private readonly scene = new THREE.Scene();
   private readonly target: THREE.WebGLRenderTarget | null = null;
@@ -62,6 +67,7 @@ export class TerrainMap {
   ) {
     const { size, texels: n, detail } = cfg;
     this.grid = new GroundGrid(size / n);
+    this.decks = new GroundGrid(size / n);
     this.cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 1, 4000);
     // looking straight down, north at the top of the image
     this.cam.up.set(0, 0, -1);
@@ -77,6 +83,11 @@ export class TerrainMap {
   /** Ground height (metres) at a scene point. */
   heightAt(x: number, z: number): number {
     return this.grid.heightAt(x, z);
+  }
+
+  /** The height of a bridge's deck at a scene point (metres); NaN where no deck has been measured. */
+  deckAt(x: number, z: number): number {
+    return this.decks.heightAt(x, z, NaN);
   }
 
   /** A tile mesh of Google's city that has just come in, and how coarse its tile is (metres): sharper tiles win. */
@@ -99,6 +110,7 @@ export class TerrainMap {
     this.cz = z;
     this.dirty = true;
     this.grid.forget(x, z, this.cfg.keep);
+    this.decks.forget(x, z, this.cfg.keep);
     this.cam.position.set(x, 2000, z);
     this.cam.lookAt(x, 0, z);
     this.cam.updateMatrixWorld();
@@ -151,7 +163,7 @@ export class TerrainMap {
    * footprints and crowns it holds go to the worker, or stay for the page.
    */
   private start(world: WorldMap): void {
-    const fp = (this.fp = packFootprints(world.buildings, world.crowns));
+    const fp = (this.fp = packFootprints(world.buildings, world.crowns, packBridges(world.roads)));
     const first = this.fpOf === -1;
     this.fpOf = world.rev;
     if (!first) {
@@ -187,19 +199,19 @@ export class TerrainMap {
       cv.width = cv.height = n;
       this.mask = cv.getContext('2d', { willReadFrequently: true })!;
     }
-    const r = groundImage(px, offGround(this.mask, this.cfg, this.fp!, cx, cz), this.cfg);
-    this.merge(cx, cz, r?.h ?? null, r?.e ?? null);
+    const r = groundImage(px, offGround(this.mask, this.cfg, this.fp!, cx, cz), this.cfg, this.fp!, cx, cz);
+    this.merge(cx, cz, r?.h ?? null, r?.e ?? null, r?.deck?.h ?? null, r?.deck?.e ?? null);
   }
 
   /** The worker's ground for one image. */
   private done(m: TerrainReply): void {
     this.pixels = m.px;
     this.busy = false;
-    this.merge(m.cx, m.cz, m.h, m.e);
+    this.merge(m.cx, m.cz, m.h, m.e, m.dh, m.de);
   }
 
   /** Keep what is better than what the grid holds. */
-  private merge(cx: number, cz: number, h: Float32Array | null, e: Float32Array | null): void {
+  private merge(cx: number, cz: number, h: Float32Array | null, e: Float32Array | null, dh: Float32Array | null, de: Float32Array | null): void {
     // the tiles had not come in yet: try again
     if (!h || !e) {
       this.dirty = true;
@@ -210,6 +222,7 @@ export class TerrainMap {
     const i0 = Math.round((cx - size / 2) / cell),
       j0 = Math.round((cz - size / 2) / cell);
     this.grid.merge(i0, j0, n, h, e);
+    if (dh && de) this.decks.merge(i0, j0, n, dh, de);
     // what is not measured yet (further than the image reaches, or where the tiles are still
     // to come) stands as high as the ground last measured round the player: a city is not
     // flat, and the height of the place the game started at is far off across it

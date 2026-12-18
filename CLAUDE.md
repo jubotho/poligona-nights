@@ -187,6 +187,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **The server sees a player from their hero or car** (`viewCone`, along where they look):
   photo mode's camera, up to `PHOTO.orbit` metres off, is told only by where it looks
   (`look`), so from a camera stood far back a car or a person may be seen to appear or go.
+- **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
+  the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.
@@ -269,7 +271,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | a part many people or cars share (same shape; same material, or any flat colour) | mark it `batchable` (`render/three/Batches.ts`): all of them are one draw call. A phone pays per draw call, so a new person or car part is batched or merged, never one more mesh per model |
-| the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`) |
+| the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured; a bridge's deck apart from the ground under it) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`); decks measured along the bridge's road: `deckImage.ts`, who is on one and who under it: `Decks.ts` (`Scene3D.stand`) |
 | where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); without, and past the photos' edge on a wider map: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`), part of them filled (`bayFill`) |
 | how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each `SKY` keyframe in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
@@ -322,7 +324,9 @@ and reachable by road).
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
   correct it; let go `terrain.keep` metres behind the player), and smoothed: re-measuring
   all the time shakes the whole view. Where nothing is measured yet, things stand as high
-  as the ground last measured round the player.
+  as the ground last measured round the player. A bridge (`bridge` on its road) has a deck
+  of its own: a car or a person steps onto it only at its ends and keeps to it, the street
+  under it keeps to the street (`Scene3D.stand`, with the thing that stands).
 - **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
   what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
   the sky's tint). The camera itself is never moved by Google's city, only by the map's

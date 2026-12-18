@@ -25,7 +25,7 @@ import type { PersonView } from './personModel';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { S } from './util';
-import type { Ground } from './util';
+import type { Ground, Stand } from './util';
 import { burnPaint } from './carLook';
 import type { Beam } from './HeadLights3D';
 import { DentedBody } from './DentedBody';
@@ -138,8 +138,8 @@ export class Actors3D {
     this.beaconMats = [this.beaconColumn, this.beaconRing, this.beaconCone].map((m) => m.material as THREE.MeshBasicMaterial);
   }
 
-  /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`. */
-  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground): void {
+  /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`, cars and people on what `stand` says (a bridge's deck or the street under it). */
+  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand): void {
     const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
@@ -176,10 +176,11 @@ export class Actors3D {
         continue;
       }
       nv++;
-      this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, ground);
+      const under = stand(v, x * S, y * S);
+      this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
-      if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, ground);
+      if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, under);
       if (v.dentRev !== view3.dentRev && !pressed) {
         // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;
@@ -263,7 +264,7 @@ export class Actors3D {
       const down = fl?.phase === 'slide' || fl?.phase === 'lie';
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = ground(x * S, y * S) + n.z * S;
+      pv.group.position.y = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
       if (this.real) {
         const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
@@ -316,7 +317,7 @@ export class Actors3D {
       const fl = this.flung(s, p.fling?.phase, time);
       posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = ground(x * S, y * S) + p.rz(alpha) * S;
+      pv.group.position.y = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
       // knocked out: the boxes lie down, the real body has no such pose yet
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)

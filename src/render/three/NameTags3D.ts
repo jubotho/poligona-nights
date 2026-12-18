@@ -4,7 +4,7 @@ import { UI } from '../hud/kit';
 import { S } from './util';
 import { shownHeight } from '../../entities/flight';
 import { PLANE_GROUND } from './planeModel';
-import type { Ground } from './util';
+import type { Stand } from './util';
 
 /** How far a name can be read, metres; how tall it stands on screen (a share of the view's height). */
 const READ_METRES = 450;
@@ -47,7 +47,7 @@ export class NameTags3D {
   readonly group = new THREE.Group();
   private tags = new Map<Slot, Tag>();
 
-  sync(me: Slot, alpha: number, space: string, ground: Ground): void {
+  sync(me: Slot, alpha: number, space: string, stand: Stand): void {
     const seen = new Set<Slot>();
     const f = me.focus();
     for (const s of me.g.slots) {
@@ -80,6 +80,7 @@ export class NameTags3D {
       }
       const over = v ? (v.def.style.height ?? 1.4) + 0.8 + seat * 0.45 : 2.2 + p.rz(alpha) * S;
       // a plane's over the ground it is drawn over, as high as it is drawn
+      const ground = stand(p, x * S, y * S);
       const base = v?.flight ? (PLANE_GROUND.get(v) ?? ground(x * S, y * S)) + shownHeight(v, alpha) * S : ground(x * S, y * S);
       tag.sprite.position.set(x * S, base + over, y * S);
     }

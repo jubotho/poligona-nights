@@ -56,8 +56,15 @@ export class GroundGrid {
       // a row crosses a chunk border every CHUNK cells: look the chunk up once per run
       for (let q = 0; q < w; ) {
         const i = i0 + q;
-        const c = this.chunk(i, j, true)!;
         const end = Math.min(w, q + CHUNK - (i - Math.floor(i / CHUNK) * CHUNK));
+        // a run with nothing measured (all of a deck's image but the bridge) makes no chunk
+        let any = false;
+        for (let t = q; t < end && !any; t++) any = e[r * w + t]! < Infinity;
+        if (!any) {
+          q = end;
+          continue;
+        }
+        const c = this.chunk(i, j, true)!;
         for (let k = this.at(i, j); q < end; q++, k++) {
           const err = e[r * w + q]!;
           if (!(err < c.e[k]! * 0.9)) continue;
@@ -89,8 +96,8 @@ export class GroundGrid {
     return gone;
   }
 
-  /** Ground height at a point (metres), between the four nearest measured cells. */
-  heightAt(x: number, z: number): number {
+  /** Ground height at a point (metres), between the four nearest measured cells; `none` where none is (the fallback). */
+  heightAt(x: number, z: number, none = this.fallback): number {
     const fi = x / this.cell - 0.5,
       fj = z / this.cell - 0.5;
     const i = Math.floor(fi),
@@ -109,7 +116,7 @@ export class GroundGrid {
     add(this.get(i + 1, j), u * (1 - v));
     add(this.get(i, j + 1), (1 - u) * v);
     add(this.get(i + 1, j + 1), u * v);
-    return wsum > 1e-6 ? sum / wsum : this.fallback;
+    return wsum > 1e-6 ? sum / wsum : none;
   }
 
   /** A w × w window of heights, rows from south to north, whose south-west cell is (i0, j0). */

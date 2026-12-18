@@ -7,6 +7,9 @@ export const S = 1 / M;
 /** Height of the real ground (metres) at a scene point: x east, z south. */
 export type Ground = (x: number, z: number) => number;
 
+/** The ground a thing stands on at a scene point: a bridge's deck or the street under it (Decks.ts). */
+export type Stand = (key: object, x: number, z: number) => Ground;
+
 export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
