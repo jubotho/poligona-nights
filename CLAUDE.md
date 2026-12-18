@@ -213,9 +213,6 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   police station, across a city, the browser asks for the cells there only once it is
   told the new place: for a few hundred milliseconds the predicted hero meets no walls.
   The server could tell the place while the player is still down.
-- **Only the district has photos**: the aerial photos, the photographed parked cars and
-  the tree crowns end at its edge; past it the maps are drawn from the street data, cars
-  stand in mapped car parks, and the ground under trees is measured as it is seen.
 - **Past the district a place is only what OSM knows**: the places import asks Google
   (photos, hours, phones) only over the district, whose free calls a month it about fills.
 
@@ -273,7 +270,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |
 | a part many people or cars share (same shape; same material, or any flat colour) | mark it `batchable` (`render/three/Batches.ts`): all of them are one draw call. A phone pays per draw call, so a new person or car part is batched or merged, never one more mesh per model |
 | the real ground everything stands on (Google's city seen from above, roofs and crowns cut out, kept once measured; a bridge's deck apart from the ground under it) | `render/three/TerrainMap.ts` and `GroundGrid.ts`, tunables in `GOOGLE_3D.terrain` (`src/data/google3d.ts`); decks measured along the bridge's road: `deckImage.ts`, who is on one and who under it: `Decks.ts` (`Scene3D.stand`) |
-| where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); without, and past the photos' edge on a wider map: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`), part of them filled (`bayFill`) |
+| where parked cars stand | with baked photos: `data/map/cars.json` from `scripts/imagery/detectCars.mjs`, turned into spots by `world/PhotoParking.ts` when the map is baked, filled nearest first (`photoParked*` in `src/data/world.ts`); the city's (`npm run fetch-imagery -- --area city`, on the game server) in `scripts/.cache/map/<name>/`; without, and past the photos' edge: bays laid over OSM car parks (`buildParking` in `world/WorldDressing.ts`), part of them filled (`bayFill`) |
 | how many cars drive near the player (cars per km of lane by road class, within `reach`) | `traffic` in `WORLD_CONFIG.ambient` (`src/data/world.ts`); by the hour: `traffic` on each `SKY` keyframe in `src/data/timeOfDay.ts`; measured by `systems/TrafficDensity.ts` |
 | a road that is never empty (its own cars per km of lane, further out) | one entry in `busyRoads` in `src/data/world.ts` (`WORLD_CONFIG.ambient`), by its real name |
 | spawning near the player (traffic, people, parked cars, anything new) | pick from a `NearPicker` (`core/NearPicker.ts`), never from a whole-map list: on a big map a random pick almost never lands nearby |

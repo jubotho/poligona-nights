@@ -68,8 +68,8 @@ server starts on it in 7 s and holds about 1 GB.
 A site whose entry in `server/deploy/sites.json` has `"map": "sofia"` plays on it
 (`heapMb`: the memory its server may use); without a pushed map it plays on the
 district its own build baked. The aerial photos, the photographed parked cars and the
-tree crowns cover only the district: outside it the maps are drawn from the street
-data and cars park in the mapped car parks.
+tree crowns cover the whole wide area too (`npm run fetch-imagery -- --area city`, below),
+its cars and crowns kept in `s3://…/bake/<name>/` for the next city bake.
 
 ### Aerial imagery
 
@@ -85,7 +85,19 @@ All of Sofia (`-- --area city`): about 140,000 tiles, ~4 GB, its crowns and cars
 next to the city's streets in `scripts/.cache/map/<name>/` for `npm run bake-map -- --area
 city`. It runs on the game server (the disk is there; `--raw`, `--out`, `--map-data` put
 the files under `/var/lib/poligona`), says how far it is every 30 s and in
-`progress.json` beside the downloads, and finds crowns and cars a piece at a time.
+`progress.json` beside the downloads, and finds crowns and cars a piece at a time. On the
+machine (two cores, at the lowest priority): about 45 minutes to download, 2.3 GB,
+then an hour to find 2.8 million crowns and 315,000 cars. How it was run:
+
+```sh
+W=/var/lib/poligona/imagery-bake   # the scripts, mapArea.json and jpeg-js copied in src/; map/osm.json the city's
+systemd-run --unit poligona-imagery-bake --uid poligona --gid poligona -p Nice=19 -p IOSchedulingClass=idle \
+  --working-directory $W node src/scripts/fetch-imagery.mjs --area city --raw $W/raw --out $W/out --map-data $W/map
+aws s3 sync --exclude '*.json' $W/out s3://<bucket>/imagery   # the tiles, then out/manifest.json last
+```
+
+Then `map/cars.json` and `map/canopy.json` to the Mac (beside the city's `osm.json` in
+`scripts/.cache/map/sofia/`), `npm run bake-map -- --area city`, `npm run push-map`.
 
 The script downloads each tile once into `scripts/.cache/imagery`, then writes to
 `public/imagery/`:

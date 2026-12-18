@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-18
 
+**The aerial photos, parked cars and tree crowns cover all of Sofia.** Asked why the Tab
+map showed photos only in a square round Poligona, and told it was the district's photos,
+the owner: "с колите също, имаме време, просто бъди сигурен, че следиш прогреса, процеса и
+всичко е точно / нямаме причини да искаме да спестим данни, нали". So the photos were baked
+for the whole wide map (zooms 15–19, 144,000 tiles, 2.3 GB), on the game server where the
+disk is, and the cars and crowns found in them over the city; the run tells how far it is.
+
 **The game knows Sofia's neighbourhoods; jobs reach up to 3 km; achievements later.**
 Asked what is left for the quests, the owner: "1. да, но например до 3км, не по-големи,
 иначе закарай ме до летището е супер / 2. да, това е яко, това е топ да знаем кварталите /
