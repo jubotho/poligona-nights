@@ -127,6 +127,16 @@ two processes: the world's, and one it starts for the tiles, the places and the 
 (`server/files.ts`), so that a player filling their view with tiles never stops the world
 for the others; `/health` says `"files":"own process"`.
 
+- **A CDN in front.** A site that names an `origin` in `sites.json` is reached through
+  CloudFront: the site's host is the CDN's (its nearest edge to the player answers, in
+  Sofia too), and the CDN asks the machine on `origin`. It keeps an answer as long as the
+  machine's Cache-Control says, at most `cdn.maxDays` (a week); an answer that says
+  nothing is checked with the machine each time, and the line to the world (`/ws`) goes
+  straight through. `AWS_PROFILE=poligona npm run cdn` makes it or brings it up to date
+  from `sites.json` (the certificate, the cache policy, the distribution) and prints the
+  DNS records the names need: the origin's A record to the machine, the certificate's
+  validation record, and the host as an alias of the distribution. To take a site off
+  the CDN again: point its host back at the machine.
 - **Deploying is a push.** Every minute the machine fetches each listed branch from
   GitHub; when one moved it builds it, switches to the new build and restarts its
   server, and rewrites Caddy's config (`server/deploy/deploy.sh`, timer

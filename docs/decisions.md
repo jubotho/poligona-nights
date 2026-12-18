@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-18
 
+**A CDN in front of poligona.net, keeping things for up to a week.** Asked whether
+serving the tiles through our server was not too much traffic and whether S3 would be
+better, the machine had sent 24 GB in 21 hours. S3 would send the same bytes at the same
+price; a CDN keeps them near the player. The owner: "да, супер, дълъг кеш в CDN-а,
+например сложи седмица… дори в София има цдн, и няма да ходи до Франкфурт". So
+CloudFront stands in front of the site of `main`, the machine stays the only origin
+(nothing of the page changes: it still asks only its own site), and the CDN keeps an
+answer as long as the machine says, at most `cdn.maxDays` = 7. Tilesets are never kept
+by it (a new disk must not be asked for what an old one named), nor the page; files of a
+build with no version in their names are checked with the machine each time.
+
 **The places of all Sofia from OSM, a run that tells how far it is.** With the game on all
 of Sofia, the owner: "ОСМ - да, пусни го да върви и ми давай report до къде е, трябва ми
 статус, не просто да збие някакъв скрипт за два часа". The places import asks OSM over the

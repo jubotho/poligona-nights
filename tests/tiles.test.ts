@@ -174,7 +174,8 @@ async function rmTile(dir: string, path: string): Promise<void> {
 describe('how long a browser keeps a tile', () => {
   it('keeps a model for good and a tileset only a day (it names tiles only a disk that holds it knows)', () => {
     expect(cacheControl('datasets/a/files/x.glb', 30)).toBe(`public, max-age=${30 * 86400}, immutable`);
-    expect(cacheControl('datasets/a/files/b.json', 30)).toBe('public, max-age=86400');
-    expect(cacheControl('root.json', 30)).toBe('public, max-age=86400');
+    // a tileset: a day in the browser, never kept by a cache in between (the CDN)
+    expect(cacheControl('datasets/a/files/b.json', 30)).toBe('public, max-age=86400, s-maxage=0');
+    expect(cacheControl('root.json', 30)).toBe('public, max-age=86400, s-maxage=0');
   });
 });

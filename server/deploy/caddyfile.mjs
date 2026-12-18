@@ -1,17 +1,21 @@
 // Prints Caddy's config for every site in sites.json: the page from its branch's last
 // build, the tiles, the places (and later the game) from its Node server, the aerial
-// photos and the place photos from the shared data folder; a site answers on its host and its aliases. Each redirect
+// photos and the place photos from the shared data folder; a site answers on its host and its
+// aliases, or, with a CDN in front of it (`origin`: cdnConfig.mjs), on that name in place of
+// its host: the host is then the CDN's, and what the CDN may keep is said here, in
+// Cache-Control (`s-maxage` is for the CDN alone). Each redirect
 // sends a host for good to another, keeping the path. A site with a `filesPort` has a process
 // of its own for the tiles, the places and the map (server/files.ts): those go there, and to
 // the world's process while that one is down or not started yet. Run by deploy.sh:
 //   node caddyfile.mjs sites.json
 //
-// A site whose name the DNS says does not exist (a site listed before its name was made)
+// A name the DNS says does not exist (a site or an origin listed before its name was made)
 // is left out: Caddy could get no certificate for it and would ask less and less often.
-// deploy.sh runs this every minute, so the site joins soon after the name appears. Only
-// a plain "no such name" leaves a site out: a resolver that fails or is slow never does.
+// deploy.sh runs this every minute, so the name joins soon after it appears. Only
+// a plain "no such name" leaves a name out: a resolver that fails or is slow never does.
 import { readFileSync } from 'node:fs';
 import { Resolver } from 'node:dns/promises';
+import { addressesOf, maxSeconds } from './cdnConfig.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const dns = new Resolver({ timeout: 2000, tries: 2 });
@@ -29,9 +33,15 @@ const named = async (host) => {
 };
 const sites = [];
 for (const s of cfg.sites) {
-  if (await named(s.host)) sites.push(s);
-  else process.stderr.write(`${s.host} is not in the DNS yet: left out of Caddy until it is\n`);
+  const names = [];
+  for (const name of addressesOf(s)) {
+    if (await named(name)) names.push(name);
+    else process.stderr.write(`${name} is not in the DNS yet: left out of Caddy until it is\n`);
+  }
+  if (names.length) sites.push({ ...s, names });
 }
+// the photos change only when they are baked again: the CDN may keep them as long as it keeps anything
+const cdnKeeps = cfg.cdn ? `public, s-maxage=${maxSeconds(cfg.cdn)}` : '';
 const files = (s) =>
   s.filesPort
     ? `	@files path /v1/3dtiles/* /api/*
@@ -47,14 +57,17 @@ const files = (s) =>
     : `	@node path /v1/3dtiles/* /health /api/* /ws /ws/*
 `;
 const blocks = sites.map(
-  (s) => `${[s.host, ...(s.aliases ?? [])].join(', ')} {
+  (s) => `${s.names.join(', ')} {
 	encode zstd gzip
 ${files(s)}	handle @node {
 		reverse_proxy 127.0.0.1:${s.port}
 	}
 	handle /imagery/* {
 		root * ${cfg.data}
-		file_server
+${cdnKeeps ? `		@photos not path /imagery/manifest.json
+		header @photos Cache-Control "${cdnKeeps}"
+		header /imagery/manifest.json Cache-Control "no-cache"
+` : ''}		file_server
 	}
 	handle /photos/* {
 		root * ${cfg.data}
