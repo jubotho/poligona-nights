@@ -1,3 +1,4 @@
+import { districts } from './Districts';
 import { HOME_AREA, inDistrict, inHomeArea } from './GeoProjection';
 import { bboxOf, clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/math';
 import type { AABB, Vec2 } from '../core/math';
@@ -569,10 +570,13 @@ export class WorldMap {
    * get edited; the first alternative that exists wins).
    */
   /**
-   * The neighbourhood a point lies in, as a local would name it: null inside the home
-   * district (its name is the game's own), else the nearest mapped suburb or quarter.
+   * The neighbourhood a point lies in, as a local would name it: the real one whose
+   * borders hold it (`world/Districts.ts`); outside every mapped one, null inside the
+   * home district (its name is the game's own), else the nearest mapped suburb or quarter.
    */
   districtAt(x: number, y: number): string | null {
+    const real = districts().at(x, y);
+    if (real) return real.name;
     if (inHomeArea(x, y)) return null;
     this.districts ??= this.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind));
     let best: { name: string } | null = null,

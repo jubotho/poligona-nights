@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-18
 
+**The game knows Sofia's neighbourhoods; jobs reach up to 3 km; achievements later.**
+Asked what is left for the quests, the owner: "1. да, но например до 3км, не по-големи,
+иначе закарай ме до летището е супер / 2. да, това е яко, това е топ да знаем кварталите /
+3. това е супер -> achivements … ТОВА ЩЕ Е ЕМНОГО ЯКО!!!!! Отделна дебела тема, pending /
+4. Това е супер яко". So the neighbourhoods' real borders come from OSM (`src/data/districts.json`)
+and the game names the one you are in and come into; a job's places stay within 3 km of
+each other (a run to the airport is welcome); jobs by chain and cuisine come next.
+Achievements (every neighbourhood visited, every monument, lake, park found) are a
+big topic of their own, waiting: not built yet. LLM jobs, the metro, events and the dog
+walk wait too.
+
 **Google's details and photos: only the free ones a month.** Shown what filling all of
 Sofia would cost (about $680 once: an id search is free, then details $20 and a photo $7
 per 1,000), the owner: "Подробности + Снимка не ни интересуват чак толкова, нека са си 1000

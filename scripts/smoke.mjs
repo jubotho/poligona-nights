@@ -813,6 +813,33 @@ try {
     g.places.facts = null;
   });
   check('a job from the places store: a place open then, its photo pinned to the offer', store.job && store.open && store.shown && store.photo === '/icon.svg' && store.caption.startsWith('Аптека') && !store.text.includes('{'), JSON.stringify(store));
+  // ---- the real neighbourhoods: walk into the one next door and it is named
+  const hood = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    if (me.player.vehicle) me.vehicleUse.leave(true);
+    const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+    me.player.place(home.x, home.y, 0);
+    run(120);
+    const start = g.world.districtAt(home.x, home.y);
+    let other = null;
+    for (let r = 150; r <= 1200 && !other; r += 150) {
+      for (let a = 0; a < 16 && !other; a++) {
+        const x = home.x + Math.cos((a / 16) * Math.PI * 2) * r * M, y = home.y + Math.sin((a / 16) * Math.PI * 2) * r * M;
+        const n = g.world.districtAt(x, y);
+        if (n && n !== start && g.world.inBounds(x, y)) {
+          const p = g.world.findSafeSpawn(x, y);
+          if (g.world.districtAt(p.x, p.y) === n) other = { p, n };
+        }
+      }
+    }
+    if (!other) return { start, other: '' };
+    me.messages.clear();
+    me.player.place(other.p.x, other.p.y, 0);
+    run(150);
+    return { start, other: other.n, told: me.messages.toasts.map((t) => t.text) };
+  });
+  check('the real neighbourhoods: walking into the next one names it', !!hood.start && !!hood.other && hood.told?.includes(hood.other), JSON.stringify(hood));
 
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {

@@ -1,3 +1,4 @@
+import { DistrictNotice } from './DistrictNotice';
 import type { AudioSynth } from '../core/AudioSynth';
 import { Camera, viewCone } from '../core/Camera';
 import { EventBus } from '../core/EventBus';
@@ -72,6 +73,8 @@ export class Slot {
   readonly wanted: WantedSystem;
   /** People on the street who have a small job for this player (made up from src/data/jobs.ts). */
   readonly encounters: Encounters;
+  /** Naming the neighbourhood they come into. */
+  readonly districtNotice: DistrictNotice;
   readonly controls: PlayerControls;
   /** A phone's on-screen controls (fingers → commands); idle on a computer. */
   readonly touchControls: TouchControls;
@@ -137,6 +140,7 @@ export class Slot {
     this.quests = new QuestSystem(this.story);
     this.dialog = new DialogSystem(this.story, allDialogs());
     this.encounters = new Encounters(this);
+    this.districtNotice = new DistrictNotice(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -151,6 +155,7 @@ export class Slot {
     if (this.quests.active) this.quests.fail('');
     this.release();
     this.encounters.reset();
+    this.districtNotice.reset();
     this.wanted.clear();
     this.messages.clear();
     this.gps.clear();
@@ -257,6 +262,7 @@ export class Slot {
     this.wanted.update(dt);
     this.quests.update(dt);
     this.encounters.update(dt);
+    this.districtNotice.update(dt);
     this.interaction.collectPickups();
     this.interaction.updatePrompt();
     this.interaction.updatePhones();
