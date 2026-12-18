@@ -1,4 +1,6 @@
+import { M, dist } from '../core/math';
 import { VEHICLE_BY_ID } from '../data/vehicles';
+import type { Game } from '../Game';
 import type { Spot } from '../world/RoomPlacement';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Slot } from './Slot';
@@ -29,8 +31,10 @@ export class Garage {
   }
 
   /** Park a new car of the player's at `at`, moving ambient cars out of the way. */
-  give(vehicle: string, at: Spot, color?: string): Vehicle {
+  give(vehicle: string, near: Spot, color?: string): Vehicle {
     const s = this.s;
+    // never on top of a car that stays (a player's, another one given here)
+    const at = freeSpotNear(s.g, near);
     s.g.clearSpot(at.x, at.y);
     const v = s.g.spawnVehicle(vehicle, at.x, at.y, at.angle, { color, owner: s.id });
     v.parked = true;
@@ -66,4 +70,24 @@ export class Garage {
   update(): void {
     if (this.cars.some((v) => !v.alive || v.wreck)) this.cars = this.cars.filter((v) => v.alive && !v.wreck);
   }
+}
+
+/**
+ * `at`, or the nearest parking spot to it where no car that stays stands (a player's own,
+ * one given there before): a home car, a car bought or won is never put inside another.
+ */
+export function freeSpotNear(g: Game, at: Spot): Spot {
+  const taken = (x: number, y: number): boolean => g.vehicles.some((o) => o.alive && o.persistent && dist(o.x, o.y, x, y) < 6 * M);
+  if (!taken(at.x, at.y)) return at;
+  let best: Spot | null = null,
+    bestD = 160 * M;
+  // of the places near it only: a city has hundreds of thousands
+  for (const p of g.traffic.spotsNear(at.x, at.y, bestD)) {
+    const d = dist(p.x, p.y, at.x, at.y);
+    if (d < bestD && !taken(p.x, p.y)) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best ?? at;
 }

@@ -64,6 +64,8 @@ export class Snapshots {
   private sentJson = new Map<string, string>();
   private count = 0;
   private stats = new StatsSender();
+  /** `achievements.earned` when the stats were last told. */
+  private earnedTold = 0;
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -204,7 +206,9 @@ export class Snapshots {
     // the same snapshot; where the cars stand now and then is enough, and what changed of the stats
     const k = this.count++;
     const often = k % 60 === 0;
-    if (k % NET.statsEvery === 0) {
+    // at once after an achievement: what the browser saves keeps it with the cash it paid
+    if (k % NET.statsEvery === 0 || s.achievements.earned !== this.earnedTold) {
+      this.earnedTold = s.achievements.earned;
       const stats = this.stats.tell(s.stats);
       if (stats) me.stats = stats;
     }

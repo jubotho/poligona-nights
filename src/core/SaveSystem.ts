@@ -99,7 +99,9 @@ export function cleanStats(raw: unknown): SaveStats {
   out.best = cleanCounts(raw.best, MOST_BESTS);
   if (plain(raw.seen)) {
     let bytes = 0;
-    for (const [k, list] of Object.entries(raw.seen).slice(0, 20)) {
+    // the streets last: if anything is cut it is they, never the achievements (paid again) or the sights
+    const kinds = Object.entries(raw.seen).slice(0, 20).sort(([a], [b]) => Number(a === 'street') - Number(b === 'street'));
+    for (const [k, list] of kinds) {
       if (k.length > KEY_LENGTH || !Array.isArray(list)) continue;
       const names = new Set<string>();
       for (const x of list) {
