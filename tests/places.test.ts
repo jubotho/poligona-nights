@@ -20,6 +20,17 @@ import { hasLatin, normalName, toBulgarian } from '../src/world/translit';
 import { cwebp, fakeSources, gp, near, NO_GAP, osm, png } from './placesFixture';
 
 describe('Bulgarian names', () => {
+  it('reads English and other words as Bulgarian writes them, not letter by letter', () => {
+    expect(toBulgarian('Sofia Tech Park')).toBe('София Тех Парк');
+    expect(toBulgarian('Little Smiles')).toBe('Литъл Смайлс');
+    expect(toBulgarian('Bike Corner')).toBe('Байк Корнър');
+    expect(toBulgarian('Cashterminal')).toBe('Кеш Терминал');
+    expect(toBulgarian('EasyCredit')).toBe('Изи Кредит');
+    expect(toBulgarian('SDI Group')).toBe('Ес Ди Ай Груп');
+    expect(toBulgarian('Atelier Gourmet')).toBe('Ателие Гурме');
+    expect(toBulgarian('Цар Борис III')).toBe('Цар Борис III');
+  });
+
   it("reads a car park Google names in German or English as one here would", () => {
     expect(toBulgarian('Parkplatz zhk Poligona')).toBe('Паркинг жк Полигона');
     expect(toBulgarian('Parking Lot')).toBe('Паркинг');
@@ -31,7 +42,7 @@ describe('Bulgarian names', () => {
     expect(toBulgarian('Maria')).toBe('Мария');
     expect(toBulgarian('Toyota')).toBe('Тойота');
     expect(toBulgarian('Humanic')).toBe('Хуманик');
-    expect(toBulgarian('Jack Black')).toBe('Джак Блак');
+    expect(toBulgarian('Jack Black')).toBe('Джак Блек');
     expect(toBulgarian('Celio')).toBe('Селио');
     expect(toBulgarian('OMV')).toBe('ОМВ');
   });

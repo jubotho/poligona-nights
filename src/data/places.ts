@@ -288,7 +288,7 @@ export const BRAND_NAMES: Record<string, string> = {
   land: 'ленд', stone: 'стоун', animals: 'енимълс', minutes: 'минитс', boss: 'бос', taste: 'тейст', silver: 'силвър',
   antique: 'антик', sandwiches: 'сандвичи', computers: 'компютърс', machinery: 'машинъри', practice: 'практис', burger: 'бургер',
   burgers: 'бургери', donuts: 'донъти', sushi: 'суши', wok: 'уок', beer: 'бира', wine: 'вино', kitchen: 'кичън', bowling: 'боулинг',
-  tea: 'тий', eat: 'ийт', puzzle: 'пъзел', leather: 'ледър', print: 'принт', copy: 'копи', phone: 'фон', mobile: 'мобайл', tech: 'тек', pet: 'пет', planet: 'планет', vet: 'вет', dent: 'дент',
+  tea: 'тий', eat: 'ийт', puzzle: 'пъзел', leather: 'ледър', print: 'принт', copy: 'копи', phone: 'фон', mobile: 'мобайл', tech: 'тех', 'man truck': 'МАН Трък', pet: 'пет', planet: 'планет', vet: 'вет', dent: 'дент',
   // legal forms and the district's own names as their owners spell them in Latin
   eood: 'ЕООД', ood: 'ООД', ead: 'ЕАД', ad: 'АД', et: 'ЕТ', jsc: 'АД', llc: 'ООД', inc: 'инк', 'inc.': 'инк.', limited: 'лимитид',
   mladost: 'Младост', drujba: 'Дружба', druzhba: 'Дружба', tsarigradsko: 'Цариградско', shose: 'шосе', iztok: 'Изток',

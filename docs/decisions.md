@@ -28,6 +28,15 @@ arenas of cars, one day planes against planes), people stay ghosts to moving car
 police only chase and arrest, nobody is killed. This widens **A peaceful game**
 (2026-12-15): a gentle game is no longer the aim, a fun one is; the line is the person.
 
+**Latin names are read as Bulgarian writes them, and the code decides how.** Shown "Sofia
+Tech Park" read as "Теч Парк", the owner: "правилното е тех парк … може би има неща, за които
+се чудиш как е правилно, но може би и ти можеш да намериш информация в интернет с някакви
+нормални търсения … Така че се опитай сам да решиш тези въпроси. Няма да може човек да ги
+гледа". So every word of the store's Latin names was given its Bulgarian reading
+(`WORD_READINGS`: English in Bulgarian practical transcription, the established forms, other
+languages read in their own), brands looked up in how the Bulgarian press and the firms
+themselves write them; nobody reviews the list by hand.
+
 **The aerial photos, parked cars and tree crowns cover all of Sofia.** Asked why the Tab
 map showed photos only in a square round Poligona, and told it was the district's photos,
 the owner: "с колите също, имаме време, просто бъди сигурен, че следиш прогреса, процеса и

@@ -3,10 +3,14 @@
  * backwards (`sht → щ`, `zh → ж`, `ts → ц`, `yu → ю`, `ia` at a word's end → `ия`, …),
  * with English habits on top (`c` before e/i → ц, `w` → у, `j` → дж). Names read
  * otherwise (brands) come from an override table (`BRAND_NAMES`, src/data/places.ts),
- * looked up for the whole name, then for runs of its words. Cyrillic is kept as it is.
+ * looked up for the whole name, then for runs of its words; a word neither knows is
+ * looked up in `WORD_READINGS` (src/data/wordReadings.ts: English and other words of
+ * Sofia's names, as Bulgarian writes them: "Tech" → Тех), and only then read letter by
+ * letter. Cyrillic is kept as it is.
  */
 
 import { BRAND_NAMES, READING } from '../data/places';
+import { WORD_READINGS } from '../data/wordReadings';
 
 const LATIN = /[A-Za-zÀ-žḀ-ỿ]/;
 const CYRILLIC = /[\u0400-\u04ff]/;
@@ -74,6 +78,18 @@ function caseLike(source: string, word: string): string {
   return word;
 }
 
+/** One Latin word: a brand's reading, a known word's (a capital on each of its words: "EasyCredit" → Изи Кредит), or letter by letter. */
+function readWord(w: string, overrides: Record<string, string>): string {
+  const key = w.toLowerCase();
+  const brand = overrides[key];
+  if (brand !== undefined) return caseLike(w, brand);
+  const known = WORD_READINGS[key];
+  if (known === undefined) return caseLike(w, transliterateWord(w));
+  // initials said as words keep a capital each, not all ("SDI" → Ес Ди Ай)
+  const said = known.includes(' ') ? known : caseLike(w, known);
+  return /^[A-ZÀ-Þ]/.test(w) ? said.replace(/(^|\s)(\S)/g, (_, gap: string, c: string) => gap + c.toUpperCase()) : said;
+}
+
 const ROMAN = /^(?=[IVXLC])M{0,3}(C[MD]|D?C{0,3})(X[CL]|L?X{0,3})(I[XV]|V?I{0,3})$/;
 /** A web address said as written ("toner.bg"). */
 const DOMAIN = /\.(bg|com|net|org|eu|club|info|io)$/i;
@@ -131,7 +147,7 @@ export function toBulgarian(name: string, overrides: Record<string, string> = BR
       out.push(
         word
           .split(/([.-])/)
-          .map((w) => (hasLatin(w) ? caseLike(w, overrides[w.toLowerCase()] ?? transliterateWord(w)) : w))
+          .map((w) => (hasLatin(w) ? readWord(w, overrides) : w))
           .join(''),
       );
     }
