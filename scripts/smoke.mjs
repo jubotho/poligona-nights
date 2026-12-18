@@ -1069,7 +1069,7 @@ try {
   await shot('5c-achievements');
   const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_5')?.rect);
   if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
-  await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'ach_next'));
+  await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'page_next'));
   // an earned one's row makes its name the player's title; the save keeps it
   const wear = await game(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:hood.in.')));
   if (wear) await page.mouse.click(wear.rect.x + wear.rect.w / 2, wear.rect.y + wear.rect.h / 2);
@@ -1080,7 +1080,7 @@ try {
     return { title: window.__me.title, kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').title ?? '' };
   });
   check('an earned achievement chosen on its page is the player\'s title, kept in the save', !!wear && worn.title === wear.id.slice('title:'.length) && worn.kept === worn.title, JSON.stringify(worn));
-  const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_next')?.rect);
+  const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_next')?.rect);
   if (nextBtn) await page.mouse.click(nextBtn.x + nextBtn.w / 2, nextBtn.y + nextBtn.h / 2);
   await until(() => window.__me.page.first > 0);
   await shot('5d-achievements-hoods');
@@ -1476,6 +1476,40 @@ async function sharedChecks() {
     const still = await a.p.evaluate(() => window.__me.title);
     check('shared world: a title chosen is the server\'s, told back, and seen by the others under the name', !!id && mine === id && her.title === id && !!her.words && still === id, JSON.stringify({ id, mine, her, still }));
   }
+  // the players page: Ана pauses, ИГРАЧИТЕ lists both of them, Боби's row opens his profile as the server tells it, НАЗАД back
+  {
+    const click = async (p, id) => {
+      const r = await p.evaluate((id) => window.__me.ui.buttons.find((b) => b.id === id)?.rect, id);
+      if (r) await p.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+      return !!r;
+    };
+    const bobiId = await b.p.evaluate(() => window.__me.id);
+    await a.p.keyboard.press('Escape');
+    await a.p.waitForFunction(() => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === 'players'), null, { timeout: 5000 }).catch(() => {});
+    await click(a.p, 'players');
+    await a.p.waitForFunction((id) => window.__me.page.open === 'players' && window.__me.ui.buttons.some((b) => b.id === `player:${id}`), bobiId, { timeout: 5000 }).catch(() => {});
+    const listed = await a.p.evaluate(() => window.__me.ui.buttons.filter((b) => b.id.startsWith('player:')).length);
+    await a.p.screenshot({ path: `${outDir}/9a-players.jpg`, type: 'jpeg', quality: 80 });
+    await click(a.p, `player:${bobiId}`);
+    await a.p.waitForFunction((id) => window.__me.page.who === id, bobiId, { timeout: 5000 }).catch(() => {});
+    await a.p.waitForTimeout(300);
+    await a.p.screenshot({ path: `${outDir}/9b-profile.jpg`, type: 'jpeg', quality: 80 });
+    const his = await a.p.evaluate((id) => window.__game.slots.find((s) => s.id === id)?.profile.read() ?? null, bobiId);
+    const own = await b.p.evaluate(() => window.__me.profile.read());
+    await click(a.p, 'page_back');
+    await a.p.waitForFunction(() => !window.__me.page.who, null, { timeout: 5000 }).catch(() => {});
+    const back = await a.p.evaluate(() => ({ open: window.__me.page.open, who: window.__me.page.who }));
+    await click(a.p, 'page_back');
+    await a.p.waitForFunction(() => !window.__me.page.open, null, { timeout: 5000 }).catch(() => {});
+    await a.p.keyboard.press('Escape');
+    await a.p.waitForFunction(() => window.__me.state === 'playing' && !window.__me.halted, null, { timeout: 5000 }).catch(() => {});
+    const playing = await a.p.evaluate(() => window.__me.state === 'playing' && !window.__me.halted);
+    check(
+      "shared world: the players page lists everyone, a row opens that player's profile as the server tells it, НАЗАД back to the list",
+      listed === 2 && !!his && his.earned > 0 && his.counts.length === own.counts.length && his.newest[0] === own.newest[0] && back.open === 'players' && back.who === 0 && playing,
+      JSON.stringify({ listed, his, own: { earned: own.earned, newest: own.newest }, back, playing }),
+    );
+  }
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {
@@ -1778,6 +1812,30 @@ async function sharedChecks() {
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
     check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
+    // the players page by touch: ❚❚, ИГРАЧИТЕ, their own row opens their profile, НАЗАД back to the list, НАЗАД to the pause screen
+    const tapOn = async (id) => {
+      const r = await p.evaluate((id) => (window.__me.ui.buttons.find((b) => b.id === id) ?? window.__me.ui.touch?.buttons.find((b) => b.def.id === id))?.rect, id);
+      if (r) await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+      return !!r;
+    };
+    const waitOn = (fn, arg = null) => p.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).catch(() => {});
+    const meId = await p.evaluate(() => window.__me.id);
+    await waitOn(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'));
+    await tapOn('pause');
+    await waitOn(() => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === 'players'));
+    const listed = await tapOn('players');
+    await waitOn((id) => window.__me.page.open === 'players' && window.__me.ui.buttons.some((b) => b.id === `player:${id}`), meId);
+    await tapOn(`player:${meId}`);
+    await waitOn((id) => window.__me.page.who === id, meId);
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/10c-phone-profile.jpg`, type: 'jpeg', quality: 80 });
+    const shown = await p.evaluate(() => ({ open: window.__me.page.open, who: window.__me.page.who }));
+    await tapOn('page_back');
+    await waitOn(() => window.__me.page.open === 'players' && !window.__me.page.who);
+    const list = await p.evaluate(() => window.__me.page.open);
+    await tapOn('page_back');
+    await waitOn(() => !window.__me.page.open);
+    check('phone: the pause screen opens the players page, a row its profile, НАЗАД back to the list and the pause screen', listed && shown.open === 'players' && shown.who === meId && list === 'players' && !(await p.evaluate(() => window.__me.page.open)), JSON.stringify({ listed, shown, list }));
     await shut(ctx);
   }
 }

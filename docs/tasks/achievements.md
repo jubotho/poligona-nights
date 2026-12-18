@@ -72,7 +72,10 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
 4. **Together.** A chosen title under the name, a line to everyone when one is earned, a
    player's profile, achievements for two. Done: the title (any earned achievement's name,
    chosen by tapping its row on the page, kept in the save, under the name over the hero
-   for everyone: `s.title`, `who` in the snapshot).
+   for everyone: `s.title`, `who` in the snapshot); the players page, pause → ИГРАЧИТЕ in
+   the shared world (everyone in the city now, where they are, their title and how many
+   earned), a row opening that player's profile (`PROFILE`: a few counts, the newest earned;
+   `game/Profile.ts`, told as `who`).
 5. **Carried and compared.** The player's name and a 4-digit PIN carry progress to another
    device (the server counts wrong tries, so a PIN cannot be guessed by trying); the server
    remembers players, so leaderboards and "first on the server" can be. Done before

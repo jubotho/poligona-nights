@@ -66,8 +66,8 @@ export class Snapshots {
   private stats = new StatsSender();
   /** `achievements.earned` when the stats were last told. */
   private earnedTold = 0;
-  /** What each other player was last told to be (`WhoRow`'s JSON), by slot. */
-  private whoTold = new Map<number, string>();
+  /** What each other player was last told to be: their title, and the `WhoRow`'s JSON, by slot. */
+  private whoTold = new Map<number, { title: string; json: string }>();
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -116,16 +116,21 @@ export class Snapshots {
     const p: PlayerRow[] = [];
     const who: WhoRow[] = [];
     const here = new Set<number>();
+    // what the others are, now and then (one new here, or a title chosen, at once)
+    const due = this.count % NET.whoEvery === 0;
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
       const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor]);
       here.add(o.id);
-      const row: WhoRow = [o.id, o.title];
+      const told = this.whoTold.get(o.id);
+      if (told && !due && told.title === o.title) continue;
+      const pr = o.profile.read();
+      const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest];
       const json = JSON.stringify(row);
-      if (this.whoTold.get(o.id) === json) continue;
-      this.whoTold.set(o.id, json);
+      if (told?.json === json) continue;
+      this.whoTold.set(o.id, { title: o.title, json });
       who.push(row);
     }
     // one who left is told again if they come back

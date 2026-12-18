@@ -86,9 +86,11 @@ export type NpcNew = [number, string, { shirt: string; pants: string; skin: stri
 export type PlayerRow = [number, number, string, number, number, number, number, number, number, string];
 /**
  * What another player is, as others see it, sent when it changes (and the first time a
- * player is heard of): [slot, title (the id of the achievement they go by, '' none)].
+ * player is heard of): [slot, title (the id of the achievement they go by, '' none), how
+ * many achievements they earned, the counts of `PROFILE`, the newest earned (ids, newest
+ * first)]. See `game/Profile.ts`.
  */
-export type WhoRow = [number, string];
+export type WhoRow = [number, string, number, number[], string[]];
 /** A pickup: [id, def, x, y, active, tag]. */
 export type PickupRow = [number, string, number, number, number, string];
 

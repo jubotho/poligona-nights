@@ -1,55 +1,68 @@
 import { ACHIEVEMENT_GROUPS } from '../data/achievements';
+import { playersOf } from './Profile';
 import type { Slot } from './Slot';
 
-/** The pages over the pause screen, each opened by its button there. */
-export const PAUSE_PAGES = ['stats', 'achievements'] as const;
+/** The pages over the pause screen, each opened by its button there (the players' only in the shared world). */
+export const PAUSE_PAGES = ['stats', 'achievements', 'players'] as const;
 export type PageId = (typeof PAUSE_PAGES)[number];
 
 const isPage = (id: string): id is PageId => (PAUSE_PAGES as readonly string[]).includes(id);
 
 /** A row of an earned achievement is a button: the player goes by its name (or no more, if they did). */
 export const TITLE_CHOICE = 'title:';
+/** A row of the players page is a button: that player's profile (by their slot's id). */
+export const PLAYER_CHOICE = 'player:';
 
 /**
- * The page open over the pause screen (❚❚ → СТАТИСТИКА, ПОСТИЖЕНИЯ: `render/hud/StatsPage.ts`,
- * `AchievementsPage.ts`), and where the achievements page is: its tab (`ACHIEVEMENT_GROUPS`)
- * and its first row. The view only; its buttons' choices come here (`PlayerControls`), and
- * the one the world must hear (a title chosen) goes on as an intent.
+ * The page open over the pause screen (❚❚ → СТАТИСТИКА, ПОСТИЖЕНИЯ, ИГРАЧИТЕ:
+ * `render/hud/StatsPage.ts`, `AchievementsPage.ts`, `PlayersPage.ts`), and where it is: the
+ * achievements' tab (`ACHIEVEMENT_GROUPS`), the first row shown, whose profile is open. The
+ * view only; its buttons' choices come here (`PlayerControls`), and the one the world must
+ * hear (a title chosen) goes on as an intent.
  */
 export class PausePage {
   open: PageId | '' = '';
   tab = 0;
   first = 0;
-  /** Rows the achievements page shows at once (the view sets it as it lays them out). */
+  /** Rows the page shows at once (the view sets it as it lays them out). */
   rows = 8;
+  /** The player whose profile the players page shows (their slot's id; 0: the list of them). */
+  who = 0;
 
   constructor(private readonly s: Slot) {}
 
   close(): void {
     this.open = '';
+    this.who = 0;
   }
 
   /** A button's choice; false when it is none of the pages'. */
   choose(choice: string): boolean {
-    if (choice === 'page_back') this.open = '';
-    else if (isPage(choice)) {
+    // a profile goes back to the list of players, a page to the pause screen
+    if (choice === 'page_back') {
+      if (this.who) this.who = 0;
+      else this.open = '';
+    } else if (isPage(choice)) {
       this.open = choice;
       this.first = 0;
-    } else if (choice.startsWith('ach_tab_')) {
+      this.who = 0;
+    } else if (choice.startsWith(PLAYER_CHOICE)) this.who = Number(choice.slice(PLAYER_CHOICE.length)) || 0;
+    else if (choice.startsWith('ach_tab_')) {
       this.tab = Math.max(0, Math.min(ACHIEVEMENT_GROUPS.length - 1, Number(choice.slice('ach_tab_'.length)) || 0));
       this.first = 0;
     } else if (choice.startsWith(TITLE_CHOICE)) {
       const id = choice.slice(TITLE_CHOICE.length);
       this.s.controls.intend({ do: 'title', id: id === this.s.title ? '' : id });
-    } else if (choice === 'ach_prev') this.first = Math.max(0, this.first - this.rows);
-    else if (choice === 'ach_next') {
-      if (this.first + this.rows < this.inTab()) this.first += this.rows;
+    } else if (choice === 'page_prev') this.first = Math.max(0, this.first - this.rows);
+    else if (choice === 'page_next') {
+      if (this.first + this.rows < this.shown()) this.first += this.rows;
     } else return false;
     return true;
   }
 
-  /** How many achievements the tab open holds. */
-  private inTab(): number {
+  /** How many rows the page open holds: the achievements of its tab, or the players. */
+  private shown(): number {
+    if (this.open === 'players') return playersOf(this.s).length;
     const group = ACHIEVEMENT_GROUPS[this.tab]!.id;
     return this.s.g.achievements.list.filter((a) => a.group === group).length;
   }

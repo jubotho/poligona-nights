@@ -86,6 +86,8 @@ export const TEXT = {
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
+    /** The shared world: everyone in the city now, and each one's profile. */
+    playersPage: 'ИГРАЧИТЕ',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
@@ -125,6 +127,19 @@ export const TEXT = {
     titleIs: (name: string): string => `Титла: ${name}`,
     titleHow: 'Избери спечелено постижение за титла под името си',
     worn: 'ТВОЯТА ТИТЛА',
+  },
+
+  /** The players page (pause → ИГРАЧИТЕ) and a player's profile (its counts: `PROFILE` in `src/data/stats.ts`). */
+  players: {
+    title: 'ИГРАЧИТЕ',
+    now: (n: number): string => `${n} В ГРАДА`,
+    you: 'ТИ',
+    noTitle: 'без титла',
+    far: (m: number): string => (m < 1000 ? `на ${Math.round(m / 10) * 10} м` : `на ${(m / 1000).toFixed(1)} км`),
+    earned: (n: number): string => `★ ${n}`,
+    counts: 'В ГРАДА',
+    newest: 'НАЙ-НОВИ ПОСТИЖЕНИЯ',
+    none: 'Още няма спечелени',
   },
 
   /** The stats page (its rows: `STAT_PAGE` in `src/data/stats.ts`). */

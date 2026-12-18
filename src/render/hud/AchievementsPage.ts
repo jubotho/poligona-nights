@@ -4,7 +4,7 @@ import type { AchievementDef } from '../../data/achievements';
 import { TEXT } from '../../data/text';
 import { TITLE_CHOICE } from '../../game/PausePage';
 import type { Slot } from '../../game/Slot';
-import { AMBER, CYAN, DISPLAY, MONO, PINK, UI } from './kit';
+import { AMBER, CYAN, DISPLAY, MONO, PINK, UI, fit } from './kit';
 import type { HudKit } from './kit';
 import { shownCount } from './StatsPage';
 
@@ -15,14 +15,6 @@ const ROW = 50;
 const FOOT = 70;
 const WIDTH = 860;
 const GOLD = '#ffd34d';
-
-/** `text` cut to `w` in the canvas's current font, with an ellipsis. */
-function fit(c: CanvasRenderingContext2D, text: string, w: number): string {
-  if (c.measureText(text).width <= w) return text;
-  let s = text;
-  while (s.length > 1 && c.measureText(`${s}…`).width > w) s = s.slice(0, -1);
-  return `${s.trimEnd()}…`;
-}
 
 /** What the page shows a player's achievements as: the earned, as a set, made again only when one more is. */
 class Earned {
@@ -117,9 +109,9 @@ export class AchievementsPage {
     const pages = Math.max(1, Math.ceil(rows.length / page.rows));
     const at = Math.floor(first / page.rows) + 1;
     if (pages > 1) {
-      k.button(c, me, 'ach_prev', TEXT.achievements.prev, x0, by, 64 * u, bh, false);
+      k.button(c, me, 'page_prev', TEXT.achievements.prev, x0, by, 64 * u, bh, false);
       k.text(c, TEXT.achievements.page(at, pages), x0 + 110 * u, by + bh / 2 + 6 * u, `700 ${15 * u}px ${MONO}`, '#ffffff', 'center', false);
-      k.button(c, me, 'ach_next', TEXT.achievements.next, x0 + 156 * u, by, 64 * u, bh, false);
+      k.button(c, me, 'page_next', TEXT.achievements.next, x0 + 156 * u, by, 64 * u, bh, false);
     }
     k.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - 200 * u, by, 200 * u, bh, true);
   }

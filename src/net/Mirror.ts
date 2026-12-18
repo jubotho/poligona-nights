@@ -309,6 +309,8 @@ export class Mirror {
   private tellWho(o: Slot): void {
     const row = this.who.get(o.id);
     o.title = row?.[1] ?? '';
+    // their stats are not here: their profile is what was told
+    o.profile.told = { earned: row?.[2] ?? 0, counts: row?.[3] ?? [], newest: row?.[4] ?? [] };
   }
 
   private drop(o: Slot): void {

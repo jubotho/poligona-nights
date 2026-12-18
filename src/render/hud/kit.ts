@@ -12,6 +12,14 @@ export const GREEN = '#7ee081';
 export const PANEL = 'rgba(10,9,22,0.84)';
 export const TONE: Record<string, string> = { accept: GREEN, push: AMBER, ask: CYAN, decline: '#9aa0b4' };
 
+/** `text` cut to `w` in the canvas's current font, with an ellipsis. */
+export function fit(c: CanvasRenderingContext2D, text: string, w: number): string {
+  if (c.measureText(text).width <= w) return text;
+  let s = text;
+  while (s.length > 1 && c.measureText(`${s}…`).width > w) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
+}
+
 export function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const k = Math.min(r, w / 2, h / 2);
   c.beginPath();

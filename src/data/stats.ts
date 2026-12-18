@@ -19,6 +19,9 @@ export type StatRow =
   /** The model with the most of a family of sums (`drive.def.`): its name. */
   | { label: string; most: string };
 
+/** A row of a profile: a count, never a model's name. */
+export type ProfileRow = Exclude<StatRow, { most: string }>;
+
 export interface StatGroup {
   title: string;
   rows: StatRow[];
@@ -26,6 +29,23 @@ export interface StatGroup {
 
 /** Sofia's neighbourhoods, all of them. */
 const NEIGHBOURHOODS = DISTRICTS.districts.length;
+
+/**
+ * A player's profile, as everyone sees it (pause → ИГРАЧИТЕ → a player: `render/hud/PlayersPage.ts`):
+ * a few of the stats page's counts, told to the others' pages as they change (`game/Profile.ts`).
+ */
+export const PROFILE: ProfileRow[] = [
+  { label: 'Квартали', seen: 'district', of: NEIGHBOURHOODS },
+  { label: 'Улици', seen: 'street' },
+  { label: 'Изминат път', n: 'drive', unit: 'km' },
+  { label: 'Най-висока скорост', best: 'speed', unit: 'kmh' },
+  { label: 'Взривени коли', n: 'blown', unit: 'times' },
+  { label: 'Най-много звезди', best: 'stars', unit: 'stars' },
+  { label: 'Прелетени', n: 'fly', unit: 'km' },
+  { label: 'Помогнал на хора', n: 'jobs', unit: 'times' },
+  { label: 'Време в града', n: 'time', unit: 'min' },
+  { label: 'Изходено пеша', n: 'walk', unit: 'km' },
+];
 
 export const STAT_PAGE: StatGroup[] = [
   {

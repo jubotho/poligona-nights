@@ -8,6 +8,7 @@ import { Minimap } from './hud/Minimap';
 import { PhotoHud } from './hud/PhotoHud';
 import { StatsPage } from './hud/StatsPage';
 import { AchievementsPage } from './hud/AchievementsPage';
+import { PlayersPage } from './hud/PlayersPage';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
 import { TouchPad } from './hud/TouchPad';
@@ -29,6 +30,7 @@ export class HudRenderer {
   private readonly menus: Menus;
   private readonly statsPage: StatsPage;
   private readonly achievementsPage: AchievementsPage;
+  private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
@@ -40,6 +42,7 @@ export class HudRenderer {
     this.menus = new Menus(this.k, map, world);
     this.statsPage = new StatsPage(this.k);
     this.achievementsPage = new AchievementsPage(this.k);
+    this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
     this.photo = new PhotoHud(this.k, photos);
@@ -100,6 +103,7 @@ export class HudRenderer {
     if (me.state === 'paused') {
       if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
+      else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
       else this.menus.pause(c, me, w, h);
     }
     this.fps(c, me, w, h, perf);

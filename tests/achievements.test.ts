@@ -157,10 +157,10 @@ describe('the achievements page (pause → ПОСТИЖЕНИЯ)', () => {
     page.rows = 10;
     page.choose(`ach_tab_${ACHIEVEMENT_GROUPS.findIndex((g) => g.id === 'hoods')}`);
     const inTab = me.g.achievements.list.filter((a) => a.group === 'hoods').length;
-    for (let i = 0; i < 200; i++) page.choose('ach_next');
+    for (let i = 0; i < 200; i++) page.choose('page_next');
     expect(page.first).toBeLessThan(inTab);
     expect(page.first + page.rows).toBeGreaterThanOrEqual(inTab);
-    page.choose('ach_prev');
+    page.choose('page_prev');
     expect(page.first).toBe(Math.max(0, page.first));
     page.choose('ach_tab_99');
     expect(page.tab).toBe(ACHIEVEMENT_GROUPS.length - 1);
@@ -265,12 +265,58 @@ describe('a title: the name of one earned, under the player\'s', () => {
     const snaps = new Snapshots();
     const news = { cues: [], booms: [], pops: [] };
     const first = snaps.build(g, me, 0, null, news, []);
-    expect(first.who).toEqual([[you.id, '']]);
+    expect(first.who?.map((r) => r.slice(0, 2))).toEqual([[you.id, '']]);
     expect(snaps.build(g, me, 0, null, news, []).who).toBeUndefined();
     you.title = `hood.in.${you.districtNotice.here}`;
-    expect(snaps.build(g, me, 0, null, news, []).who).toEqual([[you.id, you.title]]);
+    expect(snaps.build(g, me, 0, null, news, []).who?.map((r) => r.slice(0, 2))).toEqual([[you.id, you.title]]);
     const yours = new Snapshots();
     expect(yours.build(g, you, 0, null, news, []).me.title).toBe(you.title);
     expect(yours.build(g, you, 0, null, news, []).me.title).toBeUndefined();
+  });
+});
+
+describe('a player\'s profile (pause → ИГРАЧИТЕ)', () => {
+  it('is told to the others as it changes, now and then; a title chosen at once', async () => {
+    const { NET } = await import('../src/data/net');
+    const { PROFILE } = await import('../src/data/stats');
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const snaps = new Snapshots();
+    const news = { cues: [], booms: [], pops: [] };
+    const build = () => snaps.build(g, me, 0, null, news, []);
+    const first = build().who!;
+    expect(first).toHaveLength(1);
+    const [id, title, earned, counts, newest] = first[0]!;
+    expect([id, title]).toEqual([you.id, '']);
+    expect(earned).toBe(you.stats.seen.achievement!.length);
+    expect(counts).toHaveLength(PROFILE.length);
+    expect(newest[0]).toBe(you.stats.seen.achievement!.at(-1));
+    // a count changes: told at the next round, not every snapshot
+    const at = PROFILE.findIndex((r) => 'n' in r && r.n === 'drive');
+    you.stats.n.drive = 1234;
+    expect(build().who).toBeUndefined();
+    let told: number[] | undefined;
+    for (let i = 0; i < NET.whoEvery && !told; i++) told = build().who?.[0]?.[3];
+    expect(told?.[at]).toBe(1200);
+    // a title, at once
+    you.title = `hood.in.${you.districtNotice.here}`;
+    expect(build().who?.[0]?.[1]).toBe(you.title);
+  });
+
+  it('opens from the players page and goes back to it', () => {
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    const page = me.page;
+    expect(page.choose('players')).toBe(true);
+    expect(page.open).toBe('players');
+    expect(page.choose(`player:${you.id}`)).toBe(true);
+    expect(page.who).toBe(you.id);
+    expect(page.choose('page_back')).toBe(true);
+    expect([page.open, page.who]).toEqual(['players', 0]);
+    expect(page.choose('page_back')).toBe(true);
+    expect(page.open).toBe('');
   });
 });
