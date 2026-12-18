@@ -8,7 +8,7 @@ import { matchPlaces, metres, nameAgreement } from '../scripts/places/match';
 import { runImport } from '../scripts/places/main';
 import { osmPieces } from '../scripts/places/osm';
 import type { ProgressState } from '../scripts/places/progress';
-import { imageSize } from '../scripts/places/photos';
+import { imageSize, resizePhoto } from '../scripts/places/photos';
 import { readStore } from '../scripts/places/store';
 import { summary } from '../scripts/places/summary';
 import MAP_AREA from '../src/data/mapArea.json';
@@ -263,6 +263,18 @@ describe('The places import', () => {
       expect(again.asked.filter((u) => u.includes('places.googleapis.com'))).toEqual([]);
     } finally {
       rmSync(d4, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!cwebp)('leaves out a photo cwebp cannot read, and goes on', async () => {
+    const d5 = mkdtempSync(join(tmpdir(), 'places-photo-'));
+    try {
+      // a JPEG header (SOF0, 64 x 48) over nothing a decoder can read
+      const bad = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 48, 0, 64, 3, 1, 0x22, 0]), Buffer.alloc(64, 0x55)]);
+      writeFileSync(join(d5, 'bad.jpg'), bad);
+      expect(await resizePhoto(join(d5, 'bad.jpg'), join(d5, 'photos'), 'n1', 0)).toBeNull();
+    } finally {
+      rmSync(d5, { recursive: true, force: true });
     }
   });
 

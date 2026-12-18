@@ -4,7 +4,7 @@
  * once by `cwebp` (libwebp-tools on the server). Served at `/photos/...`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PLACES_IMPORT } from '../../src/data/places';
@@ -53,8 +53,8 @@ function haveCwebp(): boolean {
 }
 
 /**
- * Makes the sizes of one photo that are not there yet. Returns the widths made or
- * already there, or null when the photo cannot be read or `cwebp` is missing.
+ * Makes the sizes of one photo that are not there yet. Returns the original's size, or
+ * null when the photo cannot be read (by us or by `cwebp`) or `cwebp` is missing.
  */
 export async function resizePhoto(original: string, photosDir: string, placeId: string, n: number): Promise<{ width: number; height: number } | null> {
   if (!existsSync(original)) return null;
@@ -66,8 +66,13 @@ export async function resizePhoto(original: string, photosDir: string, placeId: 
     if (existsSync(out)) continue;
     if (!haveCwebp()) return null;
     const tmp = `${out}.part`;
-    // never wider than the original
-    execFileSync('cwebp', ['-quiet', '-q', '78', '-mt', '-resize', String(Math.min(w, size.width)), '0', '-metadata', 'none', original, '-o', tmp]);
+    // never wider than the original; a picture cwebp cannot read (a CMYK JPEG) is left out
+    try {
+      execFileSync('cwebp', ['-quiet', '-q', '78', '-mt', '-resize', String(Math.min(w, size.width)), '0', '-metadata', 'none', original, '-o', tmp], { stdio: ['ignore', 'ignore', 'pipe'] });
+    } catch {
+      rmSync(tmp, { force: true });
+      return null;
+    }
     await rename(tmp, out);
   }
   return size;
