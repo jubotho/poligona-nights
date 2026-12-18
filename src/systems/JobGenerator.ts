@@ -1,13 +1,14 @@
 import { M } from '../core/math';
 import type { Rng } from '../core/math';
 import { getCharacter } from '../data/characters';
-import type { DialogTree } from '../data/dialogs';
+import type { DialogPhoto, DialogTree } from '../data/dialogs';
 import { ENCOUNTERS } from '../data/jobs';
 import type { JobPlace, JobSpot, JobTemplate, JobVariant } from '../data/jobs';
 import type { QuestDef, QuestStepDef } from '../data/quests';
 import type { PhaseId } from '../data/timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Place } from '../world/Places';
+import { districts } from '../world/Districts';
 import { closesAt } from '../world/placeFacts';
 import type { WeekTime } from '../world/placeFacts';
 
@@ -18,7 +19,7 @@ export const JOB_ACCEPTED = 'accepted';
 export interface PlaceSource {
   near(
     kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number,
-    opts?: { snap?: AnchorSpec['snap']; skip?: Set<string>; open?: WeekTime },
+    opts?: { snap?: AnchorSpec['snap']; skip?: Set<string>; open?: WeekTime; names?: string[]; cuisine?: string[]; ok?: (p: Place) => boolean },
   ): Place | null;
   around(base: Place, min: number, max: number, rnd: () => number, snap?: AnchorSpec['snap']): Place | null;
 }
@@ -76,7 +77,11 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
       p = base ? places.around(base, def.min, def.max, rnd, def.snap) : null;
     } else {
       const base = spots[def.from];
-      p = base ? places.near(def.kinds, base.x, base.y, def.min, def.max, rnd, { snap: def.snap, skip: used, open: def.open ? now : undefined }) : null;
+      const hood = base && def.otherDistrict ? districts().at(base.x, base.y)?.id : undefined;
+      const ok = hood ? (q: Place): boolean => (districts().at(q.x, q.y)?.id ?? hood) !== hood : undefined;
+      p = base
+        ? places.near(def.kinds, base.x, base.y, def.min, def.max, rnd, { snap: def.snap, skip: used, open: def.open ? now : undefined, names: def.names, cuisine: def.cuisine, ok })
+        : null;
     }
     if (!p) return null;
     spots[name] = p;
@@ -109,6 +114,8 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     const closes = now && closesAt(f, now);
     if (closes) vars[`${name}.closes`] = closes;
     if (f?.address) vars[`${name}.address`] = f.address;
+    const hood = districts().at(p.x, p.y);
+    if (hood) vars[`${name}.district`] = hood.short;
   }
   const fill = (s: string): string => s.replace(SLOT, (all, k: string) => vars[k] ?? all);
   // a line is picked among those this job can fill whole (`{to.closes}` only for a place whose hours are known)
@@ -145,9 +152,15 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     completeText: line(v.completeText), failText: line(t.failText), limit,
     ...(t.fragile ? { fragile: t.fragile } : {}),
   };
-  // the first place of the job with a photo: the player sees where they are sent
-  const shown = Object.entries(spots).find(([name, p]) => name !== 'giver' && p.fact?.photo);
-  const photo = shown && { src: shown[1].fact!.photo!.small, large: shown[1].fact!.photo!.large, author: shown[1].fact!.photo!.author, caption: shown[1].label };
+  // the first place of the job with a photo (else a chain's logo): the player sees where they are sent
+  const sent = Object.entries(spots).filter(([name]) => name !== 'giver').map(([, p]) => p);
+  const shot = sent.find((p) => p.fact?.photo);
+  const branded = sent.find((p) => p.fact?.logo);
+  const photo: DialogPhoto | undefined = shot
+    ? { src: shot.fact!.photo!.small, large: shot.fact!.photo!.large, author: shot.fact!.photo!.author, caption: shot.label }
+    : branded
+      ? { src: branded.fact!.logo!.src, large: branded.fact!.logo!.src, author: '', caption: branded.label, logo: true }
+      : undefined;
   const offerId = `${id}.offer`;
   const offer: DialogTree = {
     id: offerId,

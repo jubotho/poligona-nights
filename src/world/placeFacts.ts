@@ -19,6 +19,11 @@ export interface PlaceFact {
   address: string | null;
   /** Its first photo, served by our server, and who took it. */
   photo: { small: string; large: string; author: string } | null;
+  /** The chain it is a branch of (`Lidl`), and the chain's logo, served by our server. */
+  brand: string | null;
+  logo: { src: string; author: string } | null;
+  /** What it cooks, as OSM tags it (`pizza`, `sushi`, `kebab`…). */
+  cuisine: string[];
 }
 
 /**
@@ -46,6 +51,9 @@ export function factOf(r: PlaceRecord): PlaceFact {
     phone: r.phone,
     address: street ?? r.address,
     photo: p ? { small: p.small, large: p.large, author: p.author } : null,
+    brand: r.brand,
+    logo: r.logo ? { src: r.logo.src, author: r.logo.author } : null,
+    cuisine: r.cuisine ?? [],
   };
 }
 

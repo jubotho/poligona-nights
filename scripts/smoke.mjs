@@ -841,6 +841,27 @@ try {
   });
   check('the real neighbourhoods: walking into the next one names it', !!hood.start && !!hood.other && hood.told?.includes(hood.other), JSON.stringify(hood));
 
+  // ---- jobs further out (to 3 km): a ride into another neighbourhood; an errand to one chain's shop
+  const further = await game(() => {
+    const g = window.__game, me = window.__me;
+    const meet = (template) => {
+      if (me.player.vehicle) me.vehicleUse.leave(true);
+      const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+      me.player.place(home.x, home.y, 0);
+      me.encounters.reset();
+      return me.encounters.meet(8, 60, false, template);
+    };
+    g.clock.set(12, true);
+    const ride = meet('cross_town');
+    const to = ride && g.world.resolveAnchor(ride.quest.steps[0].at, false);
+    const out = { ride: !!ride, from: ride ? g.world.districtAt(ride.giver.at.x, ride.giver.at.y) : '', to: to ? g.world.districtAt(to.x, to.y) : '' };
+    const shop = meet('chain_errand');
+    out.shop = shop ? shop.quest.steps[0].at.label ?? shop.quest.steps[0].at.name : '';
+    me.encounters.reset();
+    return out;
+  });
+  check('jobs further out: a ride into another neighbourhood, an errand to one chain\'s shop', further.ride && !!further.to && further.to !== further.from && /Фантастико|Kaufland|Billa|Lidl|Еконт|Спиди|Speedy|Econt|easybox|Box/i.test(further.shop), JSON.stringify(further));
+
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
     const g = window.__game, me = window.__me, M = 14;

@@ -26,13 +26,14 @@ export function drawPlacePhoto(k: HudKit, c: CanvasRenderingContext2D, p: Dialog
   const img = image(p.src);
   if (!img) return;
   const u = k.u;
-  const maxW = (k.touch ? 200 : 260) * u,
-    maxH = (k.touch ? 140 : 180) * u;
+  // a chain's logo is a badge, a photo a picture
+  const maxW = (p.logo ? 110 : k.touch ? 200 : 260) * u,
+    maxH = (p.logo ? 70 : k.touch ? 140 : 180) * u;
   const s = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
   const w = img.naturalWidth * s,
     h = img.naturalHeight * s;
-  const pad = 6 * u,
-    foot = 30 * u;
+  const pad = (p.logo ? 10 : 6) * u,
+    foot = (p.logo ? 18 : 30) * u;
   const x = right - w - pad * 2 - 14 * u,
     y = bottom - h - pad - foot - 10 * u;
   c.save();
@@ -46,6 +47,10 @@ export function drawPlacePhoto(k: HudKit, c: CanvasRenderingContext2D, p: Dialog
   c.font = `600 ${11.5 * u}px ${UI}`;
   const caption = k.wrap(c, p.caption, w)[0] ?? '';
   k.text(c, caption, x + pad, y + pad + h + 14 * u, `600 ${11.5 * u}px ${UI}`, '#16151f', 'left', false);
+  if (p.logo) {
+    c.restore();
+    return;
+  }
   c.font = `${9 * u}px ${UI}`;
   const by = k.wrap(c, TEXT.hud.photoBy(p.author), w)[0] ?? '';
   k.text(c, by, x + pad, y + pad + h + 26 * u, `${9 * u}px ${UI}`, 'rgba(22,21,31,0.6)', 'left', false);

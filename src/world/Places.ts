@@ -83,18 +83,30 @@ export class Places {
    */
   near(
     kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number,
-    opts: { snap?: AnchorSpec['snap']; skip?: Set<string>; ok?: (p: Place) => boolean; open?: WeekTime } = {},
+    opts: { snap?: AnchorSpec['snap']; skip?: Set<string>; ok?: (p: Place) => boolean; open?: WeekTime; names?: string[]; cuisine?: string[] } = {},
   ): Place | null {
     const found = this.found;
     found.length = 0;
     for (const k of kinds) this.picker(k).within(x, y, max * M, found);
+    const facts = this.facts;
+    const factOf = (lm: Landmark): PlaceFact | undefined => facts?.get(landmarkRef(lm)) ?? undefined;
+    if (opts.names || opts.cuisine) {
+      // only those of a name (a chain), or that cook it
+      const names = opts.names?.map((n) => n.toLowerCase()) ?? [];
+      const keep = found.filter((lm) => {
+        const f = factOf(lm);
+        const cooks = opts.cuisine && f?.cuisine?.some((c) => opts.cuisine!.includes(c));
+        const called = [lm.name, f?.name, f?.brand].some((n) => n && names.some((w) => n.toLowerCase().includes(w)));
+        return cooks || called;
+      });
+      found.length = 0;
+      found.push(...keep);
+    }
     // shuffled from the seed: every candidate as likely, the same ones for the same seed
     for (let i = found.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));
       [found[i], found[j]] = [found[j]!, found[i]!];
     }
-    const facts = this.facts;
-    const factOf = (lm: Landmark): PlaceFact | undefined => facts?.get(landmarkRef(lm)) ?? undefined;
     let list: Landmark[] = found;
     const open = opts.open;
     if (open && facts) {

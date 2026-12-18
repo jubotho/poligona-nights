@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/math';
 import { CHARACTER_BY_ID } from '../src/data/characters';
-import { JOB_TEMPLATES } from '../src/data/jobs';
+import { JOB_REACH, JOB_TEMPLATES } from '../src/data/jobs';
+import type { JobPlace } from '../src/data/jobs';
+import { districts } from '../src/world/Districts';
 import { PLACE_KINDS } from '../src/data/placeKinds';
 import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
@@ -98,13 +100,44 @@ describe('Jobs on the street', () => {
   });
 
   it('makes jobs out of every template and variant, all over the real district', () => {
+    let named = 0;
     for (const t of JOB_TEMPLATES) {
-      t.variants.forEach((_, vi) => {
+      t.variants.forEach((v, vi) => {
+        // a job for places of one name (the airport, a chain) is made where they are: is one on this map?
+        const defs = Object.values({ ...t.places, ...v.places }).filter((d): d is JobPlace => 'kinds' in d && !!d.names);
+        const here = defs.every((d) => world.landmarks.some((l) => d.kinds.includes(l.kind) && d.names!.some((n) => l.name.toLowerCase().includes(n.toLowerCase()))));
+        if (!here) return;
+        if (defs.length) named++;
         const { jobs, tries } = jobsOf(t, vi);
         expect(tries, `${t.id}/${vi}: someone to ask`).toBeGreaterThanOrEqual(centres.length * 3);
         expect(jobs.length / tries, `${t.id}/${vi}: jobs made`).toBeGreaterThan(0.7);
       });
     }
+    expect(named, 'jobs for places of one name the district has').toBeGreaterThan(2);
+  });
+
+  it('keeps every place of a job within 3 km of the one before it (the owner\'s reach)', () => {
+    for (const t of JOB_TEMPLATES) {
+      for (const v of [{ places: t.places }, ...t.variants]) {
+        for (const [name, d] of Object.entries(v.places ?? {})) expect(d.max, `${t.id}: ${name}`).toBeLessThanOrEqual(JOB_REACH);
+      }
+    }
+  });
+
+  it('sends a ride across town into another neighbourhood, and names it', () => {
+    const t = JOB_TEMPLATES.find((j) => j.id === 'cross_town')!;
+    const { jobs } = jobsOf(t, 0, 4);
+    expect(jobs.length).toBeGreaterThan(5);
+    let named = 0;
+    for (const j of jobs) {
+      const to = j.quest.steps[0]!.at!;
+      const p = world.resolveAnchor(to, false);
+      const from = districts().at(j.giver.at.x, j.giver.at.y)?.id;
+      const there = districts().at(p.x, p.y)?.id;
+      if (from && there) expect(there, 'another neighbourhood').not.toBe(from);
+      if (/в (ж\.к\. |кв\. )?[А-Я]/.test(j.offer.nodes.ask!.text) && there) named++;
+    }
+    expect(named).toBeGreaterThan(0);
   });
 
   it('names only real places a player can get to, within the template’s distances', () => {
@@ -233,7 +266,7 @@ describe('Jobs and the places store', () => {
   const day: [number, number][][] = Array.from({ length: 7 }, () => [[480, 1200]]);
   const fake = (id: string): PlaceFact => {
     const odd = Number(id.slice(1)) % 2 === 1;
-    return { id, name: `Аптека ${id}`, hours: odd ? night : day, phone: null, address: 'ул. Тестова 1', photo: odd ? { small: `/photos/${id}-0-320.webp`, large: `/photos/${id}-0-1024.webp`, author: 'Тест' } : null };
+    return { id, name: `Аптека ${id}`, hours: odd ? night : day, phone: null, address: 'ул. Тестова 1', photo: odd ? { small: `/photos/${id}-0-320.webp`, large: `/photos/${id}-0-1024.webp`, author: 'Тест' } : null, brand: null, logo: null, cuisine: [] };
   };
   const at23 = { day: 2, minute: 23 * 60 };
 
@@ -287,5 +320,32 @@ describe('Jobs and the places store', () => {
       expect(j.offer.nodes.ask!.text).not.toMatch(/\{/);
       expect(j.offer.nodes.ask!.photo).toBeUndefined();
     }
+  });
+});
+
+describe('Jobs by chain and cuisine', () => {
+  it('finds what a place cooks in the store, and pins a chain\'s logo where there is no photo', () => {
+    const withFacts = new Places(world);
+    // every restaurant cooks sushi and is a chain with a logo, by the store
+    withFacts.facts = {
+      get: (id) => ({ id, name: `Суши ${id}`, hours: null, phone: null, address: null, photo: null, brand: 'Суши Мания', logo: { src: '/photos/logo-Q1-256.webp', author: '' }, cuisine: ['sushi'] }),
+    };
+    const t = JOB_TEMPLATES.find((j) => j.id === 'food_craving')!;
+    const vi = t.variants.findIndex((v) => v.places?.to && 'cuisine' in v.places.to && v.places.to.cuisine?.includes('sushi'));
+    let made = 0;
+    for (const c of centres) {
+      for (let s = 1; s <= 3; s++) {
+        const rng = new Rng(s * 31 + 7);
+        const rnd = (): number => rng.next();
+        const at = withFacts.near(t.giver.at, c.x, c.y, 45, 140, rnd) ?? withFacts.beside(t.giver.at, c.x, c.y, 45, 140, rnd);
+        const job = at && makeJob(t, at, withFacts, rng, `job${s}`, vi, { day: 4, minute: 13 * 60 });
+        if (!job) continue;
+        made++;
+        const pin = job.offer.nodes.ask!.photo!;
+        expect(pin.logo).toBe(true);
+        expect(pin.src).toBe('/photos/logo-Q1-256.webp');
+      }
+    }
+    expect(made).toBeGreaterThan(5);
   });
 });

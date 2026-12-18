@@ -29,6 +29,8 @@ export interface DialogPhoto {
   author: string;
   /** What it shows. */
   caption: string;
+  /** A chain's logo, not a photo of the place: drawn smaller, on white, with no one's name. */
+  logo?: boolean;
 }
 
 export interface DialogNode {
