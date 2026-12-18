@@ -44,6 +44,8 @@ export class Messages {
   update(): void {
     const s = this.s;
     if (this.pager && s.g.uiTime - this.pager.born > this.pager.life) this.pager = null;
+    // taken down here too, not only when drawn: the game server draws nothing, and the next banner waits for this one
+    if (this.banner && s.g.uiTime - this.banner.born > this.banner.life) this.banner = null;
     if (!this.pager && this.queue.length && !s.dialog.active && s.state === 'playing') {
       const next = this.queue.shift()!;
       this.pager = { ...next, born: s.g.uiTime, life: 3.2 + next.text.length * 0.05 };

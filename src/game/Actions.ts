@@ -112,7 +112,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   giveVehicle(s, a) {
     const v = s.garage.give(a.vehicle, s.g.world.resolveAnchor(a.at), a.color);
-    s.messages.notify(TEXT.notice.carBought(v.def.name), '#7ee081');
+    s.messages.notify(a.where ? TEXT.notice.carWaits(v.def.name, a.where) : TEXT.notice.carBought(v.def.name), '#7ee081');
   },
   repairVehicle(s) {
     const v = s.vehicleUse.ownCar();

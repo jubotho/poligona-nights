@@ -28,7 +28,13 @@ export interface SightsTold {
   kinds: Partial<Record<SightKind, number>>;
   /** By neighbourhood id: [its sights, its named streets]. */
   districts: Record<string, [number, number]>;
+  /** The parks and monuments by name (each has an achievement of its own): [id, name]. */
+  named: Partial<Record<NamedKind, [string, string][]>>;
 }
+
+/** The kinds of sight a page knows by name. */
+export const NAMED_KINDS = ['park', 'monument'] as const;
+export type NamedKind = (typeof NAMED_KINDS)[number];
 
 /** The side of a cell of the lookup grid. */
 const CELL = 250 * M;
@@ -82,9 +88,12 @@ export class Sights {
   private readonly streets = new Map<string, number>();
   private told: SightsTold | null = null;
   private readonly out: Sight[] = [];
+  /** Counts each load (what is built from the sights is built again: `AchievementBook`). */
+  rev = 0;
 
   /** The sights, and the named streets of `roads` (the whole map's) by neighbourhood. */
   load(defs: readonly SightDef[], roads: readonly Road[]): void {
+    this.rev++;
     const ds = districts();
     for (const d of defs) {
       const rings = (d.rings ?? []).map((r) => r.map(([lat, lon]) => project(lat, lon)));
@@ -148,7 +157,17 @@ export class Sights {
     const s = new Sights();
     s.told = told;
     s.kinds = told.kinds;
+    s.rev = 1;
     return s;
+  }
+
+  /** The parks or the monuments, [id, name], by name. */
+  named(kind: NamedKind): readonly [string, string][] {
+    if (this.told) return this.told.named[kind] ?? [];
+    return [...this.byId.values()]
+      .filter((s) => s.kind === kind)
+      .map((s): [string, string] => [s.id, s.name])
+      .sort((a, b) => a[1].localeCompare(b[1], 'bg') || (a[0] < b[0] ? -1 : 1));
   }
 
   /** The sights a body on the ground at (x, y) has come to (the same array each call: read it at once). */
@@ -191,8 +210,9 @@ export class Sights {
   /** What a player's page is told. */
   tell(): SightsTold {
     if (this.told) return this.told;
-    const out: SightsTold = { kinds: {}, districts: {} };
+    const out: SightsTold = { kinds: {}, districts: {}, named: {} };
     for (const k of SIGHT_KINDS) if (this.kinds[k]) out.kinds[k] = this.kinds[k];
+    for (const k of NAMED_KINDS) out.named[k] = [...this.named(k)];
     for (const d of new Set([...this.inDistrict.keys(), ...this.streets.keys()])) out.districts[d] = [this.sightsIn(d), this.streetsIn(d)];
     return out;
   }

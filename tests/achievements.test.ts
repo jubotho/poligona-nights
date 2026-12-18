@@ -1,0 +1,147 @@
+// Achievements: data (src/data/achievements.ts), the book of them all (game/AchievementBook.ts,
+// with the ones made from the map) and a player earning them (game/Achievements.ts).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { AudioSynth } from '../src/core/AudioSynth';
+import { InputManager } from '../src/core/InputManager';
+import { ACHIEVEMENTS, ACHIEVEMENT_GROUPS } from '../src/data/achievements';
+import { SIGHTS } from '../src/data/sightsData';
+import { VEHICLE_BY_ID } from '../src/data/vehicles';
+import { Game } from '../src/Game';
+import { goalKey } from '../src/game/AchievementBook';
+import { AchievementBook } from '../src/game/AchievementBook';
+import { ACTIONS } from '../src/game/Actions';
+import type { Slot } from '../src/game/Slot';
+import { STAT_KEYS, knownStat } from '../src/game/Tally';
+import { districts } from '../src/world/Districts';
+import { parseOsm } from '../src/world/OsmParser';
+import type { OsmData } from '../src/world/OsmParser';
+import { Sights } from '../src/world/Sights';
+import type { SightsTold } from '../src/world/Sights';
+import { WorldMap } from '../src/world/WorldMap';
+
+const osm = JSON.parse(readFileSync(fileURLToPath(new URL('../data/map/osm.json', import.meta.url)), 'utf8')) as OsmData;
+const world = new WorldMap(parseOsm(osm), 'baked');
+
+function play(): { g: Game; me: Slot } {
+  const g = new Game(world, new AudioSynth(), 7);
+  g.sights.load(SIGHTS, world.roads);
+  const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+  me.state = 'playing';
+  return { g, me };
+}
+
+function run(g: Game, seconds: number): void {
+  for (let i = 0; i < seconds * 60; i++) {
+    // the clock banners keep, as the game server moves it
+    g.uiTime += 1 / 60;
+    g.step(1 / 60);
+    for (const s of g.slots) s.input.endFrame();
+  }
+}
+
+describe('the achievements as data', () => {
+  it('are each once, in a group of the page, named and said in Bulgarian, reading a stat that is counted', () => {
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
+    const groups = new Set(ACHIEVEMENT_GROUPS.map((g) => g.id));
+    for (const a of ACHIEVEMENTS) {
+      expect(groups.has(a.group), a.id).toBe(true);
+      expect(a.name, a.id).toMatch(/[А-Яа-я]/);
+      expect(a.text, a.id).toMatch(/[А-Яа-я]/);
+      const [map, key] = goalKey(a.goal);
+      if (map === 'seen') expect((STAT_KEYS.seen as readonly string[]).includes(key), a.id).toBe(true);
+      else expect(knownStat(map, key), a.id).toBe(true);
+    }
+  });
+
+  it('reward with verbs a quest has, and with cars that exist', () => {
+    for (const a of ACHIEVEMENTS)
+      for (const r of a.reward ?? []) {
+        expect(ACTIONS[r.do], a.id).toBeTruthy();
+        if (r.do === 'giveVehicle') expect(VEHICLE_BY_ID[r.vehicle], a.id).toBeTruthy();
+      }
+  });
+
+  it('start with about sixty written, about one in seven secret', () => {
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(55);
+    const secret = ACHIEVEMENTS.filter((a) => a.secret).length / ACHIEVEMENTS.length;
+    expect(secret).toBeGreaterThan(0.1);
+    expect(secret).toBeLessThan(0.2);
+  });
+});
+
+describe('the book of them all', () => {
+  const sights = new Sights();
+  sights.load(SIGHTS, world.roads);
+  const book = new AchievementBook(sights);
+
+  it('makes three for a neighbourhood with streets, one for every park and monument', () => {
+    const hoods = districts().list;
+    const parks = SIGHTS.filter((s) => s.kind === 'park').length;
+    const monuments = SIGHTS.filter((s) => s.kind === 'monument').length;
+    const withStreets = hoods.filter((d) => sights.streetsIn(d.id) >= 2).length;
+    expect(withStreets).toBeGreaterThan(3);
+    expect(book.list.length).toBe(ACHIEVEMENTS.length + hoods.length + 2 * withStreets + parks + monuments);
+    expect(new Set(book.list.map((a) => a.id)).size).toBe(book.list.length);
+    // the ones made from the map are said in Bulgarian too
+    for (const a of book.list) expect(a.name, a.id).toMatch(/[А-Яа-я]/);
+  });
+
+  it('is the same on a page, built from what it is told', () => {
+    const page = new AchievementBook(Sights.fromTold(JSON.parse(JSON.stringify(sights.tell())) as SightsTold));
+    expect(page.list.map((a) => [a.id, a.name, book.need(a)])).toEqual(book.list.map((a) => [a.id, a.name, page.need(a)]));
+    for (const a of book.list) expect(page.need(a), a.id).toBe(book.need(a));
+    const all = book.get('city.metroAll')!;
+    expect(book.need(all)).toBe(SIGHTS.filter((s) => s.kind === 'metro').length);
+  });
+});
+
+describe('a player earning them', () => {
+  it('earns one as its stat gets there, once: pays it, shows the banner, plays the sound', () => {
+    const { g, me } = play();
+    const audio = me.audio as AudioSynth & { achievement: () => void };
+    let sounds = 0;
+    audio.achievement = () => sounds++;
+    // the neighbourhood the game starts in, earned as soon as it is named: its banner first
+    run(g, 3);
+    expect(me.achievements.has(`hood.in.${me.districtNotice.here}`)).toBe(true);
+    run(g, 10);
+    expect(me.messages.banner).toBeNull();
+    sounds = 0;
+    me.stats.n.drive = 999;
+    run(g, 1);
+    expect(me.achievements.has('road.km1')).toBe(false);
+    const cash = me.player.cash;
+    me.tally.add('drive', 2);
+    run(g, 1);
+    expect(me.achievements.has('road.km1')).toBe(true);
+    expect(me.player.cash - cash).toBeGreaterThanOrEqual(100);
+    expect(me.messages.banner?.subtitle).toContain('Първи километър');
+    expect(sounds).toBe(1);
+    me.tally.add('drive', 2);
+    run(g, 5);
+    expect(me.stats.seen.achievement!.filter((id) => id === 'road.km1')).toHaveLength(1);
+  });
+
+  it('earns those a save already reached on joining, told in one banner when they are many', () => {
+    const { g, me } = play();
+    me.stats = { n: { drive: 60_000, walk: 2000, taken: 30, jobs: 2 }, best: { speed: 210 }, seen: {} };
+    run(g, 1);
+    for (const id of ['road.km1', 'road.km50', 'road.walk1', 'mis.take1', 'mis.take25', 'work.job1', 'road.speed100', 'road.speed200'])
+      expect(me.achievements.has(id), id).toBe(true);
+    expect(me.messages.banner?.title).toMatch(/ПОСТИЖЕНИЯ/);
+  });
+
+  it('earns a park come to, and a secret one gives the car it promises', () => {
+    const { g, me } = play();
+    run(g, 1);
+    const park = g.sights.named('park')[0]!;
+    me.tally.found('park', park[0], '');
+    me.tally.add('drive.of.cop', 100_000);
+    run(g, 1);
+    expect(me.achievements.has(`park.${park[0]}`)).toBe(true);
+    expect(me.achievements.has('mis.cop100')).toBe(true);
+    expect(me.garage.cars.some((v) => v.def.id === 'police')).toBe(true);
+  });
+});

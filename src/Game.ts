@@ -28,6 +28,7 @@ import { Places } from './world/Places';
 import { Rooms } from './world/Rooms';
 import type { RoomTold } from './world/Rooms';
 import { Sights } from './world/Sights';
+import { AchievementBook } from './game/AchievementBook';
 import type { SightsTold } from './world/Sights';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
@@ -106,6 +107,8 @@ export class Game {
    * a page in the shared world is told only how many.
    */
   readonly sights: Sights;
+  /** Every achievement, the written and those made from the map (`game/AchievementBook.ts`); each player's are `slot.achievements`. */
+  readonly achievements: AchievementBook;
 
   /** Simulation time in seconds. */
   time = 0;
@@ -129,6 +132,7 @@ export class Game {
     this.rng = new Rng(seed);
     this.places = new Places(world);
     this.sights = told?.sights ? Sights.fromTold(told.sights) : new Sights();
+    this.achievements = new AchievementBook(this.sights);
     this.clock = new DayClock((ph) => {
       this.broadcast('TIME_OF_DAY_CHANGED', { phase: ph.id });
       for (const s of this.slots) if (s.state === 'playing') s.messages.notify(ph.name, ph.accent);

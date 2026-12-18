@@ -57,6 +57,15 @@ const loadsFailed = [];
 const began = Date.now();
 /** Pages being closed: what they were still fetching (a body someone near began to wear) is cut off, which is no error of the game. */
 const closing = new WeakSet();
+/** Load a page again: what it was still fetching is cut off as it goes, no error of the game either. */
+async function reloaded(p) {
+  closing.add(p);
+  try {
+    await p.reload();
+  } finally {
+    closing.delete(p);
+  }
+}
 /** Close a page, or a context with its pages. */
 async function shut(x) {
   for (const p of typeof x.pages === 'function' ? x.pages() : [x]) closing.add(p);
@@ -95,7 +104,7 @@ try {
   await page.goto(game0);
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   await game(() => localStorage.clear());
-  await page.reload();
+  await reloaded(page);
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   const boot = await game(() => ({ state: window.__me.state, view: window.__me.views.current.id }));
   check('boots to the menu, in third person', boot.state === 'menu' && boot.view === 'shoulder', `view ${boot.view}`);
@@ -1038,6 +1047,10 @@ try {
   await until(() => window.__me.state === 'paused' && window.__me.session.hasSave);
   const pause = await game(() => ({ state: window.__me.state, saved: window.__me.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
+  // achievements: the neighbourhood the game starts in is earned within moments, paid and kept in the save
+  const earned = await game(() => ({ ids: window.__me.stats.seen.achievement ?? [], kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats?.seen?.achievement ?? [], book: window.__game.achievements.list.length }));
+  // (the district's map: its neighbourhoods have streets, the rest of Sofia only its parks and monuments)
+  check('achievements: one is earned as soon as its stat gets there, and kept in the save', earned.ids.some((id) => id.startsWith('hood.in.')) && earned.kept.some((id) => id.startsWith('hood.in.')) && earned.kept.every((id) => earned.ids.includes(id)) && earned.book > 500, JSON.stringify({ earned: earned.ids.length, kept: earned.kept.length, book: earned.book, ids: earned.ids.slice(0, 8) }));
   // the stats page: its button on the pause screen, Esc back to the pause screen
   const statsBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'stats')?.rect);
   if (statsBtn) await page.mouse.click(statsBtn.x + statsBtn.w / 2, statsBtn.y + statsBtn.h / 2);
@@ -1382,14 +1395,15 @@ async function sharedChecks() {
   check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
 
   // the server counts a player's stats and tells their page what changed; the page saves them
-  await a.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 1 && (window.__me.stats.seen.district?.length ?? 0) > 0 && (window.__me.stats.seen.region?.length ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
+  await a.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 1 && (window.__me.stats.seen.district?.length ?? 0) > 0 && (window.__me.stats.seen.region?.length ?? 0) > 0 && (window.__me.stats.seen.achievement?.length ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
   const told = await a.p.evaluate(() => {
     window.__me.session.save();
     const kept = JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats ?? {};
-    return { time: window.__me.stats.n.time ?? 0, districts: window.__me.stats.seen.district?.length ?? 0, regions: window.__me.stats.seen.region?.length ?? 0, sights: window.__game.sights.count('monument'), kept: kept.n?.time ?? 0 };
+    return { time: window.__me.stats.n.time ?? 0, districts: window.__me.stats.seen.district?.length ?? 0, regions: window.__me.stats.seen.region?.length ?? 0, sights: window.__game.sights.count('monument'), kept: kept.n?.time ?? 0, earned: window.__me.stats.seen.achievement?.length ?? 0, book: window.__game.achievements.list.length };
   });
   check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
   check("shared world: the server finds the sights round a player (the region they stand in), the page is told how many there are", told.regions > 0 && told.sights > 100, JSON.stringify(told));
+  check('shared world: the server earns the achievements, the page is told them and knows the same book', told.earned > 0 && told.book > 500, JSON.stringify(told));
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {
