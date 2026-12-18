@@ -125,8 +125,9 @@ export class Photos {
   }
 
   /**
-   * A picture still waiting for a tap is let go: photo mode closed (the next tap is play,
-   * never a share sheet in the middle of it) or another picture was taken.
+   * A picture still waiting for a tap is let go: photo mode closed back into play (the next
+   * tap is play, never a share sheet in the middle of it) or another picture was taken. Over
+   * a monument's card the next tap may share it.
    */
   drop(): void {
     const w = this.waiting;

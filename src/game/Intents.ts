@@ -21,7 +21,9 @@ export type Intent =
   | { do: 'waypoint'; x: number; y: number; r: number }
   | { do: 'halt'; on: boolean }
   /** Go by this achievement's name (one earned; `''`: by none). */
-  | { do: 'title'; id: string };
+  | { do: 'title'; id: string }
+  /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
+  | { do: 'snap'; yaw: number; pitch: number; dist: number };
 
 const finite = (...xs: unknown[]): boolean => xs.every((x) => typeof x === 'number' && Number.isFinite(x));
 
@@ -43,6 +45,8 @@ export function isIntent(it: unknown): it is Intent {
       return typeof o.on === 'boolean';
     case 'title':
       return typeof o.id === 'string' && o.id.length <= 80;
+    case 'snap':
+      return finite(o.yaw, o.pitch, o.dist);
     default:
       return false;
   }
@@ -85,6 +89,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       if (s.state === 'menu') return false;
       s.state = it.on ? 'paused' : 'playing';
       return true;
+    case 'snap':
+      return s.sightseeing.snap(it.yaw, it.pitch, it.dist);
     case 'title':
       if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;

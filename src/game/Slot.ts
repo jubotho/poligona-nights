@@ -25,6 +25,7 @@ import { Interaction } from './Interaction';
 import { Messages } from './Messages';
 import { PlayerControls } from './PlayerControls';
 import { PhotoMode } from './PhotoMode';
+import { Sightseeing } from './Sightseeing';
 import { PlayerLife } from './PlayerLife';
 import { Presentation } from './Presentation';
 import { Session } from './Session';
@@ -99,6 +100,8 @@ export class Slot {
   readonly presentation: Presentation;
   /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
   readonly photo: PhotoMode;
+  /** The monuments in their pictures: found, and told of (`game/Sightseeing.ts`). */
+  readonly sightseeing: Sightseeing;
   /** Counting what they do into `stats`: km, cars, stars, neighbourhoods… */
   readonly tally: Tally;
   /** Their achievements: earned from `stats` as they change, paid and told (`game/Achievements.ts`). */
@@ -159,6 +162,7 @@ export class Slot {
     this.session = new Session(this);
     this.presentation = new Presentation(this);
     this.photo = new PhotoMode(this);
+    this.sightseeing = new Sightseeing(this);
     this.story = new StoryHost(this);
     this.wanted = new WantedSystem(this);
     this.quests = new QuestSystem(this.story);
@@ -303,6 +307,7 @@ export class Slot {
     this.income.update(dtFixed);
     this.session.update(dtFixed);
     this.tally.update(dt);
+    this.sightseeing.update();
     this.achievements.update(dt);
   }
 

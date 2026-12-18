@@ -2,11 +2,14 @@ import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
-import { DISPLAY, UI, MONO, TONE, rr } from './kit';
+import { DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
 import { drawPlacePhoto } from './placePhoto';
 import type { HudKit } from './kit';
 
-/** The conversation box with portraits, typewriter text and choices. */
+/** A card's colour (a photographed monument): the red of its column. */
+const CARD = '#ff5a66';
+
+/** The conversation box with portraits, typewriter text and choices; a card (`DialogNode.card`) has its heading in place of a speaker. */
 export class DialogBox {
   constructor(
     private readonly k: HudKit,
@@ -17,7 +20,9 @@ export class DialogBox {
     const node = d.node;
     if (!node) return;
     const u = this.k.u;
+    const card = node.card;
     const ch = getCharacter(node.speaker);
+    const color = card ? CARD : ch.color;
     const pw = Math.min(900 * u, w - 32);
     const portrait = 150 * u;
     const pad = 18 * u;
@@ -28,7 +33,11 @@ export class DialogBox {
     const lineH = 24 * u,
       choiceH = 34 * u;
     const nChoices = d.choices.length;
-    const ph = Math.max(portrait + pad * 2, 62 * u + lines.length * lineH + (nChoices ? nChoices * choiceH + 14 * u : 26 * u) + pad);
+    const source = card?.from ? TEXT.sights.from(card.from) : '';
+    const sourceH = source ? 20 * u : 0;
+    // where the words begin: under a card's heading and what it is
+    const top = (card ? 80 : 62) * u;
+    const ph = Math.max(portrait + pad * 2, top + lines.length * lineH + sourceH + (nChoices ? nChoices * choiceH + 14 * u : 26 * u) + pad);
     const x = w / 2 - pw / 2,
       y = h - ph - 18;
     me.ui.dialogRect = { x, y, w: pw, h: ph };
@@ -39,28 +48,39 @@ export class DialogBox {
     rr(c, x + 5, y + 6, pw, ph, 12);
     c.fillStyle = 'rgba(0,0,0,0.5)';
     c.fill();
-    this.k.panel(c, x, y, pw, ph, ch.color, 12);
+    this.k.panel(c, x, y, pw, ph, color, 12);
     if (node.photo) drawPlacePhoto(this.k, c, node.photo, x + pw, y);
     // pager chrome
-    c.fillStyle = ch.color;
+    c.fillStyle = color;
     c.fillRect(x + 14, y, 46 * u, 3);
-    this.k.text(c, TEXT.hud.pager, x + pw - pad, y + 20 * u, `700 ${9.5 * u}px ${MONO}`, 'rgba(255,255,255,0.35)', 'right', false);
+    if (!card) this.k.text(c, TEXT.hud.pager, x + pw - pad, y + 20 * u, `700 ${9.5 * u}px ${MONO}`, 'rgba(255,255,255,0.35)', 'right', false);
 
-    const talking = d.typing ? 0.5 + 0.5 * Math.sin(this.k.t * 24) : 0;
-    drawPortrait(c, ch, x + pad, y + pad, portrait, this.k.t, talking);
-    this.k.text(c, ch.name, x + tx, y + 32 * u, `${25 * u}px ${DISPLAY}`, ch.color, 'left', false);
-    c.font = `${25 * u}px ${DISPLAY}`;
-    const nameW = c.measureText(ch.name).width;
-    this.k.text(c, ch.role.toUpperCase(), x + tx + nameW + 12, y + 31 * u, `700 ${10 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    if (card) {
+      this.column(c, x + pad, y + pad, portrait);
+      // the monument's name over the text, what it is and where under it
+      c.font = `${25 * u}px ${DISPLAY}`;
+      this.k.text(c, fit(c, card.title, textW), x + tx, y + 34 * u, `${25 * u}px ${DISPLAY}`, color, 'left', false);
+      c.font = `700 ${11 * u}px ${UI}`;
+      this.k.text(c, fit(c, card.kind.toUpperCase(), textW), x + tx, y + 54 * u, `700 ${11 * u}px ${UI}`, 'rgba(255,255,255,0.55)', 'left', false);
+    } else {
+      const talking = d.typing ? 0.5 + 0.5 * Math.sin(this.k.t * 24) : 0;
+      drawPortrait(c, ch, x + pad, y + pad, portrait, this.k.t, talking);
+      this.k.text(c, ch.name, x + tx, y + 32 * u, `${25 * u}px ${DISPLAY}`, ch.color, 'left', false);
+      c.font = `${25 * u}px ${DISPLAY}`;
+      const nameW = c.measureText(ch.name).width;
+      this.k.text(c, ch.role.toUpperCase(), x + tx + nameW + 12, y + 31 * u, `700 ${10 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    }
 
     let left = Math.floor(d.shown);
     lines.forEach((l, i) => {
       if (left <= 0) return;
-      this.k.text(c, l.slice(0, left), x + tx, y + 62 * u + i * lineH, `${17 * u}px ${UI}`, '#f4f4fa', 'left', false);
+      this.k.text(c, l.slice(0, left), x + tx, y + top + i * lineH, `${17 * u}px ${UI}`, '#f4f4fa', 'left', false);
       left -= l.length + 1;
     });
 
-    const cy0 = y + 62 * u + lines.length * lineH + 2 * u;
+    if (source && !d.typing) c.font = `italic 600 ${12 * u}px ${UI}`;
+    if (source && !d.typing) this.k.text(c, fit(c, source, textW), x + tx, y + top + lines.length * lineH + 4 * u, `italic 600 ${12 * u}px ${UI}`, 'rgba(255,255,255,0.45)', 'left', false);
+    const cy0 = y + top + lines.length * lineH + sourceH + 2 * u;
     if (nChoices) {
       const ready = d.awaitingChoice;
       d.choices.forEach((ch2, i) => {
@@ -90,7 +110,32 @@ export class DialogBox {
         c.globalAlpha = 1;
       });
     } else if (!d.typing && Math.floor(this.k.t * 2.5) % 2 === 0) {
-      this.k.text(c, this.k.touch ? TEXT.hud.dialogNextTouch : TEXT.hud.dialogNextKey, x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, ch.color, 'right', false);
+      this.k.text(c, this.k.touch ? TEXT.hud.dialogNextTouch : TEXT.hud.dialogNextKey, x + pw - pad, y + ph - 12 * u, `700 ${11 * u}px ${MONO}`, color, 'right', false);
     }
+  }
+
+  /** A card's picture in place of a portrait: the red column over a monument on its plinth. */
+  private column(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+    rr(c, x, y, size, size, 10);
+    c.fillStyle = 'rgba(255,90,102,0.08)';
+    c.fill();
+    const mid = x + size / 2,
+      foot = y + size * 0.84;
+    const glow = c.createLinearGradient(0, y + size * 0.08, 0, foot);
+    glow.addColorStop(0, 'rgba(255,42,58,0)');
+    glow.addColorStop(1, 'rgba(255,42,58,0.75)');
+    c.fillStyle = glow;
+    c.fillRect(mid - size * 0.07, y + size * 0.08, size * 0.14, foot - y - size * 0.08);
+    // the plinth and the bust on it
+    c.fillStyle = '#e9e4dc';
+    c.fillRect(mid - size * 0.2, foot - size * 0.2, size * 0.4, size * 0.2);
+    c.fillRect(mid - size * 0.26, foot - size * 0.03, size * 0.52, size * 0.05);
+    c.beginPath();
+    c.arc(mid, foot - size * 0.32, size * 0.085, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.moveTo(mid - size * 0.15, foot - size * 0.2);
+    c.quadraticCurveTo(mid, foot - size * 0.3, mid + size * 0.15, foot - size * 0.2);
+    c.fill();
   }
 }

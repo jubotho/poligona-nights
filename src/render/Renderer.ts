@@ -137,7 +137,8 @@ export class Renderer {
     s3.render(me, alpha);
     // the shutter: this frame again, sharper, with nothing of the HUD canvas in it
     if (me.photo.takeShot()) this.photos.take(me, s3, this.w, this.h);
-    else if (!me.photo.open) this.photos.drop();
+    // a picture waiting for a tap is let go once play goes on (not while a card or a talk it opened shows)
+    else if (!me.photo.open && !me.dialog.active) this.photos.drop();
     const W = this.canvas.width,
       H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

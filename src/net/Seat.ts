@@ -80,7 +80,8 @@ export class Seat {
   slot: Slot | null = null;
   readonly sound = new SoundCues();
   private readonly snaps = new Snapshots();
-  private readonly input = new InputManager(null);
+  /** The player's keys, as they send them; made again at their join, for the device they play on. */
+  private input = new InputManager(null);
   /** Steps of commands that came before their step, in order. */
   private queue: { seq: number; cmd: StepCmd }[] = [];
   /** The player's steps are tied to the world's (not before their first comes, nor while they are quiet). */
@@ -128,6 +129,7 @@ export class Seat {
       const name = cleanName(msg.name);
       if (!name) return 'name';
       if (g.slots.length >= NET.maxPlayers) return 'refused';
+      this.input = new InputManager(null, msg.touch === true);
       const s = g.addSlot({ input: this.input, audio: this.sound, name: freeName(name, taken) });
       const save = parseSave(msg.save);
       if (save) s.session.restore(save);

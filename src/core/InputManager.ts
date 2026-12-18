@@ -42,8 +42,8 @@ const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'A
  */
 export class InputManager {
   readonly mouse = { x: 0, y: 0, down: false, pressed: false, released: false, rightDown: false, wheel: 0, moved: false };
-  /** A finger is the main pointer (src/core/Device.ts): on-screen controls, the phone view. */
-  readonly touch = TOUCH_FIRST;
+  /** A finger is the main pointer (src/core/Device.ts): on-screen controls, the phone view. A server's player: as their browser said. */
+  readonly touch: boolean;
   /** The fingers on the screen (made into commands by game/TouchControls.ts); null on a computer. */
   readonly touches: TouchInput | null;
   /** Steering by tilting the phone (core/Tilt.ts); null where no finger is the main pointer. */
@@ -73,9 +73,14 @@ export class InputManager {
   /**
    * `target` is the canvas the keyboard, mouse and fingers are read from; null for an
    * input with no device of its own (a server's player, a network peer, a test), fed
-   * only through `hold`, `tap`, `stick`, `turn` and `zoom`.
+   * only through `hold`, `tap`, `stick`, `turn` and `zoom`; `touch`, whether that player
+   * plays by fingers (the words they are told name buttons, not keys).
    */
-  constructor(private readonly target: HTMLCanvasElement | null) {
+  constructor(
+    private readonly target: HTMLCanvasElement | null,
+    touch = TOUCH_FIRST,
+  ) {
+    this.touch = target ? TOUCH_FIRST : touch;
     if (!target) {
       this.touches = null;
       this.tilt = null;

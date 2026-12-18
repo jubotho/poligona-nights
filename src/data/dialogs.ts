@@ -33,10 +33,20 @@ export interface DialogPhoto {
   logo?: boolean;
 }
 
+/** A dialog that is a card, not someone talking (a photographed monument): its heading in place of a speaker. */
+export interface DialogCard {
+  title: string;
+  /** Under the title: what it is, where. */
+  kind: string;
+  /** The article its words come from ('' none). */
+  from: string;
+}
+
 export interface DialogNode {
   speaker: string;
   text: string;
   photo?: DialogPhoto;
+  card?: DialogCard;
   next?: string;
   choices?: DialogChoice[];
   effects?: Action[];
