@@ -4,6 +4,7 @@ import { MAP_ZOOM } from '../data/map';
 import { LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
 import { noseUp } from '../entities/flight';
+import { aimAt } from '../entities/hose';
 import type { Intent } from './Intents';
 import { playIntent } from './Intents';
 import type { Slot } from './Slot';
@@ -168,7 +169,8 @@ export class PlayerControls {
       this.idleLook = 0;
     } else this.idleLook += dtReal;
     const v = p.vehicle;
-    if (v && this.idleLook > 0.8) {
+    // spraying, the view stays where the water is aimed
+    if (v && this.idleLook > 0.8 && !(s.driving === v && v.hose?.on)) {
       // driving: the camera settles back behind the car (at once from the driver's eyes)
       const k = 1 - Math.exp(-(s.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
       p.lookYaw = angleLerp(p.lookYaw, v.angle, k);
@@ -212,6 +214,11 @@ export class PlayerControls {
         v.input.handbrake = false;
         v.input.pitch = locked ? 0 : (inp.isDown('action') ? 1 : 0) - (inp.isDown('run') ? 1 : 0);
       } else v.input.handbrake = !locked && inp.isDown('action');
+      // a roof cannon follows where the player looks, and sprays while held
+      if (v.hose) {
+        aimAt(v, p.aimX, p.aimY);
+        v.hose.on = !locked && !v.wreck && !v.onFire && inp.isDown('spray');
+      }
       p.moveX = p.moveY = 0;
     } else {
       // W walks where you look, A / D step sideways

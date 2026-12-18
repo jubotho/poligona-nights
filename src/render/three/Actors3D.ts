@@ -33,6 +33,7 @@ import { Debris3D } from './Debris3D';
 import type { Kicker } from './Debris3D';
 import { CAR_PARTS } from '../../data/carParts';
 import { disposeMerged } from './mergeStatic';
+import { poseHose } from './fireParts';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
@@ -181,6 +182,7 @@ export class Actors3D {
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
       if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, under);
+      if (view3.hose) poseHose(view3.hose, v, alpha);
       if (v.dentRev !== view3.dentRev && !pressed) {
         // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;

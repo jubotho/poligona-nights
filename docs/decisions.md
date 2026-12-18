@@ -37,6 +37,26 @@ Tech Park" read as "Теч Парк", the owner: "правилното е тех
 languages read in their own), brands looked up in how the Bulgarian press and the firms
 themselves write them; nobody reviews the list by hand.
 
+**A fire brigade, and a fire engine you can take and spray.** The owner: "когато има,
+например, две коли, които се взривят в радиус … да дойде пожарна. Хубава голяма пожарна,
+която с истински маркуч и истинска вода гаси колите … Ако има, например, 5 коли, нека да
+дойдат 2 пожарни … Искам да може да се открадне пожарна, бибитката й да бъде на пожарна
+звука, т.е. сирена, но също така маркуча … да може да пръска и да се върти … и той да
+избутва хората, пък може би в някаква степен леко и другите коли". So a burnt-out car now
+burns on (two and a half minutes, `FIRE.wreckBurns`) instead of going out in seven
+seconds; two burning within 45 m of each other call the brigade, one engine for every three
+cars (2 cars: one, 5 cars: two, at most three), sent from out of everyone's sight with its
+siren on, by the roads and straight across the last stretch. The engine is a real one of
+Sofia's (a MAN TGM with a Rosenbauer body, red, the white band, the blue beacons, the ladder),
+and its hose is the roof cannon real engines carry: it turns where it is aimed and throws as
+far as it is aimed, up to 34 m. Its water puts out a burning wreck in a few seconds, saves a
+car that burns before it blows up, knocks people over along the jet (thrown, they land, lie a
+moment and get up, unhurt: the same throw as off a motorbike), shoves cars a little (less the
+heavier they are) and drops motorbikes. Taken by a player, its horn is its siren (a fire
+engine's own: two-tone or wail), the cannon follows where they look and sprays while the
+left mouse button, R or the phone's ВОДА is held. Its water's sound is synthesised until it
+has a recording. Peaceful as everything: water hurts nobody.
+
 **The aerial photos, parked cars and tree crowns cover all of Sofia.** Asked why the Tab
 map showed photos only in a square round Poligona, and told it was the district's photos,
 the owner: "с колите също, имаме време, просто бъди сигурен, че следиш прогреса, процеса и

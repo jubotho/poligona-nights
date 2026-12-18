@@ -11,6 +11,8 @@ import { mergeStatic } from './mergeStatic';
 import { BOX, box, mat, WHEEL } from './parts';
 import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
+import { FIRE_PARTS } from './fireParts';
+import type { HoseView } from './fireParts';
 import type { DentedBody } from './DentedBody';
 import type { DentFit } from './dentShape';
 import { buildBike } from './bikeModel';
@@ -69,6 +71,7 @@ export interface FeatureCtx {
 export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   ...SPORT_PARTS,
   ...HEAVY_PARTS,
+  ...FIRE_PARTS,
   taxiSign: (c) => {
     box(c.group, mat('#ffd84a', 0.8), 0.28, 0.16, 0.5, c.cabinX, c.roofY + 0.1, 0);
   },
@@ -208,6 +211,8 @@ export interface VehicleView {
   bike: BikeView | null;
   /** A plane's moving parts (planeModel.ts); absent for everything else. */
   plane?: PlaneView;
+  /** A fire engine's water cannon (fireParts.ts); absent for everything else. */
+  hose?: HoseView;
 }
 
 

@@ -14,8 +14,10 @@ import { Vehicle } from './entities/Vehicle';
 import { Slot } from './game/Slot';
 import type { SlotOptions } from './game/Slot';
 import { CarDamage } from './systems/CarDamage';
+import { FireBrigade } from './systems/FireBrigade';
 import { FxSystem } from './systems/FxSystem';
 import { Hitches } from './systems/Hitches';
+import { Hoses } from './systems/Hoses';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
@@ -83,6 +85,9 @@ export class Game {
   readonly peds: PedestrianSystem;
   /** Damage, fire, wrecks and blasts of every car. */
   readonly carDamage: CarDamage;
+  /** The fire brigade's calls and engines, and the water of every roof cannon. */
+  readonly brigade: FireBrigade;
+  readonly hoses: Hoses;
   /** The rooms behind real doors, placed in their buildings. */
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
@@ -122,6 +127,8 @@ export class Game {
     this.hitches = new Hitches(this);
     this.physics = new PhysicsSystem(this);
     this.carDamage = new CarDamage(this);
+    this.brigade = new FireBrigade(this);
+    this.hoses = new Hoses(this);
     this.traffic = new TrafficSystem(this);
     this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
@@ -259,9 +266,11 @@ export class Game {
     for (const n of this.npcs) if (n.alive) n.update(dt, this);
     this.traffic.update(dt);
     this.airfield.update(dt);
+    this.hoses.update(dt);
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);
+    this.brigade.update(dt);
     this.peds.update(dt);
     this.fx.update(dt);
 

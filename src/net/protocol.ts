@@ -15,9 +15,12 @@ import type { Cue } from './SoundCues';
  * Numbers in the rows below are world px and radians unless said.
  */
 
+/** The commands held down that a step carries (the rest are presses: `Intent`s). */
+export const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run', 'spray'];
+
 /** The held commands of one fixed step (60 a second), in step order. */
 export interface StepCmd {
-  /** Held actions (`InputManager`): up, down, left, right, action, run. */
+  /** Held actions (`InputManager`, of `HELD`). */
   held: Action[];
   /** A phone's walking stick, -1..1. */
   stick: [number, number];
@@ -44,7 +47,8 @@ export type ServerMsg =
  * A vehicle as it moves: [id, x, y, angle, vx, vy, steerAngle, flags, health, skid,
  * driverSlot, spin, throttle, steer, brake]: everything its physics moves from, and the
  * controls it is driven with, so a browser can move it on ahead of the server. A plane
- * goes on with [height, climb (px, px/s), bank, throttle lever, pitch control] (`Flight`).
+ * goes on with [height, climb (px, px/s), bank, throttle lever, pitch control] (`Flight`),
+ * a fire engine with its roof cannon: [where it points (off the heading), how far it throws (px)] (`Hose`).
  */
 export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
 /** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
@@ -66,7 +70,7 @@ export type PlayerRow = [number, number, string, number, number, number, number,
 export type PickupRow = [number, string, number, number, number, string];
 
 /** Bits of `VehicleRow` flags. */
-export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384 } as const;
+export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384, spray: 32768, burning: 65536 } as const;
 /** Bits of `NpcRow` flags; from bit `NF_FLING_SHIFT` up, the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16 } as const;
 export const NF_FLING_SHIFT = 5;

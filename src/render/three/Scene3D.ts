@@ -16,6 +16,7 @@ import { NameTags3D } from './NameTags3D';
 import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
+import { Water3D } from './Water3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { HeadLights3D } from './HeadLights3D';
 import { drawShot } from './photoShot';
@@ -66,6 +67,7 @@ export class Scene3D {
   /** The other players' names over their heads and cars (the shared world). */
   private readonly tags = new NameTags3D();
   private fx = new Fx3D();
+  private water = new Water3D();
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
   private viewW = 1280;
@@ -113,7 +115,7 @@ export class Scene3D {
       e.preventDefault();
       this.onContextLost?.();
     });
-    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.rooms.group, this.tags.group);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.rooms.group, this.tags.group);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
     const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
@@ -323,6 +325,7 @@ export class Scene3D {
     this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
+    this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);
     // the matrices once, for the batches and the render alike

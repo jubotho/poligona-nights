@@ -100,6 +100,7 @@ export class TouchControls {
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
       if ((def.unless && this.setting(def.unless).on) || (def.toggles && !this.setting(def.toggles).can)) continue;
+      if (def.needs === 'hose' && !this.s.driving?.hose) continue;
       // bottom corners: under the thumbs, clear of the notch anyway
       const side = def.from[0] === 'b' ? TOUCH.thumbInset : 1;
       const cx = def.from[1] === 'l' ? ins.l * side + def.x * s : w - ins.r * side - def.x * s;

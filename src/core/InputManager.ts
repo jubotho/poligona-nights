@@ -5,7 +5,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -26,6 +26,8 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   photo: ['KeyC'],
   /** In photo mode: take the picture. */
   shutter: ['Space', 'Enter', 'NumpadEnter'],
+  /** A fire engine's water cannon, held (`Mouse0`: the left button, while the mouse is captured). */
+  spray: ['Mouse0', 'KeyR'],
 };
 
 const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape']);
@@ -187,12 +189,15 @@ export class InputManager {
     if (e.button === 0) {
       this.mouse.down = true;
       this.mouse.pressed = true;
+      // the captured mouse's button is held like a key
+      if (this.pointerLocked) this.held.add('Mouse0');
     } else if (e.button === 2) this.mouse.rightDown = true;
   };
   private onMouseUp = (e: MouseEvent): void => {
     if (e.button === 0) {
       this.mouse.down = false;
       this.mouse.released = true;
+      this.held.delete('Mouse0');
     } else if (e.button === 2) this.mouse.rightDown = false;
   };
   private onWheel = (e: WheelEvent): void => {

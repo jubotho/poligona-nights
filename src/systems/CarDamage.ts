@@ -1,6 +1,7 @@
 import { airborne } from '../entities/flight';
 import { TEXT } from '../data/text';
 import { DENTS } from '../data/dents';
+import { FIRE } from '../data/fire';
 import { M, clamp, clamp01, dist, lerp } from '../core/math';
 import type { Vehicle } from '../entities/Vehicle';
 import { hitDent } from './Dents';
@@ -61,6 +62,8 @@ export class CarDamage {
     blowParts(v);
     v.wreck = true;
     v.onFire = false;
+    // the shell burns on until the water puts it out, or it burns out (`FIRE`)
+    v.fire = 1;
     v.health = 0;
     v.brain = null;
     v.driver = 'none';
@@ -137,11 +140,16 @@ export class CarDamage {
     const fx = this.g.fx;
     if (v.wreck) {
       v.wreckTime += dt;
+      if (live && v.fire > 0) v.fire = Math.max(0, v.fire - dt / FIRE.wreckBurns);
       v.smokeTimer -= dt;
-      if (v.wreckTime < 22 && v.smokeTimer <= 0) {
+      // it burns while it burns (a browser is told only whether), then smokes a while
+      if ((v.fire > 0 || v.wreckTime < 22) && v.smokeTimer <= 0) {
         v.smokeTimer = 0.16;
-        fx.smoke(v.x + fx.rng.range(-8, 8), v.y + fx.rng.range(-8, 8), 1.6, 0.9, true);
-        if (v.wreckTime < 7) fx.fire(v.x + fx.rng.range(-12, 12), v.y + fx.rng.range(-8, 8), 1.2, true);
+        fx.smoke(v.x + fx.rng.range(-8, 8), v.y + fx.rng.range(-8, 8), 1.6, v.fire > 0 ? 0.9 : 0.6, true);
+        if (v.fire > 0) {
+          fx.fire(v.x + fx.rng.range(-12, 12), v.y + fx.rng.range(-8, 8), 1.2, true);
+          if (fx.rng.next() < 0.3) fx.light(v.x, v.y, 11 * M, '255,140,50', 0.2);
+        }
       }
       return;
     }

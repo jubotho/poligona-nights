@@ -1,5 +1,6 @@
 import type { RoadClass } from '../world/OsmParser';
 import type { BikeStyle } from './bikes';
+import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
 import type { PlaneStyle } from './planes';
 import { SOFIA_PLANES } from './planes';
@@ -42,7 +43,12 @@ export interface VehicleDef {
    */
   driver: string;
   crew: string[];
+  /** It has a siren: its horn switches it on and off. */
   siren: boolean;
+  /** The sirens it plays (one, the same every time, by its id); `CITY_SOUND.siren` when left out. */
+  sirens?: string[];
+  /** A water cannon on its roof (`src/data/fire.ts`): the fire brigade's engines put fires out with it, a player sprays it. */
+  hose?: HoseDef;
   /** How the engine sounds (voiced by core/AudioSynth.ts) and how many gears it pulls through. */
   engine: EngineVoice;
   /** Its horn: one in `HORN_SOUNDS` (`src/data/sounds.ts`); a synthesised one without. */

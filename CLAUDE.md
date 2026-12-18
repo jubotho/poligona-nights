@@ -165,7 +165,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   Routes are bounded (`systems/Routes.ts`), and what a world builds the first time it is
   asked is built before anyone plays (`WorldMap.warm`, `g.places.warm`: add to them, never
   build from the whole map in a step); still found in one go, with a cap: a police
-  car's way (`VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
+  car's and a fire engine's way (`followRoute` in `VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
   time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
 - **A full collection of the server's memory stops the world for half a second.** The
   map is over a gigabyte of small objects, and the collector's full run walks them all
@@ -208,6 +208,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   traffic and people are still spawned under a player flying high, its smoke and fire are
   drawn on the ground under it, and a correction of its height from the server jumps (the
   glide is only along the ground: `ox / oy / oa`).
+- **The water is a line on the ground.** A cannon's jet is stopped only by walls (it goes
+  through cars and people to what is behind them) and by no roof, and it lands on the flat
+  ground at its reach: what it hits is worked out in 2D (`systems/Hoses.ts`), as a car's crash.
+  It shoves only cars no player drives: the shove is not in the physics a browser runs on
+  ahead (`predictGroup`), so a car near a player that it shoves is put right a moment later.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so
@@ -252,6 +257,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | a real car people drive in Sofia (size, shape, face, colours, how common; a sports car's own top speed and pull: `drive`) | one `car({...})` entry in `src/data/sofiaCars.ts` |
 | a motorbike (its size, seat, lean, wheelie, how tucked its rider sits, how often on a busy road and how fast: `pace`; riding between lanes or round slower cars: `pace.overtake`) and how a fall throws its rider (`MOTORBIKES.throw`) | one `bike({...})` entry in `src/data/bikes.ts` (a kind's look: `OUTLINES` in `render/three/bikeModel.ts`); it rides by `entities/bikeRide.ts` (the lean is derived from the front wheel's angle and the speed: no state of its own), a knock throws the rider in `systems/BikeCrash.ts` (from `CarDamage.dent`) and flies them by `entities/Fling.ts`; the real rider is sat on it by `render/three/riderPose.ts` |
 | an aeroplane (its size, wingspan, wings, tail, engines, paint, lift-off and top speed, pull, bank, how hard it may land) and how every plane flies (`PLANES`: the throttle lever, levelling itself, how much tighter than a real one a bank turns, the stall, the ceiling, how far the view reaches up high) | one `plane({...})` entry in `src/data/planes.ts`; it flies by `entities/flight.ts` (`Vehicle.flight`: height, climb, bank, lever; a plane's row carries them, `net/protocol.ts`), is drawn by `render/three/planeModel.ts`; where planes stand: `AIRPORTS` in `src/data/airports.ts` (real stands, kept filled by `systems/Airfield.ts`) |
+| the fire brigade (when it is called: how many cars burning how near; how many engines for how many cars, from how far, which vehicles; how long a wreck burns) and the water of a roof cannon (how wide, how long a fire takes to put out, how hard it throws people and shoves cars) | `FIRE` in `src/data/fire.ts`; a vehicle with a cannon: `hose` (`HoseDef`) on it, a siren of its own: `sirens` (a fire engine: `service` in its `heavy({...})`, `src/data/sofiaTrucks.ts`); the calls and the engines' driving: `systems/FireBrigade.ts` (brain kind `brigade`, `followRoute` in `VehicleAI.ts`); the cannon: `entities/hose.ts` (`Vehicle.hose`; its row carries where it points, `net/protocol.ts`), aimed where the player looks (`PlayerControls.drive`, held `spray`); what the water does: `systems/Hoses.ts`; drawn by `render/three/fireParts.ts` and `Water3D.ts` |
 | a van, a lorry, or an articulated lorry (a tractor unit that `tows` a trailer, which is `towed`; the roads lorries keep to: `roads`) | one `heavy({...})` entry in `src/data/sofiaTrucks.ts`; a trailer is a vehicle of its own that follows its tractor's hitch (`systems/Hitches.ts`, coupled by id) |
 | how an engine sounds (pitch, gears, a V8's lope, turbo whistle, exhaust pops, loudness) | `engine` (`EngineVoice`) on the vehicle in `src/data/vehicles.ts` / `sofiaCars.ts`; synthesised by `core/EngineSound.ts`, the gear is `Vehicle.gear`. Listen to them all on `soundlab.html` |
 | a recorded engine (a real engine held at steady revs, a loop from each step; never drive-bys or revs played in grains: they sounded artificial) | one entry in `engines` in `scripts/sounds/sounds.json` (proposed from a recording by `node scripts/sounds/ladder.mjs <file> <id>`: the stretches it holds its revs and how high each runs), `npm run build-sounds`, then `recorded` on the car (`car({...})` in `sofiaCars.ts`) or on its `EngineVoice`; played by `core/LoopEngine.ts`, for the player's car and the nearest cars driven round them (`CITY_SOUND.traffic`). `?engine=<id>` puts it in every car the player drives (`?engine=synth`: the synthesised one) |

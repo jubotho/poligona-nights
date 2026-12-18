@@ -72,6 +72,14 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
+    // drives a fire engine (FIRE.brigade); pulled out of one, a passer-by like any other
+    id: 'firefighter', name: 'Пожарникар', brain: 'civilian', faction: 'civ',
+    walk: 1.6, run: 6, sightRange: 24, ambientWeight: 0,
+    look: {
+      shirts: ['#2b2f36'], pants: ['#2b2f36'], skins: SKINS, hairs: HAIRS, hat: 'cap', hatColor: '#c3161c', build: 1.1,
+    },
+  },
+  {
     id: 'cop', name: 'Полицай', brain: 'police', faction: 'police',
     walk: 1.8, run: 6.3, sightRange: 46, ambientWeight: 0,
     look: {
