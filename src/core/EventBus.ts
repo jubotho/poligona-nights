@@ -15,6 +15,8 @@ export interface GameEvents {
   WANTED_CHANGED: { level: number; previous: number };
   /** The player came to something new (`stats.seen`): a neighbourhood, a street, a sight, an achievement; `district`: where it is. */
   SEEN: { kind: string; id: string; district: string };
+  /** A player earned an achievement everyone hears of (`toldToAll`): `slot` is theirs. */
+  ACHIEVEMENT_TOLD: { slot: number; name: string; id: string };
   /** The police lost the player: they got away from `level` stars. */
   POLICE_ESCAPED: { level: number };
   /** A car blew up. */

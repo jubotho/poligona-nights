@@ -124,6 +124,8 @@ export const TEXT = {
     prev: '‹',
     next: '›',
     /** The title the player goes by (an achievement's name, under theirs for everyone), and how to choose one. */
+    /** Another player earned a big one (`TOLD_TO_ALL`). */
+    told: (who: string, what: string): string => `★ ${who} спечели „${what}“`,
     titleIs: (name: string): string => `Титла: ${name}`,
     titleHow: 'Избери спечелено постижение за титла под името си',
     worn: 'ТВОЯТА ТИТЛА',

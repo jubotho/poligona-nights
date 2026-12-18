@@ -1,4 +1,5 @@
 import type { SaveStats } from '../core/SaveSystem';
+import { toldToAll } from '../data/achievements';
 import type { AchievementDef } from '../data/achievements';
 import { TEXT } from '../data/text';
 import { runAction } from './Actions';
@@ -16,7 +17,8 @@ const COLOR = '#ffd34d';
  * only the goals of the stats changed since (`tally.dirty`), all of them when the stats are
  * new (a new game, a save brought along). An achievement earned is kept as
  * `seen.achievement` (so it is saved and told as the stats are), pays its reward
- * (`cash`, `reward`: `ACTIONS`) and is told: a banner and a sound, one at a time.
+ * (`cash`, `reward`: `ACTIONS`) and is told: a banner and a sound, one at a time; a big
+ * one (`toldToAll`) is told to everyone else in the world too, a line in their corner.
  */
 export class Achievements {
   private wait = 0;
@@ -25,8 +27,17 @@ export class Achievements {
   private toTell: AchievementDef[] = [];
   /** How many were earned since this player came: the browser is told the stats at once when it grows (`net/snapshot.ts`). */
   earned = 0;
+  /** Looking at every goal of stats just brought (a save): what they reached long ago is no news for the others. */
+  private joining = false;
 
-  constructor(private readonly s: Slot) {}
+  constructor(private readonly s: Slot) {
+    // another player's big one: a line in the corner (the player's own is their banner)
+    s.bus.on('ACHIEVEMENT_TOLD', (e) => {
+      if (e.slot === s.id || s.state === 'menu') return;
+      const def = s.g.achievements.get(e.id);
+      if (def) s.messages.notify(TEXT.achievements.told(e.name, def.name), COLOR);
+    });
+  }
 
   update(dt: number): void {
     this.tell();
@@ -48,7 +59,9 @@ export class Achievements {
       this.looked = s.stats;
       this.toTell = [];
       s.tally.recount();
+      this.joining = true;
       for (const def of book.list) this.look(def);
+      this.joining = false;
       return;
     }
     for (const key of n) for (const def of book.of('n', key)) this.look(def);
@@ -73,6 +86,8 @@ export class Achievements {
     this.earned++;
     for (const a of def.reward ?? []) runAction(s, a);
     this.toTell.push(def);
+    // only a player with a name is told of (a game alone has no one else)
+    if (toldToAll(def) && s.name && s.g.slots.length > 1 && !this.joining) s.g.broadcast('ACHIEVEMENT_TOLD', { slot: s.id, name: s.name, id: def.id });
   }
 
   /** The next earned, when nothing else is on the banner. */

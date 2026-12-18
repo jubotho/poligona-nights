@@ -320,3 +320,30 @@ describe('a player\'s profile (pause → ИГРАЧИТЕ)', () => {
     expect(page.open).toBe('');
   });
 });
+
+describe('a big one, told to everyone', () => {
+  it('tells the others a line when a player earns one, never a small one, never what a save brought along', () => {
+    const { g, me } = play();
+    me.name = 'Ана';
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const heard = (s: Slot, who: string) => s.messages.toasts.filter((t) => t.text.includes(`${who} спечели`)).map((t) => t.text);
+    me.tally.add('drive', 1500);
+    run(g, 1);
+    expect(me.achievements.has('road.km1')).toBe(true);
+    expect(heard(you, 'Ана')).toEqual([]);
+    me.tally.add('drive', 500_000);
+    run(g, 1);
+    expect(me.achievements.has('road.km500')).toBe(true);
+    expect(heard(you, 'Ана').some((t) => t.includes('Шофьор на годината'))).toBe(true);
+    expect(heard(me, 'Ана')).toEqual([]);
+    // one who comes with a save that reached far: no news for the others
+    const third = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Цеци' });
+    third.state = 'playing';
+    third.session.restore({ ...parseSave({ version: 1, cash: 0, stats: { n: { drive: 6_000_000 }, best: {}, seen: {} } })! });
+    run(g, 1);
+    expect(third.achievements.has('road.km5000')).toBe(true);
+    expect(heard(you, 'Цеци')).toEqual([]);
+  });
+});

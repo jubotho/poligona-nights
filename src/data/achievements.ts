@@ -65,6 +65,18 @@ export interface AchievementDef {
   secret?: boolean;
 }
 
+/**
+ * Which earned achievements every other player in the world hears of (a line in their
+ * corner, `TEXT.achievements.told`): the secret ones, those that give something besides
+ * cash, and those paying at least `cash`. The small ones stay the player's own.
+ */
+export const TOLD_TO_ALL = { cash: 1500, secret: true, reward: true };
+
+/** Whether everyone hears of it (`TOLD_TO_ALL`). */
+export function toldToAll(a: AchievementDef): boolean {
+  return (TOLD_TO_ALL.secret && !!a.secret) || (TOLD_TO_ALL.reward && !!a.reward?.length) || (a.cash ?? 0) >= TOLD_TO_ALL.cash;
+}
+
 const km = (key: string, k: number): Goal => ({ n: key, at: k * 1000, unit: 'km' });
 const times = (key: string, at: number): Goal => ({ n: key, at });
 const seen = (kind: string, at: number): Goal => ({ seen: kind, at });

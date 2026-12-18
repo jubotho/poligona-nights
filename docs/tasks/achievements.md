@@ -75,7 +75,9 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    for everyone: `s.title`, `who` in the snapshot); the players page, pause → ИГРАЧИТЕ in
    the shared world (everyone in the city now, where they are, their title and how many
    earned), a row opening that player's profile (`PROFILE`: a few counts, the newest earned;
-   `game/Profile.ts`, told as `who`).
+   `game/Profile.ts`, told as `who`); a line to everyone else when a player earns a big one
+   (`TOLD_TO_ALL`: the secret ones, those that give something besides cash, those paying
+   $1500 or more; never what a save brought along).
 5. **Carried and compared.** The player's name and a 4-digit PIN carry progress to another
    device (the server counts wrong tries, so a PIN cannot be guessed by trying); the server
    remembers players, so leaderboards and "first on the server" can be. Done before

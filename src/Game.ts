@@ -45,7 +45,7 @@ export interface WorldTold {
 }
 
 /** Events of the world as a whole: every player hears them (`broadcast`). */
-type WorldEvent = 'EXPLOSION' | 'VEHICLE_DESTROYED' | 'TIME_OF_DAY_CHANGED';
+type WorldEvent = 'EXPLOSION' | 'VEHICLE_DESTROYED' | 'TIME_OF_DAY_CHANGED' | 'ACHIEVEMENT_TOLD';
 
 /**
  * The shared world, the simulation root: the street's live entities, the systems that
