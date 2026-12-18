@@ -8,8 +8,11 @@ export interface GameEvents {
   VEHICLE_EXITED: { vehicle: Vehicle };
   /** `by`: the id of the player whose knock blew it up (0: none). */
   VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean; by: number };
-  /** A vehicle knocked into something (a wall, a kerb post, another car), at `speed` metres a second. */
-  VEHICLE_HIT: { vehicle: Vehicle; speed: number };
+  /**
+   * A vehicle knocked into something (a wall, a kerb post, another car: `other`), at `speed`
+   * metres a second; `rammed`: it drove into the other car (its own speed into the knock was the greater).
+   */
+  VEHICLE_HIT: { vehicle: Vehicle; speed: number; other?: Vehicle | null; rammed?: boolean };
   NPC_TALKED: { npc: Npc };
   CRIME_COMMITTED: { crime: string; x: number; y: number };
   WANTED_CHANGED: { level: number; previous: number };

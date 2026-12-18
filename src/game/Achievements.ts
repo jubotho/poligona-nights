@@ -60,8 +60,11 @@ export class Achievements {
       this.toTell = [];
       s.tally.recount();
       this.joining = true;
-      for (const def of book.list) this.look(def);
-      this.joining = false;
+      try {
+        for (const def of book.list) this.look(def);
+      } finally {
+        this.joining = false;
+      }
       return;
     }
     for (const key of n) for (const def of book.of('n', key)) this.look(def);

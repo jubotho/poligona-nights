@@ -44,7 +44,7 @@ export const PROFILE: ProfileRow[] = [
   { label: 'Прелетени', n: 'fly', unit: 'km' },
   { label: 'Помогнал на хора', n: 'jobs', unit: 'times' },
   { label: 'Време в града', n: 'time', unit: 'min' },
-  { label: 'Изходено пеша', n: 'walk', unit: 'km' },
+  { label: 'Срещнати играчи', seen: 'player' },
 ];
 
 export const STAT_PAGE: StatGroup[] = [
@@ -65,7 +65,6 @@ export const STAT_PAGE: StatGroup[] = [
       { label: 'С мотор', n: 'drive.kind.bike', unit: 'km' },
       { label: 'С бус или камион', n: 'drive.kind.lorry', unit: 'km' },
       { label: 'Нощем', n: 'drive.night', unit: 'km' },
-      { label: 'Като пътник', n: 'ride', unit: 'km' },
       { label: 'Най-карана', most: 'drive.def.' },
       { label: 'Най-висока скорост', best: 'speed', unit: 'kmh' },
     ],
@@ -99,6 +98,16 @@ export const STAT_PAGE: StatGroup[] = [
       { label: 'Във въздуха', n: 'air', unit: 'min' },
       { label: 'Най-високо', best: 'height', unit: 'm' },
       { label: 'Най-бързо в небето', best: 'speed.kind.plane', unit: 'kmh' },
+    ],
+  },
+  {
+    title: 'ЗАЕДНО',
+    rows: [
+      { label: 'Срещнати играчи', seen: 'player' },
+      { label: 'Повозил други', n: 'carry', unit: 'km' },
+      { label: 'Возил се при други', n: 'ride', unit: 'km' },
+      { label: 'Най-много на борда', best: 'aboard', unit: 'times' },
+      { label: 'Блъснати коли на играчи', n: 'bump', unit: 'times' },
     ],
   },
   {

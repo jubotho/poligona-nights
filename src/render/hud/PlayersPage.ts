@@ -46,7 +46,7 @@ export class PlayersPage {
     const foot = h - k.inset.b - 10 - FOOT * u;
     const bh = Math.max(44 * u, k.touch ? 44 : 0),
       by = foot + 18 * u;
-    const who = me.page.who ? me.g.slots.find((o) => o.id === me.page.who && (o === me || o.state !== 'menu')) : undefined;
+    const who = me.page.profiled();
     if (who) this.profile(c, me, who, x0, y0, pw, foot, u);
     else this.list(c, me, x0, y0, pw, foot, by, bh, u);
     k.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - 200 * u, by, 200 * u, bh, true);
@@ -71,7 +71,8 @@ export class PlayersPage {
     k.text(c, t.now(all.length), x0 + pw, y0 + 44 * u, `800 ${18 * u}px ${MONO}`, GOLD, 'right', false);
 
     const top = y0 + TOP * u;
-    const rowH = ROW * u;
+    // a row is a button: never lower than a finger's 44 px
+    const rowH = Math.max(ROW * u, k.touch ? 50 : 0);
     page.rows = Math.max(1, Math.floor((foot - top) / rowH));
     const first = Math.min(page.first, Math.max(0, all.length - 1));
     const book = me.g.achievements;

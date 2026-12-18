@@ -30,7 +30,7 @@ export function countOf(row: ProfileRow, stats: SaveStats): number {
 function told(row: ProfileRow, v: number): number {
   const unit = 'unit' in row ? row.unit : 'times';
   if (unit === 'km') return Math.round(v / 100) * 100;
-  if (unit === 'min') return Math.round(v / 10) * 10;
+  if (unit === 'min') return v < 60 ? Math.round(v / 10) * 10 : Math.round(v / 60) * 60;
   if (unit === 's') return Math.round(v * 10) / 10;
   return Math.round(v);
 }

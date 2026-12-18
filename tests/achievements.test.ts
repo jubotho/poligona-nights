@@ -245,6 +245,9 @@ describe('a title: the name of one earned, under the player\'s', () => {
     expect(me.title).toBe('');
     expect(playIntent(me, { do: 'title', id: hood })).toBe(true);
     expect(me.title).toBe(hood);
+    // once a second at most: each change is painted again on every other page
+    expect(playIntent(me, { do: 'title', id: '' })).toBe(false);
+    expect(me.title).toBe(hood);
     const kept = parseSave(JSON.parse(JSON.stringify({ ...me.session.data(), version: 1, savedAt: 1 })))!;
     expect(kept.title).toBe(hood);
     // a save that says it goes by one it never earned goes by none
@@ -253,6 +256,7 @@ describe('a title: the name of one earned, under the player\'s', () => {
     expect(other.me.title).toBe('');
     other.me.session.restore(kept);
     expect(other.me.title).toBe(hood);
+    run(g, 1.1);
     expect(playIntent(me, { do: 'title', id: '' })).toBe(true);
     expect(me.title).toBe('');
   });
@@ -345,5 +349,43 @@ describe('a big one, told to everyone', () => {
     run(g, 1);
     expect(third.achievements.has('road.km5000')).toBe(true);
     expect(heard(you, 'Цеци')).toEqual([]);
+  });
+});
+
+describe('achievements for two', () => {
+  it('counts the players met, those carried and how many at once, the km ridden with them, and cars bumped', () => {
+    const { g, me } = play();
+    me.name = 'Ана';
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 1);
+    const car = me.player.vehicle!;
+    // Боби gets in beside her: met, and carried as she drives
+    if (you.player.vehicle) you.vehicleUse.leave(true);
+    you.player.place(car.x, car.y, car.angle);
+    you.vehicleUse.ride(car);
+    expect(you.player.vehicle).toBe(car);
+    run(g, 1);
+    expect(me.stats.seen.player).toEqual(['боби']);
+    expect(you.stats.seen.player).toEqual(['ана']);
+    me.input.hold('up', true);
+    run(g, 3);
+    me.input.hold('up', false);
+    expect(me.stats.n.carry ?? 0).toBeGreaterThan(5);
+    expect(me.stats.n[`carry.def.${car.def.id}`] ?? 0).toBe(me.stats.n.carry);
+    expect(me.stats.best.aboard).toBe(1);
+    expect(you.stats.n.ride ?? 0).toBeGreaterThan(5);
+    expect(you.stats.n.carry ?? 0).toBe(0);
+    // her car driven into one another player drives counts; being driven into, or a wall, does not
+    const other = g.vehicles.find((v) => v !== car && !v.def.plane && !v.wreck)!;
+    other.driver = 'player';
+    other.driverSlot = you.id;
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other, rammed: true });
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other, rammed: false });
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other: null, rammed: true });
+    expect(me.stats.n.bump).toBe(1);
+    run(g, 1);
+    expect(me.achievements.has('two.meet1')).toBe(true);
+    expect(me.achievements.has('two.bump1')).toBe(true);
   });
 });

@@ -31,6 +31,14 @@ export class PausePage {
 
   constructor(private readonly s: Slot) {}
 
+  /** The player whose profile is open, if they are still here (else the list again). */
+  profiled(): Slot | null {
+    if (!this.who) return null;
+    const o = this.s.g.slots.find((o) => o.id === this.who && (o === this.s || o.state !== 'menu'));
+    if (!o) this.who = 0;
+    return o ?? null;
+  }
+
   close(): void {
     this.open = '';
     this.who = 0;

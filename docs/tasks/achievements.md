@@ -77,7 +77,10 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    earned), a row opening that player's profile (`PROFILE`: a few counts, the newest earned;
    `game/Profile.ts`, told as `who`); a line to everyone else when a player earns a big one
    (`TOLD_TO_ALL`: the secret ones, those that give something besides cash, those paying
-   $1500 or more; never what a save brought along).
+   $1500 or more; never what a save brought along); achievements for two, a tab ЗАЕДНО (the
+   players met, `seen.player`; km carrying others, `carry`, and how many at once, `aboard`;
+   km riding with them, `ride`; their cars bumped, `bump`), counted by `Tally` on the server.
+   Still to come: the paints and horns only an achievement gives.
 5. **Carried and compared.** The player's name and a 4-digit PIN carry progress to another
    device (the server counts wrong tries, so a PIN cannot be guessed by trying); the server
    remembers players, so leaderboards and "first on the server" can be. Done before

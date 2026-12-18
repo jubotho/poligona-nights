@@ -16,8 +16,9 @@ const GOLD = '#ffd34d';
 
 interface Tag {
   sprite: THREE.Sprite;
-  /** What it was painted with: the name, and the words of the title under it. */
-  painted: string;
+  /** What it was painted with: the name, and the title under it (an achievement's id). */
+  name: string;
+  title: string;
   /** Its height, a share of a name alone. */
   tall: number;
 }
@@ -60,8 +61,9 @@ function paint(name: string, title: string): { tex: THREE.CanvasTexture; aspect:
 /**
  * The names of the other players in the shared world, floating over their hero, or over
  * their car while they drive, each with the title they go by under it (`slot.title`: an
- * achievement's name). Always the same size on screen and seen through walls, so a friend
- * can be found; the viewer's own name is not drawn.
+ * achievement's name; one riding along shows none, it would hang over the driver's name).
+ * Always the same size on screen and seen through walls, so a friend can be found; the
+ * viewer's own name is not drawn.
  */
 export class NameTags3D {
   readonly group = new THREE.Group();
@@ -73,14 +75,17 @@ export class NameTags3D {
     for (const s of me.g.slots) {
       if (s === me || !s.name) continue;
       seen.add(s);
+      const p = s.player;
+      const v = p.vehicle;
+      // in a car: the driver's name over it, those riding along stacked above
+      const seat = v && v.driverSlot !== s.id ? 1 + me.g.inCar(v).filter((o) => o.id !== v.driverSlot && o.id < s.id).length : 0;
+      const title = seat ? '' : s.title;
       let tag = this.tags.get(s);
-      const title = s.title ? (me.g.achievements.get(s.title)?.name ?? '') : '';
-      const painted = `${s.name}\n${title}`;
-      if (!tag || tag.painted !== painted) {
+      if (!tag || tag.name !== s.name || tag.title !== title) {
         if (tag) this.drop(tag);
-        const { tex, aspect, tall } = paint(s.name, title);
+        const { tex, aspect, tall } = paint(s.name, title ? (me.g.achievements.get(title)?.name ?? '') : '');
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true });
-        tag = { sprite: new THREE.Sprite(mat), painted, tall };
+        tag = { sprite: new THREE.Sprite(mat), name: s.name, title, tall };
         tag.sprite.renderOrder = 10;
         tag.sprite.scale.set(SCREEN_HEIGHT * tall * aspect, SCREEN_HEIGHT * tall, 1);
         // the name stays where it was: a title hangs under it
@@ -88,15 +93,11 @@ export class NameTags3D {
         this.tags.set(s, tag);
         this.group.add(tag.sprite);
       }
-      const p = s.player;
-      const v = p.vehicle;
       const x = v ? v.rx(alpha) : p.rx(alpha),
         y = v ? v.ry(alpha) : p.ry(alpha);
       const far = Math.hypot(x - f.x, y - f.y) * S > READ_METRES;
       tag.sprite.visible = !far && p.indoor === space;
       if (!tag.sprite.visible) continue;
-      // in a car: the driver's name over it, those riding along stacked above
-      const seat = v && v.driverSlot !== s.id ? 1 + me.g.inCar(v).filter((o) => o.id !== v.driverSlot && o.id < s.id).length : 0;
       // a plane full of friends shows its pilot's name only
       if (v?.def.plane && seat > 0) {
         tag.sprite.visible = false;

@@ -2,6 +2,9 @@ import { M } from '../core/math';
 import { hornOf } from '../data/sounds';
 import type { Slot } from './Slot';
 
+/** A title may change at most once in so many seconds: each change is painted again on every other player's page. */
+export const TITLE_EVERY = 1;
+
 /**
  * What a player does at a moment, as opposed to the keys they hold: use what is at
  * hand, jump, sound the horn, answer in a conversation, drop a waypoint, step out of
@@ -83,8 +86,9 @@ export function playIntent(s: Slot, it: Intent): boolean {
       s.state = it.on ? 'paused' : 'playing';
       return true;
     case 'title':
-      if (it.id && !s.achievements.has(it.id)) return false;
+      if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;
+      s.titledAt = s.g.time;
       return true;
   }
 }

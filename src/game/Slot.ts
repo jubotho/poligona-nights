@@ -118,6 +118,8 @@ export class Slot {
    * `title` intent), kept in the save.
    */
   title = '';
+  /** When it last changed (`g.time`): at most once a `TITLE_EVERY`. */
+  titledAt = -Infinity;
   /** Markers dialogs revealed on this player's map. */
   intel: IntelMarker[] = [];
   /** Layout written by the HUD each frame so input can hit-test it. */

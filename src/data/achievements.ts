@@ -12,7 +12,7 @@ import { WORLD_CONFIG } from './world';
  * names are proposals for the owner to strike out (docs/decisions.md).
  */
 
-export type AchievementGroup = 'city' | 'road' | 'mischief' | 'air' | 'work' | 'hoods' | 'parks' | 'monuments';
+export type AchievementGroup = 'city' | 'road' | 'mischief' | 'air' | 'work' | 'together' | 'hoods' | 'parks' | 'monuments';
 
 /** The page's tabs, in order. */
 export const ACHIEVEMENT_GROUPS: { id: AchievementGroup; label: string }[] = [
@@ -21,6 +21,7 @@ export const ACHIEVEMENT_GROUPS: { id: AchievementGroup; label: string }[] = [
   { id: 'mischief', label: 'ПАКОСТИ' },
   { id: 'air', label: 'НЕБЕТО' },
   { id: 'work', label: 'РАБОТА' },
+  { id: 'together', label: 'ЗАЕДНО' },
   { id: 'hoods', label: 'КВАРТАЛИТЕ' },
   { id: 'parks', label: 'ПАРКОВЕТЕ' },
   { id: 'monuments', label: 'ПАМЕТНИЦИТЕ' },
@@ -125,7 +126,6 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'road.night20', group: 'road', name: 'Нощна птица', text: 'Изкарай 20 км нощем', goal: km('drive.night', 20), cash: 800 },
   { id: 'road.bike10', group: 'road', name: 'Две колела стигат', text: 'Изкарай 10 км с мотор', goal: km('drive.kind.bike', 10), cash: 600 },
   { id: 'road.lorry20', group: 'road', name: 'Тирджия', text: 'Изкарай 20 км с бус или камион', goal: km('drive.kind.lorry', 20), cash: 800 },
-  { id: 'road.ride5', group: 'road', name: 'Само се возя', text: 'Повози се 5 км като пътник', goal: km('ride', 5), cash: 300 },
   {
     id: 'road.taxi20', group: 'road', name: 'Таксиметров шофьор', text: 'Изкарай 20 км с такси', goal: km('drive.of.cabbie', 20), cash: 1000,
     reward: [car('taxi')], prize: 'Такси', secret: true,
@@ -161,6 +161,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'air.high1000', group: 'air', name: 'Над облаците', text: 'Издигни се на 1000 м', goal: { best: 'height', at: 1000, unit: 'm' }, cash: 1500 },
   { id: 'air.ceiling', group: 'air', name: 'Таванът на небето', text: 'Издигни се на 2900 м', goal: { best: 'height', at: 2900, unit: 'm' }, cash: 5000, secret: true },
   { id: 'air.time30', group: 'air', name: 'Живея във въздуха', text: 'Прекарай 30 минути във въздуха', goal: { n: 'air', at: 1800, unit: 'min' }, cash: 4000 },
+
+  // together: with the other players in the city (cars may bump cars; nobody is hurt)
+  { id: 'two.meet1', group: 'together', name: 'Не съм сам в града', text: 'Срещни друг играч', goal: seen('player', 1), cash: 200 },
+  { id: 'two.meet5', group: 'together', name: 'Компанията се събра', text: 'Срещни 5 различни играчи', goal: seen('player', 5), cash: 1000 },
+  { id: 'two.meet20', group: 'together', name: 'Всички ме познават', text: 'Срещни 20 различни играчи', goal: seen('player', 20), cash: 4000 },
+  { id: 'two.carry1', group: 'together', name: 'Качвай се!', text: 'Повози друг играч 1 км', goal: km('carry', 1), cash: 300 },
+  { id: 'two.carry25', group: 'together', name: 'Личен шофьор', text: 'Повози други играчи 25 км', goal: km('carry', 25), cash: 2000 },
+  { id: 'two.aboard3', group: 'together', name: 'Автобусът на квартала', text: 'Повози трима играчи наведнъж', goal: { best: 'aboard', at: 3 }, cash: 1500 },
+  { id: 'road.ride5', group: 'together', name: 'Само се возя', text: 'Повози се 5 км в колата на друг играч', goal: km('ride', 5), cash: 300 },
+  { id: 'two.ride25', group: 'together', name: 'Вечният пътник', text: 'Повози се 25 км в колите на други играчи', goal: km('ride', 25), cash: 1500 },
+  { id: 'two.bump1', group: 'together', name: 'Целувка с броня', text: 'Блъсни колата на друг играч', goal: times('bump', 1), cash: 200 },
+  { id: 'two.bump25', group: 'together', name: 'Автомобилно сумо', text: 'Блъсни колите на други играчи 25 пъти', goal: times('bump', 25), cash: 2000 },
+  {
+    id: 'two.fly10', group: 'together', name: 'Авиокомпания за приятели', text: 'Прелети 10 км с друг играч на борда', goal: km('carry.kind.plane', 10), cash: 4000, secret: true,
+  },
 
   // work and time
   { id: 'work.job1', group: 'work', name: 'Ще помогна', text: 'Свърши работа на някого', goal: times('jobs', 1), cash: 100 },

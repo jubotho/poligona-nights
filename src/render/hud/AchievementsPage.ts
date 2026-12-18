@@ -97,7 +97,8 @@ export class AchievementsPage {
     // the rows of the tab, as many as fit
     const top = ty + tabH + 16 * u;
     const foot = h - k.inset.b - 10 - FOOT * u;
-    const rowH = ROW * u;
+    // a row is a button (a title): never lower than a finger's 44 px
+    const rowH = Math.max(ROW * u, k.touch ? 50 : 0);
     page.rows = Math.max(1, Math.floor((foot - top) / rowH));
     const rows = this.rowsOf(me, page.tab, earned);
     const first = Math.min(page.first, Math.max(0, rows.length - 1));

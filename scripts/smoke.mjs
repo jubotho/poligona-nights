@@ -650,6 +650,7 @@ try {
   await until(() => window.__me.dialog.active);
   await shot('3b-shop');
   const cash0 = await game(() => window.__me.player.cash);
+  const earned0 = await game(() => [...(window.__me.stats.seen.achievement ?? [])]);
   // each key waits for the game to take it (headless frames can be slow)
   const ready = () => until(() => window.__me.dialog.awaitingChoice);
   // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
@@ -672,8 +673,12 @@ try {
   await ready();
   await pick('Аптечка');
   await until(() => window.__me.player.health === 100);
-  const bought = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
-  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100, JSON.stringify({ cash0, ...bought }));
+  // an achievement earned meanwhile (a street, a neighbourhood) pays its cash too
+  const bought = await game((before) => ({
+    hp: window.__me.player.health, cash: window.__me.player.cash,
+    paid: (window.__me.stats.seen.achievement ?? []).filter((id) => !before.includes(id)).reduce((sum, id) => sum + (window.__game.achievements.get(id)?.cash ?? 0), 0),
+  }), earned0);
+  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100 + bought.paid, JSON.stringify({ cash0, ...bought }));
   // a sports car: back to the counters, the sports cars, the cheapest one
   await game(() => { window.__me.player.cash = 20000; });
   await pick('Спортни коли');
@@ -1008,6 +1013,8 @@ try {
   await game(() => {
     window.__me.vehicleUse.leave(true);
     window.__siren.unit.alive = false;
+    // a knock the street gave the police car meanwhile (a star, an arrest) is no part of what comes next
+    window.__me.wanted.clear();
   });
   check('a police car: H switches the siren on (heard, no horn) and off again', lane !== null && sirenOn && yielded.on && yielded.heard > 0.5 && yielded.horn <= 0 && sirenOff, JSON.stringify({ lane, sirenOn, sirenOff, ...yielded }));
   check('the car ahead pulls over and slows for the siren', yielded.aside > 0.5 && yielded.slowed, JSON.stringify(yielded));
@@ -1065,11 +1072,11 @@ try {
   // the achievements page: its button on the pause screen, a tab, a page on, НАЗАД
   const achBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'achievements')?.rect);
   if (achBtn) await page.mouse.click(achBtn.x + achBtn.w / 2, achBtn.y + achBtn.h / 2);
-  await until(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_5'));
+  await until(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_6'));
   await shot('5c-achievements');
-  const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_5')?.rect);
+  const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_6')?.rect);
   if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
-  await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'page_next'));
+  await until(() => window.__me.page.tab === 6 && window.__me.ui.buttons.some((b) => b.id === 'page_next'));
   // an earned one's row makes its name the player's title; the save keeps it
   const wear = await game(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:hood.in.')));
   if (wear) await page.mouse.click(wear.rect.x + wear.rect.w / 2, wear.rect.y + wear.rect.h / 2);
@@ -1088,7 +1095,7 @@ try {
   const backBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_back')?.rect);
   if (backBtn) await page.mouse.click(backBtn.x + backBtn.w / 2, backBtn.y + backBtn.h / 2);
   await until(() => !window.__me.page.open);
-  check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 5 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
+  check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 6 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
@@ -1740,6 +1747,18 @@ async function sharedChecks() {
     walked && inBeside && !riding.driving && riding.inCar && heldIn && rode.moved > 2.5 && rode.with >= 0 && rode.with < 1.5 && gotOff,
     JSON.stringify({ why, walked, inBeside, riding, heldIn, moved: +rode.moved.toFixed(1), with: +rode.with.toFixed(2), gotOff }),
   );
+  // together, as the server counted it and told each page: they met, she carried him, he rode with her, her car bumped his
+  await a.p.waitForFunction(() => (window.__me.stats.n.carry ?? 0) > 0 && (window.__me.stats.seen.player?.length ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
+  await b.p.waitForFunction(() => (window.__me.stats.n.ride ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
+  const two = {
+    ana: await a.p.evaluate(() => ({ met: window.__me.stats.seen.player ?? [], carry: +((window.__me.stats.n.carry ?? 0)).toFixed(1), aboard: window.__me.stats.best.aboard ?? 0, bump: window.__me.stats.n.bump ?? 0, meet: window.__me.stats.seen.achievement?.includes('two.meet1') })),
+    bobi: await b.p.evaluate(() => ({ met: window.__me.stats.seen.player ?? [], ride: +((window.__me.stats.n.ride ?? 0)).toFixed(1), carry: window.__me.stats.n.carry ?? 0 })),
+  };
+  check(
+    'shared world: together counts: the players met, one carried and how many at once, the km ridden, a car bumped into another player\'s',
+    two.ana.met.includes('боби') && two.bobi.met.includes('ана') && two.ana.carry > 2 && two.ana.aboard === 1 && two.bobi.ride > 2 && two.bobi.carry === 0 && two.ana.bump >= 1 && two.ana.meet,
+    JSON.stringify(two),
+  );
 
   // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has
   {
@@ -1821,7 +1840,11 @@ async function sharedChecks() {
     const waitOn = (fn, arg = null) => p.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).catch(() => {});
     const meId = await p.evaluate(() => window.__me.id);
     await waitOn(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'));
-    await tapOn('pause');
+    // a tap in the moments after joining may land before the pad listens: again until it pauses
+    for (let i = 0; i < 8 && !(await p.evaluate(() => window.__me.state === 'paused')); i++) {
+      await tapOn('pause');
+      await p.waitForFunction(() => window.__me.state === 'paused', null, { timeout: 1500, polling: 50 }).catch(() => {});
+    }
     await waitOn(() => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === 'players'));
     const listed = await tapOn('players');
     await waitOn((id) => window.__me.page.open === 'players' && window.__me.ui.buttons.some((b) => b.id === `player:${id}`), meId);
