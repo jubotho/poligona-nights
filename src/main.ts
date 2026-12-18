@@ -167,13 +167,15 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
     }
     let told: WorldTold | undefined;
     let you = 0;
-    let serverMap = mapId;
+    let serverMap = mapId,
+      serverBuild = __BUILD__;
     const answer = await new Promise<'welcome' | 'full' | 'name' | 'closed'>((done) => {
       net.onMessage((m) => {
         if (m.t === 'welcome') {
           told = m.told;
           you = m.you;
           serverMap = m.map;
+          serverBuild = m.build;
           done('welcome');
         } else if (m.t === 'refused') done(m.reason);
       });
@@ -184,6 +186,16 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
       net.close();
       error = answer === 'full' ? TEXT.net.full : answer === 'name' ? TEXT.net.badName : TEXT.net.unreachable;
       continue;
+    }
+    // the server is of another build than this page (a deploy since it loaded, or a page kept
+    // from before): load the newest page, once a build, by an address no cache has kept.
+    // In development the page is always the checkout's own, whatever the server was built from.
+    if (!import.meta.env.DEV && serverBuild !== __BUILD__ && sessionStorage.getItem('poligona.build') !== serverBuild) {
+      sessionStorage.setItem('poligona.build', serverBuild);
+      const at = new URL(location.href);
+      at.searchParams.set('v', serverBuild);
+      location.replace(at.href);
+      return;
     }
     // the server was rebuilt on a newer map since this page loaded: load the page again, once
     if (serverMap !== mapId && sessionStorage.getItem('poligona.map') !== serverMap) {
