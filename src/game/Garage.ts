@@ -62,7 +62,7 @@ export class Garage {
   restore(list: GarageCar[]): void {
     // a save may come from the network: only real cars, in the district, not too many
     for (const c of list.slice(0, 24)) {
-      if (!c || !VEHICLE_BY_ID[c.vehicle] || typeof c.color !== 'string' || c.color.length > 32 || !Number.isFinite(c.angle) || !this.s.g.world.inBounds(c.x, c.y)) continue;
+      if (!c || typeof c.vehicle !== 'string' || !Object.hasOwn(VEHICLE_BY_ID, c.vehicle) || typeof c.color !== 'string' || c.color.length > 32 || !Number.isFinite(c.angle) || !this.s.g.world.inBounds(c.x, c.y)) continue;
       this.give(c.vehicle, c, c.color);
     }
   }

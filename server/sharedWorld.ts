@@ -1,16 +1,21 @@
 /**
  * The shared world: one `Game` for everyone who plays together (never rooms), run by the
- * game server at 60 Hz. A browser opens `/ws`, joins with a name and its save, gets a
- * `Seat` (a slot in the game), sends commands and is sent snapshots of the world around
- * it (`src/net/`). The world stands still while nobody plays.
+ * game server at 60 Hz. A browser opens `/ws`, joins with a name and its PIN (the server
+ * remembers its players and their progress: `server/players.ts`), gets a `Seat` (a slot in
+ * the game), sends commands and is sent snapshots of the world around it (`src/net/`). The
+ * world stands still while nobody plays.
  */
 import type { WebSocket } from 'ws';
-import { NET } from '../src/data/net';
+import { NET, PLAYERS } from '../src/data/net';
+import { parseSave } from '../src/core/SaveSystem';
 import { SIGHTS } from '../src/data/sightsData';
+import { TEXT } from '../src/data/text';
 import type { SightsTold } from '../src/world/Sights';
 import { Game } from '../src/Game';
-import type { ClientMsg, ServerMsg } from '../src/net/protocol';
-import { Seat } from '../src/net/Seat';
+import type { WorldTold } from '../src/Game';
+import type { ClientMsg, Refusal, ServerMsg } from '../src/net/protocol';
+import { isPin, nameKey } from '../src/net/names';
+import { Seat, cleanName } from '../src/net/Seat';
 import type { WorldNews } from '../src/net/snapshot';
 import { SoundCues } from '../src/net/SoundCues';
 import { WorldMap } from '../src/world/WorldMap';
@@ -18,6 +23,8 @@ import { Collector } from './collector';
 import { readMap } from './mapFiles';
 import { Metrics, watchGame } from './metrics';
 import { Pace, STEP, TICK_BUDGET_MS } from './pace';
+import type { Players } from './players';
+import type { Slot } from '../src/game/Slot';
 
 /** The world's timer: twice a step, so a step is never late by more than half of one. */
 const TICK_MS = 1000 / 120;
@@ -48,6 +55,11 @@ interface Client {
   pinged: number;
   rtt: number;
   backlog: number;
+  /** Its join is with the store of players: nothing more is taken until it is answered. */
+  asking: boolean;
+  /** When what its player has was last given to the store, and what of it is worth writing at once (`mark`). */
+  keptAt: number;
+  mark: string;
 }
 
 /** A browser sends about one message a frame: more than this is dropped. */
@@ -59,6 +71,13 @@ const JOIN_WITHIN = 15;
 const BACKLOG = 2 * 1024 * 1024;
 /** How often the server asks every line whether it is still there (a hidden page still answers). */
 const PING_EVERY = 5;
+/** A line quiet this long (ms) may be taken over by its player's device on a new one. */
+const QUIET_MS = 1500;
+
+/** What of a player's progress is written at once when it changes: an achievement, a mission, a car got or lost. */
+function markOf(s: Slot): string {
+  return `${s.achievements.earned}|${s.quests.completed.size}|${s.garage.roster()}`;
+}
 
 export class SharedWorld {
   readonly game: Game;
@@ -70,6 +89,9 @@ export class SharedWorld {
   private last = performance.now();
   private steps = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private keeper: ReturnType<typeof setInterval> | null = null;
+  /** Stopping: no one more is let in. */
+  private stopped = false;
   private lastPing = 0;
   private lastError = 0;
   /** The full collection of memory, kept for when nobody plays. */
@@ -82,6 +104,8 @@ export class SharedWorld {
   constructor(
     world: WorldMap,
     seed: number,
+    /** The players the server remembers, and their progress. */
+    readonly known: Players,
     /** The id of the baked map this world is on: a browser must hold the same one. */
     private readonly mapId = '',
   ) {
@@ -107,12 +131,33 @@ export class SharedWorld {
     this.collector.now('the world is ready');
     this.last = performance.now();
     this.timer = setInterval(() => this.tick(), TICK_MS);
+    // what everyone playing has, written now and then (one player a second, so it never piles
+    // into one moment), and at once after what matters: between two steps, never in one
+    this.keeper = setInterval(() => this.keepSome(), 1000);
   }
 
+  private keepSome(): void {
+    const now = performance.now();
+    let due: Client | null = null;
+    for (const c of this.clients) {
+      const s = c.seat.slot;
+      if (!s) continue;
+      if (markOf(s) !== c.mark) this.keep(c);
+      else if (now - c.keptAt > PLAYERS.keepEvery * 1000 && (!due || c.keptAt < due.keptAt)) due = c;
+    }
+    if (due) this.keep(due);
+  }
+
+  /** The world stops (the server is stopping): what everyone has is written first (then `known.flush`). */
   stop(): void {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
-    this.timer = null;
-    for (const c of this.clients) c.ws.close(1001);
+    if (this.keeper) clearInterval(this.keeper);
+    this.timer = this.keeper = null;
+    for (const c of this.clients) {
+      this.keep(c);
+      c.ws.close(1001);
+    }
   }
 
   /** A browser opened `/ws`. */
@@ -122,7 +167,7 @@ export class SharedWorld {
       return;
     }
     const now = performance.now();
-    const c: Client = { ws, seat: new Seat(), lastHeard: now, born: now, lastMsg: now, tokens: BURST, pinged: 0, rtt: -1, backlog: 0 };
+    const c: Client = { ws, seat: new Seat(), lastHeard: now, born: now, lastMsg: now, tokens: BURST, pinged: 0, rtt: -1, backlog: 0, asking: false, keptAt: now, mark: '' };
     this.clients.add(c);
     ws.on('pong', () => {
       c.lastHeard = performance.now();
@@ -136,15 +181,8 @@ export class SharedWorld {
       if (c.tokens < 0) return;
       try {
         const msg = JSON.parse(String(data)) as ClientMsg;
-        const taken = new Set(this.game.slots.map((s) => s.name.toLowerCase()));
-        const r = c.seat.receive(this.game, msg, taken);
-        if (r === 'joined' && c.seat.slot) {
-          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, build: __BUILD__, told: { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told } });
-          console.log(`joined: ${c.seat.slot.name} (${this.players} playing)`);
-        } else if (r === 'refused' || r === 'name') {
-          this.send(c, { t: 'refused', reason: r === 'name' ? 'name' : 'full' });
-          ws.close(1000);
-        }
+        if (msg && typeof msg === 'object' && msg.t === 'join') this.join(c, msg);
+        else c.seat.receive(this.game, msg, new Set());
       } catch (err) {
         // a message the world could not take: that line goes, the world stays
         console.error('dropping a line after a bad message:', err);
@@ -156,9 +194,100 @@ export class SharedWorld {
     ws.on('error', () => this.drop(c));
   }
 
+  /**
+   * A browser asks in: its name and PIN go to the store of players (off the world's steps),
+   * and the answer lets it in with the progress kept there, or says why not.
+   */
+  private join(c: Client, msg: Extract<ClientMsg, { t: 'join' }>): void {
+    if (c.seat.slot || c.asking) return;
+    // a page from before PINs (loaded before a deploy): told the build only, so that it loads the newest page
+    if (msg.pin === undefined) {
+      this.send(c, { t: 'welcome', you: 0, name: '', map: this.mapId, build: __BUILD__, told: this.welcomeTold() });
+      c.ws.close(1000);
+      return;
+    }
+    if (this.stopped) return this.refuse(c, 'down');
+    const name = cleanName(msg.name);
+    if (!name) return this.refuse(c, 'name');
+    if (this.game.slots.length >= NET.maxPlayers) return this.refuse(c, 'full');
+    if (!isPin(msg.pin)) return this.refuse(c, 'pin');
+    const device = typeof msg.device === 'string' ? msg.device.slice(0, 64) : '';
+    // in play now: only a device it was let in on before may take it over (its line went quiet: a phone's network changed)
+    if (this.lineOf(name) && !device) return this.refuse(c, 'here');
+    c.asking = true;
+    this.known.open(name, msg.pin, parseSave(msg.save), device).then(
+      (r) => {
+        c.asking = false;
+        if (!this.clients.has(c)) return;
+        if (this.stopped) return this.refuse(c, 'down');
+        if (!r.ok) {
+          if (r.reason === 'locked') console.log(`refused: "${name}" is shut for ${r.wait} min after wrong PINs`);
+          return this.refuse(c, r.reason, r.reason === 'pin' ? { left: r.left } : r.reason === 'locked' ? { wait: r.wait } : {});
+        }
+        try {
+          let save = r.save;
+          const old = this.lineOf(r.name);
+          if (old) {
+            if (!r.known || !old.seat.slot || performance.now() - old.lastHeard < QUIET_MS) return this.refuse(c, 'here');
+            // the same device again on a new line: the old one goes, and what its player has comes over
+            save = { ...old.seat.slot.session.data(), version: 1, savedAt: Date.now() };
+            console.log(`${r.name} came back on a new line: the old one is closed`);
+            old.ws.terminate();
+            this.drop(old);
+          }
+          if (this.game.slots.length >= NET.maxPlayers) return this.refuse(c, 'full');
+          c.seat.receive(this.game, { t: 'join', name: r.name, save, touch: !!msg.touch }, new Set());
+          const s = c.seat.slot;
+          if (!s) return this.refuse(c, 'name');
+          c.keptAt = performance.now();
+          c.mark = markOf(s);
+          if (r.fresh) s.messages.showBanner(TEXT.net.freshTitle, TEXT.net.fresh(s.name), '#28e0ff', 7);
+          this.send(c, { t: 'welcome', you: s.id, name: s.name, map: this.mapId, build: __BUILD__, told: this.welcomeTold(), device: r.device, ...(r.fresh ? { fresh: true } : {}) });
+          console.log(`joined: ${s.name}${r.fresh ? ' (new)' : ''} (${this.players} playing)`);
+        } catch (err) {
+          // a player who cannot be let in: their line goes, the world stays
+          console.error(`could not let "${r.name}" in:`, err);
+          this.refuse(c, 'down');
+        }
+      },
+      (err: unknown) => {
+        c.asking = false;
+        console.error(`players: could not let "${name}" in:`, err);
+        if (this.clients.has(c)) this.refuse(c, 'down');
+      },
+    );
+  }
+
+  private welcomeTold(): WorldTold {
+    return { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told };
+  }
+
+  private refuse(c: Client, reason: Refusal, more: { left?: number; wait?: number } = {}): void {
+    this.send(c, { t: 'refused', reason, ...more });
+    c.ws.close(1000);
+  }
+
+  /** The line someone plays on under this name now. */
+  private lineOf(name: string): Client | null {
+    const key = nameKey(name);
+    for (const c of this.clients) if (c.seat.slot && nameKey(c.seat.slot.name) === key) return c;
+    return null;
+  }
+
+  /** What the player on this line has, to the store of players (only what changed is written). */
+  private keep(c: Client): void {
+    const s = c.seat.slot;
+    if (!s) return;
+    c.keptAt = performance.now();
+    c.mark = markOf(s);
+    this.known.keep(s.name, s.session.data());
+  }
+
   private drop(c: Client): void {
     if (!this.clients.delete(c)) return;
     const name = c.seat.slot?.name;
+    this.keep(c);
+    if (name) this.known.gone(name);
     c.seat.leave(this.game);
     if (name) console.log(`left: ${name} (${this.players} playing)`);
   }

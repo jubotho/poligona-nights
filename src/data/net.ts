@@ -6,6 +6,24 @@
  */
 export const PLAYER_MARKS = { max: 20, near: 14, color: '#a9adb6' };
 
+/**
+ * The players the game server remembers (`server/players.ts`): a name and the player's own
+ * PIN of `pinDigits` digits, made the first time the name comes (never with a PIN anyone
+ * would try first: the same digit, a run, or one of `common`); their progress is kept on the
+ * server, written `keepEvery` seconds while they play (at once after a mission, an
+ * achievement or a car), and when they go. After `tries` wrong PINs in a row the name is shut
+ * for the next of `lockMinutes` (the last from then on) to every device but the `devices`
+ * it was last let in on, until the right PIN comes.
+ */
+export const PLAYERS = {
+  pinDigits: 4,
+  common: ['1212', '1122', '6969', '2580', '0852', '1004', '1313', '2020', '1010', '2121'],
+  tries: 5,
+  lockMinutes: [1, 5, 15, 60, 24 * 60],
+  devices: 8,
+  keepEvery: 60,
+};
+
 /** How the shared world travels between the game server and the players' browsers (`src/net/`). */
 export const NET = {
   /** Snapshots of the world each second, to each player (the server steps at 60 Hz). */

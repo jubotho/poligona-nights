@@ -14,6 +14,19 @@ the repository is public.
 
 ## 2026-12-18
 
+**The PIN and the server's store of players come before the map.** Asked where the stats
+are kept ("къде записваме статистиките?": in the browser's save) and "защо не използваме
+dynamodb или друг store", Claude answered that a store needs to know who a player is, so it
+comes with the PIN, and proposed DynamoDB: it lives apart from the machine (a new machine or
+a lost disk loses no player), it is paid by the request (cents a month for us), and the
+machine reaches it with its own role, no key to keep. Asked whether that (stage 5 of
+`docs/tasks/achievements.md`) or the map (stage 3) comes next, the owner said "Продължи с
+ПИН-а и DynamoDB". Claude made the PIN asked of every name: a name is a player, made the
+first time it comes with the PIN it brings and the save its browser brings, and the server
+keeps their progress from then on (a name anyone could take could carry no progress). It
+went straight into `main`, as the stages do (*The achievements go straight into main*):
+how the play itself goes in the shared world is untouched, only how a player comes in.
+
 **The achievements go straight into main.** Asked whether to merge the plan and the
 sights (stage 0), the owner said "направо сливай с мейн и продължавай": merge into `main`
 and go on to the next stage without waiting. Claude takes it for the stages of

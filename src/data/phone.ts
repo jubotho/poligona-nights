@@ -155,11 +155,13 @@ export const TOUCH_HELP: [string, string][] = [
  * layout is rows of keys, one character each; `label` is what its switch key reads.
  * Bulgarian is laid out phonetically, as on a Bulgarian phone.
  */
-export const NAME_KEYBOARD: { layouts: { id: string; label: string; rows: string[] }[]; keyHeight: number } = {
+export const NAME_KEYBOARD: { layouts: { id: string; label: string; rows: string[] }[]; digits: string; keyHeight: number } = {
   layouts: [
     { id: 'bg', label: 'АБВ', rows: ['1234567890', 'явертъуиопч', 'асдфгхйклшщ', 'зьцжбнмю'] },
     { id: 'lat', label: 'ABC', rows: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] },
   ],
+  /** The one row it shows for a PIN. */
+  digits: '1234567890',
   /** CSS pixels; a row gets smaller when the screen is too short for all of them. */
   keyHeight: 44,
 };

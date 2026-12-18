@@ -163,6 +163,15 @@ for the others; `/health` says `"files":"own process"`.
   `poligona-deploy`). `journalctl -u poligona-deploy` shows the builds.
 - **The token** is in AWS Parameter Store (`/poligona/cesium-ion-token`, encrypted);
   the machine reads it, the page never has it.
+- **The players** the server remembers (a name, its PIN's hash, their progress) are in
+  DynamoDB: the table a site names as `players` in `sites.json` (`poligona-players` for
+  poligona.net), in `region`. `AWS_PROFILE=poligona npm run players-table` makes it (paid by
+  the request, kept from deletion, point-in-time recovery for 35 days) and lets the
+  machine's role (`machineRole`) read and write it, nothing more. A site with no `players`
+  keeps them in a folder of its own (`/var/lib/poligona/players/<branch>`), and so does a
+  server run locally (`server/.cache/players`). `/health` says where (`kept`) and how many
+  writes failed. A player's progress is written every minute while they play, when they
+  go, and when the server stops (a deploy).
 - **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
   within the hour.
@@ -190,7 +199,7 @@ for the others; `/health` says `"files":"own process"`.
   real lines and tells how evenly the world reached them.
 - **Trying the shared world locally:** `npm run build:server && npm run server` in one
   terminal, `npm run dev` in another (it forwards `/ws` to port 8080), then ОБЩ СВЯТ in
-  the menu of two tabs.
+  the menu of two tabs, each with a name and a PIN of its own.
 - **A new machine:** first boot `server/ec2-userdata.sh` (Node, Caddy). Before the
   first deploy bring over what lives only on the disk: the places store
   (`/var/lib/poligona/places`, the import's paid answers: `aws s3 sync` from the old

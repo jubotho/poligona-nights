@@ -150,8 +150,8 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   browser: it needs our own small server.
 - **More achievements** (`docs/tasks/achievements.md`, in stages; the stats, the sights found
   and the achievements themselves are in): what is known painted on the map, a chosen title
-  under the name, achievements for two, progress carried between devices by the player's
-  name and a 4-digit PIN, leaderboards, daily challenges.
+  under the name, achievements for two, leaderboards (the server remembers its players:
+  `server/players.ts`), daily challenges.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons).
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
@@ -190,8 +190,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   the same `drive` on it would end both.
 - **Shared clock, single owners.** In the shared world a quest's `setTime` action moves
   the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
-- **The shared world trusts the browser's save** (cash, garage, missions brought along
-  on joining, checked only for shape): fine for family and friends, not for strangers.
+- **A new name trusts the browser's save.** The first time a name comes, the save its
+  browser brings (cash, garage, missions, checked only for shape) becomes its progress;
+  only after that is it the server's. And only each name's wrong PINs are counted (behind
+  the CDN the server does not see a player's address): one PIN tried on many names finds
+  someone in time. Fine for family and friends, not for strangers. A crash of the server
+  loses up to `PLAYERS.keepEvery` of everyone's play since the last write.
 - **A paused player in the shared world** (paused, on the map or in photo mode: the server
   hears only `halt`) stands still and solid, and the police leave them be: races and tag
   will need a paused player to be a ghost.
@@ -300,6 +304,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / open / park / yard / lane / none; `open`, where jobs stand: clear of tree crowns, bushes and lawns, `OPEN_SPOT` in `src/data/world.ts`; the game server holds the city's crowns packed, `world/CrownField.ts`, `WorldMap.nearCrown`) | `snap()` in `src/world/Anchors.ts` |
+| the players the server remembers (a name, its own PIN of `pinDigits` digits, their progress; how many wrong PINs shut a name and for how long; how often progress is written) | `PLAYERS` in `src/data/net.ts`; `server/players.ts` (made the first time a name comes, with the save its browser brings, never with an easy PIN: `weakPin` in `net/names.ts`; the PIN kept as a hash; each device let in gets a key of its own, which passes a shut name and takes the name over from a line gone quiet; everything of one name done in order, a failed write tried again), kept by `server/playerStores.ts`: DynamoDB for a site with `players` in `server/deploy/sites.json` (`npm run players-table` makes it and lets the machine at it), else a folder; asked by the name form (`render/JoinForm.ts`, the PIN remembered for each name let in) |
 | a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; `origin`: the name the machine answers on when a CDN stands in front of the host; `filesPort`: the port of its process for tiles, places and the map; `map`: the wide map from the bucket's `map/` it plays on in place of its own build's, `heapMb`: the memory its server may use; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
 | a real place's data (what the import asks each source, kind groups, Google's types (`GOOGLE_KINDS`) and a name's first word (`NAME_KINDS`) as kinds, matching, the call budget, Latin names read in Bulgarian: `BRAND_NAMES` / `READING`) | `src/data/places.ts` (the words of Latin names as Bulgarian writes them, "Tech" → Тех: `WORD_READINGS` in `src/data/wordReadings.ts`, read by `world/translit.ts`); the import is `scripts/places/` (OSM over the city in pieces, then Google over the district, then Commons; `npm run fetch-places`, on the server; how far a run is: `/api/places/progress`), a place is `PlaceRecord` (`world/placeRecord.ts`, hours `world/openingHours.ts`, a chain's logo from its `brand:wikidata`), served read-only by `server/places.ts` at `/api/places/...`, its photos at `/photos/...`; its kind's word and group: `PLACE_KINDS` (`src/data/placeKinds.ts`); what the store holds: `docs/places-store.md`. The game reads it through `g.places.facts` (`PlaceFacts`, `world/placeFacts.ts`: hours, address, a photo, by the map place's id), set only by the game server from the store on its disk (`server/placeFacts.ts`); a job's offer pins the place's photo (`DialogNode.photo`). A browser never looks a place up itself |
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
@@ -442,8 +447,10 @@ and reachable by road).
   A stall must show as a moment's stillness, never as time going back: the server makes
   up the steps it missed (`server/pace.ts`), and a browser tells the server's time from
   an average of when snapshots came (`NET.clock`), never from one that came late.
-  Progress stays in the browser's save, brought along on joining; only the server moves
-  the hour.
+  A player's progress is the server's: their name and PIN bring it from the store
+  (`server/players.ts`), written while they play and when they go; the browser keeps a
+  copy stamped with the name and brings it only to a name new to the server. Only the
+  server moves the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine
   (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
   Manager only), deployed by pushing a branch
@@ -480,6 +487,7 @@ and reachable by road).
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run players-table` | Make the DynamoDB table of the players each site in `server/deploy/sites.json` remembers (`players`), with point-in-time recovery, and let the machine's role read and write it (`AWS_PROFILE=poligona`) |
 | `npm run cdn` | Make or bring up to date the CDN in front of the sites that name an `origin` (`server/deploy/cdnConfig.mjs`; `AWS_PROFILE=poligona`); prints the DNS records the names need, never touches the DNS |
 | `npm run push-map` | Put the baked wide map (`bake-map -- --area city`) in the server's S3 bucket; the machine switches the sites that play on it over within a minute |
 | `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
