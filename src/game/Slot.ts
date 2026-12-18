@@ -30,6 +30,7 @@ import { Presentation } from './Presentation';
 import { Session } from './Session';
 import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
+import { Achievements } from './Achievements';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
 import { VehicleUse } from './VehicleUse';
@@ -97,6 +98,8 @@ export class Slot {
   readonly photo: PhotoMode;
   /** Counting what they do into `stats`: km, cars, stars, neighbourhoods… */
   readonly tally: Tally;
+  /** Their achievements: earned from `stats` as they change, paid and told (`game/Achievements.ts`). */
+  readonly achievements: Achievements;
 
   state: GameState = 'menu';
   mapOpen = false;
@@ -147,6 +150,7 @@ export class Slot {
     this.encounters = new Encounters(this);
     this.districtNotice = new DistrictNotice(this);
     this.tally = new Tally(this);
+    this.achievements = new Achievements(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -279,6 +283,7 @@ export class Slot {
     this.income.update(dtFixed);
     this.session.update(dtFixed);
     this.tally.update(dt);
+    this.achievements.update(dt);
   }
 
   /** What this player hears and sees of the step: messages, camera shake, the sound mix, the cash counter. */

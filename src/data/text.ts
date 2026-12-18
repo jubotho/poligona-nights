@@ -92,6 +92,13 @@ export const TEXT = {
     min: 'мин',
   },
 
+  /** Achievements (`src/data/achievements.ts`): the banner when one is earned, the page. */
+  achievements: {
+    earned: 'ПОСТИЖЕНИЕ',
+    many: (n: number): string => `${n} ПОСТИЖЕНИЯ`,
+    cash: (n: number): string => `+$${n.toLocaleString('en-US')}`,
+  },
+
   /** The stats page (its rows: `STAT_PAGE` in `src/data/stats.ts`). */
   stats: {
     title: 'СТАТИСТИКА',
@@ -233,6 +240,7 @@ export const TEXT = {
     mapUpdated: (label: string): string => `Нов знак на картата: ${label}`,
     noEntryWanted: 'С полиция на опашката вътре не те пускат',
     carBought: (car: string): string => `${car} е твоя — чака те отвън`,
+    carWaits: (car: string, where: string): string => `${car} е твоя — чака те ${where}`,
     repaired: (car: string): string => `${car} е като нова`,
     noCar: 'Нямаш кола за поправка',
     healed: (amount: number): string => (amount >= 100 ? 'Здравето ти е пълно' : `+${amount} здраве`),

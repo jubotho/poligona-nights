@@ -41,8 +41,9 @@ export const BY_VEHICLE = ['drive', 'fly', 'taken', 'blown'] as const;
 /** `key` is one that is counted in `stats[map]` (a family's prefix too, ending in a dot: `drive.def.`). */
 export function knownStat(map: keyof typeof STAT_KEYS, key: string): boolean {
   if ((STAT_KEYS[map] as readonly string[]).includes(key)) return true;
-  // the streets come to in each neighbourhood: `street.in.<neighbourhood id>`
-  if (map === 'n' && key.startsWith('street.in.')) return key === 'street.in.' || DISTRICTS.some((d) => `street.in.${d.id}` === key);
+  // the streets and the sights come to in each neighbourhood: `street.in.<neighbourhood id>`, `sight.in.<…>`
+  for (const by of ['street.in.', 'sight.in.'])
+    if (map === 'n' && key.startsWith(by)) return key === by || DISTRICTS.some((d) => `${by}${d.id}` === key);
   const [base, by, what, ...rest] = key.split('.');
   if (rest.length || by === undefined || what === undefined) return false;
   if (map === 'best') return base === 'speed' && by === 'kind' && (VEHICLE_KINDS as readonly string[]).includes(what);
@@ -105,7 +106,8 @@ const SIGHT_LOOK = 0.25;
  * `seen` (on the ground only): `district` the neighbourhoods been in (`DistrictNotice`),
  * `street` the streets been along (`streetKey`: a name in a neighbourhood; how many in
  * each: `n['street.in.<neighbourhood>']`), and by kind the sights found (`park`,
- * `monument`… : `g.sights`, `SIGHT_REACH`); `achievement` those earned (`game/Achievements.ts`).
+ * `monument`… : `g.sights`, `SIGHT_REACH`; in each neighbourhood: `n['sight.in.<…>']`);
+ * `achievement` those earned (`game/Achievements.ts`).
  * Whatever is new is told on the player's bus (`SEEN`).
  *
  * Every key is in `STAT_KEYS` / `BY_VEHICLE`.
@@ -133,6 +135,11 @@ export class Tally {
   private street = '';
   private streetFor = 0;
   private streetNoted = false;
+  /**
+   * The keys changed since the achievements last looked (`game/Achievements.ts`): they
+   * look only at the goals of those, and empty it.
+   */
+  readonly dirty = { n: new Set<string>(), best: new Set<string>(), seen: new Set<string>() };
   /** `s.stats.seen` as sets, for the stats they were made from. */
   private sets = new Map<string, Set<string>>();
   private setsOf: SaveStats | null = null;
@@ -151,11 +158,14 @@ export class Tally {
   add(key: string, by = 1): void {
     const n = this.s.stats.n;
     n[key] = (n[key] ?? 0) + by;
+    this.dirty.n.add(key);
   }
 
   best(key: string, value: number): void {
     const b = this.s.stats.best;
-    if (value > (b[key] ?? 0)) b[key] = value;
+    if (value <= (b[key] ?? 0)) return;
+    b[key] = value;
+    this.dirty.best.add(key);
   }
 
   /** Count `key` and the same by the vehicle's kind, model and usual driver. */
@@ -166,6 +176,20 @@ export class Tally {
 
   /** Note `name` as come to (a neighbourhood, a street); false when it was already. */
   saw(kind: string, name: string): boolean {
+    const set = this.set(kind);
+    if (set.has(name)) return false;
+    set.add(name);
+    (this.s.stats.seen[kind] ??= []).push(name);
+    this.dirty.seen.add(kind);
+    return true;
+  }
+
+  /** Whether `name` was come to (a neighbourhood, a sight, an achievement earned). */
+  has(kind: string, name: string): boolean {
+    return this.set(kind).has(name);
+  }
+
+  private set(kind: string): Set<string> {
     const stats = this.s.stats;
     if (this.setsOf !== stats) {
       this.sets.clear();
@@ -174,15 +198,14 @@ export class Tally {
     }
     let set = this.sets.get(kind);
     if (!set) this.sets.set(kind, (set = new Set()));
-    if (set.has(name)) return false;
-    set.add(name);
-    (stats.seen[kind] ??= []).push(name);
-    return true;
+    return set;
   }
 
   /** Note it, and tell the player's bus when it is new (`district`: the neighbourhood it is in). */
-  private found(kind: string, id: string, district: string): void {
-    if (this.saw(kind, id)) this.s.bus.emit('SEEN', { kind, id, district });
+  found(kind: string, id: string, district: string): boolean {
+    if (!this.saw(kind, id)) return false;
+    this.s.bus.emit('SEEN', { kind, id, district });
+    return true;
   }
 
   /** At the end of the player's side of the step: where they went and how. */
@@ -218,7 +241,8 @@ export class Tally {
     this.lookFor -= dt;
     if (!up && !p.indoor && this.lookFor <= 0) {
       this.lookFor = SIGHT_LOOK;
-      for (const sight of s.g.sights.at(body.x, body.y)) this.found(sight.kind, sight.id, sight.district);
+      for (const sight of s.g.sights.at(body.x, body.y))
+        if (this.found(sight.kind, sight.id, sight.district) && sight.district) this.add(`sight.in.${sight.district}`);
     }
     if (s.wanted.level > 0) this.best('stars', s.wanted.level);
   }

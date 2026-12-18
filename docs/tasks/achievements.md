@@ -1,7 +1,8 @@
 # Task: stats and achievements
 
 Status: planned (2026-12-18); stages 0 (`docs/sights-inventory.md`) and 1
-(`game/Tally.ts`, the stats page) done. The owner: "това е нещо, което много кара хората
+(`game/Tally.ts`, the stats page) done; stage 2 under way (the sights found, the
+achievements earned; the page to come). The owner: "това е нещо, което много кара хората
 да влизат и да играят, за да вземат някой ачивмент … брой посетени квартали, навъртяни
 километри … брой взривени автомобили, колко километра примерно си карал с открадната
 полицайска кола". The owner's answers to the ten questions are in
@@ -55,7 +56,15 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    known; what a save may bring is held under `NET.maxMessage`.
 2. **Achievements.** The registry, the goal kinds, the ones made from the map, about 60 to
    start; a notice and a sound when one is earned, a "Постижения" page (secret ones as
-   "???"), rewards through actions.
+   "???"), rewards through actions. In so far: the sights each player comes to, found by
+   the server on a grid (`world/Sights.ts`, `seen.<kind>`; a page holds none of them, it
+   is told their counts and the parks' and monuments' names), the streets and sights of
+   each neighbourhood counted (`street.in.<id>`, `sight.in.<id>`); 66 written
+   (`src/data/achievements.ts`, 10 secret) and about 750 made from the map
+   (`game/AchievementBook.ts`), earned by `game/Achievements.ts`: a banner, a sound, the
+   cash and the reward (a car waits where a new game starts). The paints, horns and titles
+   only an achievement gives need a garage that paints and a horn that can be chosen:
+   with stage 4's titles.
 3. **The map.** Streets travelled painted on the Tab map, neighbourhoods shaded by how much
    of them is known, the nearest goal named on the HUD and marked ("още 2 парка, най-близкият
    е на 600 м").

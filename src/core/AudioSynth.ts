@@ -388,6 +388,13 @@ export class AudioSynth {
       this.tone('sine', f * 2, f * 2, 0.4, 0.05, this.sfx, i * 0.1 + 0.02, 0.01);
     });
   }
+  /** An achievement earned: two bright notes, a fifth apart, and a sparkle over them. */
+  achievement(): void {
+    if (!this.ctx) return;
+    this.tone('square', 783.99, 783.99, 0.1, 0.09, this.sfx);
+    this.tone('square', 1174.66, 1174.66, 0.42, 0.1, this.sfx, 0.11, 0.01);
+    [2349.3, 2793.8, 3135.9, 3729.3].forEach((f, i) => this.tone('sine', f, f, 0.16, 0.035, this.sfx, 0.18 + i * 0.06, 0.005));
+  }
   fail(): void {
     if (!this.ctx) return;
     [392, 330, 262, 196].forEach((f, i) => this.tone('sawtooth', f, f * 0.97, 0.32, 0.09, this.sfx, i * 0.2, 0.02));

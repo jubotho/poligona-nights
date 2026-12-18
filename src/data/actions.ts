@@ -29,7 +29,7 @@ export type Action =
   /** Marks an anchor on the minimap and the map. */
   | { do: 'intel'; at: AnchorSpec; label: string }
   /** A car that is the player's own from now on, parked at `at`; kept in the save (game/Garage.ts). */
-  | { do: 'giveVehicle'; vehicle: string; at: AnchorSpec; color?: string }
+  | { do: 'giveVehicle'; vehicle: string; at: AnchorSpec; color?: string; /** Where it waits, as the notice says it (`на Цариградско шосе`): else "outside". */ where?: string }
   /** Mend the player's car: the one being driven, else the last one driven, else their own. */
   | { do: 'repairVehicle' }
   | { do: 'heal'; amount: number }
