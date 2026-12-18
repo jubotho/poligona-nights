@@ -3,6 +3,7 @@ import { getCharacter } from '../../data/characters';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
 import { DISPLAY, UI, MONO, TONE, rr } from './kit';
+import { drawPlacePhoto } from './placePhoto';
 import type { HudKit } from './kit';
 
 /** The conversation box with portraits, typewriter text and choices. */
@@ -39,6 +40,7 @@ export class DialogBox {
     c.fillStyle = 'rgba(0,0,0,0.5)';
     c.fill();
     this.k.panel(c, x, y, pw, ph, ch.color, 12);
+    if (node.photo) drawPlacePhoto(this.k, c, node.photo, x + pw, y);
     // pager chrome
     c.fillStyle = ch.color;
     c.fillRect(x + 14, y, 46 * u, 3);

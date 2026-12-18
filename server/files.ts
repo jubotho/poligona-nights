@@ -34,6 +34,11 @@ export function mapDirOf(env: NodeJS.ProcessEnv): string {
   );
 }
 
+/** The places store the import writes: PLACES_DB, else the repo's. */
+export function placesDbOf(env: NodeJS.ProcessEnv): string {
+  return env.PLACES_DB || here('../server/.cache/places/places.sqlite');
+}
+
 /** What `/health` tells of the files. */
 export interface FilesHealth {
   tiles: TilesStats & { configured: boolean };
@@ -62,7 +67,7 @@ export class Files {
       sessionHours: GOOGLE_3D.server.sessionHours,
       browserDays: GOOGLE_3D.cacheDays,
     });
-    this.places = new PlaceStore({ db: env.PLACES_DB || here('../server/.cache/places/places.sqlite') });
+    this.places = new PlaceStore({ db: placesDbOf(env) });
     this.map = new MapFiles(mapDirOf(env));
   }
 

@@ -8,6 +8,8 @@ import type { QuestDef, QuestStepDef } from '../data/quests';
 import type { PhaseId } from '../data/timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Place } from '../world/Places';
+import { closesAt } from '../world/placeFacts';
+import type { WeekTime } from '../world/placeFacts';
 
 /** How the offer ended when the player said yes (`DIALOG_ENDED`'s outcome). */
 export const JOB_ACCEPTED = 'accepted';
@@ -16,7 +18,7 @@ export const JOB_ACCEPTED = 'accepted';
 export interface PlaceSource {
   near(
     kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number,
-    opts?: { snap?: AnchorSpec['snap']; skip?: Set<string> },
+    opts?: { snap?: AnchorSpec['snap']; skip?: Set<string>; open?: WeekTime },
   ): Place | null;
   around(base: Place, min: number, max: number, rnd: () => number, snap?: AnchorSpec['snap']): Place | null;
 }
@@ -44,6 +46,10 @@ export function jobOdds(t: JobTemplate, phase: PhaseId, hour: number): number {
   if (t.hours && !inHours(t.hours, hour)) return t.weight * (t.offHours ?? 0);
   return t.weight;
 }
+/** `{to}`, `{to.closes}`: a slot of the lines, and what may follow its dot. */
+const SLOT = /\{(\w+(?:\.\w+)?)\}/g;
+/** Slots left for the quest's objective line to fill. */
+const LATER = new Set(['place', 'time']);
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /**
@@ -52,7 +58,7 @@ const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(
  * thing, all from `rng`, and writes the quest and the offer. Null when the map has no
  * places that fit round there. The same seed makes the same job.
  */
-export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng, id: string, variant?: number): Job | null {
+export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng, id: string, variant?: number, now?: WeekTime): Job | null {
   const vi = variant ?? t.variants.indexOf(rng.weighted(t.variants, (v) => v.weight)!);
   const v: JobVariant | undefined = t.variants[vi];
   if (!v) return null;
@@ -70,7 +76,7 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
       p = base ? places.around(base, def.min, def.max, rnd, def.snap) : null;
     } else {
       const base = spots[def.from];
-      p = base ? places.near(def.kinds, base.x, base.y, def.min, def.max, rnd, { snap: def.snap, skip: used }) : null;
+      p = base ? places.near(def.kinds, base.x, base.y, def.min, def.max, rnd, { snap: def.snap, skip: used, open: def.open ? now : undefined }) : null;
     }
     if (!p) return null;
     spots[name] = p;
@@ -96,10 +102,20 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
   const vars: Record<string, string> = {
     name: character.name, who: character.id, item: t.items ? rng.pick(t.items) : '', reward: `$${reward}`, limit: clock(limit),
   };
-  for (const [name, p] of Object.entries(spots)) vars[name] = p.label;
-  const fill = (s: string): string => s.replace(/\{(\w+)\}/g, (all, k: string) => vars[k] ?? all);
+  for (const [name, p] of Object.entries(spots)) {
+    vars[name] = p.label;
+    // what the places store knows of it, for the lines that tell it
+    const f = p.fact;
+    const closes = now && closesAt(f, now);
+    if (closes) vars[`${name}.closes`] = closes;
+    if (f?.address) vars[`${name}.address`] = f.address;
+  }
+  const fill = (s: string): string => s.replace(SLOT, (all, k: string) => vars[k] ?? all);
+  // a line is picked among those this job can fill whole (`{to.closes}` only for a place whose hours are known)
+  const whole = (s: string): boolean => [...s.matchAll(SLOT)].every((m) => m[1]! in vars || LATER.has(m[1]!));
   const line = (list: string[]): string => {
-    const s = fill(rng.pick(list));
+    const can = list.filter(whole);
+    const s = fill(rng.pick(can.length ? can : list));
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
   const tag = (name: string): string => `${id}.${name}`;
@@ -129,6 +145,9 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     completeText: line(v.completeText), failText: line(t.failText), limit,
     ...(t.fragile ? { fragile: t.fragile } : {}),
   };
+  // the first place of the job with a photo: the player sees where they are sent
+  const shown = Object.entries(spots).find(([name, p]) => name !== 'giver' && p.fact?.photo);
+  const photo = shown && { src: shown[1].fact!.photo!.small, large: shown[1].fact!.photo!.large, author: shown[1].fact!.photo!.author, caption: shown[1].label };
   const offerId = `${id}.offer`;
   const offer: DialogTree = {
     id: offerId,
@@ -137,6 +156,7 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
       ask: {
         speaker: character.id,
         text: line(v.ask),
+        ...(photo ? { photo } : {}),
         choices: [
           { label: t.yes, tone: 'accept', next: 'yes', effects: [{ do: 'startQuest', quest: id }] },
           { label: t.no, tone: 'decline', next: 'no' },

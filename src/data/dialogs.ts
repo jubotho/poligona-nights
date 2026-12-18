@@ -20,9 +20,21 @@ export interface DialogChoice {
   tooPoor?: string;
 }
 
+/** A real photo shown beside what is said (a place a job sends you to), served by our server. */
+export interface DialogPhoto {
+  /** Small (320 px) and large (1024 px). */
+  src: string;
+  large: string;
+  /** Who took it, shown under it. */
+  author: string;
+  /** What it shows. */
+  caption: string;
+}
+
 export interface DialogNode {
   speaker: string;
   text: string;
+  photo?: DialogPhoto;
   next?: string;
   choices?: DialogChoice[];
   effects?: Action[];

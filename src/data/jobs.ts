@@ -13,7 +13,9 @@ import type { AnchorSpec } from '../world/WorldMap';
  * stands) and `@thing` a tag of that job alone (`@giver`: the person). In any text
  * `{to}` is that place's name as the player reads it, `{name}` the person's name,
  * `{who}` their character id, `{item}` the thing, `{reward}` the pay and `{limit}` the
- * time allowed; `{place}` and `{time}` are left for the quest's objective line.
+ * time allowed; `{place}` and `{time}` are left for the quest's objective line. What the
+ * places store knows of a place: `{to.closes}` (when it shuts tonight) and `{to.address}`;
+ * a line that names one is said only when it is known, so give lines without it too.
  */
 type Slot = `$${string}`;
 /** A quest step written with slots in place of anchors. */
@@ -39,6 +41,11 @@ export interface JobPlace {
   min: number;
   max: number;
   snap?: AnchorSpec['snap'];
+  /**
+   * Open when the job is met, by its real hours (the places store): a place known to be
+   * open first, then one whose hours nobody knows, never one known to be shut then.
+   */
+  open?: boolean;
 }
 
 /** A spot round another place that is not itself a mapped place (where a lost thing lies). */
@@ -385,7 +392,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     hours: [20, 7],
     offHours: 0.3,
     giver: { who: [{ npc: 'civilian', character: 'bobi' }], at: ['block'] },
-    places: { to: { kinds: ['pharmacy'], from: 'giver', min: 400, max: 1200, snap: 'curb' } },
+    places: { to: { kinds: ['pharmacy'], from: 'giver', min: 400, max: 1200, snap: 'curb', open: true } },
     title: ['Аварийна аптека', 'Сироп за Ния'],
     tagline: ['Тридесет и осем и пет. И нито една свещичка вкъщи.'],
     yes: 'Тръгвам веднага',
@@ -400,6 +407,8 @@ export const JOB_TEMPLATES: JobTemplate[] = [
         ask: [
           'Малката вдигна температура, а нямаме сироп! Най-близо е {to}. Ще отскочиш ли до там и обратно? Ще ти дам {reward}.',
           'Моля те, помогни ми! Ния гори, а не мога да я оставя сама. Донеси ми детски сироп от {to} — {reward}.',
+          'Ния гори, а сироп няма! {to} работи до {to.closes} — ще стигнеш ли? Ще ти дам {reward}.',
+          'Само {to} е отворена наблизо, до {to.closes}. Детски сироп за температура, моля те! {reward} са твои.',
         ],
         steps: [
           { type: 'GO_TO_LOCATION', at: '$to', radius: 7, text: 'Отиди до {place} — {time}' },
@@ -472,7 +481,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     weight: 2,
     hours: [7, 19],
     giver: { who: [{ npc: 'pensioner', character: 'baba_stefka' }], at: ['block'] },
-    places: { to: { kinds: ['supermarket', 'convenience', 'greengrocer', 'marketplace'], from: 'giver', min: 300, max: 900, snap: 'curb' } },
+    places: { to: { kinds: ['supermarket', 'convenience', 'greengrocer', 'marketplace'], from: 'giver', min: 300, max: 900, snap: 'curb', open: true } },
     title: ['Пазарът затваря', 'Количката на баба Стефка'],
     tagline: ['Доматите свършват. Сергиите се прибират.'],
     yes: 'Качвайте се',
@@ -487,6 +496,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
         ask: [
           'Ще ме закараш ли до {to}, преди да затворят? После ме върни с покупките. Ще ти дам {reward}.',
           'Количката ми е празна, а в {to} скоро затварят. Закарай ме и после ме върни — {reward} са твои.',
+          '{to} затваря в {to.closes}, а у дома няма нищо за вечеря! Закарай ме и после ме върни — {reward}.',
         ],
         steps: [
           {
@@ -510,7 +520,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     weight: 2,
     hours: [19, 4],
     giver: { who: [{ npc: 'civilian', character: 'niki' }], at: ['block'] },
-    places: { to: { kinds: ['convenience', 'kiosk', 'supermarket'], from: 'giver', min: 250, max: 700, snap: 'curb' } },
+    places: { to: { kinds: ['convenience', 'kiosk', 'supermarket'], from: 'giver', min: 250, max: 700, snap: 'curb', open: true } },
     items: ['леда', 'въглищата за скарата', 'безалкохолните', 'чипса', 'пластмасовите чаши'],
     title: ['Спаси купона', 'Рожденият ден на Алекс'],
     tagline: ['Музиката е готова. Всичко друго — свърши.'],
@@ -526,6 +536,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
         ask: [
           'Свърши ни {item}, а купонът тепърва почва! Ще отскочиш ли до {to} и обратно? Скинахме се — {reward}.',
           'Рожденият ден на Алекс е, а забравихме {item}! Донеси от {to}, моля те. {reward} са твои.',
+          'Свърши ни {item}! {to} е отворен до {to.closes} — ще отскочиш ли и обратно? {reward} са твои.',
         ],
         steps: [
           { type: 'GO_TO_LOCATION', at: '$to', radius: 7, text: 'Купи {item} от {place} — {time}' },
@@ -578,7 +589,7 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     hours: [7, 11],
     giver: { who: [{ npc: 'civilian', character: 'kristina' }], at: ['block', 'bus_stop'] },
     places: {
-      bake: { kinds: ['bakery', 'pastry', 'fast_food'], from: 'giver', min: 300, max: 850, snap: 'curb' },
+      bake: { kinds: ['bakery', 'pastry', 'fast_food'], from: 'giver', min: 300, max: 850, snap: 'curb', open: true },
       to: { kinds: ['bus_stop', 'company', 'it', 'research'], from: 'bake', min: 250, max: 600, snap: 'curb' },
     },
     title: ['Истинската баница', 'Закуска на път за офиса'],

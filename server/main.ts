@@ -25,9 +25,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { missingFlags } from './collector';
-import { Files, fileServer, mapDirOf, runFiles } from './files';
+import { Files, fileServer, mapDirOf, placesDbOf, runFiles } from './files';
 import type { FilesHealth, FilesWord } from './files';
 import { mapIndex } from './mapFiles';
+import { StoreFacts } from './placeFacts';
+import { PlaceStore } from './places';
 import { SharedWorld, loadWorld } from './sharedWorld';
 
 const env = process.env;
@@ -43,6 +45,8 @@ function runWorld(): void {
   const mapDir = mapDirOf(env);
   const world = loadWorld(mapDir);
   const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
+  // what jobs tell of the places they send you to (hours, photos…): the store, read here at once
+  shared.game.places.facts = new StoreFacts(new PlaceStore({ db: placesDbOf(env) }));
   console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
   if (missingFlags().length) console.log(`world: node was started without ${missingFlags().join(' ')}: full collections of memory will come while people play (server/collector.ts)`);
 

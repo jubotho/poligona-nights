@@ -111,10 +111,11 @@ export class Encounters {
     const open = JOB_TEMPLATES.filter((t) => odds(t) > 0);
     const ok = (pl: Place): boolean => this.clear(pl) && !(hidden && s.g.anyoneSees(pl.x, pl.y, 3 * M));
     const rnd = (): number => s.g.rng.next();
+    const now = s.g.clock.weekTime;
     for (let i = 0; i < 4 && open.length; i++) {
       const t: JobTemplate = s.g.rng.weighted(open, odds)!;
       const at = this.places.near(t.giver.at, f.x, f.y, min, max, rnd, { ok }) ?? this.places.beside(t.giver.at, f.x, f.y, min, max, rnd, ok);
-      const job = at && makeJob(t, at, this.places, s.g.rng, `job${++this.serial}`);
+      const job = at && makeJob(t, at, this.places, s.g.rng, `job${++this.serial}`, undefined, now);
       if (!job) continue;
       this.show(job);
       return job;

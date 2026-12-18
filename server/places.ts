@@ -17,6 +17,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { PlaceRecord } from '../src/world/placeRecord';
 
 export const PLACES_PREFIX = '/api/places/';
 const PHOTOS_PREFIX = '/photos/';
@@ -66,6 +67,12 @@ export class PlaceStore {
 
   get available(): boolean {
     return this.open() !== null;
+  }
+
+  /** One place's record, read at once (the world's facts, server/placeFacts.ts); null when there is none or no store. */
+  record(id: string): PlaceRecord | null {
+    const row = this.open()?.prepare('SELECT data FROM places WHERE id = ?').get(id) as { data: string } | undefined;
+    return row ? (JSON.parse(row.data) as PlaceRecord) : null;
   }
 
   /** Answers `/api/places/...` (and `/photos/...` when given a folder); false for any other path. */

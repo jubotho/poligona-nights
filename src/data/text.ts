@@ -101,6 +101,8 @@ export const TEXT = {
   hud: {
     /** A price on a shop's counter, in the game's money. */
     price: (amount: number): string => '$' + amount.toLocaleString('bg-BG'),
+    /** Under a real place's photo: who took it. */
+    photoBy: (author: string): string => (author ? `Снимка: ${author}` : 'Снимка'),
     health: 'ЗДРАВЕ',
     kmh: 'КМ/Ч',
     /** A plane's height above the ground, its throttle lever, and the wings losing their lift. */

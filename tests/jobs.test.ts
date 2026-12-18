@@ -18,6 +18,8 @@ import { Places } from '../src/world/Places';
 import type { Place } from '../src/world/Places';
 import { photoExtras } from '../src/world/Imagery';
 import { WorldMap } from '../src/world/WorldMap';
+import { closesAt, landmarkRef, openAt } from '../src/world/placeFacts';
+import type { PlaceFact } from '../src/world/placeFacts';
 
 const M = 14;
 let world: WorldMap;
@@ -222,5 +224,68 @@ describe('When a job is met', () => {
     expect(jobOdds({ ...base, weight: 1, phases: ['day'] }, 'night', 12)).toBe(0);
     expect(jobOdds({ ...base, weight: 1, hours: [7, 11] }, 'sunrise', 7)).toBe(1);
     expect(jobOdds({ ...base, weight: 1, hours: [7, 11] }, 'day', 11)).toBe(0);
+  });
+});
+
+describe('Jobs and the places store', () => {
+  // nights open 20:00–02:00 every day, days 08:00–20:00: a fake store for the map's pharmacies
+  const night: [number, number][][] = Array.from({ length: 7 }, () => [[1200, 1560]]);
+  const day: [number, number][][] = Array.from({ length: 7 }, () => [[480, 1200]]);
+  const fake = (id: string): PlaceFact => {
+    const odd = Number(id.slice(1)) % 2 === 1;
+    return { id, name: `Аптека ${id}`, hours: odd ? night : day, phone: null, address: 'ул. Тестова 1', photo: odd ? { small: `/photos/${id}-0-320.webp`, large: `/photos/${id}-0-1024.webp`, author: 'Тест' } : null };
+  };
+  const at23 = { day: 2, minute: 23 * 60 };
+
+  it('reads a place\'s closing time off its week', () => {
+    const f = fake('n1');
+    expect(closesAt(f, at23)).toBe('2:00');
+    expect(closesAt(f, { day: 3, minute: 60 })).toBe('2:00'); // still the night before
+    expect(closesAt(f, { day: 3, minute: 3 * 60 })).toBeNull(); // shut
+    const always: PlaceFact = { ...f, hours: Array.from({ length: 7 }, () => [[0, 1440]]) };
+    expect(closesAt(always, at23)).toBeNull(); // never closes
+    expect(openAt(always, at23)).toBe('open');
+    expect(openAt({ ...f, hours: null }, at23)).toBe('unknown');
+    expect(landmarkRef({ id: 5, kind: 'block' })).toBe('w5');
+    expect(landmarkRef({ id: 5, kind: 'pharmacy' })).toBe('n5');
+  });
+
+  it('sends you only to a place open then, tells when it shuts and shows its photo', () => {
+    const withFacts = new Places(world);
+    const asked: string[] = [];
+    withFacts.facts = { get: (id) => (asked.push(id), id.startsWith('n') ? fake(id) : null) };
+    const t = JOB_TEMPLATES.find((j) => j.id === 'night_pharmacy')!;
+    let made = 0,
+      told = 0;
+    for (const c of centres) {
+      for (let s = 1; s <= 6; s++) {
+        const rng = new Rng(s * 104729);
+        const rnd = (): number => rng.next();
+        const at = withFacts.near(t.giver.at, c.x, c.y, 45, 140, rnd) ?? withFacts.beside(t.giver.at, c.x, c.y, 45, 140, rnd);
+        const job = at && makeJob(t, at, withFacts, rng, `job${s}`, undefined, at23);
+        if (!job) continue;
+        made++;
+        const to = job.quest.steps[0]!.at!;
+        expect(to.kind === 'landmark' && typeof to.id === 'number' && to.id % 2 === 1, 'a pharmacy open at 23:00').toBe(true);
+        const ask = job.offer.nodes.ask!;
+        expect(ask.text).not.toMatch(/\{/);
+        expect(ask.photo?.src).toMatch(/^\/photos\/n\d+-0-320\.webp$/);
+        expect(ask.photo?.caption).toContain('Аптека');
+        if (ask.text.includes('2:00')) told++;
+      }
+    }
+    expect(asked.length).toBeGreaterThan(0);
+    expect(made).toBeGreaterThan(5);
+    expect(told, 'some lines tell when it shuts').toBeGreaterThan(0);
+  });
+
+  it('without a store, a job never says what it does not know', () => {
+    const t = JOB_TEMPLATES.find((j) => j.id === 'night_pharmacy')!;
+    const { jobs } = jobsOf(t, 0, 6);
+    expect(jobs.length).toBeGreaterThan(5);
+    for (const j of jobs) {
+      expect(j.offer.nodes.ask!.text).not.toMatch(/\{/);
+      expect(j.offer.nodes.ask!.photo).toBeUndefined();
+    }
   });
 });

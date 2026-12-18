@@ -787,6 +787,33 @@ try {
   check('the night pharmacy: a wait at the till, then back with the syrup', more.pharmacy?.wait === 'WAIT_AT' && more.pharmacy.back === 'GO_TO_LOCATION' && more.pharmacy.done, JSON.stringify(more.pharmacy));
   check('the night round: three places looked at (not looked away from), then reported', more.round?.looked === 3 && more.round.done, JSON.stringify(more.round));
 
+  // ---- the places store (the game server's, faked here): a pharmacy open at 23:00 by its
+  // hours (the odd ones; the even ones are shut), its photo pinned to the offer
+  const store = await game(() => {
+    const g = window.__game, me = window.__me;
+    const nights = Array.from({ length: 7 }, () => [[1200, 1560]]);
+    g.places.facts = { get: (id) => (id.startsWith('n') ? { id, name: 'Аптека ' + id, hours: Number(id.slice(1)) % 2 ? nights : [[], [], [], [], [], [], []], phone: null, address: null, photo: { small: '/icon.svg', large: '/icon.svg', author: 'Смоук' } } : null) };
+    g.clock.set(23, true);
+    if (me.player.vehicle) me.vehicleUse.leave(true);
+    const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+    me.player.place(home.x, home.y, 0);
+    me.encounters.reset();
+    const job = me.encounters.meet(8, 60, false, 'night_pharmacy');
+    const to = job?.quest.steps[0].at;
+    const shown = job ? me.dialog.start(job.offer.id) : false;
+    const photo = me.dialog.node?.photo;
+    return { job: !!job, open: !!to && to.id % 2 === 1, shown, photo: photo?.src ?? '', caption: photo?.caption ?? '', text: me.dialog.node?.text ?? '' };
+  });
+  await page.waitForTimeout(600);
+  await shot('7-job-photo');
+  await game(() => {
+    const g = window.__game, me = window.__me;
+    me.dialog.end();
+    me.encounters.reset();
+    g.places.facts = null;
+  });
+  check('a job from the places store: a place open then, its photo pinned to the offer', store.job && store.open && store.shown && store.photo === '/icon.svg' && store.caption.startsWith('Аптека') && !store.text.includes('{'), JSON.stringify(store));
+
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
     const g = window.__game, me = window.__me, M = 14;

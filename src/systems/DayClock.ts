@@ -162,6 +162,11 @@ export class DayClock {
     return sunDirection(this.hour);
   }
 
+  /** The moment of the week, for real places' hours: a game begins on a Monday. */
+  get weekTime(): { day: number; minute: number } {
+    return { day: this.day % 7, minute: Math.floor(this.hour * 60) };
+  }
+
   get label(): string {
     return clockLabel(this.hour);
   }

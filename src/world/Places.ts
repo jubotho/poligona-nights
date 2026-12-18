@@ -3,6 +3,8 @@ import { NearPicker } from '../core/NearPicker';
 import { PLACE_KINDS } from '../data/placeKinds';
 import { TEXT } from '../data/text';
 import type { Landmark } from './OsmParser';
+import { landmarkRef, openAt } from './placeFacts';
+import type { PlaceFact, PlaceFacts, WeekTime } from './placeFacts';
 import type { AnchorSpec, WorldMap } from './WorldMap';
 
 /** A spot a job names: an anchor, where it resolves on this map and how the player reads it. */
@@ -11,6 +13,8 @@ export interface Place {
   label: string;
   x: number;
   y: number;
+  /** What the places store knows of it (hours, photo…), when the game has a store. */
+  fact?: PlaceFact;
 }
 
 /** Most candidates looked at for one pick: the first good one wins. */
@@ -24,6 +28,11 @@ const TRIES = 48;
 export class Places {
   private pickers: Map<string, NearPicker<Landmark>> | null = null;
   private found: Landmark[] = [];
+  /**
+   * What the places store knows of the map's places: set by the game server, which
+   * holds the store (server/placeFacts.ts); null knows only the map.
+   */
+  facts: PlaceFacts | null = null;
 
   /** One for a world (`g.places`), for all its players: it is the whole map's places, sorted out once. */
   constructor(private readonly w: WorldMap) {}
@@ -74,7 +83,7 @@ export class Places {
    */
   near(
     kinds: string[], x: number, y: number, min: number, max: number, rnd: () => number,
-    opts: { snap?: AnchorSpec['snap']; skip?: Set<string>; ok?: (p: Place) => boolean } = {},
+    opts: { snap?: AnchorSpec['snap']; skip?: Set<string>; ok?: (p: Place) => boolean; open?: WeekTime } = {},
   ): Place | null {
     const found = this.found;
     found.length = 0;
@@ -84,11 +93,29 @@ export class Places {
       const j = Math.floor(rnd() * (i + 1));
       [found[i], found[j]] = [found[j]!, found[i]!];
     }
+    const facts = this.facts;
+    const factOf = (lm: Landmark): PlaceFact | undefined => facts?.get(landmarkRef(lm)) ?? undefined;
+    let list: Landmark[] = found;
+    const open = opts.open;
+    if (open && facts) {
+      // open then by its hours first, then those whose hours nobody knows; never one shut then
+      const sure: Landmark[] = [],
+        maybe: Landmark[] = [];
+      for (const lm of found) {
+        const d = Math.hypot(lm.x - x, lm.y - y) / M;
+        if (d < min || d > max) continue;
+        const o = openAt(factOf(lm), open);
+        if (o === 'open') sure.push(lm);
+        else if (o === 'unknown') maybe.push(lm);
+      }
+      list = sure.concat(maybe);
+    }
     let tries = 0;
-    for (const lm of found) {
+    for (const lm of list) {
       const d = Math.hypot(lm.x - x, lm.y - y) / M;
       if (d < min || d > max) continue;
-      const label = Places.label(lm.name, lm.kind);
+      const fact = factOf(lm);
+      const label = Places.label(fact?.name || lm.name, lm.kind);
       if (opts.skip?.has(label)) continue;
       if (++tries > TRIES) break;
       const p = this.reach({ kind: 'landmark', name: lm.name, id: lm.id, snap: opts.snap ?? 'open', label });
@@ -96,7 +123,7 @@ export class Places {
       // snapping moves it: still in the span from where it stands
       const ds = Math.hypot(p.x - x, p.y - y) / M;
       if (ds < min * 0.8 || ds > max * 1.2 || (opts.ok && !opts.ok(p))) continue;
-      return p;
+      return fact ? { ...p, fact } : p;
     }
     return null;
   }
