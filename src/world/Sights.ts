@@ -28,13 +28,9 @@ export interface SightsTold {
   kinds: Partial<Record<SightKind, number>>;
   /** By neighbourhood id: [its sights, its named streets]. */
   districts: Record<string, [number, number]>;
-  /** The parks and monuments by name (each has an achievement of its own): [id, name]. */
-  named: Partial<Record<NamedKind, [string, string][]>>;
+  /** The sights by name, [id, name], of each kind (a park, a monument… may have an achievement of its own). */
+  named: Partial<Record<SightKind, [string, string][]>>;
 }
-
-/** The kinds of sight a page knows by name. */
-export const NAMED_KINDS = ['park', 'monument'] as const;
-export type NamedKind = (typeof NAMED_KINDS)[number];
 
 /** The side of a cell of the lookup grid. */
 const CELL = 250 * M;
@@ -86,6 +82,8 @@ export class Sights {
   /** Each neighbourhood's sights, and how many named streets it has. */
   private readonly inDistrict = new Map<string, string[]>();
   private readonly streets = new Map<string, number>();
+  /** The neighbourhood of each street, by the key a player keeps it as (`streetKey`). */
+  private readonly streetDistrict = new Map<string, string>();
   private told: SightsTold | null = null;
   private readonly out: Sight[] = [];
   /** Counts each load (what is built from the sights is built again: `AchievementBook`). */
@@ -149,7 +147,10 @@ export class Sights {
         set.add(streetKey(r.name, d.id));
       }
     }
-    for (const [d, set] of keys) this.streets.set(d, set.size);
+    for (const [d, set] of keys) {
+      this.streets.set(d, set.size);
+      for (const k of set) this.streetDistrict.set(k, d);
+    }
   }
 
   /** As a player's page is told them: counts only. */
@@ -161,8 +162,8 @@ export class Sights {
     return s;
   }
 
-  /** The parks or the monuments, [id, name], by name. */
-  named(kind: NamedKind): readonly [string, string][] {
+  /** The sights of a kind, [id, name], by name. */
+  named(kind: SightKind): readonly [string, string][] {
     if (this.told) return this.told.named[kind] ?? [];
     return [...this.byId.values()]
       .filter((s) => s.kind === kind)
@@ -185,6 +186,16 @@ export class Sights {
       if (hit) out.push(s);
     }
     return out;
+  }
+
+  /** Whether it holds the sights themselves (what steps the world), not only how many (a page). */
+  get full(): boolean {
+    return this.rev > 0 && !this.told;
+  }
+
+  /** The neighbourhood a street kept as `key` is in ('' none known). */
+  streetIn(key: string): string {
+    return this.streetDistrict.get(key) ?? '';
   }
 
   /** How many sights of a kind there are. */
@@ -212,7 +223,7 @@ export class Sights {
     if (this.told) return this.told;
     const out: SightsTold = { kinds: {}, districts: {}, named: {} };
     for (const k of SIGHT_KINDS) if (this.kinds[k]) out.kinds[k] = this.kinds[k];
-    for (const k of NAMED_KINDS) out.named[k] = [...this.named(k)];
+    for (const k of SIGHT_KINDS) if (this.kinds[k]) out.named[k] = [...this.named(k)];
     for (const d of new Set([...this.inDistrict.keys(), ...this.streets.keys()])) out.districts[d] = [this.sightsIn(d), this.streetsIn(d)];
     return out;
   }

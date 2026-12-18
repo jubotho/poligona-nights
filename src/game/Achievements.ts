@@ -23,6 +23,8 @@ export class Achievements {
   private looked: SaveStats | null = null;
   /** Earned, still to be told. */
   private toTell: AchievementDef[] = [];
+  /** How many were earned since this player came: the browser is told the stats at once when it grows (`net/snapshot.ts`). */
+  earned = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -42,7 +44,10 @@ export class Achievements {
     dirty.best.clear();
     dirty.seen.clear();
     if (s.stats !== this.looked) {
+      // new stats (a new game, a save brought along): what each neighbourhood holds counted from them, then every goal
       this.looked = s.stats;
+      this.toTell = [];
+      s.tally.recount();
       for (const def of book.list) this.look(def);
       return;
     }
@@ -63,7 +68,9 @@ export class Achievements {
     const book = s.g.achievements;
     if (book.have(def, s.stats, t) < book.need(def)) return;
     t.found('achievement', def.id, '');
-    if (def.cash) s.addCash(def.cash);
+    // the banner says what it pays: no popup over the street (many at once on joining)
+    if (def.cash) s.addCash(def.cash, undefined, undefined, true);
+    this.earned++;
     for (const a of def.reward ?? []) runAction(s, a);
     this.toTell.push(def);
   }

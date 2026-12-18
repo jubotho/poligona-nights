@@ -112,6 +112,8 @@ const SIGHT_LOOK = 0.25;
  *
  * Every key is in `STAT_KEYS` / `BY_VEHICLE`.
  */
+const NO_NAMES: readonly string[] = [];
+
 export class Tally {
   /** What the player is doing (driving or riding which car, walking in which room; '' when down), and where they were. */
   private mode: '' | 'drive' | 'ride' | 'walk' = '';
@@ -142,6 +144,8 @@ export class Tally {
   readonly dirty = { n: new Set<string>(), best: new Set<string>(), seen: new Set<string>() };
   /** `s.stats.seen` as sets, for the stats they were made from. */
   private sets = new Map<string, Set<string>>();
+  /** How long each list was when its set was made. */
+  private readonly setLength = new Map<string, number>();
   private setsOf: SaveStats | null = null;
 
   constructor(private readonly s: Slot) {
@@ -179,7 +183,9 @@ export class Tally {
     const set = this.set(kind);
     if (set.has(name)) return false;
     set.add(name);
-    (this.s.stats.seen[kind] ??= []).push(name);
+    const list = (this.s.stats.seen[kind] ??= []);
+    list.push(name);
+    this.setLength.set(kind, list.length);
     this.dirty.seen.add(kind);
     return true;
   }
@@ -193,12 +199,41 @@ export class Tally {
     const stats = this.s.stats;
     if (this.setsOf !== stats) {
       this.sets.clear();
-      for (const [k, list] of Object.entries(stats.seen)) this.sets.set(k, new Set(list));
       this.setsOf = stats;
     }
+    // made again when its list grew by other hands (a page is told what the server noted)
+    const list = stats.seen[kind] ?? NO_NAMES;
     let set = this.sets.get(kind);
-    if (!set) this.sets.set(kind, (set = new Set()));
+    if (!set || this.setLength.get(kind) !== list.length) {
+      this.sets.set(kind, (set = new Set(list)));
+      this.setLength.set(kind, list.length);
+    }
     return set;
+  }
+
+  /**
+   * Each neighbourhood's streets and sights counted again from those come to
+   * (`street.in.<id>`, `sight.in.<id>`): a save from before they were counted, or one whose
+   * lists were cut short. Only where the world knows its sights and streets.
+   */
+  recount(): void {
+    const sights = this.s.g.sights;
+    if (!sights.full) return;
+    const stats = this.s.stats;
+    const counts = new Map<string, number>();
+    const one = (key: string): void => void counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const key of stats.seen.street ?? []) {
+      const d = sights.streetIn(key);
+      if (d) one(`street.in.${d}`);
+    }
+    for (const kind of SIGHT_KINDS)
+      for (const id of stats.seen[kind] ?? []) {
+        const d = sights.byId.get(id)?.district;
+        if (d) one(`sight.in.${d}`);
+      }
+    const n = stats.n;
+    for (const k of Object.keys(n)) if ((k.startsWith('street.in.') || k.startsWith('sight.in.')) && !counts.has(k)) n[k] = 0;
+    for (const [k, v] of counts) n[k] = v;
   }
 
   /** Note it, and tell the player's bus when it is new (`district`: the neighbourhood it is in). */

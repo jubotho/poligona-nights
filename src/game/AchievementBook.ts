@@ -1,6 +1,7 @@
 import type { SaveStats } from '../core/SaveSystem';
 import { ACHIEVEMENTS, FROM_MAP } from '../data/achievements';
 import type { AchievementDef, Goal, Total } from '../data/achievements';
+import { SIGHT_KINDS } from '../data/sights';
 import { districts } from '../world/Districts';
 import type { Sights } from '../world/Sights';
 
@@ -13,7 +14,7 @@ export function goalKey(goal: Goal): [StatMap, string] {
 
 /**
  * Every achievement of the world: the ones written (`ACHIEVEMENTS`) and the ones made from
- * its map (`FROM_MAP`: every neighbourhood, park and monument `g.sights` knows), each
+ * its map (`FROM_MAP`: every neighbourhood, and every sight of the kinds it names), each
  * indexed by the stat it reads, so a player's are looked at only when that stat changed
  * (`game/Achievements.ts`). One for the world (`g.achievements`), built once its sights are
  * (on the game server before anyone plays: `warm`; on a page from the counts it is told).
@@ -97,10 +98,11 @@ export class AchievementBook {
         if (this.sights.streetsIn(d.id) < 2) continue;
         out.push({ id, group: 'hoods', name: t.name(d.short), text: t.text(d.short), goal: { n: `street.in.${d.id}`, share: t.streets, of: { streetsIn: d.id } }, cash: t.cash });
       }
-    for (const [id, name] of this.sights.named('park'))
-      out.push({ id: `park.${id}`, group: 'parks', name: FROM_MAP.park.name(name), text: FROM_MAP.park.text(name), goal: { seen: 'park', id }, cash: FROM_MAP.park.cash });
-    for (const [id, name] of this.sights.named('monument'))
-      out.push({ id: `monument.${id}`, group: 'monuments', name: FROM_MAP.monument.name(name), text: FROM_MAP.monument.text(), goal: { seen: 'monument', id }, cash: FROM_MAP.monument.cash });
+    for (const kind of SIGHT_KINDS) {
+      const t = FROM_MAP.sights[kind];
+      if (!t) continue;
+      for (const [id, name] of this.sights.named(kind)) out.push({ id: `${kind}.${id}`, group: t.group, name: t.name(name), text: t.text(name), goal: { seen: kind, id }, cash: t.cash });
+    }
     return out;
   }
 }

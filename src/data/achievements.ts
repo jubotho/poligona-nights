@@ -1,4 +1,5 @@
 import type { Action } from './actions';
+import type { SightKind } from './sights';
 import type { StatUnit } from './stats';
 import { WORLD_CONFIG } from './world';
 
@@ -170,6 +171,9 @@ export const FROM_MAP = {
     { id: 'half', streets: 0.5, name: (short: string): string => `Свой човек в ${short}`, text: (short: string): string => `Мини по половината улици на ${short}`, cash: 500 },
     { id: 'most', streets: 0.8, name: (short: string): string => `Кметът на ${short}`, text: (short: string): string => `Мини по 8 от 10 улици на ${short}`, cash: 1500 },
   ],
-  park: { name: (name: string): string => `Разходка в ${name}`, text: (name: string): string => `Влез в ${name}`, cash: 150 },
-  monument: { name: (name: string): string => `Пред „${name}“`, text: (): string => 'Застани пред паметника', cash: 100 },
+  /** One for every sight of a kind: the tab it is on, its words, what it pays. */
+  sights: {
+    park: { group: 'parks', name: (name: string): string => `Разходка в ${name}`, text: (name: string): string => `Влез в ${name}`, cash: 150 },
+    monument: { group: 'monuments', name: (name: string): string => `Пред „${name}“`, text: (): string => 'Застани пред паметника', cash: 100 },
+  } as Partial<Record<SightKind, { group: AchievementGroup; name: (name: string) => string; text: (name: string) => string; cash: number }>>,
 };

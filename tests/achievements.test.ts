@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
+import { parseSave } from '../src/core/SaveSystem';
 import { ACHIEVEMENTS, ACHIEVEMENT_GROUPS } from '../src/data/achievements';
 import { SIGHTS } from '../src/data/sightsData';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
@@ -17,9 +18,10 @@ import { STAT_KEYS, knownStat } from '../src/game/Tally';
 import { districts } from '../src/world/Districts';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
-import { Sights } from '../src/world/Sights';
+import { Sights, streetKey } from '../src/world/Sights';
 import type { SightsTold } from '../src/world/Sights';
 import { WorldMap } from '../src/world/WorldMap';
+import { Snapshots } from '../src/net/snapshot';
 
 const osm = JSON.parse(readFileSync(fileURLToPath(new URL('../data/map/osm.json', import.meta.url)), 'utf8')) as OsmData;
 const world = new WorldMap(parseOsm(osm), 'baked');
@@ -143,5 +145,69 @@ describe('a player earning them', () => {
     expect(me.achievements.has(`park.${park[0]}`)).toBe(true);
     expect(me.achievements.has('mis.cop100')).toBe(true);
     expect(me.garage.cars.some((v) => v.def.id === 'police')).toBe(true);
+  });
+});
+
+describe('what the review found', () => {
+  it('parks a car it gives in a free spot, never in the car the player sits in or another given', () => {
+    const { g, me } = play();
+    run(g, 1);
+    const home = me.player.vehicle!;
+    me.tally.add('drive.of.cop', 100_000);
+    me.tally.add('drive.of.cabbie', 20_000);
+    run(g, 1);
+    const given = me.garage.cars.filter((v) => v.def.id === 'police' || v.def.id === 'taxi');
+    expect(given).toHaveLength(2);
+    for (const v of given) expect(Math.hypot(v.x - home.x, v.y - home.y), v.def.id).toBeGreaterThan(6 * 14);
+    expect(Math.hypot(given[0]!.x - given[1]!.x, given[0]!.y - given[1]!.y)).toBeGreaterThan(6 * 14);
+  });
+
+  it('counts the streets of a save from before they were counted by neighbourhood', () => {
+    const { g, me } = play();
+    run(g, 3);
+    const d = me.districtNotice.here;
+    const own = me.g.sights.streetsIn(d);
+    expect(own).toBeGreaterThan(5);
+    // the streets of the neighbourhood, as a stage-1 save kept them: no street.in
+    const keys = world.roads
+      .filter((r) => r.name && !r.foot)
+      .map((r) => streetKey(r.name, d))
+      .filter((k, i, all) => all.indexOf(k) === i && g.sights.streetIn(k) === d);
+    me.stats = { n: { time: 10 }, best: {}, seen: { street: keys, district: [d] } };
+    run(g, 1);
+    expect(me.stats.n[`street.in.${d}`]).toBe(keys.length);
+    expect(me.achievements.has(`hood.half.${d}`)).toBe(keys.length >= Math.ceil(own / 2));
+  });
+
+  it('keeps what was earned and found when a save is cut to size: the streets go first', () => {
+    const book = new AchievementBook((() => {
+      const s = new Sights();
+      s.load(SIGHTS, world.roads);
+      return s;
+    })());
+    const streets = Array.from({ length: 20_000 }, (_, i) => (i * 7919).toString(36).padStart(7, '0'));
+    const save = {
+      version: 1, cash: 10,
+      stats: { n: {}, best: {}, seen: { street: streets, achievement: book.list.map((a) => a.id), monument: SIGHTS.filter((s) => s.kind === 'monument').map((s) => s.id) } },
+    };
+    const kept = parseSave(save)!.stats;
+    expect(kept.seen.achievement).toHaveLength(book.list.length);
+    expect(kept.seen.monument).toHaveLength(SIGHTS.filter((s) => s.kind === 'monument').length);
+    expect(kept.seen.street!.length).toBeLessThan(streets.length);
+  });
+});
+
+describe('telling a browser what was earned', () => {
+  it('tells the stats in the snapshot right after one is earned, with the cash it paid', () => {
+    const { g, me } = play();
+    run(g, 3);
+    const snaps = new Snapshots();
+    const news = { cues: [], booms: [], pops: [] };
+    snaps.build(g, me, 0, null, news, []);
+    expect(snaps.build(g, me, 0, null, news, []).me.stats).toBeUndefined();
+    me.tally.add('drive', 1500);
+    run(g, 1);
+    expect(me.achievements.has('road.km1')).toBe(true);
+    expect(snaps.build(g, me, 0, null, news, []).me.stats?.seen?.achievement).toContain('road.km1');
   });
 });

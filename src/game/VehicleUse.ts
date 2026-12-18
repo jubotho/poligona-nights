@@ -1,8 +1,9 @@
 import { TEXT } from '../data/text';
-import { M, dist } from '../core/math';
+import { M } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
 import { airborne } from '../entities/flight';
+import { freeSpotNear } from './Garage';
 import type { Slot } from './Slot';
 
 /**
@@ -200,29 +201,12 @@ export class VehicleUse {
    * The home car's place, or (another player's own car stands there: the shared world)
    * the nearest free parking place to it.
    */
-  private freeSpotNear(at: { x: number; y: number; angle: number }): { x: number; y: number; angle: number } {
-    const g = this.s.g;
-    const taken = (x: number, y: number): boolean => g.vehicles.some((o) => o.alive && o.persistent && dist(o.x, o.y, x, y) < 6 * M);
-    if (!taken(at.x, at.y)) return at;
-    let best: { x: number; y: number; angle: number } | null = null,
-      bestD = 160 * M;
-    // of the places near it only: a city has hundreds of thousands
-    for (const p of g.traffic.spotsNear(at.x, at.y, bestD)) {
-      const d = dist(p.x, p.y, at.x, at.y);
-      if (d < bestD && !taken(p.x, p.y)) {
-        bestD = d;
-        best = p;
-      }
-    }
-    return best ?? at;
-  }
-
   parkHomeCar(): void {
     const g = this.s.g;
     const cfg = WORLD_CONFIG.starterVehicle;
     // one of the top cars, picked once: after a wreck the same one is waiting
     this.homeId ||= g.rng.pick(cfg.vehicles);
-    const at = this.freeSpotNear(g.world.resolveAnchor(cfg.at));
+    const at = freeSpotNear(g, g.world.resolveAnchor(cfg.at));
     g.clearSpot(at.x, at.y);
     const v = g.spawnVehicle(this.homeId, at.x, at.y, at.angle, { owner: this.s.id });
     v.parked = true;
