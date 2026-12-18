@@ -59,6 +59,12 @@ export const PLANES = {
   lever: { up: 0.5, down: 0.7 },
   /** Let go of the stick and the nose comes back level this quickly (1/s). */
   level: 0.6,
+  /**
+   * A bank turns a plane this many times as tight as it would a real one (as if gravity were
+   * that much stronger for the turn alone, so holding its height costs no more): a real 747
+   * takes two minutes to go round, too slow to fly over a city.
+   */
+  turn: 3,
   /** A plane nobody flies (its pilot gone) glides down at this angle (radians). */
   glide: 0.08,
   /** How hard Shift pushes the nose down, in g below holding it level. */
@@ -152,7 +158,7 @@ export const SOFIA_PLANES: VehicleDef[] = [
     style: { wing: 'low', span: 16.28, chord: [2.4, 1.2], sweep: 0.3, dihedral: 0.06, belly: 0.75,
       tail: { span: 5.2, chord: 1.4, fin: 2.5, finChord: 2.6, t: true }, engines: null, windows: 'cabin',
       liveries: [{ tail: '#1d3d6e', stripe: '#b8872a' }, { tail: '#8e1c22', stripe: '#8e1c22' }],
-      rotate: 160, top: 520, thrust: 3, pull: 3.3, bank: 0.95, roll: 1.3, gear: 3 } }),
+      rotate: 160, top: 520, thrust: 3, pull: 3.3, bank: 1, roll: 1.5, gear: 3 } }),
   // ---- airliners
   // Airbus A320: 37.57 m long, 35.8 m span (with sharklets), 11.76 m high, fuselage 3.95 m across; lifts off near 145 kt
   plane({ id: 'a320', name: 'Airbus A320', kind: 'jet', dims: [37.57, 3.95, 4.14, 11.76, 12.64], mass: 70000, seats: 180, steer: 1.1, health: 400,
@@ -160,19 +166,19 @@ export const SOFIA_PLANES: VehicleDef[] = [
     style: { wing: 'low', span: 35.8, chord: [7, 1.6], sweep: 8, dihedral: 0.09, belly: 1.1,
       tail: { span: 12.45, chord: 3.6, fin: 5.9, finChord: 6.2 }, engines: { at: [0.34], r: 1.07, length: 4.4 }, windows: 'rows',
       liveries: [{ tail: '#1d3d8f', stripe: '#1d3d8f' }, { tail: '#e0601a', stripe: '#3d4248' }, { tail: '#0f7a5a', stripe: '#c8102e' }],
-      rotate: 265, top: 830, thrust: 2.2, pull: 2.5, bank: 0.8, roll: 0.6, gear: 3 } }),
+      rotate: 265, top: 830, thrust: 2.2, pull: 2.5, bank: 1, roll: 1, gear: 3 } }),
   // Boeing 737-800: 39.47 m long, 35.8 m span (with winglets), 12.55 m high, fuselage 3.76 m across
   plane({ id: 'b738', name: 'Boeing 737-800', kind: 'jet', dims: [39.47, 3.76, 4.01, 12.55, 15.6], mass: 70000, seats: 189, steer: 1.1, health: 400,
     colors: [WHITE],
     style: { wing: 'low', span: 35.8, chord: [7.3, 1.25], sweep: 8.4, dihedral: 0.1, belly: 0.75,
       tail: { span: 14.35, chord: 3.8, fin: 6.4, finChord: 6.8 }, engines: { at: [0.32], r: 1.0, length: 4.6 }, windows: 'rows',
       liveries: [{ tail: '#0a7a8a', stripe: '#0a7a8a' }, { tail: '#e0601a', stripe: '#e0601a' }, { tail: '#2a2d31', stripe: '#c8102e' }],
-      rotate: 275, top: 840, thrust: 2.2, pull: 2.5, bank: 0.8, roll: 0.6, gear: 3 } }),
+      rotate: 275, top: 840, thrust: 2.2, pull: 2.5, bank: 1, roll: 1, gear: 3 } }),
   // Boeing 747-400: 70.66 m long, 64.44 m span, 19.41 m high, fuselage 6.5 m across, four engines; lifts off near 180 kt
   plane({ id: 'b744', name: 'Boeing 747-400', kind: 'jet', dims: [70.66, 6.5, 7.9, 19.41, 25.6], mass: 330000, seats: 416, steer: 1.0, health: 600,
     colors: [WHITE], engine: { idle: 58, range: 140, loud: 2.4 },
     style: { wing: 'low', span: 64.44, chord: [14.5, 4], sweep: 22, dihedral: 0.12, belly: 1.6, hump: 0.33,
       tail: { span: 22.17, chord: 6.5, fin: 10.6, finChord: 12 }, engines: { at: [0.4, 0.69], r: 1.35, length: 6.2 }, windows: 'rows',
       liveries: [{ tail: '#a3141f', stripe: '#a3141f' }, { tail: '#123b7a', stripe: '#c9a227' }, { tail: '#1d6b3a', stripe: '#1d6b3a' }],
-      rotate: 330, top: 910, thrust: 2.0, pull: 2.5, bank: 0.7, roll: 0.4, gear: 3 } }),
+      rotate: 330, top: 910, thrust: 2.0, pull: 2.5, bank: 1, roll: 0.8, gear: 3 } }),
 ];

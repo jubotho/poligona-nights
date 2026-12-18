@@ -78,6 +78,24 @@ describe('planes', () => {
     expect(airspeed(v) * 3.6).toBeGreaterThan(VEHICLE_BY_ID.a320!.plane!.top * 0.85);
   });
 
+  it('goes round, banked all the way, in well under a minute, and holds its height', () => {
+    const round = (id: string, kmh: number): { s: number; drop: number } => {
+      const v = inFlight(id, 600, kmh);
+      v.input.steer = 1;
+      let k = 0;
+      for (; k < 60 * 120 && v.angle < 2 * Math.PI; k++) v.update(DT);
+      return { s: k / 60, drop: 600 - v.flight!.z / M };
+    };
+    const jumbo = round('b744', 550);
+    expect(jumbo.s).toBeLessThan(35);
+    expect(Math.abs(jumbo.drop)).toBeLessThan(60);
+    expect(round('a320', 500).s).toBeLessThan(30);
+    // a small one is quick, not twitchy
+    const cessna = round('c172', 180);
+    expect(cessna.s).toBeGreaterThan(4);
+    expect(cessna.s).toBeLessThan(12);
+  });
+
   it('climbs when pulled up, dives when pushed, and banks into a turn', () => {
     const up = inFlight('c172', 300, 180);
     up.input.pitch = 1;
