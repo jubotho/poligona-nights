@@ -32,6 +32,8 @@ export const NET = {
   maxMessage: 256 * 1024,
   /** Snapshots between telling a player what changed of their stats (`net/statsTold.ts`). */
   statsEvery: 15,
+  /** Snapshots between telling a player what changed of the others' profiles (`who`; a title chosen, at once). */
+  whoEvery: 60,
   /**
    * Others (players, cars, people) are drawn this many seconds in the past, so there are
    * always two snapshots to move them smoothly between.

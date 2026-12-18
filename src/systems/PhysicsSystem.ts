@@ -300,7 +300,7 @@ export class PhysicsSystem {
   /** Multiple impulses against the same obstacle can belong to a single knock. */
   private readonly hits = new WeakMap<Vehicle, WeakMap<Vehicle | Building, number>>();
 
-  private reportHit(car: Vehicle, obstacle: Vehicle | Building | null, speed: number): void {
+  private reportHit(car: Vehicle, obstacle: Vehicle | Building | null, speed: number, rammed = false): void {
     if (this.mode !== 'world' || !obstacle || speed < 2.5 * M) return;
     const driver = this.g.driverOf(car);
     if (!driver) return;
@@ -311,7 +311,7 @@ export class PhysicsSystem {
     }
     if (this.g.time < (recent.get(obstacle) ?? 0)) return;
     recent.set(obstacle, this.g.time + 0.18);
-    driver.bus.emit('VEHICLE_HIT', { vehicle: car, speed: speed / M });
+    driver.bus.emit('VEHICLE_HIT', { vehicle: car, speed: speed / M, other: obstacle instanceof Vehicle ? obstacle : null, rammed });
   }
 
   /** `other`: the car it hit, whose driver (a player too) feels it as well. */
@@ -434,6 +434,9 @@ export class PhysicsSystem {
       rvy = vby - vay;
     const vn = rvx * m.nx + rvy * m.ny;
     if (vn >= 0) return;
+    // which drove into the other: the one moving into the knock the faster (the normal points from a to b)
+    const intoA = vax * m.nx + vay * m.ny,
+      intoB = -(vbx * m.nx + vby * m.ny);
     const ran = rax * m.ny - ray * m.nx,
       rbn = rbx * m.ny - rby * m.nx;
     const denom = 1 / ma + 1 / mb + (ran * ran) / a.inertia + (rbn * rbn) / b.inertia;
@@ -451,8 +454,8 @@ export class PhysicsSystem {
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);
-    this.reportHit(a, b, impact);
-    this.reportHit(b, a, impact);
+    this.reportHit(a, b, impact, intoA > intoB);
+    this.reportHit(b, a, impact, intoB > intoA);
     this.impactFx(a.driver === 'player' ? a : b, impact, cx, cy, angle, false, a.driver === 'player' ? b : a);
     // who drove each, before a knock throws a rider off a motorbike
     const sa = this.mode === 'world' ? g.driverOf(a) : null,

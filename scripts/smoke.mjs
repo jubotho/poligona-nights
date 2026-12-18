@@ -650,6 +650,7 @@ try {
   await until(() => window.__me.dialog.active);
   await shot('3b-shop');
   const cash0 = await game(() => window.__me.player.cash);
+  const earned0 = await game(() => [...(window.__me.stats.seen.achievement ?? [])]);
   // each key waits for the game to take it (headless frames can be slow)
   const ready = () => until(() => window.__me.dialog.awaitingChoice);
   // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
@@ -672,8 +673,12 @@ try {
   await ready();
   await pick('Аптечка');
   await until(() => window.__me.player.health === 100);
-  const bought = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
-  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100, JSON.stringify({ cash0, ...bought }));
+  // an achievement earned meanwhile (a street, a neighbourhood) pays its cash too
+  const bought = await game((before) => ({
+    hp: window.__me.player.health, cash: window.__me.player.cash,
+    paid: (window.__me.stats.seen.achievement ?? []).filter((id) => !before.includes(id)).reduce((sum, id) => sum + (window.__game.achievements.get(id)?.cash ?? 0), 0),
+  }), earned0);
+  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100 + bought.paid, JSON.stringify({ cash0, ...bought }));
   // a sports car: back to the counters, the sports cars, the cheapest one
   await game(() => { window.__me.player.cash = 20000; });
   await pick('Спортни коли');
@@ -1008,6 +1013,8 @@ try {
   await game(() => {
     window.__me.vehicleUse.leave(true);
     window.__siren.unit.alive = false;
+    // a knock the street gave the police car meanwhile (a star, an arrest) is no part of what comes next
+    window.__me.wanted.clear();
   });
   check('a police car: H switches the siren on (heard, no horn) and off again', lane !== null && sirenOn && yielded.on && yielded.heard > 0.5 && yielded.horn <= 0 && sirenOff, JSON.stringify({ lane, sirenOn, sirenOff, ...yielded }));
   check('the car ahead pulls over and slows for the siren', yielded.aside > 0.5 && yielded.slowed, JSON.stringify(yielded));
@@ -1065,12 +1072,22 @@ try {
   // the achievements page: its button on the pause screen, a tab, a page on, НАЗАД
   const achBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'achievements')?.rect);
   if (achBtn) await page.mouse.click(achBtn.x + achBtn.w / 2, achBtn.y + achBtn.h / 2);
-  await until(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_5'));
+  await until(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_6'));
   await shot('5c-achievements');
-  const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_5')?.rect);
+  const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_6')?.rect);
   if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
-  await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'ach_next'));
-  const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_next')?.rect);
+  await until(() => window.__me.page.tab === 6 && window.__me.ui.buttons.some((b) => b.id === 'page_next'));
+  // an earned one's row makes its name the player's title; the save keeps it
+  const wear = await game(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:hood.in.')));
+  if (wear) await page.mouse.click(wear.rect.x + wear.rect.w / 2, wear.rect.y + wear.rect.h / 2);
+  await until(() => !!window.__me.title);
+  await shot('5c-achievements-title');
+  const worn = await game(() => {
+    window.__me.session.save();
+    return { title: window.__me.title, kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').title ?? '' };
+  });
+  check('an earned achievement chosen on its page is the player\'s title, kept in the save', !!wear && worn.title === wear.id.slice('title:'.length) && worn.kept === worn.title, JSON.stringify(worn));
+  const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_next')?.rect);
   if (nextBtn) await page.mouse.click(nextBtn.x + nextBtn.w / 2, nextBtn.y + nextBtn.h / 2);
   await until(() => window.__me.page.first > 0);
   await shot('5d-achievements-hoods');
@@ -1078,7 +1095,7 @@ try {
   const backBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_back')?.rect);
   if (backBtn) await page.mouse.click(backBtn.x + backBtn.w / 2, backBtn.y + backBtn.h / 2);
   await until(() => !window.__me.page.open);
-  check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 5 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
+  check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 6 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
@@ -1446,6 +1463,60 @@ async function sharedChecks() {
   check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
   check("shared world: the server finds the sights round a player (the region they stand in), the page is told how many there are", told.regions > 0 && told.sights > 100, JSON.stringify(told));
   check('shared world: the server earns the achievements, the page is told them and knows the same book', told.earned > 0 && told.book > 500, JSON.stringify(told));
+  // Ана goes by one she earned: the server hears it, keeps it, and Боби sees it under her name
+  {
+    const id = await a.p.evaluate(() => {
+      const id = window.__me.stats.seen.achievement?.find((a) => a.startsWith('hood.in.')) ?? '';
+      window.__me.controls.intend({ do: 'title', id });
+      return id;
+    });
+    await a.p.waitForFunction((id) => window.__me.title === id, id, { timeout: 5000 }).catch(() => {});
+    await b.p.waitForFunction((id) => window.__game.slots.find((s) => s.name === 'Ана')?.title === id, id, { timeout: 5000 }).catch(() => {});
+    const her = await b.p.evaluate(() => {
+      const ana = window.__game.slots.find((s) => s.name === 'Ана');
+      return { title: ana?.title ?? '', words: ana ? (window.__game.achievements.get(ana.title)?.name ?? '') : '' };
+    });
+    const mine = await a.p.evaluate(() => window.__me.title);
+    // one not earned is refused
+    await a.p.evaluate(() => window.__me.controls.intend({ do: 'title', id: 'air.ceiling' }));
+    await a.p.waitForTimeout(400);
+    const still = await a.p.evaluate(() => window.__me.title);
+    check('shared world: a title chosen is the server\'s, told back, and seen by the others under the name', !!id && mine === id && her.title === id && !!her.words && still === id, JSON.stringify({ id, mine, her, still }));
+  }
+  // the players page: Ана pauses, ИГРАЧИТЕ lists both of them, Боби's row opens his profile as the server tells it, НАЗАД back
+  {
+    const click = async (p, id) => {
+      const r = await p.evaluate((id) => window.__me.ui.buttons.find((b) => b.id === id)?.rect, id);
+      if (r) await p.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+      return !!r;
+    };
+    const bobiId = await b.p.evaluate(() => window.__me.id);
+    await a.p.keyboard.press('Escape');
+    await a.p.waitForFunction(() => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === 'players'), null, { timeout: 5000 }).catch(() => {});
+    await click(a.p, 'players');
+    await a.p.waitForFunction((id) => window.__me.page.open === 'players' && window.__me.ui.buttons.some((b) => b.id === `player:${id}`), bobiId, { timeout: 5000 }).catch(() => {});
+    const listed = await a.p.evaluate(() => window.__me.ui.buttons.filter((b) => b.id.startsWith('player:')).length);
+    await a.p.screenshot({ path: `${outDir}/9a-players.jpg`, type: 'jpeg', quality: 80 });
+    await click(a.p, `player:${bobiId}`);
+    await a.p.waitForFunction((id) => window.__me.page.who === id, bobiId, { timeout: 5000 }).catch(() => {});
+    await a.p.waitForTimeout(300);
+    await a.p.screenshot({ path: `${outDir}/9b-profile.jpg`, type: 'jpeg', quality: 80 });
+    const his = await a.p.evaluate((id) => window.__game.slots.find((s) => s.id === id)?.profile.read() ?? null, bobiId);
+    const own = await b.p.evaluate(() => window.__me.profile.read());
+    await click(a.p, 'page_back');
+    await a.p.waitForFunction(() => !window.__me.page.who, null, { timeout: 5000 }).catch(() => {});
+    const back = await a.p.evaluate(() => ({ open: window.__me.page.open, who: window.__me.page.who }));
+    await click(a.p, 'page_back');
+    await a.p.waitForFunction(() => !window.__me.page.open, null, { timeout: 5000 }).catch(() => {});
+    await a.p.keyboard.press('Escape');
+    await a.p.waitForFunction(() => window.__me.state === 'playing' && !window.__me.halted, null, { timeout: 5000 }).catch(() => {});
+    const playing = await a.p.evaluate(() => window.__me.state === 'playing' && !window.__me.halted);
+    check(
+      "shared world: the players page lists everyone, a row opens that player's profile as the server tells it, НАЗАД back to the list",
+      listed === 2 && !!his && his.earned > 0 && his.counts.length === own.counts.length && his.newest[0] === own.newest[0] && back.open === 'players' && back.who === 0 && playing,
+      JSON.stringify({ listed, his, own: { earned: own.earned, newest: own.newest }, back, playing }),
+    );
+  }
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {
@@ -1676,6 +1747,18 @@ async function sharedChecks() {
     walked && inBeside && !riding.driving && riding.inCar && heldIn && rode.moved > 2.5 && rode.with >= 0 && rode.with < 1.5 && gotOff,
     JSON.stringify({ why, walked, inBeside, riding, heldIn, moved: +rode.moved.toFixed(1), with: +rode.with.toFixed(2), gotOff }),
   );
+  // together, as the server counted it and told each page: they met, she carried him, he rode with her, her car bumped his
+  await a.p.waitForFunction(() => (window.__me.stats.n.carry ?? 0) > 0 && (window.__me.stats.seen.player?.length ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
+  await b.p.waitForFunction(() => (window.__me.stats.n.ride ?? 0) > 0, null, { timeout: 5000 }).catch(() => {});
+  const two = {
+    ana: await a.p.evaluate(() => ({ met: window.__me.stats.seen.player ?? [], carry: +((window.__me.stats.n.carry ?? 0)).toFixed(1), aboard: window.__me.stats.best.aboard ?? 0, bump: window.__me.stats.n.bump ?? 0, meet: window.__me.stats.seen.achievement?.includes('two.meet1') })),
+    bobi: await b.p.evaluate(() => ({ met: window.__me.stats.seen.player ?? [], ride: +((window.__me.stats.n.ride ?? 0)).toFixed(1), carry: window.__me.stats.n.carry ?? 0 })),
+  };
+  check(
+    'shared world: together counts: the players met, one carried and how many at once, the km ridden, a car bumped into another player\'s',
+    two.ana.met.includes('боби') && two.bobi.met.includes('ана') && two.ana.carry > 2 && two.ana.aboard === 1 && two.bobi.ride > 2 && two.bobi.carry === 0 && two.ana.bump >= 1 && two.ana.meet,
+    JSON.stringify(two),
+  );
 
   // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has
   {
@@ -1748,6 +1831,34 @@ async function sharedChecks() {
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
     check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
+    // the players page by touch: ❚❚, ИГРАЧИТЕ, their own row opens their profile, НАЗАД back to the list, НАЗАД to the pause screen
+    const tapOn = async (id) => {
+      const r = await p.evaluate((id) => (window.__me.ui.buttons.find((b) => b.id === id) ?? window.__me.ui.touch?.buttons.find((b) => b.def.id === id))?.rect, id);
+      if (r) await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+      return !!r;
+    };
+    const waitOn = (fn, arg = null) => p.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).catch(() => {});
+    const meId = await p.evaluate(() => window.__me.id);
+    await waitOn(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'));
+    // a tap in the moments after joining may land before the pad listens: again until it pauses
+    for (let i = 0; i < 8 && !(await p.evaluate(() => window.__me.state === 'paused')); i++) {
+      await tapOn('pause');
+      await p.waitForFunction(() => window.__me.state === 'paused', null, { timeout: 1500, polling: 50 }).catch(() => {});
+    }
+    await waitOn(() => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === 'players'));
+    const listed = await tapOn('players');
+    await waitOn((id) => window.__me.page.open === 'players' && window.__me.ui.buttons.some((b) => b.id === `player:${id}`), meId);
+    await tapOn(`player:${meId}`);
+    await waitOn((id) => window.__me.page.who === id, meId);
+    await p.waitForTimeout(200);
+    await p.screenshot({ path: `${outDir}/10c-phone-profile.jpg`, type: 'jpeg', quality: 80 });
+    const shown = await p.evaluate(() => ({ open: window.__me.page.open, who: window.__me.page.who }));
+    await tapOn('page_back');
+    await waitOn(() => window.__me.page.open === 'players' && !window.__me.page.who);
+    const list = await p.evaluate(() => window.__me.page.open);
+    await tapOn('page_back');
+    await waitOn(() => !window.__me.page.open);
+    check('phone: the pause screen opens the players page, a row its profile, НАЗАД back to the list and the pause screen', listed && shown.open === 'players' && shown.who === meId && list === 'players' && !(await p.evaluate(() => window.__me.page.open)), JSON.stringify({ listed, shown, list }));
     await shut(ctx);
   }
 }

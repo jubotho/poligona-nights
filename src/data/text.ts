@@ -86,6 +86,8 @@ export const TEXT = {
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
+    /** The shared world: everyone in the city now, and each one's profile. */
+    playersPage: 'ИГРАЧИТЕ',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
@@ -121,6 +123,25 @@ export const TEXT = {
     page: (at: number, all: number): string => `${at} / ${all}`,
     prev: '‹',
     next: '›',
+    /** Another player earned a big one (`TOLD_TO_ALL`). */
+    told: (who: string, what: string): string => `★ ${who} спечели „${what}“`,
+    /** The title the player goes by (an achievement's name, under theirs for everyone), and how to choose one. */
+    titleIs: (name: string): string => `Титла: ${name}`,
+    titleHow: 'Избери спечелено постижение за титла под името си',
+    worn: 'ТВОЯТА ТИТЛА',
+  },
+
+  /** The players page (pause → ИГРАЧИТЕ) and a player's profile (its counts: `PROFILE` in `src/data/stats.ts`). */
+  players: {
+    title: 'ИГРАЧИТЕ',
+    now: (n: number): string => `${n} В ГРАДА`,
+    you: 'ТИ',
+    noTitle: 'без титла',
+    far: (m: number): string => (m < 1000 ? `на ${Math.round(m / 10) * 10} м` : `на ${(m / 1000).toFixed(1)} км`),
+    earned: (n: number): string => `★ ${n}`,
+    counts: 'В ГРАДА',
+    newest: 'НАЙ-НОВИ ПОСТИЖЕНИЯ',
+    none: 'Още няма спечелени',
   },
 
   /** The stats page (its rows: `STAT_PAGE` in `src/data/stats.ts`). */

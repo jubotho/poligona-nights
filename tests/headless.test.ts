@@ -353,6 +353,21 @@ describe('the simulation without a browser', () => {
     }
   });
 
+  it('a car driven into another player\'s counts a bump for its driver only, not for the one standing', () => {
+    const { g, a, b, ca, cb } = fragileLoads();
+    const c = Math.cos(ca.angle),
+      sn = Math.sin(ca.angle);
+    cb.place(ca.x + c * 9 * M, ca.y + sn * 9 * M, ca.angle);
+    cb.vx = cb.vy = cb.speed = 0;
+    ca.vx = c * 12 * M;
+    ca.vy = sn * 12 * M;
+    ca.speed = 12 * M;
+    g.rebuildGrids();
+    for (let i = 0; i < 90; i++) g.step(1 / 60);
+    expect(a.stats.n.bump).toBe(1);
+    expect(b.stats.n.bump ?? 0).toBe(0);
+  });
+
   it('a knock reaches the fragile load of whoever drives a car in it, and nobody else', () => {
     const { g, a, b, ca, cb } = fragileLoads();
     // the bystander sits in their car, far from it all

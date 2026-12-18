@@ -76,7 +76,7 @@ const QUIET_MS = 1500;
 
 /** What of a player's progress is written at once when it changes: an achievement, a mission, a car got or lost. */
 function markOf(s: Slot): string {
-  return `${s.achievements.earned}|${s.quests.completed.size}|${s.garage.roster()}`;
+  return `${s.achievements.earned}|${s.quests.completed.size}|${s.garage.roster()}|${s.title}`;
 }
 
 export class SharedWorld {

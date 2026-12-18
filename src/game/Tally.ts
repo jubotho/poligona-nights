@@ -8,6 +8,7 @@ import { wheelieOf } from '../entities/bikeRide';
 import { airborne } from '../entities/flight';
 import type { Vehicle } from '../entities/Vehicle';
 import { sunUp } from '../systems/DayClock';
+import { nameKey } from '../net/names';
 import { streetKey } from '../world/Sights';
 import type { Slot } from './Slot';
 
@@ -29,14 +30,14 @@ export function kindOf(d: VehicleDef): VehicleKind {
 export const STAT_KEYS = {
   n: [
     'walk', 'ride', 'drive', 'drive.night', 'fly', 'air', 'takeoffs', 'landings', 'wheelies', 'wheelie',
-    'taken', 'blown', 'escapes', 'arrested', 'hospital', 'missions', 'jobs', 'cash', 'time',
+    'taken', 'blown', 'escapes', 'arrested', 'hospital', 'missions', 'jobs', 'cash', 'time', 'carry', 'bump',
   ],
-  best: ['speed', 'stars', 'escape', 'height', 'wheelieTime'],
-  seen: ['district', 'street', 'achievement', ...SIGHT_KINDS],
+  best: ['speed', 'stars', 'escape', 'height', 'wheelieTime', 'aboard'],
+  seen: ['district', 'street', 'achievement', 'player', ...SIGHT_KINDS],
 } as const;
 
 /** Sums counted by the vehicle too: `<key>.kind.<kind>`, `<key>.def.<vehicle id>`, `<key>.of.<who usually drives one>`. */
-export const BY_VEHICLE = ['drive', 'fly', 'taken', 'blown'] as const;
+export const BY_VEHICLE = ['drive', 'fly', 'taken', 'blown', 'carry'] as const;
 
 /** `key` is one that is counted in `stats[map]` (a family's prefix too, ending in a dot: `drive.def.`). */
 export function knownStat(map: keyof typeof STAT_KEYS, key: string): boolean {
@@ -79,8 +80,10 @@ const STREET_HOLD = 1;
 /** A flight counts (its take-off, then its landing) once it has been up this long (s) or this high (m): not a hop. */
 const FLIGHT_TIME = 5;
 const FLIGHT_HEIGHT = 10;
-/** How often the sights round a player are looked for (s). */
+/** How often the sights and the other players round a player are looked for (s). */
 const SIGHT_LOOK = 0.25;
+/** Another player this near (on the street or in the same room) is met. */
+const MEET = 30 * M;
 
 /**
  * Counting what a player does, into `s.stats` (kept in their save): the generic counters
@@ -98,16 +101,21 @@ const SIGHT_LOOK = 0.25;
  * - `taken` cars taken that were not the player's, `blown` cars they blew up, each by
  *   kind, model and usual driver as `drive`;
  * - `escapes` times the police lost them; `arrested`, `hospital`;
- * - `missions`, `jobs`, `cash` earned, `time` seconds played.
+ * - `missions`, `jobs`, `cash` earned, `time` seconds played;
+ * - together: `carry` metres driven or flown with another player aboard (by kind, model and
+ *   usual driver as `drive`; a plane's only in the air), `bump` times their car was driven
+ *   into one another player drives (the one rammed counts none).
  *
  * `best`: `speed` km/h on wheels (not a plane), `speed.kind.<kind>`, `stars` the most at
- * once, `escape` the most got away from, `height` metres up, `wheelieTime` the longest (s).
+ * once, `escape` the most got away from, `height` metres up, `wheelieTime` the longest (s),
+ * `aboard` the most other players carried at once.
  *
  * `seen` (on the ground only): `district` the neighbourhoods been in (`DistrictNotice`),
  * `street` the streets been along (`streetKey`: a name in a neighbourhood; how many in
  * each: `n['street.in.<neighbourhood>']`), and by kind the sights found (`park`,
  * `monument`… : `g.sights`, `SIGHT_REACH`; in each neighbourhood: `n['sight.in.<…>']`);
- * `achievement` those earned (`game/Achievements.ts`).
+ * `achievement` those earned (`game/Achievements.ts`); `player` the other players met
+ * (`nameKey`: come within `MEET` of, on the street or in the same room).
  * Whatever is new is told on the player's bus (`SEEN`).
  *
  * Every key is in `STAT_KEYS` / `BY_VEHICLE`.
@@ -142,6 +150,8 @@ export class Tally {
    * look only at the goals of those, and empty it.
    */
   readonly dirty = { n: new Set<string>(), best: new Set<string>(), seen: new Set<string>() };
+  /** The other players' names as `seen.player` keeps them, made once a name. */
+  private readonly keys = new WeakMap<Slot, { name: string; key: string }>();
   /** `s.stats.seen` as sets, for the stats they were made from. */
   private sets = new Map<string, Set<string>>();
   /** How long each list was when its set was made. */
@@ -156,6 +166,11 @@ export class Tally {
     s.bus.on('POLICE_ESCAPED', (e) => {
       this.add('escapes');
       this.best('escape', e.level);
+    });
+    // their car driven into one another player drives (machines may meet machines: nobody is hurt); the one rammed counts none
+    s.bus.on('VEHICLE_HIT', (e) => {
+      const o = e.other;
+      if (e.rammed && o && o.driver === 'player' && o.driverSlot !== s.id && s.g.slot(o.driverSlot)) this.add('bump');
     });
   }
 
@@ -274,12 +289,29 @@ export class Tally {
     if (!up && here) this.found('district', here, here);
     if (!up && !p.indoor && m > 0) this.along(s.gps.streetName, here, dt);
     this.lookFor -= dt;
-    if (!up && !p.indoor && this.lookFor <= 0) {
+    if (this.lookFor <= 0) {
       this.lookFor = SIGHT_LOOK;
-      for (const sight of s.g.sights.at(body.x, body.y))
-        if (this.found(sight.kind, sight.id, sight.district) && sight.district) this.add(`sight.in.${sight.district}`);
+      if (!up && !p.indoor)
+        for (const sight of s.g.sights.at(body.x, body.y))
+          if (this.found(sight.kind, sight.id, sight.district) && sight.district) this.add(`sight.in.${sight.district}`);
+      if (!up) this.meet(body.x, body.y);
     }
     if (s.wanted.level > 0) this.best('stars', s.wanted.level);
+  }
+
+  /** The other players this near on the ground (on the street or in the same room): met. */
+  private meet(x: number, y: number): void {
+    const s = this.s;
+    for (const o of s.g.slots) {
+      if (o === s || !o.name || o.state === 'menu' || o.player.indoor !== s.player.indoor) continue;
+      const v = o.player.vehicle;
+      if (v && airborne(v)) continue;
+      const b = v ?? o.player;
+      if (Math.abs(b.x - x) > MEET || Math.abs(b.y - y) > MEET || dist(b.x, b.y, x, y) > MEET) continue;
+      let k = this.keys.get(o);
+      if (k?.name !== o.name) this.keys.set(o, (k = { name: o.name, key: nameKey(o.name) }));
+      if (!this.has('player', k.key)) this.found('player', k.key, '');
+    }
   }
 
   /** A new way of going: nothing carries over from the last car (a plane taken in the air is on a flight). */
@@ -315,6 +347,14 @@ export class Tally {
     else {
       this.addFor('drive', d, m);
       if (!sunUp(this.s.g.clock.hour)) this.add('drive.night', m);
+    }
+    // the other players aboard (counted, not listed: a step leaves nothing behind)
+    let aboard = 0;
+    for (const o of this.s.g.slots) if (o !== this.s && o.player.vehicle === v) aboard++;
+    // a plane carries them only in the air: taxiing is no flight
+    if (aboard && (!d.plane || up)) {
+      this.addFor('carry', d, m);
+      this.best('aboard', aboard);
     }
 
     const kmh = (Math.abs(v.speed) / M) * 3.6;

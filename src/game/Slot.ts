@@ -32,6 +32,7 @@ import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
 import { PausePage } from './PausePage';
+import { Profile } from './Profile';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
 import { VehicleUse } from './VehicleUse';
@@ -101,14 +102,24 @@ export class Slot {
   readonly tally: Tally;
   /** Their achievements: earned from `stats` as they change, paid and told (`game/Achievements.ts`). */
   readonly achievements: Achievements;
-  /** The page open over the pause screen: the stats, the achievements. */
+  /** The page open over the pause screen: the stats, the achievements, the players. */
   readonly page: PausePage;
+  /** What everyone may see of them (pause → ИГРАЧИТЕ): from their stats, or as told of another player. */
+  readonly profile: Profile;
 
   state: GameState = 'menu';
   mapOpen = false;
   /** The stats page is open over the pause screen (the view only). */
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
+  /**
+   * The achievement they go by, one they earned (`''`: none): its name stands under theirs
+   * over their hero (`render/three/NameTags3D.ts`). Chosen on the achievements page (the
+   * `title` intent), kept in the save.
+   */
+  title = '';
+  /** When it last changed (`g.time`): at most once a `TITLE_EVERY`. */
+  titledAt = -Infinity;
   /** Markers dialogs revealed on this player's map. */
   intel: IntelMarker[] = [];
   /** Layout written by the HUD each frame so input can hit-test it. */
@@ -154,6 +165,7 @@ export class Slot {
     this.tally = new Tally(this);
     this.achievements = new Achievements(this);
     this.page = new PausePage(this);
+    this.profile = new Profile(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */

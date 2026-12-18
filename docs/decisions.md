@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-18
 
+**Together before the map.** Asked which stage of `docs/tasks/achievements.md` comes next, the
+map (stage 3) or playing together (stage 4), the owner said "Заедно (етап 4)". So the title
+under the name, the line to everyone, the players' profiles and the achievements for two came
+first, straight into `main` as the stages do (*The achievements go straight into main*): what
+the shared world tells a page grew (the `who` rows), how the play goes is untouched.
+
 **The PIN and the server's store of players come before the map.** Asked where the stats
 are kept ("къде записваме статистиките?": in the browser's save) and "защо не използваме
 dynamodb или друг store", Claude answered that a store needs to know who a player is, so it

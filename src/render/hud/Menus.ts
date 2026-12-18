@@ -181,7 +181,8 @@ export class Menus {
       ['resume', TEXT.pause.resume],
       ['stats', TEXT.pause.statsPage],
       ['achievements', TEXT.pause.achievementsPage],
-      ...(me.g.shared ? [] : [['time', me.g.clock.phase.short] as [string, string]]),
+      // alone there is no one else; the hour is everyone's in the shared world
+      me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
       ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
       me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],
     ];

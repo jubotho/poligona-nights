@@ -157,10 +157,10 @@ describe('the achievements page (pause → ПОСТИЖЕНИЯ)', () => {
     page.rows = 10;
     page.choose(`ach_tab_${ACHIEVEMENT_GROUPS.findIndex((g) => g.id === 'hoods')}`);
     const inTab = me.g.achievements.list.filter((a) => a.group === 'hoods').length;
-    for (let i = 0; i < 200; i++) page.choose('ach_next');
+    for (let i = 0; i < 200; i++) page.choose('page_next');
     expect(page.first).toBeLessThan(inTab);
     expect(page.first + page.rows).toBeGreaterThanOrEqual(inTab);
-    page.choose('ach_prev');
+    page.choose('page_prev');
     expect(page.first).toBe(Math.max(0, page.first));
     page.choose('ach_tab_99');
     expect(page.tab).toBe(ACHIEVEMENT_GROUPS.length - 1);
@@ -232,5 +232,160 @@ describe('telling a browser what was earned', () => {
     run(g, 1);
     expect(me.achievements.has('road.km1')).toBe(true);
     expect(snaps.build(g, me, 0, null, news, []).me.stats?.seen?.achievement).toContain('road.km1');
+  });
+});
+
+describe('a title: the name of one earned, under the player\'s', () => {
+  it('is taken only of one earned, kept in the save, dropped when the save never earned it', async () => {
+    const { playIntent } = await import('../src/game/Intents');
+    const { g, me } = play();
+    run(g, 3);
+    const hood = `hood.in.${me.districtNotice.here}`;
+    expect(playIntent(me, { do: 'title', id: 'air.ceiling' })).toBe(false);
+    expect(me.title).toBe('');
+    expect(playIntent(me, { do: 'title', id: hood })).toBe(true);
+    expect(me.title).toBe(hood);
+    // once a second at most: each change is painted again on every other page
+    expect(playIntent(me, { do: 'title', id: '' })).toBe(false);
+    expect(me.title).toBe(hood);
+    const kept = parseSave(JSON.parse(JSON.stringify({ ...me.session.data(), version: 1, savedAt: 1 })))!;
+    expect(kept.title).toBe(hood);
+    // a save that says it goes by one it never earned goes by none
+    const other = play();
+    other.me.session.restore({ ...kept, stats: { n: {}, best: {}, seen: {} } });
+    expect(other.me.title).toBe('');
+    other.me.session.restore(kept);
+    expect(other.me.title).toBe(hood);
+    run(g, 1.1);
+    expect(playIntent(me, { do: 'title', id: '' })).toBe(true);
+    expect(me.title).toBe('');
+  });
+
+  it('is told to the others when it changes, and to the player themself', () => {
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const snaps = new Snapshots();
+    const news = { cues: [], booms: [], pops: [] };
+    const first = snaps.build(g, me, 0, null, news, []);
+    expect(first.who?.map((r) => r.slice(0, 2))).toEqual([[you.id, '']]);
+    expect(snaps.build(g, me, 0, null, news, []).who).toBeUndefined();
+    you.title = `hood.in.${you.districtNotice.here}`;
+    expect(snaps.build(g, me, 0, null, news, []).who?.map((r) => r.slice(0, 2))).toEqual([[you.id, you.title]]);
+    const yours = new Snapshots();
+    expect(yours.build(g, you, 0, null, news, []).me.title).toBe(you.title);
+    expect(yours.build(g, you, 0, null, news, []).me.title).toBeUndefined();
+  });
+});
+
+describe('a player\'s profile (pause → ИГРАЧИТЕ)', () => {
+  it('is told to the others as it changes, now and then; a title chosen at once', async () => {
+    const { NET } = await import('../src/data/net');
+    const { PROFILE } = await import('../src/data/stats');
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const snaps = new Snapshots();
+    const news = { cues: [], booms: [], pops: [] };
+    const build = () => snaps.build(g, me, 0, null, news, []);
+    const first = build().who!;
+    expect(first).toHaveLength(1);
+    const [id, title, earned, counts, newest] = first[0]!;
+    expect([id, title]).toEqual([you.id, '']);
+    expect(earned).toBe(you.stats.seen.achievement!.length);
+    expect(counts).toHaveLength(PROFILE.length);
+    expect(newest[0]).toBe(you.stats.seen.achievement!.at(-1));
+    // a count changes: told at the next round, not every snapshot
+    const at = PROFILE.findIndex((r) => 'n' in r && r.n === 'drive');
+    you.stats.n.drive = 1234;
+    expect(build().who).toBeUndefined();
+    let told: number[] | undefined;
+    for (let i = 0; i < NET.whoEvery && !told; i++) told = build().who?.[0]?.[3];
+    expect(told?.[at]).toBe(1200);
+    // a title, at once
+    you.title = `hood.in.${you.districtNotice.here}`;
+    expect(build().who?.[0]?.[1]).toBe(you.title);
+  });
+
+  it('opens from the players page and goes back to it', () => {
+    const { g, me } = play();
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    const page = me.page;
+    expect(page.choose('players')).toBe(true);
+    expect(page.open).toBe('players');
+    expect(page.choose(`player:${you.id}`)).toBe(true);
+    expect(page.who).toBe(you.id);
+    expect(page.choose('page_back')).toBe(true);
+    expect([page.open, page.who]).toEqual(['players', 0]);
+    expect(page.choose('page_back')).toBe(true);
+    expect(page.open).toBe('');
+  });
+});
+
+describe('a big one, told to everyone', () => {
+  it('tells the others a line when a player earns one, never a small one, never what a save brought along', () => {
+    const { g, me } = play();
+    me.name = 'Ана';
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 3);
+    const heard = (s: Slot, who: string) => s.messages.toasts.filter((t) => t.text.includes(`${who} спечели`)).map((t) => t.text);
+    me.tally.add('drive', 1500);
+    run(g, 1);
+    expect(me.achievements.has('road.km1')).toBe(true);
+    expect(heard(you, 'Ана')).toEqual([]);
+    me.tally.add('drive', 500_000);
+    run(g, 1);
+    expect(me.achievements.has('road.km500')).toBe(true);
+    expect(heard(you, 'Ана').some((t) => t.includes('Шофьор на годината'))).toBe(true);
+    expect(heard(me, 'Ана')).toEqual([]);
+    // one who comes with a save that reached far: no news for the others
+    const third = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Цеци' });
+    third.state = 'playing';
+    third.session.restore({ ...parseSave({ version: 1, cash: 0, stats: { n: { drive: 6_000_000 }, best: {}, seen: {} } })! });
+    run(g, 1);
+    expect(third.achievements.has('road.km5000')).toBe(true);
+    expect(heard(you, 'Цеци')).toEqual([]);
+  });
+});
+
+describe('achievements for two', () => {
+  it('counts the players met, those carried and how many at once, the km ridden with them, and cars bumped', () => {
+    const { g, me } = play();
+    me.name = 'Ана';
+    const you = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name: 'Боби' });
+    you.state = 'playing';
+    run(g, 1);
+    const car = me.player.vehicle!;
+    // Боби gets in beside her: met, and carried as she drives
+    if (you.player.vehicle) you.vehicleUse.leave(true);
+    you.player.place(car.x, car.y, car.angle);
+    you.vehicleUse.ride(car);
+    expect(you.player.vehicle).toBe(car);
+    run(g, 1);
+    expect(me.stats.seen.player).toEqual(['боби']);
+    expect(you.stats.seen.player).toEqual(['ана']);
+    me.input.hold('up', true);
+    run(g, 3);
+    me.input.hold('up', false);
+    expect(me.stats.n.carry ?? 0).toBeGreaterThan(5);
+    expect(me.stats.n[`carry.def.${car.def.id}`] ?? 0).toBe(me.stats.n.carry);
+    expect(me.stats.best.aboard).toBe(1);
+    expect(you.stats.n.ride ?? 0).toBeGreaterThan(5);
+    expect(you.stats.n.carry ?? 0).toBe(0);
+    // her car driven into one another player drives counts; being driven into, or a wall, does not
+    const other = g.vehicles.find((v) => v !== car && !v.def.plane && !v.wreck)!;
+    other.driver = 'player';
+    other.driverSlot = you.id;
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other, rammed: true });
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other, rammed: false });
+    me.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6, other: null, rammed: true });
+    expect(me.stats.n.bump).toBe(1);
+    run(g, 1);
+    expect(me.achievements.has('two.meet1')).toBe(true);
+    expect(me.achievements.has('two.bump1')).toBe(true);
   });
 });
