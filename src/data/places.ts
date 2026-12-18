@@ -283,7 +283,7 @@ export const BRAND_NAMES: Record<string, string> = {
   bio: 'био', premium: 'премиум', life: 'лайф', smile: 'смайл', venue: 'веню', hunt: 'хънт', first: 'фърст', chicken: 'чикън',
   fish: 'фиш', zone: 'зоун', angel: 'ейнджъл', fire: 'файър', royal: 'роял', luxury: 'лакшъри', exclusive: 'ексклузив',
   change: 'чейндж', cash: 'кеш', credit: 'кредит', help: 'хелп', bet: 'бет', casino: 'казино', arena: 'арена', outdoor: 'аутдор',
-  indoor: 'индор', parking: 'паркинг', underground: 'ъндърграунд', park: 'парк', wild: 'уайлд', roses: 'роузис', mouse: 'маус',
+  indoor: 'индор', parking: 'паркинг', 'parking lot': 'паркинг', parkplatz: 'паркинг', customers: 'къстъмърс', parkhaus: 'паркинг', zhk: 'жк', 'zh.k.': 'жк', underground: 'ъндърграунд', park: 'парк', wild: 'уайлд', roses: 'роузис', mouse: 'маус',
   shoe: 'шу', tires: 'тайърс', music: 'мюзик', world: 'уърлд', boxing: 'боксинг', climbing: 'клайминг', magic: 'меджик',
   land: 'ленд', stone: 'стоун', animals: 'енимълс', minutes: 'минитс', boss: 'бос', taste: 'тейст', silver: 'силвър',
   antique: 'антик', sandwiches: 'сандвичи', computers: 'компютърс', machinery: 'машинъри', practice: 'практис', burger: 'бургер',

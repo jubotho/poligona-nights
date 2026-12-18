@@ -20,6 +20,11 @@ import { hasLatin, normalName, toBulgarian } from '../src/world/translit';
 import { cwebp, fakeSources, gp, near, NO_GAP, osm, png } from './placesFixture';
 
 describe('Bulgarian names', () => {
+  it("reads a car park Google names in German or English as one here would", () => {
+    expect(toBulgarian('Parkplatz zhk Poligona')).toBe('Паркинг жк Полигона');
+    expect(toBulgarian('Parking Lot')).toBe('Паркинг');
+  });
+
   it('reads Latin names the Bulgarian way', () => {
     expect(toBulgarian('Shtastlivetsa')).toBe('Щастливеца');
     expect(toBulgarian('Zhivko Yankov')).toBe('Живко Янков');
