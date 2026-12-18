@@ -381,7 +381,8 @@ and reachable by road).
   street name, `WorldTold`, a quest step's marker and place name: `ActiveQuest.told`);
   `world.asks` counts such questions and `smoke` checks it stands still once joined. A
   streamed map builds its road graphs only if asked, of what it holds then (the streets
-  behind the menu). A page waits for our server's map and never asks anyone else for one
+  behind the menu). A page that meets a server of another build (`__BUILD__`, the commit, told in `welcome`)
+  loads the newest page once, by an address no cache kept (`?v=`). A page waits for our server's map and never asks anyone else for one
   while the server is only slow or starting again; a piece asked for under another
   bake's id is refused (409) and the page loads itself again. While a cell right round
   the player is still to come the map is `settling`, and the ground is not measured.

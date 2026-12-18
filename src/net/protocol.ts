@@ -36,7 +36,7 @@ export type ClientMsg =
 
 export type ServerMsg =
   /** You are in, as `name`; the map the server plays on (its bake's id) and what it placed on it. */
-  | { t: 'welcome'; you: number; name: string; map: string; told: WorldTold }
+  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold }
   | { t: 'refused'; reason: 'full' | 'name' }
   | Snapshot;
 

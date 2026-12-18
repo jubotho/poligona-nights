@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Connect, Plugin } from 'vite';
 import { loadEnv } from 'vite';
@@ -55,6 +56,15 @@ function whatsNew(): Plugin {
   };
 }
 
+/** The commit this checkout is at, the build's id (`__BUILD__`); 'dev' without git. */
+function buildId(): string {
+  try {
+    return execSync('git rev-parse --short=12 HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || 'dev';
+  } catch {
+    return 'dev';
+  }
+}
+
 export default defineConfig(({ mode, isSsrBuild }) => ({
   plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), '')), whatsNew()],
   // the game server's bundle (npm run build:server) carries no page files
@@ -62,7 +72,8 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
   // the game server runs from its own folder with no node_modules: everything goes in its bundle
   ssr: { noExternal: true },
   // the game server bundles ws, whose optional native helpers become empty stubs in the bundle: use its own JS
-  define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"' },
+  // (and both the page and the server know which commit they were built from: `__BUILD__`)
+  define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"', __BUILD__: JSON.stringify(buildId()) },
   // in development the shared world is `npm run server` on 8080; the page reaches it through /ws
   // (other agents' worktrees live in .claude/ inside this folder: a file saved in one, or a worktree made, must not
   // reload this folder's page; a dev server started inside a worktree still watches that worktree's own files)

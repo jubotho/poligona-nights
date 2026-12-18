@@ -130,7 +130,7 @@ export class SharedWorld {
         const taken = new Set(this.game.slots.map((s) => s.name.toLowerCase()));
         const r = c.seat.receive(this.game, msg, taken);
         if (r === 'joined' && c.seat.slot) {
-          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, told: { payphones: this.game.payphones, rooms: this.game.rooms.told() } });
+          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, build: __BUILD__, told: { payphones: this.game.payphones, rooms: this.game.rooms.told() } });
           console.log(`joined: ${c.seat.slot.name} (${this.players} playing)`);
         } else if (r === 'refused' || r === 'name') {
           this.send(c, { t: 'refused', reason: r === 'name' ? 'name' : 'full' });
