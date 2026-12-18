@@ -186,8 +186,12 @@ export const TEXT = {
     stall: 'ПРОПАДАНЕ',
     reverse: 'НАЗАД',
     north: 'С',
-    /** Frames a second, and the quality step when the view has stepped down (1 is the sharpest). */
-    fps: (fps: number, step: number, steps: number): string => `${Math.round(fps)} fps` + (step > 0 ? ` · качество ${step + 1}/${steps}` : ''),
+    /**
+     * Frames a second, the quality step when the view has stepped down (1 is the sharpest),
+     * and how much coarser Google's city is drawn to stay within its memory.
+     */
+    fps: (fps: number, step: number, steps: number, coarser: number): string =>
+      `${Math.round(fps)} fps` + (step > 0 ? ` · качество ${step + 1}/${steps}` : '') + (coarser >= 1.05 ? ` · памет ×${coarser.toFixed(1)}` : ''),
     /**
      * The line to the game server, after the frames a second: milliseconds from a command to
      * its answer, and the longest wait between two snapshots of late when the world held its breath.

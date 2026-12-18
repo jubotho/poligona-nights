@@ -27,8 +27,24 @@ export const GOOGLE_3D = {
   entrancePocket: { into: 0.3, out: 3.4, half: 2.4, up: 4.0, below: 0.5 },
   // How sharp the city is (`errorTarget`) depends on how fast the device draws: QUALITY
   // in src/data/quality.ts.
-  /** Tiles kept in memory before the least recently seen are dropped. */
-  memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.6e9, maxBytes: 0.9e9 },
+  /**
+   * Tiles kept in memory: past `max` the least recently seen are dropped, and those out of
+   * view are kept down to `min`. A `min` near `max` keeps the tiles the player has turned
+   * away from (with 0.6 GB, swinging the view a little made the city ask for some 200 tiles
+   * a second; with 0.8 GB, none once it had swung).
+   */
+  memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.8e9, maxBytes: 0.9e9 },
+  /**
+   * When the tiles in view at the quality step's sharpness would fill more than `over` of
+   * `memory` (an open field to the horizon; on the sharpest step even a street, at some
+   * 0.7 MB a tile), leaving too little for the tiles out of view, the city is drawn coarser,
+   * by `coarser` at a time up to `most` times the step's error, `settle` seconds apart
+   * (twice the step, at once, when it is `full` already); a step sharper (`sharper`) after
+   * `wait` seconds under `under` (render/three/tileBudget.ts). A full memory made the
+   * library throw each tile away as soon as it had loaded and ask for it again: thousands
+   * of requests in seconds at the slightest turn, and a city that never got sharp.
+   */
+  budget: { over: 0.6, under: 0.35, coarser: 1.25, sharper: 1.1, wait: 3, most: 4, settle: 0.5, full: 0.95 },
   /**
    * Tiles decoded at once (geometry and photos), and the threads that unpack geometry.
    * Once the tiles come from the browser's cache, decoding is all that is left: the

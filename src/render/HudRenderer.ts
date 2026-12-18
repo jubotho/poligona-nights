@@ -17,6 +17,14 @@ import { TEXT } from '../data/text';
 import type { MapLayer } from './hud/MapLayer';
 import type { Photos } from './Photos';
 
+/** How the view is drawing: frames a second, the quality step, how much coarser the city is for its memory. */
+export interface Perf {
+  fps: number;
+  step: number;
+  steps: number;
+  coarser: number;
+}
+
 /**
  * Screen-space UI, drawn on the 2D canvas over either view. This file only decides
  * what is on screen and in which order; each widget lives in `render/hud/` and
@@ -49,7 +57,7 @@ export class HudRenderer {
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
-  draw(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
+  draw(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: Perf): void {
     const k = this.k;
     k.t = me.g.uiTime;
     const touch = me.ui.touch;
@@ -115,10 +123,10 @@ export class HudRenderer {
    * them): on a computer in the bottom-right corner; on a phone under the minimap's
    * street plate, clear of the thumbs and the notch.
    */
-  private fps(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: { fps: number; step: number; steps: number }): void {
+  private fps(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, perf: Perf): void {
     const k = this.k;
     const line = me.ui.line;
-    const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps) + (line ? TEXT.hud.line(line.answer * 1000, line.gap * 1000) : '');
+    const text = TEXT.hud.fps(perf.fps, perf.step, perf.steps, perf.coarser) + (line ? TEXT.hud.line(line.answer * 1000, line.gap * 1000) : '');
     const r = me.ui.minimapRect;
     c.globalAlpha = k.touch ? 0.6 : 0.45;
     if (k.touch && r) k.text(c, text, r.x + 2, r.y + r.h + 14 * k.u, `600 ${11 * k.u}px ${MONO}`, '#ffffff', 'left', true);

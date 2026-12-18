@@ -8,6 +8,7 @@ import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 import type { WorldMap } from '../../world/WorldMap';
 import { TerrainMap } from './TerrainMap';
+import { TileBudget } from './tileBudget';
 
 /**
  * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
@@ -53,6 +54,10 @@ export class GoogleTiles3D {
   private attrText = '';
   /** The data providers named by the tiles in view, and how many name each. */
   private readonly credits = new Map<string, number>();
+  /** Coarser than the quality step while the tiles in view would fill the memory. */
+  private readonly budget = new TileBudget(GOOGLE_3D.budget);
+  /** The quality step's screen-space error (pixels), before the budget's factor. */
+  private detail = 0;
 
   constructor(
     camera: THREE.Camera,
@@ -119,7 +124,27 @@ export class GoogleTiles3D {
 
   /** How sharp the city is: the screen-space error tiles are refined to (pixels). */
   setDetail(errorTarget: number): void {
-    this.tiles.errorTarget = errorTarget;
+    this.detail = errorTarget;
+    this.tiles.errorTarget = errorTarget * this.budget.factor;
+  }
+
+  /** How much coarser than the quality step the city is drawn now, to stay within its memory (1: not at all). */
+  get coarser(): number {
+    return this.budget.factor;
+  }
+
+  /**
+   * The part of the tiles' memory the tiles in use take (1: all of it), by bytes or by
+   * count, whichever is fuller. The cache's set of tiles used this frame is not in the
+   * library's types; without it, what the cache holds stands in.
+   */
+  private fill(): number {
+    const c = this.tiles.lruCache;
+    const used = (c as unknown as { usedSet?: Set<unknown> }).usedSet;
+    if (!used) return (c as unknown as { cachedBytes: number }).cachedBytes / c.maxBytesSize;
+    let bytes = 0;
+    for (const t of used) bytes += c.getMemoryUsage(t);
+    return Math.max(bytes / c.maxBytesSize, used.size / c.maxSize);
   }
 
   /** Per frame, after the camera has moved; (x, z) is the player, metres. */
@@ -129,8 +154,10 @@ export class GoogleTiles3D {
     this.tiles.update();
     this.terrain.update(renderer, now, world);
     if (now - this.lastCheck > 250) {
+      const dt = Math.min(1, (now - this.lastCheck) / 1000);
       this.lastCheck = now;
       this.updateAttribution();
+      if (this.budget.update(this.fill(), dt)) this.tiles.errorTarget = this.detail * this.budget.factor;
     }
   }
 
