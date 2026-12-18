@@ -1047,6 +1047,7 @@ try {
   await until(() => window.__me.state === 'paused' && window.__me.session.hasSave);
   const pause = await game(() => ({ state: window.__me.state, saved: window.__me.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
+  await shot('5a-pause');
   // achievements: the neighbourhood the game starts in is earned within moments, paid and kept in the save
   const earned = await game(() => ({ ids: window.__me.stats.seen.achievement ?? [], kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats?.seen?.achievement ?? [], book: window.__game.achievements.list.length }));
   // (the district's map: its neighbourhoods have streets, the rest of Sofia only its parks and monuments)
@@ -1054,13 +1055,30 @@ try {
   // the stats page: its button on the pause screen, Esc back to the pause screen
   const statsBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'stats')?.rect);
   if (statsBtn) await page.mouse.click(statsBtn.x + statsBtn.w / 2, statsBtn.y + statsBtn.h / 2);
-  await until(() => window.__me.statsOpen && window.__me.ui.buttons.some((b) => b.id === 'stats_back'));
-  const statsPage = await game(() => ({ open: window.__me.statsOpen, drive: window.__me.stats.n.drive ?? 0, districts: window.__me.stats.seen.district?.length ?? 0 }));
+  await until(() => window.__me.page.open === 'stats' && window.__me.ui.buttons.some((b) => b.id === 'page_back'));
+  const statsPage = await game(() => ({ open: window.__me.page.open === 'stats', drive: window.__me.stats.n.drive ?? 0, districts: window.__me.stats.seen.district?.length ?? 0 }));
   await shot('5b-stats');
   check('the pause screen opens the stats page, with the km driven and the neighbourhood counted', statsPage.open && statsPage.drive > 2 && statsPage.districts >= 1, JSON.stringify(statsPage));
   await page.keyboard.press('Escape');
-  await until(() => !window.__me.statsOpen);
-  check('Esc on the stats page goes back to the pause screen', await game(() => !window.__me.statsOpen && window.__me.state === 'paused'));
+  await until(() => !window.__me.page.open);
+  check('Esc on the stats page goes back to the pause screen', await game(() => !window.__me.page.open && window.__me.state === 'paused'));
+  // the achievements page: its button on the pause screen, a tab, a page on, НАЗАД
+  const achBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'achievements')?.rect);
+  if (achBtn) await page.mouse.click(achBtn.x + achBtn.w / 2, achBtn.y + achBtn.h / 2);
+  await until(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_5'));
+  await shot('5c-achievements');
+  const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_5')?.rect);
+  if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
+  await until(() => window.__me.page.tab === 5 && window.__me.ui.buttons.some((b) => b.id === 'ach_next'));
+  const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_next')?.rect);
+  if (nextBtn) await page.mouse.click(nextBtn.x + nextBtn.w / 2, nextBtn.y + nextBtn.h / 2);
+  await until(() => window.__me.page.first > 0);
+  await shot('5d-achievements-hoods');
+  const achPage = await game(() => ({ open: window.__me.page.open, tab: window.__me.page.tab, first: window.__me.page.first, rows: window.__me.page.rows }));
+  const backBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_back')?.rect);
+  if (backBtn) await page.mouse.click(backBtn.x + backBtn.w / 2, backBtn.y + backBtn.h / 2);
+  await until(() => !window.__me.page.open);
+  check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 5 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
@@ -1835,13 +1853,25 @@ async function phoneChecks() {
     }, id);
   const statsAt = await menuButton('stats');
   if (statsAt) await tap(statsAt, 13);
-  await wait(() => window.__me.statsOpen && window.__me.ui.buttons.some((b) => b.id === 'stats_back'));
-  const phoneStats = await pg(() => window.__me.statsOpen);
+  await wait(() => window.__me.page.open === 'stats' && window.__me.ui.buttons.some((b) => b.id === 'page_back'));
+  const phoneStats = await pg(() => window.__me.page.open === 'stats');
   await phone.screenshot({ path: `${outDir}/11b-phone-stats.jpg`, type: 'jpeg', quality: 80 });
-  const backAt = await menuButton('stats_back');
+  const backAt = await menuButton('page_back');
   if (backAt) await tap(backAt, 14);
-  await wait(() => !window.__me.statsOpen);
-  check('phone: the pause screen opens the stats page and НАЗАД closes it', phoneStats && !(await pg(() => window.__me.statsOpen)) && (await pg(() => window.__me.state)) === 'paused');
+  await wait(() => !window.__me.page.open);
+  check('phone: the pause screen opens the stats page and НАЗАД closes it', phoneStats && !(await pg(() => window.__me.page.open)) && (await pg(() => window.__me.state)) === 'paused');
+  const achAt = await menuButton('achievements');
+  if (achAt) await tap(achAt, 15);
+  await wait(() => window.__me.page.open === 'achievements' && window.__me.ui.buttons.some((b) => b.id === 'ach_tab_1'));
+  const tabAt = await menuButton('ach_tab_1');
+  if (tabAt) await tap(tabAt, 16);
+  await wait(() => window.__me.page.tab === 1);
+  await phone.screenshot({ path: `${outDir}/11c-phone-achievements.jpg`, type: 'jpeg', quality: 80 });
+  const phoneAch = await pg(() => ({ open: window.__me.page.open, tab: window.__me.page.tab }));
+  const achBack = await menuButton('page_back');
+  if (achBack) await tap(achBack, 17);
+  await wait(() => !window.__me.page.open);
+  check('phone: the pause screen opens the achievements page, a tab, and НАЗАД closes it', phoneAch.open === 'achievements' && phoneAch.tab === 1 && !(await pg(() => window.__me.page.open)), JSON.stringify(phoneAch));
   await shut(ctx);
 }
 

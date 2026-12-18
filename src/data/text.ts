@@ -73,6 +73,7 @@ export const TEXT = {
     resume: 'ПРОДЪЛЖИ',
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
+    achievementsPage: 'ПОСТИЖЕНИЯ',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
@@ -87,6 +88,7 @@ export const TEXT = {
       distance: 'Изминат път',
       down: 'Болница / арест',
       time: 'Време на улицата',
+      achievements: 'Постижения',
     },
     km: 'км',
     min: 'мин',
@@ -97,6 +99,16 @@ export const TEXT = {
     earned: 'ПОСТИЖЕНИЕ',
     many: (n: number): string => `${n} ПОСТИЖЕНИЯ`,
     cash: (n: number): string => `+$${n.toLocaleString('en-US')}`,
+    /** The page (pause → ПОСТИЖЕНИЯ). */
+    title: 'ПОСТИЖЕНИЯ',
+    of: (have: number, all: number): string => `${have} / ${all}`,
+    secret: '???',
+    secretText: 'Тайно постижение: ще разбереш какво е, като го спечелиш',
+    done: 'СПЕЧЕЛЕНО',
+    prize: (what: string): string => `+ ${what}`,
+    page: (at: number, all: number): string => `${at} / ${all}`,
+    prev: '‹',
+    next: '›',
   },
 
   /** The stats page (its rows: `STAT_PAGE` in `src/data/stats.ts`). */

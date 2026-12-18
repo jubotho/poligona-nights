@@ -148,6 +148,29 @@ describe('a player earning them', () => {
   });
 });
 
+describe('the achievements page (pause → ПОСТИЖЕНИЯ)', () => {
+  it('opens, changes tabs and pages within the tab, and closes', () => {
+    const { me } = play();
+    const page = me.page;
+    expect(page.choose('achievements')).toBe(true);
+    expect(page.open).toBe('achievements');
+    page.rows = 10;
+    page.choose(`ach_tab_${ACHIEVEMENT_GROUPS.findIndex((g) => g.id === 'hoods')}`);
+    const inTab = me.g.achievements.list.filter((a) => a.group === 'hoods').length;
+    for (let i = 0; i < 200; i++) page.choose('ach_next');
+    expect(page.first).toBeLessThan(inTab);
+    expect(page.first + page.rows).toBeGreaterThanOrEqual(inTab);
+    page.choose('ach_prev');
+    expect(page.first).toBe(Math.max(0, page.first));
+    page.choose('ach_tab_99');
+    expect(page.tab).toBe(ACHIEVEMENT_GROUPS.length - 1);
+    expect(page.first).toBe(0);
+    expect(page.choose('resume')).toBe(false);
+    expect(page.choose('page_back')).toBe(true);
+    expect(page.open).toBe('');
+  });
+});
+
 describe('what the review found', () => {
   it('parks a car it gives in a free spot, never in the car the player sits in or another given', () => {
     const { g, me } = play();

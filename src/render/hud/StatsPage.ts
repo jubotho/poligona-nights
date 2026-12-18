@@ -104,7 +104,7 @@ export class StatsPage {
       bottom = Math.max(bottom, y);
     });
     const bh = 46 * u;
-    k.button(c, me, 'stats_back', TEXT.stats.back, x0, Math.min(bottom, h - bh - 10 - k.inset.b), 200 * u, bh, true);
+    k.button(c, me, 'page_back', TEXT.stats.back, x0, Math.min(bottom, h - bh - 10 - k.inset.b), 200 * u, bh, true);
   }
 }
 
