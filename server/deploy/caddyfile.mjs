@@ -64,14 +64,18 @@ ${files(s)}	handle @node {
 	}
 	handle /imagery/* {
 		root * ${cfg.data}
-${cdnKeeps ? `		@photos not path /imagery/manifest.json
+${cdnKeeps ? `		@photos {
+			not path /imagery/manifest.json
+			file
+		}
 		header @photos Cache-Control "${cdnKeeps}"
 		header /imagery/manifest.json Cache-Control "no-cache"
 ` : ''}		file_server
 	}
 	handle /photos/* {
 		root * ${cfg.data}
-		header Cache-Control "public, max-age=2592000"
+		@kept file
+		header @kept Cache-Control "public, max-age=2592000"
 		file_server
 	}
 	handle /assets/* {
