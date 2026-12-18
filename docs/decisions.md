@@ -14,6 +14,20 @@ the repository is public.
 
 ## 2026-12-18
 
+**For 13 and up, fun, and never violent to people.** The owner, so that every agent
+keeps it in mind: when we say the game is for children, it is for children from 13 up
+("игра за 13 плюс деца"), and adults must enjoy it too. "Целта не е да направим
+стерилна игра. Играта трябва да е забавна. Тя трябва да е яка. Трябва да се кефат хора,
+включително възрастни." Some violence is allowed, as long as it is not about people:
+"някой ден можем да направим някаква въздушна битка. Или, например, с коли тип
+Кармагедон, колите да се блъскат и да се състезават една друга." What never comes in
+is explicit violence against a person: "да блъснеш човек, да сгазиш човек или да
+стреляш по човек", and so no weapons; nor "брутализмите, които ги правят Grand Theft
+Auto". What it means for the code: machines may fight machines (ramming races and
+arenas of cars, one day planes against planes), people stay ghosts to moving cars, the
+police only chase and arrest, nobody is killed. This widens **A peaceful game**
+(2026-12-15): a gentle game is no longer the aim, a fun one is; the line is the person.
+
 **The aerial photos, parked cars and tree crowns cover all of Sofia.** Asked why the Tab
 map showed photos only in a square round Poligona, and told it was the district's photos,
 the owner: "с колите също, имаме време, просто бъди сигурен, че следиш прогреса, процеса и
@@ -775,7 +789,8 @@ insurance that pays the next stay in hospital). Rooms and shops are data
 distant plan to the next big feature: nothing new may assume one player, unseeded
 randomness, or state that cannot be serialised (see *Architecture debt* in
 `CLAUDE.md`). The game stays peaceful, but multiplayer will need a bloodless way to
-compete ("форма на битка, която е безкръвна").
+compete ("форма на битка, която е безкръвна"); since 2026-12-18 that includes cars
+ramming cars and one day an air battle, never harm to a person.
 
 **Free conversations with people are planned,** e.g. through a language model. As a
 first step, quests and dialogs now share one action vocabulary (`src/data/actions.ts`),
@@ -818,7 +833,9 @@ people falling and getting up, was wrong). Car fires remain but only push and da
 cars; the player is hurt only by staying in a burning car. New missions are chases,
 deliveries and talking. The armed game is in git tag `v1.3.0`. Why: the owner's kids
 play it in their own district. This also replaced the planned "peaceful mode": the
-whole game is peaceful now, so items have no weapon kind.
+whole game is peaceful now, so items have no weapon kind. *Widened on 2026-12-18*
+(**For 13 and up, fun, and never violent to people**): the players are 13 and up,
+machines may fight machines; violence against a person stays out.
 
 **Phones.** The owner and the kids play on phones:
 - third person only on a phone; ◀ ▶ buttons for steering, not a slider;

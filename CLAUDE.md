@@ -1,10 +1,11 @@
 # Poligona Nights — how to work here
 
-A peaceful open-world browser game on the real streets and blocks of Poligona, Sofia
-and a kilometre around it (`src/data/mapArea.json`), played in first or third person
-(Three.js) inside Google's Photorealistic 3D Tiles. Vite + TypeScript (strict) +
-Vitest. An original game: own title, characters, missions and art; never copy names,
-characters, art or text from existing games.
+A fun open-world browser game for players from 13 up and adults, never violent to
+people, on the real streets and blocks of Poligona, Sofia and a kilometre around it
+(`src/data/mapArea.json`), played in first or third person (Three.js) inside Google's
+Photorealistic 3D Tiles. Vite + TypeScript (strict) + Vitest. An original game: own
+title, characters, missions and art; never copy names, characters, art or text from
+existing games.
 
 The owner is the product person and writes in Bulgarian; you own the code. The game
 will grow a lot (see *Planned*), so **every change must leave the next one cheap**.
@@ -51,10 +52,15 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Recognisable.** People who live there, their kids first, must recognise their
   district: prefer real data (Google's city, OSM streets, block numbers, street
   names, aerial photos) over invented detail.
-- **Peaceful.** No weapons, no blood, nobody attacks or dies: the police only chase
-  and arrest, a crew's cars only tail you, moving cars pass through people like
-  ghosts. Only the player can end up in hospital, by staying in a burning car. The
-  armed game is in git tag `v1.3.0`; do not bring violence back unless asked.
+- **Fun for 13 and up, never violent to people.** The players are teenagers from 13
+  and adults: the game must be fun and cool, never sterile. Machines may fight
+  machines (cars ramming each other in a race or an arena, one day a battle in the
+  air), but a person never: nobody is run over, hit, shot or killed, there is no
+  blood and no weapon in anyone's hand, and none of the brutality of the big
+  crime games. The police only chase and arrest, a crew's cars only tail you,
+  moving cars pass through people like ghosts. Only the player can end up in
+  hospital, by staying in a burning car. The armed game is in git tag `v1.3.0`;
+  never bring back weapons or violence against people.
 - **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
   (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
   commits and docs are English;
@@ -131,11 +137,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 
 ## Planned (design for it, don't build it until asked)
 
-- **More to do together** in the shared world (below, on poligona.net): a bloodless
-  way to compete (races, tag, chases: nobody is hurt) and cooperative missions, so a
-  quest must be able to belong to several players. A change to how the shared world
-  works is a pull request into the branch `multiplayer` (tried on mp.poligona.net) for
-  the owner's own review, and is merged into `main` when the owner says it works.
+- **More to do together** in the shared world (below, on poligona.net): ways to
+  compete (races, tag, chases, cars ramming cars, one day planes against planes: no
+  person is ever hurt) and cooperative missions, so a quest must be able to belong to
+  several players. A change to how the shared world works is a pull request into the
+  branch `multiplayer` (tried on mp.poligona.net) for the owner's own review, and is
+  merged into `main` when the owner says it works.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its

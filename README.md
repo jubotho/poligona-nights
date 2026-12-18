@@ -1,12 +1,14 @@
 # Poligona Nights
 
-A peaceful open-world driving game that runs in the browser, set on the **real street
-and building layout of Poligona, Sofia** and a kilometre around it on every side
+A fun open-world driving game for players from 13 up and adults that runs in the
+browser, set on the **real street and building layout of Poligona, Sofia** and a
+kilometre around it on every side
 (about 3.2 × 3 km, including parts of Mladost, Druzhba and Slatina; the area is
 `src/data/mapArea.json`). The 3D world streams in 200 m cells around the camera.
 Drive Tsarigradsko Shose, answer ringing payphones, outrun the police through the
-panel-block yards and work your way through four missions. Nobody gets hurt: there
-are no weapons and no blood, the police only arrest, and cars pass through people.
+panel-block yards and work your way through four missions. Cars may knock into cars,
+but no person is ever hurt: there are no weapons and no blood, the police only arrest,
+and cars pass through people.
 
 - **Built to be recognised by people who live there**: real building footprints,
   aerial photos as ground and rooftops, block numbers on the roofs, street names on
@@ -306,9 +308,11 @@ browser does not close the page; the cache itself is the same 30 days.
   known position*, so breaking line of sight and moving on is how you escape. The
   stars blink while the search clock runs. More stars bring more police cars; the
   police never shoot, they box you in and arrest you.
-- **A peaceful game** (owner’s decision, 2026-12-15): no weapons, no blood, nobody
-  attacks you, and your car passes through people like ghosts. The armed game of
-  v1.3.0 lives on in that git tag.
+- **Fun for 13 and up, never violent to people** (owner’s decisions, 2026-12-15 and
+  2026-12-18): the game is for teenagers and adults and should be fun, not sterile.
+  Machines may fight machines (cars ramming cars, one day planes against planes), but
+  nobody is run over, hit, shot or killed: no weapons, no blood, and your car passes
+  through people like ghosts. The armed game of v1.3.0 lives on in that git tag.
 - Progress (cash, completed missions, stats) saves to `localStorage`.
 
 ## Project layout
