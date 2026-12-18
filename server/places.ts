@@ -65,6 +65,11 @@ export class PlaceStore {
     this.db = null;
   }
 
+  /** Which build of the store is open (the file's time), 0 when there is none: a new one after the import replaced it. */
+  get version(): number {
+    return this.open() ? this.opened : 0;
+  }
+
   get available(): boolean {
     return this.open() !== null;
   }
