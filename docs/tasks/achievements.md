@@ -1,6 +1,6 @@
 # Task: stats and achievements
 
-Status: planned (2026-12-18), stage 0 under way. The owner: "това е нещо, което много
+Status: planned (2026-12-18); stage 0 done (`docs/sights-inventory.md`). The owner: "това е нещо, което много
 кара хората да влизат и да играят, за да вземат някой ачивмент … брой посетени квартали,
 навъртяни километри … брой взривени автомобили, колко километра примерно си карал с
 открадната полицайска кола". The owner's answers to the ten questions are in
@@ -35,9 +35,9 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
 
 ## Stages (each its own verified commits)
 
-0. **The data.** One Overpass request over the city, kept (`node scripts/fetch-sights.mjs`):
-   monuments, named lakes and ponds, rivers, metro and railway stations, Sofia's 24
-   districts (районите), peaks, viewpoints, named parks and squares, into
+0. **The data** (done). Two Overpass requests over the city, kept (`node scripts/fetch-sights.mjs`):
+   monuments, named lakes and ponds, rivers, metro and railway stations, Sofia's
+   districts (районите: 23, Банкя lies past the map), peaks, viewpoints, named parks and squares, into
    `src/data/sights.json`; what it holds, with the places store's sights (temples, museums,
    art, playgrounds…): `docs/sights-inventory.md`. Nothing a player sees.
 1. **Stats.** The new counters (on foot, by vehicle, as a rider, top speed, most stars,
