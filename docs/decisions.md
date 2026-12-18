@@ -14,6 +14,22 @@ the repository is public.
 
 ## 2026-12-18
 
+**Stats and achievements: the plan, and the owner's answers.** "Това е нещо, което много
+кара хората да влизат и да играят … планирай го", including "брой взривени автомобили,
+колко километра примерно си карал с открадната полицайска кола". Asked ten questions,
+each with a recommendation, the owner took them all ("Съгласен с всички"):
+progress is carried between devices by a short code (no accounts); rewards are cash plus
+things only an achievement gives (a paint, a horn, a title, a car in the garage: 100 km
+in a taken police car makes it yours); other players see them (a title under the name, a
+line to everyone, a player's profile); leaderboards and "first on the server" come later,
+once the server remembers players; a daily challenge, and a streak that never punishes a
+missed day; about five achievements in the first ten minutes and goals for months (about
+150 written, plus three per neighbourhood and one per park and monument made from the
+map); funny names, which Claude proposes and the owner strikes out; every mischief with
+machines counts (cars blown up, police cars taken, stars, escapes, hospital), nothing done
+to a person; "my neighbourhood, my block" is chosen by the player and kept only in their
+browser; about 15% are secret. The stages: `docs/tasks/achievements.md`.
+
 **For 13 and up, fun, and never violent to people.** The owner, so that every agent
 keeps it in mind: when we say the game is for children, it is for children from 13 up
 ("игра за 13 плюс деца"), and adults must enjoy it too. "Целта не е да направим
