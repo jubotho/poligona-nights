@@ -152,7 +152,7 @@ export class Menus {
     c.fillStyle = '#ffffff';
     c.fillText(TEXT.pause.title, x, y + 62 * u);
     this.k.text(c, TEXT.pause.controls, x, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
-    this.controlsList(c, x, y + 136 * u, 170 * u);
+    const listed = this.controlsList(c, x, y + 136 * u, 170 * u);
 
     const sx = x + pw - 250 * u;
     this.k.text(c, TEXT.pause.record, sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
@@ -166,6 +166,7 @@ export class Menus {
       [TEXT.pause.stats.distance, `${((n.drive ?? 0) / 1000).toFixed(1)} ${TEXT.pause.km}`],
       [TEXT.pause.stats.down, `${count('hospital')} / ${count('arrested')}`],
       [TEXT.pause.stats.time, `${Math.floor((n.time ?? 0) / 60)} ${TEXT.pause.min}`],
+      [TEXT.pause.stats.achievements, `${me.stats.seen.achievement?.length ?? 0} / ${me.g.achievements.list.length}`],
     ];
     rows.forEach(([k, v], i) => {
       const ry = y + 136 * u + i * 25 * u;
@@ -173,11 +174,13 @@ export class Menus {
       this.k.text(c, v, x + pw, ry, `700 ${13 * u}px ${MONO}`, '#ffffff', 'right', false);
     });
 
-    const by = y + 136 * u + 8 * 25 * u + 22 * u;
+    // under the longer of the two columns: the keys, the record
+    const by = y + 136 * u + Math.max(listed, 8 * 25 * u) + 22 * u;
     // the hour is everyone's in the shared world, and a new game there is leaving it
     const buttons: [string, string][] = [
       ['resume', TEXT.pause.resume],
       ['stats', TEXT.pause.statsPage],
+      ['achievements', TEXT.pause.achievementsPage],
       ...(me.g.shared ? [] : [['time', me.g.clock.phase.short] as [string, string]]),
       ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
       me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],

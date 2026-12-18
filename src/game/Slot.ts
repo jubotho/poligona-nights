@@ -31,6 +31,7 @@ import { Session } from './Session';
 import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
+import { PausePage } from './PausePage';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
 import { VehicleUse } from './VehicleUse';
@@ -100,11 +101,12 @@ export class Slot {
   readonly tally: Tally;
   /** Their achievements: earned from `stats` as they change, paid and told (`game/Achievements.ts`). */
   readonly achievements: Achievements;
+  /** The page open over the pause screen: the stats, the achievements. */
+  readonly page: PausePage;
 
   state: GameState = 'menu';
   mapOpen = false;
   /** The stats page is open over the pause screen (the view only). */
-  statsOpen = false;
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
   /** Markers dialogs revealed on this player's map. */
@@ -151,6 +153,7 @@ export class Slot {
     this.districtNotice = new DistrictNotice(this);
     this.tally = new Tally(this);
     this.achievements = new Achievements(this);
+    this.page = new PausePage(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
