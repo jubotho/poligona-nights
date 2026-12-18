@@ -27,6 +27,8 @@ import { TrafficSystem } from './systems/TrafficSystem';
 import { Places } from './world/Places';
 import { Rooms } from './world/Rooms';
 import type { RoomTold } from './world/Rooms';
+import { Sights } from './world/Sights';
+import type { SightsTold } from './world/Sights';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
 
@@ -37,6 +39,8 @@ import type { WorldMap } from './world/WorldMap';
 export interface WorldTold {
   payphones: Payphone[];
   rooms: RoomTold[];
+  /** How many sights there are, by kind and in each neighbourhood (a page holds none of them). */
+  sights: SightsTold;
 }
 
 /** Events of the world as a whole: every player hears them (`broadcast`). */
@@ -96,6 +100,12 @@ export class Game {
   readonly routes = new Routes();
   /** The map's places by kind, to pick a real one near a point (jobs name them). */
   readonly places: Places;
+  /**
+   * Sofia's sights a player can come to, and what each neighbourhood holds to be found
+   * (`world/Sights.ts`): loaded by what steps the world (the game server, a game alone);
+   * a page in the shared world is told only how many.
+   */
+  readonly sights: Sights;
 
   /** Simulation time in seconds. */
   time = 0;
@@ -118,6 +128,7 @@ export class Game {
   ) {
     this.rng = new Rng(seed);
     this.places = new Places(world);
+    this.sights = told?.sights ? Sights.fromTold(told.sights) : new Sights();
     this.clock = new DayClock((ph) => {
       this.broadcast('TIME_OF_DAY_CHANGED', { phase: ph.id });
       for (const s of this.slots) if (s.state === 'playing') s.messages.notify(ph.name, ph.accent);

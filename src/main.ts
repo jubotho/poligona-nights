@@ -60,6 +60,8 @@ async function boot(): Promise<void> {
   // `?seed=123` replays the same randomness (tests, bug reports); otherwise a fresh one
   const seed = Number(new URLSearchParams(location.search).get('seed')) >>> 0 || (Math.random() * 2 ** 32) >>> 0;
   const game = new Game(world, audio, seed);
+  // a game alone finds the sights itself: loaded only then (the shared world's page is told how many)
+  if (solo) game.sights.load((await import('./data/sightsData')).SIGHTS, world.roads);
   const me = game.addSlot({ input, audio });
   me.camera.projector = renderer.scene.projector;
   me.session.sharedOnly = !solo;

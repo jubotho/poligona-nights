@@ -6,6 +6,8 @@
  */
 import type { WebSocket } from 'ws';
 import { NET } from '../src/data/net';
+import { SIGHTS } from '../src/data/sightsData';
+import type { SightsTold } from '../src/world/Sights';
 import { Game } from '../src/Game';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { Seat } from '../src/net/Seat';
@@ -74,6 +76,8 @@ export class SharedWorld {
   private readonly collector = new Collector();
   /** What the world costs and how it keeps its pace (the server's log, `/health`). */
   readonly metrics: Metrics;
+  /** How many sights there are, for every page (`WorldTold.sights`). */
+  private readonly told: SightsTold;
 
   constructor(
     world: WorldMap,
@@ -85,6 +89,9 @@ export class SharedWorld {
     this.game.shared = true;
     this.game.resetWorld();
     this.game.places.warm();
+    // the sights a player can find, and what each neighbourhood holds: over the whole map, before anyone plays
+    this.game.sights.load(SIGHTS, world.roads);
+    this.told = this.game.sights.tell();
     this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius)]));
     this.game.fx.onPopup = (p) => this.news.pops.push([p.text, Math.round(p.x), Math.round(p.y), p.color, p.size]);
     this.metrics = new Metrics(this.game, watchGame(this.game));
@@ -131,7 +138,7 @@ export class SharedWorld {
         const taken = new Set(this.game.slots.map((s) => s.name.toLowerCase()));
         const r = c.seat.receive(this.game, msg, taken);
         if (r === 'joined' && c.seat.slot) {
-          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, build: __BUILD__, told: { payphones: this.game.payphones, rooms: this.game.rooms.told() } });
+          this.send(c, { t: 'welcome', you: c.seat.slot.id, name: c.seat.slot.name, map: this.mapId, build: __BUILD__, told: { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told } });
           console.log(`joined: ${c.seat.slot.name} (${this.players} playing)`);
         } else if (r === 'refused' || r === 'name') {
           this.send(c, { t: 'refused', reason: r === 'name' ? 'name' : 'full' });

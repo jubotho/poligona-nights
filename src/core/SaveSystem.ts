@@ -47,7 +47,9 @@ const OLD_STATS: Record<string, string> = {
  * anyone's browser, and the largest must still go to the server whole on joining (under
  * `NET.maxMessage`).
  */
-const MOST_KEYS = 400;
+const MOST_KEYS = 800;
+/** Bests are few (`STAT_KEYS.best`). */
+const MOST_BESTS = 50;
 const KEY_LENGTH = 60;
 const NAME_LENGTH = 40;
 const SEEN_BYTES = 110_000;
@@ -80,10 +82,10 @@ function cleanFlags(raw: unknown): SaveData['flags'] {
 }
 
 /** Keys of finite numbers, none negative. */
-function cleanCounts(raw: unknown): Record<string, number> {
+function cleanCounts(raw: unknown, most: number): Record<string, number> {
   const out: Record<string, number> = {};
   if (!plain(raw)) return out;
-  for (const [k, v] of Object.entries(raw).slice(0, MOST_KEYS)) {
+  for (const [k, v] of Object.entries(raw).slice(0, most)) {
     if (k.length <= KEY_LENGTH && typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
   }
   return out;
@@ -93,8 +95,8 @@ function cleanCounts(raw: unknown): Record<string, number> {
 export function cleanStats(raw: unknown): SaveStats {
   const out = emptyStats();
   if (!plain(raw)) return out;
-  out.n = cleanCounts(raw.n);
-  out.best = cleanCounts(raw.best);
+  out.n = cleanCounts(raw.n, MOST_KEYS);
+  out.best = cleanCounts(raw.best, MOST_BESTS);
   if (plain(raw.seen)) {
     let bytes = 0;
     for (const [k, list] of Object.entries(raw.seen).slice(0, 20)) {
