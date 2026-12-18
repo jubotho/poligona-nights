@@ -18,7 +18,9 @@ the repository is public.
 кара хората да влизат и да играят … планирай го", including "брой взривени автомобили,
 колко километра примерно си карал с открадната полицайска кола". Asked ten questions,
 each with a recommendation, the owner took them all ("Съгласен с всички"):
-progress is carried between devices by a short code (no accounts); rewards are cash plus
+progress is carried between devices by a PIN (no accounts), which the owner then made
+four digits, the player's own beside their name ("пин-а към потребителя да е от 4
+цифри"; Claude had proposed six letters); rewards are cash plus
 things only an achievement gives (a paint, a horn, a title, a car in the garage: 100 km
 in a taken police car makes it yours); other players see them (a title under the name, a
 line to everyone, a player's profile); leaderboards and "first on the server" come later,

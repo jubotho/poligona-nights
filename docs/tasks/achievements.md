@@ -28,7 +28,8 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
   a quest can; things only an achievement gives (a paint, a horn, a title, a car in the
   garage) are what makes them worth chasing.
 - **Kept in the save** like cash; the server tells the browser only what is new (sets of
-  ids grow large: never sent whole each time). Carried to another device by a short code.
+  ids grow large: never sent whole each time). Carried to another device by the player's
+  name and a PIN of 4 digits.
 - **Peaceful to people**: every mischief with machines may count, nothing done to a person.
 - Every word in Bulgarian (`TEXT` or the data), a button on the phone (`src/data/phone.ts`),
   a smoke step for each new thing a player does.
@@ -53,7 +54,8 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    е на 600 м").
 4. **Together.** A chosen title under the name, a line to everyone when one is earned, a
    player's profile, achievements for two.
-5. **Carried and compared.** A code that carries progress to another device; the server
+5. **Carried and compared.** The player's name and a 4-digit PIN carry progress to another
+   device (the server counts wrong tries, so a PIN cannot be guessed by trying); the server
    remembers players, so leaderboards and "first on the server" can be.
 6. **Challenges.** A daily and a weekly one, the same for everyone (from the date), a streak
    that never punishes a missed day.

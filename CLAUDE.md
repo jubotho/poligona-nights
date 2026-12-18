@@ -151,7 +151,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Stats and achievements** (`docs/tasks/achievements.md`, in stages): counted by the game
   server near each player, generic counters (km by vehicle, by kind, by faction), the
   achievements as data with rewards as `Action`s, kept in the save and carried between
-  devices by a code.
+  devices by the player's name and a 4-digit PIN.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons).
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
