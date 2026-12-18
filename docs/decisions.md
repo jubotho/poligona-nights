@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-18
 
+**Google's details and photos: only the free ones a month.** Shown what filling all of
+Sofia would cost (about $680 once: an id search is free, then details $20 and a photo $7
+per 1,000), the owner: "Подробности + Снимка не ни интересуват чак толкова, нека са си 1000
+на месец, това е ок / просто куестовете ще работят с всичко и ако има подробности и снимка
+- добре, ако няма - whatever dude / Работно време не ни интересува особено". So the
+import keeps `--dollars 0` (the monthly timer), no paid run; a job works with any place,
+and a place's details, photo and hours are a bonus where they are, never needed.
+
 **A CDN in front of poligona.net, keeping things for up to a week.** Asked whether
 serving the tiles through our server was not too much traffic and whether S3 would be
 better, the machine had sent 24 GB in 21 hours. S3 would send the same bytes at the same
