@@ -165,10 +165,12 @@ describe('Architecture', () => {
     }
   });
 
-  it("keeps Sofia's sights out of a player's page: only what steps the world loads them", () => {
+  it("keeps Sofia's sights and what they tell out of a player's page: only what steps the world loads them", () => {
     for (const f of ALL) {
       if (f === 'src/data/sightsData.ts' || f === 'src/main.ts') continue;
       expect(code(f), `${f}: the sights are the server's (server/sharedWorld.ts); a page is told how many (WorldTold.sights)`).not.toMatch(/sightsData/);
+      // a monument's card is told to the one who photographed it, as a conversation
+      expect(code(f), `${f}: what a sight tells is read only with the sights (sightsData.ts)`).not.toMatch(/sightFacts/);
     }
     // a game alone (automated runs) loads them itself, by a dynamic import: never in the page's own bundle
     expect(code('src/main.ts').match(/sightsData/g)).toHaveLength(1);

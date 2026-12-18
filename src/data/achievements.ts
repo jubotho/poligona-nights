@@ -109,7 +109,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'city.square10', group: 'city', name: 'Площадът е мой', text: 'Мини през 10 площада', goal: seen('square', 10), cash: 800 },
   { id: 'city.station1', group: 'city', name: 'На гарата', text: 'Стигни до жп гара', goal: seen('station', 1), cash: 300 },
   { id: 'city.park10', group: 'city', name: 'Паркова душа', text: 'Влез в 10 парка', goal: seen('park', 10), cash: 1000 },
-  { id: 'city.monument25', group: 'city', name: 'Ходеща енциклопедия', text: 'Застани пред 25 паметника', goal: seen('monument', 25), cash: 1500 },
+  { id: 'city.monument25', group: 'city', name: 'Ходеща енциклопедия', text: 'Снимай 25 паметника', goal: seen('monument', 25), cash: 1500 },
   { id: 'city.peak1', group: 'city', name: 'На върха', text: 'Изкачи връх', goal: seen('peak', 1), cash: 500, secret: true },
   { id: 'city.view1', group: 'city', name: 'С изглед към всичко', text: 'Стигни до площадка с изглед', goal: seen('viewpoint', 1), cash: 500, secret: true },
 
@@ -201,6 +201,6 @@ export const FROM_MAP = {
   /** One for every sight of a kind: the tab it is on, its words, what it pays. */
   sights: {
     park: { group: 'parks', name: (name: string): string => `Разходка в ${name}`, text: (name: string): string => `Влез в ${name}`, cash: 150 },
-    monument: { group: 'monuments', name: (name: string): string => `Пред „${name}“`, text: (): string => 'Застани пред паметника', cash: 100 },
+    monument: { group: 'monuments', name: (name: string): string => `Пред „${name}“`, text: (): string => 'Снимай паметника', cash: 100 },
   } as Partial<Record<SightKind, { group: AchievementGroup; name: (name: string) => string; text: (name: string) => string; cash: number }>>,
 };

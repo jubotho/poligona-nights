@@ -1105,6 +1105,8 @@ try {
 
   // ---- photo mode: C, the mouse turns the camera round the hero, Space takes a sharper picture (downloaded), Esc gives the view back
   await photoChecks();
+  // ---- a monument: its red column, a notice near it, a picture of it counts it and tells who it is for, ОК
+  await monumentChecks();
 
   // ---- the day: T jumps to the next part of the day; a sunset over the west
   const day0 = await game(() => window.__game.clock.phase.id);
@@ -1305,6 +1307,71 @@ async function photoChecks() {
   const after = await game(viewOf);
   check('photo mode: the picture is drawn in tiles, and is seamless along their edges', taken?.tiles > 1 && !!file && file.seams.length === 0, `${taken?.tiles}×${taken?.tiles} tiles ${file?.seams.join('; ') ?? ''}`);
   check('Esc leaves photo mode and gives the view back as it was', !(await game(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
+}
+
+/**
+ * Puts the hero on foot `metres` before Димитър Списаревски's monument (in the district), on a
+ * side the camera sees it from with no wall between, facing it (a page function: its game alone).
+ */
+function beforeMonument(metres) {
+  const g = window.__game, me = window.__me, M = 14, w = g.world;
+  const m = [...g.sights.byId.values()].find((s) => s.kind === 'monument' && s.name === 'Димитър Списаревски');
+  if (!m) return null;
+  const at = (a, d) => ({ x: m.x - Math.cos(a) * d * M, y: m.y - Math.sin(a) * d * M });
+  const open = (a, d) => !w.isInsideBuilding(at(a, d).x, at(a, d).y);
+  const clear = (a) => open(a, 10) && open(a, 6) && !w.raycast(at(a, 10).x, at(a, 10).y, m.x, m.y);
+  const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find(clear);
+  if (yaw === undefined) return null;
+  if (me.player.vehicle) me.vehicleUse.leave(true);
+  me.wanted.clear();
+  const d = [metres, 20, 12, 6].find((d) => d <= metres && open(yaw, d)) ?? 6;
+  const p = at(yaw, d);
+  me.player.place(p.x, p.y, yaw);
+  me.player.lookYaw = yaw;
+  me.player.lookPitch = 0.08;
+  return { id: m.id, yaw, d, seen: (me.stats.seen.monument ?? []).includes(m.id) };
+}
+
+/** Of the card a photographed monument opened: what it says, and whether photo mode gave way to it. */
+function monumentCard() {
+  const d = window.__me.dialog;
+  const c = d.node?.card;
+  return c ? { title: c.title, kind: c.kind, from: c.from, text: d.node.text.slice(0, 80), photo: window.__me.photo.open } : null;
+}
+
+/** Димитър Списаревски's monument: the red column over it, the notice near it, a picture of it, its card, ОК. */
+async function monumentChecks() {
+  const far = await game(beforeMonument, 30);
+  await page.waitForTimeout(900);
+  const column = await game(() => window.__renderer.scene.sightMarks.mesh.count);
+  await shot('11b-monument-column');
+  check('a red column stands over a monument not yet photographed', !!far && !far.seen && column > 0, JSON.stringify({ far, column }));
+  const near = await game(beforeMonument, 6);
+  await until(() => window.__me.messages.toasts.some((t) => t.text.includes('Списаревски')), 5000);
+  const urged = await game(() => window.__me.messages.toasts.some((t) => t.text.includes('Списаревски') && t.text.includes('снимай')));
+  // C, the camera turned to it, Space: the picture (downloaded), the monument found, its card
+  await page.keyboard.press('c');
+  await until(() => window.__me.photo.open);
+  await game((yaw) => {
+    window.__me.photo.yaw = yaw;
+    window.__me.photo.pitch = -0.15;
+  }, near?.yaw ?? 0);
+  await page.waitForTimeout(400);
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
+  await until(() => !!window.__me.dialog.node?.card, 10000);
+  await until(() => !window.__me.photo.open, 3000);
+  await page.keyboard.press('Space');
+  await until(() => window.__me.dialog.awaitingChoice, 15000);
+  const card = await game(monumentCard);
+  await shot('11c-monument-card');
+  await page.keyboard.press('1');
+  await until(() => !window.__me.dialog.active);
+  const after = await game((id) => ({ seen: (window.__me.stats.seen.monument ?? []).includes(id), talking: window.__me.dialog.active, count: window.__renderer.scene.sightMarks.mesh.count }), near?.id ?? '');
+  check(
+    'a monument: near it the player is told to photograph it; its picture finds it and opens its card (who it is for, from Wikipedia), ОК closes it',
+    !!near && urged && !!download && card?.title === 'Димитър Списаревски' && /летец/.test(card.text) && card.from === 'Димитър Списаревски' && !card.photo && after.seen && !after.talking,
+    JSON.stringify({ near, urged, download: !!download, card, after }),
+  );
 }
 
 /** Real people: the hero and the people near them are rigged, animated bodies; the people lab opens. */
@@ -2073,6 +2140,8 @@ async function phoneChecks() {
   await tap(await button('close_map'), 11);
   await wait(() => !window.__me.mapOpen);
   check('phone: the minimap opens the map, ✕ closes it', opened && !(await pg(() => window.__me.mapOpen)));
+  // on foot, far from the car from here on
+  await phoneMonument(phone, tap, pg, wait, button);
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
@@ -2169,6 +2238,38 @@ async function phonePhoto(phone, finger, tap, pg, wait, button) {
   await phone.waitForTimeout(500);
   const after = await pg(viewOf);
   check('phone: ✕ leaves photo mode and gives the view back as it was', !(await pg(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
+}
+
+/** A monument on a phone: told to photograph it by the camera button (no key named), the shutter, the card, its ОК tapped. */
+async function phoneMonument(phone, tap, pg, wait, button) {
+  const near = await pg(beforeMonument, 6);
+  await wait(() => window.__me.messages.toasts.some((t) => t.text.includes('Списаревски')), 5000);
+  const urged = await pg(() => window.__me.messages.toasts.find((t) => t.text.includes('Списаревски'))?.text ?? '');
+  await phone.waitForTimeout(400);
+  await tap(await button('photo'), 30);
+  await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
+  await pg((yaw) => {
+    window.__me.photo.yaw = yaw;
+    window.__me.photo.pitch = -0.15;
+  }, near?.yaw ?? 0);
+  await phone.waitForTimeout(300);
+  await tap(await button('shutter'), 31);
+  await wait(() => !!window.__me.dialog.node?.card, 20000);
+  // a tap on the card: the rest of its words at once (one may first go to the picture's share sheet)
+  for (let i = 0; i < 6 && !(await pg(() => window.__me.dialog.awaitingChoice)); i++) {
+    const r = await pg(() => window.__me.ui.dialogRect);
+    if (r) await tap({ x: r.x + r.w / 2, y: r.y + 30 }, 32 + i);
+    await phone.waitForTimeout(500);
+  }
+  const card = await pg(monumentCard);
+  await phone.screenshot({ path: `${outDir}/12b-phone-monument-card.jpg`, type: 'jpeg', quality: 80 });
+  const ok = await pg(() => window.__me.ui.choiceRects[0]);
+  if (ok) await tap({ x: ok.x + ok.w / 2, y: ok.y + ok.h / 2 }, 40);
+  await wait(() => !window.__me.dialog.active);
+  // play again: the on-screen buttons back (the next step taps one)
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
+  const seen = await pg((id) => (window.__me.stats.seen.monument ?? []).includes(id), near?.id ?? '');
+  check('phone: near a monument the camera button is named, its picture opens its card, a tap on ОК closes it', !!near && /фотоапарата/.test(urged) && card?.title === 'Димитър Списаревски' && !!ok && seen && !(await pg(() => window.__me.dialog.active)), JSON.stringify({ near, urged, card, ok: !!ok, seen }));
 }
 
 console.log(results.join('\n'));

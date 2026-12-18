@@ -1,6 +1,6 @@
 import { M, hashStr } from '../core/math';
 import type { Vec2 } from '../core/math';
-import { SIGHT_KINDS, SIGHT_REACH } from '../data/sights';
+import { SIGHT_KINDS, SIGHT_PHOTO, SIGHT_REACH } from '../data/sights';
 import type { SightDef, SightKind } from '../data/sights';
 import { districts } from './Districts';
 import { project } from './GeoProjection';
@@ -19,9 +19,17 @@ export interface Sight {
   points: Vec2[];
   lines: Vec2[][];
   rings: Vec2[][];
-  /** How near counts (px). */
+  /** How near counts (px); of a kind found by a photo, how far from the camera. */
   reach: number;
+  /** A monument's kind as mapped; what it tells when photographed (`SightDef`). */
+  type: string;
+  text: string;
+  from: string;
+  inscription: string;
 }
+
+/** A sight found by a photo, as a page draws its column: [id, kind, x, y] (world px). */
+export type SightMarkTold = [string, SightKind, number, number];
 
 /** What a player's page is told (`WorldTold.sights`): how many there are, by kind and in each neighbourhood. */
 export interface SightsTold {
@@ -30,6 +38,8 @@ export interface SightsTold {
   districts: Record<string, [number, number]>;
   /** The sights by name, [id, name], of each kind (a park, a monument… may have an achievement of its own). */
   named: Partial<Record<SightKind, [string, string][]>>;
+  /** Where each sight of a kind found by a photo stands (`SIGHT_PHOTO`), of every such kind. */
+  marks?: SightMarkTold[];
 }
 
 /** The side of a cell of the lookup grid. */
@@ -92,6 +102,7 @@ export class Sights {
   /** The sights, and the named streets of `roads` (the whole map's) by neighbourhood. */
   load(defs: readonly SightDef[], roads: readonly Road[]): void {
     this.rev++;
+    this.markList = null;
     const ds = districts();
     for (const d of defs) {
       const rings = (d.rings ?? []).map((r) => r.map(([lat, lon]) => project(lat, lon)));
@@ -101,7 +112,8 @@ export class Sights {
       if (!all.length) continue;
       const mid = points[0] ?? { x: all.reduce((s, p) => s + p.x, 0) / all.length, y: all.reduce((s, p) => s + p.y, 0) / all.length };
       const sight: Sight = {
-        id: d.id, kind: d.kind, name: d.name, x: mid.x, y: mid.y, points, lines, rings, reach: SIGHT_REACH[d.kind] * M,
+        id: d.id, kind: d.kind, name: d.name, x: mid.x, y: mid.y, points, lines, rings, reach: (SIGHT_PHOTO[d.kind]?.reach ?? SIGHT_REACH[d.kind]) * M,
+        type: d.type ?? '', text: d.text ?? '', from: d.from ?? '', inscription: d.inscription ?? '',
         district: d.kind === 'region' || d.kind === 'river' ? '' : (ds.at(mid.x, mid.y)?.id ?? ''),
       };
       this.byId.set(sight.id, sight);
@@ -162,6 +174,18 @@ export class Sights {
     return s;
   }
 
+  /** Where the sights found by a photo stand (a page: as it was told). */
+  marks(): readonly SightMarkTold[] {
+    if (this.told) return this.told.marks ?? [];
+    if (!this.markList) {
+      this.markList = [];
+      for (const s of this.byId.values()) if (SIGHT_PHOTO[s.kind]) this.markList.push([s.id, s.kind, Math.round(s.x), Math.round(s.y)]);
+    }
+    return this.markList;
+  }
+
+  private markList: SightMarkTold[] | null = null;
+
   /** The sights of a kind, [id, name], by name. */
   named(kind: SightKind): readonly [string, string][] {
     if (this.told) return this.told.named[kind] ?? [];
@@ -221,7 +245,7 @@ export class Sights {
   /** What a player's page is told. */
   tell(): SightsTold {
     if (this.told) return this.told;
-    const out: SightsTold = { kinds: {}, districts: {}, named: {} };
+    const out: SightsTold = { kinds: {}, districts: {}, named: {}, marks: [...this.marks()] };
     for (const k of SIGHT_KINDS) if (this.kinds[k]) out.kinds[k] = this.kinds[k];
     for (const k of SIGHT_KINDS) if (this.kinds[k]) out.named[k] = [...this.named(k)];
     for (const d of new Set([...this.inDistrict.keys(), ...this.streets.keys()])) out.districts[d] = [this.sightsIn(d), this.streetsIn(d)];

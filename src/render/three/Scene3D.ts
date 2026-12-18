@@ -13,6 +13,7 @@ import type { ViewDef } from '../../data/views';
 import type { Room } from '../../world/RoomPlacement';
 import { Actors3D } from './Actors3D';
 import { NameTags3D } from './NameTags3D';
+import { SightMarks3D } from './SightMarks3D';
 import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
@@ -76,6 +77,8 @@ export class Scene3D {
   stats = { vehicles: 0, npcs: 0 };
   /** The rooms behind doors (shops), and the plates over their doors. */
   private rooms = new Rooms3D();
+  /** The red columns over the monuments this player has still to photograph. */
+  private sightMarks = new SightMarks3D();
   /** The floor of the room the player is in; null in the street. */
   private floor: number | null = null;
   /** The ground of the street: Google's, or flat without the tiles. */
@@ -115,7 +118,7 @@ export class Scene3D {
       e.preventDefault();
       this.onContextLost?.();
     });
-    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.rooms.group, this.tags.group);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
     const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
@@ -327,6 +330,8 @@ export class Scene3D {
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
+    // not in a picture: the first one of a monument is taken before the server has said it is found
+    this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);
     // the matrices once, for the batches and the render alike
     this.scene.updateMatrixWorld();

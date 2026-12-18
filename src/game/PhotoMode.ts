@@ -11,7 +11,8 @@ import { hitRect } from './types';
  * the shutter asks the view for a picture (`takeShot`, read by `render/Photos.ts`).
  * Only the view and the commands: while it is open the player is out of the action as
  * on the map (`Slot.halted`: the hero stands, the car brakes, alone the world waits, the
- * shared world is told only `halt`), and nothing in the world knows a picture was taken.
+ * shared world is told only `halt`); the world hears of a picture only where its camera
+ * stood (the `snap` intent: a monument in it is found, `game/Sightseeing.ts`).
  * The view the player had (first or third person, where they looked) is never touched,
  * so leaving gives it back as it was.
  */
@@ -117,6 +118,7 @@ export class PhotoMode {
   private shoot(): void {
     this.shot = true;
     this.s.audio.shutter();
+    this.s.controls.intend({ do: 'snap', yaw: this.yaw, pitch: this.pitch, dist: this.dist });
   }
 
   /** Back to play, the mouse captured again (C and a click are gestures; Esc is not, a click then captures it). */

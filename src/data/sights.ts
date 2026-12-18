@@ -33,12 +33,46 @@ export interface SightDef {
   ele?: number;
   /** A monument's kind as mapped (`statue`, `bust`, `stele`…), a river's (`river`, `stream`). */
   type?: string;
+  /**
+   * What a player who photographs it is told (`sightFacts.json`, baked by
+   * `node scripts/fetch-sight-facts.mjs`): the beginning of the Bulgarian Wikipedia's article
+   * `from` (its own, or the person's it is for); else only its `inscription`.
+   */
+  text?: string;
+  from?: string;
+  inscription?: string;
 }
 
 export const SIGHT_KINDS: SightKind[] = ['region', 'park', 'lake', 'river', 'monument', 'metro', 'station', 'square', 'peak', 'viewpoint'];
 
 /**
- * How near a player on the ground must come to a sight to have found it (m): to a point
+ * The kinds a player finds only by photographing one (photo mode, `game/Sightseeing.ts`), not
+ * by coming near: how far from the camera it may stand (m), and how far off the middle of the
+ * picture (radians, either side). A first photo of one tells what it is (its card).
+ */
+export const SIGHT_PHOTO: Partial<Record<SightKind, { reach: number; aside: number }>> = {
+  monument: { reach: 30, aside: 0.55 },
+};
+
+/**
+ * Over every sight of a kind found by a photo that this player has not photographed yet: a
+ * thin red column, seen from `reach` metres, its top see-through, fading out as you come
+ * closer than `fadeTo` and gone at `fadeFrom`. Its height and radius in metres, how solid
+ * (0–1). Drawn by `render/three/SightMarks3D.ts`.
+ */
+export const SIGHT_MARK = {
+  color: '#ff1f33',
+  height: 12,
+  radius: 0.4,
+  opacity: 0.8,
+  reach: 450,
+  fadeFrom: 3,
+  fadeTo: 9,
+};
+
+/**
+ * How near a player on the ground must come to a sight to have found it (m; a kind found by a
+ * photo, `SIGHT_PHOTO`: how near they are told to photograph it is that one's `reach`): to a point
  * (a monument, a peak, a station and its entrances), to a line (a river), or to an outline
  * (a park, a lake, a square, a region: inside it, or this near its edge).
  */

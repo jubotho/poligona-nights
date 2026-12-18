@@ -63,7 +63,9 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    (`game/AchievementBook.ts`), earned by `game/Achievements.ts`: a banner, a sound, the
    cash and the reward (a car waits where a new game starts); the page, pause → ПОСТИЖЕНИЯ
    (`render/hud/AchievementsPage.ts`: a tab a group, the earned first, how far, what it
-   pays; a phone too). The paints, horns and titles
+   pays; a phone too). A monument is found only by a photo of it (`game/Sightseeing.ts`), which
+   tells who or what it is for (`src/data/sightFacts.json`, from the Bulgarian Wikipedia); a red
+   column stands over each not yet photographed (the owner, 2026-12-19). The paints, horns and titles
    only an achievement gives need a garage that paints and a horn that can be chosen:
    with stage 4's titles.
 3. **The map.** Streets travelled painted on the Tab map, neighbourhoods shaded by how much

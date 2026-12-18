@@ -25,6 +25,25 @@ foot beside where it was. The server writes it every `PLAYERS.keepEvery`, now 20
 nothing. A whole save written every 20 s a player is a few cents a day on DynamoDB even with
 everyone playing; a place written apart from the save would save that and cost more code.
 
+**A monument counts once it is photographed, and tells what it is.** The owner: "за да се
+брои паметник за посетен - трябва да бъде сниман / ако покажеш и някаква смислена
+информация за паметника - това ще е супер / да направи играта по-образователна / да научим
+повече за София / наоример Кой е Димитър Списаревски? / т.е. паметника да кажем се вижда с
+не огромен, но видим червен стълб / спираме пред него, снимаме го, показва ни кратка
+информация какво виждаме и какво представлява, натиксаме ок". Claude proposed it as built,
+and the owner said "Да, започни":
+- a thin red column (not huge, but seen from far off) over each monument this player has
+  not photographed; coming near one, a notice says to photograph it;
+- only a photo counts it, and the server decides: photo mode's shutter tells where its
+  camera stood, and a monument within 30 m of it, near the middle of the picture and with
+  no wall between, is found;
+- the first photo of one opens a card, a short Bulgarian text and ОК. The text is the
+  beginning of the Bulgarian Wikipedia's article (the monument's own, or the person's it is
+  for), baked once into our data, never asked while playing; a monument with none tells
+  its inscription;
+- monuments found by walking past before this stay found; from now on only a photo counts.
+The education is the point: the text says who the person was, not only what the stone is.
+
 ## 2026-12-18
 
 **Together before the map.** Asked which stage of `docs/tasks/achievements.md` comes next, the

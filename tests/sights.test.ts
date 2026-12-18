@@ -5,6 +5,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
 import { Game } from '../src/Game';
+import { isIntent } from '../src/game/Intents';
 import { districts } from '../src/world/Districts';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -94,7 +95,7 @@ describe('coming to a sight (world/Sights.ts)', () => {
     expect(told.at(home.minX, home.minY)).toHaveLength(0);
   });
 
-  it('notes a sight a player on foot comes to, once, and tells their bus', () => {
+  it('notes a sight a player on foot comes to, once, and tells their bus; a monument only by a picture of it, which coming near says, once', () => {
     const g = new Game(world, new AudioSynth(), 7);
     g.sights.load(SIGHTS, world.roads);
     const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
@@ -104,14 +105,98 @@ describe('coming to a sight (world/Sights.ts)', () => {
     const heard: string[] = [];
     me.bus.on('SEEN', (e) => heard.push(`${e.kind}:${e.id}`));
     const b = world.bounds;
-    const m = of('monument').find((s) => b.minX + 50 * M < s.x && s.x < b.maxX - 50 * M && b.minY + 50 * M < s.y && s.y < b.maxY - 50 * M)!;
+    // one in the open: a camera 10 m off it on some side sees it with no wall between
+    const clear = (x: number, y: number, yaw: number): boolean => {
+      const cx = x - Math.cos(yaw) * 10 * M, cy = y - Math.sin(yaw) * 10 * M;
+      return !world.isInsideBuilding(cx, cy) && !world.isInsideBuilding(x - Math.cos(yaw) * 6 * M, y - Math.sin(yaw) * 6 * M) && !world.raycast(cx, cy, x, y);
+    };
+    const yaws = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4);
+    const m = of('monument').find((s) => b.minX + 50 * M < s.x && s.x < b.maxX - 50 * M && b.minY + 50 * M < s.y && s.y < b.maxY - 50 * M && yaws.some((a) => clear(s.x, s.y, a)))!;
     expect(m).toBeTruthy();
+    const yaw = yaws.find((a) => clear(m.x, m.y, a))!;
     for (let i = 0; i < 60; i++) {
       me.player.place(m.x, m.y, 0);
       g.step(1 / 60);
     }
+    expect(me.stats.seen.monument ?? []).toEqual([]);
+    expect(me.messages.toasts.filter((t) => t.text.includes(m.name))).toHaveLength(1);
+    expect(me.stats.seen.region?.length).toBeGreaterThan(0);
+    // the hero 6 m before it, the camera behind them looking its way
+    me.player.place(m.x - Math.cos(yaw) * 6 * M, m.y - Math.sin(yaw) * 6 * M, yaw);
+    const snap = (a: number): boolean => {
+      for (let i = 0; i < 20; i++) g.step(1 / 60);
+      return me.sightseeing.snap(a, -0.2, 3.4);
+    };
+    // looking away from it: not in the picture
+    expect(snap(yaw + Math.PI)).toBe(false);
+    expect(snap(yaw + 1.2)).toBe(false);
+    expect(me.stats.seen.monument ?? []).toEqual([]);
+    expect(snap(yaw)).toBe(true);
     expect(me.stats.seen.monument).toEqual([m.id]);
     expect(heard.filter((h) => h === `monument:${m.id}`)).toHaveLength(1);
-    expect(me.stats.seen.region?.length).toBeGreaterThan(0);
+    // its card: its name, what it is, ОК
+    expect(me.dialog.node?.card?.title).toBe(m.name);
+    expect(me.dialog.node?.text.length).toBeGreaterThan(10);
+    expect(me.dialog.choices.map((c) => c.label)).toEqual(['ОК']);
+    me.dialog.end();
+    // once: a second picture finds nothing new and opens no card
+    expect(snap(yaw)).toBe(false);
+    expect(me.dialog.active).toBe(false);
+    // the next one photographed while someone talks to the player: found, its card waits for the talk to end
+    const other = of('monument').find((x) => x.id !== m.id && b.minX < x.x && x.x < b.maxX && b.minY < x.y && x.y < b.maxY && yaws.some((a) => clear(x.x, x.y, a)))!;
+    const yaw2 = yaws.find((a) => clear(other.x, other.y, a))!;
+    me.player.place(other.x - Math.cos(yaw2) * 6 * M, other.y - Math.sin(yaw2) * 6 * M, yaw2);
+    me.dialog.add({ id: 'chat', start: 'a', nodes: { a: { speaker: '', text: 'Здрасти' } } });
+    me.dialog.start('chat');
+    expect(snap(yaw2)).toBe(true);
+    expect(me.stats.seen.monument).toContain(other.id);
+    expect(me.dialog.node?.card).toBeUndefined();
+    me.dialog.end();
+    for (let i = 0; i < 3; i++) g.step(1 / 60);
+    expect(me.dialog.node?.card?.title).toBe(other.name);
+    me.dialog.end();
+    // the shutter as it comes over the line: numbers, or nothing
+    expect(isIntent({ do: 'snap', yaw: 1, pitch: 0, dist: 3 })).toBe(true);
+    expect(isIntent({ do: 'snap', yaw: Number.NaN, pitch: 0, dist: 3 })).toBe(false);
+    expect(isIntent({ do: 'snap', yaw: 1, pitch: 0 })).toBe(false);
+  });
+
+  it("puts photo mode's camera where the orbit rig does: pulled in by a wall, kept off it, so the picture sees what is before it", () => {
+    const g = new Game(world, new AudioSynth(), 7);
+    g.sights.load(SIGHTS, world.roads);
+    const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    me.vehicleUse.leave(true);
+    const b = world.bounds;
+    let pulled = 0;
+    for (let i = 0; i < 4000 && pulled < 300; i++) {
+      const x = b.minX + ((i * 7919) % 1000) / 1000 * (b.maxX - b.minX),
+        y = b.minY + ((i * 104729) % 997) / 997 * (b.maxY - b.minY),
+        yaw = (i % 16) * (Math.PI / 8);
+      if (world.isInsideBuilding(x, y)) continue;
+      me.player.place(x, y, yaw);
+      const back = 3.4 * Math.cos(-0.2) * M;
+      if (!world.raycast(x, y, x - Math.cos(yaw) * back, y - Math.sin(yaw) * back)) continue;
+      pulled++;
+      const { eye } = me.sightseeing.camera(yaw, -0.2, 3.4);
+      // looking past the hero, 8 m ahead of them: no wall at the lens
+      const ahead = world.raycast(eye.x, eye.y, x + Math.cos(yaw) * 8 * M, y + Math.sin(yaw) * 8 * M);
+      expect(ahead === null || ahead.t > 1e-3, `a wall at the lens at ${x.toFixed(0)}, ${y.toFixed(0)}`).toBe(true);
+      expect(world.isInsideBuilding(eye.x, eye.y)).toBe(false);
+    }
+    expect(pulled).toBeGreaterThan(50);
+  });
+
+  it('tells what a monument is from the Bulgarian Wikipedia: who Dimitar Spisarevski was', () => {
+    const g = new Game(world, new AudioSynth(), 7);
+    g.sights.load(SIGHTS, world.roads);
+    const it = [...g.sights.byId.values()].find((s) => s.kind === 'monument' && s.name === 'Димитър Списаревски')!;
+    expect(it.from).toBe('Димитър Списаревски');
+    expect(it.text).toMatch(/летец/);
+    // no stress marks, no letters the card's font may not have
+    for (const s of g.sights.byId.values()) expect(s.text).not.toMatch(/[\u0300\u0301]|\p{L}ѐ|ѐ\p{L}/u);
+    // the page is told where to draw their columns, not what they tell
+    const told = g.sights.tell();
+    expect(told.marks?.length).toBe(g.sights.count('monument'));
+    expect(JSON.stringify(told)).not.toMatch(/летец/);
   });
 });

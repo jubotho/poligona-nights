@@ -24,6 +24,7 @@ import { Pace } from '../server/pace';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
+import { SIGHTS } from '../src/data/sightsData';
 
 const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
 const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
@@ -499,6 +500,40 @@ describe('the shared world', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('a picture of a monument goes to the server, which finds it and tells its card to that player only', () => {
+    const g = sharedWorld();
+    g.sights.load(SIGHTS, world.roads);
+    const [a, b] = [new Seat(), new Seat()];
+    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
+    const s = a.slot!;
+    s.vehicleUse.leave(true);
+    const m = [...g.sights.byId.values()].find((x) => x.kind === 'monument' && x.name === 'Димитър Списаревски')!;
+    // stood 6 m before it on a side with no wall between
+    const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((y) => !world.raycast(m.x - Math.cos(y) * 10 * M, m.y - Math.sin(y) * 10 * M, m.x, m.y) && !world.isInsideBuilding(m.x - Math.cos(y) * 10 * M, m.y - Math.sin(y) * 10 * M))!;
+    s.player.place(m.x - Math.cos(yaw) * 6 * M, m.y - Math.sin(yaw) * 6 * M, yaw);
+    run(g, [a, b], 0.5, []);
+    a.snapshot(g, news());
+    b.snapshot(g, news());
+    // the next step of the 30 run sent, with the shutter in it
+    a.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [[31, { do: 'snap', yaw, pitch: -0.2, dist: 3.4 }]] }, new Set());
+    b.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [] }, new Set());
+    for (const x of [a, b]) x.beforeStep();
+    g.step(1 / 60);
+    for (const x of [a, b]) x.afterStep();
+    expect(s.stats.seen.monument).toEqual([m.id]);
+    const told = a.snapshot(g, news())!;
+    expect(told.me.node?.card?.title).toBe('Димитър Списаревски');
+    expect(told.me.node?.text).toMatch(/летец/);
+    expect(b.snapshot(g, news())!.me.node).toBeUndefined();
+    expect(b.slot!.stats.seen.monument ?? []).toEqual([]);
+    // what a player is told names their device's controls: the server knows a phone from its join
+    expect(s.input.touch).toBe(false);
+    const c = new Seat();
+    c.receive(g, { t: 'join', name: 'Вики', save: null, touch: true }, new Set());
+    expect(c.slot!.input.touch).toBe(true);
   });
 
   it('a car bought is told with the money it cost, in the same snapshot', () => {

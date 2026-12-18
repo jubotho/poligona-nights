@@ -293,6 +293,23 @@ export const TEXT = {
     insurancePaid: (place: string): string => `Превързаха те при ${place} — застраховката плати`,
   },
 
+  /** A sight found by a photo (a monument): told to photograph it, and its card. */
+  sights: {
+    /** What a kind found by a photo is called, before its name. */
+    what: { monument: 'Паметник' } as Record<string, string>,
+    near: (what: string, name: string, touch: boolean): string =>
+      `${what ? `${what} ` : ''}„${name}“: снимай го, за да научиш какво е · ${touch ? 'бутонът с фотоапарата' : 'C'}`,
+    ok: 'ОК',
+    from: (title: string): string => `Из Уикипедия: ${title}`,
+    inscription: (words: string): string => `Надписът гласи: „${words}“`,
+    nothing: 'Още не знаем повече за този паметник.',
+    /** A monument's kind as OSM maps it, in words. */
+    kind: (kind: string, type: string): string =>
+      kind !== 'monument'
+        ? ''
+        : ({ bust: 'Бюст', statue: 'Статуя', stele: 'Стела', obelisk: 'Обелиск', sculpture: 'Скулптура', memorial: 'Мемориал', war_memorial: 'Военен паметник', stone: 'Паметен камък', relief: 'Релеф', head: 'Глава' } as Record<string, string>)[type] ?? 'Паметник',
+  },
+
   /** Photo mode (src/data/photo.ts): its help line, and what became of a picture. */
   photo: {
     helpKeys: 'ФОТО · влачи с мишката: завърти · колелцето: по-близо / по-далеч · Интервал: снимай · C или Esc: излез',
