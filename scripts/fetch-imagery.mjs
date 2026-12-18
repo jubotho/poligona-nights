@@ -11,7 +11,14 @@
 //   node scripts/fetch-imagery.mjs              download missing tiles, then rebuild everything
 //   node scripts/fetch-imagery.mjs --offline    no network: rebuild everything from the cache
 //   node scripts/fetch-imagery.mjs --debug      also write a parked-car preview into scripts/.cache
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+//   node scripts/fetch-imagery.mjs --area city  the wide area of mapArea.json (all of Sofia):
+//     its streets from scripts/.cache/map/<name>/osm.json, its crowns and cars written there
+//     too (what `npm run bake-map -- --area city` reads), about 140,000 tiles, ~4 GB
+//   --raw DIR --out DIR --map-data DIR   other places for the downloads, the baked tiles and
+//     the crowns and cars (on the game server: under /var/lib/poligona)
+//
+// How far it is: a line every 30 s, and progress.json in the downloads' folder.
+import { copyFile, link, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,16 +43,27 @@ const CONCURRENCY = 4;
 const MIN_BYTES = 3600;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** The area to bake: src/data/mapArea.json, shared with the game. */
-const { bbox: BBOX } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
-const OUT = resolve(HERE, '../public/imagery');
-/** What the map bake reads next to the street data (`npm run bake-map`). */
-const MAP_DATA = resolve(HERE, '../data/map');
-/** Untouched downloads. */
-const RAW = resolve(HERE, '.cache/imagery');
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
+const arg = (name) => {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
 const OFFLINE = args.has('--offline');
 const DEBUG = args.has('--debug');
+/** The area to bake: src/data/mapArea.json, shared with the game (the district, or `--area city`). */
+const AREA = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
+const WIDE = arg('area') ? AREA[arg('area')] : null;
+if (arg('area') && !WIDE?.bbox) {
+  console.error(`no area "${arg('area')}" in src/data/mapArea.json`);
+  process.exit(1);
+}
+const BBOX = WIDE ? WIDE.bbox : AREA.bbox;
+const OUT = resolve(arg('out') ?? resolve(HERE, '../public/imagery'));
+/** What the map bake reads next to the street data (`npm run bake-map`). */
+const MAP_DATA = resolve(arg('map-data') ?? (WIDE ? resolve(HERE, `.cache/map/${WIDE.name}`) : resolve(HERE, '../data/map')));
+/** Untouched downloads. */
+const RAW = resolve(arg('raw') ?? resolve(HERE, '.cache/imagery'));
 
 const DEG = Math.PI / 180;
 const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z;
@@ -97,6 +115,41 @@ async function fetchTile(z, x, y) {
   return 'failed';
 }
 
+/** How far the run is: the log every 30 s, and RAW/progress.json. */
+const progress = {
+  started: new Date().toISOString(),
+  area: WIDE ? WIDE.name : 'district',
+  phase: 'download',
+  levels: {},
+  finished: null,
+  error: null,
+};
+let lastLog = 0;
+let lastWrite = 0;
+let writing = Promise.resolve();
+function report(force = false) {
+  const now = Date.now();
+  if (!force && now - lastWrite <= 5000) return writing;
+  lastWrite = now;
+  // one write at a time: the workers report side by side
+  writing = writing.then(async () => {
+    progress.updated = new Date().toISOString();
+    await mkdir(RAW, { recursive: true });
+    await writeFile(resolve(RAW, 'progress.json.part'), JSON.stringify(progress, null, 1));
+    await rename(resolve(RAW, 'progress.json.part'), resolve(RAW, 'progress.json'));
+  });
+  return writing;
+}
+function tell(z, l, force = false) {
+  const now = Date.now();
+  if (!force && now - lastLog < 30_000) return;
+  lastLog = now;
+  const rate = l.fetched / Math.max(1, (now - l.t0) / 1000);
+  const left = l.todo - l.fetched - l.missing;
+  const eta = rate > 0 && left > 0 ? `, about ${Math.ceil(left / rate / 60)} min left at ${rate.toFixed(1)} tiles/s` : '';
+  console.log(`z${z}: ${l.have}/${l.total} on disk, ${l.fetched} fetched now, ${l.missing} unavailable${eta}`);
+}
+
 async function download() {
   const levels = {};
   for (const z of ZOOMS) {
@@ -113,6 +166,8 @@ async function download() {
     }
     const total = (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
     let missing = 0;
+    const l = (progress.levels[z] = { total, have, todo: todo.length, fetched: 0, missing: 0, failed: 0, t0: Date.now() });
+    await report(true);
     if (todo.length && !OFFLINE) {
       console.log(`z${z}: ${have}/${total} on disk, fetching ${todo.length}…`);
       let next = 0;
@@ -120,8 +175,17 @@ async function download() {
         while (next < todo.length) {
           const [x, y] = todo[next++];
           const res = await fetchTile(z, x, y);
-          if (res === 'ok') have++;
-          else missing++;
+          if (res === 'ok') {
+            have++;
+            l.fetched++;
+          } else {
+            missing++;
+            l.missing++;
+            if (res === 'failed') l.failed++;
+          }
+          l.have = have;
+          tell(z, l);
+          await report();
           await sleep(40);
         }
       };
@@ -129,6 +193,10 @@ async function download() {
     } else {
       missing = todo.length;
     }
+    l.have = have;
+    l.missing = missing;
+    l.seconds = Math.round((Date.now() - l.t0) / 1000);
+    await report(true);
     console.log(`z${z}: ${have}/${total} tiles${missing ? `, ${missing} unavailable` : ''}`);
     // a level is only useful when it is (nearly) complete
     if (have / total >= 0.97) levels[z] = r;
@@ -136,16 +204,24 @@ async function download() {
   return levels;
 }
 
-/** Copy the downloaded tiles into public/imagery. */
+/** The downloaded tiles into public/imagery: linked where the disk allows (no second copy), else copied. */
 async function publishTiles(levels) {
   for (const [key, range] of Object.entries(levels)) {
     const z = Number(key);
+    await mkdir(resolve(OUT, String(z)), { recursive: true });
     for (let y = range.y0; y <= range.y1; y++) {
       for (let x = range.x0; x <= range.x1; x++) {
+        const from = tilePath(z, x, y),
+          to = outPath(z, x, y);
         try {
-          await copyFile(tilePath(z, x, y), outPath(z, x, y));
+          await unlink(to).catch(() => {});
+          await link(from, to);
         } catch {
-          /* missing tile */
+          try {
+            await copyFile(from, to);
+          } catch {
+            /* missing tile */
+          }
         }
       }
     }
@@ -185,27 +261,54 @@ async function main() {
   await writeFile(resolve(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(`manifest: levels ${zooms.join(', ')}`);
 
+  await mkdir(MAP_DATA, { recursive: true });
   if (levels[CANOPY_ZOOM]) {
-    const trees = await detectCanopy(levels[CANOPY_ZOOM], CANOPY_ZOOM, tilePath, BBOX);
+    progress.phase = 'canopy';
+    await report(true);
+    const trees = await detectCanopy(levels[CANOPY_ZOOM], CANOPY_ZOOM, tilePath, BBOX, (done, of) => {
+      progress.canopy = { done, of };
+      void report();
+      if (done === of || Date.now() - lastLog > 30_000) {
+        lastLog = Date.now();
+        console.log(`canopy: ${done} of ${of} pieces`);
+      }
+    });
     await writeFile(resolve(MAP_DATA, 'canopy.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CANOPY_ZOOM, trees }));
     console.log(`canopy: ${trees.length} tree crowns`);
   }
   if (levels[CARS_ZOOM]) {
     try {
-      const map = JSON.parse(await readFile(resolve(HERE, '../data/map/osm.json'), 'utf8'));
-      const { center } = JSON.parse(readFileSync(resolve(HERE, '../src/data/mapArea.json'), 'utf8'));
+      progress.phase = 'cars';
+      await report(true);
+      const map = JSON.parse(await readFile(resolve(MAP_DATA, 'osm.json'), 'utf8'));
+      const { center } = AREA;
       const debug = DEBUG ? { debugAt: [center.lat, center.lon], debugOut: resolve(HERE, '.cache/cars_preview.jpg') } : {};
-      const cars = await detectCars(levels[CARS_ZOOM], CARS_ZOOM, tilePath, map, debug);
+      const cars = await detectCars(levels[CARS_ZOOM], CARS_ZOOM, tilePath, map, {
+        ...debug,
+        onProgress: (done, of, found) => {
+          progress.cars = { done, of, found };
+          void report();
+          if (done === of || Date.now() - lastLog > 30_000) {
+            lastLog = Date.now();
+            console.log(`cars: ${done} of ${of} pieces, ${found} cars so far`);
+          }
+        },
+      });
       await writeFile(resolve(MAP_DATA, 'cars.json'), JSON.stringify({ version: 1, source: SOURCE.name, zoom: CARS_ZOOM, cars }));
       console.log(`cars: ${cars.length} parked cars`);
     } catch (err) {
       console.warn(`cars: skipped (${err.message})`);
     }
   }
+  progress.phase = null;
+  progress.finished = new Date().toISOString();
+  await report(true);
   console.log(`Done → ${OUT}`);
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error(err);
+  progress.error = String(err?.stack ?? err);
+  await report(true).catch(() => {});
   process.exit(1);
 });

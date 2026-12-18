@@ -81,6 +81,12 @@ npm run fetch-imagery              # download missing tiles, then rebuild everyt
 npm run fetch-imagery -- --offline # no network: rebuild from scripts/.cache/imagery
 ```
 
+All of Sofia (`-- --area city`): about 140,000 tiles, ~4 GB, its crowns and cars written
+next to the city's streets in `scripts/.cache/map/<name>/` for `npm run bake-map -- --area
+city`. It runs on the game server (the disk is there; `--raw`, `--out`, `--map-data` put
+the files under `/var/lib/poligona`), says how far it is every 30 s and in
+`progress.json` beside the downloads, and finds crowns and cars a piece at a time.
+
 The script downloads each tile once into `scripts/.cache/imagery`, then writes to
 `public/imagery/`:
 

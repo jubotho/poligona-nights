@@ -8,8 +8,35 @@ const DEG = Math.PI / 180;
 const x2lon = (x, z) => (x / 2 ** z) * 360 - 180;
 const y2lat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) / DEG;
 
-/** @returns {Promise<[number, number, number][]>} crowns as [lat, lon, radius m] */
-export async function detectCanopy(range, z, tilePath, bbox) {
+/** Tiles a side of one piece, and the tiles of photo read round it (crowns near its edge see their neighbours). */
+const PIECE = 16;
+const PAD = 2;
+
+/**
+ * The crowns of the whole range, a piece at a time (a city does not fit in memory at
+ * once): each piece is read with a border and keeps the crowns whose centre is its own.
+ * @param {(done: number, of: number) => void} [onProgress]
+ * @returns {Promise<[number, number, number][]>} crowns as [lat, lon, radius m]
+ */
+export async function detectCanopy(range, z, tilePath, bbox, onProgress) {
+  const metresPerPx = (156543.03392 * Math.cos(((bbox.south + bbox.north) / 2) * DEG)) / 2 ** z;
+  const pieces = [];
+  for (let y = range.y0; y <= range.y1; y += PIECE) for (let x = range.x0; x <= range.x1; x += PIECE) pieces.push([x, y]);
+  const trees = [];
+  for (const [i, [x, y]] of pieces.entries()) {
+    const own = { x0: x, x1: Math.min(range.x1, x + PIECE - 1), y0: y, y1: Math.min(range.y1, y + PIECE - 1) };
+    const read = { x0: Math.max(range.x0, x - PAD), x1: Math.min(range.x1, own.x1 + PAD), y0: Math.max(range.y0, y - PAD), y1: Math.min(range.y1, own.y1 + PAD) };
+    for (const t of await crownsIn(read, z, tilePath, metresPerPx)) {
+      if (t.gx < own.x0 || t.gx >= own.x1 + 1 || t.gy < own.y0 || t.gy >= own.y1 + 1) continue;
+      trees.push([+y2lat(t.gy, z).toFixed(6), +x2lon(t.gx, z).toFixed(6), +t.r.toFixed(1)]);
+    }
+    onProgress?.(i + 1, pieces.length);
+  }
+  return trees;
+}
+
+/** The crowns in one rectangle of tiles, with their centres in tile units (`gx`, `gy`). */
+async function crownsIn(range, z, tilePath, metresPerPx) {
   const { default: jpeg } = await import('jpeg-js');
   const cols = range.x1 - range.x0 + 1,
     rows = range.y1 - range.y0 + 1;
@@ -112,7 +139,6 @@ export async function detectCanopy(range, z, tilePath, bbox) {
   }
 
   // greedy crowns, biggest first; crowns in a wood overlap a little, lone trees stand alone
-  const metresPerPx = (156543.03392 * Math.cos(((bbox.south + bbox.north) / 2) * DEG)) / 2 ** z;
   const cellM = C * metresPerPx;
   const order = [];
   for (let i = 0; i < dist.length; i++) if (kept[i] && dist[i] < INF) order.push(i);
@@ -135,7 +161,7 @@ export async function detectCanopy(range, z, tilePath, bbox) {
     }
     const gx = (range.x0 * TILE + (cx + 0.5) * C) / TILE,
       gy = (range.y0 * TILE + (cy + 0.5) * C) / TILE;
-    trees.push([+y2lat(gy, z).toFixed(6), +x2lon(gx, z).toFixed(6), +r.toFixed(1)]);
+    trees.push({ gx, gy, r });
   }
   return trees;
 }

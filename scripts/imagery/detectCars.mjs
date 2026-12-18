@@ -34,13 +34,16 @@ const CAR = { lMin: 3.3, lMax: 5.6, wMin: 1.45, wMax: 2.5, side: 2.55, nose: 5.4
  * @param {{ x0: number, x1: number, y0: number, y1: number }} range tiles at zoom z
  * @param {(z: number, x: number, y: number) => string} tilePath
  * @param {{ elements: any[] }} map baked OSM data
- * @param {{ debugAt?: [number, number], debugOut?: string }} [opts] write a preview around a lat/lon
+ * @param {{ debugAt?: [number, number], debugOut?: string, onProgress?: (done: number, of: number, found: number) => void }} [opts]
+ *   write a preview around a lat/lon; say how far it is
  */
 export async function detectCars(range, z, tilePath, map, opts = {}) {
   const midLat = y2lat((range.y0 + range.y1) / 2 + 0.5, z);
   const mpp = (156543.03392 * Math.cos(midLat * DEG)) / 2 ** z;
-  const shapes = collectShapes(map, z);
+  const shapes = bucketShapes(collectShapes(map, z));
   const cars = [];
+  const of = Math.ceil((range.y1 - range.y0 + 1) / CHUNK) * Math.ceil((range.x1 - range.x0 + 1) / CHUNK);
+  let done = 0;
   for (let cy = range.y0; cy <= range.y1; cy += CHUNK) {
     for (let cx = range.x0; cx <= range.x1; cx += CHUNK) {
       const tx1 = Math.min(range.x1, cx + CHUNK - 1),
@@ -55,9 +58,52 @@ export async function detectCars(range, z, tilePath, map, opts = {}) {
         if (c.gx < cx * TILE || c.gx >= (tx1 + 1) * TILE || c.gy < cy * TILE || c.gy >= (ty1 + 1) * TILE) continue;
         cars.push([+y2lat(c.gy / TILE, z).toFixed(7), +x2lon(c.gx / TILE, z).toFixed(7), Math.round(c.heading)]);
       }
+      opts.onProgress?.(++done, of, cars.length);
     }
   }
   return cars;
+}
+
+/** Global pixels a bucket of shapes spans: a chunk asks only the buckets it overlaps (a city has 100,000 buildings). */
+const BUCKET = 2048;
+
+/** The shapes, each in the buckets its bounding box (with the chunk's 400 px of slack) touches. */
+function bucketShapes({ parks, kerbs, blocks }) {
+  const index = (list, ptsOf) => {
+    const map = new Map();
+    for (const s of list) {
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity;
+      for (const [x, y] of ptsOf(s)) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+      for (let by = Math.floor((y0 - 400) / BUCKET); by <= Math.floor((y1 + 400) / BUCKET); by++) {
+        for (let bx = Math.floor((x0 - 400) / BUCKET); bx <= Math.floor((x1 + 400) / BUCKET); bx++) {
+          const k = `${bx}:${by}`;
+          if (!map.has(k)) map.set(k, []);
+          map.get(k).push(s);
+        }
+      }
+    }
+    return map;
+  };
+  const rank = new Map();
+  for (const s of [...parks, ...kerbs, ...blocks]) rank.set(s, rank.size);
+  return { parks: index(parks, (p) => p), kerbs: index(kerbs, (k) => k.pts), blocks: index(blocks, (b) => b), rank };
+}
+
+/** The shapes of one kind near a rectangle of global pixels, each once. */
+function near(buckets, ox, oy, W, H) {
+  const out = new Set();
+  for (let by = Math.floor(oy / BUCKET); by <= Math.floor((oy + H) / BUCKET); by++) {
+    for (let bx = Math.floor(ox / BUCKET); bx <= Math.floor((ox + W) / BUCKET); bx++) for (const s of buckets.get(`${bx}:${by}`) ?? []) out.add(s);
+  }
+  return out;
 }
 
 /** OSM car parks (polygons), kerb strips (segments) and building footprints, in global pixels. */
@@ -133,9 +179,14 @@ async function scanChunk({ ox, oy, W, H, z, mpp, range, tilePath, shapes, opts }
   // where cars may stand
   const zone = new Uint8Array(W * H);
   const inChunk = (pts) => pts.some(([x, y]) => x > ox - 400 && x < ox + W + 400 && y > oy - 400 && y < oy + H + 400);
-  for (const p of shapes.parks) if (inChunk(p)) fillPolygon(zone, W, H, ox, oy, p, 1);
-  for (const k of shapes.kerbs) if (inChunk(k.pts)) strokeSegments(zone, W, H, ox, oy, k.pts, k.reach / mpp);
-  for (const b of shapes.blocks) if (inChunk(b)) fillPolygon(zone, W, H, ox, oy, b, 0);
+  // in the order they were mapped, as before the buckets (a later shape paints over an earlier)
+  const order = (set, all) => [...set].sort((a, b) => all.get(a) - all.get(b));
+  const parks = near(shapes.parks, ox, oy, W, H),
+    kerbs = near(shapes.kerbs, ox, oy, W, H),
+    blocks = near(shapes.blocks, ox, oy, W, H);
+  for (const p of order(parks, shapes.rank)) if (inChunk(p)) fillPolygon(zone, W, H, ox, oy, p, 1);
+  for (const k of order(kerbs, shapes.rank)) if (inChunk(k.pts)) strokeSegments(zone, W, H, ox, oy, k.pts, k.reach / mpp);
+  for (const b of order(blocks, shapes.rank)) if (inChunk(b)) fillPolygon(zone, W, H, ox, oy, b, 0);
   let any = false;
   for (let i = 0; i < zone.length && !any; i++) any = zone[i] === 1;
   if (!any) return [];
