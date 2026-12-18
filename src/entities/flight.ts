@@ -16,7 +16,8 @@ import type { Vehicle } from './Vehicle';
  *   below `rotate` they cannot hold it up, so it stays on its wheels.
  * - The pilot asks for a load (g): what holds it level (the nose comes back to level by
  *   itself, as an autopilot would), plus a pull (Space) up to `pull`, or a push (Shift).
- *   The load bends its path up or down, and, banked, round: a turn of g n sin(bank) / V.
+ *   The load bends its path up or down, and, banked, round: a turn of g n sin(bank) / V,
+ *   made `PLANES.turn` times as tight.
  * - On its wheels the nose wheel steers it, as a car's front wheels do; a touchdown faster
  *   than its wheels take (`gear`), or with a wing down, is a crash (`landed`).
  */
@@ -144,7 +145,7 @@ export function fly(v: Vehicle, dt: number): void {
     f.bank = approach(f.bank, want, (want === 0 ? 0.6 : 1) * P.roll * dt);
     const Vn = clamp(V + (thrust - drag - G * Math.sin(climb) - 0.05 * G * (n - 1) ** 2) * dt, 0, top * 1.35);
     const cn = clamp(climb + bend * dt, -1.35, 1.35);
-    omega = (G * n * Math.sin(f.bank)) / (Math.max(V, 4) * Math.max(0.2, Math.cos(climb)));
+    omega = (PLANES.turn * G * n * Math.sin(f.bank)) / (Math.max(V, 4) * Math.max(0.2, Math.cos(climb)));
     vf = Vn * Math.cos(cn);
     vz = Vn * Math.sin(cn);
     // the air straightens out a sideways knock

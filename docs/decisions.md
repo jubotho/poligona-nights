@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-18
 
+**Planes turn tighter than real ones.** The owner, after flying the 747: "направи ги
+по-маневрени, боинг 747 пробвах, завива прекалено бавно, може би е реалистично, но не е
+практично". A bank turns a plane `PLANES.turn` (3) times as tight as a real one, as if
+gravity were that much stronger for the turn alone, so a level turn costs no more height
+or speed; the airliners also bank up to 57° (was 40–46°) and roll into it about twice as
+fast. A 747 now goes round in about 20 s (was two minutes), an A320 in 20 s, a Cessna in
+under 7 s. The same choice as the bikes' tighter turn.
+
 **Planes at Sofia airport, flown by their own physics.** The owner: "трябват ми модели
 на самолети / малки самолети и големи самолети като боинг 747 / които да са на летището в
 София / и да мога да ги карам / да мога да летя с тях / да имат собствена физика / големите
