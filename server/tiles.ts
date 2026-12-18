@@ -96,10 +96,11 @@ function sessionIn(text: string): string | null {
  * `browserDays`. A tileset (.json) names the tiles below it, which only a server whose
  * disk holds that tileset will fetch: kept a day, never as immutable, so a browser does
  * not go on asking a new disk for what an old one named (the service worker keeps them
- * for `cacheDays` itself, `public/google-tiles-sw.js`).
+ * for `cacheDays` itself, `public/google-tiles-sw.js`). For the same reason a cache between
+ * the browser and us (the CDN) keeps no tileset (`s-maxage=0`): it checks with us each time.
  */
 export function cacheControl(path: string, browserDays: number): string {
-  if (path.endsWith('.json')) return 'public, max-age=86400';
+  if (path.endsWith('.json')) return 'public, max-age=86400, s-maxage=0';
   return `public, max-age=${Math.round(browserDays * 86400)}, immutable`;
 }
 

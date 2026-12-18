@@ -282,7 +282,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | how an OSM tag becomes a road class / building kind / land use | `src/world/osmTags.ts` |
 | a street OSM draws narrower than it is (its real width kerb to kerb, from the photos; lamps, people and anchors stand at the kerb) | one entry in `ROAD_WIDTHS` in `src/data/roadWidths.ts` |
 | a way to place an anchor (`snap`: road / curb / open / park / yard / lane / none; `open`, where jobs stand: clear of tree crowns, bushes and lawns, `OPEN_SPOT` in `src/data/world.ts`) | `snap()` in `src/world/Anchors.ts` |
-| a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; `filesPort`: the port of its process for tiles, places and the map; `map`: the wide map from the bucket's `map/` it plays on in place of its own build's, `heapMb`: the memory its server may use; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
+| a site of the game (a branch on its own address: `main` on poligona.net, a branch to try on a sub-domain of it) | one entry in `server/deploy/sites.json` (branch, host, aliases, port; `origin`: the name the machine answers on when a CDN stands in front of the host; `filesPort`: the port of its process for tiles, places and the map; `map`: the wide map from the bucket's `map/` it plays on in place of its own build's, `heapMb`: the memory its server may use; a host that only forwards: `redirects`) plus its DNS name; the machine builds it on the next push (`server/deploy/deploy.sh`) |
 | a real place's data (what the import asks each source, kind groups, Google's types (`GOOGLE_KINDS`) and a name's first word (`NAME_KINDS`) as kinds, matching, the call budget, Latin names read in Bulgarian: `BRAND_NAMES` / `READING`) | `src/data/places.ts`; the import is `scripts/places/` (OSM over the city in pieces, then Google over the district, then Commons; `npm run fetch-places`, on the server; how far a run is: `/api/places/progress`), a place is `PlaceRecord` (`world/placeRecord.ts`, hours `world/openingHours.ts`), served read-only by `server/places.ts` at `/api/places/...`, its photos at `/photos/...`; its kind's word and group: `PLACE_KINDS` (`src/data/placeKinds.ts`); what the store holds: `docs/places-store.md` |
 | something a player does once that the shared world's server must hear (a press, not a hold: interact, horn, a dialog choice) | one `Intent` in `src/game/Intents.ts` plus its line in `playIntent`; `PlayerControls` gives it to `intend` (played at once alone, sent over the line in the shared world) |
 | something more the shared world tells a browser (a field of a car, a person, a player, the player's own side) | its place in a row of `src/net/protocol.ts`, written by `net/snapshot.ts`, read by `net/Mirror.ts`; a sound is a cue (`net/SoundCues.ts`); how often, how far, how smooth: `NET` in `src/data/net.ts` |
@@ -430,6 +430,11 @@ and reachable by road).
   (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
   Manager only), deployed by pushing a branch
   listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
+  A site with an `origin` is reached through a CDN (CloudFront, `npm run cdn`), which
+  keeps an answer as long as its Cache-Control says and at most `cdn.maxDays`: so how
+  long anything may be kept is said only by the machine (Caddy's headers in
+  `caddyfile.mjs`, the game server's own; `s-maxage` is for the CDN alone). A file with
+  no version in its name says nothing, or `no-cache`: never give one a long life.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
   (and `window.__client`, this browser's side of the shared world)
   expose the running game for debugging and browser automation (`window.__stream`: what
@@ -455,6 +460,7 @@ and reachable by road).
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run cdn` | Make or bring up to date the CDN in front of the sites that name an `origin` (`server/deploy/cdnConfig.mjs`; `AWS_PROFILE=poligona`); prints the DNS records the names need, never touches the DNS |
 | `npm run push-map` | Put the baked wide map (`bake-map -- --area city`) in the server's S3 bucket; the machine switches the sites that play on it over within a minute |
 | `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
 | `npm run build-sounds` | Cut the game's sounds out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
