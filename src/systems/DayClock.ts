@@ -80,9 +80,12 @@ export function sunDirection(hour: number): { x: number; y: number; z: number } 
   return { x: Math.cos(theta), y: s * Math.sin(e), z: s * Math.cos(e) };
 }
 
+/** The sun is up at `hour` (between `DAY_CYCLE.sunrise` and `sunset`). */
+export const sunUp = (hour: number): boolean => wrap24(hour - DAY_CYCLE.sunrise) < DAY_SPAN;
+
 /** Game hours that pass in one real second at `hour` (the day and the night each last their own length). */
 export function hoursPerSecond(hour: number): number {
-  const day = wrap24(hour - DAY_CYCLE.sunrise) < DAY_SPAN;
+  const day = sunUp(hour);
   return day ? DAY_SPAN / DAY_CYCLE.dayLength : (24 - DAY_SPAN) / DAY_CYCLE.nightLength;
 }
 

@@ -1,5 +1,6 @@
 import { TAU } from '../../core/math';
 import { PLACE_MARK } from '../../data/interiors';
+import type { Slot } from '../../game/Slot';
 /** Shared look of the HUD: fonts, colours, panels, text and small icons. */
 export const DISPLAY = 'Impact, "Arial Narrow Bold", "Helvetica Neue", sans-serif';
 export const UI = '"Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
@@ -67,6 +68,22 @@ export class HudKit {
     c.strokeStyle = accent;
     c.lineWidth = 1.5;
     c.stroke();
+  }
+
+  /** A menu's button, lit under the mouse; a click or a tap on it is `id` (`me.ui.buttons`). */
+  button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+    // a finger needs a bigger target than a mouse
+    if (this.touch && h < 44) h = 44;
+    const m = me.input.mouse;
+    const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+    rr(c, x, y, w, h, 8);
+    c.fillStyle = primary ? (hover ? '#ff5aa3' : PINK) : hover ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    c.fill();
+    c.strokeStyle = primary ? '#ffd0e4' : 'rgba(255,255,255,0.3)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    this.text(c, label, x + w / 2, y + h / 2 + 6 * this.u, `700 ${16 * this.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
+    me.ui.buttons.push({ id, rect: { x, y, w, h } });
   }
 
   text(c: CanvasRenderingContext2D, s: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left', shadow = true): void {

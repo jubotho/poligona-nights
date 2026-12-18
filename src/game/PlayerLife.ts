@@ -55,10 +55,10 @@ export class PlayerLife {
     this.respawnTimer = 3.6;
     s.audio.fail();
     if (kind === 'dead') {
-      s.stats.timesWipedOut++;
+      s.tally.add('hospital');
       s.bus.emit('PLAYER_DIED', { cause });
     } else {
-      s.stats.timesArrested++;
+      s.tally.add('arrested');
       s.bus.emit('PLAYER_BUSTED', {});
     }
   }

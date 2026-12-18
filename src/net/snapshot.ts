@@ -5,6 +5,7 @@ import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
+import { StatsSender } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow } from './protocol';
 import { flingCode } from '../entities/Fling';
@@ -62,6 +63,7 @@ export class Snapshots {
   private sent = new Map<string, unknown>();
   private sentJson = new Map<string, string>();
   private count = 0;
+  private stats = new StatsSender();
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -199,9 +201,13 @@ export class Snapshots {
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;
     // what the browser saves: a car bought or burnt out goes with the money it cost, in
-    // the same snapshot; where the cars stand and the stats now and then is enough
-    const often = this.count++ % 60 === 0;
-    if (often && !this.sameJson('stats', s.stats)) me.stats = s.stats;
+    // the same snapshot; where the cars stand now and then is enough, and what changed of the stats
+    const k = this.count++;
+    const often = k % 60 === 0;
+    if (k % NET.statsEvery === 0) {
+      const stats = this.stats.tell(s.stats);
+      if (stats) me.stats = stats;
+    }
     if (!this.same('roster', s.garage.roster()) || often) {
       const garage = s.garage.snapshot();
       if (!this.sameJson('garage', garage)) me.garage = garage;

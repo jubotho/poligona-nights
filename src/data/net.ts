@@ -10,6 +10,10 @@ export const PLAYER_MARKS = { max: 20, near: 14, color: '#a9adb6' };
 export const NET = {
   /** Snapshots of the world each second, to each player (the server steps at 60 Hz). */
   snapshotHz: 30,
+  /** The largest message the game server takes from a browser (bytes): joining brings the whole save. */
+  maxMessage: 256 * 1024,
+  /** Snapshots between telling a player what changed of their stats (`net/statsTold.ts`). */
+  statsEvery: 15,
   /**
    * Others (players, cars, people) are drawn this many seconds in the past, so there are
    * always two snapshots to move them smoothly between.

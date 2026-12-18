@@ -6,12 +6,15 @@ export interface GameEvents {
   VEHICLE_ENTERED: { vehicle: Vehicle; stolen: boolean };
   VEHICLE_STOLEN: { vehicle: Vehicle; hijacked: boolean };
   VEHICLE_EXITED: { vehicle: Vehicle };
-  VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean };
+  /** `by`: the id of the player whose knock blew it up (0: none). */
+  VEHICLE_DESTROYED: { vehicle: Vehicle; byPlayer: boolean; by: number };
   /** A vehicle knocked into something (a wall, a kerb post, another car), at `speed` metres a second. */
   VEHICLE_HIT: { vehicle: Vehicle; speed: number };
   NPC_TALKED: { npc: Npc };
   CRIME_COMMITTED: { crime: string; x: number; y: number };
   WANTED_CHANGED: { level: number; previous: number };
+  /** The police lost the player: they got away from `level` stars. */
+  POLICE_ESCAPED: { level: number };
   /** A car blew up. */
   EXPLOSION: { x: number; y: number; radius: number; byPlayer: boolean };
   PLAYER_DIED: { cause: string };

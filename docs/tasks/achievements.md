@@ -1,9 +1,10 @@
 # Task: stats and achievements
 
-Status: planned (2026-12-18); stage 0 done (`docs/sights-inventory.md`). The owner: "това е нещо, което много
-кара хората да влизат и да играят, за да вземат някой ачивмент … брой посетени квартали,
-навъртяни километри … брой взривени автомобили, колко километра примерно си карал с
-открадната полицайска кола". The owner's answers to the ten questions are in
+Status: planned (2026-12-18); stages 0 (`docs/sights-inventory.md`) and 1
+(`game/Tally.ts`, the stats page) done. The owner: "това е нещо, което много кара хората
+да влизат и да играят, за да вземат някой ачивмент … брой посетени квартали, навъртяни
+километри … брой взривени автомобили, колко километра примерно си карал с открадната
+полицайска кола". The owner's answers to the ten questions are in
 `docs/decisions.md` (2026-12-18, *Stats and achievements*).
 
 ## The idea
@@ -18,8 +19,10 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
 - **Counted by the game server**, which holds the whole map: a visit is found there, near
   each player only (a grid of the things to find, looked at a few times a second, never
   the whole list), so nothing a step does grows with the map (*Architecture debt*).
-- **Counters are generic**: km by vehicle model, by kind (car, bike, plane, heavy) and by
-  faction, so "km in a taken police car" is a line of data, never code that names a car.
+- **Counters are generic**: keys of `s.stats` (`game/Tally.ts` lists them): km by vehicle
+  model, by kind (car, bike, lorry, plane) and by who usually drives one (a car's
+  `driver`: `drive.of.cop` is km in a taken police car; a taken car has no faction left),
+  so an achievement is a line of data naming a key, never code that names a car.
 - **Achievements are data** (`src/data/achievements.ts`, to come): what is counted, how
   far, the tiers, the reward, secret or not. Goal kinds are engine work (a count, a visit
   of a set, a share of a set covered, an event under conditions); the per-neighbourhood,
@@ -31,8 +34,9 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
   ids grow large: never sent whole each time). Carried to another device by the player's
   name and a PIN of 4 digits.
 - **Peaceful to people**: every mischief with machines may count, nothing done to a person.
-- Every word in Bulgarian (`TEXT` or the data), a button on the phone (`src/data/phone.ts`),
-  a smoke step for each new thing a player does.
+- Every word in Bulgarian (`TEXT` or the data), reachable by touch (a button in
+  `src/data/phone.ts`, or one of a menu's: the stats page is ❚❚ → СТАТИСТИКА), a smoke step
+  for each new thing a player does.
 
 ## Stages (each its own verified commits)
 
@@ -41,11 +45,14 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    districts (районите: 23, Банкя lies past the map), peaks, viewpoints, named parks and squares, into
    `src/data/sights.json`; what it holds, with the places store's sights (temples, museums,
    art, playgrounds…): `docs/sights-inventory.md`. Nothing a player sees.
-1. **Stats.** The new counters (on foot, by vehicle, as a rider, top speed, most stars,
-   escapes, cars blown up, wheelies, flights, landings, height, at night, streets and
-   neighbourhoods visited), counted on the server, sent as what changed, kept in the save;
-   a "Статистика" page in the pause menu and on the phone. A change to the shared world: a
-   pull request into `multiplayer` (mp.poligona.net) for the owner's review.
+1. **Stats** (done). The new counters (on foot, by vehicle, as a rider, top speed, most
+   stars, escapes, cars blown up, wheelies, flights, landings, height, at night, streets and
+   neighbourhoods visited), counted on the server (`game/Tally.ts`), told as what changed
+   (`net/statsTold.ts`), kept in the save (old saves moved over); a "Статистика" page from
+   the pause screen, on a phone too. Into `main` at the owner's word (`docs/decisions.md`,
+   *The achievements go straight into main*). Streets are kept as `streetKey` (a name in
+   a neighbourhood, hashed short), so stage 3 can shade a neighbourhood by its streets
+   known; what a save may bring is held under `NET.maxMessage`.
 2. **Achievements.** The registry, the goal kinds, the ones made from the map, about 60 to
    start; a notice and a sound when one is earned, a "Постижения" page (secret ones as
    "???"), rewards through actions.

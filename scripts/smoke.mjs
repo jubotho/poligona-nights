@@ -161,7 +161,7 @@ try {
   await page.waitForTimeout(100);
   await steps(90);
   await page.keyboard.up('w');
-  const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.distanceDriven, stolen: window.__me.stats.vehiclesStolen, wanted: window.__me.wanted.level }));
+  const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.n.drive ?? 0, stolen: window.__me.stats.n.taken ?? 0, wanted: window.__me.wanted.level }));
   check('drives your car', drive.inCar === start.car && drive.km > 2, `${drive.km.toFixed(1)} m`);
   check('own car is no theft', drive.stolen === 0, `wanted ${drive.wanted}`);
   // H blows the car's own horn, a recording
@@ -781,7 +781,7 @@ try {
     const n = g.npcs.find((o) => o.alive && o.tag === q.def.id + '.giver');
     if (n) me.player.place(n.x + 1.5 * 14, n.y, Math.PI);
     for (let i = 0; i < 20; i++) g.step(1 / 60);
-    return { done: !me.quests.active, banner: me.messages.banner?.title ?? '', jobs: me.stats.jobsCompleted, hails: g.npcs.some((o) => o.alive && o.hails === me.id) };
+    return { done: !me.quests.active, banner: me.messages.banner?.title ?? '', jobs: me.stats.n.jobs ?? 0, hails: g.npcs.some((o) => o.alive && o.hails === me.id) };
   });
   check('found and brought back: the job is done and paid', found.done && found.banner === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА' && found.jobs === 1 && !found.hails, JSON.stringify(found));
 
@@ -1038,6 +1038,16 @@ try {
   await until(() => window.__me.state === 'paused' && window.__me.session.hasSave);
   const pause = await game(() => ({ state: window.__me.state, saved: window.__me.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
+  // the stats page: its button on the pause screen, Esc back to the pause screen
+  const statsBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'stats')?.rect);
+  if (statsBtn) await page.mouse.click(statsBtn.x + statsBtn.w / 2, statsBtn.y + statsBtn.h / 2);
+  await until(() => window.__me.statsOpen && window.__me.ui.buttons.some((b) => b.id === 'stats_back'));
+  const statsPage = await game(() => ({ open: window.__me.statsOpen, drive: window.__me.stats.n.drive ?? 0, districts: window.__me.stats.seen.district?.length ?? 0 }));
+  await shot('5b-stats');
+  check('the pause screen opens the stats page, with the km driven and the neighbourhood counted', statsPage.open && statsPage.drive > 2 && statsPage.districts >= 1, JSON.stringify(statsPage));
+  await page.keyboard.press('Escape');
+  await until(() => !window.__me.statsOpen);
+  check('Esc on the stats page goes back to the pause screen', await game(() => !window.__me.statsOpen && window.__me.state === 'paused'));
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
@@ -1370,6 +1380,15 @@ async function sharedChecks() {
     return ana?.player.vehicle ? { x: ana.player.vehicle.x, y: ana.player.vehicle.y } : null;
   });
   check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
+
+  // the server counts a player's stats and tells their page what changed; the page saves them
+  await a.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 1 && (window.__me.stats.seen.district?.length ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
+  const told = await a.p.evaluate(() => {
+    window.__me.session.save();
+    const kept = JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats ?? {};
+    return { time: window.__me.stats.n.time ?? 0, districts: window.__me.stats.seen.district?.length ?? 0, kept: kept.n?.time ?? 0 };
+  });
+  check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {
@@ -1794,6 +1813,20 @@ async function phoneChecks() {
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
+  const menuButton = (id) =>
+    pg((id) => {
+      const b = window.__me.ui.buttons.find((b) => b.id === id);
+      return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
+    }, id);
+  const statsAt = await menuButton('stats');
+  if (statsAt) await tap(statsAt, 13);
+  await wait(() => window.__me.statsOpen && window.__me.ui.buttons.some((b) => b.id === 'stats_back'));
+  const phoneStats = await pg(() => window.__me.statsOpen);
+  await phone.screenshot({ path: `${outDir}/11b-phone-stats.jpg`, type: 'jpeg', quality: 80 });
+  const backAt = await menuButton('stats_back');
+  if (backAt) await tap(backAt, 14);
+  await wait(() => !window.__me.statsOpen);
+  check('phone: the pause screen opens the stats page and НАЗАД closes it', phoneStats && !(await pg(() => window.__me.statsOpen)) && (await pg(() => window.__me.state)) === 'paused');
   await shut(ctx);
 }
 

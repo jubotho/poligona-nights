@@ -2,17 +2,18 @@ import type { GarageCar } from '../game/Garage';
 
 const KEY = 'poligona-nights-save-v1';
 
+/**
+ * What a player has done, counted where the world is stepped (`game/Tally.ts`, which says
+ * what each key means). Generic, so a new count is a new key and never a new field: an
+ * achievement names its key.
+ */
 export interface SaveStats {
-  vehiclesStolen: number;
-  missionsCompleted: number;
-  /** Jobs done for people met on the street. */
-  jobsCompleted: number;
-  distanceDriven: number;
-  /** Times a crash put the player in hospital. */
-  timesWipedOut: number;
-  timesArrested: number;
-  playTime: number;
-  cashEarned: number;
+  /** Sums by key: metres, seconds, times, money (`walk`, `drive.kind.bike`, `taken`…). */
+  n: Record<string, number>;
+  /** The best ever by key: top speeds (km/h), most stars, the highest flight (m), the longest wheelie (s). */
+  best: Record<string, number>;
+  /** What was come to, by kind (`district`: neighbourhood ids, `street`: street names), in the order first come to. */
+  seen: Record<string, string[]>;
 }
 
 export interface SaveData {
@@ -32,10 +33,30 @@ export interface SaveData {
 }
 
 export function emptyStats(): SaveStats {
-  return {
-    vehiclesStolen: 0, missionsCompleted: 0, jobsCompleted: 0, distanceDriven: 0,
-    timesWipedOut: 0, timesArrested: 0, playTime: 0, cashEarned: 0,
-  };
+  return { n: {}, best: {}, seen: {} };
+}
+
+/** The counters of saves from before the generic ones, and the keys they became. */
+const OLD_STATS: Record<string, string> = {
+  vehiclesStolen: 'taken', missionsCompleted: 'missions', jobsCompleted: 'jobs', distanceDriven: 'drive',
+  timesWipedOut: 'hospital', timesArrested: 'arrested', playTime: 'time', cashEarned: 'cash',
+};
+
+/**
+ * At most so many keys, and names (as characters), a save may bring: a save may come from
+ * anyone's browser, and the largest must still go to the server whole on joining (under
+ * `NET.maxMessage`).
+ */
+const MOST_KEYS = 400;
+const KEY_LENGTH = 60;
+const NAME_LENGTH = 40;
+const SEEN_BYTES = 110_000;
+
+/** Bytes `x` takes in UTF-8 (as the line carries it), with its quotes and comma. */
+function bytesOf(x: string): number {
+  let n = 3;
+  for (let i = 0; i < x.length; i++) n += x.charCodeAt(i) < 0x80 ? 1 : x.charCodeAt(i) < 0x800 ? 2 : 3;
+  return n;
 }
 
 function storage(): Storage | null {
@@ -58,13 +79,39 @@ function cleanFlags(raw: unknown): SaveData['flags'] {
   return out;
 }
 
-/** The known counters, each a finite number. */
-function cleanStats(raw: unknown): SaveData['stats'] {
+/** Keys of finite numbers, none negative. */
+function cleanCounts(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!plain(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, MOST_KEYS)) {
+    if (k.length <= KEY_LENGTH && typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+/** The counters, each a finite number; a save from before them has its old fields moved over. */
+export function cleanStats(raw: unknown): SaveStats {
   const out = emptyStats();
   if (!plain(raw)) return out;
-  for (const k of Object.keys(out) as (keyof typeof out)[]) {
-    const v = raw[k];
-    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  out.n = cleanCounts(raw.n);
+  out.best = cleanCounts(raw.best);
+  if (plain(raw.seen)) {
+    let bytes = 0;
+    for (const [k, list] of Object.entries(raw.seen).slice(0, 20)) {
+      if (k.length > KEY_LENGTH || !Array.isArray(list)) continue;
+      const names = new Set<string>();
+      for (const x of list) {
+        if (typeof x !== 'string' || x.length === 0 || x.length > NAME_LENGTH || names.has(x)) continue;
+        bytes += bytesOf(x);
+        if (bytes > SEEN_BYTES) break;
+        names.add(x);
+      }
+      out.seen[k] = [...names];
+    }
+  }
+  for (const [old, key] of Object.entries(OLD_STATS)) {
+    const v = raw[old];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.n[key] = (out.n[key] ?? 0) + v;
   }
   return out;
 }

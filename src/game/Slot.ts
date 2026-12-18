@@ -29,6 +29,7 @@ import { PlayerLife } from './PlayerLife';
 import { Presentation } from './Presentation';
 import { Session } from './Session';
 import { StoryHost } from './StoryHost';
+import { Tally } from './Tally';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
 import { VehicleUse } from './VehicleUse';
@@ -94,9 +95,13 @@ export class Slot {
   readonly presentation: Presentation;
   /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
   readonly photo: PhotoMode;
+  /** Counting what they do into `stats`: km, cars, stars, neighbourhoods… */
+  readonly tally: Tally;
 
   state: GameState = 'menu';
   mapOpen = false;
+  /** The stats page is open over the pause screen (the view only). */
+  statsOpen = false;
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
   /** Markers dialogs revealed on this player's map. */
@@ -141,6 +146,7 @@ export class Slot {
     this.dialog = new DialogSystem(this.story, allDialogs());
     this.encounters = new Encounters(this);
     this.districtNotice = new DistrictNotice(this);
+    this.tally = new Tally(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -218,7 +224,7 @@ export class Slot {
   drive(dtFixed: number): void {
     const p = this.player;
     if (this.state === 'playing' && !this.halted) {
-      this.stats.playTime += dtFixed;
+      this.tally.add('time', dtFixed);
       this.dialog.update(dtFixed);
       this.controls.drive();
     } else {
@@ -272,6 +278,7 @@ export class Slot {
     this.life.update(dtFixed);
     this.income.update(dtFixed);
     this.session.update(dtFixed);
+    this.tally.update(dt);
   }
 
   /** What this player hears and sees of the step: messages, camera shake, the sound mix, the cash counter. */
@@ -312,7 +319,7 @@ export class Slot {
     if (amount === 0) return;
     const p = this.player;
     p.cash = Math.max(0, p.cash + amount);
-    if (amount > 0) this.stats.cashEarned += amount;
+    if (amount > 0) this.tally.add('cash', amount);
     const f = this.focus();
     if (!quiet) this.g.fx.popup((amount > 0 ? '+$' : '-$') + Math.abs(amount), x ?? f.x, (y ?? f.y) - 18, amount > 0 ? '#7ee081' : '#ff4d5e', 15);
     this.bus.emit('CASH_CHANGED', { cash: p.cash, delta: amount });

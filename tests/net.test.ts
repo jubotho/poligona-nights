@@ -168,7 +168,7 @@ describe('the shared world', () => {
     for (const m of bad) expect(() => a.receive(g, m as never, new Set())).not.toThrow();
     expect(() => run(g, [a], 2, [['up']])).not.toThrow();
     expect(a.slot!.flags).toEqual({});
-    expect(Number.isFinite(a.slot!.stats.distanceDriven)).toBe(true);
+    expect(a.slot!.stats).toEqual({ n: expect.any(Object), best: expect.any(Object), seen: expect.any(Object) });
   });
 
   it('a page that goes quiet lets go of its keys: the car rolls to a stop', () => {

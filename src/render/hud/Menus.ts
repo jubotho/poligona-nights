@@ -21,21 +21,6 @@ export class Menus {
     private readonly world: WorldMap,
   ) {}
 
-  private button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
-    // a finger needs a bigger target than a mouse
-    if (this.k.touch && h < 44) h = 44;
-    const m = me.input.mouse;
-    const hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
-    rr(c, x, y, w, h, 8);
-    c.fillStyle = primary ? (hover ? '#ff5aa3' : PINK) : hover ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
-    c.fill();
-    c.strokeStyle = primary ? '#ffd0e4' : 'rgba(255,255,255,0.3)';
-    c.lineWidth = 1.5;
-    c.stroke();
-    this.k.text(c, label, x + w / 2, y + h / 2 + 6 * this.k.u, `700 ${16 * this.k.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
-    me.ui.buttons.push({ id, rect: { x, y, w, h } });
-  }
-
   /** The newest versions and what each brought, as much as fits in `maxH`. */
   private whatsNew(c: CanvasRenderingContext2D, x: number, y: number, w: number, maxH: number): void {
     const u = this.k.u;
@@ -117,17 +102,17 @@ export class Menus {
       bh = 52 * u;
     let by = ty + 92 * u;
     if (me.session.sharedOnly) {
-      this.button(c, me, 'shared', TEXT.menu.play, w / 2 - bw / 2, by, bw, bh, true);
+      this.k.button(c, me, 'shared', TEXT.menu.play, w / 2 - bw / 2, by, bw, bh, true);
     } else if (me.session.hasSave) {
-      this.button(c, me, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
+      this.k.button(c, me, 'continue', TEXT.menu.continue, w / 2 - bw / 2, by, bw, bh, true);
       by += bh + 12 * u;
-      this.button(c, me, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
+      this.k.button(c, me, 'new', this.k.touch ? TEXT.menu.newGame : TEXT.menu.newGameKey, w / 2 - bw / 2, by, bw, bh, false);
     } else {
-      this.button(c, me, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
+      this.k.button(c, me, 'new', TEXT.menu.start, w / 2 - bw / 2, by, bw, bh, true);
     }
     if (!me.session.sharedOnly) {
       by += bh + 12 * u;
-      this.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
+      this.k.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
     }
     by += bh + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
@@ -171,16 +156,16 @@ export class Menus {
 
     const sx = x + pw - 250 * u;
     this.k.text(c, TEXT.pause.record, sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
-    const s = me.stats;
-    const mins = Math.floor(s.playTime / 60);
+    const n = me.stats.n;
+    const count = (key: string): string => String(Math.round(n[key] ?? 0));
     const rows: [string, string][] = [
       [TEXT.pause.stats.missions, `${me.quests.completed.size} / ${QUESTS.length}`],
-      [TEXT.pause.stats.jobs, String(s.jobsCompleted)],
-      [TEXT.pause.stats.cash, '$' + Math.round(s.cashEarned).toLocaleString('en-US')],
-      [TEXT.pause.stats.cars, String(s.vehiclesStolen)],
-      [TEXT.pause.stats.distance, `${(s.distanceDriven / 1000).toFixed(1)} ${TEXT.pause.km}`],
-      [TEXT.pause.stats.down, `${s.timesWipedOut} / ${s.timesArrested}`],
-      [TEXT.pause.stats.time, `${mins} ${TEXT.pause.min}`],
+      [TEXT.pause.stats.jobs, count('jobs')],
+      [TEXT.pause.stats.cash, '$' + Math.round(n.cash ?? 0).toLocaleString('en-US')],
+      [TEXT.pause.stats.cars, count('taken')],
+      [TEXT.pause.stats.distance, `${((n.drive ?? 0) / 1000).toFixed(1)} ${TEXT.pause.km}`],
+      [TEXT.pause.stats.down, `${count('hospital')} / ${count('arrested')}`],
+      [TEXT.pause.stats.time, `${Math.floor((n.time ?? 0) / 60)} ${TEXT.pause.min}`],
     ];
     rows.forEach(([k, v], i) => {
       const ry = y + 136 * u + i * 25 * u;
@@ -189,14 +174,18 @@ export class Menus {
     });
 
     const by = y + 136 * u + 8 * 25 * u + 22 * u;
-    const bw = (pw - 36 * u) / 4,
-      bh = 48 * u;
-    this.button(c, me, 'resume', TEXT.pause.resume, x, by, bw, bh, true);
     // the hour is everyone's in the shared world, and a new game there is leaving it
-    if (!me.g.shared) this.button(c, me, 'time', me.g.clock.phase.short, x + (bw + 12 * u), by, bw, bh, false);
-    this.button(c, me, 'mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn, x + (bw + 12 * u) * 2, by, bw, bh, false);
-    if (me.g.shared) this.button(c, me, 'leave', TEXT.pause.leave, x + (bw + 12 * u) * 3, by, bw, bh, false);
-    else this.button(c, me, 'new', TEXT.pause.newGame, x + (bw + 12 * u) * 3, by, bw, bh, false);
+    const buttons: [string, string][] = [
+      ['resume', TEXT.pause.resume],
+      ['stats', TEXT.pause.statsPage],
+      ...(me.g.shared ? [] : [['time', me.g.clock.phase.short] as [string, string]]),
+      ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
+      me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],
+    ];
+    const gap = 12 * u;
+    const bw = (pw - gap * (buttons.length - 1)) / buttons.length,
+      bh = 48 * u;
+    buttons.forEach(([id, label], i) => this.k.button(c, me, id, label, x + (bw + gap) * i, by, bw, bh, i === 0));
     this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }
