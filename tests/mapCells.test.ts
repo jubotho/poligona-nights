@@ -466,7 +466,7 @@ describe('a browser in the shared world, holding only the map round its player',
     g.resetWorld();
     const seat = new Seat();
     seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    const told = { payphones: g.payphones, rooms: g.rooms.told() };
+    const told = { payphones: g.payphones, rooms: g.rooms.told(), sights: g.sights.tell() };
 
     // the browser: the cells round the start, and what the server's welcome told (as it comes over the line)
     const w = WorldMap.streamed(baked.index);

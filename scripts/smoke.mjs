@@ -1382,13 +1382,14 @@ async function sharedChecks() {
   check('shared world: each sees the other by name', !!seen && (await a.p.evaluate(() => window.__game.slots.some((s) => s.name === 'Боби'))));
 
   // the server counts a player's stats and tells their page what changed; the page saves them
-  await a.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 1 && (window.__me.stats.seen.district?.length ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
+  await a.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 1 && (window.__me.stats.seen.district?.length ?? 0) > 0 && (window.__me.stats.seen.region?.length ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
   const told = await a.p.evaluate(() => {
     window.__me.session.save();
     const kept = JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats ?? {};
-    return { time: window.__me.stats.n.time ?? 0, districts: window.__me.stats.seen.district?.length ?? 0, kept: kept.n?.time ?? 0 };
+    return { time: window.__me.stats.n.time ?? 0, districts: window.__me.stats.seen.district?.length ?? 0, regions: window.__me.stats.seen.region?.length ?? 0, sights: window.__game.sights.count('monument'), kept: kept.n?.time ?? 0 };
   });
   check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
+  check("shared world: the server finds the sights round a player (the region they stand in), the page is told how many there are", told.regions > 0 && told.sights > 100, JSON.stringify(told));
 
   // a player's page holds only the map round them (the server holds it all), and is told what the server placed on it
   const part = await a.p.evaluate(async () => {

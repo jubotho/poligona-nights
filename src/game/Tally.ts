@@ -1,11 +1,14 @@
-import { M, dist, hashStr } from '../core/math';
+import { M, dist } from '../core/math';
 import type { SaveStats } from '../core/SaveSystem';
+import { DISTRICTS } from '../data/districts';
+import { SIGHT_KINDS } from '../data/sights';
 import { VEHICLES } from '../data/vehicles';
 import type { VehicleDef } from '../data/vehicles';
 import { wheelieOf } from '../entities/bikeRide';
 import { airborne } from '../entities/flight';
 import type { Vehicle } from '../entities/Vehicle';
 import { sunUp } from '../systems/DayClock';
+import { streetKey } from '../world/Sights';
 import type { Slot } from './Slot';
 
 /** What a vehicle is, for the counts: a car, a motorbike, a van or a lorry, a plane. */
@@ -29,7 +32,7 @@ export const STAT_KEYS = {
     'taken', 'blown', 'escapes', 'arrested', 'hospital', 'missions', 'jobs', 'cash', 'time',
   ],
   best: ['speed', 'stars', 'escape', 'height', 'wheelieTime'],
-  seen: ['district', 'street'],
+  seen: ['district', 'street', 'achievement', ...SIGHT_KINDS],
 } as const;
 
 /** Sums counted by the vehicle too: `<key>.kind.<kind>`, `<key>.def.<vehicle id>`, `<key>.of.<who usually drives one>`. */
@@ -38,6 +41,8 @@ export const BY_VEHICLE = ['drive', 'fly', 'taken', 'blown'] as const;
 /** `key` is one that is counted in `stats[map]` (a family's prefix too, ending in a dot: `drive.def.`). */
 export function knownStat(map: keyof typeof STAT_KEYS, key: string): boolean {
   if ((STAT_KEYS[map] as readonly string[]).includes(key)) return true;
+  // the streets come to in each neighbourhood: `street.in.<neighbourhood id>`
+  if (map === 'n' && key.startsWith('street.in.')) return key === 'street.in.' || DISTRICTS.some((d) => `street.in.${d.id}` === key);
   const [base, by, what, ...rest] = key.split('.');
   if (rest.length || by === undefined || what === undefined) return false;
   if (map === 'best') return base === 'speed' && by === 'kind' && (VEHICLE_KINDS as readonly string[]).includes(what);
@@ -47,9 +52,6 @@ export function knownStat(map: keyof typeof STAT_KEYS, key: string): boolean {
   if (by === 'def') return VEHICLES.some((d) => d.id === what);
   return by === 'of' && VEHICLES.some((d) => d.driver === what);
 }
-
-/** How a street is kept as come to: its name in its neighbourhood (names repeat across Sofia), short. */
-export const streetKey = (name: string, district: string): string => hashStr(`${name}|${district}`).toString(36);
 
 /** `best` top speed keys by kind, made once. */
 const SPEED_KEYS = Object.fromEntries(VEHICLE_KINDS.map((k) => [k, `speed.kind.${k}`])) as Record<VehicleKind, string>;
@@ -76,6 +78,8 @@ const STREET_HOLD = 1;
 /** A flight counts (its take-off, then its landing) once it has been up this long (s) or this high (m): not a hop. */
 const FLIGHT_TIME = 5;
 const FLIGHT_HEIGHT = 10;
+/** How often the sights round a player are looked for (s). */
+const SIGHT_LOOK = 0.25;
 
 /**
  * Counting what a player does, into `s.stats` (kept in their save): the generic counters
@@ -99,7 +103,10 @@ const FLIGHT_HEIGHT = 10;
  * once, `escape` the most got away from, `height` metres up, `wheelieTime` the longest (s).
  *
  * `seen` (on the ground only): `district` the neighbourhoods been in (`DistrictNotice`),
- * `street` the streets been along (`streetKey`: a name in a neighbourhood).
+ * `street` the streets been along (`streetKey`: a name in a neighbourhood; how many in
+ * each: `n['street.in.<neighbourhood>']`), and by kind the sights found (`park`,
+ * `monument`… : `g.sights`, `SIGHT_REACH`); `achievement` those earned (`game/Achievements.ts`).
+ * Whatever is new is told on the player's bus (`SEEN`).
  *
  * Every key is in `STAT_KEYS` / `BY_VEHICLE`.
  */
@@ -120,6 +127,8 @@ export class Tally {
   private flight = false;
   private fromGround = false;
   private health = 0;
+  /** Seconds to the next look for sights round the player. */
+  private lookFor = 0;
   /** The street the player is along, for how long, and whether it was noted. */
   private street = '';
   private streetFor = 0;
@@ -171,6 +180,11 @@ export class Tally {
     return true;
   }
 
+  /** Note it, and tell the player's bus when it is new (`district`: the neighbourhood it is in). */
+  private found(kind: string, id: string, district: string): void {
+    if (this.saw(kind, id)) this.s.bus.emit('SEEN', { kind, id, district });
+  }
+
   /** At the end of the player's side of the step: where they went and how. */
   update(dt: number): void {
     const s = this.s;
@@ -199,8 +213,13 @@ export class Tally {
 
     const up = !!v && airborne(v);
     const here = s.districtNotice.here;
-    if (!up && here) this.saw('district', here);
+    if (!up && here) this.found('district', here, here);
     if (!up && !p.indoor && m > 0) this.along(s.gps.streetName, here, dt);
+    this.lookFor -= dt;
+    if (!up && !p.indoor && this.lookFor <= 0) {
+      this.lookFor = SIGHT_LOOK;
+      for (const sight of s.g.sights.at(body.x, body.y)) this.found(sight.kind, sight.id, sight.district);
+    }
     if (s.wanted.level > 0) this.best('stars', s.wanted.level);
   }
 
@@ -223,7 +242,10 @@ export class Tally {
     this.streetFor += dt;
     if (!name || this.streetNoted || this.streetFor < STREET_HOLD) return;
     this.streetNoted = true;
-    this.saw('street', streetKey(name, district));
+    const key = streetKey(name, district);
+    if (!this.saw('street', key)) return;
+    if (district) this.add(`street.in.${district}`);
+    this.s.bus.emit('SEEN', { kind: 'street', id: key, district });
   }
 
   private driving(v: Vehicle, m: number, dt: number): void {

@@ -165,6 +165,16 @@ describe('Architecture', () => {
     }
   });
 
+  it("keeps Sofia's sights out of a player's page: only what steps the world loads them", () => {
+    for (const f of ALL) {
+      if (f === 'src/data/sightsData.ts' || f === 'src/main.ts') continue;
+      expect(code(f), `${f}: the sights are the server's (server/sharedWorld.ts); a page is told how many (WorldTold.sights)`).not.toMatch(/sightsData/);
+    }
+    // a game alone (automated runs) loads them itself, by a dynamic import: never in the page's own bundle
+    expect(code('src/main.ts').match(/sightsData/g)).toHaveLength(1);
+    expect(code('src/main.ts')).toMatch(/if \(solo\) [^\n]*await import\('\.\/data\/sightsData'\)/);
+  });
+
   it('takes places and their photos only from our server: the page never asks a source', () => {
     for (const f of ALL) {
       const text = code(f);
