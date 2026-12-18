@@ -12,7 +12,7 @@
  * Needs the Chromium build that matches playwright-core (`npx playwright-core install chromium`).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import jpeg from 'jpeg-js';
 import { chromium } from 'playwright-core';
@@ -36,7 +36,7 @@ mkdirSync(outDir, { recursive: true });
 const gamePort = 18000 + Math.floor(Math.random() * 2000);
 process.env.GAME_SERVER_PORT = String(gamePort);
 const gameServer = existsSync(`${root}dist-server/main.js`)
-  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles` }, stdio: ['ignore', 'pipe', 'pipe'] })
+  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles`, PLAYERS_DIR: `${outDir}/players` }, stdio: ['ignore', 'pipe', 'pipe'] })
   : null;
 let gameLog = '';
 gameServer?.stdout.on('data', (d) => (gameLog += d));
@@ -1347,9 +1347,10 @@ async function sharedChecks() {
     }
   };
   for (let i = 0; i < 100 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
-  const join = async (name, before) => {
+  /** A browser of its own (another device) on the menu, its name form open. */
+  const opened = async (before, arg) => {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
-    if (before) await ctx.addInitScript(before);
+    if (before) await ctx.addInitScript(before, arg);
     const p = await ctx.newPage();
     watch(p);
     await p.goto(shared0);
@@ -1359,11 +1360,24 @@ async function sharedChecks() {
       return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
     });
     if (b) await p.mouse.click(b.x, b.y);
-    await p.waitForSelector('form input', { timeout: 5000 }).catch(() => {});
-    await p.fill('form input', name).catch(() => {});
+    return { ctx, p, ok: !!b };
+  };
+  /** The name and PIN typed and Enter: 'in', or what the form says when it comes back. */
+  const ask = async (p, name, pin) => {
+    await p.waitForSelector('form input[name=pin]', { timeout: 5000 }).catch(() => {});
+    await p.fill('form input[name=name]', name).catch(() => {});
+    await p.fill('form input[name=pin]', pin).catch(() => {});
     await p.keyboard.press('Enter');
+    return p
+      .waitForFunction(() => (window.__game.shared && window.__me.state === 'playing' ? 'in' : document.querySelector('form')?.textContent.match(/Грешен ПИН|вече играе|заключено|ПИН-ът е|лесно/)?.[0]) || null, null, { timeout: 20000, polling: 100 })
+      .then((h) => h.jsonValue(), () => 'nothing');
+  };
+  const join = async (name, before, pin = '4071') => {
+    const { ctx, p, ok } = await opened(before);
+    await ask(p, name, pin);
     await p.waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && !!window.__me.player.vehicle, null, { timeout: 20000, polling: 100 }).catch(() => {});
-    return { ctx, p, ok: !!b && (await p.evaluate(() => window.__game.shared && !!window.__me.player.vehicle)) };
+    const banner = await p.evaluate(() => window.__me.messages.banner?.title ?? '');
+    return { ctx, p, banner, ok: ok && (await p.evaluate(() => window.__game.shared && !!window.__me.player.vehicle)) };
   };
   // the page as a player opens it: one way in, the shared world, and Enter takes it
   {
@@ -1396,8 +1410,18 @@ async function sharedChecks() {
     if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
     sessionStorage.setItem('smoke.crumb', '1');
   });
-  const b = await join('Боби');
-  check('shared world: the menu offers it, a name and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  const b = await join('Боби', null, '2468');
+  check('shared world: the menu offers it, a name and a PIN and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  check('players: a name new to the server is made with its PIN, and told so', a.banner === 'НОВ ИГРАЧ' && /joined: Ана \(new\)/.test(gameLog), JSON.stringify({ banner: a.banner }));
+  // a name plays only once at a time: another device asking for it is told so
+  {
+    const t = await opened();
+    const said = await ask(t.p, 'боби', '2468');
+    check('players: a name that plays now is not taken by another device', said === 'вече играе', said);
+    const easy = await ask(t.p, 'Цеци', '1111');
+    check('players: a new name is never made with a PIN anyone would try first', easy === 'лесно', easy);
+    await shut(t.ctx);
+  }
   const goneLine = gameLog.split('\n').find((l) => l.startsWith('[gone]')) ?? '';
   check('a page that ended without a word (a phone killed the tab): the next one tells the server, once', /"step":3/.test(goneLine) && /"played":90/.test(goneLine) && gameLog.split('[gone]').length === 2, goneLine);
   check('shared world: the server counts both players', (await health())?.players === 2, JSON.stringify(await health()));
@@ -1653,8 +1677,42 @@ async function sharedChecks() {
     JSON.stringify({ why, walked, inBeside, riding, heldIn, moved: +rode.moved.toFixed(1), with: +rode.with.toFixed(2), gotOff }),
   );
 
+  // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has
+  {
+    const kept = await a.p.evaluate(() => localStorage.getItem('poligona-nights-pins'));
+    const cash = await a.p.evaluate(() => window.__me.player.cash);
+    await a.p.evaluate(() => (window.__client.frame = () => {}));
+    const t = await opened((pins) => localStorage.setItem('poligona-nights-pins', pins), kept);
+    let said = '';
+    for (let i = 0; i < 8 && said !== 'in'; i++) {
+      await t.p.waitForTimeout(1000);
+      said = await ask(t.p, 'Ана', '4071');
+    }
+    await t.p.waitForFunction(() => window.__me.player.cash > 0, null, { timeout: 10000 }).catch(() => {});
+    const now = await t.p.evaluate(() => ({ name: window.__me.name, cash: window.__me.player.cash }));
+    const one = (await health())?.players;
+    check('players: the same device on a new line takes over its name from a line gone quiet, with what the player has', said === 'in' && now.name === 'Ана' && now.cash >= cash && one === 2 && /Ана came back on a new line/.test(gameLog), JSON.stringify({ said, ...now, was: cash, players: one, kept: !!kept }));
+    await shut(t.ctx);
+  }
   await shut(a.ctx);
   await shut(b.ctx);
+
+  // Ана comes back on another device: a wrong PIN is refused, the right one brings what the server kept of her
+  {
+    const t = await opened();
+    const wrong = await ask(t.p, 'ана', '9999');
+    const right = await ask(t.p, 'ана', '4071');
+    await t.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
+    const back = await t.p.evaluate(() => ({ name: window.__me.name, time: window.__me.stats.n.time ?? 0, earned: window.__me.stats.seen.achievement?.length ?? 0, banner: window.__me.messages.banner?.title ?? '', pins: localStorage.getItem('poligona-nights-pins') }));
+    const files = existsSync(`${outDir}/players`) ? readdirSync(`${outDir}/players`).length : 0;
+    const kept = (await health())?.kept;
+    check(
+      'players: a wrong PIN is refused; the right one, on another device, brings the progress the server kept',
+      wrong === 'Грешен ПИН' && right === 'in' && back.name === 'Ана' && back.time >= told.time && back.earned >= told.earned && back.banner !== 'НОВ ИГРАЧ' && /"ана":\{"pin":"4071","device":"[\w-]{10,}"\}/.test(back.pins ?? '') && files >= 2 && kept?.failed === 0,
+      JSON.stringify({ wrong, right, ...back, files, kept }),
+    );
+    await shut(t.ctx);
+  }
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
   {
@@ -1679,6 +1737,12 @@ async function sharedChecks() {
     });
     await p.screenshot({ path: `${outDir}/10-phone-name.jpg`, type: 'jpeg', quality: 80 });
     check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits, JSON.stringify(typed));
+    // the PIN on the same keyboard, turned to digits
+    await p.tap('form input[name=pin]').catch(() => {});
+    for (const k of ['3', '9', '1', '7', '5']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    const pinPad = await p.evaluate(() => ({ pin: document.querySelector('form input[name=pin]')?.value, readOnly: !!document.querySelector('form input[name=pin]')?.readOnly, keys: document.querySelectorAll('form [data-key]').length }));
+    await p.screenshot({ path: `${outDir}/10b-phone-pin.jpg`, type: 'jpeg', quality: 80 });
+    check('phone: the PIN is typed on the same keyboard, digits only, four of them', pinPad.pin === '3917' && pinPad.readOnly && pinPad.keys === 11, JSON.stringify(pinPad));
     await p.tap('form button[type=submit]').catch(() => {});
     const joined = await p
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })

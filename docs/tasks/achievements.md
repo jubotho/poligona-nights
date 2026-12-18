@@ -30,9 +30,9 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
 - **Rewards are `Action`s** (`src/data/actions.ts`), so an achievement can give anything
   a quest can; things only an achievement gives (a paint, a horn, a title, a car in the
   garage) are what makes them worth chasing.
-- **Kept in the save** like cash; the server tells the browser only what is new (sets of
-  ids grow large: never sent whole each time). Carried to another device by the player's
-  name and a PIN of 4 digits.
+- **Kept in the save** like cash, which the server keeps for each player (`server/players.ts`);
+  the server tells the browser only what is new (sets of ids grow large: never sent whole
+  each time). Carried to another device by the player's name and a PIN of 4 digits.
 - **Peaceful to people**: every mischief with machines may count, nothing done to a person.
 - Every word in Bulgarian (`TEXT` or the data), reachable by touch (a button in
   `src/data/phone.ts`, or one of a menu's: the stats page is ❚❚ → СТАТИСТИКА), a smoke step
@@ -73,6 +73,13 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    player's profile, achievements for two.
 5. **Carried and compared.** The player's name and a 4-digit PIN carry progress to another
    device (the server counts wrong tries, so a PIN cannot be guessed by trying); the server
-   remembers players, so leaderboards and "first on the server" can be.
+   remembers players, so leaderboards and "first on the server" can be. Done before
+   stages 3 and 4, at the owner's word: the name and the PIN (`server/players.ts`: a name
+   new to the server is made with the PIN it brings, never an easy one, and its browser's
+   save; wrong PINs shut it for longer each time, but never to a device it was let in on),
+   the progress kept by the server in DynamoDB
+   (`server/playerStores.ts`, `npm run players-table`), written every minute, on leaving
+   and when the server stops; the PIN on the name form, on a phone's own keyboard too.
+   Still to come: the leaderboards and "first on the server".
 6. **Challenges.** A daily and a weekly one, the same for everyone (from the date), a streak
    that never punishes a missed day.

@@ -19,6 +19,8 @@
  *   MAP_DIR             the baked map (`npm run bake-map`): SITE_DIR/map, else ../site/map next to
  *                       this file (a deployed build), else public/map
  *   SITE_DIR            the built page (only for its map/)
+ *   PLAYERS_TABLE       the DynamoDB table of the players it remembers (AWS_REGION), else
+ *   PLAYERS_DIR         a folder for them (server/.cache/players): server/playerStores.ts
  */
 import { fork } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -31,6 +33,8 @@ import type { FilesHealth, FilesWord } from './files';
 import { mapIndex } from './mapFiles';
 import { StoreFacts } from './placeFacts';
 import { PlaceStore } from './places';
+import { playerStoreOf } from './playerStores';
+import { Players } from './players';
 import { SharedWorld, loadWorld } from './sharedWorld';
 
 const env = process.env;
@@ -45,7 +49,9 @@ else runWorld();
 function runWorld(): void {
   const mapDir = mapDirOf(env);
   const world = loadWorld(mapDir);
-  const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, mapIndex(mapDir)?.id);
+  const known = new Players(playerStoreOf(env));
+  const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, known, mapIndex(mapDir)?.id);
+  console.log(`players: kept in ${known.store.label}`);
   // what jobs tell of the places they send you to (hours, photos…): the store, read here at once
   shared.game.places.facts = new StoreFacts(new PlaceStore({ db: placesDbOf(env) }));
   console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);
@@ -72,7 +78,7 @@ function runWorld(): void {
   const health = (req: IncomingMessage, res: ServerResponse): boolean => {
     if (req.url !== '/health') return false;
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, players: shared.players, world: shared.metrics.last, files: filesPort ? (told ? 'own process' : 'down') : 'here', ...(told ?? files.health) }));
+    res.end(JSON.stringify({ ok: true, players: shared.players, kept: { in: known.store.label, failed: known.failed }, world: shared.metrics.last, files: filesPort ? (told ? 'own process' : 'down') : 'here', ...(told ?? files.health) }));
     return true;
   };
   const server = fileServer(files, (bytes) => shared.metrics.http(bytes), health);
@@ -94,6 +100,25 @@ function runWorld(): void {
     sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws));
   });
   shared.start();
+
+  // stopped (a deploy restarts the server): what everyone has is written before it goes
+  let stopping = false;
+  const stop = (signal: string): void => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`world: ${signal}: keeping what everyone playing has, then stopping`);
+    shared.stop();
+    const late = setTimeout(() => {
+      console.log('world: the store of players did not answer in time: stopping');
+      process.exit(1);
+    }, 10_000);
+    void known.flush().then(() => {
+      clearTimeout(late);
+      process.exit(0);
+    });
+  };
+  process.once('SIGTERM', () => stop('SIGTERM'));
+  process.once('SIGINT', () => stop('SIGINT'));
 
   const port = Number(env.PORT) || 8080;
   server.listen(port, host, () => {

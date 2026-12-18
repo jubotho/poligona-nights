@@ -33,7 +33,7 @@ const q = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1,
 function bot(k) {
   const ws = new WebSocket(url);
   const b = { k, ws, joined: false, seq: 1, at: 0, acc: 0, pacing: Pacing ? new Pacing() : null, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${k + 1}`, save: null, touch: false })));
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${k + 1}`, pin: '7391', save: null, touch: false })));
   ws.on('message', (data) => {
     const text = String(data);
     const msg = JSON.parse(text);

@@ -84,13 +84,19 @@ export class Session {
 
   save(): void {
     if (this.hold) return;
+    this.hasSave = SaveSystem.save(this.data());
+    this.sinceSave = 0;
+  }
+
+  /** What this player has, as a save: kept in the browser, and by the game server for a player of the shared world. */
+  data(): Omit<SaveData, 'version' | 'savedAt'> {
     const s = this.s;
     const p = s.player;
-    this.hasSave = SaveSystem.save({
+    return {
       cash: p.cash, completedQuests: [...s.quests.completed],
       flags: s.flags, stats: s.stats, hour: s.g.clock.hour, day: s.g.clock.day, muted: s.audio.muted, garage: s.garage.snapshot(),
-    });
-    this.sinceSave = 0;
+      ...(s.g.shared && s.name ? { name: s.name } : {}),
+    };
   }
 
   /** Save now and then, never in the middle of a mission or a respawn. */

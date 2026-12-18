@@ -6,7 +6,9 @@ import { InputManager } from './core/InputManager';
 import { SaveSystem } from './core/SaveSystem';
 import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
-import { askName } from './render/JoinForm';
+import { askName, forgetPin, rememberPin } from './render/JoinForm';
+import { nameKey } from './net/names';
+import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
 import { leaveCrumbs } from './core/Breadcrumb';
 import { TOUCH_FIRST } from './core/Device';
@@ -160,8 +162,10 @@ async function boot(): Promise<void> {
 async function joinShared(world: WorldMap, mapId: string, input: InputManager, audio: AudioSynth, renderer: Renderer, play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void): Promise<void> {
   let error = '';
   for (;;) {
-    const name = await askName(error);
-    if (!name) return;
+    const asked = await askName(error);
+    if (!asked) return;
+    const { pin, device } = asked;
+    let name = asked.name;
     const net = new NetClient();
     if (!(await net.opened())) {
       error = TEXT.net.unreachable;
@@ -171,24 +175,55 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
     let you = 0;
     let serverMap = mapId,
       serverBuild = __BUILD__;
-    const answer = await new Promise<'welcome' | 'full' | 'name' | 'closed'>((done) => {
+    let left = 0,
+      wait = 0,
+      fresh = false,
+      given = '';
+    // this browser's save goes along only to its own name, or with no name (from before names had PINs):
+    // a name new to the server keeps it, never another player's on the same device
+    const save = SaveSystem.load();
+    const aside = SaveSystem.aside();
+    const brought = save && (!save.name || nameKey(save.name) === nameKey(name)) ? save : aside;
+    const answer = await new Promise<Refusal | 'welcome' | 'closed'>((done) => {
       net.onMessage((m) => {
         if (m.t === 'welcome') {
           told = m.told;
           you = m.you;
+          name = m.name;
           serverMap = m.map;
           serverBuild = m.build;
+          fresh = !!m.fresh;
+          given = m.device ?? '';
           done('welcome');
-        } else if (m.t === 'refused') done(m.reason);
+        } else if (m.t === 'refused') {
+          left = m.left ?? 0;
+          wait = m.wait ?? 0;
+          done(m.reason);
+        }
       });
       void net.closed().then(() => done('closed'));
-      net.send({ t: 'join', name, save: SaveSystem.load(), touch: input.touch });
+      net.send({ t: 'join', name, pin, ...(device ? { device } : {}), save: brought, touch: input.touch });
     });
     if (answer !== 'welcome') {
       net.close();
-      error = answer === 'full' ? TEXT.net.full : answer === 'name' ? TEXT.net.badName : TEXT.net.unreachable;
+      // a remembered PIN the server calls wrong is forgotten; a shut name forgets nothing (the PIN may be right)
+      if (answer === 'pin') forgetPin(name, pin);
+      error = {
+        full: TEXT.net.full,
+        name: TEXT.net.badName,
+        pin: TEXT.net.wrongPin(name, left),
+        weak: TEXT.net.weakPin,
+        locked: TEXT.net.locked(wait),
+        here: TEXT.net.here(name),
+        down: TEXT.net.down,
+        closed: TEXT.net.unreachable,
+      }[answer];
       continue;
     }
+    rememberPin(name, pin, given);
+    // the progress is the server's from now on: a save of no name that did not go to a new name is put aside for one
+    if (fresh && brought && brought === aside) SaveSystem.dropAside();
+    if (!fresh && save && !save.name) SaveSystem.putAside(save);
     // the server is of another build than this page (a deploy since it loaded, or a page kept
     // from before): load the newest page, once a build, by an address no cache has kept.
     // In development the page is always the checkout's own, whatever the server was built from.

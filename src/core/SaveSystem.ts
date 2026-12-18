@@ -1,6 +1,11 @@
 import type { GarageCar } from '../game/Garage';
 
 const KEY = 'poligona-nights-save-v1';
+/**
+ * A save of no name (from before names had PINs) put aside when this browser came in under a
+ * name the server already knew: kept for a name new to the server, never overwritten.
+ */
+const ASIDE = 'poligona-nights-save-aside';
 
 /**
  * What a player has done, counted where the world is stepped (`game/Tally.ts`, which says
@@ -29,6 +34,12 @@ export interface SaveData {
   muted: boolean;
   /** The cars the player bought, where they were left. */
   garage: GarageCar[];
+  /**
+   * Whose progress it is: the name played under in the shared world. A browser brings its
+   * save only to a name of its own (or a save of no name, from before), never to another
+   * player's on the same device.
+   */
+  name?: string;
   savedAt: number;
 }
 
@@ -134,7 +145,8 @@ export function parseSave(raw: unknown): SaveData | null {
         ...(typeof data.day === 'number' && Number.isFinite(data.day) ? { day: data.day } : {}),
         muted: !!data.muted,
         garage: Array.isArray(data.garage) ? data.garage : [],
-        savedAt: data.savedAt ?? 0,
+        ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
+        savedAt: typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) ? data.savedAt : 0,
   };
 }
 
@@ -158,6 +170,31 @@ export const SaveSystem = {
   },
   exists(): boolean {
     return this.load() !== null;
+  },
+  /** The save put aside (`ASIDE`), if any. */
+  aside(): SaveData | null {
+    try {
+      const raw = storage()?.getItem(ASIDE);
+      return raw ? parseSave(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  },
+  /** Puts `save` aside, unless one is already (the first is the one from before). */
+  putAside(save: SaveData): void {
+    try {
+      if (!storage()?.getItem(ASIDE)) storage()?.setItem(ASIDE, JSON.stringify(save));
+    } catch {
+      /* storage blocked */
+    }
+  },
+  /** The save put aside went to a new name. */
+  dropAside(): void {
+    try {
+      storage()?.removeItem(ASIDE);
+    } catch {
+      /* ignore */
+    }
   },
   clear(): void {
     try {

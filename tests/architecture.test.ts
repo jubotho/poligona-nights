@@ -175,6 +175,12 @@ describe('Architecture', () => {
     expect(code('src/main.ts')).toMatch(/if \(solo\) [^\n]*await import\('\.\/data\/sightsData'\)/);
   });
 
+  it("keeps the players the server remembers on the server: no page holds their store, a PIN's hash or AWS", () => {
+    for (const f of ALL) {
+      expect(code(f), `${f}: the players are kept by the server (server/players.ts, server/playerStores.ts)`).not.toMatch(/@aws-sdk|from '\.\.?\/(\.\.\/)*server\/|node:crypto|PLAYERS_TABLE/);
+    }
+  });
+
   it('takes places and their photos only from our server: the page never asks a source', () => {
     for (const f of ALL) {
       const text = code(f);

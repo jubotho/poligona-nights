@@ -30,18 +30,35 @@ export interface StepCmd {
 }
 
 export type ClientMsg =
-  /** Come into the shared world as `name`, with what this browser has saved. */
-  | { t: 'join'; name: string; save: SaveData | null; touch: boolean }
+  /**
+   * Come into the shared world as `name` with its PIN (`PLAYERS`), and what this browser has
+   * saved: kept only by a name that comes for the first time (a game alone has no PIN).
+   * `device`: what the server gave this browser for the name when it last let it in (a
+   * shut name still takes it, and it may take the name over from a line that went quiet).
+   */
+  | { t: 'join'; name: string; pin?: string; device?: string; save: SaveData | null; touch: boolean }
   /** Steps `seq` .. `seq + steps.length - 1`, and what the player did since the last message. */
   /** `steps` are for steps `seq`, `seq + 1`…; each intent names the step it happened before. */
   | { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [step: number, it: Intent][] }
   /** Still here (a hidden page draws no frames, so sends no steps). */
   | { t: 'ping' };
 
+export type Refusal = 'full' | 'name' | 'pin' | 'weak' | 'locked' | 'here' | 'down';
+
 export type ServerMsg =
   /** You are in, as `name`; the map the server plays on (its bake's id) and what it placed on it. */
-  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold }
-  | { t: 'refused'; reason: 'full' | 'name' }
+  /**
+   * `fresh`: the name came for the first time, and is theirs from now on with this PIN;
+   * `device`: this browser's for the name, to bring next time. A page of a build before
+   * PINs is answered with `you: 0`, only so that it loads the newest page.
+   */
+  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold; fresh?: boolean; device?: string }
+  /**
+   * Not in: the world is full, the name is no name, the PIN is wrong (`left` tries before the
+   * name is shut), too easy for a new name, the name is shut (`wait` minutes more), it plays
+   * now, or the server cannot reach the players it remembers.
+   */
+  | { t: 'refused'; reason: Refusal; left?: number; wait?: number }
   | Snapshot;
 
 /**
