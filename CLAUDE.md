@@ -191,11 +191,12 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Shared clock, single owners.** In the shared world a quest's `setTime` action moves
   the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
 - **A new name trusts the browser's save.** The first time a name comes, the save its
-  browser brings (cash, garage, missions, checked only for shape) becomes its progress;
+  browser brings (cash, garage, missions, where they are, checked only for shape) becomes its progress;
   only after that is it the server's. And only each name's wrong PINs are counted (behind
   the CDN the server does not see a player's address): one PIN tried on many names finds
   someone in time. Fine for family and friends, not for strangers. A crash of the server
-  loses up to `PLAYERS.keepEvery` of everyone's play since the last write.
+  loses up to `PLAYERS.keepEvery` (20 s) of everyone's play since the last write; a stop
+  (a deploy) writes everyone first.
 - **A paused player in the shared world** (paused, on the map or in photo mode: the server
   hears only `halt`) stands still and solid, and the police leave them be: races and tag
   will need a paused player to be a ghost.
@@ -449,7 +450,9 @@ and reachable by road).
   up the steps it missed (`server/pace.ts`), and a browser tells the server's time from
   an average of when snapshots came (`NET.clock`), never from one that came late.
   A player's progress is the server's: their name and PIN bring it from the store
-  (`server/players.ts`), written while they play and when they go; the browser keeps a
+  (`server/players.ts`), written while they play and when they go, with where they are
+  (`game/Whereabouts.ts`: on foot, at a room's door, or behind the wheel of their own car,
+  so they come back there after closing the page or a restart of the server); the browser keeps a
   copy stamped with the name and brings it only to a name new to the server. Only the
   server moves the hour.
 - **Hosting.** The page, the tiles and the game server all live on one machine

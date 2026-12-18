@@ -3,9 +3,15 @@ import { SaveSystem, emptyStats } from '../core/SaveSystem';
 import type { SaveData } from '../core/SaveSystem';
 import { DAY_CYCLE } from '../data/timeOfDay';
 import type { Slot } from './Slot';
+import type { SavedPlace } from './Whereabouts';
 
 /** Seconds of quiet play between autosaves. */
 const AUTOSAVE_EVERY = 25;
+
+function placeOf(s: Slot): { place?: SavedPlace } {
+  const place = s.whereabouts.now();
+  return place ? { place } : {};
+}
 
 /** Starting, continuing and saving a game. */
 export class Session {
@@ -72,7 +78,7 @@ export class Session {
     s.messages.notify(TEXT.notice.restored, '#7ee081');
   }
 
-  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their title, their cars. */
+  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their title, their cars, where they were. */
   restore(save: SaveData): void {
     const s = this.s;
     s.player.cash = Math.max(0, Math.round(save.cash));
@@ -83,6 +89,7 @@ export class Session {
     // only one they earned
     s.title = save.title && save.stats.seen.achievement?.includes(save.title) ? save.title : '';
     s.garage.restore(save.garage);
+    s.whereabouts.restore(save.place);
   }
 
   save(): void {
@@ -100,6 +107,7 @@ export class Session {
       flags: s.flags, stats: s.stats, hour: s.g.clock.hour, day: s.g.clock.day, muted: s.audio.muted, garage: s.garage.snapshot(),
       ...(s.g.shared && s.name ? { name: s.name } : {}),
       ...(s.title ? { title: s.title } : {}),
+      ...placeOf(s),
     };
   }
 

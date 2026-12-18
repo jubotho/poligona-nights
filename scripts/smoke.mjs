@@ -35,12 +35,16 @@ mkdirSync(outDir, { recursive: true });
 // the game server of the shared world (built by `check`), on a port of its own; the page reaches it through Vite's /ws
 const gamePort = 18000 + Math.floor(Math.random() * 2000);
 process.env.GAME_SERVER_PORT = String(gamePort);
-const gameServer = existsSync(`${root}dist-server/main.js`)
-  ? spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles`, PLAYERS_DIR: `${outDir}/players` }, stdio: ['ignore', 'pipe', 'pipe'] })
-  : null;
 let gameLog = '';
-gameServer?.stdout.on('data', (d) => (gameLog += d));
-gameServer?.stderr.on('data', (d) => (gameLog += d));
+/** The game server, started again on the same port and with the same players' store (`restartServer`). */
+const startServer = () => {
+  if (!existsSync(`${root}dist-server/main.js`)) return null;
+  const s = spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles`, PLAYERS_DIR: `${outDir}/players` }, stdio: ['ignore', 'pipe', 'pipe'] });
+  s.stdout.on('data', (d) => (gameLog += d));
+  s.stderr.on('data', (d) => (gameLog += d));
+  return s;
+};
+let gameServer = startServer();
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, strictPort: false } });
 await server.listen();
@@ -1364,6 +1368,32 @@ async function sharedChecks() {
     }
   };
   for (let i = 0; i < 100 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
+  /** The server stops as a deploy stops it (SIGTERM: it writes what everyone has first) and starts again. */
+  const restartServer = async () => {
+    const old = gameServer;
+    const gone = new Promise((done) => old.once('exit', done));
+    old.kill('SIGTERM');
+    const code = await Promise.race([gone, new Promise((done) => setTimeout(() => done('still running'), 30000))]);
+    gameServer = startServer();
+    for (let i = 0; i < 600 && !(await health()); i++) await new Promise((r) => setTimeout(r, 100));
+    return code;
+  };
+  /** Where this page's player is (their car, if they are in one) as the server last told it. */
+  const placeOf = () => {
+    const p = window.__me.player, v = p.vehicle, b = v ?? p;
+    return { x: b.x, y: b.y, car: v?.def.id ?? '' };
+  };
+  /** `placeOf` once the server has told this page where its player is (until then they stand at the origin), near `was` if given. */
+  const toldPlace = async (p, was = null) => {
+    await p
+      .waitForFunction((was) => {
+        const b = window.__me.player.vehicle ?? window.__me.player;
+        return (b.x !== 0 || b.y !== 0) && (!was || Math.hypot(b.x - was.x, b.y - was.y) < 6 * 14);
+      }, was, { timeout: 15000, polling: 100 })
+      .catch(() => {});
+    return p.evaluate(placeOf);
+  };
+  const apart = (p, q) => (p && q ? Math.hypot(p.x - q.x, p.y - q.y) / 14 : Infinity);
   /** A browser of its own (another device) on the menu, its name form open. */
   const opened = async (before, arg) => {
     const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
@@ -1371,7 +1401,8 @@ async function sharedChecks() {
     const p = await ctx.newPage();
     watch(p);
     await p.goto(shared0);
-    await p.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
+    // a page of its own loads the menu's game afresh: on a slow machine (a laptop saving its battery) that takes a while
+    await p.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 60000 });
     const b = await p.evaluate(() => {
       const b = window.__me.ui.buttons.find((b) => b.id === 'shared');
       return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
@@ -1760,6 +1791,8 @@ async function sharedChecks() {
     JSON.stringify(two),
   );
 
+  /** Where Ана was when she closed her last page. */
+  let anaLeft = null;
   // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has
   {
     const kept = await a.p.evaluate(() => localStorage.getItem('poligona-nights-pins'));
@@ -1775,6 +1808,7 @@ async function sharedChecks() {
     const now = await t.p.evaluate(() => ({ name: window.__me.name, cash: window.__me.player.cash }));
     const one = (await health())?.players;
     check('players: the same device on a new line takes over its name from a line gone quiet, with what the player has', said === 'in' && now.name === 'Ана' && now.cash >= cash && one === 2 && /Ана came back on a new line/.test(gameLog), JSON.stringify({ said, ...now, was: cash, players: one, kept: !!kept }));
+    anaLeft = await toldPlace(t.p);
     await shut(t.ctx);
   }
   await shut(a.ctx);
@@ -1794,7 +1828,28 @@ async function sharedChecks() {
       wrong === 'Грешен ПИН' && right === 'in' && back.name === 'Ана' && back.time >= told.time && back.earned >= told.earned && back.banner !== 'НОВ ИГРАЧ' && /"ана":\{"pin":"4071","device":"[\w-]{10,}"\}/.test(back.pins ?? '') && files >= 2 && kept?.failed === 0,
       JSON.stringify({ wrong, right, ...back, files, kept }),
     );
+    // she closed her page in her car somewhere in the city: she comes back there, in the same car (not at the start)
+    const here = await toldPlace(t.p, anaLeft);
+    check('players: closing the page and coming back, a player is where they were, in the same car', (anaLeft?.x || anaLeft?.y) && apart(here, anaLeft) < 6 && here.car === anaLeft?.car, JSON.stringify({ left: anaLeft, here, metres: +apart(here, anaLeft).toFixed(1) }));
+    // she drives on a little, then the server stops (as a deploy stops it) and starts again: it wrote where she was as it stopped
+    await t.p.evaluate(() => window.__me.input.hold('up', true));
+    await t.p.waitForTimeout(1200);
+    await t.p.evaluate(() => window.__me.input.hold('up', false));
+    await t.p.waitForTimeout(3000);
+    const moved = await toldPlace(t.p);
+    // her line goes with the server: what this page says meanwhile is no error of the game
+    closing.add(t.p);
+    const stopped = await restartServer();
     await shut(t.ctx);
+    const u = await opened();
+    const again = await ask(u.p, 'Ана', '4071');
+    const after = await toldPlace(u.p, moved);
+    check(
+      'players: the server stops and starts again: a player comes back where they were when it stopped, in the same car',
+      stopped === 0 && again === 'in' && apart(moved, here) > 2 && apart(after, moved) < 6 && after.car === moved.car,
+      JSON.stringify({ stopped, again, drove: +apart(moved, here).toFixed(1), metres: +apart(after, moved).toFixed(1), car: [moved.car, after.car] }),
+    );
+    await shut(u.ctx);
   }
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)

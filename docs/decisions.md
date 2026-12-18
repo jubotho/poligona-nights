@@ -12,6 +12,19 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-19
+
+**A player comes back where they were.** The owner: "играта не ми пази местоположението,
+излизам влизам и не съм на старото ми място / това трябва да оцелява рестарти на браузер
+както и рестарти на сървър / ок е да е +- 30секунди". So where the player is goes into
+their progress (`place` in the save, `game/Whereabouts.ts`): on foot where they stood, at
+the door of the room they were in, behind the wheel of their own car (home car or bought)
+where they left it; a car taken, or another player's, stays behind and they come back on
+foot beside where it was. The server writes it every `PLAYERS.keepEvery`, now 20 s (it was
+60), when they leave and when it stops, so a crash loses at most that much and a deploy
+nothing. A whole save written every 20 s a player is a few cents a day on DynamoDB even with
+everyone playing; a place written apart from the save would save that and cost more code.
+
 ## 2026-12-18
 
 **Together before the map.** Asked which stage of `docs/tasks/achievements.md` comes next, the

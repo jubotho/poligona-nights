@@ -4,6 +4,7 @@ import { WORLD_CONFIG } from '../data/world';
 import type { Vehicle } from '../entities/Vehicle';
 import { airborne } from '../entities/flight';
 import { freeSpotNear } from './Garage';
+import type { Spot } from '../world/RoomPlacement';
 import type { Slot } from './Slot';
 
 /**
@@ -201,18 +202,35 @@ export class VehicleUse {
    * The home car's place, or (another player's own car stands there: the shared world)
    * the nearest free parking place to it.
    */
-  parkHomeCar(): void {
+  /** Their own car parked at the start, or at `near` (in `color`, else one of its own). */
+  parkHomeCar(near?: Spot, color?: string): void {
     const g = this.s.g;
     const cfg = WORLD_CONFIG.starterVehicle;
     // one of the top cars, picked once: after a wreck the same one is waiting
     this.homeId ||= g.rng.pick(cfg.vehicles);
-    const at = freeSpotNear(g, g.world.resolveAnchor(cfg.at));
+    const at = freeSpotNear(g, near ?? g.world.resolveAnchor(cfg.at));
     g.clearSpot(at.x, at.y);
-    const v = g.spawnVehicle(this.homeId, at.x, at.y, at.angle, { owner: this.s.id });
+    const v = g.spawnVehicle(this.homeId, at.x, at.y, at.angle, { owner: this.s.id, ...(color ? { color } : {}) });
     v.parked = true;
     v.persistent = true;
     v.playerOwned = true;
     this.homeCar = v;
+  }
+
+  /**
+   * Their own car of `model` (one of `starterVehicle.vehicles`) and `color` brought to `at`,
+   * where a save says they left it, in place of the one at the start: null for another model.
+   */
+  moveHomeCar(model: string, color: string, at: Spot): Vehicle | null {
+    if (!WORLD_CONFIG.starterVehicle.vehicles.includes(model)) return null;
+    const old = this.homeCar;
+    if (old) {
+      if (this.s.player.vehicle === old) this.leave(true);
+      old.alive = false;
+    }
+    this.homeId = model;
+    this.parkHomeCar(at, color);
+    return this.homeCar;
   }
 
   // -------------------------------------------------------------------- step
