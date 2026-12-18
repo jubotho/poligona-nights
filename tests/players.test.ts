@@ -120,6 +120,18 @@ describe('the players the server remembers (server/players.ts)', () => {
     expect(brought.ok && brought.save?.cash).toBe(500);
   });
 
+  it('keeps where the player was with their progress: written when they move on, brought back with the name', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 1000);
+    await players.open('Цеци', '4071', save(10));
+    players.keep('Цеци', { ...data(10), place: { x: 1200, y: -340, angle: 0.5, car: { vehicle: 'm5', color: '#223344' } } });
+    await players.flush();
+    players.keep('Цеци', { ...data(10), place: { x: 1500, y: -340, angle: 0.5 } });
+    players.gone('Цеци');
+    const r = await players.open('Цеци', '4071', null);
+    expect(r.ok && r.save?.place).toEqual({ x: 1500, y: -340, angle: 0.5 });
+  });
+
   it('counts wrong PINs and shuts the name, longer each time, even to the right PIN, until the lock passes', async () => {
     let now = 0;
     const players = new Players(new Memory(), () => now);

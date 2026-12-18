@@ -33,6 +33,7 @@ import { Tally } from './Tally';
 import { Achievements } from './Achievements';
 import { PausePage } from './PausePage';
 import { Profile } from './Profile';
+import { Whereabouts } from './Whereabouts';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
 import { VehicleUse } from './VehicleUse';
@@ -106,6 +107,8 @@ export class Slot {
   readonly page: PausePage;
   /** What everyone may see of them (pause → ИГРАЧИТЕ): from their stats, or as told of another player. */
   readonly profile: Profile;
+  /** Where they are, for the save, and back there from one. */
+  readonly whereabouts: Whereabouts;
 
   state: GameState = 'menu';
   mapOpen = false;
@@ -166,6 +169,7 @@ export class Slot {
     this.achievements = new Achievements(this);
     this.page = new PausePage(this);
     this.profile = new Profile(this);
+    this.whereabouts = new Whereabouts(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -187,6 +191,7 @@ export class Slot {
     this.life.reset();
     this.income.reset();
     this.garage.reset();
+    this.whereabouts.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));

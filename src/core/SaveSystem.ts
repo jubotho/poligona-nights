@@ -1,4 +1,5 @@
 import type { GarageCar } from '../game/Garage';
+import type { SavedPlace } from '../game/Whereabouts';
 
 const KEY = 'poligona-nights-save-v1';
 /**
@@ -42,6 +43,8 @@ export interface SaveData {
   name?: string;
   /** The achievement the player goes by (its name under theirs), one they earned; none: no title. */
   title?: string;
+  /** Where they were (`game/Whereabouts.ts`): they come back there. */
+  place?: SavedPlace;
   savedAt: number;
 }
 
@@ -133,6 +136,17 @@ export function cleanStats(raw: unknown): SaveStats {
   return out;
 }
 
+/** A place a save says the player was: numbers, and a car named by short words; else none. */
+function placeIn(raw: unknown): { place?: SavedPlace } {
+  const p = raw as Partial<SavedPlace> | null;
+  if (!p || typeof p !== 'object' || ![p.x, p.y, p.angle].every((n) => typeof n === 'number' && Number.isFinite(n))) return {};
+  const place: SavedPlace = { x: p.x!, y: p.y!, angle: p.angle! };
+  const c = p.car as Partial<NonNullable<SavedPlace['car']>> | undefined;
+  if (c && typeof c === 'object' && typeof c.vehicle === 'string' && c.vehicle.length <= KEY_LENGTH && typeof c.color === 'string' && c.color.length <= 32)
+    place.car = { vehicle: c.vehicle, color: c.color };
+  return { place };
+}
+
 /** A save read back (from this browser, or sent to the game server): null when it is not one. */
 export function parseSave(raw: unknown): SaveData | null {
   const data = raw as Partial<SaveData> | null;
@@ -149,6 +163,7 @@ export function parseSave(raw: unknown): SaveData | null {
         garage: Array.isArray(data.garage) ? data.garage : [],
         ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
         ...(typeof data.title === 'string' && data.title && data.title.length <= KEY_LENGTH ? { title: data.title } : {}),
+        ...placeIn(data.place),
         savedAt: typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) ? data.savedAt : 0,
   };
 }
