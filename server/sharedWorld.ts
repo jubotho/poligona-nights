@@ -21,8 +21,9 @@ import { Pace, STEP, TICK_BUDGET_MS } from './pace';
 const TICK_MS = 1000 / 120;
 
 /**
- * The world the browsers load: the baked map (`npm run bake-map`), all of it. The tree
- * crowns and street lamps stay out: only a view asks for them.
+ * The world the browsers load: the baked map (`npm run bake-map`), all of it. The street
+ * lamps stay out (only a view asks for them); the tree crowns come packed
+ * (`world/CrownField.ts`): jobs keep their people out from under them.
  */
 export function loadWorld(mapDir: string): WorldMap {
   const map = readMap(mapDir, { noView: true });

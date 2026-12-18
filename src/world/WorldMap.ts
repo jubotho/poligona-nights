@@ -1,3 +1,4 @@
+import { CrownField } from './CrownField';
 import { districts } from './Districts';
 import { HOME_AREA, inDistrict, inHomeArea } from './GeoProjection';
 import { bboxOf, clamp, closestT, M, pointInPolygon, segmentIntersectT } from '../core/math';
@@ -92,6 +93,8 @@ export interface WorldExtras {
   photoCars?: { x: number; y: number; angle: number }[];
   /** Tree crowns detected in the imagery. */
   crowns?: Crown[];
+  /** The same, packed (x, y, r of each): how the game server holds a city's (`CrownField`). */
+  crownsPacked?: Float32Array;
 }
 
 /** What a world from the baked map is given instead of working it out (`MapData`, or nothing yet: a streamed map). */
@@ -139,6 +142,15 @@ export class WorldMap {
   /** Tree crowns from the aerial photos (none without them): the 3D view keeps them off the ground. */
   crowns: Crown[];
   readonly crownGrid = new SpatialHashGrid<Crown>(BUILDING_CELL);
+  /** The crowns packed, where the world holds them so (the game server); else null and `crownGrid` has them. */
+  readonly crownField: CrownField | null;
+
+  /** Is (x, y) within `gap` (world px) of a tree crown's edge? */
+  nearCrown(x: number, y: number, gap: number): boolean {
+    if (this.crownField?.near(x, y, gap)) return true;
+    for (const c of this.crownGrid.query(x - gap, y - gap, x + gap, y + gap)) if (Math.hypot(c.x - x, c.y - y) < c.r * M + gap) return true;
+    return false;
+  }
 
   parkingSpots: ParkingSpot[] = [];
   /** Aerial imagery of this map, when it has been baked. */
@@ -207,7 +219,7 @@ export class WorldMap {
 
   /** The whole map from the bake: nothing is worked out, only indexed. */
   static fromData(data: MapData, source: MapSource = 'baked', imagery: ImageryManifest | null = null): WorldMap {
-    return new WorldMap(data, source, { imagery, crowns: data.crowns }, data);
+    return new WorldMap(data, source, { imagery, crowns: data.crowns, crownsPacked: data.crownsPacked }, data);
   }
 
   /** A baked map to be streamed, empty: its cells are given as the player moves (`addCell`). */
@@ -224,6 +236,7 @@ export class WorldMap {
     this.districts = baked?.districts;
     this.crowns = extras.crowns ?? [];
     for (const c of this.crowns) this.indexCrown(c);
+    this.crownField = extras.crownsPacked?.length ? new CrownField(extras.crownsPacked) : null;
     this.bounds = parsed.bounds;
     this.extent = parsed.extent;
     this.roads = parsed.roads;

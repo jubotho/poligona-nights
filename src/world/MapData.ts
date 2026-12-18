@@ -20,6 +20,11 @@ export interface MapData extends ParsedMap {
   parkingSpots: ParkingSpot[];
   crowns: Crown[];
   lamps: StreetLamp[];
+  /**
+   * With `noView`: the crowns packed (x, y, r of each, `world/CrownField.ts`), for the
+   * simulation alone, where `crowns` is left empty.
+   */
+  crownsPacked?: Float32Array;
 }
 
 /** The format of a baked map: one that says another is not read (a bake from an older or newer build of the game). */
@@ -405,5 +410,19 @@ export function joinCells(index: Pick<MapIndex, 'bounds' | 'extent'>, cells: rea
     parkingSpots: joined(cells, (c) => c.parking).map(spotOf),
     crowns: opts.noView ? [] : cells.flatMap((c) => crownsOf(c.crowns)),
     lamps: opts.noView ? [] : cells.flatMap((c) => lampsOf(c.lamps)),
+    ...(opts.noView ? { crownsPacked: packCrowns(cells) } : {}),
   };
+}
+
+/** Every cell's crowns in one array (x, y, r), never as objects: a city has millions. */
+function packCrowns(cells: readonly CellRows[]): Float32Array {
+  let n = 0;
+  for (const c of cells) n += c.crowns.length;
+  const out = new Float32Array(n);
+  let at = 0;
+  for (const c of cells) {
+    out.set(c.crowns, at);
+    at += c.crowns.length;
+  }
+  return out;
 }

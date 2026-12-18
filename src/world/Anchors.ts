@@ -112,11 +112,7 @@ export class Anchors {
     const w = this.w;
     if (w.isInsideBuilding(x, y) || w.roadClearance(x, y, 10 * M, (r) => r.drivable) <= 0.3 * M) return false;
     if (OPEN_SPOT.avoid.includes(w.groundAt(x, y))) return false;
-    const gap = OPEN_SPOT.crown * M;
-    for (const c of w.crownGrid.query(x - gap, y - gap, x + gap, y + gap)) {
-      if (Math.hypot(c.x - x, c.y - y) < c.r * M + gap) return false;
-    }
-    return true;
+    return !w.nearCrown(x, y, OPEN_SPOT.crown * M);
   }
 
   snap(p: Vec2, mode: NonNullable<AnchorSpec['snap']>, label: string): ResolvedAnchor {
