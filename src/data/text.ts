@@ -71,6 +71,8 @@ export const TEXT = {
     controls: 'УПРАВЛЕНИЕ',
     record: 'ДОСИЕ',
     resume: 'ПРОДЪЛЖИ',
+    /** Opens the stats page (`STAT_PAGE`). */
+    statsPage: 'СТАТИСТИКА',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     newGame: 'НОВА ИГРА',
@@ -88,6 +90,21 @@ export const TEXT = {
     },
     km: 'км',
     min: 'мин',
+  },
+
+  /** The stats page (its rows: `STAT_PAGE` in `src/data/stats.ts`). */
+  stats: {
+    title: 'СТАТИСТИКА',
+    back: 'НАЗАД',
+    /** Units after a count. */
+    km: 'км',
+    m: 'м',
+    kmh: 'км/ч',
+    s: 'с',
+    min: 'мин',
+    hours: (h: number, min: number) => `${h} ч ${min} мин`,
+    /** Nothing yet (a model never driven). */
+    none: '—',
   },
 
   /** The controls as the menus explain them on a computer (a phone: `TOUCH_HELP` in `phone.ts`). */

@@ -12,8 +12,8 @@ const COLOR = '#ffd36b';
  * moment. Not the one they start in.
  */
 export class DistrictNotice {
-  /** The one they are in, and the one they seem to be coming into and for how long. */
-  private here = '';
+  /** The one they are in ('' outside them all, and before they have been anywhere a moment), and the one they seem to be coming into and for how long. */
+  here = '';
   private next = '';
   private held = 0;
 

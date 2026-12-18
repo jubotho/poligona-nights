@@ -24,6 +24,7 @@ import { fork } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { NET } from '../src/data/net';
 import { missingFlags } from './collector';
 import { Files, fileServer, mapDirOf, placesDbOf, runFiles } from './files';
 import type { FilesHealth, FilesWord } from './files';
@@ -82,7 +83,7 @@ function runWorld(): void {
   // buffers that only a full collection frees, and V8 runs one for every 64 MB of them (server/collector.ts)
   const sockets = new WebSocketServer({
     noServer: true,
-    maxPayload: 64 * 1024,
+    maxPayload: NET.maxMessage,
     perMessageDeflate: { threshold: 512, zlibDeflateOptions: { chunkSize: 4096 }, zlibInflateOptions: { chunkSize: 1024 } },
   });
   server.on('upgrade', (req, socket, head) => {

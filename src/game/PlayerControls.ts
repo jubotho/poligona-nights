@@ -66,12 +66,14 @@ export class PlayerControls {
     if (inp.pressed('pause')) {
       if (s.photo.open) s.photo.close();
       else if (s.mapOpen) s.mapOpen = false;
+      else if (s.statsOpen) s.statsOpen = false;
       else if (s.state === 'paused') {
         s.state = 'playing';
         inp.lockPointer();
       }
       else if (!s.dialog.active) {
         s.state = 'paused';
+        s.statsOpen = false;
         s.audio.quiet();
         s.session.save();
       }
@@ -80,9 +82,10 @@ export class PlayerControls {
     this.pointer();
     if (s.state === 'paused') {
       let choice = this.clickedButton();
-      if (inp.pressed('confirm')) choice = 'resume';
+      if (inp.pressed('confirm')) choice = s.statsOpen ? 'stats_back' : 'resume';
       if (choice && this.menuHook?.(choice)) return;
-      if (choice === 'resume') s.state = 'playing';
+      if (choice === 'stats' || choice === 'stats_back') s.statsOpen = choice === 'stats';
+      else if (choice === 'resume') s.state = 'playing';
       else if (choice === 'new' && !s.g.shared) s.session.newGame();
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);

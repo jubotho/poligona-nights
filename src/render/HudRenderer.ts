@@ -6,6 +6,7 @@ import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { PhotoHud } from './hud/PhotoHud';
+import { StatsPage } from './hud/StatsPage';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
 import { TouchPad } from './hud/TouchPad';
@@ -25,6 +26,7 @@ export class HudRenderer {
   private readonly status: StatusHud;
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
+  private readonly statsPage: StatsPage;
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
@@ -34,6 +36,7 @@ export class HudRenderer {
     this.status = new StatusHud(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
+    this.statsPage = new StatsPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
     this.photo = new PhotoHud(this.k, photos);
@@ -91,7 +94,10 @@ export class HudRenderer {
     }
     s.banner(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);
-    if (me.state === 'paused') this.menus.pause(c, me, w, h);
+    if (me.state === 'paused') {
+      if (me.statsOpen) this.statsPage.draw(c, me, w, h);
+      else this.menus.pause(c, me, w, h);
+    }
     this.fps(c, me, w, h, perf);
     this.pad.rotate(c, me, w, h);
   }

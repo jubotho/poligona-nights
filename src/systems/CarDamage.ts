@@ -72,7 +72,7 @@ export class CarDamage {
     v.chainTimer = -1;
     v.wreckTime = 0;
     this.blast(v.x, v.y, BLAST_RADIUS, by, byPlayer);
-    g.broadcast('VEHICLE_DESTROYED', { vehicle: v, byPlayer });
+    g.broadcast('VEHICLE_DESTROYED', { vehicle: v, byPlayer, by: by?.id ?? 0 });
     if (by) by.reportCrime('vehicle_destroyed', v.x, v.y);
   }
 

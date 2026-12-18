@@ -148,10 +148,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its
   words reach the player through the dialog UI. The model's key never ships to the
   browser: it needs our own small server.
-- **Stats and achievements** (`docs/tasks/achievements.md`, in stages): counted by the game
-  server near each player, generic counters (km by vehicle, by kind, by faction), the
-  achievements as data with rewards as `Action`s, kept in the save and carried between
-  devices by the player's name and a 4-digit PIN.
+- **Achievements** (`docs/tasks/achievements.md`, in stages; the stats they are made of are
+  in): found by the game server near each player, the achievements as data naming the
+  stats' keys, rewards as `Action`s, kept in the save and carried between devices by the
+  player's name and a 4-digit PIN.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons).
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
@@ -283,6 +283,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | something the game server places on the whole map that a browser must know (phones, rooms) | a field of `WorldTold` (`src/Game.ts`), sent once in `welcome` (`net/protocol.ts`): a browser cannot place it, it holds only part of the map |
 | the wide map a site plays on (all of Sofia: too big for git) | `city` in `src/data/mapArea.json`, then `npm run fetch-map -- --area city`, `npm run bake-map -- --area city`, `npm run push-map`; the site's `map` (and `heapMb`) in `server/deploy/sites.json`. How: `README.md`, *The map* |
 | Sofia's neighbourhoods (their real borders: which one a spot is in, named on the HUD and when you come into one) | `src/data/districts.json`, baked once by `node scripts/fetch-districts.mjs` (`--offline` from the kept answer); the words before a name: `DISTRICT_PREFIXES` in `src/data/districts.ts`; looked up by `world/Districts.ts` (`districts().at`, smallest first; `WorldMap.districtAt`), told by `game/DistrictNotice.ts` |
+| a stat counted for a player (km on foot, driven by model, kind and who usually drives one: `drive.of.cop`, at night, as a passenger, flown; top speeds, stars, escapes, wheelies, landings, cars taken and blown up; the neighbourhoods and streets come to) and the stats page | a key of `s.stats` (`n` sums, `best`, `seen`), counted by `game/Tally.ts` (on the `Slot`, only where the world is stepped, never in a browser), its keys: `STAT_KEYS` / `BY_VEHICLE` (an achievement or a row names one, `knownStat` tells); told to a browser as what changed (`net/statsTold.ts`, every `NET.statsEvery` snapshots); a save from before is moved over by `OLD_STATS`, and what a save may bring is kept under `NET.maxMessage`, the largest message the server takes (`core/SaveSystem.ts`). A row of the page (pause → СТАТИСТИКА, a phone too): `STAT_PAGE` in `src/data/stats.ts`, drawn by `render/hud/StatsPage.ts` |
 | a thing of Sofia an achievement can send a player to find (a monument, a named lake or park, a river, a metro or railway station, one of the 24 districts, a peak, a viewpoint, a square) | `src/data/sights.json`, baked once by `node scripts/fetch-sights.mjs` (`--offline` from the kept answers); its kinds: `SightKind` in `src/data/sights.ts`; what it holds: `docs/sights-inventory.md`. Read by nothing yet: the achievements of `docs/tasks/achievements.md` will |
 | the real-world area that is played (bbox, world origin, the home district) | `src/data/mapArea.json` only, then `npm run fetch-map` and `npm run fetch-imagery`. Block numbers and street names repeat across Sofia: lookups by name (anchors) prefer the `home` district (`preferHome` / `inHomeArea` in `world/GeoProjection.ts`) |
 | something new drawn in 3D (a moving thing, a marker) | `render/three/Actors3D.ts` (people, cars, pickups, markers) or `Fx3D.ts` (effects), standing on the `ground` they are given; the city itself is Google's, never ours |

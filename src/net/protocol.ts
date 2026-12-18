@@ -1,5 +1,6 @@
 import type { Action } from '../core/InputManager';
-import type { SaveData, SaveStats } from '../core/SaveSystem';
+import type { SaveData } from '../core/SaveSystem';
+import type { StatsTold } from './statsTold';
 import type { DialogNode } from '../data/dialogs';
 import type { QuestDef } from '../data/quests';
 import type { QuestMarker } from '../systems/QuestSystem';
@@ -111,7 +112,8 @@ export interface Me {
   path?: [number, number][];
   completed?: string[];
   flags?: Record<string, string | number | boolean>;
-  stats?: SaveStats;
+  /** What changed of their stats (`net/statsTold.ts`). */
+  stats?: StatsTold;
   garage?: GarageCar[];
   intel?: IntelMarker[];
 }

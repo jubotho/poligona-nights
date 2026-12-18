@@ -324,13 +324,13 @@ describe('QuestSystem state machine', () => {
     };
     expect(run((h) => h.bus.emit('PLAYER_DIED', { cause: 'explosion' })).ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.hospital });
     expect(run((h) => h.bus.emit('PLAYER_BUSTED', {})).ended[0]!.reason).toBe(TEXT.mission.arrested);
-    expect(run((h) => h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('van', 'van'), byPlayer: false })).events).toEqual(['QUEST_STARTED', 'QUEST_FAILED']);
+    expect(run((h) => h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('van', 'van'), byPlayer: false, by: 0 })).events).toEqual(['QUEST_STARTED', 'QUEST_FAILED']);
 
     // unrelated losses do not fail the mission
     const h = new FakeHost();
     const qs = new QuestSystem(h, [def]);
     qs.start('q');
-    h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('random', 'sedan'), byPlayer: true });
+    h.bus.emit('VEHICLE_DESTROYED', { vehicle: fakeVehicle('random', 'sedan'), byPlayer: true, by: 1 });
     expect(qs.active).not.toBeNull();
     qs.dispose();
     h.bus.emit('PLAYER_DIED', { cause: 'x' });

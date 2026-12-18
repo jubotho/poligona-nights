@@ -15,6 +15,7 @@ import { Vehicle, makeBrain } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
+import { applyStatsTold } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow } from './protocol';
 
@@ -388,7 +389,7 @@ export class Mirror {
     s.vehicleUse.homeCar = this.vehicle(m.homeCar);
     if (m.completed) s.quests.completed = new Set(m.completed);
     if (m.flags) s.flags = m.flags;
-    if (m.stats) s.stats = m.stats;
+    if (m.stats) s.stats = applyStatsTold(s.stats, m.stats);
     if (m.garage) s.garage.told = m.garage;
     if (m.intel) s.intel = m.intel;
   }

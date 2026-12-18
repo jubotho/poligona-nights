@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-18
 
+**The achievements go straight into main.** Asked whether to merge the plan and the
+sights (stage 0), the owner said "направо сливай с мейн и продължавай": merge into `main`
+and go on to the next stage without waiting. Claude takes it for the stages of
+`docs/tasks/achievements.md`: stage 1 (the stats) went straight into `main`, though it
+changes what a player's snapshot tells of their stats (what changed, in place of all of
+them) and lets the server take a larger join (the save it brings); the play itself
+(steps, prediction, the world's snapshots) is untouched. A change to how the play in the
+shared world works still goes as a pull request into `multiplayer` for the owner's
+review (2026-12-17).
+
 **Stats and achievements: the plan, and the owner's answers.** "Това е нещо, което много
 кара хората да влизат и да играят … планирай го", including "брой взривени автомобили,
 колко километра примерно си карал с открадната полицайска кола". Asked ten questions,

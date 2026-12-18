@@ -81,8 +81,7 @@ export class StoryHost implements QuestHost, DialogHost {
     const msg = s.messages;
     const story = !!s.quests.story(def.id);
     if (result === 'completed') {
-      if (story) s.stats.missionsCompleted++;
-      else s.stats.jobsCompleted++;
+      s.tally.add(story ? 'missions' : 'jobs');
       s.addCash(reward);
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       s.audio.chime();

@@ -193,7 +193,10 @@ export class WantedSystem {
         }
         if (searching) this.unseen += dt;
       }
-      if (this.unseen > this.response.evadeTime && this.hold <= 0) this.clear();
+      if (this.unseen > this.response.evadeTime && this.hold <= 0) {
+        this.s.bus.emit('POLICE_ESCAPED', { level: this.level });
+        this.clear();
+      }
     }
 
     // ---- dispatch

@@ -6,7 +6,7 @@ import { airborne } from '../entities/flight';
 import type { Slot } from './Slot';
 
 /**
- * One player and cars: getting in and out, the odometer, and the player's own car
+ * One player and cars: getting in and out, and the player's own car
  * (`WORLD_CONFIG.starterVehicle`). What happens to the cars themselves (damage, fire,
  * wrecks) is the world's: systems/CarDamage.ts.
  */
@@ -17,8 +17,6 @@ export class VehicleUse {
   private homeId = '';
   /** The car the player last got into. */
   lastCar: Vehicle | null = null;
-  private lastDriveX = 0;
-  private lastDriveY = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -97,13 +95,10 @@ export class VehicleUse {
     this.lastCar = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);
-    this.lastDriveX = v.x;
-    this.lastDriveY = v.y;
     g.audio.door(v.x, v.y);
     if (v.def.plane) s.messages.notify(TEXT.notice.planeKeys(s.input.touch), '#28e0ff');
     if (v.def.hose) s.messages.notify(TEXT.notice.hoseKeys(s.input.touch), '#28e0ff');
     if (stolen) {
-      s.stats.vehiclesStolen++;
       s.bus.emit('VEHICLE_STOLEN', { vehicle: v, hijacked });
       s.reportCrime(police ? 'police_car_theft' : hijacked ? 'carjack' : 'vehicle_theft', v.x, v.y);
     }
@@ -237,7 +232,7 @@ export class VehicleUse {
   }
 
   // -------------------------------------------------------------------- step
-  /** After physics: the odometer and the home car. */
+  /** After physics: the car being driven is in use, and the home car. */
   update(): void {
     const s = this.s;
     const g = s.g;
@@ -248,12 +243,7 @@ export class VehicleUse {
       p.vx = p.vy = 0;
     }
     const v = s.driving;
-    if (v) {
-      s.stats.distanceDriven += dist(this.lastDriveX, this.lastDriveY, p.x, p.y) / M;
-      this.lastDriveX = p.x;
-      this.lastDriveY = p.y;
-      v.lastUsed = g.time;
-    }
+    if (v) v.lastUsed = g.time;
     // a wrecked home car is replaced once its wreck is gone and nobody is looking at the kerb
     if (this.homeCar && !this.homeCar.alive) {
       const at = g.world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
