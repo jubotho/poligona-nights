@@ -1,6 +1,6 @@
 # The places store: what we know
 
-Generated from the store (`places.sqlite`, built 2026-12-18 09:33 UTC by
+Generated from the store (`places.sqlite`, built 2026-12-18 10:14 UTC by
 `npm run fetch-places`, scripts/places/) for the area *Sofia: OSM over the city map sofia, Google over Poligona and around, Sofia*. Served by our server at
 `/api/places/...` and `/photos/...`. The earlier summary of the baked game map alone is
 `docs/places-inventory.md`.
@@ -30,6 +30,7 @@ Generated from the store (`places.sqlite`, built 2026-12-18 09:33 UTC by
 | website | 6274 | 18% |
 | e-mail | 2473 | 7% |
 | photo | 1327 | 4% |
+| the chain's logo | 1999 | 6% |
 | Google rating | 830 | 2% |
 | price level | 144 | 0% |
 | brand | 4759 | 14% |
@@ -580,6 +581,8 @@ Everything asked is kept in `raw/` and never asked again; rebuilding the store
 - **Each month:** the machine runs the import by itself on the 2nd with `--dollars 0`
   (`poligona-places-monthly.timer`, OSM over the city): that month's free details and
   photos, for about a thousand more places of the district, at no cost.
+- **Chains' logos:** 240 of the 451 brands OSM names by their Wikidata item have a logo
+  there; 2,000 branches carry it (`logo`, apart from the photos).
 - **Kinds without a Bulgarian word** (an empty "word" above): `place`, Google's places with
   no type and a name that says nothing, and two one-off OSM values; they keep only their
   name. A kind a later run meets is one entry in `PLACE_KINDS` (`src/data/placeKinds.ts`).
