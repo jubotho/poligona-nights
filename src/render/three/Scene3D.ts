@@ -350,4 +350,9 @@ export class Scene3D {
   get credit(): string {
     return this.google?.group.visible ? this.google.credit : '';
   }
+
+  /** How much coarser Google's city is drawn than the quality step, to stay within its memory (1: not at all). */
+  get coarser(): number {
+    return this.google?.coarser ?? 1;
+  }
 }

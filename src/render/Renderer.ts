@@ -155,7 +155,7 @@ export class Renderer {
       drawPopups(ctx, me.g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
     }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length });
+    this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length, coarser: this.scene.coarser });
     this.stats.vehicles = s3.stats.vehicles;
     this.stats.npcs = s3.stats.npcs;
   }
