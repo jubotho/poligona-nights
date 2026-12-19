@@ -24,7 +24,10 @@ for all worktrees together. Nothing enters the game but by the owner's yes on th
 (`joblab.html`), which shows every line a job may say, and a kept job is held to every test
 of the game's own jobs. Written jobs never send anyone to a bar, a pub or a drinks shop (the
 game's own may: the players are 13 and up). Why ahead of time and not live: see stage 1 below;
-also a job read and approved once is safe for every player, and costs nothing while they play.
+also a job read and approved once is safe for every player, and costs nothing while they play. The
+first run's 20 jobs (hairdressers, recycling, opticians, car repairs, dentists) went in at
+once at the owner's word, "вкарай всички, merge-вай всичко, ще тествам": the owner tests them
+in play rather than one by one on the page.
 
 **The jobs get new things to do before a model writes more of them.** The owner: "генератора
 на куестове - трябва да го подобрим / искам да използваме ЛЛМ", "искам да генерираме супер яки
