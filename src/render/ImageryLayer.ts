@@ -16,20 +16,43 @@ export interface ImageryTile {
   bmp: ImageBitmap | null;
   /** Frame it was last asked for (drives load priority and eviction). */
   used: number;
+  /** One of the coarse tiles loaded up front and never let go: the instant fallback. */
+  keep: boolean;
+  /** Loads that failed on the way (not a 404) since it last loaded, and the frame it may be asked for again. */
+  tries: number;
+  retryAt: number;
 }
 
-const MAX_PARALLEL = 6;
+/**
+ * Tiles on their way at once. Every load goes through this, the up-front ones too: a city
+ * asked for all at once (thousands) and the browser refused most of them, and with them
+ * whatever else the page asked for then (ERR_INSUFFICIENT_RESOURCES).
+ */
+export const MAX_PARALLEL = 6;
 const MAX_READY = 420;
+/**
+ * The coarsest levels are loaded up front and kept, as an instant fallback, while all of
+ * them together are at most this many tiles (a district's two coarsest: about a hundred).
+ * A city's are thousands: there they load only when a view asks, as every other level.
+ */
+export const PREFETCH_MAX = 128;
+/** Frames to wait before asking again for a tile that would not load, twice as long each time, at most `RETRY_MOST`. */
+const RETRY_FIRST = 120;
+const RETRY_MOST = 3600;
 
 /**
  * Streams the baked aerial imagery: tiles are decoded off the main thread the
  * first time a view needs them, coarse levels stand in while fine ones load,
- * and tiles nobody has looked at for a while are released again.
+ * and tiles nobody has looked at for a while are released again. A tile the
+ * server does not have (404) is never asked for again; one that failed on the
+ * way (a dropped line, a busy browser) is, a while later.
  */
 export class ImageryLayer {
   readonly grid: ImageryGrid;
   private tiles = new Map<number, ImageryTile>();
   private queue: ImageryTile[] = [];
+  /** The kept coarse tiles still to load, coarsest first: started only when no view waits for a tile. */
+  private prefetch: ImageryTile[] = [];
   private loading = 0;
   private readyCount = 0;
   private frame = 0;
@@ -42,12 +65,19 @@ export class ImageryLayer {
     private readonly baseUrl: string,
   ) {
     this.grid = new ImageryGrid(manifest);
-    // the two coarsest levels are tiny: keep them around as an instant fallback
-    for (const level of this.grid.levels.slice(0, 2)) {
+    let count = 0;
+    for (const level of this.grid.levels) {
+      count += level.cols * level.rows;
+      if (count > PREFETCH_MAX) break;
       for (let y = level.range.y0; y <= level.range.y1; y++) {
-        for (let x = level.range.x0; x <= level.range.x1; x++) this.start(this.tile(level.z, x, y));
+        for (let x = level.range.x0; x <= level.range.x1; x++) {
+          const t = this.tile(level.z, x, y);
+          t.keep = true;
+          this.prefetch.push(t);
+        }
       }
     }
+    this.prefetch.reverse(); // popped from the end: coarsest first
   }
 
   private key(z: number, x: number, y: number): number {
@@ -57,7 +87,7 @@ export class ImageryLayer {
   private tile(z: number, x: number, y: number): ImageryTile {
     const k = this.key(z, x, y);
     let t = this.tiles.get(k);
-    if (!t) this.tiles.set(k, (t = { z, x, y, state: IDLE, bmp: null, used: this.frame }));
+    if (!t) this.tiles.set(k, (t = { z, x, y, state: IDLE, bmp: null, used: this.frame, keep: false, tries: 0, retryAt: 0 }));
     return t;
   }
 
@@ -66,11 +96,16 @@ export class ImageryLayer {
     const t = this.tile(z, x, y);
     t.used = this.frame;
     if (t.state === READY) return t;
-    if (t.state === IDLE) {
+    if (t.state === IDLE && this.frame >= t.retryAt) {
       t.state = QUEUED;
       this.queue.push(t);
     }
     return null;
+  }
+
+  /** Tiles on their way now (never more than `MAX_PARALLEL`). */
+  get inFlight(): number {
+    return this.loading;
   }
 
   private peek(z: number, x: number, y: number): ImageryTile | null {
@@ -83,27 +118,43 @@ export class ImageryLayer {
   private start(t: ImageryTile): void {
     t.state = LOADING;
     this.loading++;
-    fetch(`${this.baseUrl}imagery/${t.z}/${t.x}_${t.y}.jpg`)
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.blob();
-      })
-      .then((blob) => createImageBitmap(blob))
-      .then((bmp) => {
-        t.bmp = bmp;
-        t.state = READY;
-        this.readyCount++;
-        this.onTile?.(t);
-      })
-      .catch(() => {
-        t.state = FAILED;
-      })
-      .finally(() => {
-        this.loading--;
-      });
+    void this.load(t).finally(() => this.loading--);
   }
 
-  /** Once per rendered frame: start queued loads (newest requests first) and trim the cache. */
+  private async load(t: ImageryTile): Promise<void> {
+    let blob: Blob;
+    try {
+      const res = await fetch(`${this.baseUrl}imagery/${t.z}/${t.x}_${t.y}.jpg`);
+      if (res.status === 404) {
+        t.state = FAILED; // the photos have a hole here: the coarser tile stands in for good
+        return;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      blob = await res.blob();
+    } catch {
+      // a dropped line, a browser too busy, a server starting again: ask later
+      t.tries++;
+      t.retryAt = this.frame + Math.min(RETRY_MOST, RETRY_FIRST * 2 ** (t.tries - 1));
+      t.state = IDLE;
+      if (t.keep) this.prefetch.unshift(t);
+      return;
+    }
+    try {
+      t.bmp = await createImageBitmap(blob);
+    } catch {
+      t.state = FAILED; // a broken file: asking again brings the same
+      return;
+    }
+    t.state = READY;
+    t.tries = 0;
+    this.readyCount++;
+    this.onTile?.(t);
+  }
+
+  /**
+   * Once per rendered frame: start queued loads (newest requests first), then the kept
+   * coarse tiles while no view waits for one, and trim the cache.
+   */
   beginFrame(): void {
     this.frame++;
     while (this.loading < MAX_PARALLEL && this.queue.length > 0) {
@@ -115,6 +166,16 @@ export class ImageryLayer {
       }
       this.start(t);
     }
+    while (this.loading < MAX_PARALLEL && this.queue.length === 0 && this.prefetch.length > 0) {
+      const t = this.prefetch[this.prefetch.length - 1]!;
+      if (t.state !== IDLE) {
+        this.prefetch.pop(); // a view asked for it first
+        continue;
+      }
+      if (this.frame < t.retryAt) break;
+      this.prefetch.pop();
+      this.start(t);
+    }
     if (this.queue.length > 600) {
       for (const t of this.queue.splice(0, 300)) if (t.state === QUEUED) t.state = IDLE;
     }
@@ -122,9 +183,8 @@ export class ImageryLayer {
   }
 
   private evict(): void {
-    const keepZ = this.grid.levels[Math.min(1, this.grid.levels.length - 1)]!.z;
     const old: ImageryTile[] = [];
-    for (const t of this.tiles.values()) if (t.state === READY && t.z > keepZ && t.used < this.frame - 600) old.push(t);
+    for (const t of this.tiles.values()) if (t.state === READY && !t.keep && t.used < this.frame - 600) old.push(t);
     old.sort((a, b) => a.used - b.used);
     for (const t of old) {
       if (this.readyCount <= MAX_READY * 0.75) break;
