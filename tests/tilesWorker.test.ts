@@ -44,10 +44,24 @@ function worker(answer: (url: string) => number, asked: { url: string; cache?: s
     return res.status;
   };
   const kept = () => [...(stores.values().next().value ?? new Map()).keys()].map((u) => new URL(u).pathname).filter((p) => !p.startsWith('/__'));
-  return { get, kept };
+  /** What the worker tells the diagnostics panel. */
+  const counts = (): { hits: number; misses: number; bytes: number } => {
+    let out = { hits: -1, misses: -1, bytes: -1 };
+    listeners.message({ data: 'diag', ports: [{ postMessage: (m: typeof out) => (out = m) }] });
+    return out;
+  };
+  return { get, kept, counts };
 }
 
 describe('the browser tile cache', () => {
+  it('tells the diagnostics panel the tiles it answered itself and the ones it asked our server for', async () => {
+    const w = worker(() => 200);
+    await w.get('/v1/3dtiles/datasets/a/files/x.glb');
+    await w.get('/v1/3dtiles/datasets/a/files/x.glb');
+    await w.get('/v1/3dtiles/datasets/a/files/y.glb');
+    expect(w.counts()).toMatchObject({ hits: 1, misses: 2 });
+  });
+
   it('keeps what our server gave', async () => {
     const w = worker(() => 200);
     await w.get('/v1/3dtiles/root.json');

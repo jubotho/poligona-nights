@@ -6,6 +6,7 @@ import type { QualityLevel } from '../data/quality';
 import { QualityGovernor } from './QualityGovernor';
 import type { Slot } from '../game/Slot';
 import type { WorldMap } from '../world/WorldMap';
+import { Diagnostics } from './Diagnostics';
 import { HudRenderer } from './HudRenderer';
 import { ImageryLayer } from './ImageryLayer';
 import { MapLayer } from './hud/MapLayer';
@@ -63,6 +64,8 @@ export class Renderer {
   readonly photos = new Photos();
   /** Photo mode is open: Google's city as detailed and the street as deep as `PHOTO.quality`'s step. */
   private photo = false;
+  /** The diagnostics panel's measures (`DIAG`): the main loop tells it the game's steps too. */
+  readonly diag: Diagnostics;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -75,6 +78,7 @@ export class Renderer {
     this.imagery = world.imagery ? new ImageryLayer(world.imagery, import.meta.env.BASE_URL) : null;
     this.hud = new HudRenderer(new MapLayer(world, this.imagery), world, this.photos);
     this.scene = new Scene3D(canvas, world);
+    this.diag = new Diagnostics(this.scene.renderer.getContext());
     const q = new URLSearchParams(location.search).get('quality');
     this.held = q === null || q === '' || !Number.isFinite(Number(q)) ? null : Math.max(0, Math.min(this.levels.length - 1, Math.round(Number(q))));
     this.governor.level = this.held ?? remembered(this.levels.length);
@@ -129,12 +133,17 @@ export class Renderer {
   }
 
   render(me: Slot, alpha: number, fps: number): void {
+    const t0 = performance.now();
     const ctx = this.ctx;
     const s3 = this.scene;
+    const diag = this.diag;
+    diag.follow(me.ui);
     this.pace(me);
     me.camera.resize(this.w, this.h);
     this.imagery?.beginFrame();
+    diag.gpuBegin();
     s3.render(me, alpha);
+    diag.gpuEnd();
     // the shutter: this frame again, sharper, with nothing of the HUD canvas in it
     if (me.photo.takeShot()) this.photos.take(me, s3, this.w, this.h);
     // a picture waiting for a tap is let go once play goes on (not while a card or a talk it opened shows)
@@ -155,8 +164,12 @@ export class Renderer {
       drawPopups(ctx, me.g.fx, (x, y) => s3.toScreen(x, y, 1.6), this.dpr);
     }
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length, coarser: this.scene.coarser });
+    this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length, coarser: this.scene.coarser, diag: diag.on ? diag.reading : null });
     this.stats.vehicles = s3.stats.vehicles;
     this.stats.npcs = s3.stats.npcs;
+    if (diag.on) {
+      const now = performance.now();
+      diag.frame(now, now - t0, s3.renderer.info, s3.tileDiag(), me.ui);
+    }
   }
 }

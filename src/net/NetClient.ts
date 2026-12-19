@@ -10,6 +10,9 @@ export class NetClient {
   status: NetStatus = 'connecting';
   /** Why the line closed, when the server said ('full'…), else ''. */
   reason = '';
+  /** Characters heard and sent over the line since it opened (its JSON: about its bytes), for the diagnostics panel. */
+  heardChars = 0;
+  sentChars = 0;
   private ws: WebSocket;
   private handlers: ((msg: ServerMsg) => void)[] = [];
 
@@ -25,6 +28,7 @@ export class NetClient {
     this.ws.onerror = () => (this.status = 'closed');
     this.ws.onmessage = (e: MessageEvent) => {
       if (typeof e.data !== 'string') return;
+      this.heardChars += e.data.length;
       let msg: ServerMsg;
       try {
         msg = JSON.parse(e.data) as ServerMsg;
@@ -63,7 +67,10 @@ export class NetClient {
   }
 
   send(msg: ClientMsg): void {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+    if (this.ws.readyState !== WebSocket.OPEN) return;
+    const text = JSON.stringify(msg);
+    this.sentChars += text.length;
+    this.ws.send(text);
   }
 
   close(): void {

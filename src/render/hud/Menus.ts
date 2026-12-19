@@ -184,6 +184,7 @@ export class Menus {
       // alone there is no one else; the hour is everyone's in the shared world
       me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
       ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
+      ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
       me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],
     ];
     const gap = 12 * u;

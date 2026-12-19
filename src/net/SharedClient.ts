@@ -150,7 +150,9 @@ export class SharedClient {
 
   /** How the line is doing, for the player to see (`UiState.line`): told faintly, next to the frames a second. */
   private heard(snap: Snapshot): void {
-    const line = (this.me.ui.line ??= { answer: 0, gap: 0 });
+    const line = (this.me.ui.line ??= { answer: 0, gap: 0, heard: 0, sent: 0 });
+    line.heard = this.net.heardChars;
+    line.sent = this.net.sentChars;
     const now = this.clock();
     // steps sent and not yet answered: the way there and back, and the wait in the server's queue
     const answer = Math.max(0, this.seq - 1 - snap.ack) / 60;

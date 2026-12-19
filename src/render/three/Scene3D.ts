@@ -31,6 +31,7 @@ import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
 import type { Ground, Stand } from './util';
 import { Decks } from './Decks';
+import type { TileDiag } from '../Diagnostics';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
 const AIM_HEIGHT = 1.1;
@@ -354,5 +355,10 @@ export class Scene3D {
   /** How much coarser Google's city is drawn than the quality step, to stay within its memory (1: not at all). */
   get coarser(): number {
     return this.google?.coarser ?? 1;
+  }
+
+  /** Google's tiles as the diagnostics panel shows them; null without them (`?google=off`). */
+  tileDiag(): TileDiag | null {
+    return this.google?.diag() ?? null;
   }
 }

@@ -1,6 +1,8 @@
 import type { Slot } from '../game/Slot';
 import { clamp } from '../core/math';
 import type { WorldMap } from '../world/WorldMap';
+import type { DiagReading } from './Diagnostics';
+import { DiagPanel } from './hud/DiagPanel';
 import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
@@ -17,12 +19,16 @@ import { TEXT } from '../data/text';
 import type { MapLayer } from './hud/MapLayer';
 import type { Photos } from './Photos';
 
-/** How the view is drawing: frames a second, the quality step, how much coarser the city is for its memory. */
+/**
+ * How the view is drawing: frames a second, the quality step, how much coarser the city is for
+ * its memory; the diagnostics panel's last reading while it is on.
+ */
 export interface Perf {
   fps: number;
   step: number;
   steps: number;
   coarser: number;
+  diag: DiagReading | null;
 }
 
 /**
@@ -42,6 +48,7 @@ export class HudRenderer {
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
+  private readonly diag: DiagPanel;
 
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
@@ -54,6 +61,7 @@ export class HudRenderer {
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
     this.photo = new PhotoHud(this.k, photos);
+    this.diag = new DiagPanel(this.k);
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
@@ -83,6 +91,7 @@ export class HudRenderer {
       this.status.toasts(c, me, w);
       this.pad.controls(c, me);
       this.fps(c, me, w, h, perf);
+      if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
       this.pad.rotate(c, me, w, h);
       return;
     }
@@ -115,6 +124,8 @@ export class HudRenderer {
       else this.menus.pause(c, me, w, h);
     }
     this.fps(c, me, w, h, perf);
+    // over the pause screen too: what pausing does to the frames and the requests shows
+    if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
     this.pad.rotate(c, me, w, h);
   }
 

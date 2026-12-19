@@ -30,9 +30,15 @@ export interface UiState {
   /**
    * The line to the game server, in the shared world (`net/SharedClient.ts`), for the faint
    * line on screen: seconds from a command to the server's answer to it, and the longest
-   * wait between two snapshots of late (30 a second come: 0.033).
+   * wait between two snapshots of late (30 a second come: 0.033); the characters heard and
+   * sent over it since it opened (the diagnostics panel's speed of the line).
    */
-  line: { answer: number; gap: number } | null;
+  line: { answer: number; gap: number; heard: number; sent: number } | null;
+  /**
+   * The diagnostics panel (`DIAG`) is shown; null until the view tells what the browser kept
+   * (`render/Diagnostics.ts`), which keeps it when the player switches it.
+   */
+  diag: boolean | null;
 }
 
 /** A button of the on-screen controls where it is this frame (CSS pixels). */

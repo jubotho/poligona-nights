@@ -1063,6 +1063,19 @@ try {
   const pause = await game(() => ({ state: window.__me.state, saved: window.__me.session.hasSave }));
   check('Esc pauses and saves', pause.state === 'paused' && pause.saved);
   await shot('5a-pause');
+  // the diagnostics panel: ДАННИ on the pause screen shows it (kept in the browser), its first reading a second later, F3 hides it
+  const diagBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'diag')?.rect);
+  if (diagBtn) await page.mouse.click(diagBtn.x + diagBtn.w / 2, diagBtn.y + diagBtn.h / 2);
+  await until(() => window.__renderer.diag.reading !== null, 5000);
+  const diag = await game(() => {
+    const r = window.__renderer.diag.reading;
+    return { on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), fps: r?.fps ?? 0, calls: r?.draws.calls ?? 0, frameMs: r?.frameMs ?? 0, requests: !!r?.requests };
+  });
+  await shot('5e-diagnostics');
+  await page.keyboard.press('F3');
+  await until(() => !window.__renderer.diag.on);
+  const diagOff = await game(() => ({ on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), reading: window.__renderer.diag.reading }));
+  check('the diagnostics panel: ДАННИ shows it with a reading a second (kept in the browser), F3 hides it', !!diagBtn && diag.on && diag.kept === '1' && diag.fps > 0 && diag.calls > 0 && diag.requests && !diagOff.on && diagOff.kept === '0' && diagOff.reading === null, JSON.stringify({ diag, diagOff: { ...diagOff, reading: !!diagOff.reading } }));
   // achievements: the neighbourhood the game starts in is earned within moments, paid and kept in the save
   const earned = await game(() => ({ ids: window.__me.stats.seen.achievement ?? [], kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats?.seen?.achievement ?? [], book: window.__game.achievements.list.length }));
   // (the district's map: its neighbourhoods have streets, the rest of Sofia only its parks and monuments)
@@ -2176,6 +2189,17 @@ async function phoneChecks() {
   if (achBack) await tap(achBack, 17);
   await wait(() => !window.__me.page.open);
   check('phone: the pause screen opens the achievements page, a tab, and НАЗАД closes it', phoneAch.open === 'achievements' && phoneAch.tab === 1 && !(await pg(() => window.__me.page.open)), JSON.stringify(phoneAch));
+  // the diagnostics panel by touch: ДАННИ on the pause screen, then back to play with it on screen
+  const diagAt = await menuButton('diag');
+  if (diagAt) await tap(diagAt, 18);
+  await wait(() => window.__renderer.diag.on);
+  const resumeAt = await menuButton('resume');
+  if (resumeAt) await tap(resumeAt, 19);
+  await wait(() => window.__me.state === 'playing' && window.__renderer.diag.reading !== null, 5000);
+  await phone.waitForTimeout(1200);
+  await phone.screenshot({ path: `${outDir}/11d-phone-diagnostics.jpg`, type: 'jpeg', quality: 80 });
+  const phoneDiag = await pg(() => ({ on: window.__renderer.diag.on, state: window.__me.state, fps: window.__renderer.diag.reading?.fps ?? 0 }));
+  check('phone: ДАННИ on the pause screen shows the diagnostics panel over the game', !!diagAt && phoneDiag.on && phoneDiag.state === 'playing' && phoneDiag.fps > 0, JSON.stringify(phoneDiag));
   await shut(ctx);
 }
 

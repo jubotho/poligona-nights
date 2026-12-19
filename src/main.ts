@@ -124,6 +124,7 @@ async function boot(): Promise<void> {
     // just opened, a tab coming back), and time owed would stop the game until it is paid
     const real = Math.max(0, Math.min(0.25, (now - last) / 1000));
     last = now;
+    const worked = performance.now();
     if (real > 0) fps += (1 / real - fps) * 0.05;
 
     const { me, client } = cur;
@@ -149,6 +150,8 @@ async function boot(): Promise<void> {
     client?.frame(real);
     audio.update(real);
     canvas.style.cursor = me.photo.open ? 'grab' : me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
+    // the diagnostics panel's main thread: the game's part of the frame, before the drawing
+    renderer.diag.stepped(performance.now() - worked);
     renderer.render(me, acc / STEP, fps);
     requestAnimationFrame(frame);
   };

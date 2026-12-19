@@ -5,7 +5,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'diag';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -28,9 +28,11 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   shutter: ['Space', 'Enter', 'NumpadEnter'],
   /** A fire engine's water cannon, held (`Mouse0`: the left button, while the mouse is captured). */
   spray: ['Mouse0', 'KeyR'],
+  /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */
+  diag: ['F3'],
 };
 
-const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape']);
+const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'F3']);
 
 /**
  * The player's commands, from whatever device gives them. The keyboard and the mouse

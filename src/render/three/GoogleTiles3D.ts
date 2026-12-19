@@ -7,6 +7,7 @@ import { GOOGLE_3D } from '../../data/google3d';
 import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 import type { WorldMap } from '../../world/WorldMap';
+import type { TileDiag } from '../Diagnostics';
 import { TerrainMap } from './TerrainMap';
 import { TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
 
@@ -68,6 +69,9 @@ export class GoogleTiles3D {
   private readonly askedAt = new WeakMap<object, number>();
   /** Tiles asked for again since the last check. */
   private reloads = 0;
+  /** Tiles asked for, and asked for again, since the page opened (the diagnostics panel). */
+  private askedEver = 0;
+  private againEver = 0;
   /**
    * When the detail last changed (ms). Only a tile first asked for since then counts when it
    * is asked for again: a coarser city asks again for the coarse tiles it let go of while it was sharp.
@@ -112,7 +116,11 @@ export class GoogleTiles3D {
     tiles.addEventListener('tile-download-start', (e: { url: string; tile: object }) => {
       const now = performance.now();
       const at = this.asked.get(e.url);
-      if (at !== undefined && at >= this.detailAt) this.reloads++;
+      this.askedEver++;
+      if (at !== undefined && at >= this.detailAt) {
+        this.reloads++;
+        this.againEver++;
+      }
       this.asked.delete(e.url);
       this.asked.set(e.url, now);
       this.askedAt.set(e.tile, now);
@@ -168,6 +176,22 @@ export class GoogleTiles3D {
   /** How much coarser than the quality step the city is drawn now, to stay within its memory (1: not at all). */
   get coarser(): number {
     return this.budget.factor;
+  }
+
+  /** What the diagnostics panel shows of the tiles (the library's counts are not in its types). */
+  diag(): TileDiag {
+    const c = this.tiles.lruCache;
+    const stats = (this.tiles as unknown as { stats: { inCache: number; downloading: number; parsing: number } }).stats;
+    return {
+      tiles: stats.inCache,
+      bytes: (c as unknown as { cachedBytes: number }).cachedBytes,
+      maxBytes: c.maxBytesSize,
+      asked: this.askedEver,
+      again: this.againEver,
+      loading: stats.downloading,
+      parsing: stats.parsing,
+      coarser: this.budget.factor,
+    };
   }
 
   /**

@@ -40,6 +40,13 @@ self.addEventListener('activate', (e) =>
   ),
 );
 
+// what the diagnostics panel asks for (src/render/Diagnostics.ts): the tiles answered from
+// this cache and asked of our server, and the bytes those brought, since the worker started
+const told = { hits: 0, misses: 0, bytes: 0 };
+self.addEventListener('message', (e) => {
+  if (e.data === 'diag' && e.ports && e.ports[0]) e.ports[0].postMessage({ ...told });
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -53,8 +60,13 @@ const fresh = (res) => Date.now() - Number(res.headers.get(STAMP) || 0) < MAX_AG
 async function serve(e, req) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req.url);
-  if (hit && fresh(hit)) return hit;
+  if (hit && fresh(hit)) {
+    told.hits++;
+    return hit;
+  }
   const res = await fetch(req, isTileset(req.url) ? { cache: 'no-store' } : undefined);
+  told.misses++;
+  told.bytes += Number(res.headers.get('content-length')) || 0;
   // a full disk (a phone) only means this tile is not kept: the game goes on
   if (res.ok) e.waitUntil(store(cache, req.url, res.clone()).catch(() => {}));
   else if (res.status === 404) e.waitUntil(dropTilesets(cache).catch(() => {}));

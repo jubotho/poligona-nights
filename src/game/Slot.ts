@@ -129,7 +129,7 @@ export class Slot {
   /** Markers dialogs revealed on this player's map. */
   intel: IntelMarker[] = [];
   /** Layout written by the HUD each frame so input can hit-test it. */
-  readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null, line: null };
+  readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null, line: null, diag: null };
   /** Cash counter shown in the HUD, easing toward the real amount. */
   displayCash = 0;
   private target: PlayerTarget = { x: 0, y: 0, vx: 0, vy: 0, inVehicle: false };

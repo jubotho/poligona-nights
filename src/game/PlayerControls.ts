@@ -46,6 +46,10 @@ export class PlayerControls {
       s.audio.setMuted(!s.audio.muted);
       s.messages.notify(s.audio.muted ? TEXT.notice.audioOff : TEXT.notice.audioOn, '#28e0ff');
     }
+    if (inp.pressed('diag')) {
+      s.ui.diag = !s.ui.diag;
+      s.messages.notify(s.ui.diag ? TEXT.notice.diagOn : TEXT.notice.diagOff, '#28e0ff');
+    }
 
     if (s.state === 'menu') {
       let choice: string | null = this.clickedButton();
@@ -90,6 +94,7 @@ export class PlayerControls {
       else if (choice === 'new' && !s.g.shared) s.session.newGame();
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
+      else if (choice === 'diag') s.ui.diag = !s.ui.diag;
       else if (choice === 'time' && !s.g.shared) s.g.clock.next();
       if (choice) s.audio.uiSelect();
       this.tellHalted();

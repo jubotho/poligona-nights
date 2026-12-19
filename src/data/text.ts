@@ -90,6 +90,9 @@ export const TEXT = {
     playersPage: 'ИГРАЧИТЕ',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
+    /** The diagnostics panel (`DIAG`) on or off. */
+    diagOn: 'ДАННИ: ДА',
+    diagOff: 'ДАННИ: НЕ',
     newGame: 'НОВА ИГРА',
     /** The shared world: back to the title screen. */
     leave: 'ИЗЛЕЗ',
@@ -171,7 +174,48 @@ export const TEXT = {
     ['H / C', 'Клаксон · фото режим: снимай'],
     ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
     ['M / Esc', 'Без звук · пауза'],
+    ['F3', 'Данни на живо: кадри, процесор, памет, заявки'],
   ] as [string, string][],
+
+  /**
+   * The diagnostics panel (`DIAG`, `render/hud/DiagPanel.ts`): a line a reading, its name
+   * first. `null`: what this browser does not tell (only Chrome tells the memory, the
+   * connection and the CPU's load; a GPU timer is not on every device).
+   */
+  diag: {
+    title: 'ДАННИ НА ЖИВО',
+    unknown: '— (браузърът не казва)',
+    frames: (fps: number, ms: number, worst: number): string => `кадри    ${Math.round(fps)} fps · ${ms.toFixed(1)} ms · най-бавен ${Math.round(worst)} ms`,
+    /** The main thread: busy part of the second, and per frame the game's steps and the drawing. */
+    cpu: (busy: number, sim: number, draw: number): string => `нишка    ${Math.round(busy * 100)}% заета · игра ${sim.toFixed(1)} ms · рисуване ${draw.toFixed(1)} ms`,
+    /** Tasks of 50 ms or more that held the page up this second (Chrome). */
+    stalls: (n: number, ms: number): string => `задръжки ${n} за ${Math.round(ms)} ms`,
+    /** How loaded the CPU is, as the system tells the browser (Chrome on a computer). */
+    pressure: (state: string): string => `процесор ${({ nominal: 'спокоен', fair: 'зает', serious: 'претоварен', critical: 'на предела' } as Record<string, string>)[state] ?? state}`,
+    gpu: (busy: number | null, ms: number | null): string =>
+      `видео    ${busy === null || ms === null ? '— (браузърът не казва)' : `${Math.round(busy * 100)}% заета · ${ms.toFixed(1)} ms на кадър`}`,
+    draws: (calls: number, triangles: number, geometries: number, textures: number): string =>
+      `рисува   ${calls} обекта · ${Math.round(triangles / 1000)} хил. триъгълника · ${geometries} форми · ${textures} текстури`,
+    memory: (usedMb: number | null, limitMb: number | null, deviceGb: number | null): string =>
+      `памет    ${usedMb === null || limitMb === null ? '— (браузърът не казва)' : `${Math.round(usedMb)} / ${Math.round(limitMb)} MB (${Math.round((usedMb / limitMb) * 100)}%)`}` +
+      (deviceGb ? ` · устройство ${deviceGb} GB` : ''),
+    tiles: (n: number, mb: number, maxMb: number, coarser: number): string =>
+      `плочки   ${n} в паметта · ${Math.round(mb)} / ${Math.round(maxMb)} MB (${Math.round((mb / maxMb) * 100)}%)` + (coarser >= 1.05 ? ` · по-груби ×${coarser.toFixed(1)}` : ''),
+    tileFlow: (asked: number, again: number, loading: number, parsing: number): string =>
+      `  /с     ${asked} поискани · ${again} наново · ${loading} се теглят · ${parsing} се разчитат`,
+    /** The tiles' own cache in the browser (the service worker): answered from it, asked of our server. */
+    tileCache: (hits: number, misses: number, kb: number): string => `  кеш    ${hits}/с от браузъра · ${misses}/с от сървъра · ${Math.round(kb)} KB/s`,
+    requests: (n: number, net: number, kb: number): string => `заявки   ${n}/с · ${net}/с по мрежата · ${Math.round(kb)} KB/s`,
+    kind: (name: string, n: number): string => `${name} ${n}`,
+    kinds: { tiles: 'плочки', map: 'карта', places: 'места', photos: 'снимки', imagery: 'аерофото', people: 'хора', sounds: 'звуци', other: 'друго' } as Record<string, string>,
+    link: (type: string | null, mbps: number | null, rtt: number | null): string =>
+      `връзка   ${type === null ? '— (браузърът не казва)' : [type, mbps !== null ? `~${mbps} Mbps` : '', rtt !== null ? `${rtt} ms` : ''].filter(Boolean).join(' · ')}`,
+    /** The shared world: from a command to its answer, the longest wait between snapshots, the socket both ways. */
+    server: (answerMs: number, gapMs: number, downKb: number, upKb: number): string =>
+      `сървър   ${Math.round(answerMs)} ms · пауза до ${Math.round(gapMs)} ms · ↓ ${downKb.toFixed(1)} KB/s · ↑ ${upKb.toFixed(1)} KB/s`,
+    hideKeys: 'F3 скрива',
+    hideTouch: 'Пауза → ДАННИ скрива',
+  },
 
   hud: {
     /** A price on a shop's counter, in the game's money. */
@@ -269,6 +313,8 @@ export const TEXT = {
     noTilt: 'Телефонът не дава накланяне: воланът остава с бутоните',
     audioOn: 'Звукът е пуснат',
     audioOff: 'Без звук',
+    diagOn: 'Данните на живо са показани',
+    diagOff: 'Данните на живо са скрити',
     view: (label: string): string => `${label} · V сменя`,
     tooFast: 'Караш твърде бързо, за да слезеш',
     /** Out of a plane only on the ground. */
