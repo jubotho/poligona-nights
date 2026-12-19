@@ -162,8 +162,8 @@ export const NAME_KEYBOARD: { layouts: { id: string; label: string; rows: string
     { id: 'bg', label: 'АБВ', rows: ['1234567890', 'явертъуиопч', 'асдфгхйклшщ', 'зьцжбнмю'] },
     { id: 'lat', label: 'ABC', rows: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] },
   ],
-  /** The rows it shows for a password: small Latin letters only (`PLAYERS.password`). */
-  password: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+  /** The rows it shows for a password: digits and small Latin letters (`PLAYERS.password`). */
+  password: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
   /** CSS pixels; a row gets smaller when the screen is too short for all of them. */
   keyHeight: 44,
 };

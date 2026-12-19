@@ -1574,23 +1574,26 @@ async function sharedChecks() {
     if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
     sessionStorage.setItem('smoke.crumb', '1');
   });
-  const b = await join('Боби', null, 'zelenkon');
-  check('shared world: the menu offers it, НОВ ИГРАЧ with a name and a password and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  // Боби's password has digits in it
+  const b = await join('Боби', null, 'zelen42');
+  check('shared world: the menu offers it, НОВ ИГРАЧ with a name and a password (letters, or letters and digits) and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
   check('players: НОВ ИГРАЧ makes the name with its password, and says so', a.banner === 'НОВ ИГРАЧ' && /joined: Ана \(new\)/.test(gameLog), JSON.stringify({ banner: a.banner }));
   // what the form says when something is wrong: every case its own words
   {
     const t = await opened();
-    const playing = await ask(t.p, 'боби', 'zelenkon');
+    const playing = await ask(t.p, 'боби', 'zelen42');
     const unknown = await ask(t.p, 'Никой', 'kotkata');
     const easy = await ask(t.p, 'Цеци', 'qwerty', true);
+    const easyDigits = await ask(t.p, 'Цеци', 'qwerty123', true);
+    const digits = await ask(t.p, 'Цеци', '20112012', true);
     const short = await ask(t.p, 'Цеци', 'kotka', true);
     const latin = await ask(t.p, 'Цеци', 'котката', true);
     const twice = await ask(t.p, 'Цеци', 'kotkata', true, 'kotkatx');
     const taken = await ask(t.p, 'АНА', 'plovdivski', true);
-    const said = { playing, unknown, easy, short, latin, twice, taken };
+    const said = { playing, unknown, easy, easyDigits, digits, short, latin, twice, taken };
     check(
-      'players: the form says plainly what is wrong: the name plays now, no such player, a password too easy, too short, not Latin, not the same twice, the name taken',
-      /„боби“ вече играе/i.test(playing) && /Няма играч „Никой“/.test(unknown) && /познава лесно/.test(easy) && /от 6 до 12/.test(short) && /латински/.test(latin) && /не са еднакви/.test(twice) && /„АНА“ е заето/.test(taken),
+      'players: the form says plainly what is wrong: the name plays now, no such player, a password too easy (with digits too), digits alone, too short, not Latin, not the same twice, the name taken',
+      /„боби“ вече играе/i.test(playing) && /Няма играч „Никой“/.test(unknown) && /познава лесно/.test(easy) && /познава лесно/.test(easyDigits) && /добави и букви/.test(digits) && /от 6 до 12/.test(short) && /латински/.test(latin) && /не са еднакви/.test(twice) && /„АНА“ е заето/.test(taken),
       JSON.stringify(said),
     );
     await shut(t.ctx);
@@ -1996,8 +1999,11 @@ async function sharedChecks() {
     const here = await toldPlace(t.p, anaLeft);
     check('players: closing the page and coming back, a player is where they were, in the same car', (anaLeft?.x || anaLeft?.y) && apart(here, anaLeft) < 6 && here.car === anaLeft?.car, JSON.stringify({ left: anaLeft, here, metres: +apart(here, anaLeft).toFixed(1) }));
     // she drives on a little, then the server stops (as a deploy stops it) and starts again: it wrote where she was as it stopped
+    // (on until she is a few metres on: a page just come back may take a moment before the car answers)
     await t.p.evaluate(() => window.__me.input.hold('up', true));
-    await t.p.waitForTimeout(1200);
+    await t.p
+      .waitForFunction((was) => { const b = window.__me.player.vehicle ?? window.__me.player; return Math.hypot(b.x - was.x, b.y - was.y) > 4 * 14; }, here, { timeout: 6000, polling: 100 })
+      .catch(() => {});
     await t.p.evaluate(() => window.__me.input.hold('up', false));
     await t.p.waitForTimeout(3000);
     const moved = await toldPlace(t.p);
@@ -2064,23 +2070,23 @@ async function sharedChecks() {
     });
     await p.screenshot({ path: `${outDir}/10-phone-name.jpg`, type: 'jpeg', quality: 80 });
     check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits, JSON.stringify(typed));
-    // the password on the same keyboard, turned to small Latin letters, and again in the field under it
+    // the password on the same keyboard, turned to digits and small Latin letters, and again in the field under it
     const make = await p.evaluate(() => document.querySelector('form [data-side=make]')?.getAttribute('aria-pressed') === 'true');
     await p.tap('form input[name=password]').catch(() => {});
-    for (const k of [...'kotkata']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    for (const k of [...'kotka7']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
     await p.tap('form input[name=repeat]').catch(() => {});
-    for (const k of [...'kotkata']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    for (const k of [...'kotka7']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
     const pad = await p.evaluate(() => {
       const f = document.querySelector('form input[name=password]');
       const keys = [...document.querySelectorAll('form [data-key]')];
       return {
         password: f?.value, again: document.querySelector('form input[name=repeat]')?.value, readOnly: !!f?.readOnly, masked: f?.type === 'password',
-        keys: keys.length, letters: keys.every((k) => /^[a-z]$/.test(k.dataset.key) || k.dataset.key === 'erase'),
+        keys: keys.length, letters: keys.every((k) => /^[a-z0-9]$/.test(k.dataset.key) || k.dataset.key === 'erase'),
         fits: keys.every((k) => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 28; }),
       };
     });
     await p.screenshot({ path: `${outDir}/10b-phone-password.jpg`, type: 'jpeg', quality: 80 });
-    check('phone: a new player (no name kept: НОВ ИГРАЧ) types the password twice on the same keyboard, small Latin letters only, hidden, and it fits', make && pad.password === 'kotkata' && pad.again === 'kotkata' && pad.readOnly && pad.masked && pad.keys === 27 && pad.letters && pad.fits, JSON.stringify({ make, ...pad }));
+    check('phone: a new player (no name kept: НОВ ИГРАЧ) types the password twice on the same keyboard, digits and small Latin letters only, hidden, and it fits', make && pad.password === 'kotka7' && pad.again === 'kotka7' && pad.readOnly && pad.masked && pad.keys === 37 && pad.letters && pad.fits, JSON.stringify({ make, ...pad }));
     await p.tap('form button[type=submit]').catch(() => {});
     const joined = await p
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })

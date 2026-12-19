@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { NET, PLAYERS } from '../data/net';
 import { TOUCH_FIRST, enterFullscreen } from '../core/Device';
-import { isPassword, nameKey, typedPassword, weakPassword } from '../net/names';
+import { isPassword, nameKey, onlyDigits, typedPassword, weakPassword } from '../net/names';
 import { nameKeyboard } from './NameKeyboard';
 
 const NAME_KEY = 'poligona-nights-name';
@@ -85,15 +85,15 @@ const LINE = 'rgba(255,255,255,0.25)';
 
 /**
  * Asking who plays in the shared world: two sides, ВХОД (a name and its password) and НОВ
- * ИГРАЧ (a name, and a password typed twice, `PLAYERS.password`: small Latin letters, capitals
- * typed made small). A small form over the game. Remembers the last name let in, and opens on
+ * ИГРАЧ (a name, and a password typed twice, `PLAYERS.password`: small Latin letters and digits,
+ * capitals typed made small). A small form over the game. Remembers the last name let in, and opens on
  * ВХОД when there is one; a name this device was let in under needs no password (`remembered`).
  * Resolves with what was asked, or null when the player goes back.
  *
  * On a computer the fields are real (a password manager may keep the password). On a phone
  * the phone's own keyboard never comes up (lying sideways it can cover the whole page, field
  * and all): the fields are read-only and the game's own keyboard (`NameKeyboard`) sits under
- * them, writing into the one last touched (small Latin letters for a password), the form at
+ * them, writing into the one last touched (digits and small Latin letters for a password), the form at
  * the top. It keeps to the part of the page the browser shows (`visualViewport`), and is as
  * small there too whenever that is short.
  */
@@ -212,7 +212,7 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
     loginTab.addEventListener('click', () => side(false));
     makeTab.addEventListener('click', () => side(true));
 
-    /** A password field as typed: small letters only, the player told when something else was left out. */
+    /** A password field as typed: small letters and digits only, the player told when something else was left out. */
     const clean = (f: HTMLInputElement): void => {
       const { password: pw, dropped } = typedPassword(f.value);
       if (f.value !== pw) f.value = pw;
@@ -331,6 +331,7 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       const device = remembered(name)?.device;
       if (make) {
         if (!isPassword(pw)) return wrong(TEXT.net.badPassword, password);
+        if (onlyDigits(pw)) return wrong(TEXT.net.digitsOnly, password);
         if (weakPassword(pw, name)) return wrong(TEXT.net.weakPassword, password);
         if (repeat.value !== pw) {
           repeat.value = '';

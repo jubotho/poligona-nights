@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { emptyStats } from '../src/core/SaveSystem';
 import type { SaveData } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
-import { isPassword, nameKey, typedPassword, weakPassword } from '../src/net/names';
+import { isPassword, nameKey, onlyDigits, typedPassword, weakPassword } from '../src/net/names';
 import { Guesses, guessKey } from '../server/guesses';
 import { FileStore } from '../server/playerStores';
 import { Players, hashPassword, passwordMatches } from '../server/players';
@@ -60,13 +60,14 @@ async function played(players: Players, name: string, password: string, cash: nu
 }
 
 describe('passwords (src/net/names.ts)', () => {
-  it('are 6 to 12 small Latin letters; what is typed is made so, and the player told what was left out', () => {
+  it('are 6 to 12 small Latin letters and digits; what is typed is made so, and the player told what was left out', () => {
     expect(PLAYERS.password).toEqual({ min: 6, max: 12 });
-    for (const fine of ['kotkata', 'zxyqwvbn', 'abcxyzabcxyz']) expect(isPassword(fine), fine).toBe(true);
-    for (const bad of ['kotka', 'abcxyzabcxyzq', 'Kotkata', 'котката', 'kotka1', 'kot kata', '', 42, null, undefined]) expect(isPassword(bad), String(bad)).toBe(false);
+    for (const fine of ['kotkata', 'zxyqwvbn', 'abcxyzabcxyz', 'kotka1', 'k0tk4t4', '2010kotka', '123456']) expect(isPassword(fine), fine).toBe(true);
+    for (const bad of ['kotka', 'kotk1', 'abcxyzabcxy12', 'Kotkata', 'котката', 'kot kata', 'kotka-1', '', 42, null, undefined]) expect(isPassword(bad), String(bad)).toBe(false);
     expect(typedPassword('KotKaTa')).toEqual({ password: 'kotkata', dropped: false });
+    expect(typedPassword('Kot1Ka')).toEqual({ password: 'kot1ka', dropped: false });
     expect(typedPassword('котка')).toEqual({ password: '', dropped: true });
-    expect(typedPassword('kot1ka')).toEqual({ password: 'kotka', dropped: true });
+    expect(typedPassword('kot ka-1')).toEqual({ password: 'kotka1', dropped: true });
     expect(typedPassword('a'.repeat(20)).password).toHaveLength(PLAYERS.password.max);
     expect(typedPassword('a'.repeat(20)).dropped).toBe(false);
   });
@@ -78,6 +79,23 @@ describe('passwords (src/net/names.ts)', () => {
     expect(weakPassword('ivoivoxx', 'Ivo')).toBe(false);
     expect(weakPassword('mimimariya', 'Mariya')).toBe(true);
     for (const fine of ['kotkata', 'zelenkon', 'plovdivski', 'trimeceta', 'nightsky'.replace('nights', 'bright')]) expect(weakPassword(fine, 'Ана'), fine).toBe(false);
+  });
+
+  it('with digits: never digits alone, nor easy letters with digits before or after them', () => {
+    // digits alone are a date, a phone or a PIN
+    for (const digits of ['123456', '20112012', '0888123456', '583920']) {
+      expect(onlyDigits(digits), digits).toBe(true);
+      expect(weakPassword(digits), digits).toBe(true);
+    }
+    // easy as a whole, or easy letters and digits
+    for (const easy of ['121212', '654321', 'abc123', 'qwerty123', 'qwerty2010', '2010qwerty', 'password1', 'parola2012', 'a12345', 'zz1111', 'abcdef12'])
+      expect(weakPassword(easy), easy).toBe(true);
+    expect(weakPassword('sveto2012', 'Свето')).toBe(true);
+    expect(weakPassword('ivo123', 'Иво')).toBe(true);
+    expect(weakPassword('2013teodora', 'Теодора')).toBe(true);
+    // letters of one's own with digits are fine, and a few letters are no common word
+    for (const fine of ['kotka7', 'k0tk4t4', 'zelen42', 'pol8273', 'sun2010', 'x93847', 'mi6ka3', '7dzhudzhe']) expect(weakPassword(fine, 'Ана'), fine).toBe(false);
+    expect(onlyDigits('kotka7')).toBe(false);
     expect(nameKey('АНА')).toBe(nameKey('ана'));
   });
 });
@@ -109,10 +127,20 @@ describe('the players the server remembers (server/players.ts)', () => {
   it('never makes a new name with a password anyone would try first, or with none', async () => {
     const store = new Memory();
     const players = new Players(store, () => 0);
-    for (const easy of ['qwerty', 'aaaaaa', 'parola', 'teodora']) expect(await players.open('Теодора', MAKE(easy))).toEqual({ ok: false, reason: 'weak' });
-    for (const bad of ['kotka', 'КОТКАТА', '']) expect(await players.open('Теодора', MAKE(bad))).toEqual({ ok: false, reason: 'weak' });
+    for (const easy of ['qwerty', 'aaaaaa', 'parola', 'teodora', '20112012', 'teodora2013', 'qwerty123']) expect(await players.open('Теодора', MAKE(easy))).toEqual({ ok: false, reason: 'weak' });
+    for (const bad of ['kotka', 'КОТКАТА', 'kotka-1', '']) expect(await players.open('Теодора', MAKE(bad))).toEqual({ ok: false, reason: 'weak' });
     expect(await players.open('Теодора', { make: true })).toEqual({ ok: false, reason: 'weak' });
     expect(store.rows.size).toBe(0);
+  });
+
+  it('makes and lets in a name whose password has digits', async () => {
+    const players = new Players(new Memory(), () => 0);
+    expect(await players.open('Теодора', MAKE('k0tk4t4'))).toMatchObject({ ok: true, fresh: true });
+    players.gone('Теодора');
+    await players.flush();
+    expect(await players.open('Теодора', { make: false, password: 'k0tk4t4' })).toMatchObject({ ok: true, fresh: false });
+    players.gone('Теодора');
+    expect(await players.open('Теодора', { make: false, password: 'kotkata' })).toEqual({ ok: false, reason: 'password' });
   });
 
   it('ВХОД says when no player has the name and when the password is wrong; the right one brings the progress anywhere', async () => {
