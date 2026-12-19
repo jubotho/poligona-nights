@@ -106,6 +106,10 @@ export function askName(error = ''): Promise<{ name: string; pin: string; device
     pin.enterKeyHint = 'go';
     pin.name = 'pin';
     pin.style.cssText = field.style.cssText + 'letter-spacing:0.3em;text-align:center;';
+    // hidden as it is typed, a dot a digit; where the browser can, without being a password
+    // field, so no password manager offers to keep it (the game remembers it itself)
+    if (CSS.supports('-webkit-text-security', 'disc')) pin.style.setProperty('-webkit-text-security', 'disc');
+    else pin.type = 'password';
     field.name = 'name';
     /** The PIN shown was this browser's for the name: another name takes it away. */
     let known = false;

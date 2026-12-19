@@ -101,6 +101,18 @@ export class HudRenderer {
       this.pad.rotate(c, me, w, h);
       return;
     }
+    if (me.state === 'paused') {
+      // the pause screen and its pages alone: the HUD showing through them made them hard to read
+      if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
+      else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
+      else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
+      else this.menus.pause(c, me, w, h);
+      this.fps(c, me, w, h, perf);
+      // over the pause screen too: what pausing does to the frames and the requests shows
+      if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
+      this.pad.rotate(c, me, w, h);
+      return;
+    }
     const s = this.status;
     s.vignettes(c, me, w, h);
     s.gpsArrow(c, me, w, h);
@@ -117,14 +129,7 @@ export class HudRenderer {
     }
     s.banner(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);
-    if (me.state === 'paused') {
-      if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
-      else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
-      else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
-      else this.menus.pause(c, me, w, h);
-    }
     this.fps(c, me, w, h, perf);
-    // over the pause screen too: what pausing does to the frames and the requests shows
     if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
     this.pad.rotate(c, me, w, h);
   }

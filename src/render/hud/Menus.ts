@@ -136,13 +136,32 @@ export class Menus {
     );
   }
 
+  /**
+   * The pause screen, drawn alone (no HUD under it) over a dark veil, and made smaller
+   * until it fits: on a phone lying sideways it was taller than the screen.
+   */
   pause(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
+    const k = this.k;
+    const was = k.u;
+    // the title, the longer column, the buttons and the note under them, in units of u
+    const tall = 136 + Math.max((k.touch ? TOUCH_HELP : TEXT.keys).length, 8) * 25 + 22 + 48 + 34;
+    // room kept above, and below for the map data's credits
+    const top = 12 + k.inset.t,
+      bottom = 30 + k.inset.b;
+    k.u = Math.min(was, (h - top - bottom) / tall);
+    try {
+      this.pauseScreen(c, me, w, h, Math.max(top, top + (h - top - bottom - tall * k.u) / 2));
+    } finally {
+      k.u = was;
+    }
+  }
+
+  private pauseScreen(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, y: number): void {
     const u = this.k.u;
-    c.fillStyle = 'rgba(6,5,16,0.82)';
+    c.fillStyle = 'rgba(6,5,16,0.94)';
     c.fillRect(0, 0, w, h);
-    const pw = Math.min(900 * u, w - 40);
-    const x = w / 2 - pw / 2,
-      y = Math.max(20, h / 2 - 300 * u);
+    const pw = Math.min(900 * u, w - 40 - this.k.inset.l - this.k.inset.r);
+    const x = w / 2 - pw / 2;
     c.font = `${72 * u}px ${DISPLAY}`;
     c.textAlign = 'left';
     c.fillStyle = CYAN;
