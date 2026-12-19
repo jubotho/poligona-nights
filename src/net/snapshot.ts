@@ -208,7 +208,7 @@ export class Snapshots {
       street: s.gps.streetName,
       toasts: m.toasts.map((t) => [t.text, t.color, r3(now - t.born)]),
       pager: m.pager ? [m.pager.from, m.pager.text, r3(now - m.pager.born), m.pager.life] : null,
-      banner: m.banner ? [m.banner.title, m.banner.subtitle, m.banner.color, r3(now - m.banner.born), m.banner.life] : null,
+      banner: m.banner ? [m.banner.title, m.banner.subtitle, m.banner.color, r3(now - m.banner.born), m.banner.life, m.banner.detail] : null,
       homeCar: s.vehicleUse.homeCar?.alive ? s.vehicleUse.homeCar.id : 0,
     };
     if (q && !this.same('questDef', q.def)) me.questDef = q.def;

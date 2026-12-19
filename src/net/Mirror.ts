@@ -406,7 +406,7 @@ export class Mirror {
     const pagerNew = !!m.pager && (!msg.pager || msg.pager.text !== m.pager[1]);
     msg.pager = m.pager ? { from: m.pager[0], text: m.pager[1], born: now - m.pager[2], life: m.pager[3] } : null;
     if (pagerNew) s.audio.pager();
-    msg.banner = m.banner ? { title: m.banner[0], subtitle: m.banner[1], color: m.banner[2], born: now - m.banner[3], life: m.banner[4] } : null;
+    msg.banner = m.banner ? { title: m.banner[0], subtitle: m.banner[1], detail: m.banner[5], color: m.banner[2], born: now - m.banner[3], life: m.banner[4] } : null;
 
     s.vehicleUse.homeCar = this.vehicle(m.homeCar);
     if (m.completed) s.quests.completed = new Set(m.completed);

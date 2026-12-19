@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-19
 
+**An achievement's banner says what was done.** The owner, of the banner of „Изпарих се“:
+"добави да се вижда и КРАТКО описание какво е всеки един achievement, сега не е много ясно
+какво се случва". Under its name and its cash the banner now shows the achievement's own
+`text` (the line its page shows: „Измъкни се от полицията“), smaller; no new words were
+written for it. Many earned at once keep their one banner. Straight into `main`, as the
+achievements go.
+
 **A phone steers by its buttons alone.** The owner: "махни при контролите накланяето на
 телефона да завива, изобщо не е яко", "т.е. за телефон си остават само бутоните на екрана".
 Steering by turning the phone like a wheel (the НАКЛОН button, chosen on 2026-12-17 with the

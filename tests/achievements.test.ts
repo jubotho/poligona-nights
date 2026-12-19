@@ -120,6 +120,7 @@ describe('a player earning them', () => {
     expect(me.achievements.has('road.km1')).toBe(true);
     expect(me.player.cash - cash).toBeGreaterThanOrEqual(100);
     expect(me.messages.banner?.subtitle).toContain('Първи километър');
+    expect(me.messages.banner?.detail).toBe('Изкарай 1 км с кола');
     expect(sounds).toBe(1);
     me.tally.add('drive', 2);
     run(g, 5);

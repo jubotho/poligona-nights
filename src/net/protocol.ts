@@ -130,10 +130,10 @@ export interface Me {
   rings: string[];
   gps: [number, number, number] | null;
   street: string;
-  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life]. */
+  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life, detail]. */
   toasts: [string, string, number][];
   pager: [string, string, number, number] | null;
-  banner: [string, string, string, number, number] | null;
+  banner: [string, string, string, number, number, string] | null;
   homeCar: number;
   /** Sent when they change: */
   path?: [number, number][];

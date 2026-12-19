@@ -37,8 +37,9 @@ export class Messages {
     this.pager = null;
   }
 
-  showBanner(title: string, subtitle: string, color: string, life = 4.2): void {
-    this.banner = { title, subtitle, color, born: this.s.g.uiTime, life };
+  /** A big banner across the screen; `detail`, a smaller line under the subtitle. */
+  showBanner(title: string, subtitle: string, color: string, life = 4.2, detail = ''): void {
+    this.banner = { title, subtitle, detail, color, born: this.s.g.uiTime, life };
   }
 
   update(): void {

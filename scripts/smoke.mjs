@@ -1785,6 +1785,14 @@ async function sharedChecks() {
     if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
     sessionStorage.setItem('smoke.crumb', '1');
   });
+  // every banner Ана's page shows, as the server tells it (an achievement's says what was done)
+  await a.p.evaluate(() => {
+    window.__smokeBanners = [];
+    setInterval(() => {
+      const m = window.__me.messages.banner;
+      if (m && !window.__smokeBanners.some((x) => x.title === m.title && x.subtitle === m.subtitle)) window.__smokeBanners.push({ title: m.title, subtitle: m.subtitle, detail: m.detail });
+    }, 100);
+  });
   // Боби's password has digits in it
   const b = await join('Боби', null, 'zelen42');
   check('shared world: the menu offers it, НОВ ИГРАЧ with a name and a password (letters, or letters and digits) and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
@@ -1833,6 +1841,14 @@ async function sharedChecks() {
   check('shared world: the server counts the stats, the page is told them and saves them', told.time > 1 && told.districts > 0 && told.kept > 1, JSON.stringify(told));
   check("shared world: the server finds the sights round a player (the region they stand in), the page is told how many there are", told.regions > 0 && told.sights > 100, JSON.stringify(told));
   check('shared world: the server earns the achievements, the page is told them and knows the same book', told.earned > 0 && told.book > 500, JSON.stringify(told));
+  // the banner of one earned names it and says, under it, what was done
+  const achBanner = await a.p
+    .waitForFunction(() => window.__smokeBanners.find((b) => (window.__me.stats.seen.achievement ?? []).some((id) => {
+      const d = window.__game.achievements.get(id);
+      return !!d && b.subtitle.startsWith(d.name) && b.detail === d.text;
+    })), null, { timeout: 15000, polling: 200 })
+    .then((h) => h.jsonValue(), async () => ({ none: await a.p.evaluate(() => window.__smokeBanners) }));
+  check("shared world: an achievement's banner says under its name what was done", !!achBanner?.detail, JSON.stringify(achBanner));
   // Ана goes by one she earned: the server hears it, keeps it, and Боби sees it under her name
   {
     const id = await a.p.evaluate(() => {

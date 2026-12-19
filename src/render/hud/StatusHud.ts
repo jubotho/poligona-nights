@@ -345,7 +345,7 @@ export class StatusHud {
     band.addColorStop(0.75, 'rgba(6,5,16,0.86)');
     band.addColorStop(1, 'rgba(6,5,16,0)');
     c.fillStyle = band;
-    c.fillRect(0, y - 62 * u, w, 118 * u);
+    c.fillRect(0, y - 62 * u, w, (b.detail ? 144 : 118) * u);
     const slide = (1 - clamp01(age / 0.3)) * 60;
     const font = `${62 * u}px ${DISPLAY}`;
     // chromatic split title
@@ -358,6 +358,7 @@ export class StatusHud {
     c.fillStyle = b.color;
     c.fillText(b.title, w / 2, y);
     this.k.text(c, b.subtitle, w / 2, y + 34 * u, `600 ${17 * u}px ${UI}`, '#ffffff', 'center');
+    if (b.detail) this.k.text(c, b.detail, w / 2, y + 60 * u, `500 ${15 * u}px ${UI}`, '#c9cde6', 'center');
     c.globalAlpha = 1;
   }
 

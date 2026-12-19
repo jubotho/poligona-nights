@@ -79,6 +79,8 @@ export interface PagerMessage {
 export interface Banner {
   title: string;
   subtitle: string;
+  /** A smaller line under the subtitle saying what was done (an achievement's `text`); '' for none. */
+  detail: string;
   color: string;
   born: number;
   life: number;
