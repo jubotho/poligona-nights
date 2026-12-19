@@ -113,7 +113,8 @@ export class Mirror {
     }
     this.heardAt = now;
     g.time = s.time;
-    g.clock.set(s.hour, false);
+    // quietly: the server tells the part of the day that begins, as one of its lines
+    g.clock.set(s.hour, true);
     g.clock.day = s.day;
 
     for (const [id, def, color, tag, owner, trailerId, towedById] of s.vNew) {
