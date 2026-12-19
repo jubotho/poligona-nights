@@ -8,11 +8,12 @@ export const PLAYER_MARKS = { max: 20, near: 14, color: '#a9adb6' };
 
 /**
  * The players the game server remembers (`server/players.ts`): a name and the player's own
- * password, `password.min` to `password.max` small Latin letters (a–z: the same on every
- * keyboard; capitals typed are taken as small), made by НОВ ИГРАЧ (never with a password
- * anyone would try first: one letter or a short run of them over and over, a run of the
- * alphabet or of a keyboard's row, the name itself, also as `latin` letters, or one of
- * `common`) and let in by ВХОД with it. A player starts from nothing: nothing of a
+ * password, `password.min` to `password.max` small Latin letters and digits (a–z and 0–9: the
+ * same on every keyboard; capitals typed are taken as small), made by НОВ ИГРАЧ (never with a
+ * password anyone would try first: digits alone, one or a short run of letters or digits over
+ * and over, a run of the alphabet, the digits or a keyboard's row, the name itself, also as
+ * `latin` letters, or one of `common`, nor one of those with digits before or after it) and
+ * let in by ВХОД with it. A player starts from nothing: nothing of a
  * browser's comes with a new name.
  * Their progress, and where they are (`game/Whereabouts.ts`), is kept on the server, written
  * `keepEvery` seconds while they play (one player a second: up to `NET.maxPlayers` of them,

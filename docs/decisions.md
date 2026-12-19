@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-19
 
+**Digits in a password too.** The owner, the same evening: "за парола позволи и цифри". A
+password is now 6 to 12 small Latin letters and digits, in any order; the phone's keyboard for
+it got the row of digits. Claude chose: digits alone stay refused, with words of their own
+("добави и букви"): a date, a phone number or a PIN is the first thing anyone tries, and it was
+the PIN the password replaced; so are easy letters with digits before or after them (qwerty123,
+the name and a year, abc123), while letters of one's own with digits (kotka7, zelen42) are fine.
+
 **A password in place of the PIN, ВХОД apart from НОВ ИГРАЧ, and every player from nothing.**
 The owner: "пин-а го преправи на парола, само малки букви / до 12 символа, минимум 6 символа /
 рестартирай всички усер-и, т.е. ги изтрий и всеки да започва от нулата", the flow tested and

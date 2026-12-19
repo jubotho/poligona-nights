@@ -30,7 +30,7 @@ if (!name || !password) {
   process.exit(1);
 }
 if (!isPassword(password) || weakPassword(password, name)) {
-  console.error(`"${password}" is no password a player may have: 6 to 12 small Latin letters, not one anyone would try first`);
+  console.error(`"${password}" is no password a player may have: 6 to 12 small Latin letters and digits, not one anyone would try first`);
   process.exit(1);
 }
 // run by npm from the checkout (the script itself is built into scripts/.cache)

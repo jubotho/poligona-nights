@@ -6,8 +6,8 @@ import { TEXT } from '../data/text';
  * the phone's keyboard, which lying sideways can cover the whole page. It writes into
  * `field` (kept read-only, so the phone's keyboard never comes up). A name starts with a
  * capital, and so does each word after a space; ⇧ makes the next letter the other case.
- * `aim` turns it to another field (a password: small Latin letters only, no capitals, no
- * space). Layouts and sizes: `NAME_KEYBOARD` (`src/data/phone.ts`).
+ * `aim` turns it to another field (a password: digits and small Latin letters, no capitals,
+ * no space). Layouts and sizes: `NAME_KEYBOARD` (`src/data/phone.ts`).
  */
 export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChange: () => void): { el: HTMLElement; dispose: () => void; aim: (field: HTMLInputElement, maxLength: number, password: boolean) => void } {
   let field = first,
@@ -63,7 +63,7 @@ export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChang
     const up = capital();
     pad.replaceChildren();
     if (password) {
-      // the letters only, ⌫ at the end of the last row
+      // the digits and the letters only, ⌫ at the end of the last row
       NAME_KEYBOARD.password.forEach((row, i) => {
         const line = document.createElement('div');
         line.style.cssText = 'display:flex;gap:5px;justify-content:center;';
