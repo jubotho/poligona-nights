@@ -8,6 +8,7 @@ import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { PhotoHud } from './hud/PhotoHud';
+import { SightPrompt } from './hud/SightPrompt';
 import { StatsPage } from './hud/StatsPage';
 import { AchievementsPage } from './hud/AchievementsPage';
 import { PlayersPage } from './hud/PlayersPage';
@@ -48,6 +49,7 @@ export class HudRenderer {
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
+  private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
 
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
@@ -60,7 +62,8 @@ export class HudRenderer {
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
-    this.photo = new PhotoHud(this.k, photos);
+    this.sight = new SightPrompt(this.k);
+    this.photo = new PhotoHud(this.k, photos, this.sight);
     this.diag = new DiagPanel(this.k);
   }
 
@@ -117,6 +120,7 @@ export class HudRenderer {
     s.vignettes(c, me, w, h);
     s.gpsArrow(c, me, w, h);
     s.prompt(c, me, w);
+    if (!me.dialog.active) this.sight.draw(c, me, w, h);
     this.minimap.minimap(c, me);
     s.status(c, me, w);
     s.objective(c, me, w);

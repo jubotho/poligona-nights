@@ -2,7 +2,6 @@ import { M, dist } from '../core/math';
 import type { SaveStats } from '../core/SaveSystem';
 import { DISTRICTS } from '../data/districts';
 import { SIGHT_KINDS, SIGHT_PHOTO } from '../data/sights';
-import { TEXT } from '../data/text';
 import { VEHICLES } from '../data/vehicles';
 import type { VehicleDef } from '../data/vehicles';
 import { wheelieOf } from '../entities/bikeRide';
@@ -152,8 +151,6 @@ export class Tally {
    * look only at the goals of those, and empty it.
    */
   readonly dirty = { n: new Set<string>(), best: new Set<string>(), seen: new Set<string>() };
-  /** The sights to be photographed this player was told of, coming near (once each, while they play). */
-  private readonly urged = new Set<string>();
   /** The other players' names as `seen.player` keeps them, made once a name. */
   private readonly keys = new WeakMap<Slot, { name: string; key: string }>();
   /** `s.stats.seen` as sets, for the stats they were made from. */
@@ -304,12 +301,8 @@ export class Tally {
       this.lookFor = SIGHT_LOOK;
       if (!up && !p.indoor)
         for (const sight of s.g.sights.at(body.x, body.y)) {
-          // a monument is found by a picture of it: on foot near one not yet photographed, the player is told so, once
+          // a monument is found only by a picture of it (near one, the HUD says so: `SightHint`)
           if (!SIGHT_PHOTO[sight.kind]) this.sight(sight);
-          else if (!v && !this.has(sight.kind, sight.id) && !this.urged.has(sight.id)) {
-            this.urged.add(sight.id);
-            s.messages.notify(TEXT.sights.near(TEXT.sights.what[sight.kind] ?? '', sight.name, s.input.touch), '#ff5a66');
-          }
         }
       if (!up) this.meet(body.x, body.y);
     }

@@ -1,3 +1,4 @@
+import { SIGHT_MARK } from '../../data/sights';
 import { TEXT } from '../../data/text';
 import type { Slot } from '../../game/Slot';
 import type { TouchButton, TouchLayout } from '../../game/types';
@@ -16,7 +17,8 @@ export class TouchPad {
     const L = me.ui.touch;
     if (!L) return;
     if (L.stick) this.stick(c, L.stick);
-    for (const b of L.buttons) this.button(c, b);
+    const sight = L.buttons.some((b) => b.def.glows === 'sight') && me.sightHint.now() !== null;
+    for (const b of L.buttons) this.button(c, b, sight && b.def.glows === 'sight');
   }
 
   private stick(c: CanvasRenderingContext2D, s: NonNullable<TouchLayout['stick']>): void {
@@ -33,8 +35,9 @@ export class TouchPad {
     c.fill();
   }
 
-  private button(c: CanvasRenderingContext2D, b: TouchButton): void {
-    const d = b.def;
+  /** `glow`: what it `glows` for is near (a monument to photograph): filled in the columns' red, pulsing. */
+  private button(c: CanvasRenderingContext2D, b: TouchButton, glow = false): void {
+    const d = glow ? { ...b.def, color: SIGHT_MARK.color, solid: true } : b.def;
     const { x, y, w, h } = b.rect;
     if (d.icon === 'shutter') {
       this.k.shutter(c, x + w / 2, y + h / 2, Math.min(w, h) / 2, b.down);

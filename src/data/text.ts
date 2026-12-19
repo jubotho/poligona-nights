@@ -331,10 +331,15 @@ export const TEXT = {
 
   /** A sight found by a photo (a monument): told to photograph it, and its card. */
   sights: {
-    /** What a kind found by a photo is called, before its name. */
-    what: { monument: 'Паметник' } as Record<string, string>,
-    near: (what: string, name: string, touch: boolean): string =>
-      `${what ? `${what} ` : ''}„${name}“: снимай го, за да научиш какво е · ${touch ? 'бутонът с фотоапарата' : 'C'}`,
+    /** What a kind found by a photo is called after a verb (снимай паметника). */
+    what: { monument: 'паметника' } as Record<string, string>,
+    /** Near one not photographed yet (`game/SightHint.ts`): the steady prompt, its key on a computer. */
+    prompt: (what: string, name: string): string => `Снимай ${what || 'го'}${name ? ` „${name}“` : ''}`,
+    /** …its second line: why. */
+    why: 'и научи какво е',
+    /** In photo mode: the one to photograph is in the picture, or where to turn. */
+    framed: (name: string): string => `„${name}“ е в кадъра — снимай!`,
+    aim: (name: string): string => `Насочи камерата към „${name}“`,
     ok: 'ОК',
     from: (title: string): string => `Из Уикипедия: ${title}`,
     inscription: (words: string): string => `Надписът гласи: „${words}“`,

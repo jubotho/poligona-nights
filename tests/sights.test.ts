@@ -96,7 +96,7 @@ describe('coming to a sight (world/Sights.ts)', () => {
     expect(told.at(home.minX, home.minY)).toHaveLength(0);
   });
 
-  it('notes a sight a player on foot comes to, once, and tells their bus; a monument only by a picture of it, which coming near says, once', () => {
+  it('notes a sight a player on foot comes to, once, and tells their bus; a monument only by a picture of it, which the HUD urges while near', () => {
     const g = new Game(world, new AudioSynth(), 7);
     g.sights.load(SIGHTS, world.roads);
     const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
@@ -120,7 +120,8 @@ describe('coming to a sight (world/Sights.ts)', () => {
       g.step(1 / 60);
     }
     expect(me.stats.seen.monument ?? []).toEqual([]);
-    expect(me.messages.toasts.filter((t) => t.text.includes(m.name))).toHaveLength(1);
+    // near it, the HUD urges a picture of it, by its name
+    expect(me.sightHint.now()).toMatchObject({ id: m.id, name: m.name, framed: false });
     expect(me.stats.seen.region?.length).toBeGreaterThan(0);
     // the hero 6 m before it, the camera behind them looking its way
     me.player.place(m.x - Math.cos(yaw) * 6 * M, m.y - Math.sin(yaw) * 6 * M, yaw);
@@ -128,12 +129,22 @@ describe('coming to a sight (world/Sights.ts)', () => {
       for (let i = 0; i < 20; i++) g.step(1 / 60);
       return me.sightseeing.snap(a, -0.2, 3.4);
     };
+    // photo mode tells whether it is in the picture, as the shutter judges it
+    expect(me.photo.tryOpen()).toBe(true);
+    me.photo.pitch = -0.2;
+    me.photo.dist = 3.4;
+    me.photo.yaw = yaw;
+    expect(me.sightHint.now()).toMatchObject({ id: m.id, framed: true });
+    me.photo.yaw = yaw + Math.PI;
+    expect(me.sightHint.now()?.framed).toBe(false);
+    me.photo.close();
     // looking away from it: not in the picture
     expect(snap(yaw + Math.PI)).toBe(false);
     expect(snap(yaw + 1.2)).toBe(false);
     expect(me.stats.seen.monument ?? []).toEqual([]);
     expect(snap(yaw)).toBe(true);
     expect(me.stats.seen.monument).toEqual([m.id]);
+    expect(me.sightHint.now()?.id).not.toBe(m.id);
     expect(heard.filter((h) => h === `monument:${m.id}`)).toHaveLength(1);
     // its card: its name, what it is, ОК
     expect(me.dialog.node?.card?.title).toBe(m.name);
