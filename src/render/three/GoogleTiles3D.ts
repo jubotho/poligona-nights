@@ -8,7 +8,7 @@ import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 import type { WorldMap } from '../../world/WorldMap';
 import { TerrainMap } from './TerrainMap';
-import { TileBudget } from './tileBudget';
+import { TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
 
 /**
  * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
@@ -58,6 +58,21 @@ export class GoogleTiles3D {
   private readonly budget = new TileBudget(GOOGLE_3D.budget);
   /** The quality step's screen-space error (pixels), before the budget's factor. */
   private detail = 0;
+  /**
+   * The tiles asked for lately, by address, and when (ms), oldest first. A tile asked for a
+   * second time was let go of in between, loaded or still loading: that is a reload. By
+   * address, since the library makes a new tile of it when it lets go of the tileset above.
+   */
+  private readonly asked = new Map<string, number>();
+  /** When each tile on its way in was asked for (ms). */
+  private readonly askedAt = new WeakMap<object, number>();
+  /** Tiles asked for again since the last check. */
+  private reloads = 0;
+  /**
+   * When the detail last changed (ms). Only a tile first asked for since then counts when it
+   * is asked for again: a coarser city asks again for the coarse tiles it let go of while it was sharp.
+   */
+  private detailAt = 0;
 
   constructor(
     camera: THREE.Camera,
@@ -93,6 +108,19 @@ export class GoogleTiles3D {
     turn.add(tiles.group);
     this.group.add(turn);
     this.terrain = new TerrainMap(tiles, this.group, renderer, TOUCH_FIRST ? { ...GOOGLE_3D.terrain, ...GOOGLE_3D.phone.terrain } : GOOGLE_3D.terrain);
+    // a tile asked for again soon after, at the same detail: the memory let it go (the budget's churn)
+    tiles.addEventListener('tile-download-start', (e: { url: string; tile: object }) => {
+      const now = performance.now();
+      const at = this.asked.get(e.url);
+      if (at !== undefined && at >= this.detailAt) this.reloads++;
+      this.asked.delete(e.url);
+      this.asked.set(e.url, now);
+      this.askedAt.set(e.tile, now);
+    });
+    // a tile on its way in is kept until it is in (for `keepLoading` seconds at most): the library
+    // lets go first of what is still loading and no frame uses, so turning on the spot each turn's
+    // tiles were let go of half-loaded and asked for again on the next turn
+    tiles.addEventListener('update-after', () => this.keepLoading());
     // the tiles are photographs: lit by nothing, shadowing nothing of ours
     tiles.addEventListener('load-model', (e: { scene: THREE.Object3D; tile: { geometricError?: number } }) => {
       const error = e.tile.geometricError ?? 1e3;
@@ -125,7 +153,16 @@ export class GoogleTiles3D {
   /** How sharp the city is: the screen-space error tiles are refined to (pixels). */
   setDetail(errorTarget: number): void {
     this.detail = errorTarget;
-    this.tiles.errorTarget = errorTarget * this.budget.factor;
+    this.refine();
+  }
+
+  /** The error the tiles are refined to: the quality step's, times the budget's factor. */
+  private refine(): void {
+    const target = this.detail * this.budget.factor;
+    // before the quality step is told, the library's own default stands
+    if (!(target > 0) || target === this.tiles.errorTarget) return;
+    this.tiles.errorTarget = target;
+    this.detailAt = performance.now();
   }
 
   /** How much coarser than the quality step the city is drawn now, to stay within its memory (1: not at all). */
@@ -157,7 +194,23 @@ export class GoogleTiles3D {
       const dt = Math.min(1, (now - this.lastCheck) / 1000);
       this.lastCheck = now;
       this.updateAttribution();
-      if (this.budget.update(this.fill(), dt)) this.tiles.errorTarget = this.detail * this.budget.factor;
+      if (this.budget.update(this.fill(), this.reloads, dt)) this.refine();
+      this.reloads = 0;
+      const forget = performance.now() - GOOGLE_3D.budget.remember * 1000;
+      for (const [url, at] of this.asked) {
+        if (at >= forget) break;
+        this.asked.delete(url);
+      }
+    }
+  }
+
+  /** Marks the tiles on their way in used, after the library's own marks and before it lets go of any. */
+  private keepLoading(): void {
+    const cache = this.tiles.lruCache;
+    const since = performance.now() - GOOGLE_3D.budget.keepLoading * 1000;
+    for (const tile of (this.tiles as unknown as { loadingTiles: Set<{ internal: { loadingState: number } }> }).loadingTiles) {
+      const state = tile.internal.loadingState;
+      if ((state === TILE_LOADING || state === TILE_PARSING) && (this.askedAt.get(tile) ?? 0) >= since) cache.markUsed(tile);
     }
   }
 
