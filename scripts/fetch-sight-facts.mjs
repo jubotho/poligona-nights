@@ -7,7 +7,9 @@
 // Bulgarian page), the person or event it is for (`subject:wikipedia`, `subject:wikidata`, or
 // what its item says it commemorates, is about or is named after), or, for a monument OSM links
 // to nothing, a page of the monument's own name, if that page is about a person. One with no
-// article keeps its inscription, if it has one.
+// article keeps its inscription, if it has one, and what OSM and its Wikidata item say of it
+// (`about`): when it was put up, how tall, of what, by whom, a Bulgarian description, what it
+// is for; the card puts that in words (`TEXT.sights.about`).
 //
 //   node scripts/fetch-sight-facts.mjs            asks Wikidata and Wikipedia what is not kept yet
 //   node scripts/fetch-sight-facts.mjs --offline  no network: from the kept answers only
@@ -69,6 +71,17 @@ const bgTitle = (v) => {
   return m ? m[1].trim() : '';
 };
 
+/** A Wikidata time as OSM writes a date (`2012`, `2012-10`, `2012-10-16`), to its precision; '' none. */
+function wikiDate(v) {
+  const m = /^\+(\d{4})-(\d\d)-(\d\d)/.exec(v?.time ?? '');
+  if (!m) return '';
+  return v.precision >= 11 ? `${m[1]}-${m[2]}-${m[3]}` : v.precision === 10 ? `${m[1]}-${m[2]}` : v.precision === 9 ? m[1] : '';
+}
+/** A Wikidata quantity in metres (0: none, or another unit). */
+function wikiMetres(v) {
+  return v && /Q11573$/.test(v.unit ?? '') ? Number(v.amount) || 0 : 0;
+}
+
 /** Wikidata items by id: their Bulgarian page, what they are (P31), what they are for. */
 async function items(ids) {
   const out = new Map();
@@ -76,7 +89,8 @@ async function items(ids) {
     const data = await answer(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=sitelinks%7Cclaims&sitefilter=bgwiki&ids=${part.join('%7C')}`);
     for (const [id, e] of Object.entries(data?.entities ?? {})) {
       const claim = (p) => (e.claims?.[p] ?? []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
-      out.set(id, { bg: e.sitelinks?.bgwiki?.title ?? '', is: claim('P31'), for: FOR.flatMap(claim) });
+      const value = (p) => e.claims?.[p]?.[0]?.mainsnak?.datavalue?.value;
+      out.set(id, { bg: e.sitelinks?.bgwiki?.title ?? '', is: claim('P31'), for: FOR.flatMap(claim), opened: wikiDate(value('P571')), height: wikiMetres(value('P2048')) });
     }
   }
   return out;
@@ -200,6 +214,30 @@ const byName = links.flatMap((l) => l.tries.filter((t) => t.how.startsWith('by i
 const people = await items(byName.filter((q) => !known.has(q)));
 for (const [id, it] of people) known.set(id, it);
 
+/** A date OSM writes (`1975`, `2012-10`, `2012-10-16`), or ''. */
+const osmDate = (v) => (/^\d{4}(?:-\d\d){0,2}$/.test(String(v ?? '').trim()) ? String(v).trim() : '');
+/** Words in Bulgarian (some Cyrillic, no Latin word): a description or a name the card may show as it is. */
+const bulgarian = (v) => {
+  const t = typeof v === 'string' ? unstressed(v).replace(/\s+/g, ' ').trim() : '';
+  return /\p{Script=Cyrillic}/u.test(t) && !/[A-Za-z]{3}/.test(t) ? t.slice(0, MOST) : '';
+};
+/** What OSM and the monument's own Wikidata item say of it, for a card with no article; null: nothing. */
+function aboutOf(l) {
+  const t = l.t;
+  const item = l.ownItems.map((q) => known.get(q)).find(Boolean);
+  const height = Number.parseFloat(t.height) || item?.height || 0;
+  const about = {
+    opened: osmDate(t.start_date) || item?.opened || '',
+    height: height > 0 && height < 200 ? Math.round(height * 10) / 10 : 0,
+    material: String(t.material ?? '').split(';')[0].trim().toLowerCase(),
+    artist: bulgarian(t.artist_name ?? t.author ?? t.artist ?? t.architect),
+    note: bulgarian(t.description),
+    subject: bulgarian(t.subject ?? t['memorial:subject']),
+  };
+  const kept = Object.fromEntries(Object.entries(about).filter(([, v]) => v));
+  return Object.keys(kept).length ? kept : null;
+}
+
 const facts = {};
 const rows = [];
 for (const l of links) {
@@ -214,15 +252,17 @@ for (const l of links) {
     break;
   }
   const inscription = typeof l.t.inscription === 'string' ? unstressed(l.t.inscription).replace(/\s+/g, ' ').trim().slice(0, MOST) : '';
+  const about = got ? null : aboutOf(l);
   if (got) facts[l.s.id] = { text: got.text, from: got.from };
-  else if (inscription) facts[l.s.id] = { inscription };
-  rows.push({ name: l.s.name, id: l.s.id, from: got?.from ?? '', how: got?.how ?? (inscription ? 'its inscription' : 'nothing'), tried: l.tries.map((t) => t.title) });
+  else if (inscription || about) facts[l.s.id] = { ...(inscription ? { inscription } : {}), ...(about ? { about } : {}) };
+  const what = [inscription ? 'its inscription' : '', about ? `what is mapped (${Object.keys(about).join(', ')})` : ''].filter(Boolean).join(' and ');
+  rows.push({ name: l.s.name, id: l.s.id, from: got?.from ?? '', how: got?.how ?? (what || 'nothing'), tried: l.tries.map((t) => t.title) });
 }
 
 const sorted = Object.fromEntries(Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1)));
 await writeFile(OUT, `${JSON.stringify(sorted, null, 1)}\n`);
 rows.sort((a, b) => a.name.localeCompare(b.name, 'bg') || (a.id < b.id ? -1 : 1));
-const count = (how) => rows.filter((r) => r.how.startsWith(how)).length;
+const count = (how) => rows.filter((r) => (how === 'what is mapped' ? r.how.includes(how) : r.how.startsWith(how))).length;
 const esc = (s) => s.replace(/\|/g, '\\|');
 const doc = `# What a photographed monument tells
 
@@ -230,8 +270,9 @@ Baked by \`node scripts/fetch-sight-facts.mjs\` into \`src/data/sightFacts.json\
 monument's article on the Bulgarian Wikipedia, shown on the card a player gets when they photograph it
 (\`game/Sightseeing.ts\`). Generated: do not edit by hand.
 
-${rows.length} monuments: ${count('its own')} by their own article, ${count('what')} by what they are for,
-${count('by its name')} by their name (a person), ${count('its inscription')} by their inscription only,
+${rows.length} monuments: ${count('its own')} by their own article, ${count('what it')} by what they are for,
+${count('by its name')} by their name (a person), ${count('its inscription')} by their inscription,
+${count('what is mapped')} by what OSM and Wikidata say of them (when, how tall, of what, by whom),
 ${count('nothing')} with nothing to tell but their name and kind.
 
 | Monument | OSM | Article | Found |
@@ -239,4 +280,4 @@ ${count('nothing')} with nothing to tell but their name and kind.
 ${rows.map((r) => `| ${esc(r.name)} | ${r.id} | ${esc(r.from) || (r.tried.length ? `(tried: ${esc(r.tried.join(', '))})` : '')} | ${r.how} |`).join('\n')}
 `;
 await writeFile(DOC, doc);
-console.log(`${Object.keys(facts).length} of ${rows.length} monuments have something to tell (${count('its own')} own article, ${count('what')} what for, ${count('by its name')} by name, ${count('its inscription')} inscription); ${asked} questions asked${left ? ', some left for the next run' : ''}.`);
+console.log(`${Object.keys(facts).length} of ${rows.length} monuments have something to tell (${count('its own')} own article, ${count('what it')} what for, ${count('by its name')} by name, ${count('its inscription')} inscription, ${count('what is mapped')} what is mapped); ${asked} questions asked${left ? ', some left for the next run' : ''}.`);

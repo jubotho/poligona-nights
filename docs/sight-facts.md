@@ -5,8 +5,9 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 (`game/Sightseeing.ts`). Generated: do not edit by hand.
 
 223 monuments: 29 by their own article, 59 by what they are for,
-49 by their name (a person), 9 by their inscription only,
-77 with nothing to tell but their name and kind.
+49 by their name (a person), 9 by their inscription,
+45 by what OSM and Wikidata say of them (when, how tall, of what, by whom),
+34 with nothing to tell but their name and kind.
 
 | Monument | OSM | Article | Found |
 | --- | --- | --- | --- |
@@ -35,28 +36,28 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Васил Левски | n4522409210 | Васил Левски | by its name (a person) |
 | Васил Левски | n6450887406 | Васил Левски | what it is for (Wikidata) |
 | Васил Петлешков | n14157272617 | Васил Петлешков | what it is for (Wikidata) |
-| Виктор П. Георгиев & Станко Я. Кузов | n4938157867 | (tried: Виктор П. Георгиев & Станко Я. Кузов) | nothing |
-| Владайското въстание | n1894569013 | (tried: Владайското въстание) | nothing |
-| Владимир Вашев | n11093266571 | (tried: Владимир Вашев) | nothing |
+| Виктор П. Георгиев & Станко Я. Кузов | n4938157867 | (tried: Виктор П. Георгиев & Станко Я. Кузов) | what is mapped (material) |
+| Владайското въстание | n1894569013 | (tried: Владайското въстание) | what is mapped (note) |
+| Владимир Вашев | n11093266571 | (tried: Владимир Вашев) | what is mapped (opened) |
 | Владимир Димитров - Майстора | n10871532564 | Владимир Димитров – Майстора | what it is for (Wikidata) |
 | Владимир Димитров-Майстора | n6546822646 | Владимир Димитров – Майстора | what it is for (Wikidata) |
 | Военен паметник | n11934688350 | (tried: Военен паметник) | nothing |
-| Военен паметник | n13631181008 | (tried: Военен паметник) | nothing |
-| Военен паметник | n13659406828 | (tried: Военен паметник) | nothing |
+| Военен паметник | n13631181008 | (tried: Военен паметник) | what is mapped (opened) |
+| Военен паметник | n13659406828 | (tried: Военен паметник) | what is mapped (opened) |
 | Войнишки мемориал на Първи и Шести софийски пехотен полк | n5211112529 | Паметник на Първи и Шести пехотен полк | its own article |
-| Въстаник | n13159209516 | (tried: Въстаник) | nothing |
+| Въстаник | n13159209516 | (tried: Въстаник) | what is mapped (artist) |
 | Г. М. Димитров | n4551515279 | Г. М. Димитров | what it is for (Wikidata) |
 | Ген. Владимир Стойчев | n3542529004 | Владимир Стойчев | by its name (a person) |
 | Генерал Гурко | n11770971609 | Паметник на генерал Гурко (София) | its own article |
 | Генерал Хосе Артигас | n13897243559 | Хосе Артигас | by its name (a person) |
-| Генерал Хосе Де Сан Мартин | n13897187542 | (tried: Генерал Хосе Де Сан Мартин, Хосе Де Сан Мартин) | its inscription |
+| Генерал Хосе Де Сан Мартин | n13897187542 | (tried: Генерал Хосе Де Сан Мартин, Хосе Де Сан Мартин) | its inscription and what is mapped (material) |
 | Гео Милев | n3110292133 | Гео Милев | by its name (a person) |
 | Георги Аспарухов - Гунди | n4155943603 | Георги Аспарухов – Гунди | what it is for (Wikidata) |
 | Георги Димитров | n11429762982 | Георги Димитров | by its name (a person) |
 | Георги Димитров | n13159209509 | Георги Димитров | by its name (a person) |
 | Георги Караславов | n5910009676 | Георги Караславов | by its name (a person) |
-| Георги Кирков | n2993958739 | (tried: Георги Кирков) | nothing |
-| Георги Кирков Майстора | n14372907821 | (tried: Георги Кирков Майстора) | nothing |
+| Георги Кирков | n2993958739 | (tried: Георги Кирков) | what is mapped (opened) |
+| Георги Кирков Майстора | n14372907821 | (tried: Георги Кирков Майстора) | what is mapped (note) |
 | Георги Марков | n3181845787 | Георги Марков (писател) | what it is for (Wikidata) |
 | Георги С. Раковски | n5584615197 | Георги Раковски | by its name (a person) |
 | Герхард Венгел | n3030678608 | Герхард Венгел | by its name (a person) |
@@ -87,10 +88,10 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Емануил Иванов | n3651458155 | Емануил Иванов | what it is for |
 | Емилиян Станев | n10311229649 | Емилиян Станев | by its name (a person) |
 | Епископ Йосиф Щросмайер | n7453554454 | Йосип Щросмайер | what it is for (Wikidata) |
-| Жалба | n11429616665 | (tried: Жалба) | nothing |
-| Жътварска песен | n11429616668 | (tried: Жътварска песен) | nothing |
-| За свободата | n11429762973 | (tried: За свободата) | nothing |
-| Загиналите за Родината | n2578148668 | (tried: Загиналите за Родината) | nothing |
+| Жалба | n11429616665 | (tried: Жалба) | what is mapped (opened) |
+| Жътварска песен | n11429616668 | (tried: Жътварска песен) | what is mapped (opened) |
+| За свободата | n11429762973 | (tried: За свободата) | what is mapped (opened) |
+| Загиналите за Родината | n2578148668 | (tried: Загиналите за Родината) | what is mapped (opened, material) |
 | Захари Стоянов | n6565986326 | Захарий Стоянов | by its name (a person) |
 | Захарий Стоянов | n13854641821 | Захарий Стоянов | what it is for (Wikidata) |
 | Земята на войната | n11429762988 | (tried: Земята на войната) | nothing |
@@ -101,28 +102,28 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Иван Вазов | n3624027500 | Иван Вазов | what it is for |
 | Иван Фунев | n10311229662 | Иван Фунев | by its name (a person) |
 | Иларион Макариополски | n10871496580 | Паметник на Иларион Макариополски | its own article |
-| Илия Стоянов Минев | n3069084935 | (tried: Илия Стоянов Минев) | nothing |
+| Илия Стоянов Минев | n3069084935 | (tried: Илия Стоянов Минев) | what is mapped (material) |
 | Индира Ганди | n13240795077 | Индира Ганди | what it is for |
 | Индира Ганди | n13255963656 | Индира Ганди | what it is for |
 | Йордан Йовков | n11093266562 | Йордан Йовков | by its name (a person) |
 | Йордан Радичков | n4319784358 | Йордан Радичков | what it is for (Wikidata) |
-| Йохан | n11429762974 | (tried: Йохан) | nothing |
+| Йохан | n11429762974 | (tried: Йохан) | what is mapped (opened) |
 | Камбаните | w1433086220 | Камбаните | its own article |
 | Колачки | n13159209507 | (tried: Колачки) | nothing |
 | Константин Циолковски | n9959773743 | Константин Циолковски | by its name (a person) |
-| Кооператорки | n11429762969 | (tried: Кооператорки) | nothing |
+| Кооператорки | n11429762969 | (tried: Кооператорки) | what is mapped (opened) |
 | Кооператорки | n11429763018 | (tried: Кооператорки) | nothing |
-| Корейски деца | n11429762971 | (tried: Корейски деца) | nothing |
+| Корейски деца | n11429762971 | (tried: Корейски деца) | what is mapped (opened) |
 | Към Балкана | n11429762983 | (tried: Към Балкана) | nothing |
 | Ленин | n11429762975 | Владимир Ленин | by its name (a person) |
 | Ленин | n11429763010 | Владимир Ленин | by its name (a person) |
 | Луи Пастьор | n14091640185 | Луи Пастьор | by its name (a person) |
-| Лъв | n3587482906 | (tried: Лъв) | nothing |
+| Лъв | n3587482906 | (tried: Лъв) | what is mapped (opened, material, artist) |
 | Любен Каравелов | n14105051008 | Любен Каравелов | what it is for (Wikidata) |
 | Людмил Стоянов | n10311189805 | Людмил Стоянов | by its name (a person) |
 | Магдалина Станчева | n13610732313 | Магдалина Станчева | by its name (a person) |
 | Маестро Георги Атанасов | n12606993125 | Георги Атанасов (композитор) | by its name (a person) |
-| Майка | w1456454864 | (tried: Майка) | nothing |
+| Майка | w1456454864 | (tried: Майка) | what is mapped (opened, artist) |
 | Майло | n14259082196 | (tried: Майло) | nothing |
 | Манфред Вьорнер | n3635927112 | Манфред Вьорнер | what it is for (Wikidata) |
 | Марин Дринов | n3109347481 | Марин Дринов | by its name (a person) |
@@ -130,11 +131,11 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Мемориал на жертвите на комунистическия режим в България | n5431216098 | Мемориал на жертвите на комунистическия режим в България | its own article |
 | Мемориал-костница на военните гробища | n13931412017 | (tried: Мемориал-костница на военните гробища) | nothing |
 | Методи Попов | n14107343241 | Методий Попов | by its name (a person) |
-| Министерство на културата | n11429762998 | (tried: Министерство на културата) | nothing |
+| Министерство на културата | n11429762998 | (tried: Министерство на културата) | what is mapped (artist) |
 | Митинг | n13159209508 | (tried: Митинг) | nothing |
 | Михаил Обренович | n3079362162 | Михаил Обренович | what it is for (Wikidata) |
 | На загиналите във ВСВ | n4985554453 | (tried: На загиналите във ВСВ) | nothing |
-| На юристите – спасители на българските евреи | n11830437300 | (tried: На юристите – спасители на българските евреи) | its inscription |
+| На юристите – спасители на българските евреи | n11830437300 | (tried: На юристите – спасители на българските евреи) | its inscription and what is mapped (opened, material, artist) |
 | Наградения строител | n11429763011 | (tried: Наградения строител) | nothing |
 | Незнайния воин | n4913020290 | Паметник на Незнайния воин (София) | its own article |
 | Никола Котков | n5306132828 | Никола Котков | by its name (a person) |
@@ -143,34 +144,34 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Николай Хайтов | n11093266561 | Николай Хайтов | by its name (a person) |
 | Няма Нищо | n11429762984 | (tried: Няма Нищо) | nothing |
 | Няма Табела | n11429762990 | (tried: Няма Табела) | nothing |
-| Опълченец и руски воин | n6486627412 | (tried: Опълченец и руски воин) | nothing |
+| Опълченец и руски воин | n6486627412 | (tried: Опълченец и руски воин) | what is mapped (opened, artist) |
 | Отто Биелигк | n3668333746 | Отто Биелигк | by its name (a person) |
 | Очакване | n11429763002 | (tried: Очакване) | its inscription |
 | П. К. Яворов | n11093266560 | Паметник на Пейо Яворов (Борисова градина) | its own article (Wikidata) |
 | Паисий | n4587789885 | Паисий Хилендарски | what it is for (Wikidata) |
-| Паметна плоча на българските учители-народни будители | n7490232469 | (tried: българските учители-народни будители) | nothing |
-| Паметната плоча на „Славейковите дъбове” | n7652684790 | (tried: Паметната плоча на „Славейковите дъбове”) | nothing |
+| Паметна плоча на българските учители-народни будители | n7490232469 | (tried: българските учители-народни будители) | what is mapped (opened) |
+| Паметната плоча на „Славейковите дъбове” | n7652684790 | (tried: Паметната плоча на „Славейковите дъбове”) | what is mapped (material) |
 | Паметник | n6405414179 | (tried: Паметник) | nothing |
-| Паметник на Борис Рангелов | n4727639168 | (tried: Борис Рангелов) | nothing |
-| Паметник на българската авиация | n4722201300 | (tried: българската авиация) | nothing |
+| Паметник на Борис Рангелов | n4727639168 | (tried: Борис Рангелов) | what is mapped (note) |
+| Паметник на българската авиация | n4722201300 | (tried: българската авиация) | what is mapped (opened, height, material) |
 | Паметник на Васил Левски | n5502192226 | Васил Левски | by its name (a person) |
 | Паметник на жертвите от клуб "Индиго" | n4234480870 | (tried: жертвите от клуб "Индиго) | nothing |
 | Паметник на загиналите в Балканската война | n11954204170 | (tried: загиналите в Балканската война) | nothing |
-| Паметник на загиналите военни чинове | n11646014042 | (tried: загиналите военни чинове) | nothing |
-| Паметник на загиналите войници от с. Княжево | n6405413264 | (tried: загиналите войници от с. Княжево) | nothing |
-| Паметник на загиналите полицаи | n11290563752 | (tried: загиналите полицаи) | nothing |
-| Паметник на летците | n10773656804 | (tried: летците) | nothing |
+| Паметник на загиналите военни чинове | n11646014042 | (tried: загиналите военни чинове) | what is mapped (opened, artist) |
+| Паметник на загиналите войници от с. Княжево | n6405413264 | (tried: загиналите войници от с. Княжево) | what is mapped (opened) |
+| Паметник на загиналите полицаи | n11290563752 | (tried: загиналите полицаи) | what is mapped (opened) |
+| Паметник на летците | n10773656804 | (tried: летците) | what is mapped (opened) |
 | Паметник на Одринската епопея | w167323812 | Паметник на Одринската епопея | its own article |
-| Паметник на победителите | n4994866389 | (tried: победителите) | nothing |
-| Паметник на първото американско консулство | n9893691156 | (tried: първото американско консулство) | nothing |
+| Паметник на победителите | n4994866389 | (tried: победителите) | what is mapped (material) |
+| Паметник на първото американско консулство | n9893691156 | (tried: първото американско консулство) | what is mapped (opened) |
 | Паметник на революционерите от Македония, Беломорието и Одринско | w584413761 | Паметник на загиналите за свободата на Македония и Одринско (София) | its own article |
-| Паметник на спасението | n6101359050 | (tried: спасението) | nothing |
+| Паметник на спасението | n6101359050 | (tried: спасението) | what is mapped (opened, artist) |
 | Паметник на съветския войн | n3007594094 | (tried: съветския войн) | nothing |
 | Панчо Владигеров | n14157809173 | Панчо Владигеров | what it is for (Wikidata) |
 | Папа Йоан XXIII | n6096986563 | Йоан XXIII | its own article |
 | Партизани | n11429763001 | (tried: Партизани) | its inscription |
-| Партизанин и съветски воин | n8251742602 | (tried: Партизанин и съветски воин) | nothing |
-| Партизански командир | n11429616666 | (tried: Партизански командир) | nothing |
+| Партизанин и съветски воин | n8251742602 | (tried: Партизанин и съветски воин) | what is mapped (opened, artist) |
+| Партизански командир | n11429616666 | (tried: Партизански командир) | what is mapped (artist) |
 | Патриарх Евтимий | n2616211725 | Евтимий Търновски | by its name (a person) |
 | Пейо К. Яворов | n4248326221 | Пейо Яворов | what it is for (Wikidata) |
 | Петко Петков | n11688336217 | Петко Петков (политик) | what it is for |
@@ -179,13 +180,13 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Плоча космонавти | n14107343243 | Юрий Гагарин | what its item says it is for |
 | Победа | n11429763007 | (tried: Победа) | its inscription |
 | полк. Борис Дрангов | n14157809169 | Борис Дрангов | what it is for |
-| Проф. д-р Асен Златаров | n4985574170 | (tried: Проф. д-р Асен Златаров, д-р Асен Златаров) | nothing |
+| Проф. д-р Асен Златаров | n4985574170 | (tried: Проф. д-р Асен Златаров, д-р Асен Златаров) | what is mapped (opened) |
 | Проф. д-р Стоян Киркович | n3552228373 | Стоян Киркович | what it is for (Wikidata) |
-| Първите шампиони на ЦСКА | w1524342405 | (tried: Първите шампиони на ЦСКА) | nothing |
+| Първите шампиони на ЦСКА | w1524342405 | (tried: Първите шампиони на ЦСКА) | what is mapped (opened, material, artist, subject) |
 | Работник | n11429762994 | (tried: Работник) | nothing |
 | Работник Победител | n11429763023 | (tried: Работник Победител) | nothing |
 | Радой Ралин | n6096765078 | Паметник на Радой Ралин | its own article |
-| Разперени крила | n9202310593 | (tried: Разперени крила) | nothing |
+| Разперени крила | n9202310593 | (tried: Разперени крила) | what is mapped (opened) |
 | Райко Даскалов | n4524000142 | Райко Даскалов | what it is for (Wikidata) |
 | Реквием | n11429762978 | (tried: Реквием) | nothing |
 | Република | n11429763004 | (tried: Република) | its inscription |
@@ -196,34 +197,34 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Св. Патриарх Евтимий | n1117218042 | Патриарх Евтимий (паметник в София) | its own article |
 | Св. Св. Кирил и Методий | n1678441192 | Паметник на св. св. Кирил и Методий (София) | its own article |
 | Светослав Лучников | n3111830047 | Светослав Лучников | by its name (a person) |
-| Селянка и колхозничка | n4565137890 | (tried: Селянка и колхозничка) | nothing |
-| Септември 1923-1983 | n13159209515 | (tried: Септември 1923-1983) | nothing |
+| Селянка и колхозничка | n4565137890 | (tried: Селянка и колхозничка) | what is mapped (opened, artist) |
+| Септември 1923-1983 | n13159209515 | (tried: Септември 1923-1983) | what is mapped (artist) |
 | Септемвриец | n11429763016 | (tried: Септемвриец) | nothing |
 | Симеон Радев | n11805645880 | Симеон Радев | by its name (a person) |
 | Симеон Радев | n6923888733 | Симеон Радев | what it is for (Wikidata) |
 | Симон Боливар | n12537579719 | Симон Боливар | what it is for (Wikidata) |
 | Симон Боливар | n13897209356 | Симон Боливар | by its name (a person) |
-| След боя Септември 1923-1950 | n13159209514 | (tried: След боя Септември 1923-1950) | nothing |
+| След боя Септември 1923-1950 | n13159209514 | (tried: След боя Септември 1923-1950) | what is mapped (artist) |
 | Смяна | n11429763025 | (tried: Смяна) | nothing |
 | Стената на славата | n3019207624 | Стената на славата | its own article |
 | Стефан Караджа | n12549668401 | Стефан Караджа | by its name (a person) |
 | Стефан Стамболов | n13901270210 | Стефан Стамболов | what it is for (Wikidata) |
 | Стефан Стамболов | n2289227032 | Паметник на Стефан Стамболов | its own article |
-| Съветски специалист и български техник | n8251742598 | (tried: Съветски специалист и български техник) | nothing |
+| Съветски специалист и български техник | n8251742598 | (tried: Съветски специалист и български техник) | what is mapped (opened, artist) |
 | Сърцето пътува | n14235621484 | Вацлав Хавел | what it is for (Wikidata) |
 | Тарас Шевченко | n3384302699 | Тарас Шевченко | what it is for (Wikidata) |
 | Тодор Александров | n10311229657 | Паметник на Тодор Александров (Борисова градина) | its own article (Wikidata) |
 | Тодор Каблешков | n5910009673 | Бюст-паметник на Тодор Каблешков (София) | its own article |
 | Тодор Павлов | n11429763000 | Тодор Павлов | by its name (a person) |
 | Тракийска надгробна могила | n6370750221 | (tried: Тракийска надгробна могила) | nothing |
-| Труд-свобода 1947 | n11429763037 | (tried: Труд-свобода 1947) | nothing |
+| Труд-свобода 1947 | n11429763037 | (tried: Труд-свобода 1947) | what is mapped (artist) |
 | Хаджи Димитър | n11771782429 | Паметник на Хаджи Димитър (София) | its own article |
 | Хосе Марти | n10554729301 | Хосе Марти | by its name (a person) |
 | Христо Ботев | n11093266559 | Паметник на Христо Ботев (Борисова градина, София) | its own article |
 | Христо Ботев | n3384295086 | Христо Ботев | what it is for (Wikidata) |
 | Христо Д. Максимовъ | n10311229653 | (tried: Христо Д. Максимовъ) | nothing |
 | Христо Кабакчиев | n11429762976 | Христо Кабакчиев | by its name (a person) |
-| Христо Карпачев | n13159209510 | (tried: Христо Карпачев) | nothing |
+| Христо Карпачев | n13159209510 | (tried: Христо Карпачев) | what is mapped (note) |
 | Христо Смирненски | n3037964723 | Христо Смирненски | what it is for (Wikidata) |
 | Цар Борис III | n5062585602 | Борис III | by its name (a person) |
 | Цар Освободител | w310482763 | Цар Освободител (паметник) | its own article |
@@ -232,4 +233,4 @@ monument's article on the Bulgarian Wikipedia, shown on the card a player gets w
 | Школа за запасни подпоруци 1901 - 1918 | n11765663452 | (tried: Школа за запасни подпоруци 1901 - 1918) | its inscription |
 | Ятаци | n11429763015 | (tried: Ятаци) | nothing |
 | Lenin | n11429763027 | (tried: Lenin) | nothing |
-| Monument Commemorating the Rescue of the Bulgarian Jews | n7011916987 | (tried: Monument Commemorating the Rescue of the Bulgarian Jews) | nothing |
+| Monument Commemorating the Rescue of the Bulgarian Jews | n7011916987 | (tried: Monument Commemorating the Rescue of the Bulgarian Jews) | what is mapped (material) |

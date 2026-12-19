@@ -339,6 +339,27 @@ export const TEXT = {
     from: (title: string): string => `Из Уикипедия: ${title}`,
     inscription: (words: string): string => `Надписът гласи: „${words}“`,
     nothing: 'Още не знаем повече за този паметник.',
+    /** What is mapped of a monument with no article (`SightAbout`), in a sentence or a few. */
+    about: (a: { opened?: string; height?: number; material?: string; artist?: string; note?: string; subject?: string }): string => {
+      const months = ['януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+      const made: Record<string, string> = {
+        bronze: 'бронз', stone: 'камък', granite: 'гранит', marble: 'мрамор', concrete: 'бетон', metal: 'метал', steel: 'стомана',
+        iron: 'желязо', wood: 'дърво', brick: 'тухли', sandstone: 'пясъчник', limestone: 'варовик', copper: 'мед', plaster: 'гипс',
+      };
+      const out: string[] = [];
+      const end = (t: string): string => (/[.!?…]$/.test(t) ? t : `${t}.`);
+      if (a.note) out.push(end(a.note));
+      if (a.subject) out.push(end(`Посветен е на ${a.subject}`));
+      const [y, m, d] = (a.opened ?? '').split('-').map(Number);
+      if (y) out.push(d ? `Открит е на ${d} ${months[m! - 1]} ${y} г.` : m ? `Открит е през ${months[m - 1]} ${y} г.` : `Открит е през ${y} г.`);
+      const of = a.material ? made[a.material] : undefined;
+      const tall = a.height ? `${String(a.height).replace('.', ',')} м` : '';
+      if (tall && of) out.push(`Висок е ${tall}, от ${of}.`);
+      else if (tall) out.push(`Висок е ${tall}.`);
+      else if (of) out.push(`Направен е от ${of}.`);
+      if (a.artist) out.push(end(`Автор: ${a.artist}`));
+      return out.join(' ');
+    },
     /** A monument's kind as OSM maps it, in words. */
     kind: (kind: string, type: string): string =>
       kind !== 'monument'

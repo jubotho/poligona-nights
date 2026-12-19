@@ -135,7 +135,7 @@ export class Sightseeing {
     const d = this.s.dialog;
     const words = TEXT.sights;
     const where = sight.district ? (districts().at(sight.x, sight.y)?.name ?? '') : '';
-    const text = sight.text || (sight.inscription ? words.inscription(sight.inscription) : words.nothing);
+    const text = sight.text || [sight.about ? words.about(sight.about) : '', sight.inscription ? words.inscription(sight.inscription) : ''].filter(Boolean).join(' ') || words.nothing;
     const tree: DialogTree = {
       id: CARD + sight.id,
       start: 'card',

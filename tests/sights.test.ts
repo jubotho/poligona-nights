@@ -14,6 +14,7 @@ import type { SightsTold } from '../src/world/Sights';
 import { WorldMap } from '../src/world/WorldMap';
 import AREA from '../src/data/mapArea.json';
 import { SIGHTS } from '../src/data/sightsData';
+import { TEXT } from '../src/data/text';
 import type { LatLon, SightKind } from '../src/data/sights';
 
 const B = AREA.city.bbox;
@@ -198,5 +199,18 @@ describe('coming to a sight (world/Sights.ts)', () => {
     const told = g.sights.tell();
     expect(told.marks?.length).toBe(g.sights.count('monument'));
     expect(JSON.stringify(told)).not.toMatch(/летец/);
+  });
+
+  it('tells a monument with no article what is mapped of it: when it was put up, how tall, of what', () => {
+    const g = new Game(world, new AudioSynth(), 7);
+    g.sights.load(SIGHTS, world.roads);
+    const it = g.sights.byId.get('n4722201300')!;
+    expect(it.name).toBe('Паметник на българската авиация');
+    expect(it.text).toBe('');
+    expect(TEXT.sights.about(it.about!)).toBe('Открит е на 16 октомври 2012 г. Висок е 10,6 м, от бетон.');
+    expect(TEXT.sights.about({ opened: '1926', material: 'bronze', artist: 'Андрей Николов' })).toBe('Открит е през 1926 г. Направен е от бронз. Автор: Андрей Николов.');
+    // a material with no word is left out, not named in English
+    expect(TEXT.sights.about({ material: 'plastic' })).toBe('');
+    expect(JSON.stringify(g.sights.tell())).not.toMatch(/бетон|concrete/);
   });
 });

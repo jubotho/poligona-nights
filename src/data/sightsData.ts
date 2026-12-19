@@ -2,7 +2,7 @@ import DATA from './sights.json';
 import FACTS from './sightFacts.json';
 import type { SightDef } from './sights';
 
-const facts = FACTS as Record<string, Pick<SightDef, 'text' | 'from' | 'inscription'>>;
+const facts = FACTS as Record<string, Pick<SightDef, 'text' | 'from' | 'inscription' | 'about'>>;
 
 /**
  * Sofia's sights, all of them with their outlines (270 KB), and what a photographed one tells
