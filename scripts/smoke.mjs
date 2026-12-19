@@ -1963,9 +1963,13 @@ async function sharedChecks() {
     // the PIN on the same keyboard, turned to digits
     await p.tap('form input[name=pin]').catch(() => {});
     for (const k of ['3', '9', '1', '7', '5']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
-    const pinPad = await p.evaluate(() => ({ pin: document.querySelector('form input[name=pin]')?.value, readOnly: !!document.querySelector('form input[name=pin]')?.readOnly, keys: document.querySelectorAll('form [data-key]').length }));
+    const pinPad = await p.evaluate(() => {
+      const f = document.querySelector('form input[name=pin]');
+      const masked = f?.type === 'password' || getComputedStyle(f).getPropertyValue('-webkit-text-security') === 'disc';
+      return { pin: f?.value, readOnly: !!f?.readOnly, masked, keys: document.querySelectorAll('form [data-key]').length };
+    });
     await p.screenshot({ path: `${outDir}/10b-phone-pin.jpg`, type: 'jpeg', quality: 80 });
-    check('phone: the PIN is typed on the same keyboard, digits only, four of them', pinPad.pin === '3917' && pinPad.readOnly && pinPad.keys === 11, JSON.stringify(pinPad));
+    check('phone: the PIN is typed on the same keyboard, digits only, four of them, hidden', pinPad.pin === '3917' && pinPad.readOnly && pinPad.masked && pinPad.keys === 11, JSON.stringify(pinPad));
     await p.tap('form button[type=submit]').catch(() => {});
     const joined = await p
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
@@ -2163,6 +2167,14 @@ async function phoneChecks() {
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
+  // the pause screen fits the sideways screen, its buttons above the map data's credits
+  const pauseFits = await pg(() => {
+    const ids = ['resume', 'stats', 'achievements', 'mute', 'diag'];
+    const bs = window.__me.ui.buttons.filter((b) => ids.includes(b.id));
+    return { n: bs.length, bottom: Math.max(...bs.map((b) => b.rect.y + b.rect.h)), h: window.innerHeight };
+  });
+  await phone.screenshot({ path: `${outDir}/11a-phone-pause.jpg`, type: 'jpeg', quality: 80 });
+  check('phone: the pause screen fits the screen', pauseFits.n === 5 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
   const menuButton = (id) =>
     pg((id) => {
       const b = window.__me.ui.buttons.find((b) => b.id === id);
