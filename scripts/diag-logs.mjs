@@ -1,12 +1,16 @@
 // Makes the CloudWatch Logs groups the browsers' lines of themselves go to (a site's `diag`
 // in server/deploy/sites.json: server/diagLog.ts), in `region`, keeping a line `diagDays`
-// days, and lets the machine's role (`machineRole`) write to them, and nothing else. Paid
-// by what is written (about a kilobyte a player every five seconds) and kept. Run it again
-// after adding a site's `diag` or changing the days: it only does what is missing.
+// days, lets the machine's role (`machineRole`) write to them, and nothing else, and puts
+// each group's dashboard (server/deploy/diagDashboard.mjs: `poligona-diag` for
+// `/poligona/diag`). Paid by what is written (about two kilobytes a player every five
+// seconds) and kept, and by what the dashboard reads when it is opened. Run it again after
+// adding a site's `diag`, changing the days or the dashboard: it only does what is missing,
+// and puts the dashboard as the code has it.
 // Uses the AWS CLI with your profile: AWS_PROFILE=poligona npm run diag-logs
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dashboard, dashboardName } from '../server/deploy/diagDashboard.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cfg = JSON.parse(readFileSync(`${root}server/deploy/sites.json`, 'utf8'));
@@ -55,3 +59,10 @@ const policy = {
 };
 aws(['iam', 'put-role-policy', '--role-name', cfg.machineRole, '--policy-name', POLICY, '--policy-document', JSON.stringify(policy)]);
 console.log(`${cfg.machineRole}: may write to ${groups.join(', ')} (${POLICY})`);
+for (const group of groups) {
+  const name = dashboardName(group);
+  const body = dashboard({ group, region, days, sites: cfg.sites.filter((s) => s.diag === group) });
+  const put = aws(['cloudwatch', 'put-dashboard', '--region', region, '--dashboard-name', name, '--dashboard-body', JSON.stringify(body)]);
+  for (const m of put.DashboardValidationMessages ?? []) console.warn(`${name}: ${m.DataPath}: ${m.Message}`);
+  console.log(`${name}: https://${region}.console.aws.amazon.com/cloudwatch/home?region=${region}#dashboards/dashboard/${name}`);
+}

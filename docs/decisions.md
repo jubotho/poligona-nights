@@ -53,7 +53,10 @@ JSON line to CloudWatch Logs (`/poligona/diag`, 30 days). Every 5 s rather than 
 a reading over 5 s still shows a stall (its slowest frame, its long tasks), at a fifth of the
 lines; about two kilobytes a line, a couple of dollars a month even with many players,
 and never past a gigabyte a day whatever anyone sends (`DIAG.log`). Written by our server rather than by the page: nothing of AWS in the page, and the
-address is only known there.
+address is only known there. Then: "направи ми dashboard в cloudwatch с тези данни". So the
+dashboard `poligona-diag` is code (`server/deploy/diagDashboard.mjs`, put by `npm run
+diag-logs`), Logs Insights queries over the lines rather than metrics: any field can be asked
+without changing what the server writes, paid only when it is opened.
 
 **A player comes back where they were.** The owner: "играта не ми пази местоположението,
 излизам влизам и не съм на старото ми място / това трябва да оцелява рестарти на браузер

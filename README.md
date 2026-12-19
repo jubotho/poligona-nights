@@ -179,8 +179,15 @@ for the others; `/health` says `"files":"own process"`.
   city) comes every 5 s a browser to `/api/diag` and goes to CloudWatch Logs, the group a
   site names as `diag` in `sites.json` (`/poligona/diag`), a stream a server process
   (`<branch>/<machine>/<started>`), kept `diagDays` days. `AWS_PROFILE=poligona npm run
-  diag-logs` makes the group and lets the machine's role write to it. Read them in Logs
-  Insights, e.g. the slowest devices of the last hour:
+  diag-logs` makes the group, lets the machine's role write to it and puts the dashboard
+  `poligona-diag` (CloudWatch → Dashboards, eu-central-1; the site picked at its top):
+  frames, load, memory, stalls, requests by kind, Google's tiles, the line to the server,
+  the quality step, the slowest devices, the players, phones or computers, systems, where
+  from, the builds in the browsers, the newest lines. It is written in
+  `server/deploy/diagDashboard.mjs`: change it there and run the command again, since a
+  change made in the console is lost the next time. Each widget is a Logs Insights query run
+  whenever the dashboard is opened, paid by the bytes it reads, so a shorter time is cheaper.
+  Ask your own in Logs Insights, e.g. the slowest devices of the last hour:
   `filter fps < 30 | stats avg(fps), count(*) by device.gpu, device.model | sort avg(fps)`.
   The server takes so many a minute, from everyone and from one address, and writes at
   most `DIAG.log.perDay` bytes a day (`src/data/diagnostics.ts`). `/health` tells how many

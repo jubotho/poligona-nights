@@ -3,9 +3,7 @@ import { M } from '../core/math';
 import { DIAG } from '../data/diagnostics';
 import type { Slot } from '../game/Slot';
 import type { DiagReading } from './Diagnostics';
-
-/** What a device tells of itself: a short word, number or yes/no a name. */
-type Facts = Record<string, string | number | boolean | null>;
+import { type DeviceFacts, diagLine } from './diagLine';
 
 /** Chrome's own account of the device (User-Agent Client Hints): a phone's model, the system's version. */
 interface UaData {
@@ -17,7 +15,7 @@ interface UaData {
 const short = (s: unknown, n = 120): string | null => (typeof s === 'string' && s ? s.slice(0, n) : null);
 
 /** The device, once: what its GPU is, its screen, cores, memory, language and time zone. */
-function deviceFacts(gl: WebGLRenderingContext | WebGL2RenderingContext, gpuTimed: boolean): Facts {
+function deviceFacts(gl: WebGLRenderingContext | WebGL2RenderingContext, gpuTimed: boolean): DeviceFacts {
   // the GPU by its own name where the browser tells it (Chrome, Safari), else the browser's word for it
   const named = gl.getExtension('WEBGL_debug_renderer_info');
   const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: UaData };
@@ -41,7 +39,7 @@ function deviceFacts(gl: WebGLRenderingContext | WebGL2RenderingContext, gpuTime
 }
 
 /** What only Chrome tells, and only when asked: the phone's model, the system's version, the browser's. */
-async function moreFacts(): Promise<Facts> {
+async function moreFacts(): Promise<Partial<DeviceFacts>> {
   const ua = (navigator as Navigator & { userAgentData?: UaData }).userAgentData;
   if (!ua?.getHighEntropyValues) return {};
   try {
@@ -57,13 +55,6 @@ async function moreFacts(): Promise<Facts> {
   }
 }
 
-/** A reading's numbers as the log keeps them: two decimals are plenty. */
-function rounded<T>(v: T): T {
-  if (typeof v === 'number') return (Number.isFinite(v) ? Math.round(v * 100) / 100 : null) as T;
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rounded(x)])) as T;
-  return v;
-}
-
 /**
  * What every browser tells our server of itself, every `DIAG.report.every` seconds: the
  * reading of those seconds (`Diagnostics`), the device, and the player (their name, where
@@ -75,7 +66,7 @@ export class DiagReport {
   /** This page's own id: every line of one visit carries it. */
   private readonly session = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Math.random().toString(36).slice(2);
   private readonly opened = performance.now();
-  private readonly device: Facts;
+  private readonly device: DeviceFacts;
   private seq = 0;
   /** Lines sent, the last of them and what our server answered to it (for the smoke run; 0: no answer yet). */
   sent = 0;
@@ -91,27 +82,28 @@ export class DiagReport {
   line(r: DiagReading, me: Slot, view: { step: number; steps: number; coarser: number }): Record<string, unknown> {
     const p = me.player;
     const v = p.vehicle;
-    return {
-      v: 1,
-      session: this.session,
-      seq: this.seq++,
-      build: __BUILD__,
-      up: Math.round((performance.now() - this.opened) / 1000),
-      name: me.name || null,
-      slot: me.id,
-      shared: me.g.shared,
-      state: me.state,
-      at: { x: Math.round(p.x / M), y: Math.round(p.y / M) },
-      car: v ? v.def.id : null,
-      room: p.indoor || null,
-      view: me.views.current.id,
-      quality: view.step,
-      steps: view.steps,
-      coarser: view.coarser,
-      window: `${window.innerWidth}x${window.innerHeight}`,
-      ...rounded(r),
-      device: this.device,
-    };
+    return diagLine(
+      {
+        session: this.session,
+        seq: this.seq++,
+        build: __BUILD__,
+        up: Math.round((performance.now() - this.opened) / 1000),
+        name: me.name || null,
+        slot: me.id,
+        shared: me.g.shared,
+        state: me.state,
+        at: { x: Math.round(p.x / M), y: Math.round(p.y / M) },
+        car: v ? v.def.id : null,
+        room: p.indoor || null,
+        view: me.views.current.id,
+        quality: view.step,
+        steps: view.steps,
+        coarser: view.coarser,
+        window: `${window.innerWidth}x${window.innerHeight}`,
+      },
+      r,
+      this.device,
+    );
   }
 
   send(r: DiagReading, me: Slot, view: { step: number; steps: number; coarser: number }): void {
