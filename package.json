@@ -29,6 +29,7 @@
     "push-map": "node scripts/push-map.mjs",
     "cdn": "node scripts/cdn.mjs",
     "players-table": "node scripts/players-table.mjs",
+    "diag-logs": "node scripts/diag-logs.mjs",
     "showroom": "node scripts/showroom.mjs",
     "bots": "vite build --ssr src/net/Pacing.ts --outDir scripts/.cache/bots --emptyOutDir --logLevel warn && node scripts/loadtest/bots.mjs",
     "loadtest": "vite build --ssr scripts/loadtest/main.ts --outDir scripts/.cache/loadtest --emptyOutDir --logLevel warn && node --max-old-space-size=6000 scripts/.cache/loadtest/main.js"
@@ -44,6 +45,7 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.1194.0",
     "@aws-sdk/client-dynamodb": "^3.1193.0",
     "3d-tiles-renderer": "^0.5.4",
     "three": "^0.187.0",

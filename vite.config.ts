@@ -4,6 +4,7 @@ import type { Connect, Plugin } from 'vite';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { GOOGLE_3D } from './src/data/google3d';
+import { DiagLog } from './server/diagLog';
 import { MapFiles } from './server/mapFiles';
 import { PlaceStore } from './server/places';
 import { TileCache } from './server/tiles';
@@ -14,7 +15,8 @@ import { readVersions } from './scripts/whatsnew/log';
  * `/api/places/…` and `/api/map/…` the way the game server does (server/tiles.ts,
  * server/places.ts, server/mapFiles.ts): the
  * token stays in `.env.local` on this machine, the tiles in server/.cache/tiles, the
- * places store (npm run fetch-places) in server/.cache/places.
+ * places store (npm run fetch-places) in server/.cache/places. A browser's line of itself
+ * (`/api/diag`, server/diagLog.ts) is taken and checked as there, and written nowhere.
  */
 function tilesFromOurServer(env: Record<string, string>): Plugin {
   const tiles = new TileCache({
@@ -34,10 +36,11 @@ function tilesFromOurServer(env: Record<string, string>): Plugin {
   });
   // the baked map's cells (npm run bake-map, before the dev server starts), or another bake to try: MAP_DIR
   const map = new MapFiles(env.MAP_DIR || fileURLToPath(new URL('./public/map', import.meta.url)));
+  const diag = new DiagLog(null, 'dev');
   const use: Connect.NextHandleFunction = (req, res, next) => {
     tiles
       .handle(req, res)
-      .then(async (done) => done || (await places.handle(req, res)) || (await map.handle(req, res)) || next(), next);
+      .then(async (done) => done || (await places.handle(req, res)) || (await map.handle(req, res)) || (await diag.handle(req, res)) || next(), next);
   };
   return {
     name: 'poligona-tiles',

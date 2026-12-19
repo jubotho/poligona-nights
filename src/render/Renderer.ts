@@ -7,6 +7,7 @@ import { QualityGovernor } from './QualityGovernor';
 import type { Slot } from '../game/Slot';
 import type { WorldMap } from '../world/WorldMap';
 import { Diagnostics } from './Diagnostics';
+import { DiagReport } from './DiagReport';
 import { HudRenderer } from './HudRenderer';
 import { ImageryLayer } from './ImageryLayer';
 import { MapLayer } from './hud/MapLayer';
@@ -64,8 +65,10 @@ export class Renderer {
   readonly photos = new Photos();
   /** Photo mode is open: Google's city as detailed and the street as deep as `PHOTO.quality`'s step. */
   private photo = false;
-  /** The diagnostics panel's measures (`DIAG`): the main loop tells it the game's steps too. */
+  /** What the page measures of itself (`DIAG`): the main loop tells it the game's steps too. */
   readonly diag: Diagnostics;
+  /** The line every browser tells our server of itself every few seconds. */
+  readonly report: DiagReport;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -79,6 +82,7 @@ export class Renderer {
     this.hud = new HudRenderer(new MapLayer(world, this.imagery), world, this.photos);
     this.scene = new Scene3D(canvas, world);
     this.diag = new Diagnostics(this.scene.renderer.getContext());
+    this.report = new DiagReport(this.scene.renderer.getContext(), this.diag.gpuTimed);
     const q = new URLSearchParams(location.search).get('quality');
     this.held = q === null || q === '' || !Number.isFinite(Number(q)) ? null : Math.max(0, Math.min(this.levels.length - 1, Math.round(Number(q))));
     this.governor.level = this.held ?? remembered(this.levels.length);
@@ -167,9 +171,8 @@ export class Renderer {
     this.hud.draw(ctx, me, this.w, this.h, { fps, step: this.governor.level, steps: this.levels.length, coarser: this.scene.coarser, diag: diag.on ? diag.reading : null });
     this.stats.vehicles = s3.stats.vehicles;
     this.stats.npcs = s3.stats.npcs;
-    if (diag.on) {
-      const now = performance.now();
-      diag.frame(now, now - t0, s3.renderer.info, s3.tileDiag(), me.ui);
-    }
+    const now = performance.now();
+    const told = diag.frame(now, now - t0, s3.renderer.info, s3.tileDiag(), me.ui);
+    if (told) this.report.send(told, me, { step: this.governor.level, steps: this.levels.length, coarser: this.scene.coarser });
   }
 }

@@ -10,7 +10,6 @@ interface TimerExt {
  * How long the GPU takes over a frame: a timer query round the frame's drawing, read a few
  * frames later when the GPU has its answer (asking at once would stall the page). Null where
  * the device has no timer (most phones, Safari): the panel says the browser does not tell.
- * Only while the diagnostics panel is on.
  */
 export class GpuTimer {
   private readonly ext: TimerExt | null;
@@ -63,15 +62,5 @@ export class GpuTimer {
     this.ms = 0;
     this.frames = 0;
     return out;
-  }
-
-  /** Lets go of every query (the panel was switched off). */
-  stop(): void {
-    const { gl, ext } = this;
-    if (ext && this.open) gl.endQuery(ext.TIME_ELAPSED_EXT);
-    for (const q of [...this.waiting, ...(this.open ? [this.open] : [])]) gl.deleteQuery(q);
-    this.waiting.length = 0;
-    this.open = null;
-    this.take();
   }
 }

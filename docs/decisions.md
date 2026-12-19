@@ -14,6 +14,25 @@ the repository is public.
 
 ## 2026-12-19
 
+**What the page measures of itself: a few numbers on screen, all of it to CloudWatch.**
+The owner first: "искам да виждам данните в реално време - скорост на мрежата, fps,
+заявки/секунда … по подразбиране - спрени, за да мога и от телефона да диагностицирам",
+then: "остави само най-важните на екрана / другите ги емитвяй в cloudwatch като
+структурирани логове от всеки играч всяка секунда-2-5 по твоя преценка" and "за всеки играч
+винаги емитвяй и ип адрес, дивайс, телефон, user agent и т. н. за да имаме хубаво
+профилиране". So the page measures itself all the time (`render/Diagnostics.ts`); the
+panel (pause → ДАННИ, F3), off until switched on, shows five lines: frames, the CPU's and
+the GPU's load, memory, requests and their traffic, the network and the server's answer.
+Every 5 s every browser, the panel on or not, posts all of it with its device (GPU, model
+where Chrome tells it, screen, cores, memory, system, browser) and its player (name, where,
+what they drive, the quality step) to `/api/diag`; the server adds the address, the user
+agent and the country, city and network CloudFront passes on for that path, and writes one
+JSON line to CloudWatch Logs (`/poligona/diag`, 30 days). Every 5 s rather than every second:
+a reading over 5 s still shows a stall (its slowest frame, its long tasks), at a fifth of the
+lines; about two kilobytes a line, a couple of dollars a month even with many players,
+and never past a gigabyte a day whatever anyone sends (`DIAG.log`). Written by our server rather than by the page: nothing of AWS in the page, and the
+address is only known there.
+
 **A player comes back where they were.** The owner: "играта не ми пази местоположението,
 излизам влизам и не съм на старото ми място / това трябва да оцелява рестарти на браузер
 както и рестарти на сървър / ок е да е +- 30секунди". So where the player is goes into

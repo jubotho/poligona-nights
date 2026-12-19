@@ -1,7 +1,8 @@
 /**
  * What the game server answers that is not the world itself: Google's 3D tiles kept on
  * our disk (server/tiles.ts), the real places (server/places.ts), the baked map in cells
- * (server/mapFiles.ts), a page's word that its tab was killed (server/gone.ts).
+ * (server/mapFiles.ts), a page's word that its tab was killed (server/gone.ts), and the
+ * line every browser tells of itself every few seconds (server/diagLog.ts: to CloudWatch).
  *
  * On the machine these are answered by a process of their own (`FILES_PORT`, started by
  * the world's: server/main.ts). A player whose browser fills its view asks for hundreds
@@ -13,10 +14,14 @@
  * answers them itself, and so it does on the machine while that process is down.
  */
 import { createServer } from 'node:http';
+import { hostname } from 'node:os';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIAG } from '../src/data/diagnostics';
 import { GOOGLE_3D } from '../src/data/google3d';
+import { CloudLog, cloudWatch } from './cloudLog';
+import { DiagLog } from './diagLog';
 import { GoneLog } from './gone';
 import { MapFiles, mapIndex } from './mapFiles';
 import { PlaceStore } from './places';
@@ -39,10 +44,24 @@ export function placesDbOf(env: NodeJS.ProcessEnv): string {
   return env.PLACES_DB || here('../server/.cache/places/places.sqlite');
 }
 
+/**
+ * Where the browsers' lines go (`DIAG_LOG_GROUP`, from `diag` in sites.json): a stream of that
+ * CloudWatch Logs group of this process's own, named by the site, the machine and when it
+ * started; null without a group (development, tests): the lines are only counted.
+ */
+export function diagLogOf(env: NodeJS.ProcessEnv): CloudLog | null {
+  const group = env.DIAG_LOG_GROUP;
+  if (!group) return null;
+  const stream = `${env.DIAG_SITE || 'site'}/${hostname()}/${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
+  return new CloudLog(cloudWatch(group, stream, env.AWS_REGION || 'eu-central-1'), { every: DIAG.log.flushEvery, keep: DIAG.log.keep, perDay: DIAG.log.perDay });
+}
+
 /** What `/health` tells of the files. */
 export interface FilesHealth {
   tiles: TilesStats & { configured: boolean };
   places: boolean;
+  /** The browsers' lines: taken and turned away, and where they go (written, waiting, dropped, failed writes). */
+  diag: { taken: number; refused: number; log: { written: number; waiting: number; dropped: number; failures: number } | null };
 }
 
 /** What the files' process tells the world's, once a second while it answers anything. */
@@ -56,6 +75,9 @@ export class Files {
   private readonly places: PlaceStore;
   private readonly map: MapFiles;
   private readonly gone = new GoneLog();
+  /** Where the browsers' lines go: CloudWatch, or nowhere. */
+  readonly log: CloudLog | null;
+  private readonly diag: DiagLog;
 
   constructor(env: NodeJS.ProcessEnv) {
     this.tiles = new TileCache({
@@ -69,15 +91,28 @@ export class Files {
     });
     this.places = new PlaceStore({ db: placesDbOf(env) });
     this.map = new MapFiles(mapDirOf(env));
+    const log = (this.log = diagLogOf(env));
+    this.diag = new DiagLog(log ? (line) => log.push(line) : null, env.DIAG_SITE || 'dev');
   }
 
   get health(): FilesHealth {
-    return { tiles: { configured: this.tiles.configured, ...this.tiles.stats }, places: this.places.available };
+    const log = this.log;
+    return {
+      tiles: { configured: this.tiles.configured, ...this.tiles.stats },
+      places: this.places.available,
+      diag: { taken: this.diag.taken, refused: this.diag.refused, log: log && { written: log.written, waiting: log.waiting, dropped: log.dropped, failures: log.failures } },
+    };
   }
 
-  /** Answers a request for a tile, a place, a piece of the map or a page's last word; false for any other. */
+  /** Answers a request for a tile, a place, a piece of the map, a page's last word or its line; false for any other. */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    return (await this.tiles.handle(req, res)) || (await this.places.handle(req, res)) || (await this.map.handle(req, res)) || (await this.gone.handle(req, res));
+    return (
+      (await this.tiles.handle(req, res)) ||
+      (await this.places.handle(req, res)) ||
+      (await this.map.handle(req, res)) ||
+      (await this.gone.handle(req, res)) ||
+      (await this.diag.handle(req, res))
+    );
   }
 }
 
@@ -116,6 +151,8 @@ export function runFiles(env: NodeJS.ProcessEnv, port: number, host: string): vo
     requests = bytes = 0;
     process.send?.(word);
   }, 1000);
-  // the world's process is gone: so is this one
-  process.on('disconnect', () => process.exit(0));
+  // the world's process is gone, or the machine stops the site: so is this one, its last lines written first (2 s at most)
+  const end = (): void => void Promise.race([files.log?.close(), new Promise((r) => setTimeout(r, 2000))]).finally(() => process.exit(0));
+  process.on('disconnect', end);
+  process.on('SIGTERM', end);
 }

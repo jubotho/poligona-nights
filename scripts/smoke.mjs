@@ -1076,6 +1076,14 @@ try {
   await until(() => !window.__renderer.diag.on);
   const diagOff = await game(() => ({ on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), reading: window.__renderer.diag.reading }));
   check('the diagnostics panel: ДАННИ shows it with a reading a second (kept in the browser), F3 hides it', !!diagBtn && diag.on && diag.kept === '1' && diag.fps > 0 && diag.calls > 0 && diag.requests && !diagOff.on && diagOff.kept === '0' && diagOff.reading === null, JSON.stringify({ diag, diagOff: { ...diagOff, reading: !!diagOff.reading } }));
+  // every few seconds the page tells our server of itself: the reading, the device, the player; the server takes it
+  const told = await game(() => ({ sent: window.__renderer.report.sent, status: window.__renderer.report.answered, line: window.__renderer.report.last }));
+  const tl = told.line;
+  check(
+    "the page tells our server of itself every few seconds: the reading, the device and the player, and the server takes it",
+    told.sent > 0 && told.status === 204 && tl?.v === 1 && typeof tl.session === 'string' && tl.fps > 0 && tl.draws?.calls > 0 && !!tl.device?.gpu && tl.device.cores > 0 && !!tl.requests && typeof tl.at?.x === 'number' && ['playing', 'paused'].includes(tl.state),
+    JSON.stringify({ lines: told.sent, status: told.status, line: tl && { v: tl.v, fps: tl.fps, state: tl.state, gpu: tl.device?.gpu, cores: tl.device?.cores, seconds: tl.seconds, keys: Object.keys(tl).length } }),
+  );
   // achievements: the neighbourhood the game starts in is earned within moments, paid and kept in the save
   const earned = await game(() => ({ ids: window.__me.stats.seen.achievement ?? [], kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').stats?.seen?.achievement ?? [], book: window.__game.achievements.list.length }));
   // (the district's map: its neighbourhoods have streets, the rest of Sofia only its parks and monuments)

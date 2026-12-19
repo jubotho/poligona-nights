@@ -64,7 +64,7 @@ function runWorld(): void {
     const start = (): void => {
       const child = fork(fileURLToPath(import.meta.url), [], { env: { ...env, [FILES_ROLE]: '1' }, execArgv: [] });
       child.on('message', (word: FilesWord) => {
-        told = { tiles: word.tiles, places: word.places };
+        told = { tiles: word.tiles, places: word.places, diag: word.diag };
         shared.metrics.http(word.bytes, word.requests);
       });
       child.on('exit', (code, signal) => {
@@ -112,7 +112,9 @@ function runWorld(): void {
       console.log('world: the store of players did not answer in time: stopping');
       process.exit(1);
     }, 10_000);
-    void known.flush().then(() => {
+    // the browsers' last lines: 2 s at most, the players' progress is what must not wait
+    const lines = Promise.race([files.log?.close(), new Promise((r) => setTimeout(r, 2000))]);
+    void Promise.all([known.flush(), lines]).then(() => {
       clearTimeout(late);
       process.exit(0);
     });

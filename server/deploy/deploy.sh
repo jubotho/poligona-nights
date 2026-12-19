@@ -93,6 +93,12 @@ deploy_site() { # branch port [map]
     install -d -o poligona -g poligona "$DATA/players/$branch"
     printf 'PLAYERS_DIR=%s/players/%s\n' "$DATA" "$branch" >> "$env.new"
   fi
+  # where the browsers' lines of themselves go (server/diagLog.ts): a CloudWatch Logs group (`npm run diag-logs`)
+  local diag
+  diag=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .diag // empty' "$SITES")
+  if [[ "$diag" =~ ^[A-Za-z0-9._/#-]+$ ]]; then
+    printf 'DIAG_LOG_GROUP=%s\nDIAG_SITE=%s\nAWS_REGION=%s\n' "$diag" "$branch" "$(jq -r '.region // "eu-central-1"' "$SITES")" >> "$env.new"
+  fi
   # a wide map and the room it needs (the server holds all of it); without one on the disk
   # the server plays on the district its build baked
   if [ -n "$map" ]; then
