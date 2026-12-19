@@ -502,6 +502,29 @@ describe('the shared world', () => {
     }
   });
 
+  it('a part of the day that begins is told once, by the server, never again by the browser', () => {
+    const g = sharedWorld();
+    const seat = new Seat();
+    seat.join(g, 'Ана', null, false, new Set());
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: () => {} } as unknown as NetClient;
+    new SharedClient(c, me, net, () => 0);
+    const tell = () => { for (const h of handlers) h(seat.snapshot(g, news())!); };
+    g.clock.set(21.29, true);
+    run(g, [seat], 0.1, []);
+    tell();
+    me.state = 'playing';
+    g.clock.set(21.31);
+    const sunset = g.clock.phase.name;
+    expect(seat.slot!.messages.toasts.map((t) => t.text)).toContain(sunset);
+    tell();
+    tell();
+    expect(me.messages.toasts.filter((t) => t.text === sunset).length).toBe(1);
+  });
+
   it('a picture of a monument goes to the server, which finds it and tells its card to that player only', () => {
     const g = sharedWorld();
     g.sights.load(SIGHTS, world.roads);
