@@ -6,11 +6,13 @@ import { InputManager } from './core/InputManager';
 import { SaveSystem } from './core/SaveSystem';
 import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
-import { askName, forgetPin, rememberPin } from './render/JoinForm';
+import { askName, forgetPin, rememberPin, remembered } from './render/JoinForm';
 import { nameKey } from './net/names';
 import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
 import { leaveCrumbs } from './core/Breadcrumb';
+import { reloadWhenBack } from './core/Reload';
+import { NET } from './data/net';
 import { TOUCH_FIRST } from './core/Device';
 import { MAP_CELLS } from './data/map';
 import type { WorldTold } from './Game';
@@ -22,6 +24,8 @@ import type { WorldMap } from './world/WorldMap';
 const STEP = 1 / 60;
 /** Never try to catch up more than this many steps in one frame (tab was hidden, etc.). */
 const MAX_STEPS = 5;
+/** The name a page that lost its line to the shared world was playing under: the next page goes straight back in with it (once). */
+const REJOIN_KEY = 'poligona.rejoin';
 
 declare global {
   interface Window {
@@ -50,7 +54,7 @@ async function boot(): Promise<void> {
   const stale = (): void => {
     if (Date.now() - Number(sessionStorage.getItem('poligona.stale') ?? 0) < 20000) return;
     sessionStorage.setItem('poligona.stale', String(Date.now()));
-    location.reload();
+    reloadWhenBack();
   };
   const { world, stream, id: mapId } = await openMap((msg) => (statusEl.textContent = msg), solo, { ...MAP_CELLS, ...(TOUCH_FIRST ? MAP_CELLS.phone : {}) }, stale);
   window.__stream = stream;
@@ -77,14 +81,22 @@ async function boot(): Promise<void> {
     // the tap is a gesture: fill a phone's screen before its keyboard comes up for the name
     input.fillScreen();
     input.unlockPointer();
+    join();
+    return true;
+  };
+  const join = (back?: { name: string; pin: string; device: string }): void => {
     void joinShared(world, mapId, input, audio, renderer, (next) => {
       cur = next;
       window.__game = next.game;
       window.__me = next.me;
       window.__client = next.client;
-    });
-    return true;
+    }, back);
   };
+  // the line was lost (the page long in the background, the server restarting): back in under the same name
+  const back = sessionStorage.getItem(REJOIN_KEY);
+  sessionStorage.removeItem(REJOIN_KEY);
+  const known = !solo && back ? remembered(back) : null;
+  if (known) join(known);
   window.addEventListener('resize', () => renderer.resize());
   // V switches between first and third person (src/data/views.ts)
   window.addEventListener('keydown', (e) => {
@@ -105,7 +117,8 @@ async function boot(): Promise<void> {
     const again = (): void => {
       if (document.hidden || Date.now() - Number(sessionStorage.getItem('poligona.gl') ?? 0) < 30000) return;
       sessionStorage.setItem('poligona.gl', String(Date.now()));
-      location.reload();
+      if (cur.client && cur.me.name) sessionStorage.setItem(REJOIN_KEY, cur.me.name);
+      reloadWhenBack();
     };
     document.addEventListener('visibilitychange', again);
     again();
@@ -162,10 +175,20 @@ async function boot(): Promise<void> {
  * Into the shared world: a name, the line to the game server, and a game of this page's
  * own that only shows what the server says (`SharedClient`). Leaving it reloads the page.
  */
-async function joinShared(world: WorldMap, mapId: string, input: InputManager, audio: AudioSynth, renderer: Renderer, play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void): Promise<void> {
+async function joinShared(
+  world: WorldMap,
+  mapId: string,
+  input: InputManager,
+  audio: AudioSynth,
+  renderer: Renderer,
+  play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void,
+  /** The name and PIN to go back in with, unasked (a page that lost its line): asked as ever if they are refused. */
+  back?: { name: string; pin: string; device: string },
+): Promise<void> {
   let error = '';
   for (;;) {
-    const asked = await askName(error);
+    const asked = back ?? (await askName(error));
+    back = undefined;
     if (!asked) return;
     const { pin, device } = asked;
     let name = asked.name;
@@ -257,11 +280,22 @@ async function joinShared(world: WorldMap, mapId: string, input: InputManager, a
     };
     const client = new SharedClient(game, me, net, () => performance.now() / 1000);
     me.messages.notify(TEXT.net.joined(name), '#28e0ff');
+    // lost: the page loads again once it can come back (on screen, online, the server answering) and goes straight back in
     void net.closed().then(() => {
       me.messages.notify(TEXT.net.lost, '#ff4d5e');
       me.session.save();
-      setTimeout(() => location.reload(), 2500);
+      sessionStorage.setItem(REJOIN_KEY, name);
+      setTimeout(() => reloadWhenBack(), 2500);
     });
+    // a line the browser still calls open but that has said nothing for long, while the page is on screen, is dead
+    // (a phone's page frozen in the background: the server let it go, and no word of that reached the page)
+    let shownAt = document.hidden ? Infinity : performance.now();
+    document.addEventListener('visibilitychange', () => (shownAt = document.hidden ? Infinity : performance.now()));
+    const watch = setInterval(() => {
+      const now = performance.now();
+      if (net.status === 'closed') clearInterval(watch);
+      else if (now - shownAt > NET.silent * 1000 && now - net.heardAt > NET.silent * 1000) net.drop();
+    }, 1000);
     audio.unlock();
     input.lockPointer();
     play({ game, me, client });

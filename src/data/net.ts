@@ -60,6 +60,13 @@ export const NET = {
   /** A player the server has not heard from this long (seconds) is let go. */
   idleTimeout: 20,
   /**
+   * A page on screen that has heard nothing from the server this long (seconds; snapshots
+   * come many times a second) takes its line for dead, and loads again to come back in
+   * (`main.ts`): a phone's page frozen in the background is let go by the server, and the
+   * word of it may never reach the page.
+   */
+  silent: 6,
+  /**
    * Cars this near a player's browser (metres) are moved on ahead of the server there, in
    * the present, so knocks happen at once (`net/Prediction.ts`); they go back to being drawn
    * in the past past `release`. At most `max` of them, the soonest to touch first (the gap

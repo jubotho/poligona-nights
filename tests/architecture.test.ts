@@ -57,6 +57,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/Device.ts': 'phone or computer, decided once',
   'src/core/Tilt.ts': "the phone's orientation sensor, as steering",
   'src/core/Breadcrumb.ts': 'notes in the browser that the page is alive; tells our server when the last one ended without a word',
+  'src/core/Reload.ts': 'loads the page again once it is on screen and our server answers',
   'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
@@ -77,6 +78,7 @@ const UNSEEDED: Record<string, string> = {
  */
 const MODULE_STATE: Record<string, string> = {
   'src/core/Device.ts': "the browser's screen wake lock",
+  'src/core/Reload.ts': 'whether this page already waits to load again: the page, not a game',
   'src/world/osmGeometry.ts': 'ids for nodes made while parsing the map, which every game shares read-only',
 };
 

@@ -47,6 +47,12 @@ export function rememberPin(name: string, pin: string, device: string): void {
   keep(all);
 }
 
+/** The PIN and device key remembered here for `name` (null: none, or its PIN was forgotten). */
+export function remembered(name: string): { name: string; pin: string; device: string } | null {
+  const e = pins()[nameKey(name)];
+  return e?.pin ? { name, pin: e.pin, device: e.device } : null;
+}
+
 /** The server said `pin` is wrong for `name`: forgotten, if it was the one remembered (the device's key stays). */
 export function forgetPin(name: string, pin: string): void {
   const all = pins();
