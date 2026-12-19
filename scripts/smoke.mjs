@@ -138,6 +138,10 @@ try {
     return [...a.vehicles.keys(), ...a.people.keys()].filter((e) => !live.has(e)).length;
   });
   check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
+  // real people: the clips and the hero's body, by the names peopleModels.json gives them
+  await until(() => { const r = window.__renderer.scene.actors.real; return !r || r.failed || r.stats.bodies > 0; }, 20000);
+  const real = await game(() => { const r = window.__renderer.scene.actors.real; return r && { ready: r.ready, bodies: r.stats.bodies, failed: r.failed }; });
+  check('real people load: their clips and bodies, by their hashed names', !!real && real.ready && real.bodies > 0 && !real.failed, JSON.stringify(real));
   await shot('1-start');
   // (after the ghost check: these steps run without drawing, the 3D views catch up later)
   // the boulevard is never empty (WORLD_CONFIG.ambient.busyRoads)
@@ -1407,8 +1411,9 @@ async function peopleChecks() {
  */
 async function retriedPeopleCheck() {
   const q = await browser.newPage({ viewport: { width: 960, height: 600 } });
-  // REAL_PEOPLE.hero and one of the clips (src/data/people.ts)
-  const failOnce = new Set(['/people/m_walk.glb', '/people/male_adult_01.glb']);
+  // REAL_PEOPLE.hero and one of the clips (src/data/people.ts), by the names they are served by
+  const models = JSON.parse(readFileSync(`${root}src/data/peopleModels.json`, 'utf8'));
+  const failOnce = new Set([`/people/${models.clips.m_walk.file}`, `/people/${models.bodies.male_adult_01.files.glb}`]);
   await q.route('**/people/*.glb', (r) => (failOnce.delete(new URL(r.request().url()).pathname) ? r.fulfill({ status: 503, body: '' }) : r.continue()));
   const wait = (fn, ms = 20000) => q.waitForFunction(fn, null, { timeout: ms, polling: 100 }).catch(() => {});
   await q.goto(game0);

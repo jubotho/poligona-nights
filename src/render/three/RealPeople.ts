@@ -177,7 +177,7 @@ export class RealPeople {
   private clip(id: ClipId): Promise<THREE.AnimationClip> {
     let c = this.clips.get(id);
     if (!c) {
-      const p = (c = this.loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`).then((g) => g.animations[0]!));
+      const p = (c = this.loader.loadAsync(REAL_PEOPLE.dir + PEOPLE_MODELS.clips[id].file).then((g) => g.animations[0]!));
       this.clips.set(id, p);
       p.catch(() => {
         if (this.clips.get(id) === p) this.clips.delete(id);
@@ -220,8 +220,7 @@ export class RealPeople {
   /** What a loaded body took to download. */
   private bytesOf(id: BodyId): number {
     const m = PEOPLE_MODELS.bodies[id];
-    const atlas = this.sizeOf(id) === REAL_PEOPLE.atlas.computer ? m.bytes.atlas.computer : m.bytes.atlas.phone;
-    return m.bytes.glb + atlas;
+    return m.bytes.glb + m.bytes.atlas[atlasOf(this.sizeOf(id))];
   }
 
   /** One frame passed: for a page that poses people itself and never calls `draw` (the people lab). */
@@ -417,6 +416,9 @@ function tumble(r: THREE.Object3D, m: Motion, size: number): void {
 /** The view's clock, seconds. */
 const now = (): number => performance.now() / 1000;
 
+/** Which of a body's atlases is `size` pixels wide: the computer's, or the phone's (the crowd's too). */
+const atlasOf = (size: number): 'computer' | 'phone' => (size === REAL_PEOPLE.atlas.computer ? 'computer' : 'phone');
+
 /** Seconds to wait before asking again for a file that would not load `tries` times. */
 function retryAfter(tries: number): number {
   return Math.min(REAL_PEOPLE.retry.most, REAL_PEOPLE.retry.first * 2 ** (tries - 1));
@@ -432,8 +434,8 @@ async function loadBody(
   const m = PEOPLE_MODELS.bodies[id];
   const set = REAL_PEOPLE.clips[m.set]!;
   const [gltf, map, ...loaded] = await Promise.all([
-    loader.loadAsync(`${REAL_PEOPLE.dir}${id}.glb`),
-    textures.loadAsync(`${REAL_PEOPLE.dir}${id}.${size}.webp`),
+    loader.loadAsync(REAL_PEOPLE.dir + m.files.glb),
+    textures.loadAsync(REAL_PEOPLE.dir + m.files.atlas[atlasOf(size)]),
     ...GAITS.map((g) => clip(set[g])),
   ]);
   map.colorSpace = THREE.SRGBColorSpace;

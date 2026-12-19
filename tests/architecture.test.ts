@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,9 +7,12 @@ import { CHARACTERS } from '../src/data/characters';
 import { DIALOGS } from '../src/data/dialogs';
 import { JOB_TEMPLATES } from '../src/data/jobs';
 import { NPC_TYPES } from '../src/data/npcs';
+import { PEOPLE_MODELS } from '../src/data/people';
 import { QUESTS } from '../src/data/quests';
 import { VEHICLES } from '../src/data/vehicles';
 import { PICKUPS } from '../src/data/world';
+// @ts-expect-error a plain script of the deploy, shared with caddyfile.mjs
+import { HASHED } from '../server/deploy/hashed.mjs';
 
 /**
  * The architecture rules of CLAUDE.md, checked on every commit. When one fails, fix
@@ -208,6 +212,23 @@ describe('Architecture', () => {
         expect(text.includes(`'${id}'`), `${f} names content '${id}': read it from src/data instead`).toBe(false);
       }
     }
+  });
+
+  it('names a file our server says to keep for good by its content: the people and the sounds carry their SHA-1', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? files(`${dir}/${n}`) : [`${dir}/${n}`]));
+    for (const f of [...files('public/people'), ...files('public/sounds')]) {
+      expect(HASHED.test(f), `${f}: no hash in its name, so no browser keeps it`).toBe(true);
+      const sha = createHash('sha1').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
+      expect(f, `${f} changed under its old name: browsers keep that one for good`).toContain(`.${sha}.`);
+    }
+    // the people are loaded by the names build-people listed, and nothing it no longer names is left
+    const named = [
+      ...Object.values(PEOPLE_MODELS.bodies).flatMap((b) => [b.files.glb, ...Object.values(b.files.atlas)]),
+      ...Object.values(PEOPLE_MODELS.clips).map((c) => c.file),
+    ];
+    expect(readdirSync(join(root, 'public/people')).sort()).toEqual([...new Set(named)].sort());
+    expect(code('src/render/three/RealPeople.ts'), 'a person file is named by peopleModels.json, never made from an id').not.toMatch(/\.(glb|webp)`/);
   });
 
   it('lists only exceptions that are still needed', () => {
