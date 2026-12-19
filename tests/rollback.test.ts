@@ -69,8 +69,8 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
   g.resetWorld();
   const seat = new Seat(),
     other = new Seat();
-  seat.receive(g, { t: 'join', name: 'Ана', save: null, touch }, new Set());
-  other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+  seat.join(g, 'Ана', null, touch, new Set());
+  other.join(g, 'Боби', null, false, new Set(['ана']));
   // the drives below are measured for the M5: a new game picks a top car at random
   for (const s of [seat.slot!, other.slot!]) inM5(g, s);
   arrange(g, seat.slot!, other.slot!);
@@ -91,8 +91,8 @@ function line(lag: number, arrange: (g: Game, a: Slot, b: Slot) => void, touch =
   const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => up.push({ at: t + lag, m: structuredClone(m) }) } as unknown as NetClient;
   const client = new SharedClient(c, me, net, () => t / 60);
   const serve = (): void => {
-    while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.m, new Set());
-    other.receive(g, { t: 'cmd', seq: seq++, steps: [{ held, stick: [0, 0], look: [0, 0, 0, 0] }], intents: [] }, new Set());
+    while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.m);
+    other.receive(g, { t: 'cmd', seq: seq++, steps: [{ held, stick: [0, 0], look: [0, 0, 0, 0] }], intents: [] });
     seat.beforeStep();
     other.beforeStep();
     g.uiTime += DT;

@@ -28,6 +28,8 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { NET } from '../src/data/net';
 import { missingFlags } from './collector';
+import { viewerOf } from './diagLog';
+import { guessKey } from './guesses';
 import { Files, fileServer, mapDirOf, placesDbOf, runFiles } from './files';
 import type { FilesHealth, FilesWord } from './files';
 import { mapIndex } from './mapFiles';
@@ -97,7 +99,7 @@ function runWorld(): void {
       socket.destroy();
       return;
     }
-    sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws));
+    sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws, guessKey(String(viewerOf(req.headers, req.socket.remoteAddress).ip ?? ''))));
   });
   shared.start();
 

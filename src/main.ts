@@ -3,11 +3,10 @@ import { Game } from './Game';
 import type { Slot } from './game/Slot';
 import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
-import { SaveSystem } from './core/SaveSystem';
 import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
-import { askName, forgetPin, rememberPin, remembered } from './render/JoinForm';
-import { nameKey } from './net/names';
+import { askName, forgetDevice, rememberDevice, remembered } from './render/JoinForm';
+import type { Asked, FormState } from './render/JoinForm';
 import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
 import { leaveCrumbs } from './core/Breadcrumb';
@@ -84,7 +83,7 @@ async function boot(): Promise<void> {
     join();
     return true;
   };
-  const join = (back?: { name: string; pin: string; device: string }): void => {
+  const join = (back?: Asked): void => {
     void joinShared(world, mapId, input, audio, renderer, (next) => {
       cur = next;
       window.__game = next.game;
@@ -182,34 +181,26 @@ async function joinShared(
   audio: AudioSynth,
   renderer: Renderer,
   play: (cur: { game: Game; me: Game['slots'][number]; client: SharedClient }) => void,
-  /** The name and PIN to go back in with, unasked (a page that lost its line): asked as ever if they are refused. */
-  back?: { name: string; pin: string; device: string },
+  /** The name and this device's key for it, to go back in with unasked (a page that lost its line): asked as ever if refused. */
+  back?: Asked,
 ): Promise<void> {
-  let error = '';
+  let form: Partial<FormState> = {};
   for (;;) {
-    const asked = back ?? (await askName(error));
+    const asked = back ?? (await askName(form));
     back = undefined;
     if (!asked) return;
-    const { pin, device } = asked;
     let name = asked.name;
     const net = new NetClient();
     if (!(await net.opened())) {
-      error = TEXT.net.unreachable;
+      form = { make: asked.make, name, error: TEXT.net.unreachable };
       continue;
     }
     let told: WorldTold | undefined;
     let you = 0;
     let serverMap = mapId,
       serverBuild = __BUILD__;
-    let left = 0,
-      wait = 0,
-      fresh = false,
+    let wait = 0,
       given = '';
-    // this browser's save goes along only to its own name, or with no name (from before names had PINs):
-    // a name new to the server keeps it, never another player's on the same device
-    const save = SaveSystem.load();
-    const aside = SaveSystem.aside();
-    const brought = save && (!save.name || nameKey(save.name) === nameKey(name)) ? save : aside;
     const answer = await new Promise<Refusal | 'welcome' | 'closed'>((done) => {
       net.onMessage((m) => {
         if (m.t === 'welcome') {
@@ -218,38 +209,43 @@ async function joinShared(
           name = m.name;
           serverMap = m.map;
           serverBuild = m.build;
-          fresh = !!m.fresh;
           given = m.device ?? '';
           done('welcome');
         } else if (m.t === 'refused') {
-          left = m.left ?? 0;
           wait = m.wait ?? 0;
           done(m.reason);
         }
       });
       void net.closed().then(() => done('closed'));
-      net.send({ t: 'join', name, pin, ...(device ? { device } : {}), save: brought, touch: input.touch });
+      // a new player starts from nothing: nothing of this browser's goes along
+      const { make, password, device } = asked;
+      net.send({ t: 'join', name, ...(make ? { make } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch });
     });
     if (answer !== 'welcome') {
       net.close();
-      // a remembered PIN the server calls wrong is forgotten; a shut name forgets nothing (the PIN may be right)
-      if (answer === 'pin') forgetPin(name, pin);
-      error = {
-        full: TEXT.net.full,
-        name: TEXT.net.badName,
-        pin: TEXT.net.wrongPin(name, left),
-        weak: TEXT.net.weakPin,
-        locked: TEXT.net.locked(wait),
-        here: TEXT.net.here(name),
-        down: TEXT.net.down,
-        closed: TEXT.net.unreachable,
-      }[answer];
+      // a device the name no longer knows is forgotten here: its password is asked
+      if (answer === 'device') forgetDevice(name);
+      form = {
+        // the side that can put it right: a name taken or a password too easy is a new player's, a wrong one is ВХОД's
+        make: answer === 'taken' || answer === 'weak' ? true : answer === 'unknown' || answer === 'password' || answer === 'device' ? false : asked.make,
+        name,
+        error: {
+          full: TEXT.net.full,
+          name: TEXT.net.badName,
+          taken: TEXT.net.taken(name),
+          unknown: TEXT.net.unknown(name),
+          password: TEXT.net.wrongPassword(name),
+          weak: TEXT.net.weakPassword,
+          device: TEXT.net.forgotten(name),
+          slow: TEXT.net.slow(Math.max(1, wait)),
+          here: TEXT.net.here(name),
+          down: TEXT.net.down,
+          closed: TEXT.net.unreachable,
+        }[answer],
+      };
       continue;
     }
-    rememberPin(name, pin, given);
-    // the progress is the server's from now on: a save of no name that did not go to a new name is put aside for one
-    if (fresh && brought && brought === aside) SaveSystem.dropAside();
-    if (!fresh && save && !save.name) SaveSystem.putAside(save);
+    rememberDevice(name, given);
     // the server is of another build than this page (a deploy since it loaded, or a page kept
     // from before): load the newest page, once a build, by an address no cache has kept.
     // In development the page is always the checkout's own, whatever the server was built from.

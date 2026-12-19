@@ -31,9 +31,16 @@ const rand = () => (rnd = (rnd * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 const q = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))] ?? 0;
 
 function bot(k) {
+  const b = { k, ws: null, joined: false, seq: 1, at: 0, acc: 0, pacing: Pacing ? new Pacing() : null, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
+  line(b, false);
+  return b;
+}
+
+/** A bot's line: in by ВХОД, and the first time its name is no player's, made by НОВ ИГРАЧ on a new line. */
+function line(b, make) {
   const ws = new WebSocket(url);
-  const b = { k, ws, joined: false, seq: 1, at: 0, acc: 0, pacing: Pacing ? new Pacing() : null, keys: ['up'], gaps: [], lag: [], lastSnap: 0, first: null, last: null, snaps: 0, bytes: 0, me: null, closed: '' };
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${k + 1}`, pin: '7391', save: null, touch: false })));
+  b.ws = ws;
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name: `бот ${b.k + 1}`, ...(make ? { make } : {}), password: 'robotsdrive', touch: false })));
   ws.on('message', (data) => {
     const text = String(data);
     const msg = JSON.parse(text);
@@ -41,6 +48,9 @@ function bot(k) {
     if (msg.t === 'welcome') {
       b.joined = true;
       b.at = now;
+    } else if (msg.t === 'refused' && msg.reason === 'unknown' && !make) {
+      ws.removeAllListeners('close');
+      line(b, true);
     } else if (msg.t === 'refused') b.closed = `refused: ${msg.reason}`;
     else if (msg.t === 'snap') {
       if (b.lastSnap) b.gaps.push(now - b.lastSnap);
@@ -56,9 +66,8 @@ function bot(k) {
       else b.pacing?.reset();
     }
   });
-  ws.on('close', (code) => (b.closed ||= `closed (${code})`));
-  ws.on('error', (err) => (b.closed ||= String(err.message)));
-  return b;
+  ws.on('close', (code) => b.ws === ws && (b.closed ||= `closed (${code})`));
+  ws.on('error', (err) => b.ws === ws && (b.closed ||= String(err.message)));
 }
 
 const bots = Array.from({ length: players }, (_, k) => bot(k));

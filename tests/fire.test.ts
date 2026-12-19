@@ -35,13 +35,13 @@ function shared(): { g: Game; seat: Seat; deliver: () => Snapshot; me: ReturnTyp
   g.shared = true;
   g.resetWorld();
   const seat = new Seat();
-  seat.receive(g, { t: 'join', name: 'Ива', save: null, touch: false }, new Set());
+  seat.join(g, 'Ива', null, false, new Set());
   const c = new Game(world, new AudioSynth(), 1);
   c.shared = true;
   const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
   me.state = 'playing';
   const handlers: ((m: ServerMsg) => void)[] = [];
-  const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+  const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
   new SharedClient(c, me, net, () => 0);
   const deliver = (): Snapshot => {
     const snap = structuredClone(seat.snapshot(g, { cues: [], booms: [], pops: [] })!);

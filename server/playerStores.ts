@@ -27,7 +27,7 @@ export function playerStoreOf(env: NodeJS.ProcessEnv): PlayerStore {
   return new FileStore(env.PLAYERS_DIR || 'server/.cache/players');
 }
 
-const NUMBERS = ['tries', 'locks', 'lockedUntil', 'made', 'seen'] as const;
+const NUMBERS = ['made', 'seen'] as const;
 
 /** A DynamoDB table of key `key` (a string); everything a player is a row. */
 export class DynamoStore implements PlayerStore {
@@ -51,11 +51,8 @@ export class DynamoStore implements PlayerStore {
     return {
       key,
       name: it.name?.S ?? key,
-      pin: it.pin?.S ?? '',
+      password: it.password?.S ?? '',
       save: it.save?.B ? (JSON.parse((await unzip(it.save.B)).toString('utf8')) as SaveData) : null,
-      tries: num(it.tries),
-      locks: num(it.locks),
-      lockedUntil: num(it.lockedUntil),
       made: num(it.made),
       seen: num(it.seen),
       devices: (it.devices?.L ?? []).map((d) => d.S ?? '').filter(Boolean),
@@ -65,7 +62,10 @@ export class DynamoStore implements PlayerStore {
   async make(row: PlayerRow): Promise<boolean> {
     const item: Record<string, AttributeValue> = { key: { S: row.key }, ...(await this.attributes(row)) };
     try {
-      await this.db.send(new PutItemCommand({ TableName: this.table, Item: item, ConditionExpression: 'attribute_not_exists(#k)', ExpressionAttributeNames: { '#k': 'key' } }));
+      // a row with no password (from the days of PINs) is no player: written over
+      await this.db.send(
+        new PutItemCommand({ TableName: this.table, Item: item, ConditionExpression: 'attribute_not_exists(#k) OR attribute_not_exists(#p)', ExpressionAttributeNames: { '#k': 'key', '#p': 'password' } }),
+      );
       return true;
     } catch (err) {
       if (err instanceof ConditionalCheckFailedException) return false;
@@ -91,7 +91,7 @@ export class DynamoStore implements PlayerStore {
   private async attributes(fields: PlayerFields): Promise<Record<string, AttributeValue>> {
     const out: Record<string, AttributeValue> = {};
     if (fields.name !== undefined) out.name = { S: fields.name };
-    if (fields.pin !== undefined) out.pin = { S: fields.pin };
+    if (fields.password !== undefined) out.password = { S: fields.password };
     if (fields.save) out.save = { B: await zip(JSON.stringify(fields.save)) };
     for (const k of NUMBERS) if (fields[k] !== undefined) out[k] = { N: String(fields[k]) };
     if (fields.devices) out.devices = { L: fields.devices.map((d) => ({ S: d })) };
@@ -126,8 +126,11 @@ export class FileStore implements PlayerStore {
       await link(tmp, this.file(row.key));
       return true;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
-      throw err;
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      // a row with no password (from the days of PINs) is no player: written over
+      if ((await this.get(row.key))?.password) return false;
+      await rename(tmp, this.file(row.key));
+      return true;
     } finally {
       await unlink(tmp).catch(() => {});
     }

@@ -29,6 +29,7 @@
     "push-map": "node scripts/push-map.mjs",
     "cdn": "node scripts/cdn.mjs",
     "players-table": "node scripts/players-table.mjs",
+    "player-password": "vite build --ssr scripts/players/password.ts --outDir scripts/.cache/player-password --emptyOutDir --logLevel warn && node scripts/.cache/player-password/password.js",
     "diag-logs": "node scripts/diag-logs.mjs",
     "showroom": "node scripts/showroom.mjs",
     "bots": "vite build --ssr src/net/Pacing.ts --outDir scripts/.cache/bots --emptyOutDir --logLevel warn && node scripts/loadtest/bots.mjs",

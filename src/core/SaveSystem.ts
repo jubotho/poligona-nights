@@ -2,11 +2,6 @@ import type { GarageCar } from '../game/Garage';
 import type { SavedPlace } from '../game/Whereabouts';
 
 const KEY = 'poligona-nights-save-v1';
-/**
- * A save of no name (from before names had PINs) put aside when this browser came in under a
- * name the server already knew: kept for a name new to the server, never overwritten.
- */
-const ASIDE = 'poligona-nights-save-aside';
 
 /**
  * What a player has done, counted where the world is stepped (`game/Tally.ts`, which says
@@ -35,11 +30,7 @@ export interface SaveData {
   muted: boolean;
   /** The cars the player bought, where they were left. */
   garage: GarageCar[];
-  /**
-   * Whose progress it is: the name played under in the shared world. A browser brings its
-   * save only to a name of its own (or a save of no name, from before), never to another
-   * player's on the same device.
-   */
+  /** Whose progress it is: the name played under in the shared world (the game server's copy is the one that counts). */
   name?: string;
   /** The achievement the player goes by (its name under theirs), one they earned; none: no title. */
   title?: string;
@@ -59,9 +50,8 @@ const OLD_STATS: Record<string, string> = {
 };
 
 /**
- * At most so many keys, and names (as characters), a save may bring: a save may come from
- * anyone's browser, and the largest must still go to the server whole on joining (under
- * `NET.maxMessage`).
+ * At most so many keys, and names (as characters), a save may hold: the largest must still
+ * be kept whole in one row of the players' store (under `PLAYERS.saveBytes`).
  */
 const MOST_KEYS = 800;
 /** Bests are few (`STAT_KEYS.best`). */
@@ -188,31 +178,6 @@ export const SaveSystem = {
   },
   exists(): boolean {
     return this.load() !== null;
-  },
-  /** The save put aside (`ASIDE`), if any. */
-  aside(): SaveData | null {
-    try {
-      const raw = storage()?.getItem(ASIDE);
-      return raw ? parseSave(JSON.parse(raw)) : null;
-    } catch {
-      return null;
-    }
-  },
-  /** Puts `save` aside, unless one is already (the first is the one from before). */
-  putAside(save: SaveData): void {
-    try {
-      if (!storage()?.getItem(ASIDE)) storage()?.setItem(ASIDE, JSON.stringify(save));
-    } catch {
-      /* storage blocked */
-    }
-  },
-  /** The save put aside went to a new name. */
-  dropAside(): void {
-    try {
-      storage()?.removeItem(ASIDE);
-    } catch {
-      /* ignore */
-    }
   },
   clear(): void {
     try {

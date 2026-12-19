@@ -1,5 +1,6 @@
 import { InputManager } from '../core/InputManager';
 import { parseSave } from '../core/SaveSystem';
+import type { SaveData } from '../core/SaveSystem';
 import { clamp } from '../core/math';
 import { NET } from '../data/net';
 import { LOOK_PITCH_LIMIT } from '../data/views';
@@ -120,23 +121,28 @@ export class Seat {
     return this.queue.length;
   }
 
-  /** A message from the player's browser. 'refused' when the world cannot take them. */
-  receive(g: Game, msg: ClientMsg, taken: Set<string>): 'joined' | 'refused' | 'name' | null {
+  /**
+   * The player is let in as `name`, with `save`: what the game server keeps of them (none:
+   * a new player, from nothing). 'refused' when the world cannot take them.
+   */
+  join(g: Game, name: string, save: SaveData | null, touch: boolean, taken: Set<string>): 'joined' | 'refused' | 'name' | null {
+    if (this.slot) return null;
+    const clean = cleanName(name);
+    if (!clean) return 'name';
+    if (g.slots.length >= NET.maxPlayers) return 'refused';
+    this.input = new InputManager(null, touch);
+    const s = g.addSlot({ input: this.input, audio: this.sound, name: freeName(clean, taken) });
+    const kept = parseSave(save);
+    if (kept) s.session.restore(kept);
+    s.state = 'playing';
+    this.slot = s;
+    return 'joined';
+  }
+
+  /** A message from the player's browser, once they are in (joining is the server's: `join`). */
+  receive(g: Game, msg: ClientMsg): null {
     // anything can come over the line: take only what has the shape of a message
     if (!msg || typeof msg !== 'object') return null;
-    if (msg.t === 'join') {
-      if (this.slot) return null;
-      const name = cleanName(msg.name);
-      if (!name) return 'name';
-      if (g.slots.length >= NET.maxPlayers) return 'refused';
-      this.input = new InputManager(null, msg.touch === true);
-      const s = g.addSlot({ input: this.input, audio: this.sound, name: freeName(name, taken) });
-      const save = parseSave(msg.save);
-      if (save) s.session.restore(save);
-      s.state = 'playing';
-      this.slot = s;
-      return 'joined';
-    }
     if (msg.t !== 'cmd' || !this.slot) return null;
     if (!Number.isInteger(msg.seq) || !Array.isArray(msg.steps) || msg.steps.length > 60) return null;
     const n = msg.steps.length;
