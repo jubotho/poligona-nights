@@ -55,7 +55,6 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/InputManager.ts': 'keyboard, mouse and touch become commands here',
   'src/core/AudioSynth.ts': 'Web Audio',
   'src/core/Device.ts': 'phone or computer, decided once',
-  'src/core/Tilt.ts': "the phone's orientation sensor, as steering",
   'src/core/Breadcrumb.ts': 'notes in the browser that the page is alive; tells our server when the last one ended without a word',
   'src/core/Reload.ts': 'loads the page again once it is on screen and our server answers',
   'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',

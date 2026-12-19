@@ -48,8 +48,6 @@ export interface TouchButton {
   label: string;
   /** A finger is on it. */
   down: boolean;
-  /** The setting it toggles is on. */
-  on: boolean;
 }
 
 export interface TouchLayout {

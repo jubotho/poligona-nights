@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-19
 
+**A phone steers by its buttons alone.** The owner: "махни при контролите накланяето на
+телефона да завива, изобщо не е яко", "т.е. за телефон си остават само бутоните на екрана".
+Steering by turning the phone like a wheel (the НАКЛОН button, chosen on 2026-12-17 with the
+phone things of another browser game) is gone, with the phone's orientation sensor and the
+button's toggled setting that only it used; ◀ ▶ steer, and a pad's stick still steers as far
+as it is pushed. Do not bring tilting back unless asked.
+
 **The writers' room: Claude writes jobs ahead of time, the owner says yes to each.** Stage 2
 of the owner's "Етап 1 и 2" (below). Claude chose, until the owner says otherwise: a run
 writes a few jobs for each kind of place named (`npm run write-jobs`), as a Message Batch of
@@ -520,7 +527,8 @@ owner's call. Done for phones: sound past an iPhone's silent switch, the screen 
 awake after the page comes back, nothing left held when the page is covered, a page
 that loads again when the phone takes its graphics away, a buzz under the thumbs, the
 quality step remembered, a `[gone]` line in the server's log when a phone killed the
-tab, and steering by turning the phone like a wheel (НАКЛОН). Left out on judgement,
+tab, and steering by turning the phone like a wheel (НАКЛОН; taken out again on
+2026-12-19). Left out on judgement,
 not forgotten: measuring the screen's refresh rate (our steps do not follow it) and a
 service worker for the page itself (a page that loses its server already loads again).
 A gamepad and a wheel stay unbuilt until asked. Decided while building the

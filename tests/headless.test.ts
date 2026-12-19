@@ -165,7 +165,7 @@ describe('the simulation without a browser', () => {
     expect(Math.hypot(end.x - x0, end.y - y0)).toBeGreaterThan(50);
   });
 
-  it('a stick steers the car as far as it is pushed (a phone turned like a wheel), the keys all the way', () => {
+  it('a stick steers the car as far as it is pushed (as on a pad), the keys all the way', () => {
     const { g, me } = headlessGame(7);
     me.state = 'playing';
     const car = me.player.vehicle!;
