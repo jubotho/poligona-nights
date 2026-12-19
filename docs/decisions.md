@@ -26,7 +26,7 @@ the GPU's load, memory, requests and their traffic, the network and the server's
 Every 5 s every browser, the panel on or not, posts all of it with its device (GPU, model
 where Chrome tells it, screen, cores, memory, system, browser) and its player (name, where,
 what they drive, the quality step) to `/api/diag`; the server adds the address, the user
-agent and the country, city and network CloudFront passes on for that path, and writes one
+agent and the country, city and network CloudFront passes on, and writes one
 JSON line to CloudWatch Logs (`/poligona/diag`, 30 days). Every 5 s rather than every second:
 a reading over 5 s still shows a stall (its slowest frame, its long tasks), at a fifth of the
 lines; about two kilobytes a line, a couple of dollars a month even with many players,

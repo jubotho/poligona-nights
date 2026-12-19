@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { POLICY_NAME, VIEWER_POLICY_NAME, cachePolicy, commentOf, distribution, viewerPolicy } from '../server/deploy/cdnConfig.mjs';
+import { POLICY_NAME, cachePolicy, commentOf, distribution } from '../server/deploy/cdnConfig.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cfg = JSON.parse(readFileSync(`${root}server/deploy/sites.json`, 'utf8'));
@@ -72,24 +72,6 @@ function keepPolicy() {
   return id;
 }
 
-/** The policy that passes the viewer on (`/api/diag`), made or brought up to date; its id. */
-function viewerPolicyId() {
-  const want = viewerPolicy();
-  const have = (cf(['list-origin-request-policies', '--type', 'custom']).OriginRequestPolicyList?.Items ?? []).find((p) => p.OriginRequestPolicy.OriginRequestPolicyConfig.Name === VIEWER_POLICY_NAME);
-  if (!have) {
-    const made = cf(['create-origin-request-policy', '--origin-request-policy-config', 'file:///dev/stdin'], JSON.stringify(want));
-    console.log(`origin request policy ${VIEWER_POLICY_NAME}: made`);
-    return made.OriginRequestPolicy.Id;
-  }
-  const id = have.OriginRequestPolicy.Id;
-  const now = cf(['get-origin-request-policy-config', '--id', id]);
-  if (JSON.stringify(now.OriginRequestPolicyConfig.HeadersConfig) !== JSON.stringify(want.HeadersConfig) || now.OriginRequestPolicyConfig.Comment !== want.Comment) {
-    cf(['update-origin-request-policy', '--id', id, '--if-match', now.ETag, '--origin-request-policy-config', 'file:///dev/stdin'], JSON.stringify(want));
-    console.log(`origin request policy ${VIEWER_POLICY_NAME}: brought up to date`);
-  }
-  return id;
-}
-
 /** A policy AWS keeps for everyone, by its name. */
 const managed = (list, key, name) => {
   const items = cf([list, '--type', 'managed'])[`${key}List`]?.Items ?? [];
@@ -105,7 +87,6 @@ const ids = {
   keep: keepPolicy(),
   through: managed('list-cache-policies', 'CachePolicy', 'Managed-CachingDisabled'),
   forward: managed('list-origin-request-policies', 'OriginRequestPolicy', 'Managed-AllViewerExceptHostHeader'),
-  viewer: viewerPolicyId(),
 };
 
 for (const site of sites) {

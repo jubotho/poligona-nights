@@ -7,9 +7,7 @@
 // (caddyfile.mjs) and the game server's (server/tiles.ts, mapFiles.ts, places.ts). An
 // answer that says nothing is checked with the machine every time it is asked for (the
 // CDN still hands out the bytes it holds when the machine says they have not changed).
-// Only the line to the world (`/ws`) goes straight through, and so do the browsers' lines of
-// themselves (`/api/diag`, server/diagLog.ts), with who sent them as only the CDN knows: the
-// address, the country and city, the network (`viewerPolicy`).
+// Only the line to the world (`/ws`) goes straight through.
 
 /** The cache policy's name in the account: one for all sites. */
 export const POLICY_NAME = 'poligona-origin-decides';
@@ -36,35 +34,6 @@ export function cachePolicy(cdn) {
   };
 }
 
-/** The policy that passes the viewer on to the machine (`/api/diag`): its name in the account, one for all sites. */
-export const VIEWER_POLICY_NAME = 'poligona-viewer';
-/**
- * What the machine hears of the viewer on `/api/diag`, behind the CDN: their browser, and what
- * the CDN knows of them (ten at most). Not Host: the machine answers on its own name.
- */
-export const VIEWER_HEADERS = [
-  'User-Agent',
-  'Accept-Language',
-  'CloudFront-Viewer-Address',
-  'CloudFront-Viewer-Country',
-  'CloudFront-Viewer-Country-Region',
-  'CloudFront-Viewer-City',
-  'CloudFront-Viewer-ASN',
-  'CloudFront-Viewer-Time-Zone',
-  'CloudFront-Is-Mobile-Viewer',
-  'CloudFront-Is-Tablet-Viewer',
-];
-
-export function viewerPolicy() {
-  return {
-    Name: VIEWER_POLICY_NAME,
-    Comment: "The viewer's browser and what CloudFront knows of them (address, place, network), for the browsers' lines of themselves",
-    HeadersConfig: { HeaderBehavior: 'whitelist', Headers: { Quantity: VIEWER_HEADERS.length, Items: VIEWER_HEADERS } },
-    CookiesConfig: { CookieBehavior: 'none' },
-    QueryStringsConfig: { QueryStringBehavior: 'none' },
-  };
-}
-
 const METHODS = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'POST', 'PATCH', 'DELETE'];
 /** Answers of the machine that are never kept as errors: a server starting again is back in seconds. */
 const NEVER_KEPT = [404, 500, 502, 503, 504];
@@ -72,18 +41,18 @@ const NEVER_KEPT = [404, 500, 502, 503, 504];
 /**
  * A site's distribution. `ids`: `keep` (the cache policy above), `through` (the managed
  * policy that keeps nothing), `forward` (the managed policy that passes the viewer's
- * headers on, all but Host: the machine answers on its own name), `viewer` (the policy
- * above), `certificate` (the host's, in us-east-1). `base`: the distribution as it stands, when there is one; what is
+ * headers on, all but Host: the machine answers on its own name), `certificate` (the
+ * host's, in us-east-1). `base`: the distribution as it stands, when there is one; what is
  * not ours to say stays as it is.
  */
 export function distribution(site, cdn, ids, base = {}) {
-  const behaviour = (policy, request = ids.forward) => ({
+  const behaviour = (policy) => ({
     TargetOriginId: 'machine',
     ViewerProtocolPolicy: 'redirect-to-https',
     AllowedMethods: { Quantity: METHODS.length, Items: METHODS, CachedMethods: { Quantity: 2, Items: ['GET', 'HEAD'] } },
     Compress: true,
     CachePolicyId: policy,
-    OriginRequestPolicyId: request,
+    OriginRequestPolicyId: ids.forward,
   });
   return {
     ...base,
@@ -117,13 +86,7 @@ export function distribution(site, cdn, ids, base = {}) {
       ],
     },
     DefaultCacheBehavior: { ...base.DefaultCacheBehavior, ...behaviour(ids.keep) },
-    CacheBehaviors: {
-      Quantity: 2,
-      Items: [
-        { PathPattern: '/ws*', ...behaviour(ids.through) },
-        { PathPattern: '/api/diag', ...behaviour(ids.through, ids.viewer) },
-      ],
-    },
+    CacheBehaviors: { Quantity: 1, Items: [{ PathPattern: '/ws*', ...behaviour(ids.through) }] },
     CustomErrorResponses: {
       Quantity: NEVER_KEPT.length,
       Items: NEVER_KEPT.map((code) => ({ ErrorCode: code, ResponsePagePath: '', ResponseCode: '', ErrorCachingMinTTL: 0 })),

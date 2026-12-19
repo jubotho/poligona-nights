@@ -4,8 +4,9 @@ import { DIAG } from '../src/data/diagnostics';
 /**
  * What every browser tells of itself every few seconds (`render/DiagReport.ts`: its frames,
  * GPU, memory, requests, tiles, line, device and player), with who asked as this server sees
- * them: the address, the browser, and where the CDN in front (CloudFront, which passes them
- * on for this path only: server/deploy/cdnConfig.mjs) says the line comes from. Each line
+ * them: the address, the browser, and where the CDN in front says the line comes from
+ * (CloudFront's `CloudFront-Viewer-*` headers, which the managed policy the site's CDN asks
+ * the machine with passes on: server/deploy/cdnConfig.mjs). Each line
  * goes, as one JSON event, to `write` (CloudWatch Logs on the machine: server/cloudLog.ts;
  * nowhere in development). A line is checked for shape and size before it is kept; so many
  * a minute at most from everyone together, and from one address.

@@ -152,10 +152,10 @@ for the others; `/health` says `"files":"own process"`.
   Sofia too), and the CDN asks the machine on `origin`. It keeps an answer as long as the
   machine's Cache-Control says, at most `cdn.maxDays` (a week); an answer that says
   nothing is checked with the machine each time, and the line to the world (`/ws`) goes
-  straight through, as do the browsers' lines of themselves (`/api/diag`), with the
-  viewer's address, country and city. `AWS_PROFILE=poligona npm run cdn` makes it or brings
-  it up to date from `sites.json` (the certificate, the cache and origin request policies,
-  the distribution) and prints the
+  straight through. The machine is asked with the viewer's headers, all but Host, and
+  CloudFront's own word for who they are (`CloudFront-Viewer-Address`, country, city,
+  network). `AWS_PROFILE=poligona npm run cdn` makes it or brings it up to date
+  from `sites.json` (the certificate, the cache policy, the distribution) and prints the
   DNS records the names need: the origin's A record to the machine, the certificate's
   validation record, and the host as an alias of the distribution. To take a site off
   the CDN again: point its host back at the machine.
@@ -184,9 +184,7 @@ for the others; `/health` says `"files":"own process"`.
   `filter fps < 30 | stats avg(fps), count(*) by device.gpu, device.model | sort avg(fps)`.
   The server takes so many a minute, from everyone and from one address, and writes at
   most `DIAG.log.perDay` bytes a day (`src/data/diagnostics.ts`). `/health` tells how many
-  lines came, were written, wait or were dropped (`diag`). The CDN passes the address on
-  only once `npm run cdn` has given `/api/diag` its rule: run it before a site behind the
-  CDN first gets this.
+  lines came, were written, wait or were dropped (`diag`).
 - **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
   within the hour.

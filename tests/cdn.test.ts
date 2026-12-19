@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a plain script of the deploy, shared with scripts/cdn.mjs and caddyfile.mjs
-import { addressesOf, cachePolicy, commentOf, distribution, maxSeconds, viewerPolicy } from '../server/deploy/cdnConfig.mjs';
+import { addressesOf, cachePolicy, commentOf, distribution, maxSeconds } from '../server/deploy/cdnConfig.mjs';
 
 interface Site {
   host: string;
@@ -13,7 +13,7 @@ const cfg = JSON.parse(readFileSync(new URL('../server/deploy/sites.json', impor
 describe('the CDN in front of a site (server/deploy/cdnConfig.mjs)', () => {
   const cdn = { maxDays: 7, priceClass: 'PriceClass_100' };
   const site = { host: 'game.example', origin: 'origin.game.example', aliases: ['game.example'] };
-  const ids = { keep: 'KEEP', through: 'THROUGH', forward: 'FORWARD', viewer: 'VIEWER', certificate: 'arn:cert' };
+  const ids = { keep: 'KEEP', through: 'THROUGH', forward: 'FORWARD', certificate: 'arn:cert' };
 
   it('lets the origin decide how long an answer is kept, never longer than the days in sites.json', () => {
     const p = cachePolicy(cdn);
@@ -32,27 +32,12 @@ describe('the CDN in front of a site (server/deploy/cdnConfig.mjs)', () => {
     expect(d.Origins.Items[0].DomainName).toBe('origin.game.example');
     expect(d.Origins.Items[0].CustomOriginConfig.OriginProtocolPolicy).toBe('https-only');
     expect(d.DefaultCacheBehavior.CachePolicyId).toBe('KEEP');
-    expect(d.CacheBehaviors.Items.map((b: { PathPattern: string; CachePolicyId: string; OriginRequestPolicyId: string }) => [b.PathPattern, b.CachePolicyId, b.OriginRequestPolicyId])).toEqual([
-      ['/ws*', 'THROUGH', 'FORWARD'],
-      ['/api/diag', 'THROUGH', 'VIEWER'],
-    ]);
+    expect(d.CacheBehaviors.Items.map((b: { PathPattern: string; CachePolicyId: string }) => [b.PathPattern, b.CachePolicyId])).toEqual([['/ws*', 'THROUGH']]);
     // a save, a note that the tab was killed: the page posts too
     expect(d.DefaultCacheBehavior.AllowedMethods.Items).toContain('POST');
     // a server starting again is never remembered as down
     expect(d.CustomErrorResponses.Items.every((e: { ErrorCachingMinTTL: number }) => e.ErrorCachingMinTTL === 0)).toBe(true);
     expect(d.Comment).toBe(commentOf(site));
-  });
-
-  it("tells the machine who sent a browser's line of itself (their address and place), never the Host", () => {
-    const p = viewerPolicy();
-    const headers: string[] = p.HeadersConfig.Headers.Items;
-    expect(p.HeadersConfig.HeaderBehavior).toBe('whitelist');
-    expect(headers).toContain('CloudFront-Viewer-Address');
-    expect(headers).toContain('User-Agent');
-    expect(headers.map((h) => h.toLowerCase())).not.toContain('host');
-    // CloudFront takes ten headers in a policy at most
-    expect(headers.length).toBeLessThanOrEqual(10);
-    expect(p.HeadersConfig.Headers.Quantity).toBe(headers.length);
   });
 
   it('keeps what is not ours to say when a distribution is brought up to date', () => {
