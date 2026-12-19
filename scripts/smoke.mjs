@@ -1028,9 +1028,14 @@ try {
       for (let k = 0; k < 2 && step()?.type === 'TALK_TO_NPC'; k++) {
         const n = g.npcs.find((o) => o.alive && o.tag === step().tag && o.owner === me.id);
         if (!n) break;
-        me.player.place(n.x + 1.2 * M, n.y, Math.PI);
-        run(2);
-        me.interaction.interact();
+        // beside them, from another side if someone else stood nearer and no conversation opened
+        for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+          me.player.place(n.x + Math.cos(a) * 1.2 * M, n.y + Math.sin(a) * 1.2 * M, a + Math.PI);
+          run(2);
+          me.interaction.interact();
+          if (me.dialog.active) break;
+          run(1);
+        }
         const talk = { who: n.character, dialog: me.dialog.tree?.id ?? '', text: '' };
         for (let i = 0; i < 600 && me.dialog.active; i++) {
           talk.text = me.dialog.node?.text ?? talk.text;

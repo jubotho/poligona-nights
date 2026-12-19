@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Сценаристите — Нощи в Полигона</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; background: #111418; color: #e8e8e8; margin: 0; }
+      header { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      h1 { font-size: 20px; margin: 0; flex: 1 1 100%; }
+      select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 0; background: #2a3440; color: #fff; }
+      button.yes { background: #2f7d46; }
+      button.no { background: #8a3a2c; }
+      button:disabled { opacity: 0.35; }
+      main { padding: 0 16px 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
+      main > h3, main > ul, main > p { grid-column: 1 / -1; }
+      .card { background: #1b2129; border-radius: 12px; padding: 12px 14px; border: 2px solid transparent; }
+      .card.bad { border-color: #8a3a2c; }
+      .card.in { border-color: #2f7d46; }
+      .card h3 { margin: 0 0 2px; font-size: 19px; }
+      .card h4 { margin: 12px 0 4px; color: #9fb4c8; font-size: 14px; }
+      .tagline { margin: 0 0 6px; color: #ffd23a; }
+      .nums, .hint { color: #8a96a3; font-size: 13px; margin: 2px 0; }
+      .verdict, .pitch { font-size: 14px; margin: 4px 0; }
+      .issues li { color: #ff9b85; font-size: 13px; }
+      .sample { background: #141a20; border-radius: 8px; padding: 8px 10px; }
+      .who { display: flex; gap: 10px; align-items: center; color: #9fb4c8; font-size: 14px; }
+      .face { width: 64px; height: 64px; border-radius: 8px; }
+      .ask { font-size: 16px; }
+      .answers, .thanks { font-size: 14px; color: #c9d2db; }
+      ol { padding-left: 20px; margin: 4px 0; }
+      li { margin: 4px 0; }
+      .place { color: #8fc1ff; font-size: 13px; }
+      .said { color: #c9d2db; font-size: 14px; font-style: italic; }
+      .done { color: #7fd197; font-size: 14px; margin: 2px 0; }
+      .fail { color: #ff9b85; font-size: 14px; margin: 2px 0; }
+      .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+      .state { color: #9fb4c8; font-size: 14px; }
+      .lines { margin-top: 10px; font-size: 14px; }
+      .lines summary { color: #9fb4c8; cursor: pointer; }
+      .lines ul { padding-left: 16px; margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="title"></h1>
+      <select id="run"></select>
+      <select id="filter"></select>
+    </header>
+    <main id="jobs"></main>
+    <script type="module" src="/src/render/jobLab.ts"></script>
+  </body>
+</html>

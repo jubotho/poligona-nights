@@ -33,9 +33,11 @@
     "diag-logs": "node scripts/diag-logs.mjs",
     "showroom": "node scripts/showroom.mjs",
     "bots": "vite build --ssr src/net/Pacing.ts --outDir scripts/.cache/bots --emptyOutDir --logLevel warn && node scripts/loadtest/bots.mjs",
+    "write-jobs": "vite build --ssr scripts/writers/main.ts --outDir scripts/.cache/writers-build --emptyOutDir --logLevel warn && node scripts/.cache/writers-build/main.js",
     "loadtest": "vite build --ssr scripts/loadtest/main.ts --outDir scripts/.cache/loadtest --emptyOutDir --logLevel warn && node --max-old-space-size=6000 scripts/.cache/loadtest/main.js"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",

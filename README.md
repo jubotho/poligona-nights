@@ -460,6 +460,40 @@ about), `vehicleType`, `dialog`, `seconds`, `orWantedCleared`, `maxWanted`,
 courtyard) or `none`. Always give named anchors a
 `fallback` so the mission still works on the procedural map.
 
+### The writers' room: jobs written by Claude
+
+The small jobs people on the street ask for (`JOB_TEMPLATES`, `src/data/jobs.ts`) can be
+written by Claude ahead of time, never during play. The key is read from `.env.local`
+(`ANTHROPIC_API_KEY=…`; in a worktree, the main checkout's) and goes nowhere but Anthropic.
+
+```bash
+npm run write-jobs -- plan                         # the kinds of places, how many, their jobs so far
+npm run write-jobs -- write pharmacy,bakery,playground --per 4
+```
+
+A run asks a writer for `--per` jobs a kind of place, in one Message Batch (half price), then
+an editor, who is told what the program found in each draft (`scripts/writers/check.ts`: the
+game's names only, Bulgarian, nothing for under 13, made often enough on the district's map)
+and fixes or drops it (a writer's answer that is not valid JSON goes to the editor as it
+came, to repair). Written jobs never send anyone where drink is the point (`WRITERS.noKinds`).
+A run may cost at most `--budget` dollars (5) and a month `--month` (25), counted in the
+main checkout's `scripts/.cache/writers/ledger.json` for every worktree together (a batch
+still running counts as the most it may cost); every answer is kept in its
+`scripts/.cache/writers/raw` and never asked again, and the runs are kept beside them, so
+the review page of any checkout sees them all. A batch that is not done within `--wait`
+minutes (60) is picked up later with `npm run write-jobs -- resume <run>`; `retry <run>`
+asks again what failed in it; `recheck <run>` checks a run's jobs again after the game
+changed.
+
+Then `npm run dev` and open http://localhost:5173/joblab.html: each job as a player meets it
+(who asks and where, the ask, every step with its real place and how far, the lines said),
+every line the player may read of it (the samples show one of each list), with the editor's
+score and the program's findings. 👍 puts it and the people it brings in
+`src/data/writtenJobs.json`, which the game reads (`src/data/written.ts`), with the run it
+came from (a job of another run with the same id is refused, never replaced); commit that
+file. `tests/writtenJobs.test.ts` holds every kept job to the same checks, and
+`tests/jobs.test.ts` to every job's.
+
 ### Where the game starts, and the family car
 
 `playerStart` and `starterVehicle` in `src/data/world.ts` are anchors like any other.
