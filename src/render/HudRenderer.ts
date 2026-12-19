@@ -2,6 +2,7 @@ import type { Slot } from '../game/Slot';
 import { clamp } from '../core/math';
 import type { WorldMap } from '../world/WorldMap';
 import type { DiagReading } from './Diagnostics';
+import { ArrestBar } from './hud/ArrestBar';
 import { DiagPanel } from './hud/DiagPanel';
 import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
@@ -41,6 +42,7 @@ export class HudRenderer {
   private readonly k = new HudKit();
   private readonly minimap: Minimap;
   private readonly status: StatusHud;
+  private readonly arrest: ArrestBar;
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly statsPage: StatsPage;
@@ -55,6 +57,7 @@ export class HudRenderer {
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
     this.status = new StatusHud(this.k);
+    this.arrest = new ArrestBar(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.statsPage = new StatsPage(this.k);
@@ -132,6 +135,8 @@ export class HudRenderer {
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);
+    // over the toasts and the banners, which used to hide it
+    this.arrest.draw(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);
     this.fps(c, me, w, h, perf);
     if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);

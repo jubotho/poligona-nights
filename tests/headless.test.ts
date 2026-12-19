@@ -8,6 +8,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
 import { QUESTS } from '../src/data/quests';
+import { ARREST } from '../src/data/wanted';
 import { WORLD_CONFIG } from '../src/data/world';
 import type { StoryQuestDef } from '../src/data/quests';
 import { Game } from '../src/Game';
@@ -311,6 +312,34 @@ describe('the simulation without a browser', () => {
     }
     expect(t).toBeGreaterThan(3);
     expect(t).toBeLessThan(8);
+  });
+
+  it('stepping out of a car the officers nearly had still leaves a moment to run', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    const p = me.player;
+    me.wanted.setLevel(2);
+    const cop = g.spawnNpc('cop', p.x + 1.2 * M, p.y, { owner: me.id });
+    // boxed in, an officer at the door, till the car's bar is four fifths full
+    for (let i = 0; i < 10 * 60 && me.wanted.bustProgress < 0.8; i++) {
+      p.vehicle!.input.throttle = 0;
+      p.vehicle!.input.brake = 1;
+      cop.x = p.x + 1.2 * M;
+      cop.y = p.y;
+      g.step(1 / 60);
+    }
+    const full = me.wanted.bustProgress;
+    expect(full).toBeGreaterThanOrEqual(0.8);
+    expect(me.vehicleUse.leave()).toBe(true);
+    // the officer stays at arm's length: the bar holds for a moment, then fills on foot
+    let t = 0;
+    for (; me.life.downKind !== 'busted' && t < 5; t += 1 / 60) {
+      g.step(1 / 60);
+      if (t < ARREST.outOfCar - 0.05) expect(me.wanted.bustProgress).toBeCloseTo(full, 5);
+    }
+    expect(me.life.downKind).toBe('busted');
+    // more than a second to run, not the third of one it was: on foot the bar fills three times faster
+    expect(t).toBeGreaterThan(1);
   });
 
   it('counts the impulses of a single sideways slide into a wall as one knock', () => {

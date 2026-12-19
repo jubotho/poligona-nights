@@ -318,6 +318,44 @@ try {
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
   check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
 
+  // ---- out of a car the officers nearly had (F), a moment to run: the bar holds, drawn over everything
+  const outOfCar = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player, M = 14;
+    p.invuln = 0;
+    const v = g.spawnVehicle('golf', p.x + 3 * M, p.y, 0);
+    window.__outCar = v;
+    me.vehicleUse.enter(v);
+    me.wanted.setLevel(2);
+    const cop = g.spawnNpc('cop', v.x + 1.2 * M, v.y, { owner: me.id });
+    for (let i = 0; i < 600 && me.wanted.bustProgress < 0.8; i++) {
+      v.input.throttle = 0;
+      v.input.brake = 1;
+      cop.x = v.x + 1.2 * M;
+      cop.y = v.y;
+      g.step(1 / 60);
+    }
+    const inCar = me.wanted.bustProgress;
+    me.controls.intend({ do: 'interact' }); // what F gives
+    g.step(1 / 60);
+    const out = !p.vehicle;
+    const from = g.time;
+    const off = me.bus.on('PLAYER_BUSTED', () => {
+      window.__bustedAfter = g.time - from;
+      off();
+    });
+    for (let i = 0; i < 40; i++) g.step(1 / 60);
+    return { inCar, out, held: me.wanted.bustProgress, near: Math.hypot(cop.x - p.x, cop.y - p.y) / M };
+  });
+  await shot('4-arrest-out-of-car');
+  const busted = await game(() => {
+    const g = window.__game, me = window.__me;
+    for (let i = 0; i < 300 && me.life.downKind !== 'busted'; i++) g.step(1 / 60);
+    for (let i = 0; i < 300 && me.life.downKind; i++) g.step(1 / 60);
+    window.__outCar.alive = false;
+    return window.__bustedAfter ?? 0;
+  });
+  check('out of a car the police nearly had, a moment to run', outOfCar.out && outOfCar.inCar >= 0.8 && Math.abs(outOfCar.held - outOfCar.inCar) < 0.01 && busted > 1, `${outOfCar.out ? 'out' : 'still in'}: bar ${outOfCar.inCar.toFixed(2)} in the car, ${outOfCar.held.toFixed(2)} on foot 0.7 s later with the officer ${outOfCar.near.toFixed(1)} m away, arrested ${busted.toFixed(2)} s after stepping out`);
+
   // ---- a car thrown into a wall is dented where it hit, and drawn so (looks only)
   const crash = await game(() => {
     const g = window.__game, me = window.__me, w = g.world, M = 14, p = me.player;

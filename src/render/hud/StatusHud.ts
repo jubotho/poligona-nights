@@ -101,14 +101,6 @@ export class StatusHud {
     };
     bar(p.health / p.maxHealth, p.health < 30 ? '#ff3b4e' : PINK, TEXT.hud.health);
     drawClock(this.k, c, me, right - bw, by + 2 * u, bw);
-    if (me.wanted.bustProgress > 0.02) {
-      const bx = w / 2 - 110,
-        byy = 150 * u;
-      this.k.panel(c, bx, byy, 220, 34, '#4d8dff');
-      this.k.text(c, 'BEING ARRESTED — MOVE!', w / 2, byy + 15, `700 11px ${UI}`, '#ffffff', 'center');
-      c.fillStyle = '#4d8dff';
-      c.fillRect(bx + 10, byy + 22, 200 * me.wanted.bustProgress, 5);
-    }
   }
 
   objective(c: CanvasRenderingContext2D, me: Slot, w: number): void {

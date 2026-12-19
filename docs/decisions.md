@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-19
 
+**Out of a car the police give you a moment, and the arrest bar is seen.** The owner:
+"понякога като сляза от колата и ме гони полиция ме хваща за 200мс, прекалено е бързо,
+ИЗНЕВИДЕЛИЦА, синия бар не се вижда изобщо дори". Two causes: the bar a stopped car had
+filled (5 s in a car) went on at the pace on foot (1.6 s), so a car's four fifths ended a third
+of a second after stepping out, before anyone can run; and the bar was drawn under the notices
+and the banners (the first star brings one), in English. Now, stepping out of a car the bar
+stands still for a second (`ARREST.outOfCar`), the officers' moment to grab you, and it is a
+plate of its own over the hero, above everything in play, in Bulgarian, saying to run or to
+drive off (`render/hud/ArrestBar.ts`). A pause rather than a bar started again: one started
+again could be emptied by stepping out and in again.
+
 **An achievement's banner says what was done.** The owner, of the banner of „Изпарих се“:
 "добави да се вижда и КРАТКО описание какво е всеки един achievement, сега не е много ясно
 какво се случва". Under its name and its cash the banner now shows the achievement's own

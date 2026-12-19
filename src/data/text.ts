@@ -254,6 +254,8 @@ export const TEXT = {
     drift: 'ДРИФТ',
     wanted: 'ГОНЯТ ТЕ ',
     heatLost: 'ИЗПЛЪЗНА ИМ',
+    /** Over the bar of an arrest under way: on foot run, in a car drive off. */
+    arrest: (inCar: boolean): string => (inCar ? 'АРЕСТУВАТ ТЕ — ПОТЕГЛЯЙ!' : 'АРЕСТУВАТ ТЕ — БЯГАЙ!'),
     /** Where the player stands, on a computer under the street plate. */
     gps: (lat: number, lon: number): string => `GPS  ${lat.toFixed(5)}, ${lon.toFixed(5)}`,
   },
