@@ -44,6 +44,8 @@ export interface TouchButtonDef {
   color: string;
   /** Filled with its colour, to be found at a glance. */
   solid?: boolean;
+  /** Glows, filled in the columns' red, while this is near to do: a monument to photograph (`game/SightHint.ts`). */
+  glows?: 'sight';
 }
 
 export const TOUCH_BUTTONS: TouchButtonDef[] = [
@@ -70,7 +72,7 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
 
   // ---- everywhere in play; the minimap opens the map, the small camera under ❚❚ photo mode
   { id: 'pause', action: 'pause', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
-  { id: 'photo', action: 'photo', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff' },
+  { id: 'photo', action: 'photo', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff', glows: 'sight' },
   { id: 'close_map', action: 'map', modes: ['map'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
 
   // ---- photo mode: a drag turns the camera, two fingers pinch it nearer; the shutter by the right thumb, ✕ leaves

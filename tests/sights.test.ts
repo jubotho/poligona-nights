@@ -14,6 +14,9 @@ import type { SightsTold } from '../src/world/Sights';
 import { WorldMap } from '../src/world/WorldMap';
 import AREA from '../src/data/mapArea.json';
 import { SIGHTS } from '../src/data/sightsData';
+import { TEXT } from '../src/data/text';
+import WRITTEN from '../src/data/sightTexts.json';
+import BAKED from '../src/data/sightFacts.json';
 import type { LatLon, SightKind } from '../src/data/sights';
 
 const B = AREA.city.bbox;
@@ -95,7 +98,7 @@ describe('coming to a sight (world/Sights.ts)', () => {
     expect(told.at(home.minX, home.minY)).toHaveLength(0);
   });
 
-  it('notes a sight a player on foot comes to, once, and tells their bus; a monument only by a picture of it, which coming near says, once', () => {
+  it('notes a sight a player on foot comes to, once, and tells their bus; a monument only by a picture of it, which the HUD urges while near', () => {
     const g = new Game(world, new AudioSynth(), 7);
     g.sights.load(SIGHTS, world.roads);
     const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
@@ -119,7 +122,8 @@ describe('coming to a sight (world/Sights.ts)', () => {
       g.step(1 / 60);
     }
     expect(me.stats.seen.monument ?? []).toEqual([]);
-    expect(me.messages.toasts.filter((t) => t.text.includes(m.name))).toHaveLength(1);
+    // near it, the HUD urges a picture of it, by its name
+    expect(me.sightHint.now()).toMatchObject({ id: m.id, name: m.name, framed: false });
     expect(me.stats.seen.region?.length).toBeGreaterThan(0);
     // the hero 6 m before it, the camera behind them looking its way
     me.player.place(m.x - Math.cos(yaw) * 6 * M, m.y - Math.sin(yaw) * 6 * M, yaw);
@@ -127,12 +131,22 @@ describe('coming to a sight (world/Sights.ts)', () => {
       for (let i = 0; i < 20; i++) g.step(1 / 60);
       return me.sightseeing.snap(a, -0.2, 3.4);
     };
+    // photo mode tells whether it is in the picture, as the shutter judges it
+    expect(me.photo.tryOpen()).toBe(true);
+    me.photo.pitch = -0.2;
+    me.photo.dist = 3.4;
+    me.photo.yaw = yaw;
+    expect(me.sightHint.now()).toMatchObject({ id: m.id, framed: true });
+    me.photo.yaw = yaw + Math.PI;
+    expect(me.sightHint.now()?.framed).toBe(false);
+    me.photo.close();
     // looking away from it: not in the picture
     expect(snap(yaw + Math.PI)).toBe(false);
     expect(snap(yaw + 1.2)).toBe(false);
     expect(me.stats.seen.monument ?? []).toEqual([]);
     expect(snap(yaw)).toBe(true);
     expect(me.stats.seen.monument).toEqual([m.id]);
+    expect(me.sightHint.now()?.id).not.toBe(m.id);
     expect(heard.filter((h) => h === `monument:${m.id}`)).toHaveLength(1);
     // its card: its name, what it is, ОК
     expect(me.dialog.node?.card?.title).toBe(m.name);
@@ -186,11 +200,12 @@ describe('coming to a sight (world/Sights.ts)', () => {
     expect(pulled).toBeGreaterThan(50);
   });
 
-  it('tells what a monument is from the Bulgarian Wikipedia: who Dimitar Spisarevski was', () => {
+  it('tells what a monument is: who Dimitar Spisarevski was (written from the sources, over the Wikipedia the bake found)', () => {
     const g = new Game(world, new AudioSynth(), 7);
     g.sights.load(SIGHTS, world.roads);
     const it = [...g.sights.byId.values()].find((s) => s.kind === 'monument' && s.name === 'Димитър Списаревски')!;
-    expect(it.from).toBe('Димитър Списаревски');
+    expect((BAKED as Record<string, { from?: string }>)[it.id]?.from).toBe('Димитър Списаревски');
+    expect(it.from).toBe('');
     expect(it.text).toMatch(/летец/);
     // no stress marks, no letters the card's font may not have
     for (const s of g.sights.byId.values()) expect(s.text).not.toMatch(/[\u0300\u0301]|\p{L}ѐ|ѐ\p{L}/u);
@@ -198,5 +213,31 @@ describe('coming to a sight (world/Sights.ts)', () => {
     const told = g.sights.tell();
     expect(told.marks?.length).toBe(g.sights.count('monument'));
     expect(JSON.stringify(told)).not.toMatch(/летец/);
+  });
+
+  it('tells a monument with no article what is mapped of it: when it was put up, how tall, of what', () => {
+    const g = new Game(world, new AudioSynth(), 7);
+    g.sights.load(SIGHTS, world.roads);
+    const it = g.sights.byId.get('n4722201300')!;
+    expect(it.name).toBe('Паметник на българската авиация');
+    expect(TEXT.sights.about(it.about!)).toBe('Открит е на 16 октомври 2012 г. Висок е 10,6 м, от бетон.');
+    expect(TEXT.sights.about({ opened: '1926', material: 'bronze', artist: 'Андрей Николов' })).toBe('Открит е през 1926 г. Направен е от бронз. Автор: Андрей Николов.');
+    // a material with no word is left out, not named in English
+    expect(TEXT.sights.about({ material: 'plastic' })).toBe('');
+    expect(JSON.stringify(g.sights.tell())).not.toMatch(/бетон|concrete/);
+  });
+
+  it('tells a card written by hand over the baked one, of a monument that is mapped', () => {
+    const texts = (WRITTEN as { texts: Record<string, { name: string; text: string }> }).texts;
+    const byId = new Map(SIGHTS.map((s) => [s.id, s]));
+    for (const [id, t] of Object.entries(texts)) {
+      const s = byId.get(id);
+      expect(s?.kind, id).toBe('monument');
+      expect(s?.name, id).toBe(t.name);
+      expect(s?.text, id).toBe(t.text);
+      expect(s?.from, id).toBe('');
+      expect(t.text.length, id).toBeGreaterThan(80);
+    }
+    expect(byId.get('n4722201300')?.text).toMatch(/^Паметникът на авиацията/);
   });
 });

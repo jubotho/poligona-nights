@@ -36,11 +36,29 @@ export interface SightDef {
   /**
    * What a player who photographs it is told (`sightFacts.json`, baked by
    * `node scripts/fetch-sight-facts.mjs`): the beginning of the Bulgarian Wikipedia's article
-   * `from` (its own, or the person's it is for); else only its `inscription`.
+   * `from` (its own, or the person's it is for); else its `inscription` and what is mapped of it
+   * (`about`), put in words by `TEXT.sights.about`.
    */
   text?: string;
   from?: string;
   inscription?: string;
+  about?: SightAbout;
+}
+
+/** What OSM and Wikidata say of a monument with no article: each only when known. */
+export interface SightAbout {
+  /** When it was put up, as OSM writes it: `1975`, `2012-10`, `2012-10-16`. */
+  opened?: string;
+  /** How tall (m). */
+  height?: number;
+  /** What it is made of, OSM's word (`bronze`, `stone`, `concrete`…). */
+  material?: string;
+  /** Who made it, in Bulgarian. */
+  artist?: string;
+  /** A description, in Bulgarian, as mapped. */
+  note?: string;
+  /** What it is for, in Bulgarian. */
+  subject?: string;
 }
 
 export const SIGHT_KINDS: SightKind[] = ['region', 'park', 'lake', 'river', 'monument', 'metro', 'station', 'square', 'peak', 'viewpoint'];

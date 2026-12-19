@@ -1,7 +1,7 @@
 import { M, hashStr } from '../core/math';
 import type { Vec2 } from '../core/math';
 import { SIGHT_KINDS, SIGHT_PHOTO, SIGHT_REACH } from '../data/sights';
-import type { SightDef, SightKind } from '../data/sights';
+import type { SightAbout, SightDef, SightKind } from '../data/sights';
 import { districts } from './Districts';
 import { project } from './GeoProjection';
 import type { Road } from './OsmParser';
@@ -26,6 +26,7 @@ export interface Sight {
   text: string;
   from: string;
   inscription: string;
+  about: SightAbout | null;
 }
 
 /** A sight found by a photo, as a page draws its column: [id, kind, x, y] (world px). */
@@ -113,7 +114,7 @@ export class Sights {
       const mid = points[0] ?? { x: all.reduce((s, p) => s + p.x, 0) / all.length, y: all.reduce((s, p) => s + p.y, 0) / all.length };
       const sight: Sight = {
         id: d.id, kind: d.kind, name: d.name, x: mid.x, y: mid.y, points, lines, rings, reach: (SIGHT_PHOTO[d.kind]?.reach ?? SIGHT_REACH[d.kind]) * M,
-        type: d.type ?? '', text: d.text ?? '', from: d.from ?? '', inscription: d.inscription ?? '',
+        type: d.type ?? '', text: d.text ?? '', from: d.from ?? '', inscription: d.inscription ?? '', about: d.about ?? null,
         district: d.kind === 'region' || d.kind === 'river' ? '' : (ds.at(mid.x, mid.y)?.id ?? ''),
       };
       this.byId.set(sight.id, sight);

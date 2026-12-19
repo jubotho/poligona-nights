@@ -48,7 +48,7 @@ export class Sightseeing {
    * where what it sees is looked for from: the camera, or the hero when it stands in a wall
    * (the hero against it: the rig comes no nearer than half a metre).
    */
-  camera(yaw: number, pitch: number, distance: number): { x: number; y: number; up: number; pitch: number; eye: { x: number; y: number } } {
+  camera(yaw: number, pitch: number, distance: number): { x: number; y: number; up: number; yaw: number; pitch: number; eye: { x: number; y: number } } {
     const s = this.s;
     const p = s.player;
     const v = p.vehicle;
@@ -75,9 +75,36 @@ export class Sightseeing {
       x: cx,
       y: cy,
       up: Math.max(o.clearance, look - Math.sin(tilt) * back),
+      yaw,
       pitch: tilt,
       eye: s.g.world.isInsideBuilding(cx, cy) ? { x, y } : { x: cx, y: cy },
     };
+  }
+
+  /**
+   * Whether a sight of a kind found by a photo, standing at (x, y), is in a picture from `cam`
+   * (`camera`): near enough, near the middle of the picture, from its foot to its top within its
+   * height, and no wall of the map between but its own. The shutter asks it where the world is
+   * stepped; a page asks it too, of the sight it urges its player to photograph (`SightHint`),
+   * from the walls it holds round them.
+   */
+  inPicture(cam: ReturnType<Sightseeing['camera']>, x: number, y: number, how: { reach: number; aside: number }): boolean {
+    const world = this.s.g.world;
+    const dx = x - cam.x,
+      dy = y - cam.y;
+    const d = Math.hypot(dx, dy);
+    if (d > how.reach * M) return false;
+    if (d <= AT_CAMERA) return true;
+    // how far up and down the picture reaches (its width is the screen's, which only the page knows: `aside` is narrower than any)
+    const half = ((PHOTO.view.fov / 2) * Math.PI) / 180;
+    if (Math.abs(wrapAngle(Math.atan2(dy, dx) - cam.yaw)) > how.aside) return false;
+    const foot = Math.atan2(-cam.up, d / M),
+      top = Math.atan2(TALL - cam.up, d / M);
+    if (top < cam.pitch - half || foot > cam.pitch + half) return false;
+    // one mapped inside a building: its yard's walls are not known
+    const eye = cam.eye;
+    const wall = world.isInsideBuilding(x, y) ? null : world.raycast(eye.x, eye.y, x, y);
+    return !wall || Math.hypot(x - eye.x, y - eye.y) * (1 - wall.t) <= OWN_WALL;
   }
 
   /** The shutter, with the camera at `yaw`, `pitch`, `distance` round the hero: the sights in the picture are found. */
@@ -89,27 +116,11 @@ export class Sightseeing {
     this.snappedAt = g.time;
     if (s.state === 'menu' || p.indoor || p.dead || s.life.downKind || (p.vehicle && airborne(p.vehicle))) return false;
     const cam = this.camera(yaw, pitch, distance);
-    // how far up and down the picture reaches (its width is the screen's, which only the page knows: `aside` is narrower than any)
-    const half = ((PHOTO.view.fov / 2) * Math.PI) / 180;
     const found: { sight: Sight; d: number }[] = [];
     for (const sight of g.sights.at(cam.x, cam.y)) {
       const how = SIGHT_PHOTO[sight.kind];
-      if (!how) continue;
-      const dx = sight.x - cam.x,
-        dy = sight.y - cam.y;
-      const d = Math.hypot(dx, dy);
-      if (d > how.reach * M) continue;
-      if (d > AT_CAMERA) {
-        // near the middle of the picture, from its foot to its top within its height
-        if (Math.abs(wrapAngle(Math.atan2(dy, dx) - yaw)) > how.aside) continue;
-        const foot = Math.atan2(-cam.up, d / M),
-          top = Math.atan2(TALL - cam.up, d / M);
-        if (top < cam.pitch - half || foot > cam.pitch + half) continue;
-        // and no wall of the map between, but its own (one mapped inside a building: its yard's walls are not known)
-        const eye = cam.eye;
-        const wall = g.world.isInsideBuilding(sight.x, sight.y) ? null : g.world.raycast(eye.x, eye.y, sight.x, sight.y);
-        if (wall && Math.hypot(sight.x - eye.x, sight.y - eye.y) * (1 - wall.t) > OWN_WALL) continue;
-      }
+      if (!how || !this.inPicture(cam, sight.x, sight.y, how)) continue;
+      const d = Math.hypot(sight.x - cam.x, sight.y - cam.y);
       if (s.tally.sight(sight)) found.push({ sight, d });
     }
     found.sort((a, b) => a.d - b.d);
@@ -135,7 +146,7 @@ export class Sightseeing {
     const d = this.s.dialog;
     const words = TEXT.sights;
     const where = sight.district ? (districts().at(sight.x, sight.y)?.name ?? '') : '';
-    const text = sight.text || (sight.inscription ? words.inscription(sight.inscription) : words.nothing);
+    const text = sight.text || [sight.about ? words.about(sight.about) : '', sight.inscription ? words.inscription(sight.inscription) : ''].filter(Boolean).join(' ') || words.nothing;
     const tree: DialogTree = {
       id: CARD + sight.id,
       start: 'card',

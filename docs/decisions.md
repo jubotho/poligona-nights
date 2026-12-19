@@ -14,6 +14,28 @@ the repository is public.
 
 ## 2026-12-19
 
+**A monument near says plainly to photograph it, and tells what is known.** The owner, of a
+card that said only "Още не знаем повече за този паметник.": "защо няма текст? / искам да
+става по-ясно като има паметник - да го снимам, сега играча няма как да знае, че трябва да
+снима паметника". The one-time notice in the corner was missed, so near a monument not yet
+photographed (within the 30 m a picture finds it from, on foot or in a car) a steady plate
+over it says "Снимай паметника „…“ и научи какво е" with its key, C, and a phone's camera
+button glows red; in photo mode corners round the monument turn green and a line says it is
+in the picture. A monument with no article on the Bulgarian Wikipedia (77 of 223) now tells
+what OSM and Wikidata map of it, when put up, how tall, of what, by whom, its description
+(45 of them); only 34 still have nothing but their name and kind.
+Then the owner wrote a card for the aviation monument themself and asked for every monument:
+"текста не можеш ли ти да го генерираш за паметника?" and "въпроса ми е за всички паметници,
+не може ли да се изкара това от теб и попълни". So the cards are written (`src/data/sightTexts.json`,
+over what the bake found): the owner's as written, and for the rest a text Claude wrote from
+sources found on the web, in its own words, only with facts a listed source gives (the
+Sofia history museum's register, Wikipedia, Wikidata, the news); 209 of 222, with how sure
+each is and its sources, and none for the 13 where nothing reliable was found (they keep what
+the bake found). A text a model writes from memory about a little-known monument can be wrong:
+the real-data rule is why every fact needs its source. About 30 pieces stand in the park of
+the Museum of Socialist Art, where no source describes the works themselves: their cards
+name the work and tell of the museum.
+
 **What the page measures of itself: a few numbers on screen, all of it to CloudWatch.**
 The owner first: "искам да виждам данните в реално време - скорост на мрежата, fps,
 заявки/секунда … по подразбиране - спрени, за да мога и от телефона да диагностицирам",
@@ -52,7 +74,8 @@ everyone playing; a place written apart from the save would save that and cost m
 информация какво виждаме и какво представлява, натиксаме ок". Claude proposed it as built,
 and the owner said "Да, започни":
 - a thin red column (not huge, but seen from far off) over each monument this player has
-  not photographed; coming near one, a notice says to photograph it;
+  not photographed; coming near one, a notice says to photograph it (later the same day a
+  steady plate, see above);
 - only a photo counts it, and the server decides: photo mode's shutter tells where its
   camera stood, and a monument within 30 m of it, near the middle of the picture and with
   no wall between, is found;

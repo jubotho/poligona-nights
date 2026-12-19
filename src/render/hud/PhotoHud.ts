@@ -2,6 +2,7 @@ import { PHOTO } from '../../data/photo';
 import { TEXT } from '../../data/text';
 import type { Slot } from '../../game/Slot';
 import type { Photos } from '../Photos';
+import type { SightPrompt } from './SightPrompt';
 import { UI } from './kit';
 import type { HudKit } from './kit';
 
@@ -15,6 +16,7 @@ export class PhotoHud {
   constructor(
     private readonly k: HudKit,
     private readonly photos: Photos,
+    private readonly sight: SightPrompt,
   ) {}
 
   draw(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
@@ -40,6 +42,8 @@ export class PhotoHud {
       c.stroke();
     }
     k.text(c, k.touch ? TEXT.photo.helpTouch : TEXT.photo.helpKeys, w / 2, ins.t + m + 22 * u, `600 ${13 * u}px ${UI}`, 'rgba(255,255,255,0.9)', 'center');
+    // a monument still to photograph near: whether it is in the picture, or where to turn
+    this.sight.photo(c, me, w, h, ins.t + m + 36 * u);
 
     if (!k.touch) {
       // the shutter at the bottom and ✕ in the top-right corner, for the mouse
