@@ -3,7 +3,8 @@
 // photos and the place photos from the shared data folder; a site answers on its host and its
 // aliases, or, with a CDN in front of it (`origin`: cdnConfig.mjs), on that name in place of
 // its host: the host is then the CDN's, and what the CDN may keep is said here, in
-// Cache-Control (`s-maxage` is for the CDN alone). Each redirect
+// Cache-Control (`s-maxage` is for the CDN alone); a file named by its content's hash
+// (hashed.mjs) is kept for good by both. Each redirect
 // sends a host for good to another, keeping the path. A site with a `filesPort` has a process
 // of its own for the tiles, the places and the map (server/files.ts): those go there, and to
 // the world's process while that one is down or not started yet. Run by deploy.sh:
@@ -16,6 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { Resolver } from 'node:dns/promises';
 import { addressesOf, maxSeconds } from './cdnConfig.mjs';
+import { FOR_GOOD, HASHED } from './hashed.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const dns = new Resolver({ timeout: 2000, tries: 2 });
@@ -80,13 +82,18 @@ ${cdnKeeps ? `		@photos {
 	}
 	handle /assets/* {
 		root * /opt/poligona/sites/${s.branch}/current/site
-		header Cache-Control "public, max-age=31536000, immutable"
+		header Cache-Control "${FOR_GOOD}"
 		file_server
 	}
 	handle {
 		root * /opt/poligona/sites/${s.branch}/current/site
 		@page path / /index.html /google-tiles-sw.js /manifest.webmanifest
 		header @page Cache-Control "no-cache"
+		@hashed {
+			path_regexp ${HASHED.source}
+			file
+		}
+		header @hashed Cache-Control "${FOR_GOOD}"
 		try_files {path} /index.html
 		file_server
 	}

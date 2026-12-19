@@ -1,10 +1,14 @@
 /**
  * Real people: turns the rigged bodies and animations listed in
  * scripts/people/people.json into what the game loads from our own site:
- *   public/people/<body>.glb            the skinned mesh and its skeleton, one material
- *   public/people/<body>.<size>.webp    its textures packed into one atlas (computer, phone)
- *   public/people/<clip>.glb            an animation, bones only
- *   src/data/peopleModels.json          what was measured: triangles, bones, sizes, speeds
+ *   public/people/<body>.<hash>.glb          the skinned mesh and its skeleton, one material
+ *   public/people/<body>.<size>.<hash>.webp  its textures packed into one atlas (computer, phone)
+ *   public/people/<clip>.<hash>.glb          an animation, bones only
+ *   src/data/peopleModels.json               what was measured: triangles, bones, sizes, speeds,
+ *                                            and the name each file is served by
+ *
+ * A name carries the first 8 hex digits of its content's SHA-1, as the sounds' do: the name
+ * changes with the file, so our server and the CDN tell a browser to keep it for good.
  *
  * Downloads a source only when it is not in scripts/.cache/people/raw yet (never in a
  * test, never at module load). `--offline` refuses to download at all; `--only a,b`
@@ -15,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
@@ -233,12 +238,22 @@ function dropGroups(g, drop) {
   return out;
 }
 
-async function exportGlb(obj, animations, file) {
+/** Moves a file made in TMP into public/people as `<stem>.<hash>.<ext>`; its name there and its size. */
+function serve(tmp, stem, ext) {
+  const hash = createHash('sha1').update(fs.readFileSync(tmp)).digest('hex').slice(0, 8);
+  const file = `${stem}.${hash}.${ext}`;
+  const bytes = fs.statSync(tmp).size;
+  fs.renameSync(tmp, path.join(OUT, file));
+  return { file, bytes };
+}
+
+async function exportGlb(obj, animations, stem) {
   // the FBX's own bookkeeping (kept by the loader as userData) would become glTF extras
   obj.traverse((o) => (o.userData = {}));
   const glb = await new GLTFExporter().parseAsync(obj, { binary: true, animations, onlyVisible: false });
-  fs.writeFileSync(file, Buffer.from(glb));
-  return fs.statSync(file).size;
+  const tmp = path.join(TMP, `${stem}.glb`);
+  fs.writeFileSync(tmp, Buffer.from(glb));
+  return serve(tmp, stem, 'glb');
 }
 
 /** Finger and face bones: many, small, and too fine to see in the street. */
@@ -383,7 +398,7 @@ for (const [id, rel] of Object.entries(CONF.clips)) {
   root.animations = [];
   parsed[id] = { root, clip };
 
-  report.clips[id] = { duration: +clip.duration.toFixed(3), tracks: clip.tracks.length, rootY: +rootY.toFixed(3), speed: +speed.toFixed(2), bytes: 0 };
+  report.clips[id] = { duration: +clip.duration.toFixed(3), tracks: clip.tracks.length, rootY: +rootY.toFixed(3), speed: +speed.toFixed(2), bytes: 0, file: '' };
 }
 
 // ------------------------------------------------------------------ bodies
@@ -462,7 +477,8 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
     if (!SEE_THROUGH.test(m.name) && !SEE_THROUGH.test(rel ?? '')) for (let i = 3; i < img.px.length; i += 4) img.px[i] = 255;
     imgs.push(img);
   }
-  const sizes = {};
+  const sizes = {},
+    atlases = {};
   for (const [kind, size] of Object.entries({ computer: CONF.atlas.computer, phone: CONF.atlas.phone })) {
     // the cells left empty are opaque, so far-away mipmaps of their neighbours keep their edges
     const atlas = new Uint8Array(size * size * 4).fill(255);
@@ -472,13 +488,15 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
     });
     const tga = path.join(TMP, `${id}.${size}.tga`),
       png = path.join(TMP, `${id}.${size}.png`),
-      webp = path.join(OUT, `${id}.${size}.webp`);
+      webp = path.join(TMP, `${id}.${size}.webp`);
     writeTga(tga, size, size, atlas);
     execFileSync('sips', ['-s', 'format', 'png', tga, '--out', png], { stdio: 'ignore' });
     execFileSync('cwebp', ['-quiet', '-q', String(CONF.atlas.quality), '-alpha_q', '90', '-exact', png, '-o', webp]);
     fs.rmSync(tga);
     fs.rmSync(png);
-    sizes[kind] = fs.statSync(webp).size;
+    const served = serve(webp, `${id}.${size}`, 'webp');
+    sizes[kind] = served.bytes;
+    atlases[kind] = served.file;
   }
 
   root.scale.setScalar(0.01); // centimetres to metres
@@ -497,7 +515,7 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
   }
   const facing = Math.round(Math.atan2(toes.z, toes.x) / (Math.PI / 2)) * (Math.PI / 2);
   const hips = bone('Bip01').getWorldPosition(v).y;
-  const glbSize = await exportGlb(root, [], path.join(OUT, `${id}.glb`));
+  const glb = await exportGlb(root, [], id);
   report.bodies[id] = {
     set: def.set,
     group: def.group,
@@ -507,7 +525,8 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
     height: +box.max.y.toFixed(3),
     hips: +hips.toFixed(3),
     facing: +facing.toFixed(3),
-    bytes: { glb: glbSize, atlas: sizes },
+    bytes: { glb: glb.bytes, atlas: sizes },
+    files: { glb: glb.file, atlas: atlases },
     ...(armed.length ? { weaponsLeftOut: armed } : {}),
   };
   console.log(id, report.bodies[id]);
@@ -518,7 +537,9 @@ if (only && !bodyNodes) throw new Error(`no body called ${only.join(', ')}`);
 for (const [id, { root, clip }] of only ? [] : Object.entries(parsed)) {
   clip.tracks = clip.tracks.filter((t) => bodyNodes.has(t.name.split('.')[0]));
   report.clips[id].tracks = clip.tracks.length;
-  report.clips[id].bytes = await exportGlb(root, [clip], path.join(OUT, `${id}.glb`));
+  const glb = await exportGlb(root, [clip], id);
+  report.clips[id].bytes = glb.bytes;
+  report.clips[id].file = glb.file;
   console.log(id, report.clips[id]);
 }
 
@@ -528,10 +549,12 @@ if (only) {
   const before = JSON.parse(fs.readFileSync(modelsFile, 'utf8'));
   report.bodies = { ...before.bodies, ...report.bodies };
   report.clips = before.clips;
-} else {
-  // what an earlier build wrote for a body that is no longer listed goes
-  const made = new Set([...Object.keys(report.bodies), ...Object.keys(report.clips)]);
-  for (const f of fs.readdirSync(OUT)) if (!made.has(f.split('.')[0])) fs.rmSync(path.join(OUT, f));
 }
+// what an earlier build wrote that no body or clip names now goes (a body no longer listed, an old hash)
+const named = new Set([
+  ...Object.values(report.bodies).flatMap((b) => [b.files.glb, ...Object.values(b.files.atlas)]),
+  ...Object.values(report.clips).map((c) => c.file),
+]);
+for (const f of fs.readdirSync(OUT)) if (!named.has(f)) fs.rmSync(path.join(OUT, f));
 fs.writeFileSync(modelsFile, JSON.stringify(report, null, 1) + '\n');
 console.log('wrote public/people/ and src/data/peopleModels.json');

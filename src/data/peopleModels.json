@@ -15,6 +15,13 @@
      "computer": 422204,
      "phone": 118400
     }
+   },
+   "files": {
+    "glb": "business_female_01.5ffc2c15.glb",
+    "atlas": {
+     "computer": "business_female_01.2048.78508ad5.webp",
+     "phone": "business_female_01.1024.b193774b.webp"
+    }
    }
   },
   "business_female_02": {
@@ -31,6 +38,13 @@
     "atlas": {
      "computer": 791208,
      "phone": 219258
+    }
+   },
+   "files": {
+    "glb": "business_female_02.dbb924cc.glb",
+    "atlas": {
+     "computer": "business_female_02.2048.9ab2b444.webp",
+     "phone": "business_female_02.1024.5a5af8ca.webp"
     }
    }
   },
@@ -49,6 +63,13 @@
      "computer": 361776,
      "phone": 111768
     }
+   },
+   "files": {
+    "glb": "business_female_03.44df7a87.glb",
+    "atlas": {
+     "computer": "business_female_03.2048.d84333b9.webp",
+     "phone": "business_female_03.1024.ff4b2701.webp"
+    }
    }
   },
   "business_female_04": {
@@ -65,6 +86,13 @@
     "atlas": {
      "computer": 239414,
      "phone": 94094
+    }
+   },
+   "files": {
+    "glb": "business_female_04.c9a60f43.glb",
+    "atlas": {
+     "computer": "business_female_04.2048.cda68cf4.webp",
+     "phone": "business_female_04.1024.dfeab302.webp"
     }
    }
   },
@@ -83,6 +111,13 @@
      "computer": 386636,
      "phone": 119118
     }
+   },
+   "files": {
+    "glb": "business_male_01.192c77ab.glb",
+    "atlas": {
+     "computer": "business_male_01.2048.51d4dc2c.webp",
+     "phone": "business_male_01.1024.b1184115.webp"
+    }
    }
   },
   "business_male_02": {
@@ -99,6 +134,13 @@
     "atlas": {
      "computer": 261146,
      "phone": 81626
+    }
+   },
+   "files": {
+    "glb": "business_male_02.200e7e12.glb",
+    "atlas": {
+     "computer": "business_male_02.2048.b3c3a73d.webp",
+     "phone": "business_male_02.1024.a95ac57b.webp"
     }
    }
   },
@@ -117,6 +159,13 @@
      "computer": 376044,
      "phone": 117260
     }
+   },
+   "files": {
+    "glb": "business_male_03.0b26151b.glb",
+    "atlas": {
+     "computer": "business_male_03.2048.adeabae4.webp",
+     "phone": "business_male_03.1024.81ece26c.webp"
+    }
    }
   },
   "business_male_04": {
@@ -133,6 +182,13 @@
     "atlas": {
      "computer": 102678,
      "phone": 28844
+    }
+   },
+   "files": {
+    "glb": "business_male_04.ccf535eb.glb",
+    "atlas": {
+     "computer": "business_male_04.2048.21a73840.webp",
+     "phone": "business_male_04.1024.99d4400d.webp"
     }
    }
   },
@@ -151,6 +207,13 @@
      "computer": 133632,
      "phone": 38138
     }
+   },
+   "files": {
+    "glb": "business_male_05.ff64a0eb.glb",
+    "atlas": {
+     "computer": "business_male_05.2048.9d6af2f6.webp",
+     "phone": "business_male_05.1024.7a2e62da.webp"
+    }
    }
   },
   "business_male_06": {
@@ -167,6 +230,13 @@
     "atlas": {
      "computer": 99516,
      "phone": 32740
+    }
+   },
+   "files": {
+    "glb": "business_male_06.e4f0ba53.glb",
+    "atlas": {
+     "computer": "business_male_06.2048.7646695e.webp",
+     "phone": "business_male_06.1024.cbea6e15.webp"
     }
    }
   },
@@ -185,6 +255,13 @@
      "computer": 182646,
      "phone": 47548
     }
+   },
+   "files": {
+    "glb": "business_male_07.e4d9af4a.glb",
+    "atlas": {
+     "computer": "business_male_07.2048.d4bb4497.webp",
+     "phone": "business_male_07.1024.0f750ebb.webp"
+    }
    }
   },
   "chef_female_01": {
@@ -201,6 +278,13 @@
     "atlas": {
      "computer": 91568,
      "phone": 32726
+    }
+   },
+   "files": {
+    "glb": "chef_female_01.7b3822d4.glb",
+    "atlas": {
+     "computer": "chef_female_01.2048.f8a8c2cf.webp",
+     "phone": "chef_female_01.1024.e0a71a1f.webp"
     }
    }
   },
@@ -219,6 +303,13 @@
      "computer": 167888,
      "phone": 56458
     }
+   },
+   "files": {
+    "glb": "construction_female_01.6c8ca301.glb",
+    "atlas": {
+     "computer": "construction_female_01.2048.d3d54031.webp",
+     "phone": "construction_female_01.1024.e9de58c3.webp"
+    }
    }
   },
   "construction_male_01": {
@@ -235,6 +326,13 @@
     "atlas": {
      "computer": 447584,
      "phone": 178756
+    }
+   },
+   "files": {
+    "glb": "construction_male_01.6535ab5b.glb",
+    "atlas": {
+     "computer": "construction_male_01.2048.beb2fb92.webp",
+     "phone": "construction_male_01.1024.0fead942.webp"
     }
    }
   },
@@ -253,6 +351,13 @@
      "computer": 157340,
      "phone": 48688
     }
+   },
+   "files": {
+    "glb": "construction_male_02.0b7aae71.glb",
+    "atlas": {
+     "computer": "construction_male_02.2048.499ff943.webp",
+     "phone": "construction_male_02.1024.146d6989.webp"
+    }
    }
   },
   "construction_male_03": {
@@ -269,6 +374,13 @@
     "atlas": {
      "computer": 219910,
      "phone": 70214
+    }
+   },
+   "files": {
+    "glb": "construction_male_03.95fb9a3d.glb",
+    "atlas": {
+     "computer": "construction_male_03.2048.451cbe62.webp",
+     "phone": "construction_male_03.1024.8b26a5c7.webp"
     }
    }
   },
@@ -287,6 +399,13 @@
      "computer": 233778,
      "phone": 79482
     }
+   },
+   "files": {
+    "glb": "construction_male_04.2da27fa0.glb",
+    "atlas": {
+     "computer": "construction_male_04.2048.9cf9e83b.webp",
+     "phone": "construction_male_04.1024.ccf0e9a4.webp"
+    }
    }
   },
   "construction_male_05": {
@@ -303,6 +422,13 @@
     "atlas": {
      "computer": 144804,
      "phone": 48558
+    }
+   },
+   "files": {
+    "glb": "construction_male_05.8f588661.glb",
+    "atlas": {
+     "computer": "construction_male_05.2048.21082998.webp",
+     "phone": "construction_male_05.1024.e628c591.webp"
     }
    }
   },
@@ -321,6 +447,13 @@
      "computer": 209464,
      "phone": 71690
     }
+   },
+   "files": {
+    "glb": "construction_male_06.eaa59eee.glb",
+    "atlas": {
+     "computer": "construction_male_06.2048.41336656.webp",
+     "phone": "construction_male_06.1024.c7ced1ae.webp"
+    }
    }
   },
   "construction_male_07": {
@@ -337,6 +470,13 @@
     "atlas": {
      "computer": 161452,
      "phone": 53012
+    }
+   },
+   "files": {
+    "glb": "construction_male_07.1b9068c0.glb",
+    "atlas": {
+     "computer": "construction_male_07.2048.5a86d066.webp",
+     "phone": "construction_male_07.1024.dda18de1.webp"
     }
    }
   },
@@ -355,6 +495,13 @@
      "computer": 199396,
      "phone": 60690
     }
+   },
+   "files": {
+    "glb": "construction_male_08.1a9f0742.glb",
+    "atlas": {
+     "computer": "construction_male_08.2048.1b51381f.webp",
+     "phone": "construction_male_08.1024.a92e44d1.webp"
+    }
    }
   },
   "delivery_male_01": {
@@ -371,6 +518,13 @@
     "atlas": {
      "computer": 249762,
      "phone": 66494
+    }
+   },
+   "files": {
+    "glb": "delivery_male_01.947d26f3.glb",
+    "atlas": {
+     "computer": "delivery_male_01.2048.b56b9dd8.webp",
+     "phone": "delivery_male_01.1024.12a498cc.webp"
     }
    }
   },
@@ -389,6 +543,13 @@
      "computer": 443692,
      "phone": 133406
     }
+   },
+   "files": {
+    "glb": "female_adult_01.8a91c7cd.glb",
+    "atlas": {
+     "computer": "female_adult_01.2048.2666b937.webp",
+     "phone": "female_adult_01.1024.fbd8b8d3.webp"
+    }
    }
   },
   "female_adult_02": {
@@ -405,6 +566,13 @@
     "atlas": {
      "computer": 485768,
      "phone": 121668
+    }
+   },
+   "files": {
+    "glb": "female_adult_02.bde47548.glb",
+    "atlas": {
+     "computer": "female_adult_02.2048.d4ecc8d4.webp",
+     "phone": "female_adult_02.1024.d3fe57d5.webp"
     }
    }
   },
@@ -423,6 +591,13 @@
      "computer": 497422,
      "phone": 145556
     }
+   },
+   "files": {
+    "glb": "female_adult_03.8ac7ccde.glb",
+    "atlas": {
+     "computer": "female_adult_03.2048.90839bda.webp",
+     "phone": "female_adult_03.1024.53d8dae5.webp"
+    }
    }
   },
   "female_adult_04": {
@@ -439,6 +614,13 @@
     "atlas": {
      "computer": 449356,
      "phone": 142808
+    }
+   },
+   "files": {
+    "glb": "female_adult_04.2e3ef15c.glb",
+    "atlas": {
+     "computer": "female_adult_04.2048.1ce1233f.webp",
+     "phone": "female_adult_04.1024.6cac3e78.webp"
     }
    }
   },
@@ -457,6 +639,13 @@
      "computer": 486386,
      "phone": 124678
     }
+   },
+   "files": {
+    "glb": "female_adult_05.fc419dc0.glb",
+    "atlas": {
+     "computer": "female_adult_05.2048.8a290634.webp",
+     "phone": "female_adult_05.1024.e5913f00.webp"
+    }
    }
   },
   "female_adult_06": {
@@ -473,6 +662,13 @@
     "atlas": {
      "computer": 283872,
      "phone": 143064
+    }
+   },
+   "files": {
+    "glb": "female_adult_06.b4ac0117.glb",
+    "atlas": {
+     "computer": "female_adult_06.2048.4bf31a10.webp",
+     "phone": "female_adult_06.1024.b7a2354f.webp"
     }
    }
   },
@@ -491,6 +687,13 @@
      "computer": 484348,
      "phone": 137326
     }
+   },
+   "files": {
+    "glb": "female_adult_07.3c595879.glb",
+    "atlas": {
+     "computer": "female_adult_07.2048.9482f900.webp",
+     "phone": "female_adult_07.1024.30d90a35.webp"
+    }
    }
   },
   "female_adult_08": {
@@ -507,6 +710,13 @@
     "atlas": {
      "computer": 423220,
      "phone": 121900
+    }
+   },
+   "files": {
+    "glb": "female_adult_08.f5166914.glb",
+    "atlas": {
+     "computer": "female_adult_08.2048.7aeed498.webp",
+     "phone": "female_adult_08.1024.ed2e7c5c.webp"
     }
    }
   },
@@ -525,6 +735,13 @@
      "computer": 493594,
      "phone": 133804
     }
+   },
+   "files": {
+    "glb": "female_adult_09.97dc194b.glb",
+    "atlas": {
+     "computer": "female_adult_09.2048.3e2bd52a.webp",
+     "phone": "female_adult_09.1024.8ea6951a.webp"
+    }
    }
   },
   "female_adult_10": {
@@ -541,6 +758,13 @@
     "atlas": {
      "computer": 80390,
      "phone": 35912
+    }
+   },
+   "files": {
+    "glb": "female_adult_10.79d431ac.glb",
+    "atlas": {
+     "computer": "female_adult_10.2048.33393151.webp",
+     "phone": "female_adult_10.1024.899e6221.webp"
     }
    }
   },
@@ -559,6 +783,13 @@
      "computer": 376588,
      "phone": 108920
     }
+   },
+   "files": {
+    "glb": "female_adult_11.0b9c2f79.glb",
+    "atlas": {
+     "computer": "female_adult_11.2048.e8070791.webp",
+     "phone": "female_adult_11.1024.abc173f2.webp"
+    }
    }
   },
   "female_adult_12": {
@@ -575,6 +806,13 @@
     "atlas": {
      "computer": 382002,
      "phone": 116950
+    }
+   },
+   "files": {
+    "glb": "female_adult_12.708027e0.glb",
+    "atlas": {
+     "computer": "female_adult_12.2048.4a654ddc.webp",
+     "phone": "female_adult_12.1024.e04ec7f7.webp"
     }
    }
   },
@@ -593,6 +831,13 @@
      "computer": 496526,
      "phone": 146016
     }
+   },
+   "files": {
+    "glb": "female_adult_13.597f9ebd.glb",
+    "atlas": {
+     "computer": "female_adult_13.2048.273dad78.webp",
+     "phone": "female_adult_13.1024.216cf7ab.webp"
+    }
    }
   },
   "female_adult_14": {
@@ -609,6 +854,13 @@
     "atlas": {
      "computer": 621508,
      "phone": 158124
+    }
+   },
+   "files": {
+    "glb": "female_adult_14.378a7909.glb",
+    "atlas": {
+     "computer": "female_adult_14.2048.eb9ec1bc.webp",
+     "phone": "female_adult_14.1024.15066d87.webp"
     }
    }
   },
@@ -627,6 +879,13 @@
      "computer": 466214,
      "phone": 137458
     }
+   },
+   "files": {
+    "glb": "female_adult_15.d5dca432.glb",
+    "atlas": {
+     "computer": "female_adult_15.2048.c70d6d70.webp",
+     "phone": "female_adult_15.1024.b9005939.webp"
+    }
    }
   },
   "female_adult_16": {
@@ -643,6 +902,13 @@
     "atlas": {
      "computer": 73354,
      "phone": 22178
+    }
+   },
+   "files": {
+    "glb": "female_adult_16.f86582ef.glb",
+    "atlas": {
+     "computer": "female_adult_16.2048.9c7b69df.webp",
+     "phone": "female_adult_16.1024.137688ef.webp"
     }
    }
   },
@@ -661,6 +927,13 @@
      "computer": 504958,
      "phone": 147714
     }
+   },
+   "files": {
+    "glb": "female_adult_17.64b08659.glb",
+    "atlas": {
+     "computer": "female_adult_17.2048.1bf63969.webp",
+     "phone": "female_adult_17.1024.c6ab83dc.webp"
+    }
    }
   },
   "female_child_01": {
@@ -677,6 +950,13 @@
     "atlas": {
      "computer": 127380,
      "phone": 42036
+    }
+   },
+   "files": {
+    "glb": "female_child_01.724e0ed1.glb",
+    "atlas": {
+     "computer": "female_child_01.2048.7960d4db.webp",
+     "phone": "female_child_01.1024.420d16f8.webp"
     }
    }
   },
@@ -695,6 +975,13 @@
      "computer": 91698,
      "phone": 32274
     }
+   },
+   "files": {
+    "glb": "female_child_02.0db38bc8.glb",
+    "atlas": {
+     "computer": "female_child_02.2048.9fffea35.webp",
+     "phone": "female_child_02.1024.dcbff98f.webp"
+    }
    }
   },
   "female_party_01": {
@@ -711,6 +998,13 @@
     "atlas": {
      "computer": 553926,
      "phone": 179180
+    }
+   },
+   "files": {
+    "glb": "female_party_01.dca5ee90.glb",
+    "atlas": {
+     "computer": "female_party_01.2048.a098324f.webp",
+     "phone": "female_party_01.1024.cebb108a.webp"
     }
    }
   },
@@ -729,6 +1023,13 @@
      "computer": 562122,
      "phone": 162352
     }
+   },
+   "files": {
+    "glb": "female_party_02.0d71498f.glb",
+    "atlas": {
+     "computer": "female_party_02.2048.4f366208.webp",
+     "phone": "female_party_02.1024.c999e417.webp"
+    }
    }
   },
   "fire_female_01": {
@@ -745,6 +1046,13 @@
     "atlas": {
      "computer": 409138,
      "phone": 172802
+    }
+   },
+   "files": {
+    "glb": "fire_female_01.d9b04620.glb",
+    "atlas": {
+     "computer": "fire_female_01.2048.0470f31e.webp",
+     "phone": "fire_female_01.1024.487a9278.webp"
     }
    }
   },
@@ -763,6 +1071,13 @@
      "computer": 383774,
      "phone": 167388
     }
+   },
+   "files": {
+    "glb": "fire_female_02.cfb9b290.glb",
+    "atlas": {
+     "computer": "fire_female_02.2048.86497769.webp",
+     "phone": "fire_female_02.1024.676710e8.webp"
+    }
    }
   },
   "fire_female_03": {
@@ -779,6 +1094,13 @@
     "atlas": {
      "computer": 457020,
      "phone": 168538
+    }
+   },
+   "files": {
+    "glb": "fire_female_03.c54aa48f.glb",
+    "atlas": {
+     "computer": "fire_female_03.2048.d8b8c794.webp",
+     "phone": "fire_female_03.1024.e0200ecb.webp"
     }
    }
   },
@@ -797,6 +1119,13 @@
      "computer": 183346,
      "phone": 61864
     }
+   },
+   "files": {
+    "glb": "fire_male_01.25bef406.glb",
+    "atlas": {
+     "computer": "fire_male_01.2048.a1dc1805.webp",
+     "phone": "fire_male_01.1024.76015eb7.webp"
+    }
    }
   },
   "fire_male_02": {
@@ -813,6 +1142,13 @@
     "atlas": {
      "computer": 298488,
      "phone": 119760
+    }
+   },
+   "files": {
+    "glb": "fire_male_02.25e7a919.glb",
+    "atlas": {
+     "computer": "fire_male_02.2048.acdb8ccc.webp",
+     "phone": "fire_male_02.1024.a9a65d7d.webp"
     }
    }
   },
@@ -831,6 +1167,13 @@
      "computer": 244066,
      "phone": 74214
     }
+   },
+   "files": {
+    "glb": "fire_male_03.7fbac9a2.glb",
+    "atlas": {
+     "computer": "fire_male_03.2048.36f13af0.webp",
+     "phone": "fire_male_03.1024.f7d65c42.webp"
+    }
    }
   },
   "fire_male_04": {
@@ -847,6 +1190,13 @@
     "atlas": {
      "computer": 450784,
      "phone": 191142
+    }
+   },
+   "files": {
+    "glb": "fire_male_04.e4352dea.glb",
+    "atlas": {
+     "computer": "fire_male_04.2048.6ec44a36.webp",
+     "phone": "fire_male_04.1024.e6f5eeca.webp"
     }
    }
   },
@@ -865,6 +1215,13 @@
      "computer": 303160,
      "phone": 126822
     }
+   },
+   "files": {
+    "glb": "fire_male_05.b3804a6a.glb",
+    "atlas": {
+     "computer": "fire_male_05.2048.1ccc5e21.webp",
+     "phone": "fire_male_05.1024.673a42e5.webp"
+    }
    }
   },
   "fire_male_06": {
@@ -881,6 +1238,13 @@
     "atlas": {
      "computer": 236372,
      "phone": 72890
+    }
+   },
+   "files": {
+    "glb": "fire_male_06.15949a01.glb",
+    "atlas": {
+     "computer": "fire_male_06.2048.e2e11512.webp",
+     "phone": "fire_male_06.1024.55dc2e31.webp"
     }
    }
   },
@@ -899,6 +1263,13 @@
      "computer": 394642,
      "phone": 177074
     }
+   },
+   "files": {
+    "glb": "fire_male_07.0b95fed8.glb",
+    "atlas": {
+     "computer": "fire_male_07.2048.2b02a3b7.webp",
+     "phone": "fire_male_07.1024.a0655410.webp"
+    }
    }
   },
   "gardener_male_01": {
@@ -915,6 +1286,13 @@
     "atlas": {
      "computer": 417966,
      "phone": 124746
+    }
+   },
+   "files": {
+    "glb": "gardener_male_01.ecac497e.glb",
+    "atlas": {
+     "computer": "gardener_male_01.2048.0536dc86.webp",
+     "phone": "gardener_male_01.1024.fea26dd1.webp"
     }
    }
   },
@@ -933,6 +1311,13 @@
      "computer": 460116,
      "phone": 138316
     }
+   },
+   "files": {
+    "glb": "male_adult_01.ce99f82e.glb",
+    "atlas": {
+     "computer": "male_adult_01.2048.8b565716.webp",
+     "phone": "male_adult_01.1024.6ba1fd46.webp"
+    }
    }
   },
   "male_adult_02": {
@@ -949,6 +1334,13 @@
     "atlas": {
      "computer": 356458,
      "phone": 111922
+    }
+   },
+   "files": {
+    "glb": "male_adult_02.f3789a87.glb",
+    "atlas": {
+     "computer": "male_adult_02.2048.b9cd5453.webp",
+     "phone": "male_adult_02.1024.2c2ea449.webp"
     }
    }
   },
@@ -967,6 +1359,13 @@
      "computer": 753820,
      "phone": 214124
     }
+   },
+   "files": {
+    "glb": "male_adult_03.8c6734d5.glb",
+    "atlas": {
+     "computer": "male_adult_03.2048.333aaa26.webp",
+     "phone": "male_adult_03.1024.afa013e3.webp"
+    }
    }
   },
   "male_adult_04": {
@@ -983,6 +1382,13 @@
     "atlas": {
      "computer": 496692,
      "phone": 137682
+    }
+   },
+   "files": {
+    "glb": "male_adult_04.7864f263.glb",
+    "atlas": {
+     "computer": "male_adult_04.2048.f9cf222f.webp",
+     "phone": "male_adult_04.1024.5a9120b6.webp"
     }
    }
   },
@@ -1001,6 +1407,13 @@
      "computer": 448428,
      "phone": 131970
     }
+   },
+   "files": {
+    "glb": "male_adult_05.97130b55.glb",
+    "atlas": {
+     "computer": "male_adult_05.2048.dd26894e.webp",
+     "phone": "male_adult_05.1024.4fae619d.webp"
+    }
    }
   },
   "male_adult_06": {
@@ -1017,6 +1430,13 @@
     "atlas": {
      "computer": 574902,
      "phone": 168942
+    }
+   },
+   "files": {
+    "glb": "male_adult_06.0395013f.glb",
+    "atlas": {
+     "computer": "male_adult_06.2048.fe368011.webp",
+     "phone": "male_adult_06.1024.32183f9b.webp"
     }
    }
   },
@@ -1035,6 +1455,13 @@
      "computer": 261736,
      "phone": 70940
     }
+   },
+   "files": {
+    "glb": "male_adult_07.13b4ad27.glb",
+    "atlas": {
+     "computer": "male_adult_07.2048.f27f253f.webp",
+     "phone": "male_adult_07.1024.ee061411.webp"
+    }
    }
   },
   "male_adult_08": {
@@ -1051,6 +1478,13 @@
     "atlas": {
      "computer": 418164,
      "phone": 133970
+    }
+   },
+   "files": {
+    "glb": "male_adult_08.73559427.glb",
+    "atlas": {
+     "computer": "male_adult_08.2048.3063add0.webp",
+     "phone": "male_adult_08.1024.d0bf144e.webp"
     }
    }
   },
@@ -1069,6 +1503,13 @@
      "computer": 469620,
      "phone": 137018
     }
+   },
+   "files": {
+    "glb": "male_adult_09.856c5295.glb",
+    "atlas": {
+     "computer": "male_adult_09.2048.52aaa8f3.webp",
+     "phone": "male_adult_09.1024.2c9599af.webp"
+    }
    }
   },
   "male_adult_10": {
@@ -1085,6 +1526,13 @@
     "atlas": {
      "computer": 414760,
      "phone": 129184
+    }
+   },
+   "files": {
+    "glb": "male_adult_10.2602f493.glb",
+    "atlas": {
+     "computer": "male_adult_10.2048.4ed589f9.webp",
+     "phone": "male_adult_10.1024.4391ce53.webp"
     }
    }
   },
@@ -1103,6 +1551,13 @@
      "computer": 159302,
      "phone": 42178
     }
+   },
+   "files": {
+    "glb": "male_adult_11.b453093c.glb",
+    "atlas": {
+     "computer": "male_adult_11.2048.3875fa00.webp",
+     "phone": "male_adult_11.1024.1af4626d.webp"
+    }
    }
   },
   "male_adult_12": {
@@ -1119,6 +1574,13 @@
     "atlas": {
      "computer": 232428,
      "phone": 55676
+    }
+   },
+   "files": {
+    "glb": "male_adult_12.c8e38868.glb",
+    "atlas": {
+     "computer": "male_adult_12.2048.bb06a713.webp",
+     "phone": "male_adult_12.1024.668bf9f9.webp"
     }
    }
   },
@@ -1137,6 +1599,13 @@
      "computer": 197002,
      "phone": 45632
     }
+   },
+   "files": {
+    "glb": "male_adult_13.c11886e5.glb",
+    "atlas": {
+     "computer": "male_adult_13.2048.08a86e18.webp",
+     "phone": "male_adult_13.1024.fdff3308.webp"
+    }
    }
   },
   "male_adult_14": {
@@ -1153,6 +1622,13 @@
     "atlas": {
      "computer": 148230,
      "phone": 40716
+    }
+   },
+   "files": {
+    "glb": "male_adult_14.fd6a4ebe.glb",
+    "atlas": {
+     "computer": "male_adult_14.2048.cff669d8.webp",
+     "phone": "male_adult_14.1024.d256d105.webp"
     }
    }
   },
@@ -1171,6 +1647,13 @@
      "computer": 145816,
      "phone": 43646
     }
+   },
+   "files": {
+    "glb": "male_adult_15.ce198397.glb",
+    "atlas": {
+     "computer": "male_adult_15.2048.758e8bac.webp",
+     "phone": "male_adult_15.1024.6399d3bb.webp"
+    }
    }
   },
   "male_adult_16": {
@@ -1187,6 +1670,13 @@
     "atlas": {
      "computer": 172164,
      "phone": 48286
+    }
+   },
+   "files": {
+    "glb": "male_adult_16.a25ce102.glb",
+    "atlas": {
+     "computer": "male_adult_16.2048.c615cd78.webp",
+     "phone": "male_adult_16.1024.7580f957.webp"
     }
    }
   },
@@ -1205,6 +1695,13 @@
      "computer": 167894,
      "phone": 44200
     }
+   },
+   "files": {
+    "glb": "male_adult_17.33c18a81.glb",
+    "atlas": {
+     "computer": "male_adult_17.2048.1e924083.webp",
+     "phone": "male_adult_17.1024.a9c2a149.webp"
+    }
    }
   },
   "male_adult_18": {
@@ -1221,6 +1718,13 @@
     "atlas": {
      "computer": 102822,
      "phone": 29440
+    }
+   },
+   "files": {
+    "glb": "male_adult_18.eee3a68e.glb",
+    "atlas": {
+     "computer": "male_adult_18.2048.cd3f6abf.webp",
+     "phone": "male_adult_18.1024.38cdadc7.webp"
     }
    }
   },
@@ -1239,6 +1743,13 @@
      "computer": 220776,
      "phone": 69062
     }
+   },
+   "files": {
+    "glb": "male_adult_19.e93feca2.glb",
+    "atlas": {
+     "computer": "male_adult_19.2048.90346af9.webp",
+     "phone": "male_adult_19.1024.c395204e.webp"
+    }
    }
   },
   "male_adult_20": {
@@ -1255,6 +1766,13 @@
     "atlas": {
      "computer": 133022,
      "phone": 35778
+    }
+   },
+   "files": {
+    "glb": "male_adult_20.4919c00e.glb",
+    "atlas": {
+     "computer": "male_adult_20.2048.676b16e2.webp",
+     "phone": "male_adult_20.1024.d664e06e.webp"
     }
    }
   },
@@ -1273,6 +1791,13 @@
      "computer": 258814,
      "phone": 82362
     }
+   },
+   "files": {
+    "glb": "male_adult_21.9e05b2fe.glb",
+    "atlas": {
+     "computer": "male_adult_21.2048.42b76bf5.webp",
+     "phone": "male_adult_21.1024.ad1c2a02.webp"
+    }
    }
   },
   "male_child_01": {
@@ -1289,6 +1814,13 @@
     "atlas": {
      "computer": 133128,
      "phone": 40522
+    }
+   },
+   "files": {
+    "glb": "male_child_01.4b5f6223.glb",
+    "atlas": {
+     "computer": "male_child_01.2048.f8371062.webp",
+     "phone": "male_child_01.1024.e07ae2cc.webp"
     }
    }
   },
@@ -1307,6 +1839,13 @@
      "computer": 123236,
      "phone": 33228
     }
+   },
+   "files": {
+    "glb": "male_child_02.6b6d1bc5.glb",
+    "atlas": {
+     "computer": "male_child_02.2048.ad0d071c.webp",
+     "phone": "male_child_02.1024.884fe448.webp"
+    }
    }
   },
   "medical_female_01": {
@@ -1323,6 +1862,13 @@
     "atlas": {
      "computer": 331702,
      "phone": 106922
+    }
+   },
+   "files": {
+    "glb": "medical_female_01.857c94af.glb",
+    "atlas": {
+     "computer": "medical_female_01.2048.eb98bba9.webp",
+     "phone": "medical_female_01.1024.d65d7ae0.webp"
     }
    }
   },
@@ -1341,6 +1887,13 @@
      "computer": 246104,
      "phone": 101902
     }
+   },
+   "files": {
+    "glb": "medical_female_02.63c5f175.glb",
+    "atlas": {
+     "computer": "medical_female_02.2048.224c93ea.webp",
+     "phone": "medical_female_02.1024.c6e35eaf.webp"
+    }
    }
   },
   "medical_female_03": {
@@ -1357,6 +1910,13 @@
     "atlas": {
      "computer": 458394,
      "phone": 139648
+    }
+   },
+   "files": {
+    "glb": "medical_female_03.0a20f710.glb",
+    "atlas": {
+     "computer": "medical_female_03.2048.07a4fd9c.webp",
+     "phone": "medical_female_03.1024.607b9da4.webp"
     }
    }
   },
@@ -1375,6 +1935,13 @@
      "computer": 418444,
      "phone": 128758
     }
+   },
+   "files": {
+    "glb": "medical_male_01.0bbe6c31.glb",
+    "atlas": {
+     "computer": "medical_male_01.2048.db4bd37a.webp",
+     "phone": "medical_male_01.1024.d62c9973.webp"
+    }
    }
   },
   "medical_male_02": {
@@ -1391,6 +1958,13 @@
     "atlas": {
      "computer": 567046,
      "phone": 174572
+    }
+   },
+   "files": {
+    "glb": "medical_male_02.ab6402e7.glb",
+    "atlas": {
+     "computer": "medical_male_02.2048.e7eeabb5.webp",
+     "phone": "medical_male_02.1024.c44c1b30.webp"
     }
    }
   },
@@ -1409,6 +1983,13 @@
      "computer": 142798,
      "phone": 44628
     }
+   },
+   "files": {
+    "glb": "medical_male_03.07a79112.glb",
+    "atlas": {
+     "computer": "medical_male_03.2048.5c4138aa.webp",
+     "phone": "medical_male_03.1024.5f7001ac.webp"
+    }
    }
   },
   "medical_male_04": {
@@ -1425,6 +2006,13 @@
     "atlas": {
      "computer": 206866,
      "phone": 65750
+    }
+   },
+   "files": {
+    "glb": "medical_male_04.097ee900.glb",
+    "atlas": {
+     "computer": "medical_male_04.2048.25e30198.webp",
+     "phone": "medical_male_04.1024.2e799cf8.webp"
     }
    }
   },
@@ -1443,6 +2031,13 @@
      "computer": 235750,
      "phone": 75942
     }
+   },
+   "files": {
+    "glb": "medical_male_05.483afd8c.glb",
+    "atlas": {
+     "computer": "medical_male_05.2048.0aa06236.webp",
+     "phone": "medical_male_05.1024.95188e19.webp"
+    }
    }
   },
   "military_female_01": {
@@ -1459,6 +2054,13 @@
     "atlas": {
      "computer": 538504,
      "phone": 154152
+    }
+   },
+   "files": {
+    "glb": "military_female_01.c2f7afd5.glb",
+    "atlas": {
+     "computer": "military_female_01.2048.e922a37a.webp",
+     "phone": "military_female_01.1024.d273f201.webp"
     }
    }
   },
@@ -1477,6 +2079,13 @@
      "computer": 538918,
      "phone": 151846
     }
+   },
+   "files": {
+    "glb": "military_female_02.603c4046.glb",
+    "atlas": {
+     "computer": "military_female_02.2048.71076aeb.webp",
+     "phone": "military_female_02.1024.c9788930.webp"
+    }
    }
   },
   "military_male_01": {
@@ -1493,6 +2102,13 @@
     "atlas": {
      "computer": 491264,
      "phone": 136650
+    }
+   },
+   "files": {
+    "glb": "military_male_01.88fda824.glb",
+    "atlas": {
+     "computer": "military_male_01.2048.6f9b576e.webp",
+     "phone": "military_male_01.1024.b419d2e3.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1514,6 +2130,13 @@
      "computer": 341442,
      "phone": 97754
     }
+   },
+   "files": {
+    "glb": "military_male_02.0af59cd5.glb",
+    "atlas": {
+     "computer": "military_male_02.2048.ecb6529b.webp",
+     "phone": "military_male_02.1024.fa427893.webp"
+    }
    }
   },
   "military_male_03": {
@@ -1530,6 +2153,13 @@
     "atlas": {
      "computer": 492240,
      "phone": 133676
+    }
+   },
+   "files": {
+    "glb": "military_male_03.fdfaedf0.glb",
+    "atlas": {
+     "computer": "military_male_03.2048.c7c03e66.webp",
+     "phone": "military_male_03.1024.7fbfd55d.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1551,6 +2181,13 @@
      "computer": 489392,
      "phone": 135184
     }
+   },
+   "files": {
+    "glb": "military_male_04.8f2f7b94.glb",
+    "atlas": {
+     "computer": "military_male_04.2048.bab543f7.webp",
+     "phone": "military_male_04.1024.cb51dbf8.webp"
+    }
    }
   },
   "military_male_05": {
@@ -1567,6 +2204,13 @@
     "atlas": {
      "computer": 307404,
      "phone": 94476
+    }
+   },
+   "files": {
+    "glb": "military_male_05.cd0553d2.glb",
+    "atlas": {
+     "computer": "military_male_05.2048.83244f78.webp",
+     "phone": "military_male_05.1024.c559378b.webp"
     }
    }
   },
@@ -1585,6 +2229,13 @@
      "computer": 283260,
      "phone": 84484
     }
+   },
+   "files": {
+    "glb": "military_male_06.5355980c.glb",
+    "atlas": {
+     "computer": "military_male_06.2048.264165a6.webp",
+     "phone": "military_male_06.1024.4b076b2f.webp"
+    }
    }
   },
   "pilot_female_01": {
@@ -1601,6 +2252,13 @@
     "atlas": {
      "computer": 145944,
      "phone": 48578
+    }
+   },
+   "files": {
+    "glb": "pilot_female_01.4c78a0bc.glb",
+    "atlas": {
+     "computer": "pilot_female_01.2048.6629f358.webp",
+     "phone": "pilot_female_01.1024.2ac4286d.webp"
     }
    }
   },
@@ -1619,6 +2277,13 @@
      "computer": 156164,
      "phone": 48908
     }
+   },
+   "files": {
+    "glb": "pilot_female_02.d5de0e2c.glb",
+    "atlas": {
+     "computer": "pilot_female_02.2048.92e9595e.webp",
+     "phone": "pilot_female_02.1024.19881e90.webp"
+    }
    }
   },
   "pilot_male_01": {
@@ -1635,6 +2300,13 @@
     "atlas": {
      "computer": 79600,
      "phone": 24150
+    }
+   },
+   "files": {
+    "glb": "pilot_male_01.f9e7e827.glb",
+    "atlas": {
+     "computer": "pilot_male_01.2048.8eed1521.webp",
+     "phone": "pilot_male_01.1024.3d15f6de.webp"
     }
    }
   },
@@ -1653,6 +2325,13 @@
      "computer": 92304,
      "phone": 27918
     }
+   },
+   "files": {
+    "glb": "pilot_male_02.c01a55a6.glb",
+    "atlas": {
+     "computer": "pilot_male_02.2048.af416c51.webp",
+     "phone": "pilot_male_02.1024.ad217f6b.webp"
+    }
    }
   },
   "pilot_male_03": {
@@ -1670,6 +2349,13 @@
      "computer": 144880,
      "phone": 44920
     }
+   },
+   "files": {
+    "glb": "pilot_male_03.eee4f62e.glb",
+    "atlas": {
+     "computer": "pilot_male_03.2048.be3a85b6.webp",
+     "phone": "pilot_male_03.1024.dfd21ee7.webp"
+    }
    }
   },
   "police_female_01": {
@@ -1686,6 +2372,13 @@
     "atlas": {
      "computer": 202668,
      "phone": 79946
+    }
+   },
+   "files": {
+    "glb": "police_female_01.86a37db9.glb",
+    "atlas": {
+     "computer": "police_female_01.2048.e8b39a7f.webp",
+     "phone": "police_female_01.1024.1050f0a4.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1710,6 +2403,13 @@
      "phone": 46290
     }
    },
+   "files": {
+    "glb": "police_male_01.060ade82.glb",
+    "atlas": {
+     "computer": "police_male_01.2048.b50c5724.webp",
+     "phone": "police_male_01.1024.01d3cf31.webp"
+    }
+   },
    "weaponsLeftOut": [
     "m220_pistol"
    ]
@@ -1728,6 +2428,13 @@
     "atlas": {
      "computer": 150656,
      "phone": 59338
+    }
+   },
+   "files": {
+    "glb": "police_male_02.8fc618a5.glb",
+    "atlas": {
+     "computer": "police_male_02.2048.988ce0cc.webp",
+     "phone": "police_male_02.1024.bc51b7b6.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1750,6 +2457,13 @@
      "phone": 54494
     }
    },
+   "files": {
+    "glb": "police_male_03.a2373b90.glb",
+    "atlas": {
+     "computer": "police_male_03.2048.3c0957ca.webp",
+     "phone": "police_male_03.1024.012048fb.webp"
+    }
+   },
    "weaponsLeftOut": [
     "m172_pistol"
    ]
@@ -1768,6 +2482,13 @@
     "atlas": {
      "computer": 198888,
      "phone": 56104
+    }
+   },
+   "files": {
+    "glb": "police_male_04.5d7185f3.glb",
+    "atlas": {
+     "computer": "police_male_04.2048.2e67a22c.webp",
+     "phone": "police_male_04.1024.db6a9c87.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1789,6 +2510,13 @@
      "computer": 116156,
      "phone": 38092
     }
+   },
+   "files": {
+    "glb": "police_male_05.f4b78455.glb",
+    "atlas": {
+     "computer": "police_male_05.2048.833a3f16.webp",
+     "phone": "police_male_05.1024.c99495cb.webp"
+    }
    }
   },
   "police_male_06": {
@@ -1805,6 +2533,13 @@
     "atlas": {
      "computer": 147912,
      "phone": 41170
+    }
+   },
+   "files": {
+    "glb": "police_male_06.6cad7b79.glb",
+    "atlas": {
+     "computer": "police_male_06.2048.d5aadb36.webp",
+     "phone": "police_male_06.1024.fc855bc8.webp"
     }
    }
   },
@@ -1823,6 +2558,13 @@
      "computer": 137040,
      "phone": 43524
     }
+   },
+   "files": {
+    "glb": "police_male_07.ed0ddad0.glb",
+    "atlas": {
+     "computer": "police_male_07.2048.48de0ca7.webp",
+     "phone": "police_male_07.1024.7581d3f6.webp"
+    }
    }
   },
   "security_female_01": {
@@ -1839,6 +2581,13 @@
     "atlas": {
      "computer": 139194,
      "phone": 43574
+    }
+   },
+   "files": {
+    "glb": "security_female_01.1c1053da.glb",
+    "atlas": {
+     "computer": "security_female_01.2048.5b2de41a.webp",
+     "phone": "security_female_01.1024.591d798e.webp"
     }
    },
    "weaponsLeftOut": [
@@ -1860,6 +2609,13 @@
      "computer": 292966,
      "phone": 72782
     }
+   },
+   "files": {
+    "glb": "security_male_01.fb20c84b.glb",
+    "atlas": {
+     "computer": "security_male_01.2048.09927b93.webp",
+     "phone": "security_male_01.1024.40235de1.webp"
+    }
    }
   },
   "sports_female_01": {
@@ -1876,6 +2632,13 @@
     "atlas": {
      "computer": 134386,
      "phone": 44444
+    }
+   },
+   "files": {
+    "glb": "sports_female_01.92a858e5.glb",
+    "atlas": {
+     "computer": "sports_female_01.2048.80e7d452.webp",
+     "phone": "sports_female_01.1024.f56034bf.webp"
     }
    }
   },
@@ -1894,6 +2657,13 @@
      "computer": 420616,
      "phone": 120596
     }
+   },
+   "files": {
+    "glb": "sports_female_02.d796cf52.glb",
+    "atlas": {
+     "computer": "sports_female_02.2048.44ecce22.webp",
+     "phone": "sports_female_02.1024.ef479762.webp"
+    }
    }
   },
   "sports_male_01": {
@@ -1910,6 +2680,13 @@
     "atlas": {
      "computer": 138718,
      "phone": 40310
+    }
+   },
+   "files": {
+    "glb": "sports_male_01.6d520ffd.glb",
+    "atlas": {
+     "computer": "sports_male_01.2048.0c2ce450.webp",
+     "phone": "sports_male_01.1024.6b83ab21.webp"
     }
    }
   },
@@ -1928,6 +2705,13 @@
      "computer": 156814,
      "phone": 45206
     }
+   },
+   "files": {
+    "glb": "sports_male_02.0f120d1b.glb",
+    "atlas": {
+     "computer": "sports_male_02.2048.b3fa35eb.webp",
+     "phone": "sports_male_02.1024.a126d5f9.webp"
+    }
    }
   },
   "sports_male_03": {
@@ -1944,6 +2728,13 @@
     "atlas": {
      "computer": 291392,
      "phone": 87470
+    }
+   },
+   "files": {
+    "glb": "sports_male_03.605bf56d.glb",
+    "atlas": {
+     "computer": "sports_male_03.2048.0c00cdf4.webp",
+     "phone": "sports_male_03.1024.6038d466.webp"
     }
    }
   },
@@ -1962,6 +2753,13 @@
      "computer": 142832,
      "phone": 42266
     }
+   },
+   "files": {
+    "glb": "sports_male_04.d849f835.glb",
+    "atlas": {
+     "computer": "sports_male_04.2048.93ece34b.webp",
+     "phone": "sports_male_04.1024.b0e9e2fb.webp"
+    }
    }
   },
   "wood_male_01": {
@@ -1979,6 +2777,13 @@
      "computer": 216178,
      "phone": 52640
     }
+   },
+   "files": {
+    "glb": "wood_male_01.e7db1140.glb",
+    "atlas": {
+     "computer": "wood_male_01.2048.599a7489.webp",
+     "phone": "wood_male_01.1024.b235dfc8.webp"
+    }
    }
   }
  },
@@ -1988,49 +2793,56 @@
    "tracks": 24,
    "rootY": 0.895,
    "speed": 0,
-   "bytes": 96872
+   "bytes": 96872,
+   "file": "m_idle.3fb0336a.glb"
   },
   "f_idle": {
    "duration": 15.533,
    "tracks": 24,
    "rootY": 0.919,
    "speed": 0,
-   "bytes": 126844
+   "bytes": 126844,
+   "file": "f_idle.5baa7230.glb"
   },
   "m_walk": {
    "duration": 1.2,
    "tracks": 24,
    "rootY": 0.878,
    "speed": 1.01,
-   "bytes": 37848
+   "bytes": 37848,
+   "file": "m_walk.632f0439.glb"
   },
   "f_walk": {
    "duration": 1.2,
    "tracks": 24,
    "rootY": 0.894,
    "speed": 1.21,
-   "bytes": 37636
+   "bytes": 37636,
+   "file": "f_walk.d19df563.glb"
   },
   "m_run": {
    "duration": 0.733,
    "tracks": 24,
    "rootY": 0.883,
    "speed": 2.88,
-   "bytes": 30640
+   "bytes": 30640,
+   "file": "m_run.cf1a09e0.glb"
   },
   "f_run": {
    "duration": 0.767,
    "tracks": 24,
    "rootY": 0.897,
    "speed": 2.77,
-   "bytes": 31416
+   "bytes": 31416,
+   "file": "f_run.7b9df060.glb"
   },
   "m_talk": {
    "duration": 35.567,
    "tracks": 24,
    "rootY": 0.895,
    "speed": 0,
-   "bytes": 253432
+   "bytes": 253432,
+   "file": "m_talk.6123a7bd.glb"
   }
  }
 }
