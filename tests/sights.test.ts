@@ -16,6 +16,7 @@ import AREA from '../src/data/mapArea.json';
 import { SIGHTS } from '../src/data/sightsData';
 import { TEXT } from '../src/data/text';
 import WRITTEN from '../src/data/sightTexts.json';
+import BAKED from '../src/data/sightFacts.json';
 import type { LatLon, SightKind } from '../src/data/sights';
 
 const B = AREA.city.bbox;
@@ -199,11 +200,12 @@ describe('coming to a sight (world/Sights.ts)', () => {
     expect(pulled).toBeGreaterThan(50);
   });
 
-  it('tells what a monument is from the Bulgarian Wikipedia: who Dimitar Spisarevski was', () => {
+  it('tells what a monument is: who Dimitar Spisarevski was (written from the sources, over the Wikipedia the bake found)', () => {
     const g = new Game(world, new AudioSynth(), 7);
     g.sights.load(SIGHTS, world.roads);
     const it = [...g.sights.byId.values()].find((s) => s.kind === 'monument' && s.name === 'Димитър Списаревски')!;
-    expect(it.from).toBe('Димитър Списаревски');
+    expect((BAKED as Record<string, { from?: string }>)[it.id]?.from).toBe('Димитър Списаревски');
+    expect(it.from).toBe('');
     expect(it.text).toMatch(/летец/);
     // no stress marks, no letters the card's font may not have
     for (const s of g.sights.byId.values()) expect(s.text).not.toMatch(/[\u0300\u0301]|\p{L}ѐ|ѐ\p{L}/u);

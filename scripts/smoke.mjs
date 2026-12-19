@@ -1397,8 +1397,8 @@ async function monumentChecks() {
   await until(() => !window.__me.dialog.active);
   const after = await game((id) => ({ seen: (window.__me.stats.seen.monument ?? []).includes(id), talking: window.__me.dialog.active, count: window.__renderer.scene.sightMarks.mesh.count }), near?.id ?? '');
   check(
-    'a monument: near it the player is told to photograph it, photo mode says it is in the picture; its picture finds it and opens its card (who it is for, from Wikipedia), ОК closes it',
-    !!near && urged && framed && !!download && card?.title === 'Димитър Списаревски' && /летец/.test(card.text) && card.from === 'Димитър Списаревски' && !card.photo && after.seen && !after.talking,
+    'a monument: near it the player is told to photograph it, photo mode says it is in the picture; its picture finds it and opens its card (who it is for), ОК closes it',
+    !!near && urged && framed && !!download && card?.title === 'Димитър Списаревски' && /Списаревски \(1916/.test(card.text) && !card.photo && after.seen && !after.talking,
     JSON.stringify({ near, urged, framed, download: !!download, card, after }),
   );
 }

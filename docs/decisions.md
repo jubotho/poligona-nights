@@ -24,6 +24,17 @@ button glows red; in photo mode corners round the monument turn green and a line
 in the picture. A monument with no article on the Bulgarian Wikipedia (77 of 223) now tells
 what OSM and Wikidata map of it, when put up, how tall, of what, by whom, its description
 (45 of them); only 34 still have nothing but their name and kind.
+Then the owner wrote a card for the aviation monument themself and asked for every monument:
+"текста не можеш ли ти да го генерираш за паметника?" and "въпроса ми е за всички паметници,
+не може ли да се изкара това от теб и попълни". So the cards are written (`src/data/sightTexts.json`,
+over what the bake found): the owner's as written, and for the rest a text Claude wrote from
+sources found on the web, in its own words, only with facts a listed source gives (the
+Sofia history museum's register, Wikipedia, Wikidata, the news); 209 of 222, with how sure
+each is and its sources, and none for the 13 where nothing reliable was found (they keep what
+the bake found). A text a model writes from memory about a little-known monument can be wrong:
+the real-data rule is why every fact needs its source. About 30 pieces stand in the park of
+the Museum of Socialist Art, where no source describes the works themselves: their cards
+name the work and tell of the museum.
 
 **What the page measures of itself: a few numbers on screen, all of it to CloudWatch.**
 The owner first: "искам да виждам данните в реално време - скорост на мрежата, fps,
