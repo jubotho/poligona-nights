@@ -71,6 +71,41 @@ export class Menus {
     return rows.length * 25 * u;
   }
 
+  /**
+   * The controls on the start screen, in a panel as tall and wide as its rows, made
+   * smaller until it fits between the buttons and the credits and left of `right` (the
+   * column of what's new), in the middle where it can be; left out where it would be
+   * too small to read.
+   */
+  private controlsPanel(c: CanvasRenderingContext2D, top: number, w: number, h: number, right: number): void {
+    const k = this.k;
+    const was = k.u;
+    const rows = k.touch ? TOUCH_HELP : TEXT.keys;
+    // in units of u: the first row's line, then a row each, and room under the last
+    const tall = 26 + rows.length * 25;
+    // the widest row, as controlsList lays it out, with the panel's margins
+    let wide = 0;
+    for (const [key, what] of rows) {
+      c.font = `700 ${11.5 * was}px ${MONO}`;
+      const at = Math.max(170 * was, c.measureText(key).width + 24);
+      c.font = `${13 * was}px ${UI}`;
+      wide = Math.max(wide, 20 + at + c.measureText(what).width + 20);
+    }
+    // the credits' line is under it
+    const room = right - 20;
+    const s = Math.min(1, (h - 30 - top) / (tall * was), room / wide);
+    if (s < 0.6) return;
+    k.u = was * s;
+    try {
+      const cw = Math.min(Math.max(620 * k.u, wide * s), room);
+      const cx = Math.max(20, Math.min(w / 2 - cw / 2, right - cw));
+      k.panel(c, cx, top, cw, tall * k.u, 'rgba(255,255,255,0.12)');
+      this.controlsList(c, cx + 20, top + 30 * k.u, 170 * k.u);
+    } finally {
+      k.u = was;
+    }
+  }
+
   menu(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
     const grad = c.createLinearGradient(0, 0, 0, h);
@@ -118,16 +153,11 @@ export class Menus {
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
     else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
-    const cw = Math.min(620 * u, w - 40);
-    const cx = w / 2 - cw / 2,
-      cy = by + 30 * u;
-    if (cy + 240 * u < h) {
-      this.k.panel(c, cx, cy, cw, 226 * u, 'rgba(255,255,255,0.12)');
-      this.controlsList(c, cx + 20, cy + 30 * u, 170 * u);
-    }
     // what's new: a column right of the buttons, where there is room for one
     const pw = Math.min(360 * u, w / 2 - bw / 2 - 48);
-    if (pw > 200 && this.versions.length) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+    const news = pw > 200 && this.versions.length > 0;
+    if (news) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+    this.controlsPanel(c, by + 30 * u, w, h, news ? w - pw - 24 - 16 : w - 20);
 
     const st = this.world.stats;
     this.k.text(
