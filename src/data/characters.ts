@@ -2,6 +2,8 @@
  * CHARACTER REGISTRY — the Sofia contacts who speak in dialogs. Portraits are drawn
  * procedurally from `portrait` (see render/PortraitRenderer.ts); no image files.
  */
+import { WRITTEN } from './written';
+
 export interface PortraitSpec {
   skin: string;
   hair: string;
@@ -40,7 +42,7 @@ export interface CharacterDef {
   portrait: PortraitSpec;
 }
 
-export const CHARACTERS: CharacterDef[] = [
+const OWN: CharacterDef[] = [
   {
     id: 'player', name: 'Ти', role: 'От кв. Полигона', color: '#28e0ff',
     portrait: {
@@ -230,6 +232,9 @@ export const CHARACTERS: CharacterDef[] = [
     },
   },
 ];
+
+/** The game's people, and the ones the writers' room brought (`written.ts`). */
+export const CHARACTERS: CharacterDef[] = [...OWN, ...WRITTEN.characters];
 
 export const CHARACTER_BY_ID: Record<string, CharacterDef> = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
 export const getCharacter = (id: string): CharacterDef => CHARACTER_BY_ID[id] ?? CHARACTERS[0]!;

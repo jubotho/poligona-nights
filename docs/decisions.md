@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-19
 
+**The writers' room: Claude writes jobs ahead of time, the owner says yes to each.** Stage 2
+of the owner's "Етап 1 и 2" (below). Claude chose, until the owner says otherwise: a run
+writes a few jobs for each kind of place named (`npm run write-jobs`), as a Message Batch of
+Claude Opus 5.5 at half price with the game's brief cached, then an editor reads each draft
+with what the program found in it, and the program checks the result on the real map; the
+answers are kept on this machine and never asked again; a run may spend $5 and a month $25,
+for all worktrees together. Nothing enters the game but by the owner's yes on the review page
+(`joblab.html`), which shows every line a job may say, and a kept job is held to every test
+of the game's own jobs. Written jobs never send anyone to a bar, a pub or a drinks shop (the
+game's own may: the players are 13 and up). Why ahead of time and not live: see stage 1 below;
+also a job read and approved once is safe for every player, and costs nothing while they play.
+
 **The jobs get new things to do before a model writes more of them.** The owner: "генератора
 на куестове - трябва да го подобрим / искам да използваме ЛЛМ", "искам да генерираме супер яки
 случайни куестове на база типа на точката", "най-вече помисли в посока РАЗНООБРАЗИЕ и да са все

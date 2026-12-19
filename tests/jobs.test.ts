@@ -166,10 +166,11 @@ describe('Jobs on the street', () => {
             expect(node, `${label} by a road`).not.toBeNull();
             expect(world.nav.findPath(from, node!), `${label} reachable`).not.toBeNull();
           }
-          // the first place is as far from where they stand as the template says
-          const first = Object.entries({ ...t.places, ...v.places })[0]![1];
-          const step0 = job.quest.steps.find((s) => s.at);
-          if (step0?.at && 'from' in first && first.from === 'giver') {
+          // the first place a step goes to is as far from where they stand as the template says
+          const i = v.steps.findIndex((s) => typeof s.at === 'string');
+          const first = i >= 0 ? { ...t.places, ...v.places }[(v.steps[i]!.at as string).slice(1)] : undefined;
+          const step0 = job.quest.steps[i];
+          if (step0?.at && first && 'from' in first && first.from === 'giver') {
             const a = world.resolveAnchor(step0.at);
             const d = Math.hypot(a.x - job.giver.at.x, a.y - job.giver.at.y) / M;
             expect(d, `${label(t.id, vi)} first leg`).toBeGreaterThan(first.min * 0.8);

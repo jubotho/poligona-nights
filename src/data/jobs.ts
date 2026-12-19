@@ -1,6 +1,7 @@
 import type { QuestStepDef } from './quests';
 import type { PhaseId } from './timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
+import { WRITTEN } from './written';
 
 /**
  * JOB REGISTRY — small jobs for people the player meets on the street: someone waves,
@@ -153,7 +154,7 @@ const CHECKPOINTS = ['bus_stop', 'fuel', 'square'];
 const RIDDLES = ['school', 'kindergarten', 'library', 'community_centre', 'sports_centre', 'fitness_centre', 'playground', 'artwork', 'pharmacy', 'bakery', 'pet', 'cafe'];
 const PICTURES = ['school', 'library', 'community_centre', 'artwork', 'museum', 'fountain', 'hotel', 'sports_centre', 'place_of_worship', 'attraction', 'cinema', 'theatre', 'stadium', 'bank', 'post_office'];
 
-export const JOB_TEMPLATES: JobTemplate[] = [
+const BY_HAND: JobTemplate[] = [
   {
     id: 'ride_home',
     weight: 3,
@@ -1111,3 +1112,6 @@ export const JOB_TEMPLATES: JobTemplate[] = [
     ],
   },
 ];
+
+/** Every job: the ones written by hand above, and the ones the writers' room wrote and the owner kept (`written.ts`). */
+export const JOB_TEMPLATES: JobTemplate[] = [...BY_HAND, ...WRITTEN.templates];
