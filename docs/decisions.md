@@ -14,6 +14,29 @@ the repository is public.
 
 ## 2026-12-19
 
+**A password in place of the PIN, ВХОД apart from НОВ ИГРАЧ, and every player from nothing.**
+The owner: "пин-а го преправи на парола, само малки букви / до 12 символа, минимум 6 символа /
+рестартирай всички усер-и, т.е. ги изтрий и всеки да започва от нулата", the flow tested and
+"перфектен", "трябва да е ясно, че тов име вече е заето, или че паролата е грешна", and "да
+няма заключване, защото ако знам например ника Све -> аз мога да го заключа лесно и нарочно".
+Asked four questions, the owner took every recommendation: the form has two sides, ВХОД and
+НОВ ИГРАЧ, so each refusal has its own words (a name taken, no player of that name, a wrong
+password, a password too easy, the two not the same); the letters are Latin a–z only (a
+Cyrillic а and a Latin a look the same, and a password would be wrong for no reason one can
+see), capitals typed made small; a new player types the password twice (there is no e-mail:
+a password mistyped then is a name lost); a player who forgot theirs gets a new one from
+Claude at the owner's word (`npm run player-password`), their progress kept. Claude chose:
+no name is ever shut, a wrong password at ВХОД slows down only the address it came from (1 s,
+2 s, 4 s… up to 30 s, forgotten after 15 minutes; an IPv6 one by its /64) and a device the
+name knows comes in with its key and no password, so nobody can keep a player out of their
+own name; НОВ ИГРАЧ with a name that is there says it is taken and checks no password (its
+owner comes in by ВХОД), so no password can be guessed through it; the browser keeps
+that key, never the password (one used elsewhere too is never left in the page); a new name
+brings nothing of the browser's, which ended the debt *A new name trusts the browser's save*.
+Every player of poligona.net and mp.poligona.net was deleted when it went live, after a
+backup of the table. Replaces the 4-digit PIN of *The PIN and the server's store of players
+come before the map* (below).
+
 **A monument near says plainly to photograph it, and tells what is known.** The owner, of a
 card that said only "Още не знаем повече за този паметник.": "защо няма текст? / искам да
 става по-ясно като има паметник - да го снимам, сега играча няма как да знае, че трябва да
@@ -97,7 +120,8 @@ under the name, the line to everyone, the players' profiles and the achievements
 first, straight into `main` as the stages do (*The achievements go straight into main*): what
 the shared world tells a page grew (the `who` rows), how the play goes is untouched.
 
-**The PIN and the server's store of players come before the map.** Asked where the stats
+**The PIN and the server's store of players come before the map.** (The PIN became a password
+on 2026-12-19: *A password in place of the PIN*, above.) Asked where the stats
 are kept ("къде записваме статистиките?": in the browser's save) and "защо не използваме
 dynamodb или друг store", Claude answered that a store needs to know who a player is, so it
 comes with the PIN, and proposed DynamoDB: it lives apart from the machine (a new machine or

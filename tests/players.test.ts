@@ -5,9 +5,10 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { emptyStats } from '../src/core/SaveSystem';
 import type { SaveData } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
-import { isPin, nameKey, weakPin } from '../src/net/names';
+import { isPassword, nameKey, typedPassword, weakPassword } from '../src/net/names';
+import { Guesses, guessKey } from '../server/guesses';
 import { FileStore } from '../server/playerStores';
-import { Players, hashPin, pinMatches } from '../server/players';
+import { Players, hashPassword, passwordMatches } from '../server/players';
 import type { PlayerFields, PlayerRow, PlayerStore } from '../server/players';
 
 /** A store in memory that counts its writes, and can be held back to see what waits for it. */
@@ -15,7 +16,7 @@ class Memory implements PlayerStore {
   readonly label = 'memory';
   readonly rows = new Map<string, PlayerRow>();
   writes = 0;
-  /** Writes of progress (not of tries, locks or devices). */
+  /** Writes of progress (not of devices or passwords). */
   saves = 0;
   /** Each write waits for this first. */
   slow: Promise<void> = Promise.resolve();
@@ -24,7 +25,8 @@ class Memory implements PlayerStore {
     return r ? structuredClone(r) : null;
   }
   async make(row: PlayerRow): Promise<boolean> {
-    if (this.rows.has(row.key)) return false;
+    // a row with no password (from the days of PINs) is no player: written over, as the real stores do
+    if (this.rows.get(row.key)?.password) return false;
     this.rows.set(row.key, structuredClone(row));
     this.writes++;
     if (row.save) this.saves++;
@@ -38,123 +40,178 @@ class Memory implements PlayerStore {
   }
 }
 
-const save = (cash: number): SaveData => ({ version: 1, cash, completedQuests: ['q1'], flags: {}, stats: { ...emptyStats(), n: { walk: cash } }, muted: false, garage: [], hour: 13, day: 2, savedAt: 1 });
+const save = (cash: number): SaveData => ({ version: 1, cash, completedQuests: ['q1'], flags: {}, stats: { ...emptyStats(), n: { walk: cash }, seen: { achievement: ['first-steps'] } }, muted: false, garage: [], hour: 13, day: 2, savedAt: 1 });
 const data = (cash: number): Omit<SaveData, 'version' | 'savedAt'> => {
   const { version: _v, savedAt: _s, ...rest } = save(cash);
   return rest;
 };
+const MAKE = (password: string, device?: string) => ({ make: true, password, ...(device ? { device } : {}) });
+const IN = (password: string, device?: string) => ({ make: false, password, ...(device ? { device } : {}) });
+const DEVICE = (device: string) => ({ make: false, device });
+
+/** A player made and given some progress, as if they had played. */
+async function played(players: Players, name: string, password: string, cash: number): Promise<string> {
+  const r = await players.open(name, MAKE(password));
+  if (!r.ok) throw new Error(`could not make ${name}: ${r.reason}`);
+  players.keep(name, data(cash));
+  players.gone(name);
+  await players.flush();
+  return r.device;
+}
+
+describe('passwords (src/net/names.ts)', () => {
+  it('are 6 to 12 small Latin letters; what is typed is made so, and the player told what was left out', () => {
+    expect(PLAYERS.password).toEqual({ min: 6, max: 12 });
+    for (const fine of ['kotkata', 'zxyqwvbn', 'abcxyzabcxyz']) expect(isPassword(fine), fine).toBe(true);
+    for (const bad of ['kotka', 'abcxyzabcxyzq', 'Kotkata', 'котката', 'kotka1', 'kot kata', '', 42, null, undefined]) expect(isPassword(bad), String(bad)).toBe(false);
+    expect(typedPassword('KotKaTa')).toEqual({ password: 'kotkata', dropped: false });
+    expect(typedPassword('котка')).toEqual({ password: '', dropped: true });
+    expect(typedPassword('kot1ka')).toEqual({ password: 'kotka', dropped: true });
+    expect(typedPassword('a'.repeat(20)).password).toHaveLength(PLAYERS.password.max);
+    expect(typedPassword('a'.repeat(20)).dropped).toBe(false);
+  });
+
+  it('that anyone would try first are never given to a new name', () => {
+    for (const easy of ['aaaaaa', 'ababab', 'abcabcabc', 'abcdef', 'fedcba', 'qwerty', 'qwertyuiop', 'asdfgh', 'lkjhgf', 'zxcvbn', 'password', 'parola', 'iloveyou', 'minecraft', 'passwordab', 'passwo'])
+      expect(weakPassword(easy), easy).toBe(true);
+    expect(weakPassword('svetoslav', 'Svetoslav')).toBe(true);
+    expect(weakPassword('ivoivoxx', 'Ivo')).toBe(false);
+    expect(weakPassword('mimimariya', 'Mariya')).toBe(true);
+    for (const fine of ['kotkata', 'zelenkon', 'plovdivski', 'trimeceta', 'nightsky'.replace('nights', 'bright')]) expect(weakPassword(fine, 'Ана'), fine).toBe(false);
+    expect(nameKey('АНА')).toBe(nameKey('ана'));
+  });
+});
 
 describe('the players the server remembers (server/players.ts)', () => {
-  it('knows a PIN by its hash only, and a name however it is written in capitals', async () => {
-    const kept = await hashPin('0427');
-    expect(kept).not.toContain('0427');
-    expect(await pinMatches('0427', kept)).toBe(true);
-    expect(await pinMatches('0428', kept)).toBe(false);
-    expect(await pinMatches('0427', await hashPin('0427'))).toBe(true);
-    expect(nameKey('АНА')).toBe(nameKey('ана'));
-    expect(isPin('0427')).toBe(true);
-    for (const bad of ['427', '04270', 'abcd', '04 7', 427, null]) expect(isPin(bad)).toBe(false);
-    expect(PLAYERS.pinDigits).toBe(4);
-    for (const easy of ['1234', '0000', '7777', '4321', '6789', '1212', '2580']) expect(weakPin(easy), easy).toBe(true);
-    for (const fine of ['4071', '8146', '0427', '5093']) expect(weakPin(fine), fine).toBe(false);
+  it('knows a password by its hash only', async () => {
+    const kept = await hashPassword('kotkata');
+    expect(kept).not.toContain('kotkata');
+    expect(await passwordMatches('kotkata', kept)).toBe(true);
+    expect(await passwordMatches('kotkatb', kept)).toBe(false);
+    expect(await passwordMatches('kotkata', await hashPassword('kotkata'))).toBe(true);
   });
 
-  it('never makes a new name with a PIN anyone would try first, but lets a name in with the PIN it has', async () => {
+  it('НОВ ИГРАЧ makes a name with no progress at all, and says a name that is there is taken, checking no password', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 1000);
+    const made = await players.open('Ана', MAKE('kotkata'));
+    expect(made).toMatchObject({ ok: true, name: 'Ана', fresh: true, save: null, known: false });
+    expect(store.rows.get(nameKey('Ана'))).toMatchObject({ name: 'Ана', save: null, made: 1000 });
+    expect(Object.keys(store.rows.get(nameKey('Ана'))!).sort()).toEqual(['devices', 'key', 'made', 'name', 'password', 'save', 'seen']);
+    // someone else wants the name, in other capitals
+    expect(await players.open('АНА', MAKE('zelenkon'))).toEqual({ ok: false, reason: 'taken' });
+    expect(await players.open('ана', MAKE('kotkatb'))).toEqual({ ok: false, reason: 'taken' });
+    // her own password too: НОВ ИГРАЧ is no way to guess one; she comes in by ВХОД
+    expect(await players.open('ана', MAKE('kotkata'))).toEqual({ ok: false, reason: 'taken' });
+    expect(await players.open('ана', IN('kotkata'))).toMatchObject({ ok: true, name: 'Ана', fresh: false });
+  });
+
+  it('never makes a new name with a password anyone would try first, or with none', async () => {
     const store = new Memory();
     const players = new Players(store, () => 0);
-    expect(await players.open('Тео', '1234', null)).toEqual({ ok: false, reason: 'weak' });
+    for (const easy of ['qwerty', 'aaaaaa', 'parola', 'teodora']) expect(await players.open('Теодора', MAKE(easy))).toEqual({ ok: false, reason: 'weak' });
+    for (const bad of ['kotka', 'КОТКАТА', '']) expect(await players.open('Теодора', MAKE(bad))).toEqual({ ok: false, reason: 'weak' });
+    expect(await players.open('Теодора', { make: true })).toEqual({ ok: false, reason: 'weak' });
     expect(store.rows.size).toBe(0);
-    // a name made before easy PINs were refused (by hand here) still takes its own
-    store.rows.set(nameKey('Тео'), { key: nameKey('Тео'), name: 'Тео', pin: await hashPin('1234'), save: null, tries: 0, locks: 0, lockedUntil: 0, made: 0, seen: 0, devices: [] });
-    expect(await players.open('Тео', '1234', null)).toMatchObject({ ok: true, name: 'Тео' });
   });
 
-  it('keeps a name shut by wrong PINs open to the devices it was let in on: nobody shuts a player out by trying', async () => {
+  it('ВХОД says when no player has the name and when the password is wrong; the right one brings the progress anywhere', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 1000);
+    expect(await players.open('Боби', IN('kotkata'))).toEqual({ ok: false, reason: 'unknown' });
+    await played(players, 'Боби', 'zelenkon', 500);
+    expect(await players.open('Боби', IN('zelenkoo'))).toEqual({ ok: false, reason: 'password' });
+    expect(await players.open('Боби', IN('ZELENKON'))).toEqual({ ok: false, reason: 'password' });
+    const back = await players.open('боби', IN('zelenkon'));
+    expect(back).toMatchObject({ ok: true, name: 'Боби', fresh: false, known: false });
+    expect(back.ok && back.save?.cash).toBe(500);
+    expect(back.ok && back.save?.stats.seen.achievement).toEqual(['first-steps']);
+  });
+
+  it('shuts no name, however many wrong passwords: the right one is in at once', async () => {
     const store = new Memory();
     const players = new Players(store, () => 0);
-    const made = await players.open('Лора', '4071', null);
-    expect(made.ok && made.device.length).toBeGreaterThan(10);
-    const mine = made.ok ? made.device : '';
-    const other = await players.open('Лора', '4071', null);
-    const second = other.ok ? other.device : '';
-    expect(second).not.toBe(mine);
-    // someone else tries PINs until the name is shut
-    for (let i = 0; i < PLAYERS.tries; i++) await players.open('Лора', '0001', null);
-    expect(await players.open('Лора', '4071', null)).toMatchObject({ ok: false, reason: 'locked' });
-    expect(await players.open('Лора', '4071', null, 'made-up')).toMatchObject({ ok: false, reason: 'locked' });
-    // her own devices get in, keeping their keys, and the lock is gone
-    expect(await players.open('Лора', '4071', null, mine)).toMatchObject({ ok: true, device: mine, known: true });
-    expect(await players.open('Лора', '4071', null, second)).toMatchObject({ ok: true, device: second, known: true });
-    expect(store.rows.get(nameKey('Лора'))).toMatchObject({ tries: 0, locks: 0, lockedUntil: 0 });
-    // a wrong PIN from her own device is wrong, but does not shut her out
-    for (let i = 0; i < PLAYERS.tries; i++) await players.open('Лора', '0001', null, mine);
-    expect(await players.open('Лора', '0001', null, mine)).toEqual({ ok: false, reason: 'pin', left: PLAYERS.tries - 1 });
-    expect(await players.open('Лора', '4071', null, mine)).toMatchObject({ ok: true });
-    // only the newest devices are kept
-    for (let i = 0; i < PLAYERS.devices + 2; i++) await players.open('Лора', '4071', null);
+    await played(players, 'Све', 'trimeceta', 70);
+    for (let i = 0; i < 50; i++) expect(await players.open('Све', IN(`wrongpass${String.fromCharCode(97 + (i % 26))}`))).toEqual({ ok: false, reason: 'password' });
+    const r = await players.open('Све', IN('trimeceta'));
+    expect(r.ok && r.save?.cash).toBe(70);
+    expect(store.rows.get(nameKey('Све'))).not.toHaveProperty('tries');
+  });
+
+  it('a new name starts from nothing even on a device another player played on', async () => {
+    const players = new Players(new Memory(), () => 0);
+    const device = await played(players, 'Ана', 'kotkata', 900);
+    const other = await players.open('Вики', MAKE('plovdivski', device));
+    expect(other).toMatchObject({ ok: true, name: 'Вики', fresh: true, save: null });
+    expect(other.ok && other.device).not.toBe(device);
+  });
+
+  it('lets a device the name knows in with its key alone; one it does not know is asked for the password', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 0);
+    const mine = await played(players, 'Лора', 'kotkata', 40);
+    expect(await players.open('Лора', DEVICE(mine))).toMatchObject({ ok: true, device: mine, known: true });
+    expect(await players.open('Лора', DEVICE('made-up'))).toEqual({ ok: false, reason: 'device' });
+    expect(await players.open('Лора', { make: false })).toEqual({ ok: false, reason: 'device' });
+    expect(await players.open('Нели', DEVICE(mine))).toEqual({ ok: false, reason: 'unknown' });
+    // a password typed on a known device is still checked
+    expect(await players.open('Лора', IN('kotkatb', mine))).toEqual({ ok: false, reason: 'password' });
+    // another device gets a key of its own; only the newest are kept
+    const second = await players.open('Лора', IN('kotkata'));
+    expect(second.ok && second.device).not.toBe(mine);
+    for (let i = 0; i < PLAYERS.devices + 2; i++) await players.open('Лора', IN('kotkata'));
     expect(store.rows.get(nameKey('Лора'))!.devices).toHaveLength(PLAYERS.devices);
+    expect(await players.open('Лора', DEVICE(mine))).toEqual({ ok: false, reason: 'device' });
+  });
+
+  it('a new password from the owner lets in only with it: the old one and every device known are forgotten', async () => {
+    const players = new Players(new Memory(), () => 0);
+    const mine = await played(players, 'Дани', 'kotkata', 33);
+    expect(await players.setPassword('Нико', 'plovdivski')).toBe(false);
+    expect(await players.setPassword('дани', 'plovdivski')).toBe(true);
+    expect(await players.open('Дани', DEVICE(mine))).toEqual({ ok: false, reason: 'device' });
+    expect(await players.open('Дани', IN('kotkata'))).toEqual({ ok: false, reason: 'password' });
+    const r = await players.open('Дани', IN('plovdivski'));
+    expect(r.ok && r.save?.cash).toBe(33);
+  });
+
+  it('takes a row from the days of PINs for no player: the name is free, and made from nothing', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 7);
+    store.rows.set(nameKey('Тео'), { key: nameKey('Тео'), name: 'Тео', save: save(99_999), pin: 's1$a$b', tries: 0, devices: ['x'] } as unknown as PlayerRow);
+    expect(await players.open('Тео', IN('kotkata'))).toEqual({ ok: false, reason: 'unknown' });
+    expect(await players.open('Тео', MAKE('kotkata'))).toMatchObject({ ok: true, fresh: true, save: null });
+    expect(store.rows.get(nameKey('Тео'))).not.toHaveProperty('pin');
+    expect(store.rows.get(nameKey('Тео'))!.save).toBeNull();
   });
 
   it('lets nobody in with progress the store holds but cannot read: never an empty hero over it', async () => {
     const store = new Memory();
     const players = new Players(store, () => 0);
-    await players.open('Нели', '4071', save(300));
+    await played(players, 'Нели', 'kotkata', 300);
     store.rows.get(nameKey('Нели'))!.save = { version: 2 } as never;
-    await expect(players.open('Нели', '4071', null)).rejects.toThrow(/cannot be read/);
-  });
-
-  it('makes a new name with its PIN and the progress its browser brought; the right PIN brings it back anywhere', async () => {
-    const store = new Memory();
-    const players = new Players(store, () => 1000);
-    const first = await players.open('Ана', '4071', save(500));
-    expect(first).toMatchObject({ ok: true, name: 'Ана', fresh: true });
-    expect(first.ok && first.save?.cash).toBe(500);
-    expect(first.ok && first.save?.name).toBe('Ана');
-    // another device, the name in other capitals and no save of its own
-    const again = await players.open('ана', '4071', null);
-    expect(again).toMatchObject({ ok: true, name: 'Ана', fresh: false });
-    expect(again.ok && again.save?.cash).toBe(500);
-    expect(again.ok && again.save?.stats.n.walk).toBe(500);
-    // a browser's save never overwrites a name that is there
-    const brought = await players.open('Ана', '4071', save(99_999));
-    expect(brought.ok && brought.save?.cash).toBe(500);
+    await expect(players.open('Нели', IN('kotkata'))).rejects.toThrow(/cannot be read/);
   });
 
   it('keeps where the player was with their progress: written when they move on, brought back with the name', async () => {
     const store = new Memory();
     const players = new Players(store, () => 1000);
-    await players.open('Цеци', '4071', save(10));
+    await players.open('Цеци', MAKE('kotkata'));
     players.keep('Цеци', { ...data(10), place: { x: 1200, y: -340, angle: 0.5, car: { vehicle: 'm5', color: '#223344' } } });
     await players.flush();
     players.keep('Цеци', { ...data(10), place: { x: 1500, y: -340, angle: 0.5 } });
     players.gone('Цеци');
-    const r = await players.open('Цеци', '4071', null);
+    const r = await players.open('Цеци', IN('kotkata'));
     expect(r.ok && r.save?.place).toEqual({ x: 1500, y: -340, angle: 0.5 });
-  });
-
-  it('counts wrong PINs and shuts the name, longer each time, even to the right PIN, until the lock passes', async () => {
-    let now = 0;
-    const players = new Players(new Memory(), () => now);
-    await players.open('Боби', '8146', null);
-    for (let i = 1; i < PLAYERS.tries; i++) expect(await players.open('Боби', '2222', null)).toEqual({ ok: false, reason: 'pin', left: PLAYERS.tries - i });
-    expect(await players.open('Боби', '2222', null)).toEqual({ ok: false, reason: 'locked', wait: PLAYERS.lockMinutes[0] });
-    expect(await players.open('Боби', '8146', null)).toMatchObject({ ok: false, reason: 'locked' });
-    now += PLAYERS.lockMinutes[0]! * 60_000 + 1;
-    // the next lock is longer
-    for (let i = 1; i < PLAYERS.tries; i++) await players.open('Боби', '2222', null);
-    expect(await players.open('Боби', '2222', null)).toEqual({ ok: false, reason: 'locked', wait: PLAYERS.lockMinutes[1] });
-    now += PLAYERS.lockMinutes[1]! * 60_000 + 1;
-    // the right one lets in and forgets the wrong ones
-    expect(await players.open('Боби', '8146', null)).toMatchObject({ ok: true, name: 'Боби' });
-    expect(await players.open('Боби', '2222', null)).toEqual({ ok: false, reason: 'pin', left: PLAYERS.tries - 1 });
   });
 
   it("writes a player's progress only when it changed, never the world's hour, and a join waits for the write of their leaving", async () => {
     const store = new Memory();
     const players = new Players(store, () => 5000);
-    await players.open('Ива', '5093', save(10));
+    await played(players, 'Ива', 'kotkata', 10);
     const made = store.saves;
     // what was let in is not written again
+    await players.open('Ива', IN('kotkata'));
     players.keep('Ива', data(10));
     await players.flush();
     expect(store.saves).toBe(made);
@@ -172,7 +229,7 @@ describe('the players the server remembers (server/players.ts)', () => {
     players.keep('Ива', data(30));
     players.keep('Ива', data(40));
     players.gone('Ива');
-    const joined = players.open('Ива', '5093', null);
+    const joined = players.open('Ива', IN('kotkata'));
     go();
     const r = await joined;
     expect(r.ok && r.save?.cash).toBe(40);
@@ -185,8 +242,7 @@ describe('the players the server remembers (server/players.ts)', () => {
     try {
       const store = new Memory();
       const players = new Players(store, () => 0);
-      const first = await players.open('Рая', '4071', save(10));
-      const device = first.ok ? first.device : '';
+      const device = await played(players, 'Рая', 'kotkata', 10);
       store.slow = Promise.reject(new Error('the store is away'));
       store.slow.catch(() => {});
       const errors = console.error;
@@ -198,7 +254,7 @@ describe('the players the server remembers (server/players.ts)', () => {
       console.error = errors;
       expect(store.rows.get(nameKey('Рая'))!.save?.cash).toBe(10);
       // back before it is written: in with what she left with
-      const back = await players.open('Рая', '4071', null, device);
+      const back = await players.open('Рая', DEVICE(device));
       expect(back.ok && back.save?.cash).toBe(90);
       // the store is back: the write goes on its own
       store.slow = Promise.resolve();
@@ -213,7 +269,7 @@ describe('the players the server remembers (server/players.ts)', () => {
   it('tells a write that failed, and writes the progress again the next time', async () => {
     const store = new Memory();
     const players = new Players(store, () => 0);
-    await players.open('Дани', '3862', null);
+    await players.open('Дани', MAKE('kotkata'));
     store.slow = Promise.reject(new Error('the store is away'));
     store.slow.catch(() => {});
     const errors = console.error;
@@ -231,19 +287,84 @@ describe('the players the server remembers (server/players.ts)', () => {
   describe('a folder of files (development, smoke)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'players-'));
     afterAll(() => rmSync(dir, { recursive: true, force: true }));
-    it('makes a row once, reads it back and changes its fields', async () => {
+    it('makes a row once, reads it back and changes its fields; writes over one from the days of PINs', async () => {
       const store = new FileStore(join(dir, 'players'));
-      const row: PlayerRow = { key: nameKey('Мира'), name: 'Мира', pin: 'x', save: save(5), tries: 0, locks: 0, lockedUntil: 0, made: 1, seen: 1, devices: [] };
+      const row: PlayerRow = { key: nameKey('Мира'), name: 'Мира', password: await hashPassword('kotkata'), save: save(5), made: 1, seen: 1, devices: [] };
       expect(await store.get(row.key)).toBeNull();
       expect(await store.make(row)).toBe(true);
       expect(await store.make({ ...row, name: 'other' })).toBe(false);
-      await store.set(row.key, { tries: 2, save: save(8) });
+      await store.set(row.key, { seen: 2, save: save(8) });
       const back = await store.get(row.key);
-      expect(back).toMatchObject({ name: 'Мира', tries: 2 });
+      expect(back).toMatchObject({ name: 'Мира', seen: 2 });
       expect(back?.save?.cash).toBe(8);
       // through the players, as the server does
       const players = new Players(store);
-      expect(await players.open('мира', 'nope', null)).toMatchObject({ ok: false, reason: 'pin' });
+      expect(await players.open('мира', IN('kotkatb'))).toEqual({ ok: false, reason: 'password' });
+      expect(await players.open('мира', IN('kotkata'))).toMatchObject({ ok: true, name: 'Мира' });
+      // a row of before, with a PIN and no password, is written over
+      const old = { ...row, key: nameKey('Тео'), name: 'Тео', password: undefined, pin: 'x' } as unknown as PlayerRow;
+      expect(await store.make(old)).toBe(true);
+      expect(await store.make({ ...row, key: old.key, name: 'Тео' })).toBe(true);
+      expect(await store.get(old.key)).not.toHaveProperty('pin');
     });
+  });
+});
+
+describe('wrong passwords slow down where they come from, never a name (server/guesses.ts)', () => {
+  it('counts an IPv4 address as it is, an IPv6 one by its network (/64)', () => {
+    expect(guessKey('85.130.12.7')).toBe('85.130.12.7');
+    expect(guessKey('::ffff:85.130.12.7')).toBe('85.130.12.7');
+    expect(guessKey('2a01:5a8:304:9b2c:1111:2222:3333:4444')).toBe('2a01:5a8:304:9b2c::/64');
+    expect(guessKey('2a01:05a8:0304:9b2c:ffff::1')).toBe('2a01:5a8:304:9b2c::/64');
+    expect(guessKey('2a01:5a8::1')).toBe('2a01:5a8:0:0::/64');
+    expect(guessKey('::1')).toBe('0:0:0:0::/64');
+    expect(guessKey('fe80::1%en0')).toBe('fe80:0:0:0::/64');
+    expect(guessKey('')).toBe('');
+  });
+
+  it('waits longer after each wrong one from an address, and forgets it after a while', () => {
+    let now = 0;
+    const g = new Guesses(() => now);
+    expect(g.wait('a')).toBe(0);
+    const wrong = (at: string): void => {
+      g.begin(at);
+      g.tried(at, true);
+    };
+    wrong('a');
+    expect(g.wait('a')).toBe(PLAYERS.slow[1]);
+    // another address is not slowed
+    expect(g.wait('b')).toBe(0);
+    now += PLAYERS.slow[1]! * 1000;
+    expect(g.wait('a')).toBe(0);
+    wrong('a');
+    expect(g.wait('a')).toBe(PLAYERS.slow[2]);
+    for (let i = 0; i < 20; i++) wrong('a');
+    expect(g.wait('a')).toBe(PLAYERS.slow.at(-1));
+    // a right one does not take the wait away
+    now += 1000;
+    g.begin('a');
+    g.tried('a', false);
+    expect(g.wait('a')).toBe(PLAYERS.slow.at(-1)! - 1);
+    now += PLAYERS.forgetMinutes * 60_000;
+    expect(g.wait('a')).toBe(0);
+    expect(g.size).toBe(0);
+  });
+
+  it('lets an address that tried a wrong one check one password at a time; a family coming in together never waits', () => {
+    let now = 0;
+    const g = new Guesses(() => now);
+    g.begin('home');
+    expect(g.wait('home')).toBe(0);
+    g.begin('home');
+    g.tried('home', false);
+    g.tried('home', false);
+    g.begin('x');
+    g.tried('x', true);
+    now += 60_000;
+    expect(g.wait('x')).toBe(0);
+    g.begin('x');
+    expect(g.wait('x')).toBe(1);
+    g.tried('x', false);
+    expect(g.wait('x')).toBe(0);
   });
 });

@@ -1,181 +1,252 @@
 import { TEXT } from '../data/text';
 import { NET, PLAYERS } from '../data/net';
 import { TOUCH_FIRST, enterFullscreen } from '../core/Device';
-import { isPin, nameKey } from '../net/names';
+import { isPassword, nameKey, typedPassword, weakPassword } from '../net/names';
 import { nameKeyboard } from './NameKeyboard';
 
 const NAME_KEY = 'poligona-nights-name';
 /**
- * Each name this browser came in under: its PIN, so it need not be typed again here, and
- * the key the server gave this device for it (a name shut by others' wrong PINs stays open
- * to it).
+ * Each name this browser was let in under, and the key the server gave this device for it:
+ * with it the device comes in again without the password. The password itself is never kept.
  */
-const PINS_KEY = 'poligona-nights-pins';
+const DEVICES_KEY = 'poligona-nights-devices';
+/** Where the PINs of before were kept, as typed: let go of. */
+const OLD_PINS_KEY = 'poligona-nights-pins';
 
-interface Known {
-  pin: string;
-  device: string;
-}
-
-function pins(): Record<string, Known> {
+function devices(): Record<string, string> {
   try {
-    const raw = JSON.parse(localStorage.getItem(PINS_KEY) ?? '{}') as unknown;
+    localStorage.removeItem(OLD_PINS_KEY);
+    const raw = JSON.parse(localStorage.getItem(DEVICES_KEY) ?? '{}') as unknown;
     if (!raw || typeof raw !== 'object') return {};
-    const out: Record<string, Known> = {};
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      const e = v as Partial<Known> | null;
-      if (e && typeof e === 'object' && typeof e.pin === 'string') out[k] = { pin: e.pin, device: typeof e.device === 'string' ? e.device : '' };
-    }
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (typeof v === 'string' && v) out[k] = v;
     return out;
   } catch {
     return {};
   }
 }
 
-function keep(all: Record<string, Known>): void {
+function keep(all: Record<string, string>): void {
   try {
-    localStorage.setItem(PINS_KEY, JSON.stringify(all));
+    localStorage.setItem(DEVICES_KEY, JSON.stringify(all));
   } catch {
     /* storage blocked */
   }
 }
 
-/** The server let `name` in with `pin`, and gave this device `device` for it: both brought next time here. */
-export function rememberPin(name: string, pin: string, device: string): void {
-  const all = pins();
-  all[nameKey(name)] = { pin, device: device || all[nameKey(name)]?.device || '' };
+/**
+ * The server let `name` in (as it writes the name) and gave this device `device` for it:
+ * brought next time here, in place of the password; the form opens with the name as it is.
+ */
+export function rememberDevice(name: string, device: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name);
+  } catch {
+    /* storage blocked */
+  }
+  if (!device) return;
+  const all = devices();
+  all[nameKey(name)] = device;
   keep(all);
 }
 
-/** The PIN and device key remembered here for `name` (null: none, or its PIN was forgotten). */
-export function remembered(name: string): { name: string; pin: string; device: string } | null {
-  const e = pins()[nameKey(name)];
-  return e?.pin ? { name, pin: e.pin, device: e.device } : null;
-}
-
-/** The server said `pin` is wrong for `name`: forgotten, if it was the one remembered (the device's key stays). */
-export function forgetPin(name: string, pin: string): void {
-  const all = pins();
-  const e = all[nameKey(name)];
-  if (!e || e.pin !== pin) return;
-  e.pin = '';
+/** The server no longer knows this device for `name`: its password is asked next time. */
+export function forgetDevice(name: string): void {
+  const all = devices();
+  delete all[nameKey(name)];
   keep(all);
 }
+
+/** What this device is let in under `name` with, unasked (null: the password must be typed). */
+export function remembered(name: string): Asked | null {
+  const device = devices()[nameKey(name)];
+  return device ? { name, make: false, device } : null;
+}
+
+/** What the form gives: a new player (НОВ ИГРАЧ, with a password) or in under a name (ВХОД), with the password typed or this device's key for it. */
+export interface Asked {
+  name: string;
+  make: boolean;
+  password?: string;
+  device?: string;
+}
+
+/** Where the form opens: on which side, with which name, saying what went wrong last time. */
+export interface FormState {
+  make: boolean;
+  name: string;
+  error: string;
+}
+
 /** Below this much visible height the form is one row at the top. */
 const COMPACT_BELOW = 300;
+const CYAN = '#28e0ff';
+const LINE = 'rgba(255,255,255,0.25)';
 
 /**
- * Asking the name to play under in the shared world, and its PIN (`PLAYERS.pinDigits`
- * digits, the player's own: a name new to the server is theirs with it): a small form over
- * the game. Remembers the last name, and the PIN of each name let in here. Resolves with
- * them, or null when the player goes back.
+ * Asking who plays in the shared world: two sides, ВХОД (a name and its password) and НОВ
+ * ИГРАЧ (a name, and a password typed twice, `PLAYERS.password`: small Latin letters, capitals
+ * typed made small). A small form over the game. Remembers the last name let in, and opens on
+ * ВХОД when there is one; a name this device was let in under needs no password (`remembered`).
+ * Resolves with what was asked, or null when the player goes back.
  *
- * On a computer it is a real text field (any alphabet). On a phone the phone's own
- * keyboard never comes up (lying sideways it can cover the whole page, field and all):
- * the fields are read-only and the game's own keyboard (`NameKeyboard`) sits under them,
- * writing into the one last touched (digits for the PIN), the form one row at the top. It keeps to the part of the page the browser shows
- * (`visualViewport`), and is one row there too whenever that is short.
+ * On a computer the fields are real (a password manager may keep the password). On a phone
+ * the phone's own keyboard never comes up (lying sideways it can cover the whole page, field
+ * and all): the fields are read-only and the game's own keyboard (`NameKeyboard`) sits under
+ * them, writing into the one last touched (small Latin letters for a password), the form at
+ * the top. It keeps to the part of the page the browser shows (`visualViewport`), and is as
+ * small there too whenever that is short.
  */
-export function askName(error = ''): Promise<{ name: string; pin: string; device: string } | null> {
+export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
   return new Promise((done) => {
+    let lastName = '';
+    try {
+      lastName = localStorage.getItem(NAME_KEY) ?? '';
+    } catch {
+      /* storage blocked */
+    }
+    let make = state.make ?? !lastName;
     const wrap = document.createElement('div');
     wrap.style.cssText =
       'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,6,14,0.72);z-index:50;font-family:"Avenir Next","Segoe UI",Arial,sans-serif;';
     const box = document.createElement('form');
     box.style.cssText =
-      'background:#141826;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:22px 22px 18px;width:min(360px,88vw);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);';
+      'background:#141826;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:22px 22px 18px;width:min(380px,88vw);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);';
+    box.autocomplete = 'on';
     const title = document.createElement('div');
     title.textContent = TEXT.net.title;
-    title.style.cssText = 'font-weight:800;letter-spacing:0.12em;color:#28e0ff;margin-bottom:8px;';
-    const ask = document.createElement('div');
-    ask.textContent = TEXT.net.ask;
-    ask.style.cssText = 'opacity:0.85;margin-bottom:12px;';
-    const field = document.createElement('input');
-    field.type = 'text';
-    field.maxLength = NET.nameMax;
-    field.placeholder = TEXT.net.placeholder;
-    field.autocomplete = 'off';
-    field.enterKeyHint = 'go';
-    field.style.cssText =
-      'width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.25);background:#0b0e18;color:#fff;outline:none;';
-    try {
-      field.value = localStorage.getItem(NAME_KEY) ?? '';
-    } catch {
-      /* storage blocked */
-    }
-    const pin = document.createElement('input');
-    pin.type = 'text';
-    pin.maxLength = PLAYERS.pinDigits;
-    pin.placeholder = TEXT.net.pinPlaceholder;
-    pin.autocomplete = 'off';
-    pin.inputMode = 'numeric';
-    pin.enterKeyHint = 'go';
-    pin.name = 'pin';
-    pin.style.cssText = field.style.cssText + 'letter-spacing:0.3em;text-align:center;';
-    // hidden as it is typed, a dot a digit; where the browser can, without being a password
-    // field, so no password manager offers to keep it (the game remembers it itself)
-    if (CSS.supports('-webkit-text-security', 'disc')) pin.style.setProperty('-webkit-text-security', 'disc');
-    else pin.type = 'password';
-    field.name = 'name';
-    /** The PIN shown was this browser's for the name: another name takes it away. */
-    let known = false;
-    const fill = (): void => {
-      const kept = pins()[nameKey(field.value.trim())]?.pin;
-      if (kept) pin.value = kept;
-      else if (known) pin.value = '';
-      known = !!kept;
+    title.style.cssText = 'font-weight:800;letter-spacing:0.12em;color:#28e0ff;margin-bottom:10px;';
+
+    // the two sides, as tabs
+    const tabs = document.createElement('div');
+    tabs.style.cssText = 'display:flex;gap:6px;margin-bottom:10px;';
+    const tab = (label: string, side: 'login' | 'make'): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.dataset.side = side;
+      b.style.cssText = 'flex:1 1 0;font-weight:800;letter-spacing:0.08em;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-family:inherit;';
+      return b;
     };
-    fill();
-    // the hint, until something is wrong
+    const loginTab = tab(TEXT.net.login, 'login');
+    const makeTab = tab(TEXT.net.make, 'make');
+    tabs.append(loginTab, makeTab);
+
+    const ask = document.createElement('div');
+    ask.style.cssText = 'opacity:0.85;margin-bottom:12px;';
+    const input = (name: string, placeholder: string, max: number): HTMLInputElement => {
+      const f = document.createElement('input');
+      f.name = name;
+      f.placeholder = placeholder;
+      f.maxLength = max;
+      f.enterKeyHint = 'go';
+      f.style.cssText = `width:100%;box-sizing:border-box;font-size:18px;padding:10px 12px;border-radius:8px;border:1px solid ${LINE};background:#0b0e18;color:#fff;outline:none;font-family:inherit;`;
+      return f;
+    };
+    const field = input('name', TEXT.net.placeholder, NET.nameMax);
+    field.type = 'text';
+    field.autocomplete = 'username';
+    field.value = state.name ?? lastName;
+    const password = input('password', TEXT.net.passwordPlaceholder, PLAYERS.password.max);
+    const repeat = input('repeat', TEXT.net.repeatPlaceholder, PLAYERS.password.max);
+    for (const f of [password, repeat]) {
+      f.type = 'password';
+      f.autocapitalize = 'none';
+      f.spellcheck = false;
+      f.style.letterSpacing = '0.15em';
+    }
     const note = document.createElement('div');
+    note.dataset.note = '';
+    note.style.cssText = 'min-height:18px;font-size:13px;margin:8px 0 6px;line-height:1.35;';
+    /** The note under the fields: a hint, or what is wrong (`data-wrong`, which automated runs read). */
     const tell = (text: string, wrong: boolean): void => {
       note.textContent = text;
+      note.dataset.wrong = String(wrong);
       note.style.color = wrong ? '#ffc233' : 'rgba(255,255,255,0.6)';
     };
-    tell(error || TEXT.net.pinHint, !!error);
-    note.style.cssText += 'min-height:18px;font-size:13px;margin:8px 0 6px;';
     const back = document.createElement('button');
     back.type = 'button';
     back.textContent = TEXT.net.back;
     const join = document.createElement('button');
     join.type = 'submit';
-    join.textContent = TEXT.net.join;
-    for (const b of [back, join]) b.style.cssText = 'font-weight:800;letter-spacing:0.08em;padding:10px 18px;border-radius:8px;border:0;cursor:pointer;font-size:15px;';
+    for (const b of [back, join]) b.style.cssText = 'font-weight:800;letter-spacing:0.08em;padding:10px 18px;border-radius:8px;border:0;cursor:pointer;font-size:15px;font-family:inherit;';
     back.style.background = 'rgba(255,255,255,0.12)';
     back.style.color = '#fff';
-    join.style.background = '#28e0ff';
+    join.style.background = CYAN;
     join.style.color = '#04101a';
-    // one fixed layout, restyled when the room changes: the field is never moved in the
-    // page, which would take its focus and so put the phone's keyboard away at once
+    // one fixed layout, restyled when the side or the room changes: a field is never moved in
+    // the page, which would take its focus and so put the phone's keyboard away at once
     const line = document.createElement('div');
-    line.append(field, pin, back, join);
-    box.append(title, ask, line, note);
-    const typed = (): void => tell(TEXT.net.pinHint, false);
+    line.append(field, password, repeat, back, join);
+    box.append(title, tabs, ask, line, note);
+
+    /** This device is let in under the name typed, with no password. */
+    const known = (): boolean => !make && !!remembered(field.value.trim());
+    /** What the note says when nothing is wrong. */
+    const hint = (): void => {
+      const name = field.value.trim();
+      tell(make ? TEXT.net.hintMake : known() ? TEXT.net.hintRemembered(name) : TEXT.net.hintLogin, false);
+    };
+    const show = (): void => {
+      for (const [b, on] of [[loginTab, !make], [makeTab, make]] as const) {
+        b.style.background = on ? 'rgba(40,224,255,0.18)' : 'rgba(255,255,255,0.06)';
+        b.style.color = on ? CYAN : 'rgba(255,255,255,0.7)';
+        b.style.border = `1px solid ${on ? CYAN : 'rgba(255,255,255,0.14)'}`;
+        b.setAttribute('aria-pressed', String(on));
+      }
+      ask.textContent = make ? TEXT.net.askMake : TEXT.net.askLogin;
+      repeat.style.display = make ? '' : 'none';
+      join.textContent = make ? TEXT.net.create : TEXT.net.join;
+      password.autocomplete = make ? 'new-password' : 'current-password';
+      repeat.autocomplete = 'new-password';
+      password.placeholder = known() ? TEXT.net.rememberedPlaceholder : TEXT.net.passwordPlaceholder;
+    };
+    const side = (toMake: boolean): void => {
+      if (toMake === make) return;
+      make = toMake;
+      password.value = repeat.value = '';
+      show();
+      hint();
+      first();
+    };
+    loginTab.addEventListener('click', () => side(false));
+    makeTab.addEventListener('click', () => side(true));
+
+    /** A password field as typed: small letters only, the player told when something else was left out. */
+    const clean = (f: HTMLInputElement): void => {
+      const { password: pw, dropped } = typedPassword(f.value);
+      if (f.value !== pw) f.value = pw;
+      if (dropped) tell(TEXT.net.latinOnly, true);
+      else hint();
+    };
     field.addEventListener('input', () => {
-      fill();
-      typed();
+      show();
+      hint();
     });
-    pin.addEventListener('input', () => {
-      pin.value = pin.value.replace(/[^0-9]/g, '');
-      known = false;
-      typed();
-    });
+    for (const f of [password, repeat]) f.addEventListener('input', () => clean(f));
+
     const pad = TOUCH_FIRST
       ? nameKeyboard(field, NET.nameMax, () => {
-          if (aimed === field) fill();
-          else known = false;
-          typed();
+          if (aimed !== field) return clean(aimed);
+          show();
+          hint();
         })
       : null;
     /** The field the phone's keyboard writes into, lit. */
     let aimed = field;
     const aim = (to: HTMLInputElement): void => {
       aimed = to;
-      pad?.aim(to, to === pin ? PLAYERS.pinDigits : NET.nameMax, to === pin);
-      for (const f of [field, pin]) f.style.borderColor = f === to ? '#28e0ff' : 'rgba(255,255,255,0.25)';
+      pad?.aim(to, to === field ? NET.nameMax : PLAYERS.password.max, to !== field);
+      for (const f of [field, password, repeat]) f.style.borderColor = f === to ? CYAN : LINE;
     };
+    const focus = (to: HTMLInputElement): void => {
+      if (pad) aim(to);
+      else to.focus();
+    };
+    /** The first field left to fill. */
+    const first = (): void => focus(!field.value.trim() ? field : known() ? field : !password.value ? password : make && !repeat.value ? repeat : field);
     if (pad) {
-      for (const f of [field, pin]) {
+      for (const f of [field, password, repeat]) {
         f.readOnly = true;
         f.inputMode = 'none';
         f.tabIndex = -1;
@@ -185,15 +256,15 @@ export function askName(error = ''): Promise<{ name: string; pin: string; device
         });
       }
       box.append(pad.el);
-      // a name already there: the PIN is what is left to type
-      aim(field.value && !pin.value ? pin : field);
     }
+    show();
+    if (state.error) tell(state.error, true);
+    else hint();
     wrap.append(box);
     document.body.append(wrap);
     // the game listens for keys on the page: what is typed here is the form's
-    const keep = (e: Event): void => e.stopPropagation();
-    for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel']) box.addEventListener(t, keep);
-    if (!pad) setTimeout(() => (field.value && !pin.value ? pin : field).focus(), 0);
+    const stop = (e: Event): void => e.stopPropagation();
+    for (const t of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel']) box.addEventListener(t, stop);
 
     const vv = window.visualViewport;
     let compact: boolean | null = null;
@@ -209,22 +280,23 @@ export function askName(error = ''): Promise<{ name: string; pin: string; device
       title.style.display = ask.style.display = small ? 'none' : '';
       wrap.style.alignItems = small ? 'flex-start' : 'center';
       box.style.padding = small ? '6px 8px' : '22px 22px 18px';
-      box.style.width = pad ? 'min(760px,98vw)' : small ? 'min(560px,96vw)' : 'min(360px,88vw)';
+      box.style.width = pad ? 'min(760px,98vw)' : small ? 'min(620px,96vw)' : 'min(380px,88vw)';
       box.style.boxSizing = 'border-box';
       box.style.marginTop = small ? '4px' : '0';
-      field.style.padding = small ? '6px 10px' : '10px 12px';
+      tabs.style.marginBottom = small ? '6px' : '10px';
+      for (const b of [loginTab, makeTab]) b.style.padding = small ? '5px 8px' : '8px 10px';
       note.style.margin = small ? '2px 0 0' : '8px 0 0';
       note.style.minHeight = small ? '0' : '18px';
-      // a phone, or little room: [field][ВЛЕЗ][НАЗАД] in one row; else the field over [НАЗАД][ВЛЕЗ]
-      line.style.cssText = `display:flex;gap:${small ? 8 : 10}px;align-items:center;flex-wrap:${small ? 'nowrap' : 'wrap'};justify-content:flex-end;`;
-      field.style.flex = small ? '1 1 0' : '1 1 100%';
-      field.style.minWidth = '0';
-      field.style.marginBottom = small ? '0' : '4px';
-      // [name] then [PIN] beside the buttons; in one row the PIN is narrow
-      pin.style.flex = small ? '0 0 4.6em' : '1 1 0';
-      pin.style.minWidth = '0';
-      pin.style.padding = field.style.padding;
-      pin.style.order = '0';
+      // a phone, or little room: [name][password][again][СЪЗДАЙ][НАЗАД] in a row (wrapping on a
+      // narrow one); else each field a row over [НАЗАД][ВЛЕЗ]
+      line.style.cssText = `display:flex;gap:${small ? 6 : 10}px;align-items:center;flex-wrap:wrap;justify-content:flex-end;`;
+      for (const f of [field, password, repeat]) {
+        f.style.padding = small ? '6px 10px' : '10px 12px';
+        f.style.minWidth = '0';
+        f.style.marginBottom = small ? '0' : '4px';
+      }
+      field.style.flex = small ? '1 1 9em' : '1 1 100%';
+      password.style.flex = repeat.style.flex = small ? '1 1 6.5em' : '1 1 100%';
       join.style.order = small ? '1' : '2';
       back.style.order = small ? '2' : '1';
       for (const b of [back, join]) b.style.padding = small ? '8px 12px' : '10px 18px';
@@ -233,14 +305,16 @@ export function askName(error = ''): Promise<{ name: string; pin: string; device
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
     window.addEventListener('resize', fit);
+    // once in the page, so the phone's keyboard measures the room left under the form
+    setTimeout(first, 0);
 
-    const close = (name: { name: string; pin: string; device: string } | null): void => {
+    const close = (asked: Asked | null): void => {
       pad?.dispose();
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
       wrap.remove();
-      done(name);
+      done(asked);
     };
     back.addEventListener('click', () => close(null));
     box.addEventListener('submit', (e) => {
@@ -248,24 +322,25 @@ export function askName(error = ''): Promise<{ name: string; pin: string; device
       // pressing ВЛЕЗ is a gesture: a phone that is not yet full screen gets there now
       if (TOUCH_FIRST) enterFullscreen();
       const name = field.value.trim();
-      if (!name) {
-        tell(TEXT.net.badName, true);
-        if (pad) aim(field);
-        else field.focus();
-        return;
+      const wrong = (text: string, at: HTMLInputElement): void => {
+        tell(text, true);
+        focus(at);
+      };
+      if (!name) return wrong(TEXT.net.badName, field);
+      const pw = password.value;
+      const device = remembered(name)?.device;
+      if (make) {
+        if (!isPassword(pw)) return wrong(TEXT.net.badPassword, password);
+        if (weakPassword(pw, name)) return wrong(TEXT.net.weakPassword, password);
+        if (repeat.value !== pw) {
+          repeat.value = '';
+          return wrong(TEXT.net.mismatch, repeat);
+        }
+      } else if (pw || !device) {
+        if (!isPassword(pw)) return wrong(TEXT.net.badPassword, password);
       }
-      if (!isPin(pin.value)) {
-        tell(TEXT.net.badPin, true);
-        if (pad) aim(pin);
-        else pin.focus();
-        return;
-      }
-      try {
-        localStorage.setItem(NAME_KEY, name);
-      } catch {
-        /* storage blocked */
-      }
-      close({ name, pin: pin.value, device: pins()[nameKey(name)]?.device ?? '' });
+      // the name is kept only once the server lets it in (`rememberDevice`): never one taken or no player's
+      close({ name, make, ...(pw ? { password: pw } : {}), ...(device ? { device } : {}) });
     });
   });
 }

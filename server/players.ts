@@ -1,14 +1,14 @@
 /**
- * The players the game server remembers: a name, the player's own PIN, and their progress
- * (a save: cash, missions, flags, stats, achievements, cars). A name that comes for the
- * first time is made with the PIN it brings and the save its browser brings; from then on
- * the right PIN brings the progress kept here, on any device, and the server writes it
- * while they play (`keep`). Wrong PINs are counted and shut the name for a while
- * (`PLAYERS` in `src/data/net.ts`).
+ * The players the game server remembers: a name, the player's own password, and their
+ * progress (a save: cash, missions, flags, stats, achievements, cars). A name is made by
+ * НОВ ИГРАЧ with the password it brings, and with nothing else: every player starts from
+ * nothing. From then on ВХОД with the right password brings the progress kept here, on any
+ * device, and the server writes it while they play (`keep`). No name is ever shut: wrong
+ * passwords slow down only where they come from (`server/guesses.ts`).
  *
  * A name is let in on each device with a key of that device's (`device`, kept as a hash):
- * a name shut by wrong PINs stays open to the devices it was last let in on, so nobody can
- * shut a player out of their own name by trying PINs.
+ * that device comes in again with it alone, no password typed, and may take the name over
+ * from a line of its that went quiet.
  *
  * Where the rows are kept is a `PlayerStore` (`server/playerStores.ts`: DynamoDB on the
  * machine, a folder of files elsewhere). Everything of one name is done in order, one at a
@@ -20,7 +20,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { SaveData } from '../src/core/SaveSystem';
 import { parseSave } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
-import { nameKey, weakPin } from '../src/net/names';
+import { isPassword, nameKey, weakPassword } from '../src/net/names';
 
 /** One remembered player. */
 export interface PlayerRow {
@@ -28,15 +28,12 @@ export interface PlayerRow {
   key: string;
   /** The name as it was first written. */
   name: string;
-  /** The PIN's hash (`hashPin`), never the PIN. */
-  pin: string;
+  /**
+   * The password's hash (`hashPassword`), never the password. A row with none (one from the
+   * days of PINs) is no player: its name is free, and the next to make it writes over it.
+   */
+  password: string;
   save: SaveData | null;
-  /** Wrong PINs in a row since the last lock or the last right one. */
-  tries: number;
-  /** Locks in a row: each is longer (`PLAYERS.lockMinutes`). */
-  locks: number;
-  /** Until when (ms since 1970) no PIN is taken. */
-  lockedUntil: number;
   /** When the name was made and when its progress was last written (ms since 1970). */
   made: number;
   seen: number;
@@ -50,40 +47,60 @@ export interface PlayerStore {
   /** What the store is, for the log. */
   readonly label: string;
   get(key: string): Promise<PlayerRow | null>;
-  /** Makes the row unless there is one of its key: false when there was. */
+  /** Makes the row unless there is a player of its key (a row with a password): false when there was. */
   make(row: PlayerRow): Promise<boolean>;
   /** Changes these fields of the row of `key`. */
   set(key: string, fields: PlayerFields): Promise<void>;
 }
 
+/**
+ * What a browser asks: to make a new name (НОВ ИГРАЧ: `make`, with a password) or to come in
+ * under one (ВХОД), with the password typed or the key of a device it was let in on.
+ */
+export interface Ask {
+  make: boolean;
+  password?: string;
+  device?: string;
+}
+
+/** Why a name was not let in. */
+export type Shut =
+  /** НОВ ИГРАЧ: the name is someone's (theirs too: they come in by ВХОД). */
+  | 'taken'
+  /** ВХОД: no player has the name. */
+  | 'unknown'
+  /** ВХОД: the password is not the name's (or is no password). */
+  | 'password'
+  /** НОВ ИГРАЧ: no password, or one anyone would try first. */
+  | 'weak'
+  /** ВХОД with no password: the name does not know this device (any more), so the password is asked. */
+  | 'device';
+
 export type Opened =
   /** In; `device`: this device's key for the name (`known`: it brought it). */
   | { ok: true; name: string; save: SaveData | null; fresh: boolean; device: string; known: boolean }
-  /** `left`: wrong PINs before the name is shut to other devices (0: this device is not shut out). */
-  | { ok: false; reason: 'pin'; left: number }
-  | { ok: false; reason: 'weak' }
-  | { ok: false; reason: 'locked'; wait: number };
+  | { ok: false; reason: Shut };
 
 /** Waits before a write that failed is tried again (ms); after the last it is given up. */
 const RETRY_MS = [2_000, 10_000, 60_000, 300_000, 900_000];
 
 const SCRYPT = { N: 1 << 14, r: 8, p: 1 };
 
-function derive(pin: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((done, fail) => scrypt(pin, salt, 32, SCRYPT, (err, key) => (err ? fail(err) : done(key))));
+function derive(password: string, salt: Buffer): Promise<Buffer> {
+  return new Promise((done, fail) => scrypt(password, salt, 32, SCRYPT, (err, key) => (err ? fail(err) : done(key))));
 }
 
-/** A PIN as it is kept: `s1$salt$hash`, its hash worked out off the world's thread. */
-export async function hashPin(pin: string): Promise<string> {
+/** A password as it is kept: `s1$salt$hash`, its hash worked out off the world's thread. */
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  return `s1$${salt.toString('base64')}$${(await derive(pin, salt)).toString('base64')}`;
+  return `s1$${salt.toString('base64')}$${(await derive(password, salt)).toString('base64')}`;
 }
 
-export async function pinMatches(pin: string, kept: string): Promise<boolean> {
+export async function passwordMatches(password: string, kept: string): Promise<boolean> {
   const [kind, salt, hash] = kept.split('$');
   if (kind !== 's1' || !salt || !hash) return false;
   const want = Buffer.from(hash, 'base64');
-  const got = await derive(pin, Buffer.from(salt, 'base64'));
+  const got = await derive(password, Buffer.from(salt, 'base64'));
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
@@ -114,50 +131,63 @@ export class Players {
   ) {}
 
   /**
-   * Lets `name` in with `pin` (and the key `device` brings, if any), or says why not; a name
-   * never seen is made, with `brought` as its progress. Throws when the store cannot be
-   * reached, or holds progress for the name that cannot be read (never let in empty: the
-   * next write would put an empty hero over it).
+   * Makes `name` or lets it in, as `ask` says, or says why not: a name is made with no
+   * progress. Throws when the store cannot be reached, or holds progress for the name that
+   * cannot be read (never let in empty: the next write would put an empty hero over it).
    */
-  open(name: string, pin: string, brought: SaveData | null, device = ''): Promise<Opened> {
+  open(name: string, ask: Ask): Promise<Opened> {
     const key = nameKey(name);
     return this.serial(key, async (): Promise<Opened> => {
       const now = this.now();
       let row = await this.store.get(key);
-      if (!row) {
-        if (weakPin(pin)) return { ok: false, reason: 'weak' };
-        const save = brought ? ownSave(brought, name, now) : null;
+      if (row && !row.password) row = null;
+      const { password, device = '' } = ask;
+      if (ask.make) {
+        // a name that is there is taken, whoever asks: НОВ ИГРАЧ never checks a password against it
+        if (row) return { ok: false, reason: 'taken' };
+        if (!isPassword(password) || weakPassword(password, name)) return { ok: false, reason: 'weak' };
         const fresh = newDevice();
-        row = { key, name, pin: await hashPin(pin), save, tries: 0, locks: 0, lockedUntil: 0, made: now, seen: now, devices: [deviceHash(fresh)] };
-        // made by another server a moment ago: this one's PIN is checked against it
-        if (await this.store.make(row)) {
-          if (save) this.kept.set(key, digest(save));
-          return { ok: true, name, save, fresh: true, device: fresh, known: false };
+        const made: PlayerRow = { key, name, password: await hashPassword(password), save: null, made: now, seen: now, devices: [deviceHash(fresh)] };
+        if (await this.store.make(made)) {
+          // whatever a name of the same key left unwritten (one freed since) is not this player's
+          this.unwritten.delete(key);
+          return { ok: true, name, save: null, fresh: true, device: fresh, known: false };
         }
-        row = await this.store.get(key);
-        if (!row) throw new Error(`the player store neither made nor has "${key}"`);
+        // made by another server a moment ago
+        return { ok: false, reason: 'taken' };
       }
-      const devices = row.devices ?? [];
-      const known = !!device && devices.includes(deviceHash(device));
-      if (row.lockedUntil > now && !known) return { ok: false, reason: 'locked', wait: Math.ceil((row.lockedUntil - now) / 60_000) };
-      if (!(await pinMatches(pin, row.pin))) {
-        const tries = row.tries + 1;
-        if (tries < PLAYERS.tries) {
-          await this.store.set(key, { tries });
-          return { ok: false, reason: 'pin', left: PLAYERS.tries - tries };
-        }
-        const locks = row.locks + 1;
-        const minutes = PLAYERS.lockMinutes[Math.min(locks, PLAYERS.lockMinutes.length) - 1]!;
-        await this.store.set(key, { tries: 0, locks, lockedUntil: now + minutes * 60_000 });
-        return known ? { ok: false, reason: 'pin', left: 0 } : { ok: false, reason: 'locked', wait: minutes };
-      }
-      const kept = this.unwritten.get(key) ?? (row.save ? parseSave(row.save) : null);
-      if (row.save && !kept) throw new Error(`the progress kept for "${key}" cannot be read`);
-      const mine = known ? device : newDevice();
-      const fields = known ? {} : { devices: [deviceHash(mine), ...devices].slice(0, PLAYERS.devices) };
-      if (row.tries || row.locks || row.lockedUntil || !known) await this.store.set(key, { tries: 0, locks: 0, lockedUntil: 0, ...fields });
-      if (kept) this.kept.set(key, digest(kept));
-      return { ok: true, name: row.name, save: kept, fresh: false, device: mine, known };
+      if (!row) return { ok: false, reason: 'unknown' };
+      if (password === undefined) return device && row.devices.includes(deviceHash(device)) ? this.letIn(row, device) : { ok: false, reason: 'device' };
+      if (!isPassword(password) || !(await passwordMatches(password, row.password))) return { ok: false, reason: 'password' };
+      return this.letIn(row, device);
+    });
+  }
+
+  /** `row`'s player is in, with what is kept of them; a device it did not know gets a key of its own. */
+  private async letIn(row: PlayerRow, device: string): Promise<Opened> {
+    const { key } = row;
+    const known = !!device && row.devices.includes(deviceHash(device));
+    const kept = this.unwritten.get(key) ?? (row.save ? parseSave(row.save) : null);
+    if (row.save && !kept) throw new Error(`the progress kept for "${key}" cannot be read`);
+    const mine = known ? device : newDevice();
+    if (!known) await this.store.set(key, { devices: [deviceHash(mine), ...row.devices].slice(0, PLAYERS.devices) });
+    if (kept) this.kept.set(key, digest(kept));
+    return { ok: true, name: row.name, save: kept, fresh: false, device: mine, known };
+  }
+
+  /**
+   * Gives `name` a new password (the owner's, for a player who forgot theirs: `npm run
+   * player-password`) and forgets every device it knew: only the new password lets it in.
+   * False when no player has the name. Done by another process than the game server's, it
+   * is not in the server's order of that name's work: best while the player is not coming in.
+   */
+  setPassword(name: string, password: string): Promise<boolean> {
+    const key = nameKey(name);
+    return this.serial(key, async () => {
+      const row = await this.store.get(key);
+      if (!row?.password) return false;
+      await this.store.set(key, { password: await hashPassword(password), devices: [] });
+      return true;
     });
   }
 

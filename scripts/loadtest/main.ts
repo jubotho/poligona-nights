@@ -107,7 +107,7 @@ const rand = (): number => ((rnd = (rnd * 1664525 + 1013904223) >>> 0) / 2 ** 32
 const seats: Seat[] = [];
 for (let i = 0; i < players; i++) {
   const seat = new Seat();
-  seat.receive(g, { t: 'join', name: `bot ${i + 1}`, save: null, touch: false }, new Set(g.slots.map((s) => s.name.toLowerCase())));
+  seat.join(g, `bot ${i + 1}`, null, false, new Set(g.slots.map((s) => s.name.toLowerCase())));
   const s = seat.slot!;
   if (spread > 0 && i > 0) {
     const a = (i / players) * Math.PI * 2;
@@ -149,7 +149,7 @@ for (let i = 0; i < total; i++) {
       const p = seat.slot!.player;
       intents.push([i + 1, { do: 'waypoint', x: p.x + (rand() - 0.5) * 8000 * M, y: p.y + (rand() - 0.5) * 8000 * M, r: 0 }]);
     }
-    seat.receive(g, { t: 'cmd', seq: i + 1, steps: [{ held: keys[k]!, stick: [0, 0], look: [0, 0, 0, 0] }], intents: intents as never }, new Set());
+    seat.receive(g, { t: 'cmd', seq: i + 1, steps: [{ held: keys[k]!, stick: [0, 0], look: [0, 0, 0, 0] }], intents: intents as never });
   });
   watch.take();
   const at = performance.now();

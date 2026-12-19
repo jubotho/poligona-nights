@@ -1507,19 +1507,38 @@ async function sharedChecks() {
     if (b) await p.mouse.click(b.x, b.y);
     return { ctx, p, ok: !!b };
   };
-  /** The name and PIN typed and Enter: 'in', or what the form says when it comes back. */
-  const ask = async (p, name, pin) => {
-    await p.waitForSelector('form input[name=pin]', { timeout: 5000 }).catch(() => {});
+  /**
+   * ВХОД (or НОВ ИГРАЧ: `make`, the password typed twice, the second `again`), the name and the
+   * password, and Enter: 'in', or what the form says is wrong when it comes back. An empty
+   * password: this device's key for the name, as a player's own device comes in.
+   */
+  const ask = async (p, name, password, make = false, again = password) => {
+    await p.waitForSelector('form input[name=password]', { timeout: 5000 }).catch(() => {});
+    await p.click(`form [data-side=${make ? 'make' : 'login'}]`).catch(() => {});
     await p.fill('form input[name=name]', name).catch(() => {});
-    await p.fill('form input[name=pin]', pin).catch(() => {});
+    await p.fill('form input[name=password]', password).catch(() => {});
+    if (make) await p.fill('form input[name=repeat]', again).catch(() => {});
     await p.keyboard.press('Enter');
     return p
-      .waitForFunction(() => (window.__game.shared && window.__me.state === 'playing' ? 'in' : document.querySelector('form')?.textContent.match(/Грешен ПИН|вече играе|заключено|ПИН-ът е|лесно/)?.[0]) || null, null, { timeout: 20000, polling: 100 })
+      .waitForFunction(() => {
+        if (window.__game.shared && window.__me.state === 'playing') return 'in';
+        const note = document.querySelector('form [data-note]');
+        return note?.dataset.wrong === 'true' ? note.textContent : null;
+      }, null, { timeout: 20000, polling: 100 })
       .then((h) => h.jsonValue(), () => 'nothing');
   };
-  const join = async (name, before, pin = '4071') => {
+  /** `ask`, again after the wait the server says while wrong passwords from here slow it down. */
+  const askIn = async (p, ...how) => {
+    let said = await ask(p, ...how);
+    for (let i = 0; i < 4 && /Много грешни пароли/.test(said); i++) {
+      await p.waitForTimeout((Number(said.match(/(\d+) с/)?.[1] ?? 1) + 0.3) * 1000);
+      said = await ask(p, ...how);
+    }
+    return said;
+  };
+  const join = async (name, before, password = 'kotkata') => {
     const { ctx, p, ok } = await opened(before);
-    await ask(p, name, pin);
+    await askIn(p, name, password, true);
     await p.waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && !!window.__me.player.vehicle, null, { timeout: 20000, polling: 100 }).catch(() => {});
     const banner = await p.evaluate(() => window.__me.messages.banner?.title ?? '');
     return { ctx, p, banner, ok: ok && (await p.evaluate(() => window.__game.shared && !!window.__me.player.vehicle)) };
@@ -1555,16 +1574,25 @@ async function sharedChecks() {
     if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
     sessionStorage.setItem('smoke.crumb', '1');
   });
-  const b = await join('Боби', null, '2468');
-  check('shared world: the menu offers it, a name and a PIN and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
-  check('players: a name new to the server is made with its PIN, and told so', a.banner === 'НОВ ИГРАЧ' && /joined: Ана \(new\)/.test(gameLog), JSON.stringify({ banner: a.banner }));
-  // a name plays only once at a time: another device asking for it is told so
+  const b = await join('Боби', null, 'zelenkon');
+  check('shared world: the menu offers it, НОВ ИГРАЧ with a name and a password and you are in your car', a.ok && b.ok, gameLog.trim().split('\n').slice(-2).join(' | '));
+  check('players: НОВ ИГРАЧ makes the name with its password, and says so', a.banner === 'НОВ ИГРАЧ' && /joined: Ана \(new\)/.test(gameLog), JSON.stringify({ banner: a.banner }));
+  // what the form says when something is wrong: every case its own words
   {
     const t = await opened();
-    const said = await ask(t.p, 'боби', '2468');
-    check('players: a name that plays now is not taken by another device', said === 'вече играе', said);
-    const easy = await ask(t.p, 'Цеци', '1111');
-    check('players: a new name is never made with a PIN anyone would try first', easy === 'лесно', easy);
+    const playing = await ask(t.p, 'боби', 'zelenkon');
+    const unknown = await ask(t.p, 'Никой', 'kotkata');
+    const easy = await ask(t.p, 'Цеци', 'qwerty', true);
+    const short = await ask(t.p, 'Цеци', 'kotka', true);
+    const latin = await ask(t.p, 'Цеци', 'котката', true);
+    const twice = await ask(t.p, 'Цеци', 'kotkata', true, 'kotkatx');
+    const taken = await ask(t.p, 'АНА', 'plovdivski', true);
+    const said = { playing, unknown, easy, short, latin, twice, taken };
+    check(
+      'players: the form says plainly what is wrong: the name plays now, no such player, a password too easy, too short, not Latin, not the same twice, the name taken',
+      /„боби“ вече играе/i.test(playing) && /Няма играч „Никой“/.test(unknown) && /познава лесно/.test(easy) && /от 6 до 12/.test(short) && /латински/.test(latin) && /не са еднакви/.test(twice) && /„АНА“ е заето/.test(taken),
+      JSON.stringify(said),
+    );
     await shut(t.ctx);
   }
   const goneLine = gameLog.split('\n').find((l) => l.startsWith('[gone]')) ?? '';
@@ -1892,14 +1920,15 @@ async function sharedChecks() {
   let anaLeft = null;
   // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has
   {
-    const kept = await a.p.evaluate(() => localStorage.getItem('poligona-nights-pins'));
+    const kept = await a.p.evaluate(() => localStorage.getItem('poligona-nights-devices'));
     const cash = await a.p.evaluate(() => window.__me.player.cash);
     await a.p.evaluate(() => (window.__client.frame = () => {}));
-    const t = await opened((pins) => localStorage.setItem('poligona-nights-pins', pins), kept);
+    const t = await opened((devices) => localStorage.setItem('poligona-nights-devices', devices), kept);
     let said = '';
+    // no password typed: the device's own key for the name
     for (let i = 0; i < 8 && said !== 'in'; i++) {
       await t.p.waitForTimeout(1000);
-      said = await ask(t.p, 'Ана', '4071');
+      said = await ask(t.p, 'Ана', '');
     }
     await t.p.waitForFunction(() => window.__me.player.cash > 0, null, { timeout: 10000 }).catch(() => {});
     const now = await t.p.evaluate(() => ({ name: window.__me.name, cash: window.__me.player.cash }));
@@ -1911,20 +1940,58 @@ async function sharedChecks() {
   await shut(a.ctx);
   await shut(b.ctx);
 
-  // Ана comes back on another device: a wrong PIN is refused, the right one brings what the server kept of her
+  // Ана comes back on another device: a wrong password is refused, the right one (once this machine has waited) brings what the server kept of her
+  /** What this device keeps of Ана, for a player who comes after her on it. */
+  let anaDevice = null;
   {
     const t = await opened();
-    const wrong = await ask(t.p, 'ана', '9999');
-    const right = await ask(t.p, 'ана', '4071');
+    const wrong = await ask(t.p, 'ана', 'kotkatx');
+    // two more wrong ones at once, straight over the line: the second is not even checked, this machine waits (the name is not shut)
+    const raw = await t.p.evaluate(async () => {
+      const once = (msg) =>
+        new Promise((done) => {
+          const ws = new WebSocket(new URL('ws', location.href).href.replace(/^http/, 'ws'));
+          ws.onopen = () => ws.send(JSON.stringify(msg));
+          ws.onmessage = (e) => {
+            const m = JSON.parse(e.data);
+            if (m.t === 'refused' || m.t === 'welcome') (done(m), ws.close());
+          };
+          ws.onerror = () => done({ t: 'error' });
+        });
+      const out = [];
+      for (const password of ['kotkaty', 'kotkatz']) out.push(await once({ t: 'join', name: 'Ана', password, touch: false }));
+      return out;
+    });
+    let slowed = '';
+    const right = await (async () => {
+      let said = await ask(t.p, 'ана', 'kotkata');
+      for (let i = 0; i < 4 && /Много грешни пароли/.test(said); i++) {
+        slowed = said;
+        await t.p.waitForTimeout((Number(said.match(/(\d+) с/)?.[1] ?? 1) + 0.3) * 1000);
+        said = await ask(t.p, 'ана', 'kotkata');
+      }
+      return said;
+    })();
+    check(
+      'players: wrong passwords slow down the machine they come from, a little more each time, and the form says how long; the name is never shut',
+      raw.some((r) => r.reason === 'slow' && r.wait >= 1) && /Много грешни пароли оттук\. Опитай пак след \d+ с/.test(slowed) && right === 'in',
+      JSON.stringify({ raw, slowed, right }),
+    );
     await t.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
-    const back = await t.p.evaluate(() => ({ name: window.__me.name, time: window.__me.stats.n.time ?? 0, earned: window.__me.stats.seen.achievement?.length ?? 0, banner: window.__me.messages.banner?.title ?? '', pins: localStorage.getItem('poligona-nights-pins') }));
+    const back = await t.p.evaluate(() => ({
+      name: window.__me.name, time: window.__me.stats.n.time ?? 0, earned: window.__me.stats.seen.achievement?.length ?? 0, banner: window.__me.messages.banner?.title ?? '',
+      devices: localStorage.getItem('poligona-nights-devices') ?? '',
+      // the password itself is never kept in the browser
+      kept: Object.keys(localStorage).some((k) => localStorage.getItem(k)?.includes('kotkata')),
+    }));
     const files = existsSync(`${outDir}/players`) ? readdirSync(`${outDir}/players`).length : 0;
     const kept = (await health())?.kept;
     check(
-      'players: a wrong PIN is refused; the right one, on another device, brings the progress the server kept',
-      wrong === 'Грешен ПИН' && right === 'in' && back.name === 'Ана' && back.time >= told.time && back.earned >= told.earned && back.banner !== 'НОВ ИГРАЧ' && /"ана":\{"pin":"4071","device":"[\w-]{10,}"\}/.test(back.pins ?? '') && files >= 2 && kept?.failed === 0,
+      'players: ВХОД with a wrong password is refused; the right one, on another device, brings the progress the server kept, and the device keeps a key for it, never the password',
+      /Грешна парола за „ана“/.test(wrong) && right === 'in' && back.name === 'Ана' && back.time >= told.time && back.earned >= told.earned && back.banner !== 'НОВ ИГРАЧ' && /^\{"ана":"[\w-]{10,}"\}$/.test(back.devices) && !back.kept && files >= 2 && kept?.failed === 0,
       JSON.stringify({ wrong, right, ...back, files, kept }),
     );
+    anaDevice = { name: await t.p.evaluate(() => localStorage.getItem('poligona-nights-name')), devices: back.devices, time: back.time };
     // she closed her page in her car somewhere in the city: she comes back there, in the same car (not at the start)
     const here = await toldPlace(t.p, anaLeft);
     check('players: closing the page and coming back, a player is where they were, in the same car', (anaLeft?.x || anaLeft?.y) && apart(here, anaLeft) < 6 && here.car === anaLeft?.car, JSON.stringify({ left: anaLeft, here, metres: +apart(here, anaLeft).toFixed(1) }));
@@ -1944,9 +2011,32 @@ async function sharedChecks() {
       .then(() => 'in', () => 'not back');
     const after = await toldPlace(t.p, moved);
     check(
-      'players: the server stops and starts again: the page comes back in by itself, where the player was when it stopped, in the same car',
+      'players: the server stops and starts again: the page comes back in by itself with its key (never slowed by the wrong passwords from here), where the player was when it stopped, in the same car',
       stopped === 0 && again === 'in' && apart(moved, here) > 2 && apart(after, moved) < 6 && after.car === moved.car,
       JSON.stringify({ stopped, again, drove: +apart(moved, here).toFixed(1), metres: +apart(after, moved).toFixed(1), car: [moved.car, after.car] }),
+    );
+    await shut(t.ctx);
+  }
+
+  // a new player on the device Ана played on: the form opens on ВХОД for her, and НОВ ИГРАЧ starts from nothing
+  {
+    const t = await opened(({ name, devices }) => {
+      localStorage.setItem('poligona-nights-name', name);
+      localStorage.setItem('poligona-nights-devices', devices);
+    }, anaDevice);
+    await t.p.waitForSelector('form input[name=password]', { timeout: 5000 }).catch(() => {});
+    const form = await t.p.evaluate(() => ({
+      login: document.querySelector('form [data-side=login]')?.getAttribute('aria-pressed') === 'true',
+      name: document.querySelector('form input[name=name]')?.value,
+      password: document.querySelector('form input[name=password]')?.placeholder,
+    }));
+    const said = await askIn(t.p, 'Вики', 'plovdivski', true);
+    await t.p.waitForFunction(() => (window.__me.stats.n.time ?? 0) > 0, null, { timeout: 10000 }).catch(() => {});
+    const viki = await t.p.evaluate(() => ({ name: window.__me.name, banner: window.__me.messages.banner?.title ?? '', time: window.__me.stats.n.time ?? 0, earned: window.__me.stats.seen.achievement ?? [], met: window.__me.stats.seen.player ?? [], quests: window.__me.quests.completed.size }));
+    check(
+      'players: a device Ана played on opens on ВХОД for her, no password asked; a new player on it starts from nothing (none of her stats or achievements)',
+      form.login && form.name === 'Ана' && form.password === 'запомнена тук' && said === 'in' && viki.name === 'Вики' && viki.banner === 'НОВ ИГРАЧ' && viki.time < anaDevice.time / 2 && !viki.earned.includes('two.meet1') && viki.met.length === 0 && viki.quests === 0,
+      JSON.stringify({ form, said, ...viki, earned: viki.earned.length, her: anaDevice.time }),
     );
     await shut(t.ctx);
   }
@@ -1974,21 +2064,28 @@ async function sharedChecks() {
     });
     await p.screenshot({ path: `${outDir}/10-phone-name.jpg`, type: 'jpeg', quality: 80 });
     check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits, JSON.stringify(typed));
-    // the PIN on the same keyboard, turned to digits
-    await p.tap('form input[name=pin]').catch(() => {});
-    for (const k of ['3', '9', '1', '7', '5']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
-    const pinPad = await p.evaluate(() => {
-      const f = document.querySelector('form input[name=pin]');
-      const masked = f?.type === 'password' || getComputedStyle(f).getPropertyValue('-webkit-text-security') === 'disc';
-      return { pin: f?.value, readOnly: !!f?.readOnly, masked, keys: document.querySelectorAll('form [data-key]').length };
+    // the password on the same keyboard, turned to small Latin letters, and again in the field under it
+    const make = await p.evaluate(() => document.querySelector('form [data-side=make]')?.getAttribute('aria-pressed') === 'true');
+    await p.tap('form input[name=password]').catch(() => {});
+    for (const k of [...'kotkata']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    await p.tap('form input[name=repeat]').catch(() => {});
+    for (const k of [...'kotkata']) await p.tap(`form [data-key="${k}"]`).catch(() => {});
+    const pad = await p.evaluate(() => {
+      const f = document.querySelector('form input[name=password]');
+      const keys = [...document.querySelectorAll('form [data-key]')];
+      return {
+        password: f?.value, again: document.querySelector('form input[name=repeat]')?.value, readOnly: !!f?.readOnly, masked: f?.type === 'password',
+        keys: keys.length, letters: keys.every((k) => /^[a-z]$/.test(k.dataset.key) || k.dataset.key === 'erase'),
+        fits: keys.every((k) => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 28; }),
+      };
     });
-    await p.screenshot({ path: `${outDir}/10b-phone-pin.jpg`, type: 'jpeg', quality: 80 });
-    check('phone: the PIN is typed on the same keyboard, digits only, four of them, hidden', pinPad.pin === '3917' && pinPad.readOnly && pinPad.masked && pinPad.keys === 11, JSON.stringify(pinPad));
+    await p.screenshot({ path: `${outDir}/10b-phone-password.jpg`, type: 'jpeg', quality: 80 });
+    check('phone: a new player (no name kept: НОВ ИГРАЧ) types the password twice on the same keyboard, small Latin letters only, hidden, and it fits', make && pad.password === 'kotkata' && pad.again === 'kotkata' && pad.readOnly && pad.masked && pad.keys === 27 && pad.letters && pad.fits, JSON.stringify({ make, ...pad }));
     await p.tap('form button[type=submit]').catch(() => {});
     const joined = await p
       .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
-    check('phone: ВЛЕЗ takes you into the shared world under that name', joined);
+    check('phone: СЪЗДАЙ takes a new player into the shared world under that name', joined);
     // the players page by touch: ❚❚, ИГРАЧИТЕ, their own row opens their profile, НАЗАД back to the list, НАЗАД to the pause screen
     const tapOn = async (id) => {
       const r = await p.evaluate((id) => (window.__me.ui.buttons.find((b) => b.id === id) ?? window.__me.ui.touch?.buttons.find((b) => b.def.id === id))?.rect, id);

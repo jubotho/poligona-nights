@@ -6,25 +6,28 @@ import { TEXT } from '../data/text';
  * the phone's keyboard, which lying sideways can cover the whole page. It writes into
  * `field` (kept read-only, so the phone's keyboard never comes up). A name starts with a
  * capital, and so does each word after a space; ⇧ makes the next letter the other case.
- * `aim` turns it to another field (a PIN: digits only). Layouts and sizes: `NAME_KEYBOARD`
- * (`src/data/phone.ts`).
+ * `aim` turns it to another field (a password: small Latin letters only, no capitals, no
+ * space). Layouts and sizes: `NAME_KEYBOARD` (`src/data/phone.ts`).
  */
-export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChange: () => void): { el: HTMLElement; dispose: () => void; aim: (field: HTMLInputElement, maxLength: number, digits: boolean) => void } {
+export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChange: () => void): { el: HTMLElement; dispose: () => void; aim: (field: HTMLInputElement, maxLength: number, password: boolean) => void } {
   let field = first,
     max = maxLength,
-    digits = false;
+    password = false;
   const pad = document.createElement('div');
   pad.style.cssText = 'display:flex;flex-direction:column;gap:5px;width:100%;box-sizing:border-box;margin-top:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation;';
   let layout = 0;
   /** ⇧ pressed for the next letter (it turns the automatic capital off too). */
   let shift = false;
   const capital = (): boolean => {
+    if (password) return false;
     const auto = field.value === '' || field.value.endsWith(' ');
     return auto !== shift;
   };
   const keyH = (): number => {
-    const rows = digits ? 1 : NAME_KEYBOARD.layouts[layout]!.rows.length + 1;
-    const room = (window.visualViewport?.height ?? window.innerHeight) - 90;
+    const rows = password ? NAME_KEYBOARD.password.length : NAME_KEYBOARD.layouts[layout]!.rows.length + 1;
+    // the room under the form: from where the keys start, once they are in the page
+    const above = pad.isConnected ? pad.getBoundingClientRect().top - (window.visualViewport?.offsetTop ?? 0) : 90;
+    const room = (window.visualViewport?.height ?? window.innerHeight) - above - 6;
     return Math.max(30, Math.min(NAME_KEYBOARD.keyHeight, Math.floor(room / rows) - 5));
   };
   const key = (label: string, id: string, grow: number, press: () => void, dark = false): HTMLButtonElement => {
@@ -45,7 +48,7 @@ export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChang
   };
   const type = (ch: string): void => {
     if ([...field.value].length >= max) return;
-    field.value += !digits && capital() ? ch.toLocaleUpperCase('bg') : ch;
+    field.value += capital() ? ch.toLocaleUpperCase('bg') : ch;
     shift = false;
     onChange();
   };
@@ -59,12 +62,15 @@ export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChang
     const def = NAME_KEYBOARD.layouts[layout]!;
     const up = capital();
     pad.replaceChildren();
-    if (digits) {
-      const line = document.createElement('div');
-      line.style.cssText = 'display:flex;gap:5px;justify-content:center;';
-      for (const ch of NAME_KEYBOARD.digits) line.append(key(ch, ch, 1, () => type(ch)));
-      line.append(erase());
-      pad.append(line);
+    if (password) {
+      // the letters only, ⌫ at the end of the last row
+      NAME_KEYBOARD.password.forEach((row, i) => {
+        const line = document.createElement('div');
+        line.style.cssText = 'display:flex;gap:5px;justify-content:center;';
+        for (const ch of row) line.append(key(ch, ch, 1, () => type(ch)));
+        if (i === NAME_KEYBOARD.password.length - 1) line.append(erase());
+        pad.append(line);
+      });
       return;
     }
     for (const row of def.rows) {
@@ -93,10 +99,10 @@ export function nameKeyboard(first: HTMLInputElement, maxLength: number, onChang
   window.addEventListener('resize', draw);
   return {
     el: pad,
-    aim: (to, most, onlyDigits) => {
+    aim: (to, most, secret) => {
       field = to;
       max = most;
-      digits = onlyDigits;
+      password = secret;
       shift = false;
       draw();
     },

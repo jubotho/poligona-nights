@@ -8,7 +8,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
 import { emptyStats, parseSave } from '../src/core/SaveSystem';
-import { NET } from '../src/data/net';
+import { PLAYERS } from '../src/data/net';
 import type { SaveStats } from '../src/core/SaveSystem';
 import { STAT_PAGE } from '../src/data/stats';
 import { VEHICLES } from '../src/data/vehicles';
@@ -175,14 +175,14 @@ describe('the save', () => {
     expect(save('nope')).toEqual(emptyStats());
   });
 
-  it('the largest it keeps still goes to the server whole on joining', () => {
+  it('the largest it keeps still fits whole in one row of the players\' store', () => {
     const key = (i: number): string => `drive.def.${'x'.repeat(50)}${i}`.slice(-60);
     const many = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [key(i), 123456789.123]));
     const names = Array.from({ length: 60000 }, (_, i) => `${i}`.padStart(40, 'ж'));
     const s = save({ n: many, best: many, seen: Object.fromEntries(Array.from({ length: 40 }, (_, k) => [`kind${k}`, names])) });
-    const json = JSON.stringify({ t: 'join', name: 'x'.repeat(40), save: { version: 1, cash: 1e9, stats: s }, touch: false });
-    // as the line carries it (UTF-8), with room for the rest of a save
-    expect(new TextEncoder().encode(json).length).toBeLessThan(NET.maxMessage * 0.85);
+    const json = JSON.stringify({ name: 'x'.repeat(40), version: 1, cash: 1e9, stats: s });
+    // as it is written (UTF-8), with room for the rest of a save
+    expect(new TextEncoder().encode(json).length).toBeLessThan(PLAYERS.saveBytes * 0.85);
   });
 });
 

@@ -8,30 +8,50 @@ export const PLAYER_MARKS = { max: 20, near: 14, color: '#a9adb6' };
 
 /**
  * The players the game server remembers (`server/players.ts`): a name and the player's own
- * PIN of `pinDigits` digits, made the first time the name comes (never with a PIN anyone
- * would try first: the same digit, a run, or one of `common`); their progress, and where
- * they are (`game/Whereabouts.ts`), is kept on the server, written `keepEvery` seconds while
- * they play (one player a second: up to `NET.maxPlayers` of them, each within about
- * `keepEvery`; at once after a mission, an achievement or a car), when they go and when the
- * server stops. After `tries` wrong PINs in a row the name is shut
- * for the next of `lockMinutes` (the last from then on) to every device but the `devices`
- * it was last let in on, until the right PIN comes.
+ * password, `password.min` to `password.max` small Latin letters (a–z: the same on every
+ * keyboard; capitals typed are taken as small), made by НОВ ИГРАЧ (never with a password
+ * anyone would try first: one letter or a short run of them over and over, a run of the
+ * alphabet or of a keyboard's row, the name itself, also as `latin` letters, or one of
+ * `common`) and let in by ВХОД with it. A player starts from nothing: nothing of a
+ * browser's comes with a new name.
+ * Their progress, and where they are (`game/Whereabouts.ts`), is kept on the server, written
+ * `keepEvery` seconds while they play (one player a second: up to `NET.maxPlayers` of them,
+ * each within about `keepEvery`; at once after a mission, an achievement or a car), when
+ * they go and when the server stops. Each of the `devices` a name was last let in on gets a
+ * key of its own, which lets it in again without the password.
+ *
+ * No name is ever shut: a wrong password slows down only the address it came from, whose
+ * next try at a password is taken `slow[n]` seconds after its nth wrong one (the last from
+ * then on), until it has tried none for `forgetMinutes`.
+ *
+ * A save, as JSON, stays under `saveBytes`: it is kept whole in one row of the store
+ * (DynamoDB takes 400 KB a row; it is kept gzipped).
  */
 export const PLAYERS = {
-  pinDigits: 4,
-  common: ['1212', '1122', '6969', '2580', '0852', '1004', '1313', '2020', '1010', '2121'],
-  tries: 5,
-  lockMinutes: [1, 5, 15, 60, 24 * 60],
+  password: { min: 6, max: 12 },
+  common: [
+    'password', 'passwort', 'parola', 'parolata', 'iloveyou', 'obicham', 'monkey', 'dragon', 'letmein', 'football', 'futbol',
+    'sunshine', 'princess', 'welcome', 'master', 'secret', 'shadow', 'superman', 'batman', 'pokemon', 'minecraft', 'fortnite',
+    'roblox', 'bulgaria', 'sofiya', 'poligona', 'nights', 'levski', 'cskasofia', 'google', 'facebook', 'qwerty', 'qwertz',
+  ],
+  /** Bulgarian letters as Latin ones (the official way): a name in Cyrillic, as it would be typed for a password. */
+  latin: {
+    а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p',
+    р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya',
+  } as Record<string, string>,
+  slow: [0, 1, 2, 4, 8, 15, 30],
+  forgetMinutes: 15,
   devices: 8,
   keepEvery: 20,
+  saveBytes: 256 * 1024,
 };
 
 /** How the shared world travels between the game server and the players' browsers (`src/net/`). */
 export const NET = {
   /** Snapshots of the world each second, to each player (the server steps at 60 Hz). */
   snapshotHz: 30,
-  /** The largest message the game server takes from a browser (bytes): joining brings the whole save. */
-  maxMessage: 256 * 1024,
+  /** The largest message the game server takes from a browser (bytes): a second of steps is a few KB, and joining brings no save. */
+  maxMessage: 64 * 1024,
   /** Snapshots between telling a player what changed of their stats (`net/statsTold.ts`). */
   statsEvery: 15,
   /** Snapshots between telling a player what changed of the others' profiles (`who`; a title chosen, at once). */

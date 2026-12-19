@@ -465,7 +465,7 @@ describe('a browser in the shared world, holding only the map round its player',
     g.shared = true;
     g.resetWorld();
     const seat = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.join(g, 'Ана', null, false, new Set());
     const told = { payphones: g.payphones, rooms: g.rooms.told(), sights: g.sights.tell() };
 
     // the browser: the cells round the start, and what the server's welcome told (as it comes over the line)
@@ -489,7 +489,7 @@ describe('a browser in the shared world, holding only the map round its player',
     const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     let clock = 0;
     const client = new SharedClient(c, me, net, () => clock);
     const deliver = (): void => {

@@ -43,7 +43,7 @@ const news = () => ({ cues: [], booms: [], pops: [] });
 function run(g: Game, seats: Seat[], seconds: number, held: StepCmd['held'][]): void {
   let seq = 1;
   for (let i = 0; i < seconds * 60; i++) {
-    seats.forEach((s, k) => s.receive(g, { t: 'cmd', seq, steps: [step(held[k] ?? [])], intents: [] }, new Set()));
+    seats.forEach((s, k) => s.receive(g, { t: 'cmd', seq, steps: [step(held[k] ?? [])], intents: [] }));
     seq++;
     for (const s of seats) s.beforeStep();
     g.uiTime += 1 / 60;
@@ -128,8 +128,8 @@ describe('the shared world', () => {
   it('takes two players by name; each drives their own car by the commands they send', () => {
     const g = sharedWorld();
     const a = new Seat(), b = new Seat();
-    expect(a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set())).toBe('joined');
-    expect(b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']))).toBe('joined');
+    expect(a.join(g, 'Ана', null, false, new Set())).toBe('joined');
+    expect(b.join(g, 'Боби', null, false, new Set(['ана']))).toBe('joined');
     const ca = a.slot!.player.vehicle!, cb = b.slot!.player.vehicle!;
     expect(ca).toBeTruthy();
     expect(cb).toBeTruthy();
@@ -144,8 +144,8 @@ describe('the shared world', () => {
   it('a snapshot tells a player the world around them and only what is theirs', () => {
     const g = sharedWorld();
     const a = new Seat(), b = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set());
     run(g, [a, b], 1, [['up'], []]);
     const s1 = a.snapshot(g, news())!;
     expect(s1.me.body[0]).toBe(a.slot!.player.id);
@@ -164,9 +164,9 @@ describe('the shared world', () => {
     const g = sharedWorld();
     const a = new Seat();
     const bad = [null, 7, 'x', [], { t: 'cmd', seq: 1, steps: [null, 3, 'x'], intents: [null, [1], [1, { do: 'choose', i: 'x' }]] }];
-    for (const m of bad) expect(() => a.receive(g, m as never, new Set())).not.toThrow();
-    a.receive(g, { t: 'join', name: 'Ана', save: { version: 1, cash: 10, flags: 'x', stats: 'y', completedQuests: [1, 'q1'] }, touch: false } as never, new Set());
-    for (const m of bad) expect(() => a.receive(g, m as never, new Set())).not.toThrow();
+    for (const m of bad) expect(() => a.receive(g, m as never)).not.toThrow();
+    a.join(g, 'Ана', { version: 1, cash: 10, flags: 'x', stats: 'y', completedQuests: [1, 'q1'] } as never, false, new Set());
+    for (const m of bad) expect(() => a.receive(g, m as never)).not.toThrow();
     expect(() => run(g, [a], 2, [['up']])).not.toThrow();
     expect(a.slot!.flags).toEqual({});
     expect(a.slot!.stats).toEqual({ n: expect.any(Object), best: expect.any(Object), seen: expect.any(Object) });
@@ -175,7 +175,7 @@ describe('the shared world', () => {
   it('a page that goes quiet lets go of its keys: the car rolls to a stop', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     run(g, [a], 2, [['up']]);
     for (let i = 0; i < 6 * 60; i++) {
       a.beforeStep();
@@ -185,11 +185,11 @@ describe('the shared world', () => {
     expect(Math.abs(a.slot!.player.vehicle!.speed)).toBeLessThan(0.5 * 14);
   });
 
-  it('a save brought along gives the player their money and missions', () => {
+  it('the progress the server keeps gives the player their money and missions', () => {
     const g = sharedWorld();
     const a = new Seat();
     const save = { version: 1, cash: 12345, completedQuests: ['q1'], flags: { x: 1 }, stats: {}, muted: false, garage: [], savedAt: 0 };
-    a.receive(g, { t: 'join', name: 'Ана', save: save as never, touch: false }, new Set());
+    a.join(g, 'Ана', save as never, false, new Set());
     expect(a.slot!.player.cash).toBe(12345);
     expect(a.slot!.quests.completed.has('q1')).toBe(true);
   });
@@ -199,8 +199,8 @@ describe('the shared world', () => {
     // together, late. What is drawn in the past may stand still for that moment; it must not jump back
     const g = sharedWorld();
     const seat = new Seat(), other = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    seat.join(g, 'Ана', null, false, new Set());
+    other.join(g, 'Боби', null, false, new Set(['ана']));
     // Боби drives off down the boulevard, well away from Ана: drawn in the past on her screen, not moved on ahead
     const far = other.slot!.player.vehicle!;
     const heading = far.angle;
@@ -214,7 +214,7 @@ describe('the shared world', () => {
     const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     let clock = 0;
     const client = new SharedClient(c, me, net, () => clock);
     const held: ServerMsg[] = [];
@@ -226,7 +226,7 @@ describe('the shared world', () => {
       clock += 1 / 60;
       client.step(1 / 60);
       client.frame(1 / 60);
-      other.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] }, new Set());
+      other.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] });
       seat.beforeStep();
       other.beforeStep();
       g.uiTime += 1 / 60;
@@ -254,14 +254,14 @@ describe('the shared world', () => {
   it('a browser knows its player by the server\'s id, and drives its car at once, before the server answers', () => {
     const g = sharedWorld();
     const seat = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.join(g, 'Ана', null, false, new Set());
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
     const input = new InputManager(null);
     const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     const client = new SharedClient(c, me, net, () => 0);
     const snap = seat.snapshot(g, news());
     for (const h of handlers) h(snap!);
@@ -276,8 +276,8 @@ describe('the shared world', () => {
   it('one rides in another\'s car: in beside them, only the driver drives, out once it stands', () => {
     const g = sharedWorld();
     const a = new Seat(), b = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set(['ана']));
     const ana = a.slot!, bobi = b.slot!;
     const car = ana.player.vehicle!;
     // Боби gets out of his car and walks up to Ана's: F asks to ride with her
@@ -286,8 +286,8 @@ describe('the shared world', () => {
     bobi.player.place(door.x, door.y, 0);
     let seq = 1;
     const tick = (heldA: StepCmd['held'], heldB: StepCmd['held'], intentB: Intent | null = null): void => {
-      a.receive(g, { t: 'cmd', seq, steps: [step(heldA)], intents: [] }, new Set());
-      b.receive(g, { t: 'cmd', seq, steps: [step(heldB)], intents: intentB ? [[seq, intentB]] : [] }, new Set());
+      a.receive(g, { t: 'cmd', seq, steps: [step(heldA)], intents: [] });
+      b.receive(g, { t: 'cmd', seq, steps: [step(heldB)], intents: intentB ? [[seq, intentB]] : [] });
       seq++;
       a.beforeStep();
       b.beforeStep();
@@ -324,8 +324,8 @@ describe('the shared world', () => {
   it('a browser riding in another player\'s car shows it where the server has it, driven by its driver', () => {
     const g = sharedWorld();
     const seat = new Seat(), driver = new Seat();
-    driver.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    seat.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    driver.join(g, 'Ана', null, false, new Set());
+    seat.join(g, 'Боби', null, false, new Set(['ана']));
     const car = driver.slot!.player.vehicle!;
     seat.slot!.vehicleUse.leave(true);
     seat.slot!.player.place(car.x, car.y + (car.halfW + 1 * 14), 0);
@@ -338,7 +338,7 @@ describe('the shared world', () => {
     const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     let clock = 0;
     const client = new SharedClient(c, me, net, () => clock);
     const deliver = (): void => {
@@ -356,7 +356,7 @@ describe('the shared world', () => {
       clock += 1 / 60;
       client.step(1 / 60);
       client.frame(1 / 60);
-      driver.receive(g, { t: 'cmd', seq: i + 2, steps: [step(i < 150 ? ['up'] : [])], intents: [] }, new Set());
+      driver.receive(g, { t: 'cmd', seq: i + 2, steps: [step(i < 150 ? ['up'] : [])], intents: [] });
       seat.beforeStep();
       driver.beforeStep();
       g.uiTime += 1 / 60;
@@ -375,8 +375,8 @@ describe('the shared world', () => {
   it('a browser moves its own car ahead of the server and draws the world and the others as told', () => {
     const g = sharedWorld();
     const seat = new Seat(), other = new Seat();
-    other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set(['боби']));
+    other.join(g, 'Боби', null, false, new Set());
+    seat.join(g, 'Ана', null, false, new Set(['боби']));
 
     // the browser: its own game, nothing in it but what the server tells
     const c = new Game(world, new AudioSynth(), 1);
@@ -385,7 +385,7 @@ describe('the shared world', () => {
     const me = c.addSlotAsIs({ input, audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     let clock = 0;
     const client = new SharedClient(c, me, net, () => clock);
     // the browser's game holds nothing of its own street, only what the server sends
@@ -428,13 +428,13 @@ describe('the shared world', () => {
   it('a car\'s dents and lost parts reach the browser exactly, once each time they change, and only from the server', () => {
     const g = sharedWorld();
     const seat = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.join(g, 'Ана', null, false, new Set());
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
     const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
     me.state = 'playing';
     const handlers: ((m: ServerMsg) => void)[] = [];
-    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m, new Set()) } as unknown as NetClient;
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
     new SharedClient(c, me, net, () => 0);
     const deliver = (): Snapshot => {
       const snap = structuredClone(seat.snapshot(g, news())!);
@@ -477,7 +477,7 @@ describe('the shared world', () => {
     const g = sharedWorld();
     const seat = new Seat();
     const brought = { version: 1, savedAt: 1, cash: 20000, completedQuests: ['intro'], flags: {}, stats: {}, hour: 12, day: 1, muted: false, garage: [] };
-    seat.receive(g, { t: 'join', name: 'Ана', save: brought as never, touch: false }, new Set());
+    seat.join(g, 'Ана', brought as never, false, new Set());
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
     const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
@@ -506,8 +506,8 @@ describe('the shared world', () => {
     const g = sharedWorld();
     g.sights.load(SIGHTS, world.roads);
     const [a, b] = [new Seat(), new Seat()];
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    b.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set());
     const s = a.slot!;
     s.vehicleUse.leave(true);
     const m = [...g.sights.byId.values()].find((x) => x.kind === 'monument' && x.name === 'Димитър Списаревски')!;
@@ -518,8 +518,8 @@ describe('the shared world', () => {
     a.snapshot(g, news());
     b.snapshot(g, news());
     // the next step of the 30 run sent, with the shutter in it
-    a.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [[31, { do: 'snap', yaw, pitch: -0.2, dist: 3.4 }]] }, new Set());
-    b.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [] }, new Set());
+    a.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [[31, { do: 'snap', yaw, pitch: -0.2, dist: 3.4 }]] });
+    b.receive(g, { t: 'cmd', seq: 31, steps: [step([])], intents: [] });
     for (const x of [a, b]) x.beforeStep();
     g.step(1 / 60);
     for (const x of [a, b]) x.afterStep();
@@ -532,14 +532,14 @@ describe('the shared world', () => {
     // what a player is told names their device's controls: the server knows a phone from its join
     expect(s.input.touch).toBe(false);
     const c = new Seat();
-    c.receive(g, { t: 'join', name: 'Вики', save: null, touch: true }, new Set());
+    c.join(g, 'Вики', null, true, new Set());
     expect(c.slot!.input.touch).toBe(true);
   });
 
   it('a car bought is told with the money it cost, in the same snapshot', () => {
     const g = sharedWorld();
     const seat = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.join(g, 'Ана', null, false, new Set());
     const s = seat.slot!;
     expect(seat.snapshot(g, news())!.me.garage).toEqual([]);
     expect(seat.snapshot(g, news())!.me.garage).toBeUndefined();
@@ -558,8 +558,8 @@ describe('the shared world', () => {
   it('on a slow line a knock happens in the browser when the cars touch, to both cars, and agrees with the server', () => {
     const g = sharedWorld();
     const seat = new Seat(), other = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
-    other.receive(g, { t: 'join', name: 'Боби', save: null, touch: false }, new Set(['ана']));
+    seat.join(g, 'Ана', null, false, new Set());
+    other.join(g, 'Боби', null, false, new Set(['ана']));
     // Боби's car stands 16 m ahead of Ана's, a little across the road
     const ca = seat.slot!.player.vehicle!, cb = other.slot!.player.vehicle!;
     cb.place(ca.x + Math.cos(ca.angle) * 16 * 14, ca.y + Math.sin(ca.angle) * 16 * 14, ca.angle + 0.5);
@@ -579,7 +579,7 @@ describe('the shared world', () => {
     const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => up.push({ at: t + LAG, m: structuredClone(m) }) } as unknown as NetClient;
     const client = new SharedClient(c, me, net, () => t / 60);
     const serve = (): void => {
-      while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.m, new Set());
+      while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.m);
       seat.beforeStep();
       other.beforeStep();
       g.uiTime += 1 / 60;
@@ -636,12 +636,12 @@ describe('the shared world', () => {
   it('a step of commands that comes late is not played late: the steps after it stay where they are', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     let seq = 1;
     /** `n` steps of commands at once, a horn pressed before each of the steps in `horns`. */
     const send = (n: number, held: StepCmd['held'] = ['up'], horns: number[] = []): void => {
       const intents = horns.map((i): [number, { do: 'horn' }] => [seq + i, { do: 'horn' }]);
-      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step(held)), intents }, new Set());
+      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step(held)), intents });
       seq += n;
     };
     let steps = 0;
@@ -688,7 +688,7 @@ describe('the shared world', () => {
   it('the keys of a step that came late still count: the player braked while the line stalled', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     run(g, [a], 3, [['up']]);
     const car = a.slot!.player.vehicle!;
     const fast = car.speed;
@@ -700,7 +700,7 @@ describe('the shared world', () => {
     };
     // five steps with nothing from the player, who meanwhile let go and braked
     for (let i = 0; i < 5; i++) tick();
-    a.receive(g, { t: 'cmd', seq: 181, steps: Array.from({ length: 5 }, () => step(['action'])), intents: [] }, new Set());
+    a.receive(g, { t: 'cmd', seq: 181, steps: Array.from({ length: 5 }, () => step(['action'])), intents: [] });
     expect(a.takeStats()).toMatchObject({ late: 5, changed: 1 });
     // no more comes for a few steps: the server holds what the newest of them held
     for (let i = 0; i < 10; i++) tick();
@@ -710,13 +710,13 @@ describe('the shared world', () => {
   it('a browser that runs ahead has every step played in order, and is told how far ahead it is', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     a.slot!.vehicleUse.leave(true);
     const p = a.slot!.player;
     let seq = 1;
     const send = (n = 1): void => {
       const intents = Array.from({ length: n }, (_, i) => seq + i).filter((q) => q === 7 || q === 37).map((q): [number, { do: 'jump' }] => [q, { do: 'jump' }]);
-      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step([])), intents }, new Set());
+      a.receive(g, { t: 'cmd', seq, steps: Array.from({ length: n }, () => step([])), intents });
       seq += n;
     };
     const tick = (): void => {
@@ -763,10 +763,10 @@ describe('the shared world', () => {
   it('a page that fell far behind the world is tied to it anew; one a little behind is told so', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     let seq = 1;
     const send = (): void => {
-      a.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] }, new Set());
+      a.receive(g, { t: 'cmd', seq: seq++, steps: [step(['up'])], intents: [] });
     };
     const tick = (): void => {
       a.beforeStep();
@@ -808,13 +808,13 @@ describe('the shared world', () => {
   it('a slow page that sends its steps in bunches has every one played', () => {
     const g = sharedWorld();
     const a = new Seat();
-    a.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    a.join(g, 'Ана', null, false, new Set());
     let seq = 1;
     let first = 0;
     // twenty frames a second: three steps at a time, every third step
     for (let i = 0; i < 4 * 60; i++) {
       if (i % 3 === 0) {
-        a.receive(g, { t: 'cmd', seq, steps: [step(['up']), step(['up']), step(['up'])], intents: [] }, new Set());
+        a.receive(g, { t: 'cmd', seq, steps: [step(['up']), step(['up']), step(['up'])], intents: [] });
         seq += 3;
       }
       a.beforeStep();
@@ -854,7 +854,7 @@ describe('the pace of a browser in the shared world', () => {
     const { seconds, fps = 60, frameJitter = 2, clock = 1, delay = 30, jitter = 8, spike = 0, freezeAt = -1, freeze = 0, holdAt = -1, hold = 0, paced = true } = o;
     const g = sharedWorld();
     const seat = new Seat();
-    seat.receive(g, { t: 'join', name: 'Ана', save: null, touch: false }, new Set());
+    seat.join(g, 'Ана', null, false, new Set());
     let seed = 12345;
     const rand = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
     const lineDelay = (): number => delay + rand() * jitter + (spike && rand() < 0.02 ? rand() * spike : 0);
@@ -873,7 +873,7 @@ describe('the pace of a browser in the shared world', () => {
     const marks: { t: number; starved: number; late: number; dropped: number; retied: number; steps: number; most: number }[] = [];
     const total = { starved: 0, late: 0, dropped: 0, retied: 0, steps: 0, most: -Infinity };
     for (let t = 0; t < seconds * 1000; t++) {
-      while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.msg, new Set());
+      while (up.length && up[0]!.at <= t) seat.receive(g, up.shift()!.msg);
       if (t >= nextStep) {
         nextStep += STEP_MS;
         seat.beforeStep();
