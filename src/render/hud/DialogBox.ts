@@ -6,6 +6,9 @@ import { DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
 import { drawPlacePhoto } from './placePhoto';
 import type { HudKit } from './kit';
 
+/** A line's height for its letters' size; a long card's letters no smaller than this (×u). */
+const LINE = 24 / 17;
+const MIN_TEXT = 12;
 /** A card's colour (a photographed monument): the red of its column. */
 const CARD = '#ff5a66';
 
@@ -28,16 +31,24 @@ export class DialogBox {
     const pad = 18 * u;
     const tx = portrait + pad * 2;
     const textW = pw - tx - pad;
-    c.font = `${17 * u}px ${UI}`;
-    const lines = this.k.wrap(c, node.text, textW);
-    const lineH = 24 * u,
-      choiceH = 34 * u;
+    const choiceH = 34 * u;
     const nChoices = d.choices.length;
     const source = card?.from ? TEXT.sights.from(card.from) : '';
     const sourceH = source ? 20 * u : 0;
     // where the words begin: under a card's heading and what it is
     const top = (card ? 80 : 62) * u;
-    const ph = Math.max(portrait + pad * 2, top + lines.length * lineH + sourceH + (nChoices ? nChoices * choiceH + 14 * u : 26 * u) + pad);
+    // the words, a line break a paragraph; a long card's smaller, till the box fits the screen
+    let size = 17 * u,
+      lines: string[] = [];
+    const height = (): number => Math.max(portrait + pad * 2, top + lines.length * size * LINE + sourceH + (nChoices ? nChoices * choiceH + 14 * u : 26 * u) + pad);
+    for (;;) {
+      c.font = `${size}px ${UI}`;
+      lines = node.text.split('\n').flatMap((p) => this.k.wrap(c, p, textW));
+      if (!card || size <= MIN_TEXT * u || height() <= h - 36) break;
+      size = Math.max(MIN_TEXT * u, size - u);
+    }
+    const lineH = size * LINE;
+    const ph = height();
     const x = w / 2 - pw / 2,
       y = h - ph - 18;
     me.ui.dialogRect = { x, y, w: pw, h: ph };
@@ -74,7 +85,7 @@ export class DialogBox {
     let left = Math.floor(d.shown);
     lines.forEach((l, i) => {
       if (left <= 0) return;
-      this.k.text(c, l.slice(0, left), x + tx, y + top + i * lineH, `${17 * u}px ${UI}`, '#f4f4fa', 'left', false);
+      this.k.text(c, l.slice(0, left), x + tx, y + top + i * lineH, `${size}px ${UI}`, '#f4f4fa', 'left', false);
       left -= l.length + 1;
     });
 

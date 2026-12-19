@@ -15,6 +15,7 @@ import { WorldMap } from '../src/world/WorldMap';
 import AREA from '../src/data/mapArea.json';
 import { SIGHTS } from '../src/data/sightsData';
 import { TEXT } from '../src/data/text';
+import WRITTEN from '../src/data/sightTexts.json';
 import type { LatLon, SightKind } from '../src/data/sights';
 
 const B = AREA.city.bbox;
@@ -217,11 +218,24 @@ describe('coming to a sight (world/Sights.ts)', () => {
     g.sights.load(SIGHTS, world.roads);
     const it = g.sights.byId.get('n4722201300')!;
     expect(it.name).toBe('Паметник на българската авиация');
-    expect(it.text).toBe('');
     expect(TEXT.sights.about(it.about!)).toBe('Открит е на 16 октомври 2012 г. Висок е 10,6 м, от бетон.');
     expect(TEXT.sights.about({ opened: '1926', material: 'bronze', artist: 'Андрей Николов' })).toBe('Открит е през 1926 г. Направен е от бронз. Автор: Андрей Николов.');
     // a material with no word is left out, not named in English
     expect(TEXT.sights.about({ material: 'plastic' })).toBe('');
     expect(JSON.stringify(g.sights.tell())).not.toMatch(/бетон|concrete/);
+  });
+
+  it('tells a card written by hand over the baked one, of a monument that is mapped', () => {
+    const texts = (WRITTEN as { texts: Record<string, { name: string; text: string }> }).texts;
+    const byId = new Map(SIGHTS.map((s) => [s.id, s]));
+    for (const [id, t] of Object.entries(texts)) {
+      const s = byId.get(id);
+      expect(s?.kind, id).toBe('monument');
+      expect(s?.name, id).toBe(t.name);
+      expect(s?.text, id).toBe(t.text);
+      expect(s?.from, id).toBe('');
+      expect(t.text.length, id).toBeGreaterThan(80);
+    }
+    expect(byId.get('n4722201300')?.text).toMatch(/^Паметникът на авиацията/);
   });
 });
