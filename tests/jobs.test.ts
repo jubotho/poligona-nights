@@ -9,6 +9,7 @@ import { districts } from '../src/world/Districts';
 import { PLACE_KINDS } from '../src/data/placeKinds';
 import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
+import { VEHICLE_BY_ID } from '../src/data/vehicles';
 import { OPEN_SPOT, PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import { ACTIONS } from '../src/game/Actions';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../src/systems/JobGenerator';
@@ -64,6 +65,7 @@ const anchorsOf = (job: Job): { name: string; at: Place['spec'] }[] => {
   const out: { name: string; at: Place['spec'] }[] = [{ name: 'giver', at: job.giver.at.spec }];
   job.quest.steps.forEach((s, i) => {
     if (s.at) out.push({ name: `step ${i}`, at: s.at });
+    (s.stops ?? []).forEach((at, k) => out.push({ name: `step ${i} stop ${k}`, at }));
     for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) out.push({ name: `step ${i} ${a.do}`, at: a.at });
   });
   return out;
@@ -87,11 +89,19 @@ describe('Jobs on the street', () => {
             expect(ACTIONS[a.do], a.do).toBeDefined();
             if (a.do === 'spawnPickup') expect(PICKUP_BY_ID[a.pickup], a.pickup).toBeDefined();
             if (a.do === 'spawnNpc') expect(NPC_BY_ID[a.npc], a.npc).toBeDefined();
+            if (a.do === 'spawnNpc' && a.character) expect(CHARACTER_BY_ID[a.character], a.character).toBeDefined();
+            if (a.do === 'spawnVehicle') expect(VEHICLE_BY_ID[a.vehicle], a.vehicle).toBeDefined();
           }
+          // someone asked says something, as a character of the game
+          if (s.say) expect(s.type, `${t.id}: say`).toBe('TALK_TO_NPC');
+          if (s.speaker) expect(CHARACTER_BY_ID[s.speaker], s.speaker).toBeDefined();
+          for (const stop of s.stops ?? []) expect(typeof stop === 'string' && stop.startsWith('$'), `${t.id}: a stop is a place of the job`).toBe(true);
         }
         // every place a step names is one the template or the variant defines
         const names = new Set(['giver', ...Object.keys(t.places), ...Object.keys(v.places ?? {})]);
-        for (const s of v.steps) if (typeof s.at === 'string') expect(names.has(s.at.slice(1)), `${t.id}: ${s.at}`).toBe(true);
+        for (const s of v.steps) {
+          for (const at of [s.at, ...(s.stops ?? [])]) if (typeof at === 'string') expect(names.has(at.slice(1)), `${t.id}: ${at}`).toBe(true);
+        }
         // a timed job says how long it has
         if (v.limit) expect(v.steps.some((s) => s.text.includes('{time}')), `${t.id} shows its time`).toBe(true);
       }
@@ -245,6 +255,54 @@ describe('Jobs on the street', () => {
 });
 
 const label = (id: string, vi: number): string => `${id}/${vi}`;
+
+describe('Games on the street', () => {
+  const made = (id: string): Job => {
+    const t = JOB_TEMPLATES.find((o) => o.id === id)!;
+    const job = jobsOf(t, 0).jobs[0];
+    expect(job, id).toBeDefined();
+    return job!;
+  };
+
+  it('writes a riddle: what the place is, its first letter and which way, its marker hidden', () => {
+    const step = made('riddle_hunt').quest.steps[0]!;
+    expect(step.hidden && step.onFoot).toBe(true);
+    expect(step.text).toMatch(/^Намери [а-я ]+ от загадката/);
+    expect(step.clues![0]).toMatch(/^На около \d+ м на (север|юг|изток|запад|североизток|северозапад|югоизток|югозапад) от мястото, където говорихме$/);
+    // the offer shows no photo of the place, though the store has one: it would give the riddle away
+    const photo = { small: '/a.jpg', large: '/b.jpg', author: 'тест' };
+    places.facts = { get: (id: string) => ({ id, name: 'Място', hours: null, phone: null, address: null, photo }) } as unknown as Places['facts'];
+    try {
+      expect(made('riddle_hunt').offer.nodes.ask!.photo).toBeUndefined();
+      expect(made('food_craving').offer.nodes.ask!.photo?.src).toBe('/a.jpg');
+    } finally {
+      places.facts = null;
+    }
+    expect(step.clues![1]).toMatch(/^Името започва с „[\p{Lu}\p{N}]“$/u);
+  });
+
+  it('turns what the people asked say into one-line conversations the steps wait for', () => {
+    const job = made('lost_cat');
+    const talks = job.quest.steps.filter((s) => s.type === 'TALK_TO_NPC');
+    expect(talks).toHaveLength(2);
+    expect(job.dialogs.map((d) => d.id)).toEqual(talks.map((s) => s.dialog));
+    const first = job.dialogs[0]!.nodes[job.dialogs[0]!.start]!;
+    expect(first.speaker).toBe('baba_pena');
+    expect(first.text).toContain('чичо Гошо');
+    expect(first.choices).toHaveLength(1);
+    // the steps keep only what a quest knows
+    expect(talks.some((s) => 'say' in s || 'speaker' in s)).toBe(false);
+  });
+
+  it('sends a poster round three real stops, any order, and pays for the whole round', () => {
+    const job = made('concert_posters');
+    const step = job.quest.steps[0]!;
+    expect(step.type).toBe('VISIT_ALL');
+    expect(step.stops).toHaveLength(3);
+    for (const stop of step.stops!) expect(stop.kind).toBe('landmark');
+    expect(job.quest.reward).toBeGreaterThan(120);
+  });
+});
 
 describe('When a job is met', () => {
   const base = JOB_TEMPLATES[0]!;

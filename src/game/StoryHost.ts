@@ -3,14 +3,25 @@ import type { EventBus, GameEvents } from '../core/EventBus';
 import { hashStr } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Action } from '../data/actions';
-import { QUESTS } from '../data/quests';
-import type { QuestDef } from '../data/quests';
+import { QUESTS, QUEST_TUNING } from '../data/quests';
+import type { QuestDef, VehicleClass } from '../data/quests';
+import type { VehicleDef } from '../data/vehicles';
+import type { PhotoCamera } from '../core/EventBus';
+import { makeBrain } from '../entities/Vehicle';
 import type { Slot } from './Slot';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 import { runAction, stepOut } from './Actions';
+
+/** What kind of thing a vehicle is, for a step that asks to be driven in one (`by`). */
+export function vehicleClass(def: VehicleDef): VehicleClass {
+  if (def.plane) return 'plane';
+  if (def.bike) return 'bike';
+  const kind = def.style.shape?.kind;
+  return kind === 'van' ? 'van' : kind === 'truck' || kind === 'trailer' ? 'truck' : 'car';
+}
 
 /** What a browser that must not look for a place says of it: the game server's answer is the one shown. */
 const NOWHERE: ResolvedAnchor = { x: 0, y: 0, angle: 0, label: '' };
@@ -42,18 +53,28 @@ export class StoryHost implements QuestHost, DialogHost {
   wantedLevel(): number {
     return this.s.wanted.level;
   }
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look: number } {
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number } {
     // where they are is where the car is, whoever drives it; what car they have is the one they drive
     const b = this.s.player.vehicle ?? this.s.player;
     const v = this.s.driving;
-    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.s.player.lookYaw };
+    return {
+      x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '',
+      vehicleClass: v ? vehicleClass(v.def) : '', inVehicle: !!this.s.player.vehicle, look: this.s.player.lookYaw,
+    };
+  }
+  inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean {
+    return this.s.sightseeing.inPicture(camera, x, y, { reach, aside: QUEST_TUNING.photo.aside });
   }
   tagged(tag: string): TaggedState {
     const s = this.s;
     const me = s.id;
     if (tag) {
       // only this player's: another player on the same quest has things of the same tags
-      for (const v of s.g.vehicles) if (v.tag === tag && v.owner === me && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y };
+      // a car the quest sent driving (`drive`) is still its own; a crew's tailing cars are not
+      for (const v of s.g.vehicles) {
+        if (v.tag !== tag || v.owner !== me || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
+        return { exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai' };
+      }
       for (const n of s.g.npcs) if (n.tag === tag && n.owner === me && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
       for (const pk of s.g.pickups) if (pk.tag === tag && pk.owner === me && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
     }
@@ -104,6 +125,8 @@ export class StoryHost implements QuestHost, DialogHost {
       if (v.owner !== s.id || !tags.includes(v.tag)) continue;
       v.persistent = false;
       if (v.brain?.kind === 'pursuit') v.brain.state = v.brain.state === 'deployed' ? 'deployed' : 'leaving';
+      // a car the quest sent somewhere joins the traffic
+      if (v.brain?.kind === 'errand') v.brain = makeBrain('traffic');
       v.tag = '';
     }
     for (const n of s.g.npcs) {

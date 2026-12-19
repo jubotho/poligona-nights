@@ -139,6 +139,7 @@ export class Encounters {
     n.talk = job.offer.id;
     s.quests.offer(job.quest);
     s.dialog.add(job.offer);
+    for (const d of job.dialogs) s.dialog.add(d);
     this.meeting = { job, since: s.g.time, taken: false };
   }
 
@@ -158,6 +159,7 @@ export class Encounters {
     }
     this.s.quests.withdraw(m.job.quest.id);
     this.s.dialog.remove(m.job.offer.id);
+    for (const d of m.job.dialogs) this.s.dialog.remove(d.id);
     this.meeting = null;
     this.wait = this.s.g.rng.range(...ENCOUNTERS.every);
   }

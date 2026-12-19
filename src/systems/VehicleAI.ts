@@ -478,7 +478,6 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
  */
 export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goalY: number, toX = goalX, toY = goalY): number {
   const b = v.brain!;
-  const top = v.def.maxSpeed * M;
   b.repath -= dt;
   if (b.repath <= 0 || b.pathI >= b.path.length) {
     b.repath = 1.3 + g.rng.range(0, 0.5);
@@ -488,6 +487,13 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
     b.path = from && to ? (nav.findPath(from, to, CHASE.visits, CHASE.haste) ?? []) : [];
     b.pathI = b.path.length > 1 ? 1 : 0;
   }
+  return alongPath(v, goalX, goalY);
+}
+
+/** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
+export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
+  const b = v.brain!;
+  const top = v.def.maxSpeed * M;
   let node: NavNode | undefined = b.path[b.pathI];
   while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
   // at the route's end (the junction nearest the goal): on to the goal itself, never round that junction
@@ -512,10 +518,13 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
   return want;
 }
 
-/** Steer round whatever is in the way ahead (a person, a car no player drives), never slower than a crawl: the speed it may go. */
-export function weave(v: Vehicle, g: Game, want: number): number {
+/**
+ * Steer round whatever is in the way ahead (a person, a car no player drives; with `players`, a
+ * player's car too), never slower than a crawl: the speed it may go.
+ */
+export function weave(v: Vehicle, g: Game, want: number, players = false): number {
   const allowed = scanAhead(v, g, 6 * M + Math.max(0, v.speed) * 0.6, scan);
-  if (scan.blocker !== 0 && !scan.isPlayer && allowed < want) {
+  if (scan.blocker !== 0 && (players || !scan.isPlayer) && allowed < want) {
     const dodge = scan.side >= 0 ? -1 : 1;
     v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
     return Math.max(Math.min(want, allowed + 9 * M), scan.blocker === 2 ? 3 * M : 6 * M);

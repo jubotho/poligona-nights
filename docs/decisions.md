@@ -14,6 +14,22 @@ the repository is public.
 
 ## 2026-12-19
 
+**The jobs get new things to do before a model writes more of them.** The owner: "генератора
+на куестове - трябва да го подобрим / искам да използваме ЛЛМ", "искам да генерираме супер яки
+случайни куестове на база типа на точката", "най-вече помисли в посока РАЗНООБРАЗИЕ и да са все
+пак яки и интересни". The key the owner gave is kept only where secrets are (`.env.local`, the
+parameter store), never in git nor the page. Claude proposed stages and the owner chose "Етап 1 и 2".
+Why the mechanics come first (stage 1): a model writing only words over the same steps (go
+there, wait, come back) makes the same game in more words; diversity is in what the player
+does. So the quest engine learned a riddle (no marker, only how warm, then clues), a picture
+of a place, stops in any order, a car to follow and a rival to race that drive themselves,
+and conditions any step may carry (on foot, in a kind of vehicle, under a speed), each with a
+job written by hand. Stage 2 is the writers' room: a script asks Claude, ahead of time, to
+write job templates by kind of place in the format the generator already reads, an editor
+pass checks them, and they go into git after review. A model never runs during play: a step
+may not wait on the network, the game must replay from its seed, and the shared world steps
+everyone at once.
+
 **Digits in a password too.** The owner, the same evening: "за парола позволи и цифри". A
 password is now 6 to 12 small Latin letters and digits, in any order; the phone's keyboard for
 it got the row of digits. Claude chose: digits alone stay refused, with words of their own

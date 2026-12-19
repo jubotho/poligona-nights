@@ -1,6 +1,20 @@
 import type { Npc } from '../entities/Npc';
 import type { Vehicle } from '../entities/Vehicle';
 
+/**
+ * Where photo mode's camera stood for a picture (`Sightseeing.camera`): x, y in world px, `up`
+ * metres over the ground, looking along `yaw` and `pitch` up from level; `eye`, where what it
+ * sees is looked for from (the camera, or the hero when the camera stands in a wall).
+ */
+export interface PhotoCamera {
+  x: number;
+  y: number;
+  up: number;
+  yaw: number;
+  pitch: number;
+  eye: { x: number; y: number };
+}
+
 /** Every event the game emits, with its payload. Add new events here. */
 export interface GameEvents {
   VEHICLE_ENTERED: { vehicle: Vehicle; stolen: boolean };
@@ -32,6 +46,8 @@ export interface GameEvents {
   ROOM_LEFT: { room: string };
   PICKUP_COLLECTED: { kind: string; id: string; tag: string };
   PAYPHONE_ANSWERED: { phoneId: string };
+  /** The player took a picture in photo mode (played where the world is stepped). */
+  PHOTO_TAKEN: { camera: PhotoCamera };
   DIALOG_STARTED: { dialog: string };
   DIALOG_ENDED: { dialog: string; outcome: string };
   QUEST_STARTED: { quest: string };

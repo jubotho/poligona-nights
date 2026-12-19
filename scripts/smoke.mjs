@@ -953,6 +953,212 @@ try {
   });
   check('jobs further out: a ride into another neighbourhood, an errand to one chain\'s shop', further.ride && !!further.to && further.to !== further.from && /Фантастико|Kaufland|Billa|Lidl|Еконт|Спиди|Speedy|Econt|easybox|Box/i.test(further.shop), JSON.stringify(further));
 
+  // ---- games on the street (the newer steps): a riddle with no marker, two pictures, posters
+  // round three stops on foot, a lost cat asked after, a taxi followed to where it stops, a race
+  const games = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const step = () => (me.quests.active ? me.quests.active.def.steps[me.quests.active.index] : null);
+    const at = (spec) => g.world.resolveAnchor(spec);
+    const hint = () => me.quests.active?.hint ?? '';
+    const begin = (template) => {
+      if (me.player.vehicle) me.vehicleUse.leave(true);
+      me.wanted.clear();
+      if (me.quests.active) me.quests.fail('');
+      const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+      for (let k = 0; k < 6; k++) {
+        me.player.place(home.x, home.y, 0);
+        me.encounters.reset();
+        const job = me.encounters.meet(8, 60, false, template);
+        if (job && me.quests.start(job.quest.id)) return job;
+      }
+      return null;
+    };
+    const out = {};
+    // the riddle: no marker and no arrow, how warm you are; on foot at the place it is solved
+    if (begin('riddle_hunt')) {
+      run(2);
+      const to = at(step().at);
+      out.riddle = { marker: !!me.quests.marker(), side: !!me.gps.side(), hint: hint(), text: me.quests.objectiveText() };
+      me.player.place(to.x, to.y, 0);
+      run(5);
+      out.riddle.done = !me.quests.active;
+    }
+    // two pictures: one the wrong way is not it, one facing it is
+    if (begin('photo_course')) {
+      out.photo = { shots: 0, missed: false };
+      const w = g.world;
+      for (let k = 0; k < 2 && step()?.type === 'PHOTO_OF'; k++) {
+        const t = at(step().at);
+        const spot = (a, d) => ({ x: t.x - Math.cos(a) * d * M, y: t.y - Math.sin(a) * d * M });
+        const clear = (a) => [15, 10].every((d) => !w.isInsideBuilding(spot(a, d).x, spot(a, d).y)) && !w.raycast(spot(a, 18).x, spot(a, 18).y, t.x, t.y);
+        const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find(clear);
+        if (yaw === undefined) break;
+        const p = spot(yaw, 15);
+        me.player.place(p.x, p.y, yaw);
+        run(2);
+        me.sightseeing.snap(yaw + Math.PI, -0.1, 3);
+        run(1);
+        if (hint() === 'Не се вижда на снимката — приближи се и го хвани в средата') out.photo.missed = true;
+        me.sightseeing.snap(yaw, -0.1, 3);
+        run(2);
+        out.photo.shots++;
+      }
+      out.photo.done = !me.quests.active;
+    }
+    // posters: by car a stop does not count; on foot, all three in any order
+    if (begin('concert_posters')) {
+      const stops = step().stops.map(at).reverse();
+      const car = g.spawnVehicle('golf', stops[0].x, stops[0].y, 0);
+      me.vehicleUse.enter(car);
+      run(3);
+      out.posters = { byCar: hint(), counts: [] };
+      me.vehicleUse.leave(true);
+      car.alive = false;
+      for (const s of stops) {
+        me.player.place(s.x, s.y, 0);
+        run(3);
+        out.posters.counts.push(me.quests.active ? hint() : 'done');
+      }
+      out.posters.done = !me.quests.active;
+    }
+    // the lost cat: two neighbours asked (each says their line), then found and brought back
+    if (begin('lost_cat')) {
+      out.cat = { talks: [] };
+      for (let k = 0; k < 2 && step()?.type === 'TALK_TO_NPC'; k++) {
+        const n = g.npcs.find((o) => o.alive && o.tag === step().tag && o.owner === me.id);
+        if (!n) break;
+        me.player.place(n.x + 1.2 * M, n.y, Math.PI);
+        run(2);
+        me.interaction.interact();
+        const talk = { who: n.character, dialog: me.dialog.tree?.id ?? '', text: '' };
+        for (let i = 0; i < 600 && me.dialog.active; i++) {
+          talk.text = me.dialog.node?.text ?? talk.text;
+          if (me.dialog.awaitingChoice) me.dialog.choose(0);
+          else me.dialog.advance();
+          run(1);
+        }
+        out.cat.talks.push(talk);
+        run(2);
+      }
+      out.cat.search = step()?.type ?? '';
+      const pk = g.pickups.find((o) => o.active && o.tag === step()?.tag && o.owner === me.id);
+      if (pk) me.player.place(pk.x, pk.y, 0);
+      run(20);
+      const back = me.quests.marker();
+      if (back) me.player.place(back.x + 1.5 * M, back.y, 0);
+      run(20);
+      out.cat.done = !me.quests.active;
+    }
+    // the taxi: it waits for someone behind a wheel, then drives itself off; kept up with, it stops where it was going
+    if (begin('taxi_suitcase')) {
+      const taxi = g.vehicles.find((v) => v.alive && v.tag === step().tag && v.owner === me.id);
+      out.taxi = { spawned: !!taxi };
+      if (taxi) {
+        const goal = at(step().at);
+        const from = { x: taxi.x, y: taxi.y };
+        run(60);
+        out.taxi.waited = Math.hypot(taxi.x - from.x, taxi.y - from.y) / M < 2 && hint() === 'Качи се в кола и се приближи — още не е тръгнала' && taxi.driver === 'ai';
+        const car = g.spawnVehicle('golf', taxi.x - Math.cos(taxi.angle) * 12 * M, taxi.y - Math.sin(taxi.angle) * 12 * M, taxi.angle);
+        me.vehicleUse.enter(car);
+        // kept up with: the player's car stood 14 m behind it every half second (never rammed into it)
+        const behind = () => {
+          Object.assign(car, { x: taxi.x - Math.cos(taxi.angle) * 14 * M, y: taxi.y - Math.sin(taxi.angle) * 14 * M, angle: taxi.angle, vx: 0, vy: 0, health: car.def.health });
+          car.onFire = false;
+        };
+        // the way it still has to go, along its route
+        const ahead = () => {
+          const b = taxi.brain;
+          if (!b?.path.length) return Infinity;
+          let d = 0, x = taxi.x, y = taxi.y;
+          for (const n of b.path.slice(b.pathI)) [d, x, y] = [d + Math.hypot(n.x - x, n.y - y), n.x, n.y];
+          return (d + Math.hypot(goal.x - x, goal.y - y)) / M;
+        };
+        run(30);
+        behind();
+        let t = 0;
+        for (; t < 20 && !taxi.brain?.path.length; t += 0.5) [run(30), behind()];
+        const first = ahead();
+        for (; t < 30 && step()?.type === 'FOLLOW'; t += 0.5) [run(30), behind()];
+        out.taxi.drove = Math.round(first - ahead());
+        // the rest of a long way round is skipped: it is put on its route's last stretch
+        const b = taxi.brain;
+        const last = b?.path[b.path.length - 2] ?? b?.path[0];
+        if (last && step()?.type === 'FOLLOW') {
+          Object.assign(taxi, { x: last.x, y: last.y, vx: 0, vy: 0 });
+          b.pathI = Math.max(0, b.path.length - 1);
+        }
+        for (; t < 120 && step()?.type === 'FOLLOW'; t += 0.5) [run(30), behind()];
+        out.taxi.left = Math.round(Math.hypot(taxi.x - goal.x, taxi.y - goal.y) / M);
+        out.taxi.secs = t;
+        out.taxi.next = step()?.type ?? 'none';
+      }
+    }
+    // the race: the count beside the rival, it drives off; the player at the finish first wins
+    const race = begin('street_race');
+    if (race) {
+      const rival = g.vehicles.find((v) => v.alive && v.tag === step().tag && v.owner === me.id);
+      out.race = { spawned: !!rival };
+      if (rival) {
+        const goal = at(step().at);
+        const car = g.spawnVehicle('golf', rival.x + Math.cos(rival.angle + Math.PI / 2) * 4 * M, rival.y + Math.sin(rival.angle + Math.PI / 2) * 4 * M, rival.angle);
+        me.vehicleUse.enter(car);
+        run(30);
+        out.race.count = hint();
+        for (let i = 0; i < 600 && !me.quests.active?.started; i++) run(1);
+        // what it drives in 8 s (along the streets: it may have to turn round first)
+        let off = 0;
+        for (let i = 0; i < 60 * 8; i++) {
+          const x = rival.x, y = rival.y;
+          run(1);
+          off += Math.hypot(rival.x - x, rival.y - y) / M;
+        }
+        out.race.off = Math.round(off);
+        car.x = goal.x;
+        car.y = goal.y;
+        car.vx = car.vy = 0;
+        run(5);
+        out.race.won = !me.quests.active && me.messages.banner?.title === 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА';
+      }
+    }
+    // the sleeping baby: over 40 km/h with them aboard, a warning (the next times, the end)
+    if (begin('sleeping_baby')) {
+      const f = me.focus();
+      const car = g.spawnVehicle('golf', f.x, f.y, 0);
+      me.vehicleUse.enter(car);
+      out.baby = { limit: step().maxKmh, warned: '' };
+      // fast before they are aboard: nothing yet
+      car.vx = Math.cos(car.angle) * (60 / 3.6) * M;
+      car.vy = Math.sin(car.angle) * (60 / 3.6) * M;
+      run(120);
+      out.baby.early = me.quests.active?.strikes ?? -1;
+      car.vx = car.vy = 0;
+      // they climb in
+      for (let i = 0; i < 900 && !car.passengers.length; i++) {
+        car.vx = car.vy = 0;
+        run(1);
+      }
+      out.baby.aboard = car.passengers.length;
+      for (let i = 0; i < 360 && !out.baby.warned; i++) {
+        car.vx = Math.cos(car.angle) * (60 / 3.6) * M;
+        car.vy = Math.sin(car.angle) * (60 / 3.6) * M;
+        g.step(1 / 60);
+        if (/40 км\/ч/.test(hint())) out.baby.warned = hint();
+      }
+      out.baby.going = !!me.quests.active;
+      me.quests.fail('');
+    }
+    if (me.player.vehicle) me.vehicleUse.leave(true);
+    return out;
+  });
+  check('a sleeping baby: fast before they are aboard is nothing; over 40 km/h with them a warning, not yet the end', games.baby?.limit === 40 && games.baby.early === 0 && games.baby.aboard === 1 && !!games.baby.warned && games.baby.going, JSON.stringify(games.baby));
+  check('a riddle: no marker, no arrow, how warm you are; on foot at the place it is solved', games.riddle && !games.riddle.marker && !games.riddle.side && /Студено|Хладно|Топло|Горещо/.test(games.riddle.hint) && games.riddle.done, JSON.stringify(games.riddle));
+  check('two pictures for the course: one facing away does not count, one facing the place does', games.photo?.missed && games.photo.shots === 2 && games.photo.done, JSON.stringify(games.photo));
+  check('posters round three stops: by car they do not count, on foot in any order they do', /Слез от колата/.test(games.posters?.byCar ?? '') && games.posters.counts.join() === '1 от 3,2 от 3,done' && games.posters.done, JSON.stringify(games.posters));
+  check('the lost cat: two neighbours asked, each saying their line, then found and brought back', games.cat?.talks.length === 2 && games.cat.talks.every((t) => t.dialog.includes('.say') && t.text.length > 20) && games.cat.search === 'FIND_ITEM' && games.cat.done, JSON.stringify(games.cat));
+  check('a taxi to follow: it waits for a driver, then drives itself to where it was going', games.taxi?.waited && games.taxi.drove > 100 && games.taxi.left < 15 && games.taxi.next === 'GO_TO_LOCATION', JSON.stringify(games.taxi));
+  check('a race: the count beside the rival, it drives off, the first at the finish wins', /^\d…$/.test(games.race?.count ?? '') && games.race.off > 20 && games.race.won, JSON.stringify(games.race));
+
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
     const g = window.__game, me = window.__me, M = 14;

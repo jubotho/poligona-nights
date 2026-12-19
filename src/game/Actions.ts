@@ -5,6 +5,7 @@ import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
 import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
 import { clearParts } from '../systems/CarParts';
+import { sendCar } from '../systems/Errands';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
@@ -24,6 +25,12 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     const v = s.g.spawnVehicle(a.vehicle, at.x, at.y, at.angle, { color: a.color, tag: a.tag, owner: s.id });
     v.persistent = true;
     if (a.keys) v.playerOwned = true;
+  },
+  drive(s, a) {
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && o.owner === s.id && o.driverSlot === 0);
+    if (!v) return;
+    const to = s.g.world.resolveAnchor(a.to);
+    sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait);
   },
   spawnNpc(s, a) {
     const at = s.g.world.resolveAnchor(a.at);
