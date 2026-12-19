@@ -1932,17 +1932,19 @@ async function sharedChecks() {
     const moved = await toldPlace(t.p);
     // her line goes with the server: what this page says meanwhile is no error of the game
     closing.add(t.p);
+    await t.p.evaluate(() => (window.__before = true));
     const stopped = await restartServer();
-    await shut(t.ctx);
-    const u = await opened();
-    const again = await ask(u.p, 'Ана', '4071');
-    const after = await toldPlace(u.p, moved);
+    // the page that lost its line loads again by itself once the server answers, and goes straight back in under her name
+    const again = await t.p
+      .waitForFunction(() => !window.__before && window.__client && window.__me?.name === 'Ана' && !document.querySelector('form'), null, { timeout: 30000, polling: 200 })
+      .then(() => 'in', () => 'not back');
+    const after = await toldPlace(t.p, moved);
     check(
-      'players: the server stops and starts again: a player comes back where they were when it stopped, in the same car',
+      'players: the server stops and starts again: the page comes back in by itself, where the player was when it stopped, in the same car',
       stopped === 0 && again === 'in' && apart(moved, here) > 2 && apart(after, moved) < 6 && after.car === moved.car,
       JSON.stringify({ stopped, again, drove: +apart(moved, here).toFixed(1), metres: +apart(after, moved).toFixed(1), car: [moved.car, after.car] }),
     );
-    await shut(u.ctx);
+    await shut(t.ctx);
   }
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
