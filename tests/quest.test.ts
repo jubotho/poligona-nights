@@ -10,7 +10,7 @@ import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { Action } from '../src/data/actions';
 import type { DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
-import { QUESTS } from '../src/data/quests';
+import { QUESTS, QUEST_TUNING } from '../src/data/quests';
 import type { QuestDef, StoryQuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
@@ -66,6 +66,11 @@ class FakeHost implements QuestHost {
   }
   claimPlayerVehicle(tag: string): void {
     this.player.vehicleTag = tag;
+  }
+  /** The pictures taken see whatever stands within `seen` px of the camera. */
+  seen = 0;
+  inPicture(camera: { x: number; y: number }, x: number, y: number): boolean {
+    return Math.hypot(camera.x - x, camera.y - y) <= this.seen;
   }
   questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
     this.ended.push({ id: quest.id, result, reward, reason });
@@ -459,6 +464,162 @@ describe('QuestSystem state machine', () => {
     expect(qs.active!.hint).toBe(TEXT.mission.hints.careful(0));
     host.bus.emit('VEHICLE_HIT', { vehicle: car, speed: 6 });
     expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.broken });
+  });
+
+  it('hides a riddle\'s place: no marker, how warm you are, the clues one by one, then the marker', () => {
+    const qs = new QuestSystem(host, [quest('riddle', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, hidden: true, clues: ['първа', 'втора'], text: 'Намери го' }])]);
+    qs.start('riddle');
+    const every = QUEST_TUNING.hidden.clueEvery;
+    host.moveTo(0, 0); // 1000 px = 71 m away
+    qs.update(1 / 60);
+    expect(qs.marker()).toBeNull();
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.heat[1]);
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.active!.hint).toBe(`${TEXT.mission.hints.heat[1]} · първа`);
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.active!.hint).toContain('втора');
+    expect(qs.marker()).toBeNull();
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.marker()).not.toBeNull();
+    host.moveTo(1, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('counts an arrival only on foot, or only in the kind of vehicle asked for', () => {
+    const qs = new QuestSystem(host, [
+      quest('walk', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, onFoot: true, text: '' }]),
+      quest('van', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, by: ['van', 'truck'], text: '' }]),
+    ]);
+    const p = host.player as typeof host.player & { inVehicle?: boolean; vehicleClass?: string };
+    host.moveTo(1, 0);
+    p.inVehicle = true;
+    p.vehicleClass = 'car';
+    qs.start('walk');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.onFoot);
+    p.inVehicle = false;
+    p.vehicleClass = '';
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+    qs.start('van');
+    p.inVehicle = true;
+    p.vehicleClass = 'car';
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.by(['бус', 'камион']));
+    p.vehicleClass = 'van';
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('warns over a speed limit, then fails the strike after the ones it forgives', () => {
+    const qs = new QuestSystem(host, [quest('slow', [{ type: 'GO_TO_LOCATION', at: at(9, 9), maxKmh: 40, text: '' }])]);
+    qs.start('slow');
+    host.player.speed = (50 / 3.6) * M; // 50 km/h
+    const T = QUEST_TUNING.speeding;
+    for (let k = 0; k < T.strikes; k++) {
+      for (let t = 0; t < T.strike + 0.1; t += 0.1) qs.update(0.1);
+      expect(qs.active, `strike ${k + 1} only warns`).not.toBeNull();
+      expect(qs.active!.hint).toContain('40 км/ч');
+    }
+    host.player.speed = (30 / 3.6) * M;
+    for (let t = 0; t < 10; t += 0.1) qs.update(0.1); // slow again: nothing more
+    expect(qs.active).not.toBeNull();
+    host.player.speed = (50 / 3.6) * M;
+    for (let t = 0; t < T.strike + 0.2; t += 0.1) qs.update(0.1);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.tooFast });
+  });
+
+  it('PHOTO_OF is done by a picture with the place in it, and says so when it is not', () => {
+    const qs = new QuestSystem(host, [quest('pic', [{ type: 'PHOTO_OF', at: at(1, 0), radius: 50, text: '' }])]);
+    qs.start('pic');
+    host.seen = 300;
+    const camera = (x: number): { camera: { x: number; y: number; up: number; yaw: number; pitch: number; eye: { x: number; y: number } } } => ({ camera: { x, y: 0, up: 1.6, yaw: 0, pitch: 0, eye: { x, y: 0 } } });
+    host.bus.emit('PHOTO_TAKEN', camera(0)); // 1000 px off
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.notInPicture);
+    host.bus.emit('PHOTO_TAKEN', camera(800));
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('VISIT_ALL takes its stops in any order, pointing at the nearest left', () => {
+    const qs = new QuestSystem(host, [quest('round', [{ type: 'VISIT_ALL', stops: [at(1, 0), at(2, 0), at(3, 0)], radius: 5, text: '' }])]);
+    qs.start('round');
+    host.moveTo(3, 0);
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.marker()).toMatchObject({ x: 2000, y: 0 });
+    host.moveTo(1, 0);
+    qs.update(1 / 60);
+    expect(qs.marker()).toMatchObject({ x: 2000, y: 0 });
+    host.moveTo(2, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('FOLLOW puts a driver in the car, sends it off once you are near in a car, and loses you when you fall behind', () => {
+    const p = host.player as typeof host.player & { vehicleClass?: string };
+    const follow = quest('tail', [{ type: 'FOLLOW', tag: 'taxi', at: at(5, 0), radius: 70, text: '' }]);
+    const qs = new QuestSystem(host, [follow]);
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0 });
+    qs.start('tail');
+    qs.update(1 / 60);
+    // its driver gets in and waits at the wheel
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'taxi', wait: true });
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    const n = host.actions.length;
+    qs.update(1 / 60);
+    expect(host.actions).toHaveLength(n); // on foot: it waits
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.reachCar);
+    p.vehicleClass = 'car';
+    qs.update(1 / 60);
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'taxi' });
+    expect(host.actions.at(-1)).not.toHaveProperty('wait');
+    // it drives on, the player stays behind
+    host.entities.set('taxi', { exists: true, alive: true, x: 2000, y: 0, errand: true });
+    for (let t = 0; t < QUEST_TUNING.follow.lose + 1; t += 0.5) qs.update(0.5);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.lostCar });
+    // the player takes the taxi itself: it was someone else's
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    qs.start('tail');
+    qs.update(1 / 60);
+    host.entities.set('taxi', { exists: true, alive: true, x: 0, y: 0, byPlayer: true });
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.tookCar });
+    // again, keeping up all the way to where it stops
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    qs.start('tail');
+    qs.update(1 / 60);
+    host.entities.set('taxi', { exists: true, alive: true, x: 5000, y: 0, errand: true });
+    host.moveTo(4.5, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+    expect(host.ended.at(-1)!.result).toBe('completed');
+  });
+
+  it('RACE counts down beside the rival, and the first to the finish wins', () => {
+    const race = quest('race', [{ type: 'RACE', tag: 'rival', at: at(5, 0), radius: 10, text: '' }]);
+    const qs = new QuestSystem(host, [race]);
+    host.entities.set('rival', { exists: true, alive: true, x: 100, y: 0, errand: true });
+    qs.start('race');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.count(QUEST_TUNING.race.count));
+    for (let t = 0; t < QUEST_TUNING.race.count + 0.2; t += 0.1) qs.update(0.1);
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'rival' });
+    expect(qs.marker()).toMatchObject({ x: 5000, kind: 'place' });
+    // the rival gets there first
+    host.entities.set('rival', { exists: true, alive: true, x: 5000, y: 0, errand: true });
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.lostRace });
+    // the player does
+    host.entities.set('rival', { exists: true, alive: true, x: 100, y: 0, errand: true });
+    host.moveTo(0, 0);
+    qs.start('race');
+    for (let t = 0; t < QUEST_TUNING.race.count + 0.2; t += 0.1) qs.update(0.1);
+    host.moveTo(5, 0);
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)!.result).toBe('completed');
   });
 
   it('STEAL_VEHICLE with search rings where the car may be, not the car itself', () => {

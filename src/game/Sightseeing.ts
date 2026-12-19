@@ -1,3 +1,4 @@
+import type { PhotoCamera } from '../core/EventBus';
 import { M, clamp, wrapAngle } from '../core/math';
 import type { DialogTree } from '../data/dialogs';
 import { PHOTO } from '../data/photo';
@@ -48,7 +49,7 @@ export class Sightseeing {
    * where what it sees is looked for from: the camera, or the hero when it stands in a wall
    * (the hero against it: the rig comes no nearer than half a metre).
    */
-  camera(yaw: number, pitch: number, distance: number): { x: number; y: number; up: number; yaw: number; pitch: number; eye: { x: number; y: number } } {
+  camera(yaw: number, pitch: number, distance: number): PhotoCamera {
     const s = this.s;
     const p = s.player;
     const v = p.vehicle;
@@ -88,7 +89,7 @@ export class Sightseeing {
    * stepped; a page asks it too, of the sight it urges its player to photograph (`SightHint`),
    * from the walls it holds round them.
    */
-  inPicture(cam: ReturnType<Sightseeing['camera']>, x: number, y: number, how: { reach: number; aside: number }): boolean {
+  inPicture(cam: PhotoCamera, x: number, y: number, how: { reach: number; aside: number }): boolean {
     const world = this.s.g.world;
     const dx = x - cam.x,
       dy = y - cam.y;
@@ -112,10 +113,13 @@ export class Sightseeing {
     const s = this.s;
     const g = s.g;
     const p = s.player;
-    if (!g.sights.full || (g.shared && g.time - this.snappedAt < SNAP_EVERY)) return false;
+    if (g.shared && g.time - this.snappedAt < SNAP_EVERY) return false;
     this.snappedAt = g.time;
     if (s.state === 'menu' || p.indoor || p.dead || s.life.downKind || (p.vehicle && airborne(p.vehicle))) return false;
     const cam = this.camera(yaw, pitch, distance);
+    // a job may want this picture (`PHOTO_OF`)
+    s.bus.emit('PHOTO_TAKEN', { camera: cam });
+    if (!g.sights.full) return false;
     const found: { sight: Sight; d: number }[] = [];
     for (const sight of g.sights.at(cam.x, cam.y)) {
       const how = SIGHT_PHOTO[sight.kind];

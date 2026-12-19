@@ -15,6 +15,9 @@ export interface Place {
   y: number;
   /** What the places store knows of it (hours, photo…), when the game has a store. */
   fact?: PlaceFact;
+  /** A mapped place's kind (OSM's: `pharmacy`, `playground`…) and its bare name, as the player reads it. */
+  kind?: string;
+  name?: string;
 }
 
 /** Most candidates looked at for one pick: the first good one wins. */
@@ -135,7 +138,8 @@ export class Places {
       // snapping moves it: still in the span from where it stands
       const ds = Math.hypot(p.x - x, p.y - y) / M;
       if (ds < min * 0.8 || ds > max * 1.2 || (opts.ok && !opts.ok(p))) continue;
-      return fact ? { ...p, fact } : p;
+      const named = { ...p, kind: lm.kind, name: fact?.name || lm.name };
+      return fact ? { ...named, fact } : named;
     }
     return null;
   }

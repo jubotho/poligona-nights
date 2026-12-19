@@ -25,8 +25,11 @@ export interface DriveInput {
 
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
 export interface VehicleBrain {
-  /** Traffic, a pursuit unit, or a fire engine sent to a fire (`systems/FireBrigade.ts`). */
-  kind: 'traffic' | 'pursuit' | 'brigade';
+  /**
+   * Traffic, a pursuit unit, a fire engine sent to a fire (`systems/FireBrigade.ts`), or a car
+   * a quest sends somewhere (`drive`: `systems/Errands.ts`).
+   */
+  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand';
   /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following
@@ -38,13 +41,18 @@ export interface VehicleBrain {
   path: NavNode[];
   pathI: number;
   repath: number;
-  state: 'drive' | 'deployed' | 'leaving';
+  /** 'turning': an errand's car turning round, backing out with the wheel the other way (`systems/Errands.ts`). */
+  state: 'drive' | 'deployed' | 'leaving' | 'turning';
   crewOut: Npc[];
   crewLeft: number;
   deployTimer: number;
   // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
   call: number;
   target: number;
+  // a car sent somewhere: where (world px), how hard it drives (1: its usual)
+  goalX: number;
+  goalY: number;
+  pace: number;
   // shared
   stuck: number;
   reversing: number;
@@ -84,7 +92,7 @@ export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rp
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 

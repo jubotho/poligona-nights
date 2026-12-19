@@ -16,6 +16,7 @@ import type { ParkingSpot } from '../world/WorldMap';
 import { Hitches } from './Hitches';
 import { LaneIndex, TrafficDensity } from './TrafficDensity';
 import { drivePursuit, driveTraffic } from './VehicleAI';
+import { driveErrand } from './Errands';
 
 const SPAWN_MIN = 62 * M;
 /** Moving cars out of sight are cleared away this far beyond `traffic.reach`. */
@@ -187,6 +188,7 @@ export class TrafficSystem {
       }
       if (v.brain.kind === 'pursuit') drivePursuit(v, g, dt);
       else if (v.brain.kind === 'brigade') g.brigade.drive(v, dt);
+      else if (v.brain.kind === 'errand') driveErrand(v, g, dt);
       else if (v.driver === 'ai') driveTraffic(v, g, dt);
     }
 

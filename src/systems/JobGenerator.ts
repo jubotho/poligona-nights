@@ -3,6 +3,8 @@ import type { Rng } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { DialogPhoto, DialogTree } from '../data/dialogs';
 import { ENCOUNTERS } from '../data/jobs';
+import { PLACE_KINDS } from '../data/placeKinds';
+import { TEXT } from '../data/text';
 import type { JobPlace, JobSpot, JobTemplate, JobVariant } from '../data/jobs';
 import type { QuestDef, QuestStepDef } from '../data/quests';
 import type { PhaseId } from '../data/timeOfDay';
@@ -29,6 +31,8 @@ export interface Job {
   quest: QuestDef;
   /** What the person says, and the player's yes or no. */
   offer: DialogTree;
+  /** What the people the job sends you to ask say (`say` on a step): one line each. */
+  dialogs: DialogTree[];
   giver: { npc: string; character: string; tag: string; at: Place };
   /** The template it was made from, and its variant (by index). */
   template: string;
@@ -37,8 +41,19 @@ export interface Job {
 
 /** Roads wind: the way is about this much longer than the straight line. */
 const DETOUR = 1.3;
+/** `{to.dist}` is said to the nearest so many metres. */
+const SAY_DIST = 50;
+/** Keys whose `$slot` strings are places (a step's, an action's, a stop's). */
+const PLACE_KEYS = new Set(['at', 'to', 'stops']);
+/** `{to.dir}`: the way from the place it is measured from, as one of eight (north first, clockwise). */
+const direction = (from: Place, to: Place): string => {
+  const bearing = (Math.atan2(to.x - from.x, -(to.y - from.y)) / (Math.PI * 2) + 1) % 1;
+  return TEXT.directions[Math.round(bearing * 8) % 8]!;
+};
 
 const isSpot = (d: JobPlace | JobSpot): d is JobSpot => 'around' in d;
+/** What a job's step has that a quest's does not (`JobStep`), taken off when it is written. */
+type JobExtras = { leg?: { base: number; perKm: number }; say?: string[]; speaker?: string };
 const inHours = ([from, to]: [number, number], hour: number): boolean => (from <= to ? hour >= from && hour < to : hour >= from || hour < to);
 
 /** How likely meeting this job is now (its weight, by the part of the day and the hour); 0: not now. */
@@ -69,6 +84,7 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
 
   // ---- the places, each measured from one before it
   const spots: Record<string, Place> = { giver: at };
+  const measured: Record<string, string> = {};
   const used = new Set([at.label]);
   for (const [name, def] of Object.entries({ ...t.places, ...v.places })) {
     let p: Place | null;
@@ -85,6 +101,7 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     }
     if (!p) return null;
     spots[name] = p;
+    measured[name] = isSpot(def) ? def.around : def.from;
     if (!isSpot(def)) used.add(p.label);
   }
 
@@ -92,12 +109,16 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
   let km = 0,
     from = at;
   const legKm = v.steps.map((s) => {
-    const to = typeof s.at === 'string' ? spots[s.at.slice(1)] : undefined;
-    if (!to) return 0;
-    const d = (Math.hypot(to.x - from.x, to.y - from.y) / M / 1000) * DETOUR;
-    km += d;
-    from = to;
-    return d;
+    // to its place, or round its stops in the order written
+    let leg = 0;
+    for (const slot of [s.at, ...(s.stops ?? [])]) {
+      const to = typeof slot === 'string' ? spots[slot.slice(1)] : undefined;
+      if (!to) continue;
+      leg += (Math.hypot(to.x - from.x, to.y - from.y) / M / 1000) * DETOUR;
+      from = to;
+    }
+    km += leg;
+    return leg;
   });
   const reward = Math.round(((t.reward.base + t.reward.perKm * km) * (v.pay ?? 1)) / 10) * 10;
   const timed = v.limit ?? ENCOUNTERS.giveUp;
@@ -116,6 +137,16 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     if (f?.address) vars[`${name}.address`] = f.address;
     const hood = districts().at(p.x, p.y);
     if (hood) vars[`${name}.district`] = hood.short;
+    // for a riddle: what it is, the first letter of its name, and where from the place before it
+    const word = p.kind && PLACE_KINDS[p.kind]?.word;
+    if (word) vars[`${name}.kind`] = word;
+    const initial = p.name?.match(/[\p{L}\p{N}]/u)?.[0];
+    if (initial) vars[`${name}.initial`] = initial.toUpperCase();
+    const base = spots[measured[name] ?? ''];
+    if (base && base !== p) {
+      vars[`${name}.dir`] = direction(base, p);
+      vars[`${name}.dist`] = String(Math.max(SAY_DIST, Math.round(Math.hypot(p.x - base.x, p.y - base.y) / M / SAY_DIST) * SAY_DIST));
+    }
   }
   const fill = (s: string): string => s.replace(SLOT, (all, k: string) => vars[k] ?? all);
   // a line is picked among those this job can fill whole (`{to.closes}` only for a place whose hours are known)
@@ -130,7 +161,7 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
   // slots become anchors, `@` names this job's own tags, every other string is filled in
   const write = (x: unknown, key: string): unknown => {
     if (typeof x === 'string') {
-      if (key === 'at' && x.startsWith('$')) {
+      if (PLACE_KEYS.has(key) && x.startsWith('$')) {
         const p = spots[x.slice(1)];
         if (!p) missing = true;
         return p?.spec;
@@ -141,9 +172,19 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, e]) => [k, write(e, k)]));
     return x;
   };
-  const steps = (write(v.steps, 'steps') as (QuestStepDef & { leg?: { base: number; perKm: number } })[]).map((s, i) => {
-    const { leg, ...step } = s;
-    return leg ? { ...step, within: Math.round((leg.base + leg.perKm * legKm[i]!) / 5) * 5 } : step;
+  // what the people asked say: a conversation of one line each, which the step waits for
+  const dialogs: DialogTree[] = [];
+  const steps = (write(v.steps, 'steps') as (QuestStepDef & JobExtras)[]).map((s, i) => {
+    const { leg, say, speaker, ...step } = s;
+    const timed: QuestStepDef = leg ? { ...step, within: Math.round((leg.base + leg.perKm * legKm[i]!) / 5) * 5 } : step;
+    if (!say?.length) return timed;
+    const tree: DialogTree = {
+      id: `${id}.say${i}`,
+      start: 'say',
+      nodes: { say: { speaker: speaker ?? '', text: line(say), choices: [{ label: TEXT.mission.heard, tone: 'accept' }] } },
+    };
+    dialogs.push(tree);
+    return { ...timed, dialog: tree.id };
   });
   if (missing) return null;
 
@@ -153,7 +194,9 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     ...(t.fragile ? { fragile: t.fragile } : {}),
   };
   // the first place of the job with a photo (else a chain's logo): the player sees where they are sent
-  const sent = Object.entries(spots).filter(([name]) => name !== 'giver').map(([, p]) => p);
+  // never the place of a riddle (a hidden step): its photo would give it away
+  const secret = new Set(v.steps.flatMap((s) => (s.hidden && typeof s.at === 'string' ? [s.at.slice(1)] : [])));
+  const sent = Object.entries(spots).filter(([name]) => name !== 'giver' && !secret.has(name)).map(([, p]) => p);
   const shot = sent.find((p) => p.fact?.photo);
   const branded = sent.find((p) => p.fact?.logo);
   const photo: DialogPhoto | undefined = shot
@@ -179,5 +222,5 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
       no: { speaker: character.id, text: line(t.bye), effects: [{ do: 'outcome', value: 'declined' }] },
     },
   };
-  return { quest, offer, giver: { npc: who.npc, character: character.id, tag: tag('giver'), at }, template: t.id, variant: vi };
+  return { quest, offer, dialogs, giver: { npc: who.npc, character: character.id, tag: tag('giver'), at }, template: t.id, variant: vi };
 }

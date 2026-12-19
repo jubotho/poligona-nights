@@ -12,7 +12,39 @@ export type QuestStepType =
   /** Stay at `at` (within `radius`, standing still) for `seconds`. */
   | 'WAIT_AT'
   /** Come within `radius` of `at` and look at it for `seconds` (check a lamp, a bin, a shop window). */
-  | 'LOOK_AT';
+  | 'LOOK_AT'
+  /** Photograph `at` in photo mode, from within `radius` metres (a shop window, a fountain, a church). */
+  | 'PHOTO_OF'
+  /** Come within `radius` of each of `stops`, in any order. */
+  | 'VISIT_ALL'
+  /**
+   * Keep up with the car `tag`: it waits until the player comes near, then drives itself to
+   * `at`; falling more than `radius` metres behind for `seconds` loses it.
+   */
+  | 'FOLLOW'
+  /**
+   * Race the car `tag` to `at`: stand beside it, a count of `seconds` and it drives off; the
+   * first there wins (`pace`: how hard it drives, 1 its usual).
+   */
+  | 'RACE';
+
+/** Vehicles a step may ask the player to arrive in (`by`): what kind of thing they drive. */
+export type VehicleClass = 'car' | 'van' | 'truck' | 'bike' | 'plane';
+
+/** How the quest machine plays the steps that need numbers of their own. */
+export const QUEST_TUNING = {
+  /** A hidden target: a new clue every so many seconds, and once they are all told, its marker after as long again. */
+  hidden: { clueEvery: 30, heat: [40, 120, 300] as const },
+  /** PHOTO_OF: how far off the middle of the picture the place may stand (radians). */
+  /** How far off the middle of a picture a place may be (radians), from how far it counts, the ring on it (metres). */
+  photo: { aside: 0.5, reach: 60, mark: 8 },
+  /** `maxKmh`: seconds over the limit that make a strike, and the strikes it takes (the next fails). */
+  speeding: { strike: 1.5, strikes: 2 },
+  /** FOLLOW: how near the car the player must come before it drives off (m), and the seconds lost from sight it forgives. */
+  follow: { start: 40, lose: 10, radius: 70 },
+  /** RACE: how near the rival the start is (m), the count, and how near its goal it has arrived (m). */
+  race: { start: 18, count: 3, arrived: 10 },
+};
 
 
 export interface QuestStepDef {
@@ -46,6 +78,22 @@ export interface QuestStepDef {
   withNpc?: string;
   /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
+  /**
+   * The place is not shown: no marker, no arrow, only how warm the player is getting, and
+   * `clues` one after another (`QUEST_TUNING.hidden`); after the last the marker appears.
+   */
+  hidden?: boolean;
+  clues?: string[];
+  /** VISIT_ALL: the places to come to, in any order. */
+  stops?: AnchorSpec[];
+  /** It counts only on foot. */
+  onFoot?: boolean;
+  /** It counts only driving one of these. */
+  by?: VehicleClass[];
+  /** No faster than this while the step lasts (km/h): a strike for each stretch over it, too many fail it. */
+  maxKmh?: number;
+  /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
+  pace?: number;
   onStart?: Action[];
   onDone?: Action[];
 }

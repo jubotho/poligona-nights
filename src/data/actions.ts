@@ -17,6 +17,11 @@ export type Action =
   /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */
   | { do: 'chase'; tag: string; vehicle: string; count: number }
   | { do: 'setWanted'; level: number; mode?: 'set' | 'atLeast' | 'atMost'; hold?: number }
+  /**
+   * The car `tag` (this player's, spawned by the quest) drives itself to `to` and waits there;
+   * `pace` 1 is its usual. `wait`: its driver gets in and waits at the wheel till a `drive` without it.
+   */
+  | { do: 'drive'; tag: string; to: AnchorSpec; pace?: number; wait?: boolean }
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }

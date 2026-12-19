@@ -399,6 +399,9 @@ export const TEXT = {
     failed: 'Снимката не стана — опитай пак',
   },
 
+  /** Which way a place is from another (`{to.dir}` in a job), north first, clockwise. */
+  directions: ['на север', 'на североизток', 'на изток', 'на югоизток', 'на юг', 'на югозапад', 'на запад', 'на северозапад'],
+
   mission: {
     passed: 'МИСИЯТА Е ИЗПЪЛНЕНА',
     failed: 'МИСИЯТА СЕ ПРОВАЛИ',
@@ -410,6 +413,14 @@ export const TEXT = {
     carLost: 'Колата изгоря',
     tooLate: 'Не успя навреме',
     broken: 'Счупи се',
+    tooFast: 'Караше твърде бързо',
+    /** The answer to someone a job sends you to ask (`say`). */
+    heard: 'Благодаря!',
+    lostCar: 'Изгуби колата от поглед',
+    lostRace: 'Съперникът стигна пръв',
+    tookCar: 'Взе чуждата кола',
+    /** What a step may ask the player to drive (`by`), in the words of „Трябва да си с …“. */
+    vehicles: { car: 'кола', van: 'бус', truck: 'камион', bike: 'мотор', plane: 'самолет' },
     hints: {
       rightCar: 'Докарай точната кола',
       loseCops: 'Първо се отърви от полицията',
@@ -419,6 +430,19 @@ export const TEXT = {
       stay: 'Остани тук',
       look: 'Погледни към мястото',
       careful: (left: number): string => (left ? `Внимателно! Още ${left + 1} удара и се чупи` : 'Внимателно! Още един удар и се чупи'),
+      onFoot: 'Слез от колата — това е пеша',
+      by: (what: string[]): string => `Трябва да си с ${what.join(' или ')}`,
+      /** How warm the player is getting to a hidden place: nearest first (`QUEST_TUNING.hidden.heat`). */
+      heat: ['Горещо!', 'Топло', 'Хладно', 'Студено'],
+      visited: (done: number, all: number): string => `${done} от ${all}`,
+      notInPicture: 'Не се вижда на снимката — приближи се и го хвани в средата',
+      reachCar: 'Качи се в кола и се приближи — още не е тръгнала',
+      keepUp: 'Не го изпускай!',
+      toStart: 'Застани до съперника и спри',
+      count: (n: number): string => `${n}…`,
+      go: 'ТРЪГВАЙ!',
+      /** `left`: how many more times over it, the last of them the end. */
+      slowDown: (kmh: number, left: number): string => (left > 1 ? `По-бавно! До ${kmh} км/ч — още ${left} пъти и край` : `По-бавно! До ${kmh} км/ч — следващия път е край`),
     },
   },
   /** The people lab (peoplelab.html), where the owner looks at the real people and writes notes. */
