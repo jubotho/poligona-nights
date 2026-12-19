@@ -35,16 +35,42 @@ export const GOOGLE_3D = {
    */
   memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.8e9, maxBytes: 0.9e9 },
   /**
-   * When the tiles in view at the quality step's sharpness would fill more than `over` of
-   * `memory` (an open field to the horizon; on the sharpest step even a street, at some
-   * 0.7 MB a tile), leaving too little for the tiles out of view, the city is drawn coarser,
-   * by `coarser` at a time up to `most` times the step's error, `settle` seconds apart
-   * (twice the step, at once, when it is `full` already); a step sharper (`sharper`) after
-   * `wait` seconds under `under` (render/three/tileBudget.ts). A full memory made the
-   * library throw each tile away as soon as it had loaded and ask for it again: thousands
-   * of requests in seconds at the slightest turn, and a city that never got sharp.
+   * Google's city drawn coarser than the quality step while its tiles do not fit
+   * (render/three/tileBudget.ts), at some 0.6 MB a tile (a 256 × 512 photo), so the memory
+   * holds about 1300 (a 2560 × 1440 screen looking ahead takes 1100 of them at ×2):
+   * - when the tiles in view fill more than `over` of `memory` (an open field to the
+   *   horizon; on the sharpest step even a street), `settle` seconds apart (twice the step,
+   *   at once, when it is `full` already): a full memory made the library throw each tile
+   *   away as it loaded and ask for it again, thousands of requests in seconds;
+   * - when more than `churn` tiles a second, over `churnSeconds`, are asked for again within
+   *   `remember` seconds, at the same detail: turning on the spot, the tiles all round did
+   *   not fit, and each turn asked for them all again (on that screen 150 a second at ×1.5,
+   *   20 at ×2.5, none at ×3.6).
+   * In levels of `level`, `coarser` of them a step, up to `most` times the step's error; a
+   * level sharper after `wait` seconds under `under` with no reloads, and a level undone
+   * within `relapse` seconds tried again only after twice as long each time, up to `waitMost`.
    */
-  budget: { over: 0.6, under: 0.35, coarser: 1.25, sharper: 1.1, wait: 3, most: 4, settle: 0.5, full: 0.95 },
+  budget: {
+    over: 0.6,
+    under: 0.5,
+    level: 1.1,
+    coarser: 2,
+    wait: 3,
+    relapse: 20,
+    waitMost: 120,
+    most: 4,
+    settle: 0.5,
+    full: 0.95,
+    churn: 3,
+    churnSeconds: 2,
+    remember: 30,
+    /**
+     * A tile on its way in is kept this long, seconds, though no frame uses it any more
+     * (GoogleTiles3D.keepLoading): the library let go of those first, half-loaded, and turning
+     * on the spot asked for each again a turn later (10 a second on that screen at ×3.6, none kept).
+     */
+    keepLoading: 5,
+  },
   /**
    * Tiles decoded at once (geometry and photos), and the threads that unpack geometry.
    * Once the tiles come from the browser's cache, decoding is all that is left: the
