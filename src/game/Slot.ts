@@ -234,6 +234,8 @@ export class Slot {
     this.ui.mapCy = p.y;
     this.vehicleUse.parkHomeCar();
     if (WORLD_CONFIG.starterVehicle.startInside && this.vehicleUse.homeCar) this.vehicleUse.enter(this.vehicleUse.homeCar);
+    this.vehicleUse.besideCar = null;
+    this.vehicleUse.parkBesideCar();
   }
 
   /**

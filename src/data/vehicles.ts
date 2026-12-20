@@ -13,6 +13,24 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
  * 3D model are all generated from this data. `features` name optional parts
  * understood by the renderer (`VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts).
  */
+/**
+ * How a car built to drift slides (`entities/Vehicle.ts`), where every other car only lets
+ * go on the handbrake and grips again at once. m/s, m/s², rad/s².
+ */
+export interface DriftDef {
+  /** Lateral grip while it slides sideways faster than `from` with the throttle held: the slide lasts as long as the foot stays down. */
+  slideGrip: number;
+  from: number;
+  /** Full throttle and a hard turn above `kickFrom` swing the tail out by `kick` (the yaw it adds). */
+  kick: number;
+  kickFrom: number;
+  /** How much quicker the body turns while sliding (×), and on the handbrake (× in place of 1.3). */
+  turn: number;
+  handbrakeTurn: number;
+  /** What the handbrake takes off the speed (in place of 5.5): a flick, not a stop. */
+  handbrake: number;
+}
+
 export interface VehicleDef {
   id: string;
   name: string;
@@ -33,6 +51,8 @@ export interface VehicleDef {
   /** Lateral grip (m/s²): normal and with the handbrake pulled. */
   grip: number;
   driftGrip: number;
+  /** Built to drift (`DriftDef`): it slides on the throttle, not only on the handbrake. */
+  drift?: DriftDef;
   /** Maximum steering lock in radians. */
   steer: number;
   health: number;

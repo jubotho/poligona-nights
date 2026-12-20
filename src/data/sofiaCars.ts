@@ -1,4 +1,4 @@
-import type { BodyShape, CarFace, VehicleDef } from './vehicles';
+import type { BodyShape, CarFace, DriftDef, VehicleDef } from './vehicles';
 
 /**
  * SOFIA'S EVERYDAY CARS — the makes and models most driven in Sofia, each in its most
@@ -72,13 +72,15 @@ export function car(o: {
   recorded?: string;
   /** People it seats, the driver too, when not the usual (a two-seater). */
   seats?: number;
+  /** Built to drift: how it slides (`DriftDef`). */
+  drift?: DriftDef;
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   const suv = o.shape.kind === 'suv';
   const drive = { ...DRIVE[o.size], ...o.drive };
   return {
     ...(o.category ? { category: o.category } : {}),
-    id: o.id, name: o.name, seats: o.seats, length, width, ...drive, engine: { ...drive.engine, recorded: o.recorded },
+    id: o.id, name: o.name, seats: o.seats, length, width, ...drive, drift: o.drift, engine: { ...drive.engine, recorded: o.recorded },
     horn: pickBy(o.id, HORNS[o.size]),
     colors: o.colors,
     trafficWeight: o.weight, parkedWeight: o.weight, driver: 'civilian', crew: [], siren: false,
@@ -383,5 +385,23 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
     features: ['alloys', 'sideIntakes', 'highPipes', 'diffuser', 'splitter'],
     drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
+  }),
+  car({
+    // The drift car parked beside every player (WORLD_CONFIG.starterVehicle.beside): one of a kind,
+    // never in traffic. S15 Spec-R: 4445 × 1695 × 1285 mm, wheelbase 2525 mm, a turbo four
+    // built up for drifting: a big angle kit (`steer`), loose on the throttle (`drift`).
+    id: 's15drift', name: 'Nissan Silvia S15 за дрифт', size: 'super', dims: [4.445, 1.695, 1.285, 2.525], weight: 0, recorded: 's2000',
+    colors: ['#e0115f'],
+    shape: { kind: 'coupe', ground: 0.2, nose: 0.66, belt: 0.92, beltRise: 0.05, bonnet: 1.3, windscreen: 0.9, rearWindow: 0.9, deck: 0.5, tumblehome: 0.8, pillars: B('body', 0.3, C.black), corner: 0.4, lamps: { front: 0.7, rear: 0.88 }, wheel: 0.34 },
+    face: {
+      // slim swept lamps over a wide open mouth
+      grille: { width: 0.3, height: 0.08, drop: 0.1, mesh: '#121315' },
+      intake: { width: 0.78, height: 0.15, color: MESH },
+      lamps: { width: 0.24, height: 0.07, drl: 'line' },
+      tails: { width: 0.24, height: 0.08 },
+    },
+    features: ['alloys', 'wing', 'splitter', 'diffuser', 'twinPipes', 'hoodVents'],
+    drive: { mass: 1250, maxSpeed: 50, accel: 13.5, grip: 30, driftGrip: 6, steer: 0.72, health: 120, engine: { idle: 64, range: 290, rough: 0.25, gears: 6, whine: 0.8, crackle: 1, loud: 1.35 } },
+    drift: { slideGrip: 9, from: 1.6, kick: 2.2, kickFrom: 7, turn: 1.25, handbrakeTurn: 1.55, handbrake: 3 },
   }),
 ];

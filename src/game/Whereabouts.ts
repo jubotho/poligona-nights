@@ -42,7 +42,7 @@ export class Whereabouts {
     const v = p.vehicle;
     if (!v) return (this.last = spot(p.x, p.y, p.angle));
     // their own car comes back with them; one taken, or another player's, is left behind
-    const own = s.driving === v && (v === s.vehicleUse.homeCar || s.garage.cars.includes(v));
+    const own = s.driving === v && (v === s.vehicleUse.homeCar || v === s.vehicleUse.besideCar || s.garage.cars.includes(v));
     return (this.last = { ...spot(v.x, v.y, v.angle), ...(own ? { car: { vehicle: v.def.id, color: v.color } } : {}) });
   }
 
@@ -71,10 +71,13 @@ export class Whereabouts {
     s.ui.mapCy = y;
     this.last = spot(x, y, at.angle);
     const c = at.car;
-    if (!c || !Object.hasOwn(VEHICLE_BY_ID, c.vehicle)) return;
-    const bought = s.garage.cars.find((v) => v.def.id === c.vehicle && dist(v.x, v.y, x, y) < SAME_CAR * M);
-    const car = bought ?? use.moveHomeCar(c.vehicle, c.color, { x, y, angle: at.angle });
-    if (car) use.enter(car);
+    if (c && Object.hasOwn(VEHICLE_BY_ID, c.vehicle)) {
+      const bought = s.garage.cars.find((v) => v.def.id === c.vehicle && dist(v.x, v.y, x, y) < SAME_CAR * M);
+      const car = bought ?? use.moveHomeCar(c.vehicle, c.color, { x, y, angle: at.angle });
+      if (car) use.enter(car);
+    }
+    // their drift car comes beside them, wherever they come back
+    use.parkBesideCar();
   }
 }
 
