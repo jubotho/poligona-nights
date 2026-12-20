@@ -23,6 +23,8 @@ const SPAWN_MIN = 62 * M;
 const DESPAWN_BEYOND = 25 * M;
 /** The lanes round a player are measured again once they have moved this far. */
 const REMEASURE = 10 * M;
+/** How far ahead of a moving player their circle of moving cars sits (`traffic.lead`). */
+const LEAD = WORLD_CONFIG.ambient.traffic.lead;
 /** Cars per km of lane → cars per world px of lane. */
 const PER_KM = 1 / (1000 * M);
 
@@ -69,7 +71,12 @@ export class TrafficSystem {
   private readonly busyByRoad = new Map<NavRoad, number>();
   private spots = new Map<Vehicle, ParkingSpot>();
   private nearSpots: ParkingSpot[] = [];
+  /** Where the players are (their hero or car). */
   private foci: Vec2[] = [];
+  /** The middle of each player's circle of moving cars: a little ahead of them (`ahead`). */
+  private centres: Vec2[] = [];
+  /** Road classes where a new car may appear in sight, far ahead (`traffic.popIn`). */
+  private readonly popIn = new Set<string>(WORLD_CONFIG.ambient.traffic.popIn);
   private timer = 0;
   /** Cars driven with the siren on, a unit's or a player's (civilians make way for them). */
   sirens: Vehicle[] = [];
@@ -151,23 +158,36 @@ export class TrafficSystem {
     return b;
   }
 
-  /** How far the nearest player is. */
-  private nearest(x: number, y: number): number {
+  /** How far the nearest player is (or, with `centres`, the nearest middle of a circle of moving cars). */
+  private nearest(x: number, y: number, of: Vec2[] = this.foci): number {
     let d = Infinity;
-    for (const f of this.foci) d = Math.min(d, dist(x, y, f.x, f.y));
+    for (const f of of) d = Math.min(d, dist(x, y, f.x, f.y));
     return d;
+  }
+
+  /**
+   * The middle of a player's circle of moving cars: ahead of them along the way they move,
+   * `lead.seconds` of their speed and at most `lead.max` metres, so a player driving down a
+   * street finds it full ahead of them, not behind (where new cars may appear unseen).
+   */
+  private ahead(f: Vec2 & { vx: number; vy: number }): Vec2 {
+    const v = Math.hypot(f.vx, f.vy);
+    if (v < 1e-3) return { x: f.x, y: f.y };
+    const k = Math.min(v * LEAD.seconds, LEAD.max * M) / v;
+    return { x: f.x + f.vx * k, y: f.y + f.vy * k };
   }
 
   /** Populate the streets around a point without caring about the camera (game start). */
   prefill(f: Vec2): void {
     // as many as the streets keep afterwards, so they do not thin out after the first minute
     this.foci = [f];
+    this.centres = [f];
     const a = this.area(0);
     a.measured.scale = -1;
     this.measure(a, f);
     const fill = (density: TrafficDensity, busy?: Busy): void => {
       let left = Math.round(density.target);
-      for (let i = 0; i < left * 3 && left > 0; i++) if (this.trySpawnTraffic(true, f, density, busy)) left--;
+      for (let i = 0; i < left * 3 && left > 0; i++) if (this.trySpawnTraffic(true, f, f, density, busy)) left--;
     };
     fill(a.density);
     for (const b of a.busy) fill(b.density, b);
@@ -200,6 +220,7 @@ export class TrafficSystem {
     for (const id of this.areas.keys()) if (!g.slot(id)) this.areas.delete(id);
     const areas = g.slots.map((s) => this.area(s.id));
     const foci = (this.foci = g.slots.map((s) => s.focus()));
+    const centres = (this.centres = g.slots.map((s) => this.ahead(s.player.vehicle ?? s.player)));
     for (const a of areas) {
       a.moving = a.parked = 0;
       for (const b of a.busy) b.count = 0;
@@ -219,7 +240,7 @@ export class TrafficSystem {
       const ambient = v.brain?.kind === 'traffic';
       if (ambient && v.brain!.faction === 'civ') {
         const gone = v.brain!.state === 'leaving';
-        if ((d > this.despawn || (gone && d > 45 * M) || v.brain!.waiting > 22) && hidden) {
+        if ((this.nearest(v.x, v.y, centres) > this.despawn || (gone && d > 45 * M) || v.brain!.waiting > 22) && hidden) {
           this.remove(v);
           continue;
         }
@@ -227,7 +248,7 @@ export class TrafficSystem {
         const busy = this.busyOf(v.brain!.edge);
         for (let i = 0; i < areas.length; i++) {
           const a = areas[i]!,
-            di = dist(v.x, v.y, foci[i]!.x, foci[i]!.y);
+            di = dist(v.x, v.y, centres[i]!.x, centres[i]!.y);
           const b = busy >= 0 ? a.busy[busy]! : null;
           if (b && di < b.def.reach * M) b.count++;
           else if (di < this.reach) a.moving++;
@@ -252,10 +273,11 @@ export class TrafficSystem {
     const cfg = WORLD_CONFIG.ambient;
     for (let i = 0; i < areas.length; i++) {
       const a = areas[i]!,
-        f = foci[i]!;
-      this.measure(a, f);
-      if (a.moving < Math.round(a.density.target)) this.trySpawnTraffic(false, f, a.density);
-      for (const b of a.busy) if (b.count < Math.round(b.density.target)) this.trySpawnTraffic(false, f, b.density, b);
+        f = foci[i]!,
+        c = centres[i]!;
+      this.measure(a, c);
+      if (a.moving < Math.round(a.density.target)) this.trySpawnTraffic(false, c, f, a.density);
+      for (const b of a.busy) if (b.count < Math.round(b.density.target)) this.trySpawnTraffic(false, c, f, b.density, b);
       if (this.photoSpots) this.fillPhotoParking(f, a.parked, false);
       else if (a.parked < cfg.parked) this.trySpawnParked(f, false);
     }
@@ -275,8 +297,11 @@ export class TrafficSystem {
     return true;
   }
 
-  /** A moving car on the lanes near a player (at `f`) that `density` measured, picked by how many cars each should carry. */
-  private trySpawnTraffic(initial: boolean, f: Vec2, density: TrafficDensity, busy?: Busy): boolean {
+  /**
+   * A moving car on the lanes of a player's circle (round `c`; the player is at `f`) that
+   * `density` measured, picked by how many cars each should carry.
+   */
+  private trySpawnTraffic(initial: boolean, c: Vec2, f: Vec2, density: TrafficDensity, busy?: Busy): boolean {
     const g = this.g;
     const far = busy ? busy.def.reach * M : this.reach;
     for (let tries = 0; tries < 14; tries++) {
@@ -288,14 +313,15 @@ export class TrafficSystem {
       const off = laneOffset(e, lane);
       const x = e.from.x + (e.to.x - e.from.x) * t - e.dirY * off,
         y = e.from.y + (e.to.y - e.from.y) * t + e.dirX * off;
-      const d = dist(x, y, f.x, f.y);
-      if (d > far || d < (initial ? 14 * M : SPAWN_MIN)) continue;
+      const d = dist(x, y, f.x, f.y),
+        dc = dist(x, y, c.x, c.y);
+      if (dc > far || d < (initial ? 14 * M : SPAWN_MIN)) continue;
       if (!initial) {
-        // never under anyone's nose: out of sight (and near enough to be kept), or on a busy road far ahead in the haze
+        // never under anyone's nose: out of sight (and near enough to be kept), or on a busy or big road far ahead in the haze
         if (this.nearest(x, y) < SPAWN_MIN) continue;
         if (g.anyoneSees(x, y, 8 * M)) {
-          if (!busy || d < WORLD_CONFIG.ambient.popInBeyond * M) continue;
-        } else if (d > this.despawn - 10 * M) continue;
+          if (!(busy || this.popIn.has(e.road.cls)) || this.nearest(x, y) < WORLD_CONFIG.ambient.popInBeyond * M) continue;
+        } else if (this.nearest(x, y, this.centres) > this.despawn - 10 * M) continue;
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
       // a busy road has its own mix: the superbikes come out on it

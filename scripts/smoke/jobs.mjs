@@ -362,6 +362,8 @@ export async function jobs(ctx) {
         run(30);
         out.race.count = hint();
         for (let i = 0; i < 600 && !me.quests.active?.started; i++) run(1);
+        // no traffic in its way: the step is about the race, not a queue at a junction
+        for (const o of g.vehicles) if (o !== car && o !== rival && o.brain?.kind === 'traffic' && Math.hypot(o.x - rival.x, o.y - rival.y) < 120 * M) o.alive = false;
         // what it drives in 8 s (along the streets: it may have to turn round first)
         let off = 0;
         for (let i = 0; i < 60 * 8; i++) {

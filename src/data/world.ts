@@ -154,6 +154,16 @@ export const WORLD_CONFIG = {
     traffic: {
       perKm: { trunk: 7, primary: 11, secondary: 10, tertiary: 10, residential: 9, link: 5 } as Partial<Record<RoadClass, number>>,
       reach: 150,
+      /**
+       * The circle sits ahead of a moving player, `seconds` of their speed and at most `max`
+       * metres, so the street ahead of them fills, not the one behind.
+       */
+      lead: { seconds: 5, max: 70 },
+      /**
+       * On these classes a new car may also appear in sight, far ahead (`popInBeyond` metres
+       * or more, in the haze), as on a busy road: a straight boulevard ahead is always seen.
+       */
+      popIn: ['trunk', 'primary', 'secondary'] as RoadClass[],
     },
     /** Parked cars (only without aerial photos: bays over OSM car parks) / pedestrians kept alive around the player. */
     parked: 10,
@@ -178,8 +188,9 @@ export const WORLD_CONFIG = {
      */
     busyRoads: [{ name: 'Цариградско шосе', perKm: 6, reach: 220 }] as BusyRoad[],
     /**
-     * New cars appear out of sight; on a busy road also in sight, but only this many
-     * metres away or more (small, in the haze), so the oncoming lanes fill up too.
+     * New cars appear out of sight; on a busy road (and a class of `traffic.popIn`) also in
+     * sight, but only this many metres away or more (small, in the haze), so the oncoming
+     * lanes fill up too.
      */
     popInBeyond: 170,
     /**
