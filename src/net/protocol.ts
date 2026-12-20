@@ -73,8 +73,13 @@ export type ServerMsg =
  * controls it is driven with, so a browser can move it on ahead of the server. A plane
  * goes on with [height, climb (px, px/s), bank, throttle lever, pitch control] (`Flight`),
  * a fire engine with its roof cannon: [where it points (off the heading), how far it throws (px)] (`Hose`).
+ * Written, and its fields' places named (`VR`), in `net/vehicleRow.ts`: read a field by its name there.
  */
-export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
+export type VehicleRow = [
+  id: number, x: number, y: number, angle: number, vx: number, vy: number, steerAngle: number, flags: number, health: number, skid: number, driverSlot: number,
+  spin: number, throttle: number, steer: number, brake: number,
+  flightZOrHoseYaw?: number, flightVzOrHoseReach?: number, bank?: number, lever?: number, pitch?: number,
+];
 /** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
 export type VehicleNew = [number, string, string, string, number, number, number];
 /**

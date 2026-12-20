@@ -6,44 +6,21 @@ import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
-import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
+import { r1, r3 } from './round';
+import { vehicleRow } from './vehicleRow';
+import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT } from './protocol';
 import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
 import { iceCoarse, iceCode } from '../entities/frost';
 import type { Cue } from './SoundCues';
 
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const r3 = (x: number): number => Math.round(x * 1000) / 1000;
-/** A motorbike's front wheel turns a few thousandths of a radian at speed, and its lean is worked out from it. */
-const r5 = (x: number): number => Math.round(x * 100000) / 100000;
+export { vehicleFlags, vehicleRow } from './vehicleRow';
 
 /** What happened in the world since the last snapshot, the same for everyone. */
 export interface WorldNews {
   cues: Cue[];
   booms: [number, number, number][];
   pops: [string, number, number, string, number][];
-}
-
-export function vehicleFlags(v: Vehicle): number {
-  const f = v.brain?.faction;
-  return (
-    (v.wreck ? VF.wreck : 0) | (v.onFire ? VF.onFire : 0) | (v.sirenOn ? VF.siren : 0) | (v.braking ? VF.braking : 0) |
-    (v.input.handbrake ? VF.handbrake : 0) | (v.hornTimer > 0 ? VF.horn : 0) | (v.parked ? VF.parked : 0) |
-    (v.playerOwned ? VF.playerOwned : 0) | (f === 'police' ? VF.police : 0) | (f === 'gang' ? VF.crew : 0) |
-    (v.driver === 'ai' ? VF.ai : 0) | (v.persistent ? VF.persistent : 0) | (v.input.throttle > 0.05 ? VF.throttle : 0) |
-    (v.input.throttle < -0.05 ? VF.reverse : 0) | (v.fallen ? VF.fallen : 0) | (v.hose?.on ? VF.spray : 0) | (v.wreck && v.fire > 0 ? VF.burning : 0)
-  );
-}
-
-export function vehicleRow(v: Vehicle): VehicleRow {
-  const row: VehicleRow = [
-    v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), v.def.bike ? r5(v.steerAngle) : r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
-    r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
-  ];
-  const f = v.flight;
-  if (f) row.push(r1(f.z), r1(f.vz), r3(f.bank), r3(f.lever), r3(v.input.pitch));
-  else if (v.hose) row.push(r3(v.hose.yaw), r1(v.hose.reach));
-  return row;
 }
 
 /**

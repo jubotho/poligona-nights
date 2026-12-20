@@ -121,7 +121,7 @@ function vehicleProblems(list: readonly VehicleDef[]): string[] {
     // buildVehicle hands these to a model of their own, which reads no features
     if ((d.bike || d.plane) && d.features.length) say('has features its own model never draws');
     if (d.bike && d.plane) say('is a bike and a plane at once');
-    // the end of a vehicle's row is its flight or its hose, never both (src/net/snapshot.ts):
+    // the end of a vehicle's row is its flight or its hose, never both (src/net/vehicleRow.ts):
     // a flying fire engine needs the protocol extended first
     if (d.plane && d.hose) say('has flight and a hose, and its network row holds only one');
     if (d.tows) {

@@ -10,6 +10,7 @@ import { Hitches } from '../systems/Hitches';
 import type { Box, Manifold } from '../systems/PhysicsSystem';
 import type { Mirror } from './Mirror';
 import type { Snapshot, VehicleRow } from './protocol';
+import { VR } from './vehicleRow';
 
 /** What this player did at one step: done again when the step is played again. */
 interface Done {
@@ -342,27 +343,30 @@ function shown(v: Vehicle, out: Box): Box {
 
 /** A car as the server last told it: where, how it moves, the controls it is driven with. */
 function setCar(v: Vehicle, row: VehicleRow): void {
-  const [, x, y, angle, vx, vy, steerAngle, , , , , spin, throttle, steer, brake] = row;
-  v.place(x, y, angle);
-  v.vx = vx;
-  v.vy = vy;
-  v.steerAngle = steerAngle;
-  v.spin = spin;
-  v.omega = spin;
-  v.input.throttle = throttle;
-  v.input.steer = steer;
-  v.input.brake = brake;
-  v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
+  const angle = row[VR.angle];
+  v.place(row[VR.x], row[VR.y], angle);
+  v.vx = row[VR.vx];
+  v.vy = row[VR.vy];
+  v.steerAngle = row[VR.steerAngle];
+  v.spin = v.omega = row[VR.spin];
+  v.input.throttle = row[VR.throttle];
+  v.input.steer = row[VR.steer];
+  v.input.brake = row[VR.brake];
+  v.speed = v.vx * Math.cos(angle) + v.vy * Math.sin(angle);
   const f = v.flight;
   if (f) {
-    [f.z, f.vz, f.bank, f.lever, v.input.pitch] = [row[15] ?? 0, row[16] ?? 0, row[17] ?? 0, row[18] ?? 0, row[19] ?? 0];
+    f.z = row[VR.flightZ] ?? 0;
+    f.vz = row[VR.flightVz] ?? 0;
+    f.bank = row[VR.bank] ?? 0;
+    f.lever = row[VR.lever] ?? 0;
+    v.input.pitch = row[VR.pitch] ?? 0;
     f.pz = f.z;
     f.pbank = f.bank;
   }
   // a fire engine's cannon as the server had it (where it is aimed stays this browser's)
   const h = v.hose;
   if (h && !f) {
-    h.yaw = h.pyaw = row[15] ?? h.yaw;
-    h.reach = row[16] ?? h.reach;
+    h.yaw = h.pyaw = row[VR.hoseYaw] ?? h.yaw;
+    h.reach = row[VR.hoseReach] ?? h.reach;
   }
 }

@@ -2,7 +2,7 @@
 
 The scope and acceptance of each item are in [PLAN.md](PLAN.md). Base commit: `e4f4f17`.
 
-**Now** Step 08 underway. Full integration verification follows the last step.
+**Now** Step 14 underway. Full integration verification follows the last step.
 
 **Statuses:** not started, in progress, drafted (written, not verified), blocked, done (verified by the
 coordinator).
@@ -16,13 +16,13 @@ coordinator).
 | 05 Architecture dependency checks | done | Typecheck and 56 architecture/import tests passed. Removed the Actors3D and personModel cycle. |
 | 06 Registry validation | done | 62 registry checks, 39 quest tests and 17 job tests passed. Negative cases cover invalid targets, references, offers and ids. |
 | 07 Quest step typing | done | Typecheck and 184 focused tests passed. Negative cases exercise the type checker. |
-| 08 Split handlers | in progress | |
-| 09 Organize content | not started | |
-| 10 Modular browser smoke | not started | |
-| 11 Vehicle profiles | not started | |
-| 12 Movement strategies | not started | |
-| 13 Vehicle row codec | not started | |
-| 14 Slot boundaries | not started | |
+| 08 Split handlers | done | Typed handler groups. Typecheck and focused quest, job and dependency suites passed. |
+| 09 Organize content | done | Themed jobs. Typecheck and focused quest, job and dependency suites passed. |
+| 10 Modular browser smoke | done | Full npm run verify -- --smoke on the isolated step 10 snapshot passed with 657 tests and all 159 browser checks, including phone and shared world. |
+| 11 Vehicle profiles | done | All profile tests, stats, quests and baseline hashes passed. |
+| 12 Movement strategies | done | Drive, bikes, planes and prediction passed. The 283,200 trajectory samples and wire rows match. |
+| 13 Vehicle row codec | done | Network, prediction, rollback and golden rows passed. Full baseline hashes match. |
+| 14 Slot boundaries | in progress | |
 | 15 Co-op readiness, ownership only | not started | |
 | 16 Save migration seams | not started | |
 | 17 Independent review | not started | |
@@ -39,4 +39,13 @@ coordinator).
 
 Bugs, surprises and decisions met on the way, newest first, each with its item and file.
 
-- None beyond the gaps already described in PLAN.md.
+- 11–13. Review found that `car` and `heavy` dropped the optional category. Both now accept it and a test exercises the actual helpers. Preserved the `steerLock` export. Kept `netTail` as a description checked against every row length. The writer reads the actual flight or hose state.
+- 11–13. Typecheck and 200 focused tests passed after review. Six players over 720 simulation steps produced the same world checksum (1653952167) and average row payload (7290 bytes per player per snapshot). This is a parity check, not a performance benchmark.
+- 10. Commit `8aea0ae` passed the pre-commit check. The repeat browser run passed 159/159.
+- 10. The first verification passed 650 tests but three older idle smoke processes were waiting on one another. Only our waiting run was stopped. Added ordered admission, preserving active older runs. Seven queue tests and a separate review cover this change. Queue marks require a common temporary directory. The old processes themselves remain outside this branch.
+- 10. Browser run 1 passed 158 of 159 checks. Both local replies were delayed but the one-second window expired while the browser filled the form. Now the test prepares the form before a fresh delay, then submits it. The original assertions remain. Separate review confirmed the order. The server and client login rules are unchanged.
+- 08–09. Commit `409fbc7` passed the pre-commit check. 196 focused tests passed. All 45 job templates, five quests and six dialogs retained their order and content. A fresh reader identified missing pointers for a photo delivery, default durations and target tests, added to the guide.
+- 10. During extraction, a static comparison of check order caught the shared scenario running before the phone. The original order is restored. The setup module also closes the browser and servers on partial startup and teardown failures. The shared scenario reads the live server and log through its context.
+- 08–10. A separate reviewer found no functional issue and requested an accurate smoke status and cleanup note.
+- 07. Review caught an empty reply list. A nonempty tuple now survives template substitution, with a negative type fixture. The external writer still validates JSON separately. Its key list is global, so a recognized but irrelevant key can pass that stage.
+- 01–07. Commits `13948e8`, `f180b43`, `9aa4584` passed the pre-commit check. The combined tree ran 638 tests. Browser coverage follows with 10.

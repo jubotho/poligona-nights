@@ -20,6 +20,7 @@ import type { ClientMsg, ServerMsg, Snapshot } from '../src/net/protocol';
 import { VF } from '../src/net/protocol';
 import { Seat } from '../src/net/Seat';
 import { SharedClient } from '../src/net/SharedClient';
+import { VR } from '../src/net/vehicleRow';
 import { jetOf, wetness } from '../src/systems/Hoses';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -272,10 +273,10 @@ describe('a player at the cannon, in the shared world', () => {
     expect(v.hose!.yaw).toBeCloseTo(-Math.PI / 2, 1);
     // spraying, the view stays where it looks: the server never turns the look for the player
     const snap = deliver();
-    const row = snap.v.find((r) => r[0] === v.id)!;
-    expect(row[7] & VF.spray).toBeTruthy();
-    expect(row[15]).toBeCloseTo(v.hose!.yaw, 2);
-    expect(row[16]).toBeCloseTo(v.hose!.reach, 0);
+    const row = snap.v.find((r) => r[VR.id] === v.id)!;
+    expect(row[VR.flags] & VF.spray).toBeTruthy();
+    expect(row[VR.hoseYaw]).toBeCloseTo(v.hose!.yaw, 2);
+    expect(row[VR.hoseReach]).toBeCloseTo(v.hose!.reach, 0);
     // out of the truck, it is anyone's to see: drawn as told
     s.input.hold('spray', false);
     s.vehicleUse.leave(true);

@@ -19,6 +19,7 @@ import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
+import { VR } from './vehicleRow';
 
 /** Where a thing was at a moment of the server's time. */
 interface Sample {
@@ -196,10 +197,14 @@ export class Mirror {
   }
 
   private vehicleRow(row: VehicleRow, t: number): void {
-    const [id, x, y, angle, vx, vy, steer, f, health, skid, driverSlot] = row;
-    const v = this.vehicles.get(id);
+    const v = this.vehicles.get(row[VR.id]);
     if (!v) return;
     this.rows.set(v, row);
+    const x = row[VR.x],
+      y = row[VR.y],
+      angle = row[VR.angle],
+      f = row[VR.flags],
+      driverSlot = row[VR.driverSlot];
     v.wreck = !!(f & VF.wreck);
     v.fallen = !!(f & VF.fallen);
     v.onFire = !!(f & VF.onFire);
@@ -215,18 +220,18 @@ export class Mirror {
     const unit = f & VF.police ? 'police' : f & VF.crew ? 'gang' : null;
     if (!unit) v.brain = null;
     else if (v.brain?.faction !== unit) v.brain = makeBrain('pursuit', unit);
-    v.health = health;
+    v.health = row[VR.health];
     v.fire = f & VF.burning ? 1 : 0;
     const h = v.hose;
     if (h && !v.flight && driverSlot !== this.me.id) {
       // another's cannon, as told (the one this player drives is aimed here and put right by `Prediction`)
       h.on = !!(f & VF.spray);
-      h.yaw = h.pyaw = h.wantYaw = row[15] ?? h.yaw;
-      h.reach = h.wantReach = row[16] ?? h.reach;
+      h.yaw = h.pyaw = h.wantYaw = row[VR.hoseYaw] ?? h.yaw;
+      h.reach = h.wantReach = row[VR.hoseReach] ?? h.reach;
     }
     // a plane's height and bank (a fire engine's tail is its cannon)
-    const z = v.flight ? (row[15] ?? 0) : 0,
-      bank = v.flight ? (row[17] ?? 0) : 0;
+    const z = v.flight ? (row[VR.flightZ] ?? 0) : 0,
+      bank = v.flight ? (row[VR.bank] ?? 0) : 0;
     // the car this player drives is theirs to move (SharedClient): the rest follow the server
     if (v === this.me.player.vehicle) {
       this.track.delete(v);
@@ -238,16 +243,16 @@ export class Mirror {
       return;
     }
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
-    v.steerAngle = steer;
-    v.skid = skid;
-    v.vx = vx;
-    v.vy = vy;
-    v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
+    v.steerAngle = row[VR.steerAngle];
+    v.skid = row[VR.skid];
+    v.vx = row[VR.vx];
+    v.vy = row[VR.vy];
+    v.speed = v.vx * Math.cos(angle) + v.vy * Math.sin(angle);
     const fl = v.flight;
     if (fl) {
-      fl.vz = row[16] ?? 0;
-      fl.lever = row[18] ?? 0;
-      v.input.pitch = row[19] ?? 0;
+      fl.vz = row[VR.flightVz] ?? 0;
+      fl.lever = row[VR.lever] ?? 0;
+      v.input.pitch = row[VR.pitch] ?? 0;
     }
     this.sample(v, t, x, y, angle, true, z, bank);
   }

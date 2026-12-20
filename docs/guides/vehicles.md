@@ -20,6 +20,8 @@ nothing in the game does yet, such as a hovercraft. It is engine work first, the
 - `weight` decides how often it is met. Planes are never in traffic.
 - Optional parts are `features`, the keys of `VEHICLE_FEATURES_3D` in
   `src/render/three/vehicleModel.ts`. The renderer skips unknown names. `tests/registries.test.ts` rejects them.
+- Missions and stats read what it is from its body, through `src/data/vehicleProfile.ts`. When the body
+  misleads, such as a pickup drawn as a `truck`, set `category: 'car'` on its entry. Looks and physics stay the same.
 - For sale: one `car(...)` line in `SHOPS` (`src/data/shops.ts`).
 - Never name the id in engine code. `tests/architecture.test.ts` checks it.
 
@@ -51,18 +53,33 @@ which every vehicle already sends. Choose that if you can.
 style, its tuning, a `hover({...})` helper and the models in a new `src/data/hovercraft.ts`, and join
 the list in `VEHICLES`.
 
-**3. Physics.** Write a pure step in a new `src/entities/hoverRide.ts` and choose it by `d.hover` in
-`Vehicle.update`, as `bikeRide.ts` and `flight.ts` are chosen.
-- Read only the vehicle, its `input` and `dt`. No `Math.random`, no camera, no player.
+**3. Physics.** Write the step as `(v, dt) => void` in a new `src/entities/hoverRide.ts`, as `fly` in
+`flight.ts`. Add `'hover'` to `movement` in `src/data/vehicleProfile.ts`, return it for `d.hover`, and
+join the step in `MOVES` (`src/entities/Vehicle.ts`). A vehicle picks its step once, when it is built.
+- `Vehicle.update` runs the timers and the hose first, then the step. Keep what every kind has there.
+- Something on wheels that only pulls or steers differently needs no step of its own: give it a
+  `Handling` in `src/entities/groundRide.ts`, which cars and bikes share.
+- Import `Vehicle` there with `import type`, or the modules load each other in a circle.
+- Read only the vehicle, its `input` and `dt`. No `Math.random`, no camera, no player. Allocate nothing.
 - `PhysicsSystem.moveCars` runs for the server and for a browser running ahead, so the same code
   serves both. Never write a second version for the browser.
 - Decide what ice (`v.ice`), rough ground (`v.surface`), an empty driver's seat and a wreck do to it.
 - A vehicle that must move while nobody drives it needs a rule in `moveCars`, as `airborne` has.
 
+`RECORDED` in `tests/vehicleDrive.test.ts` pins where one vehicle of each kind ends up. Add a row for the
+new type. Change a row only when its physics is meant to change.
+
 **4. Extra state, only if step 1 needs it.** It must go through all of these, or the vehicle jumps on
-other screens: `vehicleRow` in `src/net/snapshot.ts`, `VehicleRow` in `src/net/protocol.ts`,
-`src/net/Mirror.ts` and `setCar` in `src/net/Prediction.ts`. The end of the row already means flight or
-hose, depending on the vehicle.
+other screens:
+- `VehicleRow` in `src/net/protocol.ts`: the type.
+- `src/net/vehicleRow.ts`: `vehicleRow` writes the row, `VR` names the place of each field. On and off
+  is a bit of `VF` (`protocol.ts`), set in `vehicleFlags`.
+- `src/net/Mirror.ts`: how others see it, drawn a moment in the past.
+- `setCar` in `src/net/Prediction.ts`: the exact state a browser moves it on from.
+
+Read a field as `row[VR.bank]`, never by its number. The end of the row already means flight or hose,
+depending on the vehicle, so those names share places: check `v.flight` or `v.hose` first. Add the new
+type to `tests/vehicleRow.test.ts`, which pins the rows and what both readers make of them.
 
 **5. Everything that asks what kind it is:**
 
@@ -71,11 +88,12 @@ hose, depending on the vehicle.
 | the model | a branch in `buildVehicle` (`vehicleModel.ts`), a file of its own like `planeModel.ts`, moved in `Actors3D.ts` |
 | the camera | `src/render/three/CameraRigs.ts` |
 | keys and phone buttons | `PlayerControls.drive`, `TouchMode` and `TOUCH_BUTTONS` in `src/data/phone.ts`, `src/game/TouchControls.ts` |
-| missions (`by`) | `VehicleClass`, `vehicleClass` in `src/game/StoryHost.ts`, `TEXT.mission.vehicles`, `WRITERS.vehicleClasses` |
-| stats | `VEHICLE_KINDS` and `kindOf` in `src/game/Tally.ts` |
+| its profile | `vehicleProfile` in `src/data/vehicleProfile.ts`: `movement`, `questClass`, `statsKind` and `netTail`. `movement` chooses the physics (step 3). `netTail` only describes: the row is still written in step 4 |
+| missions (`by`) | `VehicleClass` in `src/data/quests.ts`, `classOf` in `vehicleProfile.ts`, `TEXT.mission.vehicles`, `WRITERS.vehicleClasses` |
+| stats | `VEHICLE_KINDS` and `STATS_KIND` in `vehicleProfile.ts` |
 | crashes and lost parts | `src/systems/CarDamage.ts`, `src/systems/CarParts.ts` |
 
-Search `src/` for `def.bike` and `def.plane` to find the rest, and decide each one. Keep it out of
+Search `src/` for `.bike`, `.plane` and `.flight` too. Check which assumptions about other vehicles apply. Keep it out of
 traffic (`trafficWeight: 0`) until `src/systems/VehicleAI.ts` can drive it.
 
 **6. Tests and review.** Add `tests/hovercraft.test.ts` modelled on `tests/bikes.test.ts`: top speed,
