@@ -518,6 +518,8 @@ export const TEXT = {
     breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
     /** A thing for sale: its name and what it does. */
     forSale: (name: string, blurb: string): string => `${name} — ${blurb}`,
+    /** Over a car whose engine a shot froze. */
+    engine: 'Моторът замръзна!',
     /** Something warm bought, and a cup of cocoa drunk (how many are left). */
     wearing: (name: string): string => `Твое е: ${name}`,
     cocoa: (left: number): string => `Горещ шоколад! Остават ти ${left}`,

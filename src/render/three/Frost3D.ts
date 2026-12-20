@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash32, lerp } from '../../core/math';
-import { getThrower, isThrower } from '../../data/frost';
+import { ICE, getThrower, isThrower } from '../../data/frost';
 import type { Frost } from '../../entities/frost';
 import type { Game } from '../../Game';
 import { S } from './util';
@@ -26,6 +26,8 @@ export class Frost3D {
   readonly group = new THREE.Group();
   private readonly balls: THREE.InstancedMesh;
   private readonly shells: THREE.InstancedMesh;
+  /** Ice on the road: a flat, glassy disc a patch. */
+  private readonly patches: THREE.InstancedMesh;
   /** A blaster in a hero's hand: its body of ice and glass, and the glow at its muzzle and in its tank. */
   private readonly bodies: THREE.InstancedMesh;
   private readonly glows: THREE.InstancedMesh;
@@ -70,7 +72,40 @@ export class Frost3D {
     this.glows.setColorAt(0, this.c.set('#ffffff'));
     this.glows.frustumCulled = false;
     this.glows.count = 0;
-    this.group.add(this.balls, this.shells, this.bodies, this.glows);
+    const disc = new THREE.CircleGeometry(1, 28);
+    disc.rotateX(-Math.PI / 2);
+    const iceMat = new THREE.MeshPhongMaterial({
+      color: '#cfefff', emissive: '#1d3d52', specular: '#ffffff', shininess: 120, transparent: true, opacity: 0.62,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    this.patches = new THREE.InstancedMesh(disc, iceMat, ICE.most);
+    this.patches.frustumCulled = false;
+    this.patches.count = 0;
+    this.patches.renderOrder = 2;
+    this.group.add(this.balls, this.shells, this.bodies, this.glows, this.patches);
+  }
+
+  /** The patches of ice on the road, each a disc on the ground that shrinks as it melts (none indoors). */
+  private ice(g: Game, ground: Ground, space: string): void {
+    let k = 0;
+    if (space === '') {
+      for (const p of g.ice.list) {
+        const left = g.ice.left(p);
+        if (left <= 0 || k >= ICE.most) continue;
+        const x = p.x * S,
+          z = p.y * S,
+          r = p.r * S * (0.4 + 0.6 * left);
+        this.e.set(0, (hash32(p.id) % 628) / 100, 0);
+        this.q.setFromEuler(this.e);
+        this.p.set(x, ground(x, z) + 0.04, z);
+        this.s.set(r, 1, r * 0.86);
+        this.m.compose(this.p, this.q, this.s);
+        this.patches.setMatrixAt(k++, this.m);
+      }
+    }
+    this.patches.count = k;
+    this.patches.visible = k > 0;
+    if (k) this.patches.instanceMatrix.needsUpdate = true;
   }
 
   /** Every hero holding a blaster (on foot, in the street), at their right hand: the real body's, else where the boxes have it. */
@@ -122,6 +157,7 @@ export class Frost3D {
 
   sync(g: Game, alpha: number, time: number, ground: Ground, space: string, hand: (key: object, out: THREE.Vector3) => THREE.Vector3 | null): void {
     this.held(g, alpha, ground, space, hand, time);
+    this.ice(g, ground, space);
     let n = 0;
     if (space === '') {
       for (const sh of g.shots.list) {

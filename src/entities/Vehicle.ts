@@ -1,6 +1,7 @@
 import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
 import { MOTORBIKES } from '../data/bikes';
+import { ICE } from '../data/frost';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
@@ -187,6 +188,10 @@ export class Vehicle extends Entity {
   lastUsed = -999;
   /** Surface modifier set by the physics system: 1 = tarmac. */
   surface = 1;
+  /** How icy the ground under it is (0 dry, 1 a patch of ice), set by the physics system (`g.ice`). */
+  ice = 0;
+  /** Seconds its engine stays frozen (an Айсберг's hit): no pull (`systems/Ice.ts`). */
+  engineFrozen = 0;
   /** Previous rear-wheel positions for skid mark segments. */
   skidPrev: (Vec2 | null)[] = [null, null];
   smokeTimer = 0;
@@ -280,15 +285,19 @@ export class Vehicle extends Entity {
     const engineHealth = this.healthFrac < 0.3 ? 0.78 : 1;
     const maxV = d.maxSpeed * M * engineHealth * (this.surface < 1 ? 0.72 : 1);
     const throttle = dead ? 0 : clamp(inp.throttle, -1, 1);
+    // on ice the tyres hold little: the engine spins them, the brakes lock them, the car slides on
+    const ice = this.ice;
+    const pull = 1 - (1 - ICE.pull) * ice,
+      brakes = 1 - (1 - ICE.brake) * ice;
     // a bike's front wheel up in the air: it pulls a little less at the balance point
-    const accel = d.accel * M * engineHealth * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
+    const accel = d.accel * M * engineHealth * pull * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
     const parkedBrake = this.driver === 'none';
 
     this.braking = false;
     this.reversing = false;
     if (throttle > 0) {
       if (vf < -0.4 * M) {
-        vf = approach(vf, 0, d.brake * M * dt);
+        vf = approach(vf, 0, d.brake * M * brakes * dt);
         this.braking = true;
       } else if (vf < maxV) {
         const r = clamp01(vf / maxV);
@@ -296,7 +305,7 @@ export class Vehicle extends Entity {
       }
     } else if (throttle < 0) {
       if (vf > 0.5 * M) {
-        vf = approach(vf, 0, d.brake * M * -throttle * dt);
+        vf = approach(vf, 0, d.brake * M * brakes * -throttle * dt);
         this.braking = true;
       } else {
         this.reversing = true;
@@ -306,22 +315,22 @@ export class Vehicle extends Entity {
       }
     }
     if (inp.brake > 0 && !dead) {
-      vf = approach(vf, 0, d.brake * M * inp.brake * dt);
+      vf = approach(vf, 0, d.brake * M * brakes * inp.brake * dt);
       this.braking = Math.abs(vf) > 0.3 * M || inp.brake > 0.5;
     }
     // rolling resistance, engine braking and rough ground
     // a bike down on its side scrapes to a stop
     const coast = this.fallen ? MOTORBIKES.throw.bikeSlide : (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
-    vf = approach(vf, 0, coast * M * dt);
+    vf = approach(vf, 0, coast * M * (1 - (1 - ICE.coast) * ice) * dt);
     vf -= vf * 0.05 * dt;
     if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
 
     const handbrake = inp.handbrake && !parkedBrake;
-    if (handbrake) vf = approach(vf, 0, 5.5 * M * dt);
+    if (handbrake) vf = approach(vf, 0, 5.5 * M * brakes * dt);
 
     // lateral grip is finite: ask for more and the tyres let go
     this.slip = vl;
-    const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1);
+    const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
     vl = approach(vl, 0, grip * dt);
 
     const absVf = Math.abs(vf);

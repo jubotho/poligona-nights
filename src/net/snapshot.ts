@@ -7,7 +7,7 @@ import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
-import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
+import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
 import { iceCode } from '../entities/frost';
 import type { Cue } from './SoundCues';
@@ -72,6 +72,8 @@ export class Snapshots {
   /** Shots this player was told of, and bursts (by the shot's id). */
   private shotsTold = new Set<number>();
   private burstsTold = new Set<number>();
+  /** The ice's `rev` this player was last told. */
+  private iceTold = -1;
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -160,6 +162,10 @@ export class Snapshots {
     if (who.length) snap.who = who;
     if (shots.length) snap.shots = shots;
     if (bursts.length) snap.bursts = bursts;
+    if (this.iceTold !== g.ice.rev) {
+      this.iceTold = g.ice.rev;
+      snap.ice = g.ice.list.map((o): IceRow => [o.id, r1(o.x), r1(o.y), r1(o.r), r3(o.born)]);
+    }
     return snap;
   }
 

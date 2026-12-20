@@ -61,7 +61,7 @@ goes on with the first stage not marked done.
    (thaws twice as fast), ръкавици (cold does not slow your own throwing), горещ шоколад
    (a cup: the intent `warm` thaws you at once; a phone button while frozen). Kept in the
    save. Achievements for the stats of stage 1 and these (funny names).
-4. **Ice on the road** — a snow bomb (and a blaster shot on asphalt, rarely) leaves an
+4. **Ice on the road** — DONE (`ICE`, `systems/Ice.ts`; Айсберг and the snow bomb). a snow bomb (and a blaster shot on asphalt, rarely) leaves an
    ice patch (`systems/Ice.ts`, `g.ice`): cars on it lose grip and slide, in the very
    physics browsers run on ahead (so patches are told: born and gone). Айсберг on a car
    freezes its engine for a few seconds. Police cars spin out: machines against machines.

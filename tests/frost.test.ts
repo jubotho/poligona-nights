@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
-import { FROST, getThrower } from '../src/data/frost';
+import { FROST, ICE, getThrower } from '../src/data/frost';
 import type { Npc } from '../src/entities/Npc';
 import { breakOut, chill, iceCode, newFrost, pace, readIce, stepFrost } from '../src/entities/frost';
 import { Game } from '../src/Game';
@@ -166,6 +166,12 @@ describe('frost in the shared world', () => {
     deliver();
     const seen = c.npcs.find((o) => o.id === n.id)!;
     expect(seen.frost.frozen).toBeGreaterThan(3);
+    // the ice on the road: told whole when it changes, then not again
+    g.ice.add(s.player.x + 10 * M, s.player.y, 3 * M);
+    expect(deliver().ice?.length).toBe(1);
+    expect(c.ice.list.length).toBe(1);
+    expect(c.ice.at(s.player.x + 10 * M, s.player.y)).toBe(1);
+    expect(deliver().ice).toBeUndefined();
   });
 });
 
@@ -253,5 +259,64 @@ describe('the police with frost, and what keeps you warm', () => {
     expect(s.player.frost.frozen).toBe(0);
     expect(s.arsenal.cups).toBe(0);
     expect(playIntent(s, { do: 'warm' })).toBe(false);
+  });
+});
+
+describe('ice on the road', () => {
+  /** How far a car going 15 m/s goes with its brakes on, on ice or not. */
+  function stopping(icy: boolean): number {
+    const { g, s } = alone();
+    const r = road();
+    const p = s.player;
+    p.place(r.x - r.dy * 30 * M, r.y + r.dx * 30 * M, 0);
+    const v = g.spawnVehicle('sedan', r.x, r.y, Math.atan2(r.dy, r.dx));
+    v.driver = 'ai';
+    v.vx = r.dx * 15 * M;
+    v.vy = r.dy * 15 * M;
+    if (icy) g.ice.add(r.x, r.y, 60 * M);
+    g.rebuildGrids();
+    const x0 = v.x,
+      y0 = v.y;
+    for (let t = 0; t < 12 && Math.hypot(v.vx, v.vy) > 0.2 * M; t += DT) {
+      v.input.throttle = 0;
+      v.input.brake = 1;
+      g.step(DT);
+    }
+    return Math.hypot(v.x - x0, v.y - y0) / M;
+  }
+
+  it('a car on ice slides on much further with its brakes on', () => {
+    const dry = stopping(false),
+      icy = stopping(true);
+    expect(icy).toBeGreaterThan(dry * 2.5);
+  });
+
+  it('a snow bomb on the ground leaves a patch that melts away; the browser is told it', () => {
+    const { g, s } = alone();
+    runAction(s, { do: 'giveThrower', id: 'snowbomb' });
+    const r = road();
+    throwAt(g, s, s.player.x + r.dx * 12 * M, s.player.y + r.dy * 12 * M, 0.1);
+    for (let t = 0; t < 2.5; t += DT) g.step(DT);
+    expect(g.ice.list.length).toBe(1);
+    const at = g.ice.list[0]!;
+    expect(g.ice.at(at.x, at.y)).toBe(1);
+    for (let t = 0; t < ICE.lasts; t += DT) g.step(DT);
+    expect(g.ice.list.length).toBe(0);
+  });
+
+  it('an Айсберг freezes the engine of a car no player drives, for a while', () => {
+    const { g, s } = alone();
+    runAction(s, { do: 'giveThrower', id: 'iceberg' });
+    const r = road();
+    const v = g.spawnVehicle('sedan', s.player.x + r.dx * 15 * M, s.player.y + r.dy * 15 * M, Math.atan2(r.dy, r.dx));
+    v.driver = 'ai';
+    g.rebuildGrids();
+    throwAt(g, s, v.x, v.y, 0.1);
+    for (let t = 0; t < 1; t += DT) g.step(DT);
+    expect(v.engineFrozen).toBeGreaterThan(2);
+    expect(s.stats.n['frost.engines']).toBe(1);
+    v.input.throttle = 1;
+    g.step(DT);
+    expect(v.input.throttle).toBe(0);
   });
 });
