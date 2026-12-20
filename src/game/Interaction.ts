@@ -37,6 +37,15 @@ export class Interaction {
     return best;
   }
 
+  /** The payphone at hand, unless someone to talk to stands nearer (a phone beside a job's person must not hide them). */
+  private phoneFirst(street: boolean): Payphone | null {
+    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    if (!ph) return null;
+    const t = this.nearestTalker(TALK_REACH);
+    const p = this.s.player;
+    return t && Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
+  }
+
   private nearestTalker(maxDist: number): Npc | null {
     const p = this.s.player;
     for (const n of this.s.g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
@@ -64,7 +73,7 @@ export class Interaction {
     this.prompt = '';
     if (p.dead || s.dialog.active || p.vehicle) return;
     const street = !p.indoor;
-    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    const ph = this.phoneFirst(street);
     if (ph) {
       const q = s.quests.byId(ph.questId);
       const text = s.quests.active
@@ -102,7 +111,7 @@ export class Interaction {
       return;
     }
     const street = !p.indoor;
-    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    const ph = this.phoneFirst(street);
     if (ph) {
       const q = s.quests.story(ph.questId);
       if (q && s.quests.isAvailable(q.id)) {
