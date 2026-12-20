@@ -40,11 +40,21 @@ export const PLAYERS = {
     а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p',
     р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya',
   } as Record<string, string>,
+  /** Latin letters and digits that look like small Cyrillic ones: a guest's name written in them is still a guest's (`isGuestName`). */
+  lookAlike: { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', '0': 'о', p: 'р', r: 'г', t: 'т', x: 'х', y: 'у' } as Record<string, string>,
   slow: [0, 1, 2, 4, 8, 15, 30],
   forgetMinutes: 15,
   devices: 8,
   keepEvery: 20,
   saveBytes: 256 * 1024,
+  /**
+   * Playing as a guest (ИГРАЙ КАТО ГОСТ): the server gives a name of `TEXT.net.guestPrefix` and
+   * `digits` digits (more when those are hard to find free) and keeps the guest's progress as
+   * a player's, known by this device's key alone; one that has not played for `days` days is
+   * forgotten (its row: the store's own expiry). An address makes at most `perAddress.count`
+   * new guests in `perAddress.minutes` (a school's Wi-Fi is one address).
+   */
+  guest: { digits: 4, days: 30, perAddress: { count: 20, minutes: 10 } },
 };
 
 /** How the shared world travels between the game server and the players' browsers (`src/net/`). */

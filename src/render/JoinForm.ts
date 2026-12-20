@@ -10,6 +10,8 @@ const NAME_KEY = 'poligona-nights-name';
  * with it the device comes in again without the password. The password itself is never kept.
  */
 const DEVICES_KEY = 'poligona-nights-devices';
+/** The guest this browser plays as (ИГРАЙ КАТО ГОСТ: the name the server gave it), its key with the others. */
+const GUEST_KEY = 'poligona-nights-guest';
 /** Where the PINs of before were kept, as typed: let go of. */
 const OLD_PINS_KEY = 'poligona-nights-pins';
 
@@ -50,6 +52,39 @@ export function rememberDevice(name: string, device: string): void {
   keep(all);
 }
 
+/**
+ * The server let this browser in as the guest `name` (ИГРАЙ КАТО ГОСТ) and gave it `device`
+ * for it: the guest's button goes back in as it. The form's own name stays the last one of a
+ * player's own, never a guest's.
+ */
+export function rememberGuest(name: string, device: string): void {
+  try {
+    localStorage.setItem(GUEST_KEY, name);
+  } catch {
+    /* storage blocked */
+  }
+  if (!device) return;
+  const all = devices();
+  all[nameKey(name)] = device;
+  keep(all);
+}
+
+/** The guest this browser plays as, if any. */
+function guestName(): string {
+  try {
+    return localStorage.getItem(GUEST_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** What ИГРАЙ КАТО ГОСТ asks: back in as this browser's guest, or in as a new one. */
+function asGuest(): Asked {
+  const name = guestName();
+  const device = name ? devices()[nameKey(name)] : undefined;
+  return { name: device ? name : '', make: false, guest: true, ...(device ? { device } : {}) };
+}
+
 /** The server no longer knows this device for `name`: its password is asked next time. */
 export function forgetDevice(name: string): void {
   const all = devices();
@@ -60,13 +95,16 @@ export function forgetDevice(name: string): void {
 /** What this device is let in under `name` with, unasked (null: the password must be typed). */
 export function remembered(name: string): Asked | null {
   const device = devices()[nameKey(name)];
-  return device ? { name, make: false, device } : null;
+  if (!device) return null;
+  return nameKey(name) === nameKey(guestName()) ? { name, make: false, guest: true, device } : { name, make: false, device };
 }
 
 /** What the form gives: a new player (НОВ ИГРАЧ, with a password) or in under a name (ВХОД), with the password typed or this device's key for it. */
 export interface Asked {
   name: string;
   make: boolean;
+  /** ИГРАЙ КАТО ГОСТ: `name` and `device` are this browser's guest's, or empty for a new guest. */
+  guest?: boolean;
   password?: string;
   device?: string;
 }
@@ -80,11 +118,15 @@ export interface FormState {
 
 /** Below this much visible height the form is one row at the top. */
 const COMPACT_BELOW = 300;
+/** Below this much the phone's own keyboard is up (a name is being typed): the guest's button makes room. */
+const GUEST_BELOW = 170;
 const CYAN = '#28e0ff';
 const LINE = 'rgba(255,255,255,0.25)';
 
 /**
- * Asking who plays in the shared world: two sides, ВХОД (a name and its password) and НОВ
+ * Asking who plays in the shared world: first, big, ИГРАЙ КАТО ГОСТ (no name, no password:
+ * the server gives one and keeps the progress by this device, `PLAYERS.guest`; ПРОДЪЛЖИ КАТО
+ * its name once this browser has a guest); under it two sides, ВХОД (a name and its password) and НОВ
  * ИГРАЧ (a name, and a password typed twice, `PLAYERS.password`: small Latin letters and digits,
  * capitals typed made small). A small form over the game. Remembers the last name let in, and opens on
  * ВХОД when there is one; a name this device was let in under needs no password (`remembered`).
@@ -116,6 +158,23 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
     const title = document.createElement('div');
     title.textContent = TEXT.net.title;
     title.style.cssText = 'font-weight:800;letter-spacing:0.12em;color:#28e0ff;margin-bottom:10px;';
+
+    // the guest's button, over everything: in with one press
+    const guestBox = document.createElement('div');
+    guestBox.style.cssText = 'margin-bottom:12px;';
+    const guest = document.createElement('button');
+    guest.type = 'button';
+    guest.dataset.guest = '';
+    const mine = asGuest();
+    guest.textContent = mine.device ? TEXT.net.guestAgain(mine.name) : TEXT.net.guest;
+    guest.style.cssText = `width:100%;font-weight:800;letter-spacing:0.08em;padding:14px 12px;border-radius:10px;border:0;cursor:pointer;font-size:17px;font-family:inherit;background:${CYAN};color:#04101a;`;
+    const guestNote = document.createElement('div');
+    guestNote.textContent = TEXT.net.guestNote;
+    guestNote.style.cssText = 'font-size:12px;opacity:0.6;margin-top:6px;line-height:1.35;';
+    const or = document.createElement('div');
+    or.textContent = TEXT.net.guestOr;
+    or.style.cssText = 'font-size:12px;letter-spacing:0.08em;opacity:0.5;text-align:center;margin-top:12px;';
+    guestBox.append(guest, guestNote, or);
 
     // the two sides, as tabs
     const tabs = document.createElement('div');
@@ -178,7 +237,7 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
     // the page, which would take its focus and so put the phone's keyboard away at once
     const line = document.createElement('div');
     line.append(field, password, repeat, back, join);
-    box.append(title, tabs, ask, line, note);
+    box.append(title, guestBox, tabs, ask, line, note);
 
     /** This device is let in under the name typed, with no password. */
     const known = (): boolean => !make && !!remembered(field.value.trim());
@@ -274,10 +333,23 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       wrap.style.top = `${top}px`;
       wrap.style.height = `${height}px`;
       wrap.style.bottom = 'auto';
+      guest.style.display = height < GUEST_BELOW ? 'none' : '';
       const small = !!pad || height < COMPACT_BELOW;
       if (small === compact) return;
+      // little room (a phone and its keyboard): the guest's button is the first of the tabs' row, no row of its own
+      if (small) tabs.prepend(guest);
+      else guestBox.prepend(guest);
+      guestBox.style.display = small ? 'none' : '';
+      guest.style.flex = small ? '1.5 1 0' : '';
+      guest.style.width = small ? 'auto' : '100%';
       compact = small;
       title.style.display = ask.style.display = small ? 'none' : '';
+      guest.style.padding = small ? '5px 8px' : '14px 12px';
+      // one line in the tabs' row, however narrow the phone
+      guest.textContent = mine.device ? (small ? TEXT.net.guestAgainShort : TEXT.net.guestAgain)(mine.name) : TEXT.net.guest;
+      guest.style.whiteSpace = small ? 'nowrap' : '';
+      guest.style.fontSize = small ? '14px' : '17px';
+      guest.style.borderRadius = small ? '8px' : '10px';
       wrap.style.alignItems = small ? 'flex-start' : 'center';
       box.style.padding = small ? '6px 8px' : '22px 22px 18px';
       box.style.width = pad ? 'min(760px,98vw)' : small ? 'min(620px,96vw)' : 'min(380px,88vw)';
@@ -317,6 +389,11 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       done(asked);
     };
     back.addEventListener('click', () => close(null));
+    guest.addEventListener('click', () => {
+      // a gesture, as ВЛЕЗ is: a phone that is not yet full screen gets there now
+      if (TOUCH_FIRST) enterFullscreen();
+      close(asGuest());
+    });
     box.addEventListener('submit', (e) => {
       e.preventDefault();
       // pressing ВЛЕЗ is a gesture: a phone that is not yet full screen gets there now

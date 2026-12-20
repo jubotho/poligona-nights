@@ -34,10 +34,12 @@ export type ClientMsg =
    * (НОВ ИГРАЧ, `PLAYERS`), who starts from nothing; else in under the name (ВХОД) with its
    * password, or with `device` alone: what the server gave this browser for the name when it
    * last let it in (with it, it may also take the name over from a line that went quiet).
+   * `guest` (ИГРАЙ КАТО ГОСТ): no password; back in as the guest `name` the server gave this
+   * browser, with its `device`, or in as a new guest (`name` empty).
    * A page of a build before passwords sends `pin` (and before PINs, neither): it is told
    * only the build, so that it loads the newest page.
    */
-  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; touch: boolean; pin?: string }
+  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; guest?: boolean; touch: boolean; pin?: string }
   /** Steps `seq` .. `seq + steps.length - 1`, and what the player did since the last message. */
   /** `steps` are for steps `seq`, `seq + 1`…; each intent names the step it happened before. */
   | { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [step: number, it: Intent][] }
@@ -50,10 +52,11 @@ export type ServerMsg =
   /** You are in, as `name`; the map the server plays on (its bake's id) and what it placed on it. */
   /**
    * `fresh`: a new player, the name theirs from now on with their password; `device`: this
-   * browser's key for the name, to come in with next time. A page of a build before
+   * browser's key for the name, to come in with next time; `guest`: the name is a guest's,
+   * which only this browser comes in under. A page of a build before
    * passwords is answered with `you: 0`, only so that it loads the newest page.
    */
-  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold; fresh?: boolean; device?: string }
+  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold; fresh?: boolean; device?: string; guest?: boolean }
   /**
    * Not in: the world is full, the name is no name, someone else's (НОВ ИГРАЧ), no player's
    * (ВХОД), the password is wrong, too easy for a new name, this device is no longer the

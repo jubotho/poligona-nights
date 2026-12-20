@@ -61,6 +61,18 @@ export const TEXT = {
     join: 'ВЛЕЗ',
     create: 'СЪЗДАЙ',
     back: 'НАЗАД',
+    /** Playing as a guest (`PLAYERS.guest`): no name, no password, the progress kept by this device. */
+    guest: 'ИГРАЙ КАТО ГОСТ',
+    guestAgain: (name: string): string => `ПРОДЪЛЖИ КАТО ${name.toLocaleUpperCase('bg')}`,
+    /** The same where there is little room (a phone): the guest's name alone. */
+    guestAgainShort: (name: string): string => `▶ ${name.toLocaleUpperCase('bg')}`,
+    guestNote: 'Без име и парола. Парите и постиженията ти се пазят на това устройство.',
+    /** Or, under the guest's button: a name of your own. */
+    guestOr: 'или със собствено име',
+    /** The name a guest is given: this, a space and digits. */
+    guestPrefix: 'Гост',
+    guestTitle: 'ИГРАЕШ КАТО ГОСТ',
+    guestFresh: (name: string, days: number): string => `Ти си „${name}“. Това устройство те помни, докато играеш поне веднъж на ${days} дни.`,
     connecting: 'Свързване с общия свят…',
     unreachable: 'Общият свят не отговаря. Опитай пак след малко.',
     full: 'Общият свят е пълен. Опитай пак след малко.',

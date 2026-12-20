@@ -5,7 +5,7 @@ import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
 import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
-import { askName, forgetDevice, rememberDevice, remembered } from './render/JoinForm';
+import { askName, forgetDevice, rememberDevice, rememberGuest, remembered } from './render/JoinForm';
 import type { Asked, FormState } from './render/JoinForm';
 import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
@@ -200,7 +200,8 @@ async function joinShared(
     let serverMap = mapId,
       serverBuild = __BUILD__;
     let wait = 0,
-      given = '';
+      given = '',
+      guest = false;
     const answer = await new Promise<Refusal | 'welcome' | 'closed'>((done) => {
       net.onMessage((m) => {
         if (m.t === 'welcome') {
@@ -210,6 +211,7 @@ async function joinShared(
           serverMap = m.map;
           serverBuild = m.build;
           given = m.device ?? '';
+          guest = m.guest === true;
           done('welcome');
         } else if (m.t === 'refused') {
           wait = m.wait ?? 0;
@@ -219,7 +221,7 @@ async function joinShared(
       void net.closed().then(() => done('closed'));
       // a new player starts from nothing: nothing of this browser's goes along
       const { make, password, device } = asked;
-      net.send({ t: 'join', name, ...(make ? { make } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch });
+      net.send({ t: 'join', name, ...(make ? { make } : {}), ...(asked.guest ? { guest: true } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch });
     });
     if (answer !== 'welcome') {
       net.close();
@@ -228,7 +230,8 @@ async function joinShared(
       form = {
         // the side that can put it right: a name taken or a password too easy is a new player's, a wrong one is ВХОД's
         make: answer === 'taken' || answer === 'weak' ? true : answer === 'unknown' || answer === 'password' || answer === 'device' ? false : asked.make,
-        name,
+        // a guest's name is never written into the form: it is no name of the player's own
+        ...(asked.guest ? {} : { name }),
         error: {
           full: TEXT.net.full,
           name: TEXT.net.badName,
@@ -245,7 +248,8 @@ async function joinShared(
       };
       continue;
     }
-    rememberDevice(name, given);
+    if (guest) rememberGuest(name, given);
+    else rememberDevice(name, given);
     // the server is of another build than this page (a deploy since it loaded, or a page kept
     // from before): load the newest page, once a build, by an address no cache has kept.
     // In development the page is always the checkout's own, whatever the server was built from.

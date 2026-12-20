@@ -2,8 +2,8 @@
 // (a site's `players`), in `region`, and lets the machine's role (`machineRole`) read and
 // write it, and nothing else: server/playerStores.ts. A table is paid by the request (a
 // few cents a month for us), kept from being deleted by accident, and can be put back to
-// any second of the last 35 days. Run it again after adding a site's `players`: it only
-// does what is missing.
+// any second of the last 35 days; a guest's row goes by itself once its `expires` is past.
+// Run it again after adding a site's `players`: it only does what is missing.
 // Uses the AWS CLI with your profile: AWS_PROFILE=poligona npm run players-table
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -46,6 +46,12 @@ for (const table of tables) {
     ]);
     db(['wait', 'table-exists', '--table-name', table]);
     console.log(`${table}: made`);
+  }
+  // a guest's row goes once its `expires` is past (server/players.ts, `PLAYERS.guest`)
+  const ttl = db(['describe-time-to-live', '--table-name', table]).TimeToLiveDescription;
+  if (ttl?.TimeToLiveStatus !== 'ENABLED' && ttl?.TimeToLiveStatus !== 'ENABLING') {
+    db(['update-time-to-live', '--table-name', table, '--time-to-live-specification', 'Enabled=true,AttributeName=expires']);
+    console.log(`${table}: rows past their \`expires\` are taken away`);
   }
   const backups = db(['describe-continuous-backups', '--table-name', table]).ContinuousBackupsDescription;
   if (backups?.PointInTimeRecoveryDescription?.PointInTimeRecoveryStatus !== 'ENABLED') {

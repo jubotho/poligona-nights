@@ -1830,6 +1830,37 @@ async function sharedChecks() {
     check('name form: fits the strip a sideways phone keyboard leaves, and the field keeps its focus', fits && focused, `fits ${fits}, focused ${focused}`);
     await shut(ctx);
   }
+  // ИГРАЙ КАТО ГОСТ: in with one press, under a name the server gives; the same browser,
+  // back on the title screen, comes back in as the same guest with the button that names it
+  {
+    const { ctx, p, ok } = await opened();
+    const guestIn = async () => {
+      await p.waitForSelector('form [data-guest]', { timeout: 5000 }).catch(() => {});
+      const label = await p.textContent('form [data-guest]').catch(() => '');
+      await p.click('form [data-guest]').catch(() => {});
+      const name = await p
+        .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name, null, { timeout: 20000, polling: 100 })
+        .then((h) => h.jsonValue(), () => '');
+      return { label, name };
+    };
+    const first = await guestIn();
+    const banner = await p.evaluate(() => window.__me.messages.banner?.title ?? '');
+    await reloaded(p);
+    await p.waitForFunction(() => window.__game && window.__renderer && window.__me.ui.buttons.length > 0, null, { timeout: 60000 }).catch(() => {});
+    const b = await p.evaluate(() => {
+      const b = window.__me.ui.buttons.find((b) => b.id === 'shared');
+      return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
+    });
+    if (b) await p.mouse.click(b.x, b.y);
+    const again = await guestIn();
+    check(
+      'guest: in with one press as „Гост …“, and back from the title screen as the same guest',
+      ok && /^Гост \d+$/.test(first.name) && first.label === 'ИГРАЙ КАТО ГОСТ' && banner === 'ИГРАЕШ КАТО ГОСТ' && again.name === first.name && again.label.includes(first.name.toLocaleUpperCase('bg')),
+      `${first.label} → ${first.name} (${banner}); ${again.label} → ${again.name}`,
+    );
+    await shut(ctx);
+  }
+
   // Ана's browser holds the note of a page that was playing and ended without a goodbye (a phone killed the tab)
   const a = await join('Ана', () => {
     if (!sessionStorage.getItem('smoke.crumb')) localStorage.setItem('poligona.crumb', JSON.stringify({ since: Date.now() - 95000, at: Date.now() - 5000, shown: true, playing: true, bye: false, note: { step: 3, fps: 24, touch: true } }));
@@ -2343,10 +2374,14 @@ async function sharedChecks() {
     const typed = await p.evaluate(() => {
       const f = document.querySelector('form input');
       const keys = [...document.querySelectorAll('form [data-key]')];
-      return { value: f?.value, readOnly: !!f?.readOnly, fits: keys.length > 30 && keys.every((k) => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 28; }) };
+      const g = document.querySelector('form [data-guest]')?.getBoundingClientRect();
+      return {
+        value: f?.value, readOnly: !!f?.readOnly, fits: keys.length > 30 && keys.every((k) => { const r = k.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.height >= 28; }),
+        guest: !!g && g.height >= 24 && g.top >= 0 && g.bottom <= innerHeight,
+      };
     });
     await p.screenshot({ path: `${outDir}/10-phone-name.jpg`, type: 'jpeg', quality: 80 });
-    check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits, JSON.stringify(typed));
+    check('phone: the name is typed on the game\'s own keyboard, which fits a sideways screen, ИГРАЙ КАТО ГОСТ over it', form && typed.value === 'Ди 7' && typed.readOnly && typed.fits && typed.guest, JSON.stringify(typed));
     // the password on the same keyboard, turned to digits and small Latin letters, and again in the field under it
     const make = await p.evaluate(() => document.querySelector('form [data-side=make]')?.getAttribute('aria-pressed') === 'true');
     await p.tap('form input[name=password]').catch(() => {});
