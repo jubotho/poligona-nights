@@ -88,6 +88,11 @@ function pathOf(file: string, module: string): string | null {
 
 const within = (path: string, dir: string): boolean => path === dir || path.startsWith(`${dir}/`);
 
+/** The story systems (files, or folders of them): they meet the world only through a host, so a test can fake it. */
+const STORY = ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts', 'src/systems/quest'];
+/** `src/Game.ts` with or without its ending, and all of `src/game/`. */
+const isGame = (path: string): boolean => /^src\/Game(\.[jt]s)?$/.test(path) || within(path, 'src/game');
+
 /** What a source file refers to and may not, each as `file:line: why`. */
 function violations(file: string, text: string): string[] {
   const out: string[] = [];
@@ -98,9 +103,10 @@ function violations(file: string, text: string): string[] {
       continue;
     }
     const path = pathOf(file, module);
-    // these two layers are closed to types as well
+    // these layers are closed to types as well
     if (path && within(path, 'server')) say(`'${module}' is the server's: the page never holds it`);
     else if (path && within(path, 'src/render') && !within(file, 'src/render') && file !== ENTRY) say(`'${module}' is the view: nothing outside src/render/ imports from it`);
+    else if (path && isGame(path) && STORY.some((s) => within(file, s))) say(`'${module}' is the live game: a story system asks its host instead`);
     else if (typeOnly) continue;
     else if (isBuiltin(module)) say(`'${module}' is Node's: a browser has none`);
     else if (path && within(file, 'src/data') && within(path, 'src') && !within(path, 'src/data')) say(`'${module}' is engine code: src/data/ may only \`import type\` from it`);
@@ -114,8 +120,15 @@ describe('Import direction', () => {
     expect(found).toEqual([]);
   });
 
+  it('holds the story rule against files that are there', () => {
+    const files = sources('src');
+    for (const s of STORY) expect(files.some((f) => within(f, s)), `${s} still exists`).toBe(true);
+  });
+
   const DATA = 'src/data/cars.ts';
   const SIM = 'src/systems/Traffic.ts';
+  const QUEST = 'src/systems/QuestSystem.ts';
+  const HANDLERS = 'src/systems/quest/driving.ts';
   const VIEW = 'src/render/three/Scene3D.ts';
 
   const REFUSED: [what: string, file: string, text: string, why: RegExp][] = [
@@ -144,6 +157,13 @@ describe('Import direction', () => {
     ['a module of Node, required', SIM, "import fs = require('fs');\nconst os = require('os');", /:1: .*is Node's[^]*:2: .*is Node's/],
     ['a name nobody can read', SIM, 'void import(name);', /computed module name/],
     ['many files at once', SIM, "import.meta.glob('../render/*.ts');", /computed module name/],
+    ['the story loading the game', QUEST, "import { Game } from '../Game';", /is the live game/],
+    ['the story knowing a type of the game', QUEST, "import type { Slot } from '../game/Slot';", /is the live game/],
+    ['a quest handler loading the game over several lines', HANDLERS, "import {\n  Game,\n} from\n  '../../Game';", /is the live game/],
+    ['a quest handler knowing a type of the game in place', HANDLERS, "let g: import('../../Game').Game;", /is the live game/],
+    ['a quest handler passing the game on', HANDLERS, "export * from '../../game/StoryHost';", /is the live game/],
+    ['a quest handler loading the game later', HANDLERS, "void import('../../game/Actions');", /is the live game/],
+    ['a quest handler knowing a type of the view', HANDLERS, "import type { Renderer } from '../../render/Renderer';", /is the view/],
   ];
   it.each(REFUSED)('refuses %s', (_, file, text, why) => {
     expect(violations(file, text).join('\n')).toMatch(why);
@@ -163,6 +183,8 @@ describe('Import direction', () => {
     ['a type of Node', SIM, "import type { Stats } from 'node:fs';"],
     ['packages and words that only look like an import', SIM, "import * as THREE from 'three';\n// import '../render/Renderer';\nconst s = \"import '../render/Renderer'\";\nconst u = new URL(path, location.href);"],
     ['a folder whose name only begins alike', SIM, "import { a } from '../renderless/a';"],
+    ['another system knowing the game', SIM, "import type { Game } from '../Game';"],
+    ['a quest handler loading data, its context and types of the engine', HANDLERS, "import { TEXT } from '../../data/text';\nimport { near } from './context';\nimport type { EventBus } from '../../core/EventBus';"],
   ];
   it.each(ALLOWED)('allows %s', (_, file, text) => {
     expect(violations(file, text)).toEqual([]);

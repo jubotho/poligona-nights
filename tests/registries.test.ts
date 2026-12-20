@@ -11,6 +11,7 @@ import type { DialogTree } from '../src/data/dialogs';
 import { GEAR, THROWERS } from '../src/data/frost';
 import { INTERIORS } from '../src/data/interiors';
 import { JOB_TEMPLATES } from '../src/data/jobs';
+import type { JobTemplate } from '../src/data/jobs';
 import { NPC_TYPES } from '../src/data/npcs';
 import { QUESTS } from '../src/data/quests';
 import type { QuestDef, QuestStepDef, QuestStepType } from '../src/data/quests';
@@ -20,6 +21,7 @@ import { VEHICLES, VEHICLE_BY_ID } from '../src/data/vehicles';
 import type { VehicleDef } from '../src/data/vehicles';
 import { VIEWS } from '../src/data/views';
 import { PICKUPS } from '../src/data/world';
+import { WRITTEN } from '../src/data/written';
 import { VEHICLE_FEATURES_3D } from '../src/render/three/vehicleModel';
 import { makeJob } from '../src/systems/JobGenerator';
 import type { PlaceSource } from '../src/systems/JobGenerator';
@@ -75,6 +77,34 @@ describe('Registry ids', () => {
   it('finds an id used twice and an empty one', () => {
     expect(idProblems('vehicles', [...VEHICLES, VEHICLES[0]!])).toEqual([`vehicles: id '${VEHICLES[0]!.id}' is used twice`]);
     expect(idProblems('quests', [{ id: 'a' }, { id: '' }, { id: ' ' }])).toEqual(['quests: entry 1 has no id', 'quests: entry 2 has no id']);
+  });
+});
+
+// ---- the order of jobs: the seed picks by position
+
+describe('Job groups', () => {
+  const isTemplates = (x: unknown): x is JobTemplate[] => Array.isArray(x) && x.some((t: unknown) => typeof t === 'object' && t !== null && 'variants' in t);
+  /** Every list of templates in src/data/jobs/ (`places.ts` has only kinds of places), read from the folder so that a new file counts too. */
+  const groups = Object.entries(import.meta.glob<Record<string, unknown>>('../src/data/jobs/*.ts', { eager: true })).flatMap(([file, module]) =>
+    Object.values(module)
+      .filter(isTemplates)
+      .map((list) => ({ file, ids: list.map((t) => t.id) })),
+  );
+  const ids = JOB_TEMPLATES.map((t) => t.id);
+  const byHand = ids.length - WRITTEN.templates.length;
+
+  it('are each joined whole and in their own order, and nothing is joined from elsewhere', () => {
+    expect(groups.length).toBeGreaterThan(0);
+    for (const g of groups) {
+      const from = ids.indexOf(g.ids[0]!);
+      expect(from, `${g.file} is joined in JOB_TEMPLATES`).toBeGreaterThanOrEqual(0);
+      expect(ids.slice(from, from + g.ids.length), g.file).toEqual(g.ids);
+    }
+    expect(groups.reduce((n, g) => n + g.ids.length, 0)).toBe(byHand);
+  });
+
+  it('come before the jobs of the writers’ room, which are last and in the order they were kept', () => {
+    expect(ids.slice(byHand)).toEqual(WRITTEN.templates.map((t) => t.id));
   });
 });
 

@@ -104,8 +104,9 @@
 - Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`), never
   the true one, unless an officer currently has line of sight.
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
-  observe events and the `QuestHost` interface. `QuestSystem` and `DialogSystem` stay
-  free of DOM / Game imports so they are unit-testable against a fake host.
+  observe events and the `QuestHost` interface (`src/systems/quest/context.ts`). `QuestSystem`, its
+  handlers in `src/systems/quest/`, `DialogSystem` and `JobGenerator` stay free of DOM, `Game`
+  and `src/game/` imports, types too, so they are unit-testable against a fake host.
 - **The shared world.** A player plays only in the one shared world (`g.shared`: no
   rooms, no accounts, a name): the menu has one button (`session.sharedOnly`). Playing
   alone (`g.solo`: it pauses) is only for automated runs, `?solo=1` (`smoke`,

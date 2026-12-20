@@ -114,9 +114,13 @@ describe('Architecture', () => {
     }
   });
 
+  // every form of import is read from the syntax tree in tests/imports.test.ts
   it('keeps the story systems free of Game and DOM imports', () => {
-    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts']) {
-      expect(code(f), f).not.toMatch(/from '\.\.\/Game'|from '\.\.\/render|from '\.\.\/game\//);
+    const handlers = sources('src/systems/quest');
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts', ...handlers]) {
+      expect(code(f), f).not.toMatch(/from '(\.\.\/)+(Game'|render\/|game\/)/);
+      expect(code(f), `${f} touches the browser`).not.toMatch(BROWSER);
     }
   });
 

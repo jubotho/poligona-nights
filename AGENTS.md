@@ -98,9 +98,9 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | how any vehicle looks or sounds | `style` and `engine` on its entry, then `src/render/three/vehicleModel.ts` and `src/core/EngineSound.ts` |
 | damage, dents, lost parts | `src/systems/CarDamage.ts`, `src/data/dents.ts`, `src/data/carParts.ts` |
 | the story: a written mission, its characters and dialogs | quest, character and dialog entries in `src/data/`, with named anchors (*The story stays in its district* in conventions), held by `tests/quest.test.ts` |
-| a small job from someone on the street, filled in from the real map | `JOB_TEMPLATES` in `src/data/jobs.ts`, run by `src/systems/JobGenerator.ts` |
+| a small job from someone on the street, filled in from the real map | the group that fits in `src/data/jobs/`, joined in `JOB_TEMPLATES` (`src/data/jobs.ts`), run by `src/systems/JobGenerator.ts` |
 | jobs written ahead by Claude | `npm run write-jobs`, `scripts/writers/` |
-| a new objective or verb, for story and jobs alike | `QuestStepType`, `StepTakes` and `KindFields` in `src/data/quests.ts`, `STEP_HANDLERS` in `src/systems/QuestSystem.ts`, `Action` in `src/data/actions.ts` with `src/game/Actions.ts` |
+| a new objective or verb, for story and jobs alike | `QuestStepType`, `StepTakes` and `KindFields` in `src/data/quests.ts`, its handler in `src/systems/quest/`, listed in `STEP_HANDLERS` (`src/systems/QuestSystem.ts`), `Action` in `src/data/actions.ts` with `src/game/Actions.ts` |
 | people and AI | `NPC_TYPES` in `src/data/npcs.ts`, `src/data/people.ts`, `BRAINS` in `src/entities/Npc.ts` |
 | frost and freeze tag | `src/data/frost.ts`, `docs/tasks/frost.md` |
 | shops and rooms | `src/data/shops.ts`, `src/data/interiors.ts` |
