@@ -152,7 +152,7 @@ export const WORLD_CONFIG = {
      * `timeOfDay.ts`). Dead ends never get any.
      */
     traffic: {
-      perKm: { trunk: 7, primary: 11, secondary: 10, tertiary: 10, residential: 9, link: 5 } as Partial<Record<RoadClass, number>>,
+      perKm: { trunk: 14, primary: 22, secondary: 20, tertiary: 18, residential: 12, link: 8 } as Partial<Record<RoadClass, number>>,
       reach: 150,
       /**
        * The circle sits ahead of a moving player, `seconds` of their speed and at most `max`
@@ -186,7 +186,7 @@ export const WORLD_CONFIG = {
      * Roads that are never empty, like the real boulevard: while the player is near one,
      * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).
      */
-    busyRoads: [{ name: 'Цариградско шосе', perKm: 6, reach: 220 }] as BusyRoad[],
+    busyRoads: [{ name: 'Цариградско шосе', perKm: 12, reach: 220 }] as BusyRoad[],
     /**
      * New cars appear out of sight; on a busy road (and a class of `traffic.popIn`) also in
      * sight, but only this many metres away or more (small, in the haze), so the oncoming
