@@ -90,7 +90,7 @@ export const PLANES = {
    * fog starts further out, from 0.3 of that distance on the ground to `clear` at the most.
    * Far tiles come coarse, so their number grows slowly with the distance.
    */
-  view: { from: 10, per: 45, most: 12, phone: 6, clear: 0.6 },
+  view: { from: 10, per: 30, most: 24, phone: 10, clear: 0.7 },
   /** A plane left away from its stand, unseen this long (s), goes back to it (`systems/Airfield.ts`). */
   back: 120,
 };
