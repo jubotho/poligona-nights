@@ -1,3 +1,4 @@
+import { openTo } from '../entities/ownership';
 import { TEXT } from '../data/text';
 import { M } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
@@ -31,7 +32,7 @@ export class VehicleUse {
       if (!v.alive || v.wreck || v.onFire || v.towedById || airborne(v)) continue; // a trailer has no seat, a plane up there no door
       // another player at the wheel: in beside them, if a seat is free and the car stands;
       // another player's own or quest car with nobody at the wheel: not yours to take
-      if (v.driver === 'player' ? !this.canRide(v) : v.owner && v.owner !== this.s.id && v.persistent) continue;
+      if (v.driver === 'player' ? !this.canRide(v) : !openTo(v, this.s) && v.persistent) continue;
       const c = Math.cos(v.angle),
         s = Math.sin(v.angle);
       const lx = (p.x - v.x) * c + (p.y - v.y) * s,

@@ -9,6 +9,7 @@ import type { QuestDef, VehicleClass } from '../data/quests';
 import { vehicleProfile } from '../data/vehicleProfile';
 import type { VehicleDef } from '../data/vehicles';
 import type { PhotoCamera } from '../core/EventBus';
+import { letGoPerson, ownedBy } from '../entities/ownership';
 import { makeBrain } from '../entities/Vehicle';
 import type { Slot } from './Slot';
 import type { DialogHost } from '../systems/DialogSystem';
@@ -65,19 +66,18 @@ export class StoryHost implements QuestHost, DialogHost {
   }
   tagged(tag: string): TaggedState {
     const s = this.s;
-    const me = s.id;
     if (tag) {
       // only this player's: another player on the same quest has things of the same tags
       // a car the quest sent driving (`drive`) is still its own; a crew's tailing cars are not
       for (const v of s.g.vehicles) {
-        if (v.tag !== tag || v.owner !== me || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
+        if (v.tag !== tag || !ownedBy(v, s) || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
         return {
           exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai',
           burning: v.onFire, spent: v.health <= 0,
         };
       }
-      for (const n of s.g.npcs) if (n.tag === tag && n.owner === me && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
-      for (const pk of s.g.pickups) if (pk.tag === tag && pk.owner === me && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
+      for (const n of s.g.npcs) if (n.tag === tag && ownedBy(n, s) && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
+      for (const pk of s.g.pickups) if (pk.tag === tag && ownedBy(pk, s) && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
     }
     return { exists: false, alive: false, x: 0, y: 0 };
   }
@@ -119,11 +119,14 @@ export class StoryHost implements QuestHost, DialogHost {
     s.session.save();
   }
 
-  /** A finished quest lets go of its cars, people and pickups (this player's: another's may share the tags). */
+  /**
+   * A finished quest lets go of its cars, people and pickups (this player's: another's may share
+   * the tags). A car only loses its tag: its `owner` stays until they leave or start anew.
+   */
   private releaseTagged(tags: string[]): void {
     const s = this.s;
     for (const v of s.g.vehicles) {
-      if (v.owner !== s.id || !tags.includes(v.tag)) continue;
+      if (!ownedBy(v, s) || !tags.includes(v.tag)) continue;
       v.persistent = false;
       if (v.brain?.kind === 'pursuit') v.brain.state = v.brain.state === 'deployed' ? 'deployed' : 'leaving';
       // a car the quest sent somewhere joins the traffic
@@ -131,14 +134,11 @@ export class StoryHost implements QuestHost, DialogHost {
       v.tag = '';
     }
     for (const n of s.g.npcs) {
-      if (n.owner !== s.id || !tags.includes(n.tag)) continue;
+      if (!ownedBy(n, s) || !tags.includes(n.tag)) continue;
       stepOut(s.g, n);
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
-      n.fading = true;
+      letGoPerson(n);
     }
-    s.g.pickups = s.g.pickups.filter((pk) => pk.owner !== s.id || !pk.tag || !tags.includes(pk.tag));
+    s.g.pickups = s.g.pickups.filter((pk) => !ownedBy(pk, s) || !pk.tag || !tags.includes(pk.tag));
     s.intel = [];
   }
 

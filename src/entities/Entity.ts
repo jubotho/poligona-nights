@@ -29,7 +29,8 @@ export abstract class Entity {
   tag = '';
   /**
    * The player (`Slot.id`) it is there for: their quest's cars and people, the police and
-   * crews their heat brought, their own cars. 0: the world's, everyone's.
+   * crews their heat brought, their own cars. 0: the world's, everyone's. Asked through
+   * `entities/ownership.ts`.
    */
   owner = 0;
   /** The room it is in (data/interiors.ts), '' out in the street. Only things in the same place meet or see each other. */

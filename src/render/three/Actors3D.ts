@@ -1,3 +1,4 @@
+import { openTo } from '../../entities/ownership';
 import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
@@ -357,7 +358,7 @@ export class Actors3D {
         this.group.add(pg);
       }
       // another player's quest pickups are theirs to see
-      pg.visible = !this.space && pk.active && (!pk.owner || pk.owner === me.id) && vis(pk.x, pk.y);
+      pg.visible = !this.space && pk.active && openTo(pk, me) && vis(pk.x, pk.y);
       if (!pg.visible) continue;
       pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
       const spin = pg.children[0]!;

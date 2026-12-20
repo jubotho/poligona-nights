@@ -1,3 +1,4 @@
+import { ownedBy } from '../entities/ownership';
 import { TEXT } from '../data/text';
 import { newFrost } from '../entities/frost';
 import { clamp } from '../core/math';
@@ -83,8 +84,8 @@ export class PlayerLife {
     this.downKind = '';
     s.wanted.clear();
     // the heat goes home, the crews chasing this player lose interest
-    for (const v of s.g.vehicles) if (v.brain?.kind === 'pursuit' && v.owner === s.id) v.alive = false;
-    for (const n of s.g.npcs) if (n.type.faction === 'police' && n.owner === s.id) n.alive = false;
+    for (const v of s.g.vehicles) if (v.brain?.kind === 'pursuit' && ownedBy(v, s)) v.alive = false;
+    for (const n of s.g.npcs) if (n.type.faction === 'police' && ownedBy(n, s)) n.alive = false;
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
     if (loss > 0) s.addCash(-loss);

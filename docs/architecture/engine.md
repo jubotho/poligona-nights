@@ -62,3 +62,22 @@
    judgement goes over the script's: `-- --smoke` when you know a small change can
    break the loop (a step's order, the netcode, joining), `-- --fast` when a big one
    cannot (a rename, a move). Never run smoke on its own just to be safe.
+
+## Ownership
+
+`owner` on a vehicle, person or pickup is one `Slot.id`, or 0 for the world's. Vehicle
+and person descriptions send this number. For pickups the server filters the list for each
+player and sends no owner. The browser gives those pickups owner 0. Use the helpers in
+`src/entities/ownership.ts` to decide who may act.
+
+- `ownedBy(o, slot)`: this player's alone. A quest's verbs, its tags and a release act only
+  on these. Two players on one quest have things of the same tags, so never match by tag alone.
+- `openTo(o, slot)`: the world's or this player's. It decides who may pick up a pickup, be told
+  of it in a snapshot, talk to a person or take an empty persistent vehicle.
+- `letGo` and `letGoPerson`: back to the world, with no owner and no tag. The caller adds what
+  its case needs (stepping out of a car, ending a conversation).
+
+Being seen is a separate question. Every player near is told of another's cars and people,
+because they are part of the street. Only pickups are hidden. What nobody owns is never
+released with a player. A car whose quest has ended loses its tag and keeps its owner, until
+that player leaves or starts anew. `tests/ownership.test.ts` holds these rules with two slots.

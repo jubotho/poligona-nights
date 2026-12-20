@@ -1,6 +1,7 @@
 import { M } from '../core/math';
 import { NET } from '../data/net';
 import type { Npc } from '../entities/Npc';
+import { openTo } from '../entities/ownership';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
@@ -122,7 +123,7 @@ export class Snapshots {
     const k: PickupRow[] = [];
     const reach = NET.reach.pickups * M;
     for (const pk of g.pickups) {
-      if (pk.owner && pk.owner !== s.id) continue;
+      if (!openTo(pk, s)) continue;
       if (Math.abs(pk.x - f.x) > reach || Math.abs(pk.y - f.y) > reach) continue;
       k.push([pk.id, pk.def.id, r1(pk.x), r1(pk.y), pk.active ? 1 : 0, pk.tag]);
     }

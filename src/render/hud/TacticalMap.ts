@@ -1,3 +1,4 @@
+import { openTo } from '../../entities/ownership';
 import { PLACE_MARK } from '../../data/interiors';
 import { TEXT } from '../../data/text';
 import { M, TAU, dist, polylineLength } from '../../core/math';
@@ -224,7 +225,7 @@ export class TacticalMap {
       this.label(c, m.label.toUpperCase(), x, y - 13, `800 ${11 * u}px ${UI}`, AMBER, true);
     }
     for (const pk of me.g.pickups) {
-      if (!pk.active || pk.expiresAt !== Infinity || (pk.owner && pk.owner !== me.id)) continue;
+      if (!pk.active || pk.expiresAt !== Infinity || !openTo(pk, me)) continue;
       const x = sx(pk.x),
         y = sy(pk.y);
       if (!on(x, y)) continue;

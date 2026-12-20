@@ -1,3 +1,4 @@
+import { ownedBy } from '../entities/ownership';
 import type { Game } from '../Game';
 import { M, dist } from '../core/math';
 import { FROST, getThrower } from '../data/frost';
@@ -318,7 +319,8 @@ export class Shots {
     const g = this.g;
     const shooter = g.slot(s.by);
     if (shooter) return shooter.icePlay && o.icePlay && !(shooter.tagTeam && shooter.tagTeam === o.tagTeam);
-    return !!s.byNpc && g.npcs.find((n) => n.id === s.byNpc)?.owner === o.id;
+    const officer = s.byNpc && g.npcs.find((n) => n.id === s.byNpc);
+    return !!officer && ownedBy(officer, o);
   }
 
   /** A player, hit. */

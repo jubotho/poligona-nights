@@ -1,3 +1,4 @@
+import { ownedBy } from '../entities/ownership';
 import { TEXT } from '../data/text';
 import type { Slot } from '../game/Slot';
 import { M, clamp, clamp01, dist } from '../core/math';
@@ -142,7 +143,7 @@ export class WantedSystem {
 
   /** This player's active response vehicles (driving or with the crew on foot). */
   private units(): Vehicle[] {
-    return this.s.g.vehicles.filter((v) => v.alive && !v.wreck && v.owner === this.s.id && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
+    return this.s.g.vehicles.filter((v) => v.alive && !v.wreck && ownedBy(v, this.s) && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
   }
 
   update(dt: number): void {
@@ -158,7 +159,7 @@ export class WantedSystem {
       this.seen = false;
       if (this.level > 0) {
         for (const n of g.npcs) {
-          if (n.active && n.type.faction === 'police' && n.owner === s.id && n.sees) {
+          if (n.active && n.type.faction === 'police' && ownedBy(n, s) && n.sees) {
             this.seen = true;
             break;
           }
@@ -228,7 +229,7 @@ export class WantedSystem {
       const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
         // a frozen officer cannot put the cuffs on
-        if (!n.active || n.type.faction !== 'police' || n.owner !== s.id || n.frost.frozen > 0) continue;
+        if (!n.active || n.type.faction !== 'police' || !ownedBy(n, s) || n.frost.frozen > 0) continue;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
