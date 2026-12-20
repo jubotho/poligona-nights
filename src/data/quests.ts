@@ -130,6 +130,11 @@ export interface StoryQuestDef extends QuestDef {
   requires: string[];
   /** Dialog tree played when the phone is answered. */
   offer: string;
+  /**
+   * Places that must be on the map for it to be played at all (an airport's spots, which only
+   * the city's map holds): elsewhere it is not offered, and its payphone is not there.
+   */
+  needs?: AnchorSpec[];
 }
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'road'): AnchorSpec => ({ kind: 'rel', u, v, snap });

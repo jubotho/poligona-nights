@@ -4,7 +4,10 @@
  * runway of Sofia airport, read once in 2026-12): each stand's middle and the way a plane
  * faces on it (degrees clockwise from north), and the plane kept there. A stand outside
  * the map that is played (the district alone, in tests and smoke) is left empty.
- * `systems/Airfield.ts` keeps every stand filled.
+ * `systems/Airfield.ts` keeps every stand filled. `spots` are places of the airport and
+ * round it that a mission may name (`{ kind: 'airport', airport, spot }` anchors), found on
+ * the map of the city; on a map that does not hold them (the district) they are nowhere, and
+ * a mission that needs them is not offered (`needs` in `src/data/quests.ts`).
  */
 export interface AirportStand {
   /** Latitude, longitude. */
@@ -13,11 +16,19 @@ export interface AirportStand {
   plane: string;
 }
 
+/** A place a mission may name: where (latitude, longitude), the way a vehicle put there faces, what the player reads. */
+export interface AirportSpot {
+  at: [number, number];
+  heading: number;
+  label: string;
+}
+
 export interface AirportDef {
   id: string;
   /** The runway's two ends (latitude, longitude) and its width (m). */
   runway: { ends: [[number, number], [number, number]]; width: number };
   stands: AirportStand[];
+  spots: Record<string, AirportSpot>;
 }
 
 export const AIRPORTS: AirportDef[] = [
@@ -58,5 +69,13 @@ export const AIRPORTS: AirportDef[] = [
       { at: [42.688943, 23.411055], heading: 342, plane: 'c172' },
       { at: [42.689041, 23.411462], heading: 342, plane: 'pc12' },
     ],
+    spots: {
+      // the general aviation apron, two stands on past its last one, 40 m from any plane
+      // and 44 m from the nearest building, beside its service road
+      apron: { at: [42.689265, 23.412392], heading: 342, label: 'общата авиация на летище София' },
+      // open land 2.7 km north of the runway, past Vrazhdebna: no building within 200 m and
+      // no road within 300 m (read off the city's map, 2026-12)
+      field: { at: [42.7225, 23.401], heading: 0, label: 'полето отвъд Враждебна' },
+    },
   },
 ];

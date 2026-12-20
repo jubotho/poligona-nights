@@ -1,7 +1,6 @@
 import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
-import { QUESTS } from '../../data/quests';
 import { latestVersions } from '../../data/whatsNew';
 import type { Version } from '../../data/whatsNew';
 import type { Slot } from '../../game/Slot';
@@ -208,7 +207,7 @@ export class Menus {
     const n = me.stats.n;
     const count = (key: string): string => String(Math.round(n[key] ?? 0));
     const rows: [string, string][] = [
-      [TEXT.pause.stats.missions, `${me.quests.completed.size} / ${QUESTS.length}`],
+      [TEXT.pause.stats.missions, `${me.quests.stories.filter((q) => me.quests.completed.has(q.id)).length} / ${me.quests.stories.length}`],
       [TEXT.pause.stats.jobs, count('jobs')],
       [TEXT.pause.stats.cash, '$' + Math.round(n.cash ?? 0).toLocaleString('en-US')],
       [TEXT.pause.stats.cars, count('taken')],

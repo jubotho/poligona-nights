@@ -5,6 +5,14 @@ import type { Action } from '../data/actions';
 import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef, VehicleClass } from '../data/quests';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 
+/**
+ * The story missions this map can play: those whose `needs` are all on it (a mission at the
+ * airport is played only on the city's map). `locate` is the map's (`WorldMap.locate`).
+ */
+export function storyOn(locate: (spec: AnchorSpec) => unknown, quests: StoryQuestDef[] = QUESTS): StoryQuestDef[] {
+  return quests.filter((q) => (q.needs ?? []).every((spec) => locate(spec) !== null));
+}
+
 const PX_PER_M = 14;
 
 export interface TaggedState {
@@ -568,6 +576,10 @@ export class QuestSystem {
   }
   withdraw(id: string): void {
     if (this.active?.def.id !== id) this.jobs.delete(id);
+  }
+  /** The story missions this player can play, in their order (on this map: `storyOn`). */
+  get stories(): readonly StoryQuestDef[] {
+    return this.quests;
   }
   /** Unlocked (prerequisites done) and not running. Completed quests can be replayed. */
   isAvailable(id: string): boolean {

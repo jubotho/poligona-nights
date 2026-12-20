@@ -107,7 +107,7 @@ export class StoryHost implements QuestHost, DialogHost {
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       s.audio.chime();
       msg.page(def.giver, def.completeText);
-      if (s.quests.completed.size >= QUESTS.length && !s.flags.finished) {
+      if (s.quests.stories.every((q) => s.quests.completed.has(q.id)) && !s.flags.finished) {
         s.flags.finished = true;
         msg.page('player', TEXT.mission.allDone);
       }
