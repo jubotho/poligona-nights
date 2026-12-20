@@ -130,6 +130,7 @@ export class SharedClient {
     g.time += dt;
     g.carDamage.updateLooks(dt);
     g.hoses.update(dt, false);
+    g.shots.update(dt, false);
     g.fx.update(dt);
     s.present(dt);
     this.sinceSave += dt;

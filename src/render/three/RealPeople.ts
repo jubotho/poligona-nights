@@ -75,6 +75,8 @@ export class RealPerson {
   used = 0;
   /** Frames posed (spread by `n`, so those animated every 2nd or 3rd frame take turns). */
   ticks: number;
+  /** Its mixer has posed it at least once (a body first seen in the air or frozen would stand in its bind pose). */
+  posed = false;
   /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
   bones: RiderBones | null | undefined;
   constructor(
@@ -317,8 +319,12 @@ export class RealPeople {
     r.scale.setScalar(size);
     if (m.fling) tumble(r, m, size);
     if (m.air) {
-      // the pose holds in a jump, and goes on from there on landing
+      // the pose holds in a jump (or frozen in ice), and goes on from there on landing
       p.acc = 0;
+      if (!p.posed) {
+        p.mixer.update(0);
+        p.posed = true;
+      }
       return;
     }
     p.acc += dt;
@@ -350,6 +356,7 @@ export class RealPeople {
     p.actions.walk.timeScale = cycles * wd;
     p.actions.run.timeScale = cycles * rd;
     p.mixer.update(step);
+    p.posed = true;
   }
 
   /** A new person of this body for the lab, not tied to anyone in the game (null while it loads). */

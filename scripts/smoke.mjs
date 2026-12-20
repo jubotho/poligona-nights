@@ -609,6 +609,55 @@ try {
   });
   check('two cars burning near each other bring the fire brigade: an engine drives there and puts them out', !brigade.why && brigade.sent === 1 && brigade.sprayed && brigade.out, JSON.stringify(brigade));
 
+  // ---- frost: on foot, R held throws snowballs at a passer-by where the view looks; they freeze, unhurt, and the ice is drawn
+  const frostAt = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player, M = 14;
+    if (p.vehicle) me.vehicleUse.leave(true);
+    // a way to look that is clear of walls and of parked cars (a car between catches the ball)
+    const clear = (a) => {
+      const tx = p.x + Math.cos(a) * 9 * M, ty = p.y + Math.sin(a) * 9 * M;
+      if (!g.world.lineOfSight(p.x, p.y, tx, ty) || g.world.isInsideBuilding(tx, ty)) return false;
+      return !g.vehicles.some((v) => {
+        if (!v.alive) return false;
+        const t = Math.max(0, Math.min(1, ((v.x - p.x) * (tx - p.x) + (v.y - p.y) * (ty - p.y)) / (81 * M * M)));
+        return Math.hypot(v.x - p.x - (tx - p.x) * t, v.y - p.y - (ty - p.y) * t) < 2.2 * M;
+      });
+    };
+    let a = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => p.lookYaw + (i * Math.PI) / 6).find(clear);
+    if (a === undefined) {
+      const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+      p.place(home.x, home.y, 0);
+      a = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => (i * Math.PI) / 6).find(clear) ?? 0;
+    }
+    p.lookYaw = a;
+    p.angle = a;
+    const n = g.spawnNpc('pedestrian', p.x + Math.cos(a) * 9 * M, p.y + Math.sin(a) * 9 * M);
+    n.brain = 'contact';
+    g.rebuildGrids();
+    window.__iced = n;
+    return { open: g.world.lineOfSight(p.x, p.y, n.x, n.y) };
+  });
+  await page.keyboard.down('r');
+  let snowFlying = 0;
+  for (let i = 0; i < 20 && !snowFlying; i++) {
+    await page.waitForTimeout(60);
+    snowFlying = await game(() => window.__renderer.scene.frost.balls.count);
+  }
+  const iced = await game(() => {
+    for (let i = 0; i < 60 * 3 && window.__iced.frost.frozen <= 0; i++) window.__game.step(1 / 60);
+    return { frozen: window.__iced.frost.frozen, alive: window.__iced.alive, thrown: window.__me.stats.n['frost.thrown'] ?? 0 };
+  });
+  await page.keyboard.up('r');
+  await page.waitForTimeout(300);
+  const shells = await game(() => window.__renderer.scene.frost.shells.count);
+  await shot('2g-frost');
+  check(
+    'frost: R on foot throws snowballs where the view looks; a passer-by hit freezes, unhurt, the balls and the ice are drawn',
+    frostAt.open && iced.frozen > 0 && iced.alive && iced.thrown >= 2 && snowFlying > 0 && shells > 0,
+    JSON.stringify({ frostAt, iced, snowFlying, shells }),
+  );
+  await game(() => { window.__iced.alive = false; window.__me.wanted.clear(); });
+
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);

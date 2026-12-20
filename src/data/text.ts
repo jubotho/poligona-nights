@@ -502,4 +502,17 @@ export const TEXT = {
     copied: 'Копирано.',
     notCopied: 'Не можах да копирам: текстът е в полето „Общо“.',
   },
+  /** Snowballs and frost (`src/data/frost.ts`): what people say, what the player is told. */
+  frost: {
+    /** A person hit, not frozen yet. */
+    hit: ['Ей!', 'Ей, бе!', 'Студено!', 'Ау, сняг!', 'Хей!', 'Ееей!'],
+    /** A person frozen. */
+    froze: ['Замръзнах!', '…', 'Брр…'],
+    /** A person thawed out. */
+    thawed: ['Бррр!', 'Бррррр!', 'Ухх, студ!', 'Ще ти дам аз!', 'Леле!'],
+    /** The player is frozen: how to get out. */
+    breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
+    /** The load of the thrower in hand, by the trigger's button. */
+    load: (name: string, n: number, of: number): string => `${name} ${n}/${of}`,
+  },
 };

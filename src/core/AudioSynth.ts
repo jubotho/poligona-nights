@@ -266,6 +266,38 @@ export class AudioSynth {
     this.noise(0.07, 700, sp.vol * 0.5, dest);
     this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
   }
+  /** A snowball thrown (`kind` 0) or a frost blaster's bolt (1): synthesised until it has a recording. */
+  whoosh(x?: number, y?: number, kind = 0): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 600);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    if (kind === 0) this.noise(0.16, 1500, sp.vol * 0.32, dest, 'bandpass', 1.1);
+    else {
+      // an icy "пшшт": a glassy chirp over hiss
+      this.tone('triangle', 1900, 620, 0.13, sp.vol * 0.16, dest);
+      this.noise(0.12, 6000, sp.vol * 0.2, dest, 'highpass');
+    }
+  }
+  /** A snowball or a bolt bursting on something (`big`: it froze someone). */
+  splat(x?: number, y?: number, big = 0): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 600);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    this.noise(0.09, 900, sp.vol * 0.45, dest, 'lowpass', 0.7);
+    this.noise(0.05, 3200, sp.vol * (big ? 0.3 : 0.18), dest, 'bandpass', 1.4, 0.01);
+  }
+  /** Someone frozen: ice cracking and a glassy shimmer. */
+  freeze(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 700);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    for (let i = 0; i < 4; i++) this.noise(0.04, 4800 - i * 600, sp.vol * 0.22, dest, 'bandpass', 3, i * 0.045);
+    this.tone('sine', 2600, 3400, 0.35, sp.vol * 0.07, dest, 0.03, 0.02);
+    this.tone('sine', 1750, 2300, 0.4, sp.vol * 0.05, dest, 0.06, 0.02);
+  }
   /**
    * A car horn for `dur` seconds: the recorded horn number `kind` (`HORN_IDS`), its pitch
    * moved by `pitch` (a car of its own); without one, or while it loads, a synthesised horn.

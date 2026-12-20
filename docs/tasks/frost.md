@@ -37,17 +37,17 @@ goes on with the first stage not marked done.
 
 ## Stages
 
-1. **Snowballs and freezing** — DONE when merged. Everyone has snowballs (`snowball`
+1. **Snowballs and freezing** — DONE. Everyone has snowballs (`snowball`
    in `THROWERS`): held `fire` (left mouse, R; the phone's СНЯГ button on foot) throws
    them along where the player looks, a load of 6 refilled one by one. Frost on people
    and players, the slow, the freeze, the thaw, the immunity, breaking out; civilians
-   flee, `freeze_civilian` / `freeze_officer` crimes. Told over the line: shots as born
+   flee, `freeze_civilian` / `chill_officer` crimes. Told over the line: shots as born
    and burst, a body's frost as one number (`ice`: under 1 its cold, 1 + seconds left
    frozen), the player's own in `Me`. Drawn: flying shots and frozen people's ice shells
    as instanced meshes (`render/three/Frost3D.ts`, one draw call each), a snow puff where
    one bursts (`fx`), the screen's frost at the edges and the break-out bar
    (`render/hud/FrostHud.ts`). Sounds synthesised (throw, burst, freeze, thaw). Stats:
-   `frost.thrown`, `frost.hit`, `frost.froze.civ`, `frost.froze.cop`, `frost.frozen`.
+   `frost.thrown`, `frost.hit`, `frost.froze`, `frost.cops`, `frost.frozen`, `frost.players`.
    Smoke: throwing at a person freezes them.
 2. **Frost blasters, in a shop** — Снежинка (a pistol's pace, "пуф"), Виелица (rapid,
    "та-та-та", small cold each), Лавина (a spread close up), Айсберг (slow, far, a long

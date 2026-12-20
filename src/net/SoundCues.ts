@@ -3,7 +3,7 @@ import { AudioSynth } from '../core/AudioSynth';
 /** The one-shot sounds a game may play, by name: what a `SoundCues` records and a browser replays. */
 export const CUES = [
   'explosion', 'crash', 'click', 'door', 'horn', 'pickup', 'cash', 'blip', 'uiMove', 'uiSelect',
-  'pager', 'wantedUp', 'wantedClear', 'missionStart', 'chime', 'achievement', 'fail',
+  'pager', 'wantedUp', 'wantedClear', 'missionStart', 'chime', 'achievement', 'fail', 'whoosh', 'splat', 'freeze',
 ] as const satisfies readonly (keyof AudioSynth)[];
 export type CueName = (typeof CUES)[number];
 /** A sound to play: its name and its arguments (a place, a size, a pitch). */
@@ -40,6 +40,15 @@ export class SoundCues extends AudioSynth {
   }
   override click(): void {
     this.note('click', []);
+  }
+  override whoosh(x?: number, y?: number, kind = 0): void {
+    this.note('whoosh', [x, y, kind]);
+  }
+  override splat(x?: number, y?: number, big = 0): void {
+    this.note('splat', [x, y, big]);
+  }
+  override freeze(x?: number, y?: number): void {
+    this.note('freeze', [x, y]);
   }
   override door(x?: number, y?: number): void {
     this.note('door', [x, y]);

@@ -1,5 +1,6 @@
 import { M } from '../core/math';
 import { hornOf } from '../data/sounds';
+import { breakOut } from '../entities/frost';
 import type { Slot } from './Slot';
 
 /** A title may change at most once in so many seconds: each change is painted again on every other player's page. */
@@ -57,10 +58,11 @@ export function playIntent(s: Slot, it: Intent): boolean {
   const p = s.player;
   switch (it.do) {
     case 'interact':
-      s.interaction.interact();
+      // frozen: every press is a push against the ice
+      if (!breakOut(p.frost)) s.interaction.interact();
       return true;
     case 'jump':
-      if (!p.vehicle) p.wantJump = true;
+      if (!breakOut(p.frost) && !p.vehicle) p.wantJump = true;
       return true;
     case 'horn': {
       // the driver's: one riding along has no horn

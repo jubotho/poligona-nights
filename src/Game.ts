@@ -21,6 +21,7 @@ import { Hoses } from './systems/Hoses';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
+import { Shots } from './systems/Shots';
 import { DayClock } from './systems/DayClock';
 import { Airfield } from './systems/Airfield';
 import { TrafficSystem } from './systems/TrafficSystem';
@@ -93,6 +94,8 @@ export class Game {
   /** The fire brigade's calls and engines, and the water of every roof cannon. */
   readonly brigade: FireBrigade;
   readonly hoses: Hoses;
+  /** Every snowball and bolt of frost in the air (`systems/Shots.ts`). */
+  readonly shots: Shots;
   /** The rooms behind real doors, placed in their buildings. */
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
@@ -144,6 +147,7 @@ export class Game {
     this.carDamage = new CarDamage(this);
     this.brigade = new FireBrigade(this);
     this.hoses = new Hoses(this);
+    this.shots = new Shots(this);
     this.traffic = new TrafficSystem(this);
     this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
@@ -248,6 +252,7 @@ export class Game {
     this.vehicles = [];
     this.npcs = [];
     this.pickups = [];
+    this.shots.list.length = 0;
     this.fx.clear();
     for (const s of this.world.parkingSpots) s.used = false;
 
@@ -282,6 +287,7 @@ export class Game {
     this.traffic.update(dt);
     this.airfield.update(dt);
     this.hoses.update(dt);
+    this.shots.update(dt);
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);

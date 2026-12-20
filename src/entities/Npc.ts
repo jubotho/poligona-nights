@@ -2,10 +2,13 @@ import type { Game } from '../Game';
 import { M, angleLerp, damp, dist } from '../core/math';
 import type { Rng } from '../core/math';
 import type { NpcTypeDef } from '../data/npcs';
+import { TEXT } from '../data/text';
 import type { PlayerTarget } from '../game/types';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
 import { stepFling } from './Fling';
+import { newFrost, pace, stepFrost } from './frost';
+import type { Frost } from './frost';
 import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
 
@@ -64,6 +67,11 @@ export class Npc extends Entity {
   fling: Fling | null = null;
   z = 0;
   vz = 0;
+  /** How cold they are (entities/frost.ts): frost slows them, a freeze holds them still. */
+  frost: Frost = newFrost();
+  /** Where the last frost that hit them came from (they run from there once thawed). */
+  chilledFromX = 0;
+  chilledFromY = 0;
 
   constructor(id: number, type: NpcTypeDef, rng: Rng) {
     super(id);
@@ -115,6 +123,16 @@ export class Npc extends Entity {
       this.vx = this.vy = 0;
       return;
     }
+    if (stepFrost(this.frost, dt)) {
+      // thawed: a shiver, a word, and off they go from whoever threw it
+      g.fx.popup(g.rng.pick(TEXT.frost.thawed), this.x, this.y - 22, '#bfe8ff', 13);
+      this.startFlee(this.chilledFromX, this.chilledFromY, g.rng.range(4, 7));
+    }
+    if (this.frost.frozen > 0) {
+      // an ice statue: their pose holds (the view), their brain waits
+      this.vx = this.vy = 0;
+      return;
+    }
     BRAINS[this.brain](this, g, dt);
   }
 }
@@ -129,6 +147,8 @@ function face(n: Npc, x: number, y: number, dt: number, rate = 10): void {
 }
 /** Walk toward a point; true once within `arrive`. */
 function steer(n: Npc, tx: number, ty: number, speed: number, dt: number, arrive = 0.5 * M, faceMove = true): boolean {
+  // cold slows them
+  speed *= pace(n.frost);
   const dx = tx - n.x,
     dy = ty - n.y;
   const d = Math.hypot(dx, dy);

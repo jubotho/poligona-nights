@@ -7,8 +7,9 @@ import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
-import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
+import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
+import { iceCode } from '../entities/frost';
 import type { Cue } from './SoundCues';
 
 const r1 = (x: number): number => Math.round(x * 10) / 10;
@@ -68,6 +69,9 @@ export class Snapshots {
   private earnedTold = 0;
   /** What each other player was last told to be: their title, and the `WhoRow`'s JSON, by slot. */
   private whoTold = new Map<number, { title: string; json: string }>();
+  /** Shots this player was told of, and bursts (by the shot's id). */
+  private shotsTold = new Set<number>();
+  private burstsTold = new Set<number>();
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -122,7 +126,7 @@ export class Snapshots {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
       const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
-      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor]);
+      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
       if (told && !due && told.title === o.title) continue;
@@ -144,6 +148,8 @@ export class Snapshots {
       k.push([pk.id, pk.def.id, r1(pk.x), r1(pk.y), pk.active ? 1 : 0, pk.tag]);
     }
 
+    const { shots, bursts } = this.shots(g, f.x, f.y);
+
     const snap: Snapshot = {
       t: 'snap', time: r3(g.time), hour: r3(g.clock.hour), day: g.clock.day, ack,
       v, vNew, vGone, n, nNew, nGone, p, k, me: this.me(g, s),
@@ -152,7 +158,33 @@ export class Snapshots {
     if (lead !== null) snap.lead = lead;
     if (dents.length) snap.dents = dents;
     if (who.length) snap.who = who;
+    if (shots.length) snap.shots = shots;
+    if (bursts.length) snap.bursts = bursts;
     return snap;
+  }
+
+  /** The shots near the player not told yet, and where shots near them burst. */
+  private shots(g: Game, x: number, y: number): { shots: ShotRow[]; bursts: BurstRow[] } {
+    const reach = NET.reach.people * M;
+    const shots: ShotRow[] = [];
+    const bursts: BurstRow[] = [];
+    const live = new Set<number>();
+    for (const o of g.shots.list) {
+      live.add(o.id);
+      if (this.shotsTold.has(o.id) || Math.abs(o.x - x) > reach || Math.abs(o.y - y) > reach) continue;
+      this.shotsTold.add(o.id);
+      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(o.born), o.by]);
+    }
+    const ended = new Set<number>();
+    for (const e of g.shots.ended) {
+      ended.add(e.id);
+      if (this.burstsTold.has(e.id) || Math.abs(e.x - x) > reach || Math.abs(e.y - y) > reach) continue;
+      this.burstsTold.add(e.id);
+      bursts.push([e.id, r1(e.x), r1(e.y), r1(e.z), e.froze ? 1 : 0]);
+    }
+    for (const id of this.shotsTold) if (!live.has(id) && !ended.has(id)) this.shotsTold.delete(id);
+    for (const id of this.burstsTold) if (!ended.has(id)) this.burstsTold.delete(id);
+    return { shots, bursts };
   }
 
   /** True when `desc` differs from what this player was told (and remembers it). */
@@ -167,7 +199,7 @@ export class Snapshots {
     const flags =
       (Math.hypot(o.vx, o.vy) > 0.3 * M ? NF.moving : 0) | (o.fading ? NF.fading : 0) | (o.hails === s.id ? NF.hailsYou : 0) |
       (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
-    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z)];
+    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z), iceCode(o.frost)];
   }
 
   /** The same object as last time (by reference): no need to send it. */
@@ -195,6 +227,8 @@ export class Snapshots {
     const me: Me = {
       body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0)],
       life: [Math.round(h.health), h.dead ? 1 : 0, r3(h.deadTime), r3(h.hurtFlash), r3(h.invuln), h.cash],
+      frost: [iceCode(h.frost), r3(h.frost.immune)],
+      arms: [s.arsenal.held, s.arsenal.load],
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],
       wanted: [w.level, r3(w.heat), r3(w.unseen), w.seen ? 1 : 0, r3(w.hold), r3(w.bustProgress)],

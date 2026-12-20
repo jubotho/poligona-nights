@@ -2,6 +2,8 @@ import { M, angleLerp, clamp, damp, lerp } from '../core/math';
 import { ON_FOOT } from '../data/onFoot';
 import { Entity } from './Entity';
 import { stepFling } from './Fling';
+import { newFrost, pace, stepFrost } from './frost';
+import type { Frost } from './frost';
 import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
 
@@ -30,6 +32,12 @@ export class Player extends Entity {
   wantRun = false;
   /** Jump at the next step (a press of Space / СКОК). */
   wantJump = false;
+  /** The trigger of the thrower in hand is held (`game/Arsenal.ts` fires it in the world's step). */
+  wantFire = false;
+  /** How cold they are: frost slows, a freeze holds them still (entities/frost.ts). */
+  frost: Frost = newFrost();
+  /** How much faster than usual they thaw (a warmer they carry). */
+  warmth = 1;
 
   /** Height of the feet above the ground (world units) and its speed, while in a jump. */
   z = 0;
@@ -107,7 +115,24 @@ export class Player extends Entity {
       this.vy = damp(this.vy, 0, 8, dt);
       return;
     }
-    if (this.vehicle) return;
+    if (this.vehicle) {
+      stepFrost(this.frost, dt, this.warmth * 2);
+      return;
+    }
+    stepFrost(this.frost, dt, this.warmth);
+    if (this.frost.frozen > 0) {
+      // frozen: an ice statue, only its own breaking out moves it (Intents: jump, interact)
+      this.moving = false;
+      this.wantJump = false;
+      this.vx = damp(this.vx, 0, 14, dt);
+      this.vy = damp(this.vy, 0, 14, dt);
+      if (this.airborne || this.vz > 0) {
+        this.z += this.vz * dt;
+        this.vz -= ON_FOOT.gravity * M * dt;
+        if (this.z <= 0) this.z = this.vz = 0;
+      }
+      return;
+    }
     if (this.fling) {
       this.moving = false;
       this.wantJump = false;
@@ -133,7 +158,7 @@ export class Player extends Entity {
     }
 
     // in the air the hero keeps going the way they jumped, steering only a little
-    const speed = (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M;
+    const speed = (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M * pace(this.frost);
     const grip = this.airborne ? ON_FOOT.airControl : 16;
     this.vx = damp(this.vx, mx * speed, grip, dt);
     this.vy = damp(this.vy, my * speed, grip, dt);
