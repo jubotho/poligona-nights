@@ -119,6 +119,14 @@ describe('planes', () => {
     expect(v.flight!.z / M).toBeLessThan(400);
   });
 
+  it('stopped dead in the air (by a wall), it falls rather than hang there', () => {
+    for (const lever of [0, 0.5]) {
+      const v = inFlight('a320', 41, 0, lever);
+      for (let i = 0; i < 60 * 6; i++) v.update(DT);
+      expect(v.flight!.z, `lever ${lever}`).toBe(0);
+    }
+  });
+
   it('lands gently on its wheels, and crashes when it comes down hard', () => {
     const gentle = inFlight('c172', 0.5, 110, 0.2);
     gentle.flight!.vz = -1.5 * M;

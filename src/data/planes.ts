@@ -71,6 +71,8 @@ export const PLANES = {
   push: 1.3,
   /** The wings stall below this share of the lift-off speed. */
   stall: 0.92,
+  /** Slower than this through the air (m/s), as when a wall stopped it, it has no path to fly along: it falls nose down. */
+  still: 1,
   /** How high a plane can climb (m above the ground): its engines fade over the last `thin` metres. */
   ceiling: 3000,
   thin: 800,
