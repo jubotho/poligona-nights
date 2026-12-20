@@ -23,6 +23,7 @@ import { readMap } from './mapFiles';
 import { Metrics, watchGame } from './metrics';
 import { Pace, STEP, TICK_BUDGET_MS } from './pace';
 import { Guesses } from './guesses';
+import { NewGuests } from './newGuests';
 import type { Players } from './players';
 import type { Slot } from '../src/game/Slot';
 
@@ -104,6 +105,8 @@ export class SharedWorld {
   private readonly told: SightsTold;
   /** Wrong passwords, by the address they came from. */
   private readonly guesses = new Guesses();
+  /** New guests, by the address they came from (`PLAYERS.guest.perAddress`). */
+  private readonly newGuests = new NewGuests();
 
   constructor(
     world: WorldMap,
@@ -203,22 +206,38 @@ export class SharedWorld {
    * password or the key of a device the name knows: they go to the store of players (off the
    * world's steps), and the answer lets it in with the progress kept there, or says why not.
    * A wrong password at ВХОД slows down the address it came from (`Guesses`), never the name.
+   * A guest (ИГРАЙ КАТО ГОСТ) brings no name but the one the server gave this device, if any:
+   * back in as it, else in as a new one, so many a while from one address only (`NewGuests`).
    */
   private join(c: Client, msg: Extract<ClientMsg, { t: 'join' }>): void {
     if (c.seat.slot || c.asking) return;
     // a page from before passwords (loaded before a deploy): told the build only, so that it loads the newest page
-    if (msg.pin !== undefined || (msg.password === undefined && msg.device === undefined)) {
+    const guest = msg.guest === true;
+    if (msg.pin !== undefined || (!guest && msg.password === undefined && msg.device === undefined)) {
       this.send(c, { t: 'welcome', you: 0, name: '', map: this.mapId, build: __BUILD__, told: this.welcomeTold() });
       c.ws.close(1000);
       return;
     }
     if (this.stopped) return this.refuse(c, 'down');
     const name = cleanName(msg.name);
-    if (!name) return this.refuse(c, 'name');
+    if (!name && !guest) return this.refuse(c, 'name');
     if (this.game.slots.length >= NET.maxPlayers) return this.refuse(c, 'full');
-    const make = msg.make === true;
+    const make = !guest && msg.make === true;
     const password = typeof msg.password === 'string' ? msg.password.slice(0, 64) : undefined;
     const device = typeof msg.device === 'string' ? msg.device.slice(0, 64) : '';
+    // a guest that may turn out new (no name, or its device forgotten) is held for its address
+    // now, before the store is asked: many lines from one address at once are each counted
+    let held = false,
+      guestWait = 0;
+    if (guest) {
+      if (password !== undefined) return this.refuse(c, 'name');
+      guestWait = this.newGuests.wait(c.address);
+      if (guestWait > 0 && !(name && device)) return this.refuse(c, 'slow', { wait: guestWait });
+      if (guestWait === 0) {
+        this.newGuests.add(c.address);
+        held = true;
+      }
+    }
     if (make && password === undefined) return this.refuse(c, 'weak');
     // in play now: only a device it was let in on before may take it over (its line went quiet: a phone's network changed)
     if (!make && this.lineOf(name) && !device) return this.refuse(c, 'here');
@@ -232,9 +251,11 @@ export class SharedWorld {
     const tried = (wrong: boolean): void => {
       if (password !== undefined && !make) this.guesses.tried(c.address, wrong);
     };
-    this.known.open(name, { make, password, device }).then(
+    this.known.open(name, { make, password, device, ...(guest ? { guest, mayMake: held } : {}) }).then(
       (r) => {
         c.asking = false;
+        if (held && !(r.ok && r.guest && r.fresh)) this.newGuests.release(c.address);
+        if (!r.ok && r.reason === 'slow') return this.refuse(c, 'slow', { wait: guestWait });
         tried(!r.ok && r.reason === 'password');
         if (!this.clients.has(c)) return;
         if (this.stopped) return this.refuse(c, 'down');
@@ -259,9 +280,13 @@ export class SharedWorld {
           if (!s) return this.refuse(c, 'name');
           c.keptAt = performance.now();
           c.mark = markOf(s);
-          if (r.fresh) s.messages.showBanner(TEXT.net.freshTitle, TEXT.net.fresh(s.name), '#28e0ff', 7);
-          this.send(c, { t: 'welcome', you: s.id, name: s.name, map: this.mapId, build: __BUILD__, told: this.welcomeTold(), device: r.device, ...(r.fresh ? { fresh: true } : {}) });
-          console.log(`joined: ${s.name}${r.fresh ? ' (new)' : ''} (${this.players} playing)`);
+          if (r.fresh && r.guest) s.messages.showBanner(TEXT.net.guestTitle, TEXT.net.guestFresh(s.name, PLAYERS.guest.days), '#28e0ff', 7);
+          else if (r.fresh) s.messages.showBanner(TEXT.net.freshTitle, TEXT.net.fresh(s.name), '#28e0ff', 7);
+          this.send(c, {
+            t: 'welcome', you: s.id, name: s.name, map: this.mapId, build: __BUILD__, told: this.welcomeTold(), device: r.device,
+            ...(r.fresh ? { fresh: true } : {}), ...(r.guest ? { guest: true } : {}),
+          });
+          console.log(`joined: ${s.name}${r.fresh ? ' (new)' : ''}${r.guest ? ' (guest)' : ''} (${this.players} playing)`);
         } catch (err) {
           // a player who cannot be let in: their line goes, the world stays
           console.error(`could not let "${r.name}" in:`, err);
@@ -270,6 +295,7 @@ export class SharedWorld {
       },
       (err: unknown) => {
         c.asking = false;
+        if (held) this.newGuests.release(c.address);
         tried(false);
         console.error(`players: could not let "${name}" in:`, err);
         if (this.clients.has(c)) this.refuse(c, 'down');

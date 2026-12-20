@@ -10,17 +10,23 @@
  * that device comes in again with it alone, no password typed, and may take the name over
  * from a line of its that went quiet.
  *
+ * A guest (ИГРАЙ КАТО ГОСТ, `PLAYERS.guest`) is a player too, with a name the server gives
+ * (Гост 4821) and no password: only the device it was made on comes in under it, by its key
+ * (`guest`). One that has not played for `PLAYERS.guest.days` is forgotten: let in no more,
+ * and its row taken away by the store's own expiry (`expires`).
+ *
  * Where the rows are kept is a `PlayerStore` (`server/playerStores.ts`: DynamoDB on the
  * machine, a folder of files elsewhere). Everything of one name is done in order, one at a
  * time (`serial`): a join waits for the write of the same player leaving a moment before. A
  * write that fails is tried again a while later, and until it is written its progress is
  * what the name is let in with.
  */
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import type { SaveData } from '../src/core/SaveSystem';
 import { parseSave } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
-import { isPassword, nameKey, weakPassword } from '../src/net/names';
+import { TEXT } from '../src/data/text';
+import { isGuestName, isPassword, nameKey, weakPassword } from '../src/net/names';
 
 /** One remembered player. */
 export interface PlayerRow {
@@ -39,6 +45,10 @@ export interface PlayerRow {
   seen: number;
   /** The devices it was last let in on (hashes of their keys), newest first, at most `PLAYERS.devices`. */
   devices: string[];
+  /** A guest's (`PLAYERS.guest`): no password, in only by the device it was made on. */
+  guest?: boolean;
+  /** A guest's: when the store may take the row away (seconds since 1970: DynamoDB's expiry), `PLAYERS.guest.days` after it last played. */
+  expires?: number;
 }
 
 export type PlayerFields = Partial<Omit<PlayerRow, 'key'>>;
@@ -59,6 +69,10 @@ export interface PlayerStore {
  */
 export interface Ask {
   make: boolean;
+  /** ИГРАЙ КАТО ГОСТ: back in as the guest `name` with `device`, or else as a new guest. */
+  guest?: boolean;
+  /** A guest: whether a new one may be made if it is not let back in (false: the address made many a moment ago). */
+  mayMake?: boolean;
   password?: string;
   device?: string;
 }
@@ -74,12 +88,22 @@ export type Shut =
   /** НОВ ИГРАЧ: no password, or one anyone would try first. */
   | 'weak'
   /** ВХОД with no password: the name does not know this device (any more), so the password is asked. */
-  | 'device';
+  | 'device'
+  /** ИГРАЙ КАТО ГОСТ: not let back in, and its address may make no new guest yet (`server/newGuests.ts`). */
+  | 'slow';
 
 export type Opened =
   /** In; `device`: this device's key for the name (`known`: it brought it). */
-  | { ok: true; name: string; save: SaveData | null; fresh: boolean; device: string; known: boolean }
+  | { ok: true; name: string; save: SaveData | null; fresh: boolean; device: string; known: boolean; guest?: boolean }
   | { ok: false; reason: Shut };
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/**
+ * What a guest's row holds for a password: no password's hash (`passwordMatches` takes none
+ * of it), and not empty, which would make the row no player's (one from the days of PINs).
+ */
+const GUEST = 'guest';
 
 /** Waits before a write that failed is tried again (ms); after the last it is given up. */
 const RETRY_MS = [2_000, 10_000, 60_000, 300_000, 900_000];
@@ -122,6 +146,13 @@ export class Players {
   private readonly unwritten = new Map<string, SaveData>();
   /** What was last kept of each player now playing (a hash of it): the same is not written twice. */
   private readonly kept = new Map<string, string>();
+  /**
+   * The guests let in since the server started (their keys): each write of theirs puts off
+   * their row's expiry. Never let go while the server runs: a write after they left (one
+   * tried again) or a line that took over from another must put it off too, and there are
+   * few (`PLAYERS.guest.perAddress`).
+   */
+  private readonly guests = new Set<string>();
   /** Writes that failed since the server started (`/health`). */
   failed = 0;
 
@@ -136,15 +167,16 @@ export class Players {
    * cannot be read (never let in empty: the next write would put an empty hero over it).
    */
   open(name: string, ask: Ask): Promise<Opened> {
+    if (ask.guest) return this.asGuest(name, ask.device ?? '', ask.mayMake !== false);
     const key = nameKey(name);
     return this.serial(key, async (): Promise<Opened> => {
       const now = this.now();
       let row = await this.store.get(key);
-      if (row && !row.password) row = null;
+      if (row && (!row.password || this.forgotten(row))) row = null;
       const { password, device = '' } = ask;
       if (ask.make) {
-        // a name that is there is taken, whoever asks: НОВ ИГРАЧ never checks a password against it
-        if (row) return { ok: false, reason: 'taken' };
+        // a name that is there is taken, whoever asks: НОВ ИГРАЧ never checks a password against it; nor makes a guest's
+        if (row || isGuestName(name)) return { ok: false, reason: 'taken' };
         if (!isPassword(password) || weakPassword(password, name)) return { ok: false, reason: 'weak' };
         const fresh = newDevice();
         const made: PlayerRow = { key, name, password: await hashPassword(password), save: null, made: now, seen: now, devices: [deviceHash(fresh)] };
@@ -157,6 +189,8 @@ export class Players {
         return { ok: false, reason: 'taken' };
       }
       if (!row) return { ok: false, reason: 'unknown' };
+      // a guest's name has no password: only its device's key lets it in
+      if (row.guest && password !== undefined) return { ok: false, reason: 'password' };
       if (password === undefined) return device && row.devices.includes(deviceHash(device)) ? this.letIn(row, device) : { ok: false, reason: 'device' };
       if (!isPassword(password) || !(await passwordMatches(password, row.password))) return { ok: false, reason: 'password' };
       return this.letIn(row, device);
@@ -172,7 +206,57 @@ export class Players {
     const mine = known ? device : newDevice();
     if (!known) await this.store.set(key, { devices: [deviceHash(mine), ...row.devices].slice(0, PLAYERS.devices) });
     if (kept) this.kept.set(key, digest(kept));
-    return { ok: true, name: row.name, save: kept, fresh: false, device: mine, known };
+    if (row.guest) {
+      this.guests.add(key);
+      // come back: forgotten only `PLAYERS.guest.days` from now, whatever they do this time
+      await this.store.set(key, { seen: this.now(), expires: this.expiry() });
+    }
+    return { ok: true, name: row.name, save: kept, fresh: false, device: mine, known, ...(row.guest ? { guest: true } : {}) };
+  }
+
+  /**
+   * ИГРАЙ КАТО ГОСТ: back in as the guest `name`, if this device made it and it is not
+   * forgotten; else a new guest, with a free name of `TEXT.net.guestPrefix` and digits (more
+   * of them after a few names found taken), who starts from nothing.
+   */
+  private async asGuest(name: string, device: string, mayMake: boolean): Promise<Opened> {
+    if (name && device && isGuestName(name)) {
+      const key = nameKey(name);
+      const back = await this.serial(key, async () => {
+        const row = await this.store.get(key);
+        return row?.guest && !this.forgotten(row) && row.devices.includes(deviceHash(device)) ? this.letIn(row, device) : null;
+      });
+      if (back) return back;
+    }
+    if (!mayMake) return { ok: false, reason: 'slow' };
+    const { digits } = PLAYERS.guest;
+    for (let tried = 0; tried < 40; tried++) {
+      const n = digits + Math.floor(tried / 10);
+      const made = `${TEXT.net.guestPrefix} ${randomInt(10 ** (n - 1), 10 ** n)}`;
+      const key = nameKey(made);
+      const opened = await this.serial(key, async (): Promise<Opened | null> => {
+        const now = this.now();
+        const fresh = newDevice();
+        const row: PlayerRow = { key, name: made, password: GUEST, save: null, made: now, seen: now, devices: [deviceHash(fresh)], guest: true, expires: this.expiry() };
+        // a name of a guest forgotten but whose row is still there is passed over: there are many others
+        if (!(await this.store.make(row))) return null;
+        this.unwritten.delete(key);
+        this.guests.add(key);
+        return { ok: true, name: made, save: null, fresh: true, device: fresh, known: false, guest: true };
+      });
+      if (opened) return opened;
+    }
+    throw new Error('no free name for a guest');
+  }
+
+  /** A guest's row that has not played for `PLAYERS.guest.days`: no player any more. */
+  private forgotten(row: PlayerRow): boolean {
+    return !!row.guest && this.now() - row.seen > PLAYERS.guest.days * DAY_MS;
+  }
+
+  /** When a guest who plays now may be taken away by the store (seconds since 1970). */
+  private expiry(): number {
+    return Math.ceil((this.now() + PLAYERS.guest.days * DAY_MS) / 1000);
   }
 
   /**
@@ -185,7 +269,8 @@ export class Players {
     const key = nameKey(name);
     return this.serial(key, async () => {
       const row = await this.store.get(key);
-      if (!row?.password) return false;
+      // a guest has no password to be given: one would lock its own device out
+      if (!row?.password || row.guest) return false;
       await this.store.set(key, { password: await hashPassword(password), devices: [] });
       return true;
     });
@@ -210,7 +295,7 @@ export class Players {
       this.pending.delete(key);
       if (!newest) return;
       try {
-        await this.store.set(key, { save: newest, seen: this.now() });
+        await this.store.set(key, { save: newest, seen: this.now(), ...(this.guests.has(key) ? { expires: this.expiry() } : {}) });
         // whatever failed before is older than this
         this.unwritten.delete(key);
       } catch (err) {

@@ -1,8 +1,22 @@
 import { PLAYERS } from '../data/net';
+import { TEXT } from '../data/text';
 
 /** What a name is known by, on the server and in a browser: the same player however it is written in capitals. */
 export function nameKey(name: string): string {
   return name.normalize('NFC').toLocaleLowerCase('bg');
+}
+
+/**
+ * A guest's name (`PLAYERS.guest`): `TEXT.net.guestPrefix` and digits, however written (spaced or not, in look-alike Latin letters). Only
+ * the server gives one; НОВ ИГРАЧ never makes one, so nobody passes for a guest.
+ */
+export function isGuestName(name: string): boolean {
+  const bare = nameKey(name).replace(/\s+/g, '');
+  const prefix = nameKey(TEXT.net.guestPrefix);
+  // Latin letters (or a nought) that look like Cyrillic ones are read as them: „Гoст“ is no other name over a head
+  const alike: Record<string, string> = PLAYERS.lookAlike;
+  const head = [...bare.slice(0, prefix.length)].map((ch) => alike[ch] ?? ch).join('');
+  return head === prefix && /^[0-9]+$/.test(bare.slice(prefix.length));
 }
 
 /** A password as a player has one: `PLAYERS.password` small Latin letters and digits, a–z and 0–9. */

@@ -5,8 +5,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { emptyStats } from '../src/core/SaveSystem';
 import type { SaveData } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
-import { isPassword, nameKey, onlyDigits, typedPassword, weakPassword } from '../src/net/names';
+import { isGuestName, isPassword, nameKey, onlyDigits, typedPassword, weakPassword } from '../src/net/names';
 import { Guesses, guessKey } from '../server/guesses';
+import { NewGuests } from '../server/newGuests';
 import { FileStore } from '../server/playerStores';
 import { Players, hashPassword, passwordMatches } from '../server/players';
 import type { PlayerFields, PlayerRow, PlayerStore } from '../server/players';
@@ -394,5 +395,146 @@ describe('wrong passwords slow down where they come from, never a name (server/g
     expect(g.wait('x')).toBe(1);
     g.tried('x', false);
     expect(g.wait('x')).toBe(0);
+  });
+});
+
+describe('guests: ИГРАЙ КАТО ГОСТ (server/players.ts, PLAYERS.guest)', () => {
+  const GUEST = (device?: string) => ({ make: false, guest: true, ...(device ? { device } : {}) });
+  const DAY = 24 * 3600 * 1000;
+
+  it('knows a guest by its name alone: the prefix and digits, however written', () => {
+    expect(isGuestName('Гост 4821')).toBe(true);
+    expect(isGuestName('гост4821')).toBe(true);
+    expect(isGuestName('  ГОСТ   12 ')).toBe(true);
+    expect(isGuestName('Гост')).toBe(false);
+    expect(isGuestName('Гостенин 12')).toBe(false);
+    expect(isGuestName('Гост 12 б')).toBe(false);
+  });
+
+  it('makes a guest with a name of its own and no password, from nothing, and lets the same device back in with its progress', async () => {
+    const store = new Memory();
+    let now = 1000;
+    const players = new Players(store, () => now);
+    const first = await players.open('', GUEST());
+    expect(first.ok && first.guest && first.fresh && first.save === null).toBe(true);
+    if (!first.ok) return;
+    expect(isGuestName(first.name)).toBe(true);
+    expect(first.name).toMatch(/^Гост \d{4}$/);
+    players.keep(first.name, data(250));
+    players.gone(first.name);
+    await players.flush();
+    now += 5 * DAY;
+    const back = await players.open(first.name, GUEST(first.device));
+    expect(back.ok && back.guest && !back.fresh && back.name === first.name && back.save?.cash === 250).toBe(true);
+    // played again: forgotten only `days` from now
+    const row = store.rows.get(nameKey(first.name))!;
+    expect(row.guest).toBe(true);
+    expect(row.expires).toBe(Math.ceil((now + PLAYERS.guest.days * DAY) / 1000));
+  });
+
+  it("puts off a guest's expiry with every write of its progress", async () => {
+    const store = new Memory();
+    let now = 0;
+    const players = new Players(store, () => now);
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    now = 3 * DAY;
+    players.keep(g.name, data(10));
+    await players.flush();
+    expect(store.rows.get(nameKey(g.name))!.expires).toBe(Math.ceil((now + PLAYERS.guest.days * DAY) / 1000));
+  });
+
+  it('lets only the device it was made on in: another device, or one with no key, is a new guest', async () => {
+    const players = new Players(new Memory(), () => 0);
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    const other = await players.open(g.name, GUEST('someone-elses-key'));
+    expect(other.ok && other.fresh && other.name !== g.name).toBe(true);
+    const none = await players.open(g.name, GUEST());
+    expect(none.ok && none.fresh && none.name !== g.name).toBe(true);
+  });
+
+  it('forgets a guest that has not played for `days`: the device gets a new guest, from nothing', async () => {
+    const store = new Memory();
+    let now = 0;
+    const players = new Players(store, () => now);
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    players.keep(g.name, data(900));
+    players.gone(g.name);
+    await players.flush();
+    now += (PLAYERS.guest.days + 1) * DAY;
+    const later = await players.open(g.name, GUEST(g.device));
+    expect(later.ok && later.fresh && later.name !== g.name && later.save === null).toBe(true);
+    // nor by ВХОД with the old key
+    expect(await players.open(g.name, DEVICE(g.device))).toEqual({ ok: false, reason: 'unknown' });
+  });
+
+  it('never lets НОВ ИГРАЧ make a guest\'s name, nor anyone in under one with a password', async () => {
+    const players = new Players(new Memory(), () => 0);
+    expect(await players.open('Гост 1234', MAKE('kotkata7'))).toEqual({ ok: false, reason: 'taken' });
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    expect(await players.open(g.name, IN('guest00'))).toEqual({ ok: false, reason: 'password' });
+    expect(await players.open(g.name, IN('kotkata7'))).toEqual({ ok: false, reason: 'password' });
+    // its own device by ВХОД (a page coming back after its line was lost) is let in
+    const again = await players.open(g.name, DEVICE(g.device));
+    expect(again.ok && again.guest).toBe(true);
+  });
+
+  it('passes over a name a guest has: a new guest never gets it', async () => {
+    const store = new Memory();
+    const players = new Players(store, () => 0);
+    const names = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const g = await players.open('', GUEST());
+      if (!g.ok) throw new Error('no guest');
+      names.add(g.name);
+    }
+    expect(names.size).toBe(30);
+    expect(store.rows.size).toBe(30);
+  });
+
+  it('makes no new guest when its address may not (mayMake): only one coming back by its key is let in', async () => {
+    const players = new Players(new Memory(), () => 0);
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    expect(await players.open('', { ...GUEST(), mayMake: false })).toEqual({ ok: false, reason: 'slow' });
+    // a made-up name and key is no way round it
+    expect(await players.open('Гост 1', { ...GUEST('made-up'), mayMake: false })).toEqual({ ok: false, reason: 'slow' });
+    const back = await players.open(g.name, { ...GUEST(g.device), mayMake: false });
+    expect(back.ok && back.name === g.name).toBe(true);
+  });
+
+  it('never gives a guest a password: the owner\'s new one would lock its device out', async () => {
+    const players = new Players(new Memory(), () => 0);
+    const g = await players.open('', GUEST());
+    if (!g.ok) throw new Error('no guest');
+    expect(await players.setPassword(g.name, 'kotkata7')).toBe(false);
+    const back = await players.open(g.name, GUEST(g.device));
+    expect(back.ok && back.name === g.name).toBe(true);
+  });
+
+  it('knows a guest\'s name under Latin letters that look Cyrillic', () => {
+    expect(isGuestName('Гoст 4821')).toBe(true);
+    expect(isGuestName('ГOCT 4821')).toBe(true);
+  });
+
+  it('lets one address make only so many new guests a while', () => {
+    let now = 0;
+    const guests = new NewGuests(() => now);
+    const { count, minutes } = PLAYERS.guest.perAddress;
+    for (let i = 0; i < count; i++) {
+      expect(guests.wait('203.0.113.9')).toBe(0);
+      guests.add('203.0.113.9');
+    }
+    expect(guests.wait('203.0.113.9')).toBeGreaterThan(0);
+    expect(guests.wait('198.51.100.1')).toBe(0);
+    now += minutes * 60_000 + 1;
+    expect(guests.wait('203.0.113.9')).toBe(0);    // one held and given back (it came back as a guest it had) is not counted
+    guests.add('198.51.100.1');
+    guests.release('198.51.100.1');
+    for (let i = 0; i < count - 1; i++) guests.add('198.51.100.1');
+    expect(guests.wait('198.51.100.1')).toBe(0);
   });
 });

@@ -14,6 +14,21 @@ the repository is public.
 
 ## 2026-12-20
 
+**Play as a guest.** The owner: "Искам да имаме режим да гледаш като гост… да има играй като
+гост", "да разцъкаш малко, ако прецениш си правиш истински акаунт", "Но да има achievement и
+другите неща, за да се зареби човека", "За сега няма нужда да може от гест да може да си
+направиш истински акаунт". Asked, the owner chose: a name the server gives („Гост 4821“), the
+progress kept 30 days after the guest last played, a guest counts like any player (seen,
+its big achievements told to all, the leaderboards to come), and ИГРАЙ КАТО ГОСТ first and
+big on the form, over ВХОД and НОВ ИГРАЧ. So a guest is a row of the players' store like a
+player's, with no password, let in only by the key of the device it was made on: its
+achievements, stats, cash and cars are kept and shown as anyone's, and the button says
+ПРОДЪЛЖИ КАТО „Гост 4821“ once the browser has one. Forgotten after 30 days unplayed (let in
+no more; the row taken away by DynamoDB's own expiry); a browser whose data is cleared
+loses its guest. Since a guest needs nothing typed, one address makes only so many a while.
+A guest's progress does not yet become a real name's (planned: the row only needs a name
+and a password).
+
 **Smoke only when it matters.** The owner: "Smoke теста няма нужда да се ръмва за
 най-малкото нещо", "Хубав, пълен, голям smoke тест", "няма смисъл, примерно, началната
 страница, да кажем, да има еди какъв си някаква кутийка да се пипне", "трябва да можем да
