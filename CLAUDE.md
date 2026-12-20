@@ -56,12 +56,15 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Fun for 13 and up, never violent to people.** The players are teenagers from 13
   and adults: the game must be fun and cool, never sterile. Machines may fight
   machines (cars ramming each other in a race or an arena, one day a battle in the
-  air), but a person never: nobody is run over, hit, shot or killed, there is no
-  blood and no weapon in anyone's hand, and none of the brutality of the big
-  crime games. The police only chase and arrest, a crew's cars only tail you,
-  moving cars pass through people like ghosts. Only the player can end up in
-  hospital, by staying in a burning car. The armed game is in git tag `v1.3.0`;
-  never bring back weapons or violence against people.
+  air), but a person is never hurt: nobody is run over, hit or killed, there is no
+  blood, no firearm and nothing that looks like one, and none of the brutality of the
+  big crime games. What may be shot at a person is frost: snowballs and toy-like frost
+  blasters that chill and freeze for a few seconds, a comic ice statue that shakes it
+  off (`docs/tasks/frost.md`); freezing a passer-by brings a star, never a reward, and
+  players freeze each other only when both chose to. The police chase, freeze and
+  arrest, a crew's cars only tail you, moving cars pass through people like ghosts.
+  Only the player can end up in hospital, by staying in a burning car. The armed game
+  is in git tag `v1.3.0`; never bring back its weapons or violence against people.
 - **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
   (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
   commits and docs are English;
@@ -164,9 +167,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   what is known painted on the map, leaderboards (the server remembers its players:
   `server/players.ts`), daily challenges.
 - Many more quests and missions (more job templates too), and more scripted conversations.
-- Items and inventory (no weapons).
+- Items and inventory (no weapons; frost throwers and protections: `docs/tasks/frost.md`).
 - A guest's progress taken over by a name and password of its own (a guest is a row like a
   player's already: it would only get a name and a password).
+- **Frost** (`docs/tasks/frost.md`, five stages, in order): snowballs and frost
+  blasters, police with frost and protections, ice on the road, playing with ice together.
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
 - World events: data, trigger → actions, the same `Action` vocabulary.
