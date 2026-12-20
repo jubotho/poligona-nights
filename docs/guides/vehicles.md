@@ -96,7 +96,9 @@ type to `tests/vehicleRow.test.ts`, which pins the rows and what both readers ma
 Search `src/` for `.bike`, `.plane` and `.flight` too. Check which assumptions about other vehicles apply. Keep it out of
 traffic (`trafficWeight: 0`) until `src/systems/VehicleAI.ts` can drive it.
 
-**6. Tests and review.** Add `tests/hovercraft.test.ts` modelled on `tests/bikes.test.ts`: top speed,
+**6. Tests and review.** Extend the expected movement, class and network tail in
+`tests/vehicleProfile.test.ts`. Check the first new model there. Add `tests/hovercraft.test.ts`
+modelled on `tests/bikes.test.ts` for top speed,
 turning, stopping, and *ridden again from its state, it rides the same*. Add a case to
 `tests/prediction.test.ts` and a smoke step for getting in and driving off, phone included. Commit the
 engine part before the models. It changes prediction, so it goes through `multiplayer` with an

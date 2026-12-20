@@ -2,16 +2,16 @@
 
 The scope and acceptance of each item are in [PLAN.md](PLAN.md). Base commit: `e4f4f17`.
 
-**Now** Step 17 underway. Full integration verification follows the last step.
+**Now** All steps verified. See the integration checks below.
 
 **Statuses:** not started, in progress, drafted (written, not verified), blocked, done (verified by the
 coordinator).
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| 01 Plan | done | Scope reviewed. Baseline hashes captured for registries, 59 trajectories on dry ground and ice, network rows and saves. |
+| 01 Plan | done | Scope reviewed. Baseline hashes captured for registries, 59 models on dry ground and ice, network rows and saves. |
 | 02 AGENTS and CLAUDE navigation | done | All seven sections compared with the original. Shared AGENTS.md imported by CLAUDE.md. |
-| 03 Extension guides and README fixes | done | Three focused guides. No broken local Markdown links. Refresh moved paths after steps 08–13. |
+| 03 Extension guides and README fixes | done | Three focused guides. No broken local Markdown links. Updated paths after steps 08–13. |
 | 04 Bake before tests, cover TS entrypoints | done | Separate fresh runs without public/map passed npm test and npm run check (536 each). Typecheck covers map and password tools. |
 | 05 Architecture dependency checks | done | Typecheck and 56 architecture/import tests passed. Removed the Actors3D and personModel cycle. |
 | 06 Registry validation | done | 62 registry checks, 39 quest tests and 17 job tests passed. Negative cases cover invalid targets, references, offers and ids. |
@@ -25,7 +25,26 @@ coordinator).
 | 14 Slot boundaries | done | Slot boundaries, headless, network, whereabouts and import tests passed. |
 | 15 Co-op readiness, ownership only | done | Two-slot ownership, network, headless and quest checks passed. |
 | 16 Save migration seams | done | Typecheck, save, player, stats, achievements, network and whereabouts tests passed. 10,000 generated inputs produced identical JSON compared with e4f4f17. |
-| 17 Independent review | in progress | |
+| 17 Independent review | done | Independent review completed. Full verification passed with 737 tests and 159 browser checks. See integration checks below. |
+
+## Integration checks
+
+- The final reviewer read the new modules and changed logic, sampling large moves of jobs
+  and browser scenarios. Review covered the combined changes against `e4f4f17`. The last
+  edits clarified the profile tests and old documentation links and put
+  `src/data/vehicleProfile.ts` under the normal core-loop smoke rule.
+- The combined game passed `npm run verify -- --smoke`. The browser exercised desktop,
+  phone and the shared world with Google's city off. The build still reports a large chunk.
+- A disposable copy added a sixth story mission and its offer, a delivery with a photo,
+  and one car, truck and plane, using existing examples and seven data files. Typecheck
+  and 175 tests in seven suites passed without edits to the engine or the tests. The
+  examples are outside this branch. A new form of movement still needs engine work.
+- Registry hashes match for 59 vehicles, 45 job templates, five missions and six dialogs.
+  The fixed-input comparison covered 2,400 steps per model on each of two surfaces. Both
+  the motion and the serialized vehicle rows match. Save comparisons included damaged
+  inputs and checked JSON key order.
+- Commits `38e8102`, `bedb83c` and `3ed5b95` passed the pre-commit check. Scope remains
+  one owner per entity, version 1 saves, the existing wire format and no new gameplay.
 
 ## How to update
 

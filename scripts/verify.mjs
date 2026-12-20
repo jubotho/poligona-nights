@@ -17,6 +17,7 @@ import { execSync, spawnSync } from 'node:child_process';
 /** The core loop: the simulation, the shared world and its server, the page's frame loop, the smoke test itself, the packages. */
 const LOOP = [
   /^src\/(Game|main)\.ts$/,
+  /^src\/data\/vehicleProfile\.ts$/,
   /^src\/(game|systems|entities|net|world|core)\//,
   /^server\/(?!deploy\/)/,
   /^src\/render\/(Renderer|Diagnostics)\.ts$/,
