@@ -14,6 +14,26 @@ the repository is public.
 
 ## 2026-12-20
 
+**The main story shows the game early: mission 2 is a plane at the airport.** The owner:
+"Искам много рано главният квест да те води до летището, където трябва да караш самолет.
+За да се види, че може и колко е яко това нещо", "Една от, ако не първата, то втората мисия
+да е буквално отиди и вземи този самолет и го карай", "някой трябва да се вози в този
+самолет, супер важен човек. Ние искаме да вземем самолета преди този супер важен човек да
+се качи на самолета", "Някъде да го взриви играча или да го пусне на земята този самолет",
+"Главната квестова линия трябва да е готина, трябва да е яка, трябва да е интересна и трябва
+бързо да може да покаже играта ни колко е добра и колко много неща има". Of the endings
+proposed (a crash-landing and a blast, a parachute, hiding it on Tsarigradsko shose) the
+owner chose: "Краят с взрива, почвай с двигателя и мисия 2". The important person is a
+villain of our own, Бетона, a builder who wants to pull down the playground between the
+blocks; the plane is empty, he never boards it, and it burns in an empty field north of
+Vrazhdebna, never over the city, so a machine is destroyed and nobody is hurt (**For 13 and
+up**). Mission 2, „Самолетът на Бетона“ (Andy, his payphone by his yard): reach his Pilatus
+PC-12 on the general aviation apron in 5:30, take off, fly low over the Mall, Poligona and
+Andy's yard, land in the field, run before it goes up, lose the police. The rest of the
+proposed line (a fire engine, a photo of Бетона, a 747 for the finale) waits for the owner.
+The airport is on the city's map only, so the mission is played only there (`needs`); the
+district's map, the tests and smoke play the four others as before.
+
 **Play as a guest.** The owner: "Искам да имаме режим да гледаш като гост… да има играй като
 гост", "да разцъкаш малко, ако прецениш си правиш истински акаунт", "Но да има achievement и
 другите неща, за да се зареби човека", "За сега няма нужда да може от гест да може да си
@@ -28,6 +48,8 @@ no more; the row taken away by DynamoDB's own expiry); a browser whose data is c
 loses its guest. Since a guest needs nothing typed, one address makes only so many a while.
 A guest's progress does not yet become a real name's (planned: the row only needs a name
 and a password).
+
+
 
 **Frost, not weapons.** The owner: "Като вкараме оръжия, които не могат да убиват, а само
 могат да, например, да те замразяват … пистолет, който обаче стреля не с куршуми, а просто

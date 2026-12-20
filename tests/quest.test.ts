@@ -35,7 +35,7 @@ const fakeVehicle = (tag: string, type: string): Vehicle => ({ tag, def: { id: t
 /** Minimal world: anchors map `rel` (u, v) to (u, v) × 1000 px. */
 class FakeHost implements QuestHost {
   bus = new EventBus<GameEvents>();
-  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0 };
+  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0, height: 0 };
   wanted = 0;
   actions: Action[] = [];
   entities = new Map<string, TaggedState>();
@@ -625,6 +625,70 @@ describe('QuestSystem state machine', () => {
     expect(host.ended.at(-1)!.result).toBe('completed');
   });
 
+  it('counts a step only high enough, or low enough, above the ground', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('fly', [
+        { type: 'GO_TO_LOCATION', text: 'take off', above: 60 },
+        { type: 'VISIT_ALL', text: 'low pass', stops: [at(1, 0)], radius: 50, below: 200 },
+      ]),
+    ]);
+    qs.start('fly');
+    host.player.height = 20;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(0);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.above(60));
+    host.player.height = 75;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(1);
+    // over the stop, but too high
+    host.moveTo(1, 0);
+    host.player.height = 400;
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.below(200));
+    host.player.height = 150;
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'fly', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE is done once the car burns out, telling whoever is still in it to get out', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('burn', [{ type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('burn');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.getOut);
+    expect(qs.marker()).toMatchObject({ x: 500, kind: 'vehicle' });
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    host.entities.set('jet', { exists: true, alive: false, x: 500, y: 0 });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'burn', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE also ends when water put the fire out, and a burning car in the spot is delivered', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('land', [
+        { type: 'DELIVER_VEHICLE', text: 'land', tag: 'jet', at: at(1, 0), radius: 100 },
+        { type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' },
+      ]),
+    ]);
+    host.player.vehicleTag = 'jet';
+    host.moveTo(1, 0);
+    host.player.speed = 30 * M;
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: true, spent: true });
+    qs.start('land');
+    qs.update(1 / 60);
+    // still rolling, but on fire in the spot: there
+    expect(qs.active!.index).toBe(1);
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: false, spent: true });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'land', result: 'completed' });
+  });
+
   it('plays a story mission only on a map that holds what it needs', () => {
     const needs: AnchorSpec[] = [{ kind: 'airport', airport: 'sofia', spot: 'apron' }];
     const list = [quest('here', []), quest('airport', [], { needs }), quest('after', [])];
@@ -741,8 +805,8 @@ describe('DialogSystem', () => {
 });
 
 describe('Mission content', () => {
-  it('ships four chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
+  it('ships chained Poligona missions built only from known step types', () => {
+    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Самолетът на Бетона', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
       // each needs the one before it that every map plays: one played only on the city's map

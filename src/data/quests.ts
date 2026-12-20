@@ -26,7 +26,12 @@ export type QuestStepType =
    * Race the car `tag` to `at`: stand beside it, a count of `seconds` and it drives off; the
    * first there wins (`pace`: how hard it drives, 1 its usual).
    */
-  | 'RACE';
+  | 'RACE'
+  /**
+   * Burn out the vehicle `tag` (a wreck, or gone): set it on fire (`ignite`) or let a crash do it,
+   * and get out in time. Whoever stays in it ends up in hospital, which fails it.
+   */
+  | 'WRECK_VEHICLE';
 
 /** Vehicles a step may ask the player to arrive in (`by`): what kind of thing they drive. */
 export type VehicleClass = 'car' | 'van' | 'truck' | 'bike' | 'plane';
@@ -92,6 +97,9 @@ export interface QuestStepDef {
   by?: VehicleClass[];
   /** No faster than this while the step lasts (km/h): a strike for each stretch over it, too many fail it. */
   maxKmh?: number;
+  /** It counts only this many metres above the ground or higher (flying), or this low or lower. */
+  above?: number;
+  below?: number;
   /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
   pace?: number;
   onStart?: Action[];
@@ -158,6 +166,13 @@ const STASH_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 12, bearing:
 const STOYAN_GARAGE: AnchorSpec = { kind: 'road', name: 'Проф. Петър Мутафчиев', t: 0.6, snap: 'curb', fallback: rel(0.35, 0.42, 'curb') };
 const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница на БНБ', snap: 'curb', fallback: rel(0.84, 0.86, 'curb') };
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
+// mission 2 is at Sofia airport and past it: places only the city's map holds (`needs`)
+const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
+const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
+const FIELD: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'field', snap: 'none' };
+const ANDY_PHONE: AnchorSpec = { kind: 'near', of: ANDY_YARD, dist: 16, bearing: 90, snap: 'curb', fallback: rel(0.47, 0.45, 'curb') };
+const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
+const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
 export const QUESTS: StoryQuestDef[] = [
@@ -193,6 +208,61 @@ export const QUESTS: StoryQuestDef[] = [
     ],
     completeText: 'Драскотините ще ги излъскам. Ето ти дела — и портата ми винаги е отворена за теб.',
     failText: 'Купето е за скрап. Анди не си вдига телефона.',
+  },
+  {
+    id: 'vip_jet',
+    title: 'Самолетът на Бетона',
+    tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
+    giver: 'andy',
+    payphone: ANDY_PHONE,
+    requires: ['tsarigradsko_boost'],
+    needs: [JET_STAND, FIELD],
+    reward: 2500,
+    offer: 'offer_jet',
+    steps: [
+      {
+        type: 'STEAL_VEHICLE', tag: 'vip_jet', at: JET_STAND, within: 330,
+        text: 'Стигни до частния самолет на Бетона на летището и се качи, преди той да дойде — {time}',
+        onStart: [
+          { do: 'spawnVehicle', tag: 'vip_jet', vehicle: 'pc12', at: JET_STAND, color: '#23262c' },
+          { do: 'spawnVehicle', tag: 'escort', vehicle: 'gangcar', at: ESCORT_SPOT },
+        ],
+        onDone: [
+          { do: 'setWanted', level: 2, mode: 'atLeast', hold: 15 },
+          { do: 'chase', tag: 'guards', vehicle: 'gangcar', count: 2 },
+          { do: 'message', from: 'andy', text: 'Вътре си! Охраната те видя и летищната полиция идва. Не мисли — засили го и излитай!' },
+        ],
+      },
+      {
+        type: 'GO_TO_LOCATION', by: ['plane'], above: 60, protect: ['vip_jet'],
+        text: 'Излети! Засили самолета и дръпни нагоре',
+        onDone: [{ do: 'message', from: 'andy', text: 'Летиш, бе! Сега мини ниско над квартала — нека целият квартал те види.' }],
+      },
+      {
+        type: 'VISIT_ALL', stops: [MALL, POLIGONA, ANDY_YARD], radius: 90, by: ['plane'], below: 200, protect: ['vip_jet'],
+        text: 'Прелети ниско над Полигона: над Мола, над блоковете и над двора на Анди',
+        onDone: [{ do: 'message', from: 'andy', text: 'Видяхме те! Целият блок излезе по балконите. Сега го закарай в полето отвъд Враждебна — там никой няма да го търси.' }],
+      },
+      {
+        type: 'DELIVER_VEHICLE', tag: 'vip_jet', at: FIELD, radius: 150, protect: ['vip_jet'],
+        text: 'Приземи самолета в полето отвъд Враждебна и спри',
+        onDone: [
+          { do: 'ignite', tag: 'vip_jet', seconds: 8 },
+          { do: 'message', from: 'andy', text: 'Резервоарът се спука при кацането и пламна! Изскачай и бягай — ще гръмне!' },
+        ],
+      },
+      {
+        type: 'WRECK_VEHICLE', tag: 'vip_jet',
+        text: 'Бягай далеч от самолета, преди да гръмне!',
+        onDone: [
+          { do: 'setWanted', level: 1, mode: 'atLeast', hold: 5 },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: взрив в полето край летището. Частен самолет, празен. Пострадали няма. Търсим пилота.' },
+        ],
+      },
+      { type: 'LOSE_WANTED_LEVEL', text: 'Изчезни и ти — изгуби полицията' },
+    ],
+    completeText: 'Самолетът на Бетона е пепел, а той си стои на летището с куфарите. Видя ли квартала отгоре? Това е само началото: Бетона още иска площадката ни.',
+    failText: 'Бетона излетя за Дубай. Анди мълчи в слушалката.',
   },
   {
     id: 'yellow_cab_hustle',
