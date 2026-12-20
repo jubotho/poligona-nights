@@ -21,7 +21,7 @@ export type Action =
    * The car `tag` (this player's, spawned by the quest) drives itself to `to` and waits there;
    * `pace` 1 is its usual. `wait`: its driver gets in and waits at the wheel till a `drive` without it.
    */
-  | { do: 'drive'; tag: string; to: AnchorSpec; pace?: number; wait?: boolean }
+  | { do: 'drive'; tag: string; to: AnchorSpec; pace?: number; wait?: boolean; lineUp?: boolean }
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }

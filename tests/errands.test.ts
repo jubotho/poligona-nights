@@ -16,6 +16,18 @@ import { WorldMap } from '../src/world/WorldMap';
 const osm = JSON.parse(readFileSync(fileURLToPath(new URL('../data/map/osm.json', import.meta.url)), 'utf8')) as OsmData;
 const world = new WorldMap(parseOsm(osm), 'baked');
 
+/** A spot with no wall within 40 m all round, near the district's middle. */
+function openSpot(): { x: number; y: number } {
+  const lm = world.findLandmark('кв. Полигона')!;
+  for (let r = 0; r < 800; r += 20)
+    for (let k = 0; k < 24; k++) {
+      const x = lm.x + Math.cos((k / 24) * Math.PI * 2) * r * M, y = lm.y + Math.sin((k / 24) * Math.PI * 2) * r * M;
+      const open = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2).every((a) => !world.raycast(x, y, x + Math.cos(a) * 40 * M, y + Math.sin(a) * 40 * M));
+      if (open && !world.isInsideBuilding(x, y)) return { x, y };
+    }
+  throw new Error('no open spot');
+}
+
 describe('a car sent on an errand', () => {
   it('drives itself along the roads to where it was sent, and stops there', () => {
     const g = new Game(world, new AudioSynth(), 5);
@@ -82,16 +94,7 @@ describe('a car sent on an errand', () => {
     const g = new Game(world, new AudioSynth(), 7);
     const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
     me.state = 'playing';
-    // an open spot: no wall within 40 m all round
-    const lm = world.findLandmark('кв. Полигона')!;
-    let at: { x: number; y: number } | null = null;
-    for (let r = 0; r < 800 && !at; r += 20)
-      for (let k = 0; k < 24 && !at; k++) {
-        const x = lm.x + Math.cos((k / 24) * Math.PI * 2) * r * M, y = lm.y + Math.sin((k / 24) * Math.PI * 2) * r * M;
-        const open = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2).every((a) => !world.raycast(x, y, x + Math.cos(a) * 40 * M, y + Math.sin(a) * 40 * M));
-        if (open && !world.isInsideBuilding(x, y)) at = { x, y };
-      }
-    expect(at).not.toBeNull();
+    const at = openSpot();
     const v = g.spawnVehicle('taxi', at!.x, at!.y, 0, { tag: 'taxi', owner: me.id });
     v.persistent = true;
     for (const o of g.vehicles) if (o !== v) o.alive = false;
@@ -113,5 +116,42 @@ describe('a car sent on an errand', () => {
     expect(v.brain!.pathI).toBe(1);
     expect(t / 60).toBeLessThan(6);
   });
-});
 
+  it('waiting at a race\'s start with its way behind it, it lines up meanwhile and is off along it', () => {
+    const lined = (lineUp: boolean): { gained: number; moved: number; waiting: string } => {
+      const g = new Game(world, new AudioSynth(), 8);
+      const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+      me.state = 'playing';
+      const at = openSpot();
+      const v = g.spawnVehicle('golf', at.x, at.y, 0, { tag: 'rival', owner: me.id });
+      me.player.place(at.x, at.y + 30 * M, 0);
+      const run = (n: number): void => {
+        for (let i = 0; i < n; i++) {
+          for (const o of g.vehicles) if (o !== v) o.alive = false;
+          g.step(1 / 60);
+          me.input.endFrame();
+        }
+      };
+      // its way, asked from the junction 9 m ahead, comes straight back past it (as at some starts)
+      const goal = { x: at.x - 600 * M, y: at.y };
+      sendCar(v, goal.x, goal.y, 1, true, lineUp);
+      const node = (dx: number): NavNode => ({ x: at.x + dx * M, y: at.y, core: true }) as unknown as NavNode;
+      v.brain!.path = [node(9), node(-35), node(-600)];
+      v.brain!.pathI = 0;
+      run(60 * 10);
+      const moved = dist(v.x, v.y, at.x, at.y) / M;
+      const waiting = v.brain!.state;
+      const before = dist(v.x, v.y, goal.x, goal.y) / M;
+      sendCar(v, goal.x, goal.y, 1);
+      run(60 * 4);
+      return { gained: before - dist(v.x, v.y, goal.x, goal.y) / M, moved, waiting };
+    };
+    const lining = lined(true);
+    // it turned round where it stood, still waiting for the start; then it drives along its way at once
+    expect(lining.waiting).toBe('deployed');
+    expect(lining.moved).toBeLessThan(15);
+    expect(lining.gained).toBeGreaterThan(25);
+    // a car that only waits drives to that junction, turns round there, and has not got as far
+    expect(lined(false).gained).toBeLessThan(lining.gained - 10);
+  });
+});

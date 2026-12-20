@@ -492,13 +492,16 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
 }
 
 /** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
+/** A node of a route this near (px) is passed, and the next one steered for. */
+export const NODE_REACH = 7.5 * M;
+
 export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
   const b = v.brain!;
   const top = v.def.maxSpeed * M;
   let node: NavNode | undefined = b.path[b.pathI];
-  while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
+  while (node && dist(v.x, v.y, node.x, node.y) < NODE_REACH && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
   // at the route's end (the junction nearest the goal): on to the goal itself, never round that junction
-  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < 7.5 * M) node = undefined;
+  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < NODE_REACH) node = undefined;
   if (!node) {
     const err = steerTo(v, goalX, goalY);
     return top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);

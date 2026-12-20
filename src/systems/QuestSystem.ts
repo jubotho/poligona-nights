@@ -146,8 +146,8 @@ const vehicleMarker = (s: TaggedState): QuestMarker | null => (s.exists && s.ali
 const between = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y) / PX_PER_M;
 /**
  * FOLLOW / RACE: the car has a driver of its own, who waits at the wheel till the step sends it
- * off. False while it is only getting in, or when a player took it (that fails the job: it was
- * someone else's).
+ * off (a race's rival lines up meanwhile: it turns to face its way, as at a start). False while
+ * it is only getting in, or when a player took it (that fails the job: it was someone else's).
  */
 const manned = (ctx: StepCtx, car: TaggedState): boolean => {
   const { step, host } = ctx;
@@ -156,7 +156,7 @@ const manned = (ctx: StepCtx, car: TaggedState): boolean => {
     return false;
   }
   if (car.errand) return true;
-  host.runAction({ do: 'drive', tag: step.tag!, to: step.at!, pace: step.pace, wait: true });
+  host.runAction({ do: 'drive', tag: step.tag!, to: step.at!, pace: step.pace, wait: true, lineUp: step.type === 'RACE' });
   return false;
 };
 /** VISIT_ALL: the stops still to come to, with where they are. */

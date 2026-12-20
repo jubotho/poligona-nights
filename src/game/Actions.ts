@@ -36,7 +36,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && o.owner === s.id && o.driverSlot === 0);
     if (!v) return;
     const to = s.g.world.resolveAnchor(a.to);
-    sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait);
+    sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait, !!a.lineUp);
   },
   spawnNpc(s, a) {
     const at = s.g.world.resolveAnchor(a.at);

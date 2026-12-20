@@ -3,7 +3,7 @@ import { M, angleDiff, dist } from '../core/math';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle, VehicleBrain } from '../entities/Vehicle';
 import type { NavNode, PathSearch } from '../world/NavGraph';
-import { alongPath, holdSpeed, steerTo, unstick, weave } from './VehicleAI';
+import { NODE_REACH, alongPath, holdSpeed, steerTo, unstick, weave } from './VehicleAI';
 
 /** Within this of where it was sent (px) a car has arrived, and stops. */
 const ARRIVED = 8 * M;
@@ -30,7 +30,7 @@ const asked = new WeakMap<Vehicle, PathSearch>();
  * there (`state` 'deployed'). Its way is asked of `g.routes` once, and again only when it is
  * off it. The quest's step watches where it is (`tagged`).
  */
-export function sendCar(v: Vehicle, x: number, y: number, pace: number, wait = false): void {
+export function sendCar(v: Vehicle, x: number, y: number, pace: number, wait = false, lineUp = false): void {
   const had = v.brain?.kind === 'errand' && v.driver === 'ai' && v.brain.goalX === x && v.brain.goalY === y ? v.brain : null;
   v.driver = 'ai';
   v.driverType = v.def.driver;
@@ -42,6 +42,7 @@ export function sendCar(v: Vehicle, x: number, y: number, pace: number, wait = f
   b.goalX = x;
   b.goalY = y;
   b.pace = pace;
+  b.lineUp = wait && lineUp;
   b.state = wait ? 'deployed' : 'drive';
   v.input.handbrake = wait;
 }
@@ -54,6 +55,8 @@ export function driveErrand(v: Vehicle, g: Game, dt: number): void {
   if (b.state === 'deployed' || left < ARRIVED) {
     // waiting to go, it looks for its way meanwhile (so it is off at once)
     if (left >= ARRIVED && !b.path.length) route(v, g, b);
+    // waiting at a start with its way behind it: it turns round meanwhile, to be off along it at once
+    if (b.lineUp && left >= ARRIVED && lineUp(v, b, dt)) return;
     // there, or waiting to go: handbrake on
     holdSpeed(v, 0);
     v.input.steer = 0;
@@ -134,10 +137,15 @@ function segmentDist(x: number, y: number, a: { x: number; y: number }, b: { x: 
   return Math.hypot(x - a.x - dx * t, y - a.y - dy * t);
 }
 
+/** How far its way lies off its nose (radians): its next node (or the `i`th), or the goal. */
+function wayOff(v: Vehicle, b: VehicleBrain, i = b.pathI): number {
+  const node = b.path[i];
+  return angleDiff(v.angle, Math.atan2((node?.y ?? b.goalY) - v.y, (node?.x ?? b.goalX) - v.x));
+}
+
 /** Its way lies behind it: back and forth with the wheel turned until it faces it (a three-point turn). */
 function turnRound(v: Vehicle, b: VehicleBrain, dt: number): boolean {
-  const node = b.path[b.pathI];
-  const err = angleDiff(v.angle, Math.atan2((node?.y ?? b.goalY) - v.y, (node?.x ?? b.goalX) - v.x));
+  const err = wayOff(v, b);
   if (b.state !== 'turning') {
     if (Math.abs(err) < TURN.start || Math.abs(v.speed) > TURN.slow * M) return false;
     b.state = 'turning';
@@ -148,6 +156,33 @@ function turnRound(v: Vehicle, b: VehicleBrain, dt: number): boolean {
     b.state = 'drive';
     return false;
   }
+  manoeuvre(v, b, err);
+  return true;
+}
+
+/**
+ * Waiting at a start (`lineUp`), its way known and behind it: the same three-point turn, still
+ * waiting (`deployed`), once (`deployTimer` counts it; past `most` it is over). Its way starts
+ * from the node it turns to.
+ */
+function lineUp(v: Vehicle, b: VehicleBrain, dt: number): boolean {
+  if (!b.path.length || b.deployTimer > TURN.most) return false;
+  // the first node it will drive to: past those it stands by (`alongPath` passes them at once), and
+  // past a stretch that only comes back by it (its way asked from the junction ahead may turn there)
+  const p = b.path;
+  while (b.pathI < p.length - 1 && (dist(v.x, v.y, p[b.pathI]!.x, p[b.pathI]!.y) < NODE_REACH || segmentDist(v.x, v.y, p[b.pathI]!, p[b.pathI + 1]!) < NODE_REACH)) b.pathI++;
+  const err = wayOff(v, b);
+  if (b.deployTimer > 0 ? Math.abs(err) < TURN.done : Math.abs(err) < TURN.start) {
+    if (b.deployTimer > 0) b.deployTimer = TURN.most + 1;
+    return false;
+  }
+  b.deployTimer += dt;
+  manoeuvre(v, b, err);
+  return true;
+}
+
+/** One moment of a three-point turn, `deployTimer` seconds into it, its way `err` off its nose. */
+function manoeuvre(v: Vehicle, b: VehicleBrain, err: number): void {
   const into = b.deployTimer % (2 * TURN.leg);
   // back against something: on to the forward leg at once
   if (into < TURN.leg && into > 0.5 && Math.abs(v.speed) < 0.3 * M) b.deployTimer += TURN.leg - into;
@@ -157,5 +192,4 @@ function turnRound(v: Vehicle, b: VehicleBrain, dt: number): boolean {
   v.input.handbrake = false;
   // backing, the wheel away from the way; going on, towards it
   v.input.steer = (err > 0 ? 1 : -1) * (back ? -1 : 1);
-  return true;
 }

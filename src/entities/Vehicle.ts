@@ -50,10 +50,12 @@ export interface VehicleBrain {
   // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
   call: number;
   target: number;
-  // a car sent somewhere: where (world px), how hard it drives (1: its usual)
+  // a car sent somewhere: where (world px), how hard it drives (1: its usual); `lineUp`: waiting at
+  // a start, it turns round to face its way meanwhile (a race's rival)
   goalX: number;
   goalY: number;
   pace: number;
+  lineUp: boolean;
   // shared
   stuck: number;
   reversing: number;
@@ -105,7 +107,7 @@ export function turnSpeed(d: VehicleDef, radius: number): number {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 
