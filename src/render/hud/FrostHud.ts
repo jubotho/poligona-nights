@@ -10,7 +10,7 @@ const ICE = '#9fdcff';
 /**
  * Frost on the player's screen (`docs/tasks/frost.md`): the edges frost over as they get
  * cold, frozen they are told how to break out with a bar of the ice left; on foot, the
- * thrower in hand and its load, small by the trigger (a phone: over its СНЯГ button).
+ * thrower in hand and its load, small by the trigger (a phone: over its ЛЕД button).
  */
 export class FrostHud {
   constructor(private readonly k: HudKit) {}

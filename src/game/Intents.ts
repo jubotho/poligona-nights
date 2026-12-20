@@ -23,6 +23,8 @@ export type Intent =
   | { do: 'halt'; on: boolean }
   /** Go by this achievement's name (one earned; `''`: by none). */
   | { do: 'title'; id: string }
+  /** The next thrower of frost they have, in hand (`game/Arsenal.ts`). */
+  | { do: 'arm' }
   /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
   | { do: 'snap'; yaw: number; pitch: number; dist: number };
 
@@ -37,6 +39,7 @@ export function isIntent(it: unknown): it is Intent {
     case 'jump':
     case 'horn':
     case 'advance':
+    case 'arm':
       return true;
     case 'choose':
       return Number.isInteger(o.i) && (o.i as number) >= 0 && (o.i as number) < 12;
@@ -93,6 +96,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return true;
     case 'snap':
       return s.sightseeing.snap(it.yaw, it.pitch, it.dist);
+    case 'arm':
+      return s.arsenal.next();
     case 'title':
       if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;

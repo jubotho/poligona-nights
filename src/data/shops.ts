@@ -1,5 +1,7 @@
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Action } from './actions';
+import { THROWERS } from './frost';
+import { TEXT } from './text';
 
 /**
  * SHOP REGISTRY — what people sell and for how much. A shop is a conversation with
@@ -95,6 +97,7 @@ export const SHOPS: ShopDef[] = [
       { id: 'sport', label: 'Спортни коли', line: 'Ей тези са за истински шофьори. Само внимавай с газта — бързи са, бе!' },
       { id: 'repair', label: 'Поправки', line: 'Моят човек от сервиза ще отиде до колата ти, където и да си я оставил.' },
       { id: 'lives', label: 'Животи', line: 'Аптечка или застраховка? И двете са за по-сигурно.' },
+      { id: 'frost', label: 'Ледени бластери', line: 'Чисто нови, от лед и стъкло. Замразяват за малко, никого не нараняват. Кой ти харесва?' },
     ],
     items: [
       car('yaris', 'Toyota Yaris', 1500),
@@ -108,6 +111,11 @@ export const SHOPS: ShopDef[] = [
       car('amggt', 'Mercedes-AMG GT R', 9500, 'sport'),
       car('p911', 'Porsche 911 Turbo S', 10000, 'sport'),
       car('huracan', 'Lamborghini Huracán EVO', 12000, 'sport'),
+      ...THROWERS.filter((t) => t.price > 0).map((t): ShopItem => ({
+        id: 'frost_' + t.id, group: 'frost', label: TEXT.frost.forSale(t.name, t.blurb), price: t.price,
+        action: { do: 'giveThrower', id: t.id },
+        line: 'Заредих ти го догоре. Q сменя какво държиш, а на телефона — бутонът СМЕНИ. Само не по полицаите, че ще те гонят!',
+      })),
       {
         id: 'repair', group: 'repair', label: 'Оправи ми колата', price: 300,
         action: { do: 'repairVehicle' },

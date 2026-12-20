@@ -270,7 +270,7 @@ export class Mirror {
   /** Every other player: a slot of their own here too, so they are drawn (and named) like this one. */
   private playerRows(rows: PlayerRow[], t: number): void {
     const seen = new Set<number>();
-    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay] of rows) {
+    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay, held] of rows) {
       seen.add(slot);
       let o = this.players.get(slot);
       if (!o || o.player.id !== heroId) {
@@ -292,6 +292,7 @@ export class Mirror {
       h.vehicle = this.vehicle(vehicleId);
       readIce(h.frost, ice ?? 0);
       o.icePlay = !!icePlay;
+      o.arsenal.held = held ?? o.arsenal.held;
       this.sample(h, t, x, y, angle);
     }
     for (const [slot, o] of this.players) {

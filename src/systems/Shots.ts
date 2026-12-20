@@ -83,7 +83,8 @@ export class Shots {
     const hand = FROST.hand * M;
     for (let i = 0; i < def.pellets; i++) {
       const a = yaw + (def.pellets > 1 ? (i / (def.pellets - 1) - 0.5) * def.spread : 0) + (def.pellets > 1 ? g.rng.range(-0.03, 0.03) : 0);
-      const up = def.kind === 'throw' ? lob(d, 1.1 * M - hand, speed) : 0;
+      // a ball is thrown to reach a chest there, a bomb to land there
+      const up = def.kind === 'throw' ? lob(d, (def.zone > 0 ? 0 : 1.1 * M) - hand, speed) : 0;
       if (this.list.length >= MAX_SHOTS) this.burst(this.list[0]!, false);
       const shot: Shot = {
         id: g.newId(), def, by, byNpc, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
@@ -176,10 +177,11 @@ export class Shots {
     return false;
   }
 
-  /** It burst (the world that is stepped): a puff of snow, a sound, and the browsers are told. */
+  /** It burst (the world that is stepped): a puff of snow, a sound, and the browsers are told; a bomb chills all round it. */
   private burst(s: Shot, froze: boolean): void {
     const i = this.list.indexOf(s);
     if (i >= 0) this.list.splice(i, 1);
+    if (s.def.zone > 0 && this.zone(s)) froze = true;
     this.ended.push({ id: s.id, x: s.x, y: s.y, z: s.z, froze, at: this.g.time });
     this.puff(s.x, s.y, s.z, froze, true);
   }
@@ -243,6 +245,27 @@ export class Shots {
     if (!('kind' in what)) froze = this.onPlayer(s, what) === 'froze';
     else if (what.kind === 'npc') froze = this.onPerson(s, what) === 'froze';
     return { x, y, z, froze };
+  }
+
+  /** A bomb's burst: everyone within its zone, not behind a wall, is chilled. True when it froze someone. */
+  private zone(s: Shot): boolean {
+    const g = this.g;
+    const r = s.def.zone * M;
+    let froze = false;
+    tmpN.length = 0;
+    g.npcGrid.queryRadius(s.x, s.y, r, tmpN);
+    for (const n of tmpN) {
+      if (!n.active || n.indoor !== '' || n.fling || dist(n.x, n.y, s.x, s.y) > r || !g.world.lineOfSight(s.x, s.y, n.x, n.y)) continue;
+      if (this.onPerson(s, n) === 'froze') froze = true;
+    }
+    for (const o of g.slots) {
+      const p = o.player;
+      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || dist(p.x, p.y, s.x, s.y) > r) continue;
+      if (this.onPlayer(s, o) === 'froze') froze = true;
+    }
+    for (let k = 0; k < 3; k++) g.fx.snow(s.x + g.fx.rng.range(-r, r) * 0.5, s.y + g.fx.rng.range(-r, r) * 0.5, true);
+    g.fx.ring(s.x, s.y, r, '220,244,255', 0.5);
+    return froze;
   }
 
   /** A person on the street, hit. */

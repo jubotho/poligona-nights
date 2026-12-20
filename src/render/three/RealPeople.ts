@@ -75,6 +75,8 @@ export class RealPerson {
   used = 0;
   /** Frames posed (spread by `n`, so those animated every 2nd or 3rd frame take turns). */
   ticks: number;
+  /** Its right hand's bone, found the first time something is held in it (null: not this skeleton). */
+  hand: THREE.Object3D | null | undefined;
   /** Its mixer has posed it at least once (a body first seen in the air or frozen would stand in its bind pose). */
   posed = false;
   /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
@@ -357,6 +359,14 @@ export class RealPeople {
     p.actions.run.timeScale = cycles * rd;
     p.mixer.update(step);
     p.posed = true;
+  }
+
+  /** Where the right hand of `key`'s real body is this frame (into `out`), null when it is not drawn real. */
+  hand(key: object, out: THREE.Vector3): THREE.Vector3 | null {
+    const p = this.views.get(key);
+    if (!p || p.used !== this.frame || !p.root.visible) return null;
+    if (p.hand === undefined) p.hand = (p.root.getObjectByName('Bip01_R_Hand') as THREE.Object3D | undefined) ?? null;
+    return p.hand ? p.hand.getWorldPosition(out) : null;
   }
 
   /** A new person of this body for the lab, not tied to anyone in the game (null while it loads). */

@@ -50,15 +50,47 @@ export interface ThrowerDef {
   /** Shots in a load, and seconds to make one more while not firing. */
   load: number;
   reload: number;
-  /** The shot's size (m) and colour, and its trail's. */
+  /** The shot's size (m) and colour. */
   size: number;
   color: string;
+  /** Bursting, it chills everyone within so many metres (a bomb); 0: only what it hits. */
+  zone: number;
+  /** What a shop asks for it (0: never sold: everyone has it, or only officers carry it), and what it says it does. */
+  price: number;
+  blurb: string;
+  /** How it is drawn in the hand: none (a snowball), or a blaster's body, barrel and glow. */
+  blaster?: { body: string; glow: string; long: number };
 }
 
 export const THROWERS: ThrowerDef[] = [
   {
     id: 'snowball', name: 'Снежна топка', kind: 'throw', rate: 2.6, auto: true, speed: 19, range: 32,
-    cold: 0.5, freeze: 4, pellets: 1, spread: 0, load: 6, reload: 0.55, size: 0.22, color: '#f4fbff',
+    cold: 0.5, freeze: 4, pellets: 1, spread: 0, load: 6, reload: 0.55, size: 0.22, color: '#f4fbff', zone: 0, price: 0, blurb: '',
+  },
+  // ---- frost blasters: toys of ice and glass, sold at Пламен's (src/data/shops.ts)
+  {
+    id: 'flake', name: 'Снежинка', kind: 'blast', rate: 4, auto: false, speed: 40, range: 36,
+    cold: 0.55, freeze: 3.5, pellets: 1, spread: 0, load: 8, reload: 0.4, size: 0.13, color: '#7fe3ff', zone: 0, price: 450, blurb: 'един точен изстрел',
+    blaster: { body: '#e8f7ff', glow: '#3fd0ff', long: 0.32 },
+  },
+  {
+    id: 'blizzard', name: 'Виелица', kind: 'blast', rate: 11, auto: true, speed: 46, range: 32,
+    cold: 0.15, freeze: 3, pellets: 1, spread: 0, load: 40, reload: 0.09, size: 0.09, color: '#b4f2ff', zone: 0, price: 1600, blurb: 'та-та-та, малко студ всеки',
+    blaster: { body: '#d8f0ff', glow: '#7af0ff', long: 0.55 },
+  },
+  {
+    id: 'avalanche', name: 'Лавина', kind: 'blast', rate: 1.4, auto: false, speed: 30, range: 13,
+    cold: 0.4, freeze: 4, pellets: 7, spread: 0.5, load: 4, reload: 0.9, size: 0.11, color: '#dff7ff', zone: 0, price: 1200, blurb: 'ветрило от лед отблизо',
+    blaster: { body: '#f2fbff', glow: '#9fe8ff', long: 0.5 },
+  },
+  {
+    id: 'iceberg', name: 'Айсберг', kind: 'blast', rate: 0.8, auto: false, speed: 75, range: 70,
+    cold: 1, freeze: 7, pellets: 1, spread: 0, load: 3, reload: 1.6, size: 0.2, color: '#4cc3ff', zone: 0, price: 2600, blurb: 'далеч и бавно, дълго замразява',
+    blaster: { body: '#c9ecff', glow: '#1fa8ff', long: 0.75 },
+  },
+  {
+    id: 'snowbomb', name: 'Снежна бомба', kind: 'throw', rate: 0.7, auto: false, speed: 16, range: 26,
+    cold: 1, freeze: 5, pellets: 1, spread: 0, load: 2, reload: 6, size: 0.34, color: '#ffffff', zone: 4.5, price: 900, blurb: 'замразява всички наоколо',
   },
 ];
 

@@ -38,7 +38,7 @@ goes on with the first stage not marked done.
 ## Stages
 
 1. **Snowballs and freezing** — DONE. Everyone has snowballs (`snowball`
-   in `THROWERS`): held `fire` (left mouse, R; the phone's СНЯГ button on foot) throws
+   in `THROWERS`): held `fire` (left mouse, R; the phone's ЛЕД button on foot) throws
    them along where the player looks, a load of 6 refilled one by one. Frost on people
    and players, the slow, the freeze, the thaw, the immunity, breaking out; civilians
    flee, `freeze_civilian` / `chill_officer` crimes. Told over the line: shots as born
@@ -49,7 +49,7 @@ goes on with the first stage not marked done.
    (`render/hud/FrostHud.ts`). Sounds synthesised (throw, burst, freeze, thaw). Stats:
    `frost.thrown`, `frost.hit`, `frost.froze`, `frost.cops`, `frost.frozen`, `frost.players`.
    Smoke: throwing at a person freezes them.
-2. **Frost blasters, in a shop** — Снежинка (a pistol's pace, "пуф"), Виелица (rapid,
+2. **Frost blasters, in a shop** — DONE. Снежинка (a pistol's pace, "пуф"), Виелица (rapid,
    "та-та-та", small cold each), Лавина (a spread close up), Айсберг (slow, far, a long
    freeze), Снежна бомба (thrown, freezes all in a circle). Bought in a shop (`SHOPS`,
    an action `giveThrower`), the player's arsenal (owned, the one in hand, each one's
