@@ -37,8 +37,6 @@ import { poseHose } from './fireParts';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
-/** People are drawn a little larger than life so they read from the camera's height. */
-export const PERSON_SCALE_3D = 1.28;
 /** In a room people are drawn nearly life size: there is a ceiling to measure them against. */
 const INDOOR_SCALE = 0.82;
 /** Metres round a person's feet that hold all of them, lying down included. */
