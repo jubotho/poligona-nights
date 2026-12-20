@@ -52,6 +52,8 @@ export class FrostHud {
       rr(c, bx, by, Math.max(bh, bw * clamp01(f.frozen / 4)), bh, bh / 2);
       c.fillStyle = ICE;
       c.fill();
+      const cups = me.arsenal.cups;
+      if (cups > 0 && !k.touch) k.text(c, TEXT.frost.drink(false, cups), w / 2, y + ph + 20 * u, `700 ${14 * u}px ${UI}`, '#ffb37a', 'center');
       return;
     }
     if (p.vehicle || p.indoor !== '' || me.dialog.active) return;

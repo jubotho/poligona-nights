@@ -88,11 +88,51 @@ export const THROWERS: ThrowerDef[] = [
     cold: 1, freeze: 7, pellets: 1, spread: 0, load: 3, reload: 1.6, size: 0.2, color: '#4cc3ff', zone: 0, price: 2600, blurb: 'далеч и бавно, дълго замразява',
     blaster: { body: '#c9ecff', glow: '#1fa8ff', long: 0.75 },
   },
+  // ---- what officers carry (never sold): a shorter freeze, enough to put the cuffs on
+  {
+    id: 'police_frost', name: 'Полицейски лед', kind: 'blast', rate: 1, auto: false, speed: 30, range: 20,
+    cold: 0.5, freeze: 2.4, pellets: 1, spread: 0, load: 99, reload: 1, size: 0.12, color: '#6fa8ff', zone: 0, price: 0, blurb: '',
+    blaster: { body: '#e3ecff', glow: '#4d8dff', long: 0.4 },
+  },
   {
     id: 'snowbomb', name: 'Снежна бомба', kind: 'throw', rate: 0.7, auto: false, speed: 16, range: 26,
     cold: 1, freeze: 5, pellets: 1, spread: 0, load: 2, reload: 6, size: 0.34, color: '#ffffff', zone: 4.5, price: 900, blurb: 'замразява всички наоколо',
   },
 ];
+
+/**
+ * Officers on foot freeze a wanted player they see, from `stars` stars on, within `range`
+ * metres (not closer than `near`: there they just put the cuffs on), one shot every
+ * `every` seconds (from..to, each officer their own). A player in a car is left alone.
+ */
+export const POLICE_FROST = { thrower: 'police_frost', stars: 2, range: 18, near: 2.5, every: [1.1, 2] as const };
+
+/**
+ * What keeps a player warm, sold at Пламен's: worn for good (kept in the save's flags,
+ * `gear`), or a cup at a time (`cocoa`: the `warm` intent drinks one).
+ */
+export interface GearDef {
+  id: string;
+  name: string;
+  blurb: string;
+  price: number;
+  /** Of a hit's cold, how much gets through (a jacket). */
+  coldTaken?: number;
+  /** How much faster they thaw (a heater). */
+  warmth?: number;
+  /** Cold does not slow their own throwing (gloves). */
+  steady?: boolean;
+  /** Drunk at once with the `warm` intent: thawed, and a moment nobody can freeze them (a cup of cocoa). */
+  cup?: boolean;
+}
+
+export const GEAR: GearDef[] = [
+  { id: 'jacket', name: 'Термо яке', blurb: 'студът минава наполовина', price: 600, coldTaken: 0.55 },
+  { id: 'heater', name: 'Грейка', blurb: 'размразяваш се двойно по-бързо', price: 500, warmth: 2 },
+  { id: 'gloves', name: 'Ръкавици', blurb: 'студът не ти пречи да стреляш', price: 400, steady: true },
+  { id: 'cocoa', name: 'Горещ шоколад', blurb: 'една чаша: размразява на мига', price: 40, cup: true },
+];
+export const GEAR_BY_ID = new Map(GEAR.map((g) => [g.id, g]));
 
 /** The thrower everyone has from the start. */
 export const FIRST_THROWER = 'snowball';

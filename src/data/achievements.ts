@@ -12,7 +12,7 @@ import { WORLD_CONFIG } from './world';
  * names are proposals for the owner to strike out (docs/decisions.md).
  */
 
-export type AchievementGroup = 'city' | 'road' | 'mischief' | 'air' | 'work' | 'together' | 'hoods' | 'parks' | 'monuments';
+export type AchievementGroup = 'city' | 'road' | 'mischief' | 'frost' | 'air' | 'work' | 'together' | 'hoods' | 'parks' | 'monuments';
 
 /** The page's tabs, in order. */
 export const ACHIEVEMENT_GROUPS: { id: AchievementGroup; label: string }[] = [
@@ -25,6 +25,7 @@ export const ACHIEVEMENT_GROUPS: { id: AchievementGroup; label: string }[] = [
   { id: 'hoods', label: 'КВАРТАЛИТЕ' },
   { id: 'parks', label: 'ПАРКОВЕТЕ' },
   { id: 'monuments', label: 'ПАМЕТНИЦИТЕ' },
+  { id: 'frost', label: 'ЛЕД' },
 ];
 
 /**
@@ -130,6 +131,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'road.taxi20', group: 'road', name: 'Таксиметров шофьор', text: 'Изкарай 20 км с такси', goal: km('drive.of.cabbie', 20), cash: 1000,
     reward: [car('taxi')], prize: 'Такси', secret: true,
   },
+
+  // frost: snowballs and blasters (docs/tasks/frost.md): a person is frozen a moment, never hurt
+  { id: 'frost.throw1', group: 'frost', name: 'Първата топка', text: 'Хвърли снежна топка', goal: times('frost.thrown', 1), cash: 50 },
+  { id: 'frost.throw500', group: 'frost', name: 'Снежен човек', text: 'Хвърли 500 топки или ледени изстрела', goal: times('frost.thrown', 500), cash: 1000 },
+  { id: 'frost.hit100', group: 'frost', name: 'Окото на снайпериста', text: 'Уцели 100 пъти', goal: times('frost.hit', 100), cash: 800 },
+  { id: 'frost.froze1', group: 'frost', name: 'Морска фигура, замръзни!', text: 'Замрази минувач', goal: times('frost.froze', 1), cash: 100 },
+  { id: 'frost.froze50', group: 'frost', name: 'Ледена галерия', text: 'Замрази 50 минувачи', goal: times('frost.froze', 50), cash: 1500 },
+  { id: 'frost.cop1', group: 'frost', name: 'Студена глава', text: 'Замрази полицай', goal: times('frost.cops', 1), cash: 300 },
+  {
+    id: 'frost.cop100', group: 'frost', name: 'Ледникова епоха', text: 'Замрази 100 полицаи', goal: times('frost.cops', 100), cash: 5000,
+    reward: [{ do: 'giveThrower', id: 'iceberg' }], prize: 'Бластер „Айсберг“', secret: true,
+  },
+  { id: 'frost.frozen1', group: 'frost', name: 'Бррррр', text: 'Замръзни', goal: times('frost.frozen', 1), cash: 50 },
+  { id: 'frost.frozen25', group: 'frost', name: 'Хладилникът', text: 'Замръзни 25 пъти', goal: times('frost.frozen', 25), cash: 600, secret: true },
+  { id: 'frost.players10', group: 'frost', name: 'Снежна битка', text: 'Замрази 10 пъти други играчи', goal: times('frost.players', 10), cash: 1000 },
 
   // mischief with machines (never with a person)
   { id: 'mis.take1', group: 'mischief', name: 'Взех я на заем', text: 'Вземи си чужда кола', goal: times('taken', 1), cash: 100 },

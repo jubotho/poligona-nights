@@ -138,6 +138,7 @@ export class PlayerControls {
     if (inp.pressed('action') && !p.vehicle) this.intend({ do: 'jump' });
     if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });
     if (inp.pressed('arm') && !p.vehicle && s.arsenal.owned.length > 1) this.intend({ do: 'arm' });
+    if (inp.pressed('warm') && s.arsenal.cups > 0) this.intend({ do: 'warm' });
     if (!inp.pointerLocked && m.pressed) {
       // a click captures the mouse
       inp.lockPointer();

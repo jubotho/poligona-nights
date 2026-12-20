@@ -42,6 +42,8 @@ export type Action =
   | { do: 'insure'; times: number }
   /** A thrower of frost (`THROWERS` in src/data/frost.ts) is the player's from now on, in hand and loaded; kept in the save. */
   | { do: 'giveThrower'; id: string }
+  /** Something that keeps the player warm (`GEAR` in src/data/frost.ts): worn for good, or one more cup of cocoa; kept in the save. */
+  | { do: 'giveGear'; id: string }
   // ---- the story
   /** Starts the mission once the conversation closes. */
   | { do: 'startQuest'; quest: string }

@@ -141,6 +141,9 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   giveThrower(s, a) {
     s.arsenal.give(a.id);
   },
+  giveGear(s, a) {
+    s.arsenal.giveGear(a.id);
+  },
   insure(s, a) {
     const times = insuranceLeft(s.flags) + a.times;
     s.flags[INSURANCE_FLAG] = times;
