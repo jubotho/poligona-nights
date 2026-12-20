@@ -5,6 +5,8 @@ import { M, Rng, dist } from './core/math';
 import type { Vec2 } from './core/math';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
+import type { StoryQuestDef } from './data/quests';
+import { storyOn } from './systems/QuestSystem';
 import { getVehicle } from './data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from './data/world';
 import type { Payphone, Pickup } from './entities/Entity';
@@ -81,6 +83,11 @@ export class Game {
   npcs: Npc[] = [];
   pickups: Pickup[] = [];
   payphones: Payphone[] = [];
+  /**
+   * The story missions this world plays, in their order: those whose `needs` its map holds
+   * (`storyOn`). A browser is told them by their payphones, as it holds only part of the map.
+   */
+  story: StoryQuestDef[] = [];
 
   // ---- world systems
   readonly physics: PhysicsSystem;
@@ -154,9 +161,11 @@ export class Game {
 
     if (told) {
       this.payphones = told.payphones;
+      this.story = QUESTS.filter((q) => told.payphones.some((p) => p.questId === q.id));
       return;
     }
-    for (const q of QUESTS) {
+    this.story = storyOn((spec) => world.locate(spec));
+    for (const q of this.story) {
       const a = world.resolveAnchor(q.payphone);
       this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label });
     }

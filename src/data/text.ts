@@ -422,6 +422,7 @@ export const TEXT = {
     hospital: 'Озова се в болницата',
     arrested: 'Арестуваха те',
     carLost: 'Колата изгоря',
+    planeLost: 'Самолетът изгоря',
     tooLate: 'Не успя навреме',
     broken: 'Счупи се',
     tooFast: 'Караше твърде бързо',
@@ -452,6 +453,9 @@ export const TEXT = {
       toStart: 'Застани до съперника и спри',
       count: (n: number): string => `${n}…`,
       go: 'ТРЪГВАЙ!',
+      above: (m: number): string => `Издигни се над ${m} м`,
+      below: (m: number): string => `По-ниско! Под ${m} м`,
+      getOut: 'Излез и бягай — ще избухне!',
       /** `left`: how many more times over it, the last of them the end. */
       slowDown: (kmh: number, left: number): string => (left > 1 ? `По-бавно! До ${kmh} км/ч — още ${left} пъти и край` : `По-бавно! До ${kmh} км/ч — следващия път е край`),
     },

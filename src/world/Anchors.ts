@@ -1,9 +1,10 @@
-import { DISTRICT_AREA, inDistrict, inHomeArea } from './GeoProjection';
+import { DISTRICT_AREA, inDistrict, inHomeArea, project } from './GeoProjection';
 import { bboxOf, clamp, hashStr, M } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { NavEdge } from './NavGraph';
 import type { AnchorSpec, ResolvedAnchor, WorldMap } from './WorldMap';
 import { OPEN_SPOT } from '../data/world';
+import { AIRPORTS } from '../data/airports';
 
 /** A point this near a road's centre line (world px) is on it. */
 const ON_LINE = 0.05;
@@ -35,6 +36,8 @@ export class Anchors {
       res = spec.fallback ? this.resolve(spec.fallback) : this.snap({ x: 0, y: 0 }, spec.snap ?? 'road', '');
     } else {
       res = this.snap(this.w.clampToBounds(raw.p, 10 * M), spec.snap ?? 'road', raw.label);
+      // a place that says which way it faces (an airport's spot), put there as it is
+      if (raw.angle !== undefined && (spec.snap ?? 'road') === 'none') res = { ...res, angle: raw.angle };
     }
     if (spec.label) res = { ...res, label: spec.label };
     if (keep) this.cache.set(key, res);
@@ -42,8 +45,17 @@ export class Anchors {
   }
 
   /** Raw position of an anchor before snapping; null when its named place is not on this map. */
-  locate(spec: AnchorSpec): { p: Vec2; label: string } | null {
+  locate(spec: AnchorSpec): { p: Vec2; label: string; angle?: number } | null {
     switch (spec.kind) {
+      case 'airport': {
+        const spot = AIRPORTS.find((a) => a.id === spec.airport)?.spots[spec.spot];
+        if (!spot) return null;
+        const p = project(spot.at[0], spot.at[1]);
+        if (!this.w.inBounds(p.x, p.y)) return null;
+        // degrees clockwise from north, as the world's angle (x east, y south)
+        const h = (spot.heading * Math.PI) / 180;
+        return { p, label: spot.label, angle: Math.atan2(-Math.cos(h), Math.sin(h)) };
+      }
       case 'landmark': {
         const lm = this.w.findLandmark(spec.name, spec.street, spec.id);
         return lm ? { p: { x: lm.x, y: lm.y }, label: lm.name } : null;

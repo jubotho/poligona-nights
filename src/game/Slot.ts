@@ -176,7 +176,7 @@ export class Slot {
     this.sightHint = new SightHint(this);
     this.story = new StoryHost(this);
     this.wanted = new WantedSystem(this);
-    this.quests = new QuestSystem(this.story);
+    this.quests = new QuestSystem(this.story, g.story);
     this.dialog = new DialogSystem(this.story, allDialogs());
     this.encounters = new Encounters(this);
     this.districtNotice = new DistrictNotice(this);

@@ -5,6 +5,14 @@ import type { Action } from '../data/actions';
 import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef, VehicleClass } from '../data/quests';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 
+/**
+ * The story missions this map can play: those whose `needs` are all on it (a mission at the
+ * airport is played only on the city's map). `locate` is the map's (`WorldMap.locate`).
+ */
+export function storyOn(locate: (spec: AnchorSpec) => unknown, quests: StoryQuestDef[] = QUESTS): StoryQuestDef[] {
+  return quests.filter((q) => (q.needs ?? []).every((spec) => locate(spec) !== null));
+}
+
 const PX_PER_M = 14;
 
 export interface TaggedState {
@@ -16,6 +24,9 @@ export interface TaggedState {
   byPlayer?: boolean;
   /** A car driven by its own driver on a quest's errand (`drive`). */
   errand?: boolean;
+  /** A car on fire, and one with nothing left to burn (put out by water: it never goes up). */
+  burning?: boolean;
+  spent?: boolean;
 }
 
 /**
@@ -29,9 +40,10 @@ export interface QuestHost {
   runAction(action: Action): void;
   /**
    * Player body: on foot or the vehicle being driven. Speed in px/s; `look`: the way the player
-   * looks (radians); `vehicleClass`: what they drive ('' on foot or riding); `inVehicle`: in one, driving or not.
+   * looks (radians); `vehicleClass`: what they drive ('' on foot or riding); `inVehicle`: in one, driving or not;
+   * `height`: metres above the ground (flying).
    */
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass?: VehicleClass | ''; inVehicle?: boolean; look?: number };
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass?: VehicleClass | ''; inVehicle?: boolean; look?: number; height?: number };
   /** Whether (x, y) is in a picture taken from `camera`, from at most `reach` metres (`PHOTO_OF`). */
   inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean;
   wantedLevel(): number;
@@ -125,6 +137,9 @@ const unmet = (ctx: StepCtx): string => {
   const p = ctx.host.questPlayer();
   if (step.onFoot && p.inVehicle) return TEXT.mission.hints.onFoot;
   if (step.by && !step.by.includes((p.vehicleClass || '') as VehicleClass)) return TEXT.mission.hints.by(step.by.map((c) => TEXT.mission.vehicles[c]));
+  const h = p.height ?? 0;
+  if (step.above !== undefined && h < step.above) return TEXT.mission.hints.above(step.above);
+  if (step.below !== undefined && h > step.below) return TEXT.mission.hints.below(step.below);
   return '';
 };
 const vehicleMarker = (s: TaggedState): QuestMarker | null => (s.exists && s.alive ? { x: s.x, y: s.y, radius: 0, kind: 'vehicle' } : null);
@@ -253,7 +268,10 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       // Out of the car, it still counts once the car stands in the spot: getting out there is
       // what "drop him off" means to a player (the passenger climbs out with you).
       const out = !!step.tag && p.vehicleTag !== step.tag;
-      if (!inSpot(out ? host.tagged(step.tag!) : { exists: true, alive: true, x: p.x, y: p.y })) {
+      // a car burning in the spot is there: nobody waits for it to stop (it would go up first)
+      const car = step.tag ? host.tagged(step.tag) : null;
+      if (car?.burning && inSpot(car)) return true;
+      if (!inSpot(out ? car! : { exists: true, alive: true, x: p.x, y: p.y })) {
         if (out) ctx.q.hint = TEXT.mission.hints.bringCar;
         return false;
       }
@@ -464,6 +482,21 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
       return ctx.q.started ? placeMarker(ctx) : (vehicleMarker(ctx.host.tagged(ctx.step.tag ?? '')) ?? placeMarker(ctx));
     },
   },
+  WRECK_VEHICLE: {
+    check(ctx) {
+      const { step, host, q } = ctx;
+      const v = host.tagged(step.tag ?? '');
+      // gone, burnt out, or put out with nothing left to burn
+      if (!v.exists || !v.alive || (v.spent && !v.burning)) return true;
+      // still in it: out, before it goes up
+      if (step.tag && host.questPlayer().vehicleTag === step.tag) q.hint = TEXT.mission.hints.getOut;
+      return false;
+    },
+    marker(ctx) {
+      const v = ctx.host.tagged(ctx.step.tag ?? '');
+      return v.exists ? { x: v.x, y: v.y, radius: 0, kind: 'vehicle' } : null;
+    },
+  },
 };
 
 /** How warm the player is getting to a hidden place, and the newest clue told. */
@@ -520,7 +553,7 @@ export class QuestSystem {
     this.unsub.push(
       bus.on('VEHICLE_DESTROYED', (e) => {
         // the world's event: only this player's own car of that tag counts (another's may share the tag)
-        if (e.vehicle.tag && this.protects(e.vehicle.tag) && !this.host.tagged(e.vehicle.tag).alive) this.fail(TEXT.mission.carLost);
+        if (e.vehicle.tag && this.protects(e.vehicle.tag) && !this.host.tagged(e.vehicle.tag).alive) this.fail(e.vehicle.def.plane ? TEXT.mission.planeLost : TEXT.mission.carLost);
       }),
     );
     this.unsub.push(bus.on('VEHICLE_HIT', (e) => this.knocked(e.vehicle.driver === 'player', e.speed)));
@@ -568,6 +601,10 @@ export class QuestSystem {
   }
   withdraw(id: string): void {
     if (this.active?.def.id !== id) this.jobs.delete(id);
+  }
+  /** The story missions this player can play, in their order (on this map: `storyOn`). */
+  get stories(): readonly StoryQuestDef[] {
+    return this.quests;
   }
   /** Unlocked (prerequisites done) and not running. Completed quests can be replayed. */
   isAvailable(id: string): boolean {

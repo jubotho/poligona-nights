@@ -1,6 +1,7 @@
 import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
-import { hashStr } from '../core/math';
+import { M, hashStr } from '../core/math';
+import { heightOf } from '../entities/flight';
 import { getCharacter } from '../data/characters';
 import type { Action } from '../data/actions';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
@@ -53,13 +54,14 @@ export class StoryHost implements QuestHost, DialogHost {
   wantedLevel(): number {
     return this.s.wanted.level;
   }
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number } {
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number; height: number } {
     // where they are is where the car is, whoever drives it; what car they have is the one they drive
     const b = this.s.player.vehicle ?? this.s.player;
     const v = this.s.driving;
     return {
       x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '',
       vehicleClass: v ? vehicleClass(v.def) : '', inVehicle: !!this.s.player.vehicle, look: this.s.player.lookYaw,
+      height: this.s.player.vehicle ? heightOf(this.s.player.vehicle) / M : 0,
     };
   }
   inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean {
@@ -73,7 +75,10 @@ export class StoryHost implements QuestHost, DialogHost {
       // a car the quest sent driving (`drive`) is still its own; a crew's tailing cars are not
       for (const v of s.g.vehicles) {
         if (v.tag !== tag || v.owner !== me || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
-        return { exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai' };
+        return {
+          exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai',
+          burning: v.onFire, spent: v.health <= 0,
+        };
       }
       for (const n of s.g.npcs) if (n.tag === tag && n.owner === me && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
       for (const pk of s.g.pickups) if (pk.tag === tag && pk.owner === me && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
@@ -107,7 +112,7 @@ export class StoryHost implements QuestHost, DialogHost {
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       s.audio.chime();
       msg.page(def.giver, def.completeText);
-      if (s.quests.completed.size >= QUESTS.length && !s.flags.finished) {
+      if (s.quests.stories.every((q) => s.quests.completed.has(q.id)) && !s.flags.finished) {
         s.flags.finished = true;
         msg.page('player', TEXT.mission.allDone);
       }

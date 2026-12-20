@@ -24,6 +24,12 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     s.g.clearSpot(at.x, at.y);
     const v = s.g.spawnVehicle(a.vehicle, at.x, at.y, at.angle, { color: a.color, tag: a.tag, owner: s.id });
     v.persistent = true;
+    // another player's car of the same quest may stand there already: beside it, not in it
+    const side = { x: -Math.sin(at.angle), y: Math.cos(at.angle) };
+    for (let k = 1; k <= 6 && s.g.vehicles.some((o) => o !== v && o.alive && o.persistent && dist(o.x, o.y, v.x, v.y) < o.radius + v.radius); k++) {
+      const off = Math.ceil(k / 2) * 2.2 * v.radius * (k % 2 ? 1 : -1);
+      v.place(at.x + side.x * off, at.y + side.y * off, at.angle);
+    }
     if (a.keys) v.playerOwned = true;
   },
   drive(s, a) {
@@ -89,6 +95,13 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     for (const n of s.g.npcs) if (n.tag === a.tag && n.owner === s.id) n.alive = false;
     for (const v of s.g.vehicles) if (v.tag === a.tag && v.owner === s.id && v.driver !== 'player') v.alive = false;
     s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || pk.owner !== s.id);
+  },
+  ignite(s, a) {
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && o.owner === s.id);
+    if (!v) return;
+    if (!v.onFire) v.damage(v.health + 1, false);
+    if (a.seconds !== undefined) v.fireTimer = a.seconds;
+    for (const o of s.g.inCar(v)) o.messages.notify(TEXT.notice.fire(o.input.touch), '#ff4d5e');
   },
   message(s, a) {
     s.messages.page(a.from, a.text);

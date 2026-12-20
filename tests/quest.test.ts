@@ -18,7 +18,10 @@ import type { Vehicle } from '../src/entities/Vehicle';
 import { ACTIONS } from '../src/game/Actions';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
-import { QuestSystem, STEP_HANDLERS } from '../src/systems/QuestSystem';
+import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
+import { AIRPORTS } from '../src/data/airports';
+import mapArea from '../src/data/mapArea.json';
+import { project, projectBBox } from '../src/world/GeoProjection';
 import type { QuestHost, TaggedState } from '../src/systems/QuestSystem';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -32,7 +35,7 @@ const fakeVehicle = (tag: string, type: string): Vehicle => ({ tag, def: { id: t
 /** Minimal world: anchors map `rel` (u, v) to (u, v) × 1000 px. */
 class FakeHost implements QuestHost {
   bus = new EventBus<GameEvents>();
-  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0 };
+  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0, height: 0 };
   wanted = 0;
   actions: Action[] = [];
   entities = new Map<string, TaggedState>();
@@ -622,6 +625,82 @@ describe('QuestSystem state machine', () => {
     expect(host.ended.at(-1)!.result).toBe('completed');
   });
 
+  it('counts a step only high enough, or low enough, above the ground', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('fly', [
+        { type: 'GO_TO_LOCATION', text: 'take off', above: 60 },
+        { type: 'VISIT_ALL', text: 'low pass', stops: [at(1, 0)], radius: 50, below: 200 },
+      ]),
+    ]);
+    qs.start('fly');
+    host.player.height = 20;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(0);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.above(60));
+    host.player.height = 75;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(1);
+    // over the stop, but too high
+    host.moveTo(1, 0);
+    host.player.height = 400;
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.below(200));
+    host.player.height = 150;
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'fly', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE is done once the car burns out, telling whoever is still in it to get out', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('burn', [{ type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('burn');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.getOut);
+    expect(qs.marker()).toMatchObject({ x: 500, kind: 'vehicle' });
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    host.entities.set('jet', { exists: true, alive: false, x: 500, y: 0 });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'burn', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE also ends when water put the fire out, and a burning car in the spot is delivered', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('land', [
+        { type: 'DELIVER_VEHICLE', text: 'land', tag: 'jet', at: at(1, 0), radius: 100 },
+        { type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' },
+      ]),
+    ]);
+    host.player.vehicleTag = 'jet';
+    host.moveTo(1, 0);
+    host.player.speed = 30 * M;
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: true, spent: true });
+    qs.start('land');
+    qs.update(1 / 60);
+    // still rolling, but on fire in the spot: there
+    expect(qs.active!.index).toBe(1);
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: false, spent: true });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'land', result: 'completed' });
+  });
+
+  it('plays a story mission only on a map that holds what it needs', () => {
+    const needs: AnchorSpec[] = [{ kind: 'airport', airport: 'sofia', spot: 'apron' }];
+    const list = [quest('here', []), quest('airport', [], { needs }), quest('after', [])];
+    expect(storyOn(() => ({}), list).map((q) => q.id)).toEqual(['here', 'airport', 'after']);
+    expect(storyOn((spec) => (spec.kind === 'airport' ? null : {}), list).map((q) => q.id)).toEqual(['here', 'after']);
+    // the next one is the first of those this map plays
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, storyOn((spec) => (spec.kind === 'airport' ? null : {}), list));
+    expect(qs.nextStoryQuest()!.id).toBe('here');
+    expect(qs.isAvailable('airport')).toBe(false);
+  });
+
   it('STEAL_VEHICLE with search rings where the car may be, not the car itself', () => {
     const qs = new QuestSystem(host, [quest('q', [{ type: 'STEAL_VEHICLE', at: at(1, 1), radius: 40, search: true, tag: 'car', text: 'find it' }])]);
     qs.start('q');
@@ -726,11 +805,14 @@ describe('DialogSystem', () => {
 });
 
 describe('Mission content', () => {
-  it('ships four chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
+  it('ships chained Poligona missions built only from known step types', () => {
+    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Самолетът на Бетона', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
-      expect(q.requires).toEqual(i === 0 ? [] : [QUESTS[i - 1]!.id]);
+      // each needs the one before it that every map plays: one played only on the city's map
+      // (`needs`) is never what the next waits for, or the district would stop there
+      const before = QUESTS.slice(0, i).filter((o) => !o.needs).at(-1);
+      expect(q.requires).toEqual(before ? [before.id] : []);
       expect(q.steps.length).toBeGreaterThanOrEqual(3);
       expect(CHARACTER_BY_ID[q.giver]).toBeDefined();
       expect(DIALOG_BY_ID[q.offer]).toBeDefined();
@@ -817,13 +899,35 @@ describe('Mission content', () => {
       { name: 'police', spec: WORLD_CONFIG.policeStation },
     ];
     for (const p of WORLD_CONFIG.pickups) anchors.push({ name: 'pickup ' + p.pickup, spec: p.at });
+    // a place at the airport or past it is on the city's map only: checked against its data below
+    const airport = (spec: AnchorSpec): boolean => spec.kind === 'airport' || (spec.kind === 'near' && airport(spec.of));
+    const far: { name: string; spec: AnchorSpec }[] = [];
     for (const q of QUESTS) {
       anchors.push({ name: q.id + ' payphone', spec: q.payphone });
       q.steps.forEach((s, i) => {
-        if (s.at) anchors.push({ name: `${q.id} step ${i}`, spec: s.at });
-        for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) anchors.push({ name: `${q.id} step ${i} ${a.do}`, spec: a.at });
+        const specs: { name: string; spec: AnchorSpec }[] = [];
+        if (s.at) specs.push({ name: `${q.id} step ${i}`, spec: s.at });
+        s.stops?.forEach((spec, k) => specs.push({ name: `${q.id} step ${i} stop ${k}`, spec }));
+        for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) specs.push({ name: `${q.id} step ${i} ${a.do}`, spec: a.at });
+        for (const a of specs) (airport(a.spec) ? far : anchors).push(a);
       });
     }
+    // those are only where the mission needs them, nowhere on the district's map, and inside the city's
+    const city = projectBBox(mapArea.city.bbox);
+    for (const { name, spec } of far) {
+      let base = spec;
+      while (base.kind === 'near') base = base.of;
+      expect(base.kind, name).toBe('airport');
+      if (base.kind !== 'airport') continue;
+      const spot = AIRPORTS.find((a) => a.id === base.airport)?.spots[base.spot];
+      expect(spot, `${name}: ${base.airport}.${base.spot}`).toBeDefined();
+      const p = project(spot!.at[0], spot!.at[1]);
+      expect(p.x > city.minX && p.x < city.maxX && p.y > city.minY && p.y < city.maxY, `${name} in the city`).toBe(true);
+      expect(world.locate(base), `${name} not on the district's map`).toBeNull();
+      const q = QUESTS.find((o) => name.startsWith(o.id + ' '))!;
+      expect(q.needs?.some((n) => JSON.stringify(n) === JSON.stringify({ ...base, snap: n.snap })), `${q.id} needs ${base.spot}`).toBe(true);
+    }
+    expect(storyOn((spec) => world.locate(spec)).map((q) => q.id)).toEqual(QUESTS.filter((q) => !q.needs).map((q) => q.id));
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const from = world.nav.nearestCore(start.x, start.y)!;
     for (const { name, spec } of anchors) {
@@ -844,7 +948,7 @@ describe('Mission content', () => {
     for (const street of ['Иван Абаджиев', 'Петър Протич', 'Проф. Петър Мутафчиев', 'Посланик Джеймс Пардю', 'Цариградско шосе']) {
       expect(world.roads.some((r) => r.drivable && r.name.includes(street)), street).toBe(true);
     }
-    // the four payphones are spread across the district
+    // the payphones are spread across the district
     const phones = QUESTS.map((q) => world.resolveAnchor(q.payphone));
     for (let i = 0; i < phones.length; i++) {
       for (let j = i + 1; j < phones.length; j++) {

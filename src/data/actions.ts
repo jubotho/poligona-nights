@@ -25,6 +25,11 @@ export type Action =
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }
+  /**
+   * The vehicle `tag` (this player's) catches fire and goes up `seconds` later (a burning car's own
+   * fuse without), once it is on the ground; nobody in it is hurt unless they stay in.
+   */
+  | { do: 'ignite'; tag: string; seconds?: number }
   /** Straight to a part of the day (`PHASES` in timeOfDay.ts). */
   | { do: 'setTime'; phase: PhaseId }
   // ---- the player

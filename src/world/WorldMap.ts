@@ -34,6 +34,8 @@ export type AnchorSpec = (
   | { kind: 'junction'; a: string; b: string }
   | { kind: 'rel'; u: number; v: number }
   | { kind: 'near'; of: AnchorSpec; dist: number; bearing?: number }
+  /** A named place of an airport or round it (`spots` in `src/data/airports.ts`): nowhere on a map that does not hold it. */
+  | { kind: 'airport'; airport: string; spot: string }
 ) & {
   /**
    * road = on the carriageway, curb = on the pavement, park = parked beside the carriageway

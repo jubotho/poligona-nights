@@ -105,7 +105,47 @@ export const DIALOGS: DialogTree[] = [
       no: { speaker: 'andy', text: 'Твоя работа. Телефонът ще звънне пак, като ти порасне куражът.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
-  // ------------------------------------------------------------ mission 2
+  // ------------------------------------------------------------ mission 2 (the airport: on the city's map)
+  {
+    id: 'offer_jet',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'andy',
+        text: 'Пак аз. Чувал ли си за Бетона? Строителният бос, дето иска да бутне площадката между блоковете и да вдигне три кули на мястото ѝ.',
+        next: 'b',
+      },
+      b: {
+        speaker: 'andy',
+        text: 'Днес отлита за Дубай с частния си самолет. Стои на летището, при малките самолети. Вземи го, преди Бетона да се е качил, и го направи да изчезне. Без самолет никъде не ходи.',
+        choices: [
+          { label: 'Самолет? Това вече е моя работа.', tone: 'accept', next: 'go' },
+          { label: 'Да летя? Това е двойна тарифа.', tone: 'push', next: 'haggle', hideIfFlag: 'jet_haggled' },
+          { label: 'Аз никога не съм летял.', tone: 'ask', next: 'intel', hideIfFlag: 'jet_intel' },
+          { label: 'Не, Анди. Високо е.', tone: 'decline', next: 'no' },
+        ],
+      },
+      haggle: {
+        speaker: 'andy',
+        text: 'Двойна ли? Ха. Двайсет и пет процента отгоре, и стига пазарлък, че ще ти излети под носа.',
+        effects: [{ do: 'bonus', quest: 'vip_jet', mult: 1.25 }, { do: 'setFlag', flag: 'jet_haggled', value: true }],
+        next: 'b',
+      },
+      intel: {
+        speaker: 'andy',
+        text: 'По-лесно е от купето. Даваш газ до дупка, стигнеш ли 160 — дърпаш нагоре. Пуснеш ли ръчките, сам се изправя. И внимавай с охраната му: карат черни коли с тъмни стъкла.',
+        effects: [{ do: 'setFlag', flag: 'jet_intel', value: true }],
+        next: 'b',
+      },
+      go: {
+        speaker: 'andy',
+        text: 'Бетона вече пътува към летището. Имаш няколко минути. Карай!',
+        effects: [{ do: 'startQuest', quest: 'vip_jet' }, { do: 'outcome', value: 'accepted' }],
+      },
+      no: { speaker: 'andy', text: 'Добре. Ама площадката няма да се спаси сама.', effects: [{ do: 'outcome', value: 'declined' }] },
+    },
+  },
+  // ------------------------------------------------------------ mission 3
   {
     id: 'offer_cab',
     start: 'a',
@@ -145,7 +185,7 @@ export const DIALOGS: DialogTree[] = [
       no: { speaker: 'rumi', text: 'Тогава ходи пеша като всички. Радио 91, край.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
-  // ------------------------------------------------------------ mission 3
+  // ------------------------------------------------------------ mission 4
   {
     id: 'offer_shakedown',
     start: 'a',
@@ -216,7 +256,7 @@ export const DIALOGS: DialogTree[] = [
       },
     },
   },
-  // ------------------------------------------------------------ mission 4
+  // ------------------------------------------------------------ mission 5
   {
     id: 'offer_escape',
     start: 'a',
