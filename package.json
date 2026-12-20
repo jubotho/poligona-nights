@@ -18,7 +18,7 @@
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run && npm run bake-map && vite build --logLevel warn && npm run build:server",
     "smoke": "node scripts/smoke.mjs",
-    "verify": "npm run check && npm run smoke",
+    "verify": "node scripts/verify.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "fetch-map": "node scripts/fetch-map.mjs",
     "fetch-imagery": "node scripts/fetch-imagery.mjs",

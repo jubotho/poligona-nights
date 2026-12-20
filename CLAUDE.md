@@ -38,9 +38,10 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   however small (the owner's rule).
 
 **Before you call it done**
-- `npm run verify` passes (`check` and `smoke`). Add a smoke step for anything new
-  the player must be able to do, and a test in `tests/architecture.test.ts` for a new
-  rule that code can break.
+- `npm run verify` passes: `check` always, `smoke` only when the change can break the
+  core loop (*Smoke when it matters* below). A new feature the player must be able to
+  do gets a smoke step; a new rule that code can break, a test in
+  `tests/architecture.test.ts`.
 - This file is still true: the extension-point table, *Planned*, *Architecture debt*.
   Delete a debt entry you paid off; add one you had to leave.
 - A new decision of the owner is recorded in `docs/decisions.md`, in the same commit.
@@ -69,7 +70,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
   asked. Google's trees stay as they are.
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
-  smoke phone step); a phone plays in third person only.
+  smoke phone step for a new one); a phone plays in third person only.
 - **Ours first, by judgement.** As a rule of thumb, what the player's browser loads
   comes from our own server (poligona.net on our EC2): the page, Google's 3D tiles (kept
   on its disk the first time anyone asks for one), the aerial photos, and likely what
@@ -132,8 +133,18 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
    `src/data/quality.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
-   hook (`.githooks/`, set up by `npm install`); never bypass it. Before committing
-   anything that touches gameplay, rendering or `src/data/`, run `npm run smoke` too.
+   hook (`.githooks/`, set up by `npm install`); never bypass it.
+10. **Smoke when it matters.** The smoke test is big and slow (minutes, one run on the
+   machine at a time: a second one waits): it is for the core loop, not for every small
+   thing. `npm run verify` decides from the change since `origin/main`
+   (`scripts/verify.mjs`, which says why): it runs smoke when the loop's code changed
+   (`src/Game.ts`, `main.ts`, `game/`, `systems/`, `entities/`, `net/`, `world/`,
+   `core/`, `server/`, the 3D scene and camera, `smoke.mjs`, the packages) by more than
+   a small fix (40 lines) or by a file new or gone. A word, a box on a screen, a HUD
+   widget, data, looks, docs, tests and scripts are done with `check` alone. Your
+   judgement goes over the script's: `-- --smoke` when you know a small change can
+   break the loop (a step's order, the netcode, joining), `-- --fast` when a big one
+   cannot (a rename, a move). Never run smoke on its own just to be safe.
 
 ## Planned (design for it, don't build it until asked)
 
@@ -508,7 +519,7 @@ and reachable by road).
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
 | `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `npm run bots -- --url ws://…/ws`: the same over real lines to a running server, as the players feel it, pacing themselves as a browser does |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
-| `npm run verify` | `check` then `smoke`: run before calling any change done |
+| `npm run verify` | `check`, then `smoke` if the change needs it (rule 10; `-- --why` only says, `-- --smoke` / `-- --fast` decide): run before calling any change done |
 | `npm run write-jobs -- write <kind,…>` | The writers' room: Claude writes jobs for kinds of places, an editor fixes them, the program checks them (`plan`, `resume <run>`, `retry <run>`, `recheck <run>`; `--per`, `--budget`, `--month`); reviewed on `joblab.html` under `npm run dev` |
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |

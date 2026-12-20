@@ -351,7 +351,7 @@ where each kind of change goes (its extension-point table). `docs/decisions.md` 
 why. In short:
 
 ```text
-scripts/         fetch-map, fetch-imagery, map/ (bake the real district), smoke, showroom
+scripts/         fetch-map, fetch-imagery, map/ (bake the real district), smoke, verify (smoke only when the change needs it), showroom
 data/map/        the district's street data, photographed cars and tree crowns (what the bake reads)
 public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked)
 src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render

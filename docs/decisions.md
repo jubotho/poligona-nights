@@ -12,6 +12,25 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-20
+
+**Smoke only when it matters.** The owner: "Smoke теста няма нужда да се ръмва за
+най-малкото нещо", "Хубав, пълен, голям smoke тест", "няма смисъл, примерно, началната
+страница, да кажем, да има еди какъв си някаква кутийка да се пипне", "трябва да можем да
+итерираме по-бързо по проекта за дребни неща". The smoke test stays as big as it is; what
+changes is when it runs. `check` (typecheck, tests, build) still runs on every commit;
+`npm run verify` now runs smoke only when the change touches the core loop (the
+simulation, the shared world and its server, the page's frame loop, the 3D scene and
+camera, the smoke test, the packages) by more than a small fix: over 40 lines there, or a
+file of it new or gone. A word, a box on the start screen, a HUD widget, data, looks,
+docs, tests and scripts are done with `check` alone. The script (`scripts/verify.mjs`)
+says why it ran smoke or not, and an agent's judgement goes over it both ways
+(`--smoke`, `--fast`). It replaces "run smoke before committing anything that touches
+gameplay, rendering or `src/data/`" and "push as soon as `npm run verify` passes" meaning
+smoke every time (2026-12-14). A smoke step is still added for a new feature the player
+does. Because several sessions run at once and two smoke runs fail each other, a smoke run
+now waits by itself for another to end.
+
 ## 2026-12-19
 
 **An achievement's banner says what was done.** The owner, of the banner of „Изпарих се“:

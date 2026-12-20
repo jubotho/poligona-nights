@@ -11,7 +11,7 @@
  *
  * Needs the Chromium build that matches playwright-core (`npx playwright-core install chromium`).
  */
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import jpeg from 'jpeg-js';
@@ -21,6 +21,18 @@ import { createServer } from 'vite';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outDir = `${root}.smoke`;
 const headed = process.argv.includes('--headed');
+
+// two runs at once (other sessions, other worktrees) fail each other's timing steps: wait for any other to end
+for (let told = false; ; ) {
+  const others = execSync('ps -axo pid=,command=', { encoding: 'utf8' })
+    .split('\n')
+    .map((l) => l.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/))
+    .filter((m) => m && Number(m[1]) !== process.pid && /(^|\/)node$/.test(m[2]) && /scripts\/smoke\.mjs/.test(m[3]));
+  if (!others.length) break;
+  if (!told) console.log(`smoke: waiting for another smoke run to end (pid ${others.map((m) => m[1]).join(', ')})`);
+  told = true;
+  await new Promise((r) => setTimeout(r, 15_000));
+}
 
 const results = [];
 let failed = false;
