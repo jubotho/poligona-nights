@@ -62,6 +62,12 @@
   traffic and people are still spawned under a player flying high, its smoke and fire are
   drawn on the ground under it, and a correction of its height from the server jumps (the
   glide is only along the ground: `ox / oy / oa`).
+- **A parachutist comes down as a plane does.** Over a building they are flown over it by
+  its mapped height, and coming down onto one they are pushed out of its footprint at once
+  (no roof is landed on). A browser hears of its own player's jump a round trip late (it is
+  an intent, as getting out of a car), people of the traffic left in a plane stay in it, and
+  the pocket cleared round a mission's vehicle starts from the ground measured under its
+  middle, which a car of the photographed city standing there may have raised.
 - **A monument's picture is judged on the map** (`game/Sightseeing.ts`): the server knows where
   photo mode's camera stood, not the screen's shape nor what of Google's city (a tree, a kiosk)
   stood in front, so a monument counts within `SIGHT_PHOTO.aside` of the middle, taken as 4 m

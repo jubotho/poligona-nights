@@ -18,6 +18,8 @@ import { PLANES } from '../../data/planes';
 import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
+import { canopyOpen } from '../../entities/parachute';
+import { buildCanopy } from './canopy';
 import { REAL_PEOPLE, bodiesFor } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
@@ -83,6 +85,8 @@ export class Actors3D {
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
+  /** The parachutes open over players coming down from a plane. */
+  private canopies = new Map<Slot, THREE.Mesh>();
   /** The mark over someone who has a job for you (game/Encounters.ts): one for each of them. */
   private marks = new Map<Npc, THREE.Mesh>();
   private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
@@ -316,11 +320,24 @@ export class Actors3D {
         y = p.ry(alpha);
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
       pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
+      // coming down from a plane: the canopy over them
+      let chute = this.canopies.get(s);
+      const open = pv.group.visible && canopyOpen(p);
+      if (open && !chute) {
+        this.canopies.set(s, (chute = buildCanopy()));
+        this.group.add(chute);
+      }
+      if (chute) chute.visible = open;
       if (!pv.group.visible) continue;
       const fl = this.flung(s, p.fling?.phase, time);
       posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      if (chute && open) {
+        // it sways a little, each one in its own time
+        chute.position.set(x * S, pv.group.position.y, y * S);
+        chute.rotation.set(Math.sin(time * 1.3 + s.id) * 0.06, p.rangle(alpha) * -1, Math.cos(time * 1.1 + s.id) * 0.06);
+      }
       // knocked out: the boxes lie down, the real body has no such pose yet
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
@@ -348,6 +365,7 @@ export class Actors3D {
       this.group.remove(pv.group);
       this.batches.release(pv.group);
     });
+    sweep(this.canopies, this.listed, (chute) => this.group.remove(chute));
     const playing = me.state === 'playing';
 
     // ---- pickups

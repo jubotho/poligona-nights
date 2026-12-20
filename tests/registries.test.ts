@@ -194,6 +194,7 @@ const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[][]; tag
   FOLLOW: { needs: [['at'], ['tag']], tag: 'vehicle' },
   RACE: { needs: [['at'], ['tag']], tag: 'vehicle' },
   WRECK_VEHICLE: { needs: [['tag']], tag: 'vehicle' },
+  LEAVE_VEHICLE: { needs: [['tag']], tag: 'vehicle' },
 };
 
 /** Said at all: not left out, not an empty text or list, not zero. */

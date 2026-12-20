@@ -1,8 +1,9 @@
 import { M, angleLerp, clamp, damp, lerp } from '../core/math';
-import { ON_FOOT } from '../data/onFoot';
+import { ON_FOOT, PARACHUTE } from '../data/onFoot';
 import { Entity } from './Entity';
 import { stepFling } from './Fling';
 import { newFrost, pace, stepFrost } from './frost';
+import { aloft, holdFall } from './parachute';
 import type { Frost } from './frost';
 import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
@@ -151,14 +152,17 @@ export class Player extends Entity {
 
     if (this.wantJump && !this.airborne) this.vz = Math.sqrt(2 * ON_FOOT.gravity * ON_FOOT.jumpHeight) * M;
     this.wantJump = false;
+    // out of a plane: falling free, then under the canopy (entities/parachute.ts)
+    const drop = aloft(this);
     if (this.airborne || this.vz > 0) {
       this.z += this.vz * dt;
       this.vz -= ON_FOOT.gravity * M * dt;
+      holdFall(this, dt);
       if (this.z <= 0) this.z = this.vz = 0;
     }
 
     // in the air the hero keeps going the way they jumped, steering only a little
-    const speed = (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M * pace(this.frost);
+    const speed = (drop ? PARACHUTE.glide : this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M * pace(this.frost);
     const grip = this.airborne ? ON_FOOT.airControl : 16;
     this.vx = damp(this.vx, mx * speed, grip, dt);
     this.vy = damp(this.vy, my * speed, grip, dt);

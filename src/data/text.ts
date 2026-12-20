@@ -333,13 +333,15 @@ export const TEXT = {
     diagOff: 'Данните на живо са скрити',
     view: (label: string): string => `${label} · V сменя`,
     tooFast: 'Караш твърде бързо, за да слезеш',
-    /** Out of a plane only on the ground. */
-    inAir: 'Във въздуха си — първо кацни',
+    /** Out of a plane in the air only with room for the canopy to open. */
+    inAir: 'Твърде ниско за скок — кацни или се качи по-високо',
+    /** Jumped out of a plane. */
+    parachute: (touch: boolean): string => `Парашутът се отваря сам · ${touch ? 'джойстикът' : 'WASD'} те насочва`,
     /** A plane caught fire in the air: its engines are gone, it glides. */
-    fireAloft: 'САМОЛЕТЪТ ГОРИ — КАЦНИ!',
+    fireAloft: 'САМОЛЕТЪТ ГОРИ — КАЦНИ ИЛИ СКАЧАЙ!',
     /** On getting into a plane: how it flies. */
     planeKeys: (touch: boolean): string =>
-      touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа' : 'W / S газ · A / D завой · Space нагоре · Shift надолу',
+      touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа · СЛЕЗ във въздуха: парашут' : 'W / S газ · A / D завой · Space нагоре · Shift надолу · F във въздуха: парашут',
     hoseKeys: (touch: boolean): string =>
       touch ? 'ВОДА пръска натам, накъдето гледаш · БИБИТКА пуска сирената' : 'Ляв бутон или R: вода натам, накъдето гледаш · H: сирена',
     /** A passenger: off only once the car has (almost) stopped. */

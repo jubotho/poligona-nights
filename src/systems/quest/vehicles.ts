@@ -2,8 +2,8 @@ import { TEXT } from '../../data/text';
 import { PX_PER_M, tooHot, placeMarker, searchMarker } from './context';
 import type { TaggedState, StepHandlers } from './context';
 
-/** The mission's own vehicle: taking it, bringing it, burning it out. */
-export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 'WRECK_VEHICLE'> = {
+/** The mission's own vehicle: taking it, bringing it, leaving it, burning it out. */
+export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 'WRECK_VEHICLE' | 'LEAVE_VEHICLE'> = {
   STEAL_VEHICLE: {
     check(ctx) {
       const { step, host } = ctx;
@@ -95,5 +95,10 @@ export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 
       const v = ctx.host.tagged(ctx.step.tag ?? '');
       return v.exists ? { x: v.x, y: v.y, radius: 0, kind: 'vehicle' } : null;
     },
+  },
+  LEAVE_VEHICLE: {
+    // out of it, however: stepped out, jumped out of it in the air
+    check: (ctx) => ctx.host.questPlayer().vehicleTag !== ctx.step.tag,
+    marker: () => null,
   },
 };

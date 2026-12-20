@@ -668,6 +668,20 @@ describe('QuestSystem state machine', () => {
     expect(host.ended[0]).toMatchObject({ id: 'burn', result: 'completed' });
   });
 
+  it('LEAVE_VEHICLE is done once the player is out of the vehicle, on the ground or under a parachute', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('jump', [{ type: 'LEAVE_VEHICLE', text: 'jump', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('jump');
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    expect(qs.marker()).toBeNull();
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'jump', result: 'completed' });
+  });
+
   it('WRECK_VEHICLE also ends when water put the fire out, and a burning car in the spot is delivered', () => {
     const host = new FakeHost();
     const qs = new QuestSystem(host, [

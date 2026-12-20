@@ -2,6 +2,7 @@ import { openTo } from '../entities/ownership';
 import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
+import { PARACHUTE } from '../data/onFoot';
 import type { Vehicle } from '../entities/Vehicle';
 import { airborne } from '../entities/flight';
 import { freeSpotNear } from './Garage';
@@ -117,10 +118,7 @@ export class VehicleUse {
     const p = s.player;
     const v = p.vehicle;
     if (!v) return false;
-    if (!force && airborne(v)) {
-      s.messages.notify(TEXT.notice.inAir, '#ffc233');
-      return false;
-    }
+    if (!force && airborne(v)) return this.bailOut(v);
     if (v.driverSlot !== s.id) return this.getOff(v, force);
     if (!force && Math.abs(v.speed) > 9 * M) {
       s.messages.notify(TEXT.notice.tooFast, '#ffc233');
@@ -140,13 +138,7 @@ export class VehicleUse {
     p.place(pos.x, pos.y, v.angle);
     p.vx = v.vx * 0.4;
     p.vy = v.vy * 0.4;
-    v.driver = 'none';
-    v.driverSlot = 0;
-    v.sirenOn = false;
-    if (v.hose) v.hose.on = false;
-    v.lastUsed = g.time;
-    v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
-    v.input.handbrake = false;
+    this.letGo(v);
     // passengers climb out too
     v.passengers.forEach((n, i) => {
       if (!n.alive) return;
@@ -158,6 +150,46 @@ export class VehicleUse {
     v.passengers = [];
     g.audio.door(v.x, v.y);
     s.bus.emit('VEHICLE_EXITED', { vehicle: v });
+    return true;
+  }
+
+  /** The driver's hands off the controls: the car is nobody's to drive. */
+  private letGo(v: Vehicle): void {
+    v.driver = 'none';
+    v.driverSlot = 0;
+    v.sirenOn = false;
+    if (v.hose) v.hose.on = false;
+    v.lastUsed = this.s.g.time;
+    v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
+    v.input.handbrake = false;
+  }
+
+  /**
+   * Out of a plane in the air, under a parachute (`PARACHUTE`): the hero falls from where the
+   * plane is, with part of its speed, and lands unhurt. The pilot's plane is nobody's then and
+   * comes down by itself; one riding along only jumps.
+   */
+  private bailOut(v: Vehicle): boolean {
+    const s = this.s;
+    const p = s.player;
+    const f = v.flight!;
+    if (f.z < PARACHUTE.jump * M) {
+      s.messages.notify(TEXT.notice.inAir, '#ffc233');
+      return false;
+    }
+    const pilot = v.driverSlot === s.id;
+    p.vehicle = null;
+    p.place(v.x, v.y, v.angle);
+    p.z = p.pz = f.z;
+    p.vz = Math.min(0, f.vz);
+    p.vx = v.vx * PARACHUTE.keep;
+    p.vy = v.vy * PARACHUTE.keep;
+    s.g.audio.door(v.x, v.y);
+    s.messages.notify(TEXT.notice.parachute(s.input.touch), '#28e0ff');
+    if (pilot) {
+      this.letGo(v);
+      s.bus.emit('VEHICLE_EXITED', { vehicle: v });
+    }
     return true;
   }
 

@@ -67,6 +67,8 @@ export const PLANES = {
   turn: 3,
   /** A plane nobody flies (its pilot gone) glides down at this angle (radians). */
   glide: 0.08,
+  /** One burning with nobody at the controls goes down nose first, this steep (radians). */
+  dive: 0.6,
   /** How hard Shift pushes the nose down, in g below holding it level. */
   push: 1.3,
   /** The wings stall below this share of the lift-off speed. */
