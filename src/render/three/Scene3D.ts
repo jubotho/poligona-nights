@@ -332,7 +332,7 @@ export class Scene3D {
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
-    this.frost.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
+    this.frost.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space, (key, out) => this.actors.real?.hand(key, out) ?? null);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);

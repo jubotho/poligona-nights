@@ -40,6 +40,8 @@ export type Action =
   | { do: 'heal'; amount: number }
   /** The next stay in hospital costs nothing, `times` times. */
   | { do: 'insure'; times: number }
+  /** A thrower of frost (`THROWERS` in src/data/frost.ts) is the player's from now on, in hand and loaded; kept in the save. */
+  | { do: 'giveThrower'; id: string }
   // ---- the story
   /** Starts the mission once the conversation closes. */
   | { do: 'startQuest'; quest: string }

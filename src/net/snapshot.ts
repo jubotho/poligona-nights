@@ -126,7 +126,7 @@ export class Snapshots {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
       const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
-      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0]);
+      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
       if (told && !due && told.title === o.title) continue;

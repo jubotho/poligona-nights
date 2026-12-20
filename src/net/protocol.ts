@@ -91,8 +91,8 @@ export type DentRow = number[];
 export type NpcRow = [number, number, number, number, number, number, string, number, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
-/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1)]. */
-export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string];
 /**
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
  * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it].

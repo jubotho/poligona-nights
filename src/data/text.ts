@@ -512,6 +512,10 @@ export const TEXT = {
     thawed: ['Бррр!', 'Бррррр!', 'Ухх, студ!', 'Ще ти дам аз!', 'Леле!'],
     /** The player is frozen: how to get out. */
     breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
+    /** A thing for sale: its name and what it does. */
+    forSale: (name: string, blurb: string): string => `${name} — ${blurb}`,
+    /** A thrower taken in hand (bought, or switched to: Q, СМЕНИ). */
+    inHand: (name: string): string => `В ръката: ${name}`,
     /** The load of the thrower in hand, by the trigger's button. */
     load: (name: string, n: number, of: number): string => `${name} ${n}/${of}`,
   },

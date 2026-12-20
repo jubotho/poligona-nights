@@ -19,7 +19,7 @@ export interface TouchButtonDef {
   /** The command it gives. */
   action: Action;
   /** Shown only while driving a vehicle that has this (a fire engine's water cannon). */
-  needs?: 'hose';
+  needs?: 'hose' | 'arms';
   /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
   hold?: boolean;
   modes: TouchMode[];
@@ -62,7 +62,8 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
   { id: 'jump', action: 'action', modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
   // frost: snowballs (later the blaster in hand) go where the view looks, held to keep throwing
-  { id: 'fire', action: 'fire', hold: true, modes: ['foot'], label: 'СНЯГ', from: 'br', x: 0.39, y: 0.17, w: 0.2, h: 0.2, color: '#bfe8ff', solid: true },
+  { id: 'fire', action: 'fire', hold: true, modes: ['foot'], label: 'ЛЕД', from: 'br', x: 0.39, y: 0.17, w: 0.2, h: 0.2, color: '#bfe8ff', solid: true },
+  { id: 'arm', action: 'arm', modes: ['foot'], needs: 'arms', label: 'СМЕНИ', from: 'br', x: 0.6, y: 0.12, w: 0.17, h: 0.13, color: '#bfe8ff' },
 
   // ---- everywhere in play; the minimap opens the map, the small camera under ❚❚ photo mode
   { id: 'pause', action: 'pause', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },

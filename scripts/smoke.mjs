@@ -657,6 +657,22 @@ try {
     JSON.stringify({ frostAt, iced, snowFlying, shells }),
   );
   await game(() => { window.__iced.alive = false; window.__me.wanted.clear(); });
+  // a blaster bought is in hand and drawn there; Q takes the next one they have
+  const armed = await game(() => {
+    const me = window.__me;
+    me.arsenal.give('blizzard');
+    return { held: me.arsenal.held, owned: me.arsenal.owned.join(',') };
+  });
+  await page.waitForTimeout(300);
+  const blaster = await game(() => window.__renderer.scene.frost.bodies.count);
+  await page.keyboard.press('q');
+  await page.waitForTimeout(300);
+  const switched = await game(() => window.__me.arsenal.held);
+  check(
+    'frost: a blaster bought is in hand and drawn there; Q switches to the next one',
+    armed.held === 'blizzard' && armed.owned === 'snowball,blizzard' && blaster > 0 && switched === 'snowball',
+    JSON.stringify({ armed, blaster, switched }),
+  );
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
@@ -1136,6 +1152,8 @@ try {
           run(1);
         }
         const talk = { who: n.character, dialog: me.dialog.tree?.id ?? '', text: '' };
+        // when no conversation opened: what stood in its way
+        if (!talk.dialog) talk.why = { prompt: me.interaction.prompt, d: Math.round(Math.hypot(n.x - me.player.x, n.y - me.player.y) / M * 10) / 10, car: !!me.player.vehicle, dead: me.player.dead, frozen: me.player.frost.frozen, state: me.state, indoor: me.player.indoor, npc: { active: n.active, frozen: n.frost.frozen, state: n.state, brain: n.brain } };
         for (let i = 0; i < 600 && me.dialog.active; i++) {
           talk.text = me.dialog.node?.text ?? talk.text;
           if (me.dialog.awaitingChoice) me.dialog.choose(0);

@@ -138,6 +138,9 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     s.player.heal(a.amount);
     s.messages.notify(TEXT.notice.healed(a.amount), '#7ee081');
   },
+  giveThrower(s, a) {
+    s.arsenal.give(a.id);
+  },
   insure(s, a) {
     const times = insuranceLeft(s.flags) + a.times;
     s.flags[INSURANCE_FLAG] = times;

@@ -1,6 +1,7 @@
 import { M } from '../core/math';
 import type { Npc } from '../entities/Npc';
 import { FIRST_THROWER, getThrower, isThrower } from '../data/frost';
+import { TEXT } from '../data/text';
 import type { ThrowerDef } from '../data/frost';
 import type { Slot } from './Slot';
 
@@ -12,8 +13,6 @@ import type { Slot } from './Slot';
  * is only told the one in hand and its load (`Me.arms`).
  */
 export class Arsenal {
-  /** The throwers they have (snowballs, everyone). */
-  owned: string[] = [FIRST_THROWER];
   /** The one in hand. */
   held = FIRST_THROWER;
   /** Shots left in each one's load, by id (one never fired: a full load). */
@@ -24,8 +23,37 @@ export class Arsenal {
 
   constructor(private readonly s: Slot) {}
 
+  /** The flag of the save that lists the throwers bought (snowballs are everyone's). */
+  static readonly FLAG = 'arms';
+
+  /** The throwers they have: snowballs, then the ones bought, in the order bought (kept in the save's flags: told to a browser too). */
+  get owned(): string[] {
+    const bought = this.s.flags[Arsenal.FLAG];
+    const list = typeof bought === 'string' && bought ? bought.split(',').filter(isThrower) : [];
+    return [FIRST_THROWER, ...list.filter((id) => id !== FIRST_THROWER)];
+  }
+
+  /** A thrower is theirs (a shop sold it): in hand, its load full. */
+  give(id: string): void {
+    if (!isThrower(id)) return;
+    const owned = this.owned;
+    if (!owned.includes(id)) this.s.flags[Arsenal.FLAG] = [...owned.slice(1), id].join(',');
+    this.held = id;
+    this.loads[id] = getThrower(id).load;
+    this.s.messages.notify(TEXT.frost.inHand(getThrower(id).name), '#9fdcff');
+  }
+
+  /** The next one they have, in hand. */
+  next(): boolean {
+    const owned = this.owned;
+    if (owned.length < 2) return false;
+    this.held = owned[(owned.indexOf(this.held) + 1) % owned.length]!;
+    this.cooldown = Math.max(this.cooldown, 0.25);
+    this.s.messages.notify(TEXT.frost.inHand(this.def.name), '#9fdcff');
+    return true;
+  }
+
   reset(): void {
-    this.owned = [FIRST_THROWER];
     this.held = FIRST_THROWER;
     this.loads = {};
     this.cooldown = this.refill = 0;

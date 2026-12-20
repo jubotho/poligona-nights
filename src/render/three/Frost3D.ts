@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash32, lerp } from '../../core/math';
+import { getThrower, isThrower } from '../../data/frost';
 import type { Frost } from '../../entities/frost';
 import type { Game } from '../../Game';
 import { S } from './util';
@@ -11,6 +13,8 @@ const BODIES = 64;
 /** An ice statue's size round a body (m): its width, how tall it stands. */
 const SHELL_W = 0.62;
 const SHELL_H = 2.02;
+/** Blasters drawn in heroes' hands at once, at most. */
+const HELD = 16;
 
 /**
  * Frost as the view sees it (`docs/tasks/frost.md`): every snowball and bolt in the air,
@@ -22,6 +26,10 @@ export class Frost3D {
   readonly group = new THREE.Group();
   private readonly balls: THREE.InstancedMesh;
   private readonly shells: THREE.InstancedMesh;
+  /** A blaster in a hero's hand: its body of ice and glass, and the glow at its muzzle and in its tank. */
+  private readonly bodies: THREE.InstancedMesh;
+  private readonly glows: THREE.InstancedMesh;
+  private readonly at = new THREE.Vector3();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
@@ -46,10 +54,74 @@ export class Frost3D {
     this.shells.frustumCulled = false;
     this.shells.count = 0;
     this.shells.renderOrder = 31;
-    this.group.add(this.balls, this.shells);
+    // a toy of ice: a rounded body along +X (its length scaled per blaster), a grip, a glassy tank on top
+    const body = new THREE.CylinderGeometry(0.045, 0.06, 1, 8);
+    body.rotateZ(-Math.PI / 2);
+    body.translate(0.5, 0, 0);
+    const grip = new THREE.BoxGeometry(0.06, 0.12, 0.05);
+    grip.translate(0.08, -0.08, 0);
+    const blasterMat = new THREE.MeshPhongMaterial({ color: '#ffffff', emissive: '#1b3a52', specular: '#ffffff', shininess: 80, transparent: true, opacity: 0.85 });
+    this.bodies = new THREE.InstancedMesh(mergeGeometries([body.toNonIndexed(), grip.toNonIndexed()])!, blasterMat, HELD);
+    this.bodies.setColorAt(0, this.c.set('#ffffff'));
+    this.bodies.frustumCulled = false;
+    this.bodies.count = 0;
+    const glow = new THREE.IcosahedronGeometry(0.05, 1);
+    this.glows = new THREE.InstancedMesh(glow, new THREE.MeshBasicMaterial({ color: '#ffffff' }), HELD * 2);
+    this.glows.setColorAt(0, this.c.set('#ffffff'));
+    this.glows.frustumCulled = false;
+    this.glows.count = 0;
+    this.group.add(this.balls, this.shells, this.bodies, this.glows);
   }
 
-  sync(g: Game, alpha: number, time: number, ground: Ground, space: string): void {
+  /** Every hero holding a blaster (on foot, in the street), at their right hand: the real body's, else where the boxes have it. */
+  private held(g: Game, alpha: number, ground: Ground, space: string, hand: (key: object, out: THREE.Vector3) => THREE.Vector3 | null, time: number): void {
+    let b = 0,
+      l = 0;
+    for (const s of g.slots) {
+      const p = s.player;
+      if (b >= HELD || p.vehicle || p.dead || p.indoor !== space || !isThrower(s.arsenal.held)) continue;
+      const d = getThrower(s.arsenal.held);
+      const look = d.blaster;
+      if (!look) continue;
+      const a = p.rangle(alpha);
+      const x = p.rx(alpha) * S,
+        z = p.ry(alpha) * S;
+      const at = hand(s, this.at) ?? this.at.set(x - Math.sin(a) * 0.24 + Math.cos(a) * 0.1, ground(x, z) + p.rz(alpha) * S + 0.95, z + Math.cos(a) * 0.24 + Math.sin(a) * 0.1);
+      this.e.set(0, -a, 0);
+      this.q.setFromEuler(this.e);
+      this.s.set(look.long, 1, 1);
+      this.m.compose(at, this.q, this.s);
+      this.bodies.setMatrixAt(b, this.m);
+      this.bodies.setColorAt(b, this.c.set(look.body));
+      b++;
+      // the muzzle glows, and the tank breathes
+      const pulse = 0.85 + 0.15 * Math.sin(time * 5 + p.id);
+      for (const [along, up, r] of [
+        [look.long, 0, 0.9 * pulse],
+        [look.long * 0.45, 0.07, 1.1],
+      ] as const) {
+        this.p.set(at.x + Math.cos(a) * along, at.y + up, at.z + Math.sin(a) * along);
+        this.s.setScalar(r);
+        this.m.compose(this.p, this.q, this.s);
+        this.glows.setMatrixAt(l, this.m);
+        this.glows.setColorAt(l, this.c.set(look.glow));
+        l++;
+      }
+    }
+    this.bodies.count = b;
+    this.glows.count = l;
+    this.bodies.visible = b > 0;
+    this.glows.visible = l > 0;
+    if (b) {
+      this.bodies.instanceMatrix.needsUpdate = true;
+      this.glows.instanceMatrix.needsUpdate = true;
+      if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
+      if (this.glows.instanceColor) this.glows.instanceColor.needsUpdate = true;
+    }
+  }
+
+  sync(g: Game, alpha: number, time: number, ground: Ground, space: string, hand: (key: object, out: THREE.Vector3) => THREE.Vector3 | null): void {
+    this.held(g, alpha, ground, space, hand, time);
     let n = 0;
     if (space === '') {
       for (const sh of g.shots.list) {
