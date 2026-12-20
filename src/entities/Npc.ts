@@ -2,6 +2,7 @@ import type { Game } from '../Game';
 import { M, angleLerp, damp, dist } from '../core/math';
 import type { Rng } from '../core/math';
 import type { NpcTypeDef } from '../data/npcs';
+import { POLICE_FROST, getThrower } from '../data/frost';
 import { TEXT } from '../data/text';
 import type { PlayerTarget } from '../game/types';
 import type { NavEdge, NavNode } from '../world/NavGraph';
@@ -69,6 +70,8 @@ export class Npc extends Entity {
   vz = 0;
   /** How cold they are (entities/frost.ts): frost slows them, a freeze holds them still. */
   frost: Frost = newFrost();
+  /** An officer: seconds till their next shot of frost at the player they chase. */
+  fireIn = 0;
   /** Where the last frost that hit them came from (they run from there once thawed). */
   chilledFromX = 0;
   chilledFromY = 0;
@@ -314,6 +317,14 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
       n.state = 'chase';
       steer(n, t.x, t.y, n.type.run * M, dt, 1.0 * M);
       face(n, t.x, t.y, dt);
+      // from two stars, frost at a suspect on foot they see: frozen, they are easier to cuff
+      n.fireIn -= dt;
+      if (n.fireIn <= 0 && n.sees && !t.inVehicle && w.level >= POLICE_FROST.stars && d < POLICE_FROST.range * M && d > POLICE_FROST.near * M) {
+        n.fireIn = g.rng.range(POLICE_FROST.every[0], POLICE_FROST.every[1]);
+        const def = getThrower(POLICE_FROST.thrower);
+        const lead = d / (def.speed * M);
+        g.shots.fire(def, n.x, n.y, t.x + t.vx * lead, t.y + t.vy * lead, 0, n.id);
+      }
     } else {
       n.state = 'walk';
       pathTo(n, g, w.lastKnownX, w.lastKnownY, n.type.run * 0.9 * M, dt);

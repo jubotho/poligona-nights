@@ -673,6 +673,20 @@ try {
     armed.held === 'blizzard' && armed.owned === 'snowball,blizzard' && blaster > 0 && switched === 'snowball',
     JSON.stringify({ armed, blaster, switched }),
   );
+  // frozen with a cup of hot cocoa: G drinks it and thaws them at once
+  const cupFrozen = await game(() => {
+    const me = window.__me;
+    me.arsenal.giveGear('cocoa');
+    const f = me.player.frost;
+    f.immune = 0;
+    f.cold = 1;
+    f.frozen = 4;
+    return { cups: me.arsenal.cups, frozen: f.frozen };
+  });
+  await page.keyboard.press('g');
+  await page.waitForTimeout(300);
+  const cupAfter = await game(() => ({ cups: window.__me.arsenal.cups, frozen: window.__me.player.frost.frozen }));
+  check('frost: frozen, G drinks a cup of hot cocoa and thaws them at once', cupFrozen.cups === 1 && cupAfter.cups === 0 && cupAfter.frozen === 0, JSON.stringify({ cupFrozen, cupAfter }));
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });

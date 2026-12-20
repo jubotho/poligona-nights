@@ -1,6 +1,7 @@
 import { M } from '../core/math';
 import type { Npc } from '../entities/Npc';
-import { FIRST_THROWER, getThrower, isThrower } from '../data/frost';
+import { FIRST_THROWER, FROST, GEAR_BY_ID, getThrower, isThrower } from '../data/frost';
+import { pace } from '../entities/frost';
 import { TEXT } from '../data/text';
 import type { ThrowerDef } from '../data/frost';
 import type { Slot } from './Slot';
@@ -31,6 +32,61 @@ export class Arsenal {
     const bought = this.s.flags[Arsenal.FLAG];
     const list = typeof bought === 'string' && bought ? bought.split(',').filter(isThrower) : [];
     return [FIRST_THROWER, ...list.filter((id) => id !== FIRST_THROWER)];
+  }
+
+  /** The flags of the save that list what keeps them warm, worn for good, and the cups of cocoa they carry. */
+  static readonly GEAR = 'gear';
+  static readonly CUPS = 'cocoa';
+
+  /** They wear this (`GEAR`: a jacket, a heater, gloves). */
+  wears(id: string): boolean {
+    const w = this.s.flags[Arsenal.GEAR];
+    return typeof w === 'string' && w.split(',').includes(id);
+  }
+
+  /** Cups of cocoa they carry. */
+  get cups(): number {
+    const n = this.s.flags[Arsenal.CUPS];
+    return typeof n === 'number' && n > 0 ? Math.floor(n) : 0;
+  }
+
+  /** Something warm is theirs (a shop sold it): worn from now on, or one more cup. */
+  giveGear(id: string): void {
+    const d = GEAR_BY_ID.get(id);
+    if (!d) return;
+    const f = this.s.flags;
+    if (d.cup) f[Arsenal.CUPS] = this.cups + 1;
+    else if (!this.wears(id)) {
+      const w = f[Arsenal.GEAR];
+      f[Arsenal.GEAR] = typeof w === 'string' && w ? `${w},${id}` : id;
+    }
+    this.wear();
+    this.s.messages.notify(TEXT.frost.wearing(d.name), '#ffb37a');
+  }
+
+  /** A cup of cocoa (the `warm` intent): thawed at once, and a moment nobody can freeze them. */
+  warm(): boolean {
+    const f = this.s.player.frost;
+    if (this.cups < 1 || (f.frozen <= 0 && f.cold < 0.15)) return false;
+    this.s.flags[Arsenal.CUPS] = this.cups - 1;
+    f.frozen = 0;
+    f.cold = 0;
+    f.immune = FROST.immune;
+    this.s.messages.notify(TEXT.frost.cocoa(this.cups), '#ffb37a');
+    return true;
+  }
+
+  /** What they wear works on them: how much cold gets through, how fast they thaw (each step, and in a browser on being told). */
+  wear(): void {
+    let taken = 1,
+      warmth = 1;
+    for (const d of GEAR_BY_ID.values()) {
+      if (!this.wears(d.id)) continue;
+      taken *= d.coldTaken ?? 1;
+      warmth *= d.warmth ?? 1;
+    }
+    this.s.coldTaken = taken;
+    this.s.player.warmth = warmth;
   }
 
   /** A thrower is theirs (a shop sold it): in hand, its load full. */
@@ -75,6 +131,7 @@ export class Arsenal {
     const s = this.s;
     const p = s.player;
     const d = this.def;
+    this.wear();
     let load = this.load;
     this.cooldown -= dt;
     // a load is made again shot by shot, firing or not
@@ -96,7 +153,8 @@ export class Arsenal {
         y = p.y + Math.sin(a) * 0.45 * M + Math.cos(a) * 0.25 * M;
       s.g.shots.fire(d, x, y, at.x, at.y, s.id, 0);
       load--;
-      this.cooldown = 1 / d.rate;
+      // cold hands throw slower (gloves keep them steady)
+      this.cooldown = 1 / d.rate / (this.wears('gloves') ? 1 : Math.max(0.45, pace(p.frost)));
       s.tally.add('frost.thrown');
     }
     this.loads[d.id] = load;

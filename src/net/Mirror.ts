@@ -423,6 +423,8 @@ export class Mirror {
     s.vehicleUse.homeCar = this.vehicle(m.homeCar);
     if (m.completed) s.quests.completed = new Set(m.completed);
     if (m.flags) s.flags = m.flags;
+    // what they wear thaws them here as it does on the server (`Prediction` runs their hero on ahead)
+    s.arsenal.wear();
     if (m.title !== undefined) s.title = m.title;
     if (m.stats) s.stats = applyStatsTold(s.stats, m.stats);
     if (m.garage) s.garage.told = m.garage;

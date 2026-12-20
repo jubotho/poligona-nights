@@ -208,7 +208,8 @@ export class Shots {
     tmpN.length = 0;
     g.npcGrid.queryRadius(mx, my, len / 2 + 2 * M, tmpN);
     for (const n of tmpN) {
-      if (!n.active || n.indoor !== '' || n.id === s.byNpc || n.fling) continue;
+      // an officer's frost is for the one they chase: it passes everyone else on the street
+      if (!n.active || n.indoor !== '' || s.byNpc || n.fling) continue;
       const t = along(ax, ay, bx, by, n.x, n.y, n.radius + reach);
       if (t < 0 || t >= best) continue;
       const z = lerpZ(az, bz, t);
@@ -298,7 +299,7 @@ export class Shots {
     const g = this.g;
     const shooter = g.slot(s.by);
     if (shooter && !(shooter.icePlay && o.icePlay)) return 'none';
-    if (!shooter && !s.byNpc) return 'none';
+    if (!shooter && (!s.byNpc || g.npcs.find((n) => n.id === s.byNpc)?.owner !== o.id)) return 'none';
     const p = o.player;
     const r = chill(p.frost, s.def.cold, s.def.freeze, o.coldTaken);
     if (r === 'none') return r;

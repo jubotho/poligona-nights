@@ -9,6 +9,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
 import { FROST, getThrower } from '../src/data/frost';
+import type { Npc } from '../src/entities/Npc';
 import { breakOut, chill, iceCode, newFrost, pace, readIce, stepFrost } from '../src/entities/frost';
 import { Game } from '../src/Game';
 import { runAction } from '../src/game/Actions';
@@ -213,5 +214,44 @@ describe('frost blasters', () => {
     throwAt(g, s, cx + r.dy * 2 * M, cy - r.dx * 2 * M, 0.1);
     for (let t = 0; t < 2; t += DT) g.step(DT);
     expect(people.filter((n) => n.frost.frozen > 0).length).toBe(3);
+  });
+});
+
+describe('the police with frost, and what keeps you warm', () => {
+  /** A wanted player on foot and an officer after them, `d` metres off. */
+  function chased(stars: number, d: number): { g: Game; s: Slot; cop: Npc } {
+    const { g, s } = alone();
+    const r = road();
+    s.wanted.setLevel(stars, 'set', 30);
+    const cop = g.spawnNpc('cop', s.player.x + r.dx * d * M, s.player.y + r.dy * d * M, { owner: s.id });
+    g.rebuildGrids();
+    return { g, s, cop };
+  }
+
+  it('from two stars an officer who sees a player on foot freezes them; at one star they only run', () => {
+    const one = chased(1, 12);
+    for (let t = 0; t < 2; t += DT) one.g.step(DT);
+    expect(one.g.shots.ended.length + one.g.shots.list.length).toBe(0);
+    const two = chased(2, 12);
+    let cold = 0;
+    for (let t = 0; t < 4 && two.s.player.frost.frozen <= 0; t += DT) {
+      two.g.step(DT);
+      cold = Math.max(cold, two.s.player.frost.cold);
+    }
+    expect(cold).toBeGreaterThan(0);
+  });
+
+  it('a jacket lets half the cold through; a cup of cocoa thaws at once', () => {
+    const { s } = alone();
+    runAction(s, { do: 'giveGear', id: 'jacket' });
+    runAction(s, { do: 'giveGear', id: 'cocoa' });
+    s.arsenal.wear();
+    expect(s.coldTaken).toBeLessThan(0.6);
+    expect(s.arsenal.cups).toBe(1);
+    chill(s.player.frost, 1, 4, 1);
+    expect(playIntent(s, { do: 'warm' })).toBe(true);
+    expect(s.player.frost.frozen).toBe(0);
+    expect(s.arsenal.cups).toBe(0);
+    expect(playIntent(s, { do: 'warm' })).toBe(false);
   });
 });

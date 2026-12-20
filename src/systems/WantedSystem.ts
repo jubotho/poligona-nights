@@ -227,7 +227,8 @@ export class WantedSystem {
       const slow = Math.hypot(p.vx, p.vy) < ARREST.slow * M;
       const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
-        if (!n.active || n.type.faction !== 'police' || n.owner !== s.id) continue;
+        // a frozen officer cannot put the cuffs on
+        if (!n.active || n.type.faction !== 'police' || n.owner !== s.id || n.frost.frozen > 0) continue;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }

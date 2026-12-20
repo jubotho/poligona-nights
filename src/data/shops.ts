@@ -1,6 +1,6 @@
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Action } from './actions';
-import { THROWERS } from './frost';
+import { GEAR, THROWERS } from './frost';
 import { TEXT } from './text';
 
 /**
@@ -97,6 +97,7 @@ export const SHOPS: ShopDef[] = [
       { id: 'sport', label: 'Спортни коли', line: 'Ей тези са за истински шофьори. Само внимавай с газта — бързи са, бе!' },
       { id: 'repair', label: 'Поправки', line: 'Моят човек от сервиза ще отиде до колата ти, където и да си я оставил.' },
       { id: 'lives', label: 'Животи', line: 'Аптечка или застраховка? И двете са за по-сигурно.' },
+      { id: 'warm', label: 'Топли неща', line: 'Полицаите вече носят лед — по-добре се облечи. Какво ти трябва?' },
       { id: 'frost', label: 'Ледени бластери', line: 'Чисто нови, от лед и стъкло. Замразяват за малко, никого не нараняват. Кой ти харесва?' },
     ],
     items: [
@@ -115,6 +116,11 @@ export const SHOPS: ShopDef[] = [
         id: 'frost_' + t.id, group: 'frost', label: TEXT.frost.forSale(t.name, t.blurb), price: t.price,
         action: { do: 'giveThrower', id: t.id },
         line: 'Заредих ти го догоре. Q сменя какво държиш, а на телефона — бутонът СМЕНИ. Само не по полицаите, че ще те гонят!',
+      })),
+      ...GEAR.map((d): ShopItem => ({
+        id: 'gear_' + d.id, group: 'warm', label: TEXT.frost.forSale(d.name, d.blurb), price: d.price,
+        action: { do: 'giveGear', id: d.id },
+        line: d.cup ? 'Една чаша, топла-топла. Пийни я, като замръзнеш — G, а на телефона бутонът ШОКОЛАД.' : 'Заповядай, с това вече не ти е толкова студено.',
       })),
       {
         id: 'repair', group: 'repair', label: 'Оправи ми колата', price: 300,
