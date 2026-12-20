@@ -18,6 +18,7 @@ import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { Water3D } from './Water3D';
+import { Frost3D } from './Frost3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { HeadLights3D } from './HeadLights3D';
 import { drawShot } from './photoShot';
@@ -70,6 +71,7 @@ export class Scene3D {
   private readonly tags = new NameTags3D();
   private fx = new Fx3D();
   private water = new Water3D();
+  private frost = new Frost3D();
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
   private viewW = 1280;
@@ -119,7 +121,7 @@ export class Scene3D {
       e.preventDefault();
       this.onContextLost?.();
     });
-    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.frost.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
     const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
@@ -330,6 +332,7 @@ export class Scene3D {
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
+    this.frost.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);

@@ -4,7 +4,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'diag';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'diag';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -27,6 +27,8 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   shutter: ['Space', 'Enter', 'NumpadEnter'],
   /** A fire engine's water cannon, held (`Mouse0`: the left button, while the mouse is captured). */
   spray: ['Mouse0', 'KeyR'],
+  /** On foot: throw a snowball, fire the frost blaster in hand (held; the same buttons as the cannon). */
+  fire: ['Mouse0', 'KeyR'],
   /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */
   diag: ['F3'],
 };

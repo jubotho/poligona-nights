@@ -264,14 +264,16 @@ export class Actors3D {
       // thrown off a motorbike: flying, then down on the road, then up again
       const fl = this.flung(n, n.fling?.phase, time);
       const down = fl?.phase === 'slide' || fl?.phase === 'lie';
-      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 });
+      // frozen: an ice statue, the pose held as it was
+      const iced = n.frost.frozen > 0;
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && !iced && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 || iced });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
       if (this.real) {
         const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
-        const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air');
+        const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl || iced ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air' || iced);
         c.m.fling = fl;
       }
       if (n.hails === me.id) {
@@ -324,7 +326,8 @@ export class Actors3D {
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
         const speed = Math.hypot(p.vx, p.vy) / M || (p.moving ? (p.wantRun ? ON_FOOT.run : ON_FOOT.walk) : 0);
-        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl ? 0 : speed, cx, cy, false, p.airborne);
+        const iced = p.frost.frozen > 0;
+        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl || iced ? 0 : speed, cx, cy, false, p.airborne || iced);
         c.m.fling = fl;
       }
     }

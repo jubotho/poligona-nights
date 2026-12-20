@@ -16,7 +16,7 @@ import type { Cue } from './SoundCues';
  */
 
 /** The commands held down that a step carries (the rest are presses: `Intent`s). */
-export const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run', 'spray'];
+export const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run', 'spray', 'fire'];
 
 /** The held commands of one fixed step (60 a second), in step order. */
 export interface StepCmd {
@@ -84,12 +84,22 @@ export type VehicleNew = [number, string, string, string, number, number, number
  * (mm)]. See `net/dentRow.ts`.
  */
 export type DentRow = number[];
-/** A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a motorbike: the feet's height)]. */
-export type NpcRow = [number, number, number, number, number, number, string, number];
+/**
+ * A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a
+ * motorbike: the feet's height), ice (their frost: `iceCode`, entities/frost.ts)].
+ */
+export type NpcRow = [number, number, number, number, number, number, string, number, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
-/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor]. */
-export type PlayerRow = [number, number, string, number, number, number, number, number, number, string];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1)]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number];
+/**
+ * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
+ * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it].
+ */
+export type ShotRow = [number, string, number, number, number, number, number, number, number, number];
+/** Where one burst: [id, x, y, z, froze someone (1)]. */
+export type BurstRow = [number, number, number, number, number];
 /**
  * What another player is, as others see it, sent when it changes (and the first time a
  * player is heard of): [slot, title (the id of the achievement they go by, '' none), how
@@ -115,6 +125,9 @@ export interface Me {
   body: [number, number, number, number, number, number, number, number, number, number, number];
   /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
   life: [number, number, number, number, number, number];
+  /** Their frost: [ice (`iceCode`), seconds no freeze can take them], and the thrower in hand: [id, its load]. */
+  frost: [number, number];
+  arms: [string, number];
   indoor: string;
   down: [string, number];
   wanted: [number, number, number, number, number, number];
@@ -178,6 +191,9 @@ export interface Snapshot {
   /** What the other players are, for those of `p` whose changed (absent: none). */
   who?: WhoRow[];
   k: PickupRow[];
+  /** Shots fired near this player since they were last told, and where shots burst (absent: none). */
+  shots?: ShotRow[];
+  bursts?: BurstRow[];
   me: Me;
   /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */
   cues: Cue[];

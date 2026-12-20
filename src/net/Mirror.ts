@@ -1,5 +1,6 @@
 import { AudioSynth } from '../core/AudioSynth';
 import { flingOf } from '../entities/Fling';
+import { readIce } from '../entities/frost';
 import { InputManager } from '../core/InputManager';
 import { M, Rng, angleDiff, angleLerp, lerp } from '../core/math';
 import type { DialogNode, DialogTree } from '../data/dialogs';
@@ -161,6 +162,9 @@ export class Mirror {
     if (s.who) this.whoRows(s.who);
     this.pickups(s);
     this.mine(s.me);
+    // snowballs and frost: flown here from where they were fired, burst where the server says
+    for (const [id, def, x, y, z, vx, vy, vz, born, by] of s.shots ?? []) g.shots.told(def, id, x, y, z, vx, vy, vz, born, by);
+    for (const [id, x, y, z, froze] of s.bursts ?? []) g.shots.toldEnd(id, x, y, z, !!froze);
   }
 
   private forget<T extends Vehicle | Npc>(map: Map<number, T>, id: number): void {
@@ -247,9 +251,10 @@ export class Mirror {
     this.sample(v, t, x, y, angle, true, z, bank);
   }
 
-  private npcRow([id, x, y, angle, f, vehicleId, indoor, z]: NpcRow, t: number): void {
+  private npcRow([id, x, y, angle, f, vehicleId, indoor, z, ice]: NpcRow, t: number): void {
     const n = this.npcs.get(id);
     if (!n) return;
+    readIce(n.frost, ice ?? 0);
     n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
     n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
@@ -265,7 +270,7 @@ export class Mirror {
   /** Every other player: a slot of their own here too, so they are drawn (and named) like this one. */
   private playerRows(rows: PlayerRow[], t: number): void {
     const seen = new Set<number>();
-    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor] of rows) {
+    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay] of rows) {
       seen.add(slot);
       let o = this.players.get(slot);
       if (!o || o.player.id !== heroId) {
@@ -285,6 +290,8 @@ export class Mirror {
       h.fling = flingOf(f >> PF_FLING_SHIFT, 0);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);
+      readIce(h.frost, ice ?? 0);
+      o.icePlay = !!icePlay;
       this.sample(h, t, x, y, angle);
     }
     for (const [slot, o] of this.players) {
@@ -358,6 +365,10 @@ export class Mirror {
     [p.health, , p.deadTime, p.hurtFlash, p.invuln, p.cash] = m.life;
     p.dead = !!m.life[1];
     p.indoor = m.indoor;
+    readIce(p.frost, m.frost[0]);
+    p.frost.immune = m.frost[1];
+    s.arsenal.held = m.arms[0];
+    s.arsenal.loads[m.arms[0]] = m.arms[1];
     s.life.downKind = m.down[0] as typeof s.life.downKind;
     s.life.respawnTimer = m.down[1];
     const w = s.wanted;

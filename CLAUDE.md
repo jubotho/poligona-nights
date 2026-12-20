@@ -56,12 +56,15 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 - **Fun for 13 and up, never violent to people.** The players are teenagers from 13
   and adults: the game must be fun and cool, never sterile. Machines may fight
   machines (cars ramming each other in a race or an arena, one day a battle in the
-  air), but a person never: nobody is run over, hit, shot or killed, there is no
-  blood and no weapon in anyone's hand, and none of the brutality of the big
-  crime games. The police only chase and arrest, a crew's cars only tail you,
-  moving cars pass through people like ghosts. Only the player can end up in
-  hospital, by staying in a burning car. The armed game is in git tag `v1.3.0`;
-  never bring back weapons or violence against people.
+  air), but a person is never hurt: nobody is run over, hit or killed, there is no
+  blood, no firearm and nothing that looks like one, and none of the brutality of the
+  big crime games. What may be shot at a person is frost: snowballs and toy-like frost
+  blasters that chill and freeze for a few seconds, a comic ice statue that shakes it
+  off (`docs/tasks/frost.md`); freezing a passer-by brings a star, never a reward, and
+  players freeze each other only when both chose to. The police chase, freeze and
+  arrest, a crew's cars only tail you, moving cars pass through people like ghosts.
+  Only the player can end up in hospital, by staying in a burning car. The armed game
+  is in git tag `v1.3.0`; never bring back its weapons or violence against people.
 - **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
   (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
   commits and docs are English;
@@ -164,9 +167,11 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
   what is known painted on the map, leaderboards (the server remembers its players:
   `server/players.ts`), daily challenges.
 - Many more quests and missions (more job templates too), and more scripted conversations.
-- Items and inventory (no weapons).
+- Items and inventory (no weapons; frost throwers and protections: `docs/tasks/frost.md`).
 - A guest's progress taken over by a name and password of its own (a guest is a row like a
   player's already: it would only get a name and a password).
+- **Frost** (`docs/tasks/frost.md`, five stages, in order): snowballs and frost
+  blasters, police with frost and protections, ice on the road, playing with ice together.
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** below).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
 - World events: data, trigger → actions, the same `Action` vocabulary.
@@ -282,6 +287,7 @@ Why each rule exists, with the owner's words and dates: `docs/decisions.md`.
 | riding in another player's car (in beside them, out only once it stands, how many it seats) | `ride` in `WORLD_CONFIG` and `seats` on a vehicle (`src/data/world.ts`, `vehicles.ts`); `VehicleUse.ride` / `getOff`. `player.vehicle` is the car a player is in, `slot.driving` the one they drive: only a driver's keys, horn and halt reach a car (`PlayerControls.drive`, `Slot.drive`, `Prediction`), and everyone in a car (`g.inCar`) feels its knocks and its fire |
 | how a hit car shows a dent where it was hit (looks only: how hard a knock must be, how deep, how many a car keeps, the bowl's shape, which kinds of body dent how much) | `DENTS` in `src/data/dents.ts`; made where a crash's damage is worked out (`CarDamage.dent`, `systems/Dents.ts`: numbers on `Vehicle.dents`, `dentRev`), never in a browser running ahead; told only when they change (`dents` in the snapshot, `net/dentRow.ts`); a repair clears them, a save does not keep them; pressed into the car's own merged body at its first damage and at each change (`render/three/DentedBody.ts`: made finer round the dents by `refine.ts`, shaped by `dentShape.ts`), the same draw calls |
 | a part a crash knocks off a car (which parts, on which bodies, the stretch of the outline a knock must land on, how hard, the speed a loose one flies off at; the fallen parts on the road: how long, how many) | one entry in `CAR_PARTS` in `src/data/carParts.ts` (at the end: its place is its two bits in `Vehicle.parts`) plus its shape in `PART_SHAPES` (`render/three/carPartShapes.ts`: the piece of the body it is, how it hangs loose, what is seen behind it); a part a feature builds is named by `needs`. Looks only; worn where a crash's damage is worked out (`systems/CarParts.ts`, from `CarDamage.dent`), told with the dents (`dentRev`, `net/dentRow.ts`); cut out of the body's own meshes (`cut.ts`, in `DentedBody.ts`); a damaged car's loose parts and what is seen behind them are one mesh more, a fallen part is a mesh of its own on the road, few at a time (`Debris3D.ts`: the view's alone) |
+| a thrower of frost (a snowball, later a blaster: arc or straight, shots a second, held or a press, speed, range, cold a hit, how long a freeze, pellets, a load) and how cold works on every body (the slow, the thaw, the moment after one nobody can freeze them, breaking out) | `THROWERS` / `FROST` in `src/data/frost.ts`; a body's cold: `entities/frost.ts` (`frost` on `Player` and `Npc`, told as one number, `iceCode`); the shots: `systems/Shots.ts` (`g.shots`: fired, flown and hit only where the world is stepped, told once to a browser, which flies them itself, and where they burst); a player's throwers and the help aiming at a body: `game/Arsenal.ts` (held `fire`); drawn by `render/three/Frost3D.ts` (two draw calls) and `render/hud/FrostHud.ts`; the plan: `docs/tasks/frost.md` |
 | a verb the story can use (`{ do: ... }`), for quests, dialogs and later events and free talk alike | `Action` in `src/data/actions.ts` plus its function in `ACTIONS` (`src/game/Actions.ts`) |
 | a place you can walk into (a room behind a real door: its size, windows, furniture, who works there and who visits) | one entry in `INTERIORS` in `src/data/interiors.ts` (marked by a blue column over its door and on both maps: `PLACE_MARK`); a new kind of furniture: `INTERIOR_PROPS` in `src/render/three/roomProps.ts` (a restaurant's in `diningProps.ts`) plus its name in `PropKind`. A menu board draws the shop it names, so its prices are the till's |
 | something a shop sells and its price (cars, repairs, lives…) | one item in `SHOPS` in `src/data/shops.ts`; what buying it does is an action (`ACTIONS`), so a shop can sell anything a quest can do. A shop is a conversation with its seller, built by `systems/shopDialog.ts`; a dialog choice with a `price` is paid by `DialogSystem` |

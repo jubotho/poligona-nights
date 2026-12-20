@@ -211,6 +211,7 @@ export class PlayerControls {
     const x = locked ? 0 : stick || wheel ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
     const v = s.driving;
+    p.wantFire = !locked && !p.vehicle && inp.isDown('fire');
     if (p.vehicle && !v) {
       // riding with someone: they drive
       p.moveX = p.moveY = 0;

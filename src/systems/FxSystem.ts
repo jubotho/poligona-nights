@@ -103,6 +103,19 @@ export class FxSystem {
       });
     }
   }
+  /** A ball of snow or a bolt of frost bursting: a puff of snow and a glitter of ice (`big`: it froze someone). */
+  snow(x: number, y: number, big = false): void {
+    const n = big ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const life = this.rng.range(0.35, 0.8);
+      this.add({
+        kind: 'dust', x: x + this.rng.range(-3, 3), y: y + this.rng.range(-3, 3), vx: this.rng.range(-26, 26), vy: this.rng.range(-26, 26), life, max: life,
+        size: this.rng.range(2, 4), grow: this.rng.range(6, 12), rot: 0, spin: 0, color: '238,246,255', drag: 3, above: false,
+      });
+    }
+    this.glass(x, y, big ? 10 : 4);
+    if (big) this.ring(x, y, 2.2 * M, '200,235,255', 0.4);
+  }
   /** Expanding shockwave ring. */
   ring(x: number, y: number, radius: number, color = '255,220,160', life = 0.45): void {
     this.add({ kind: 'ring', x, y, vx: 0, vy: 0, life, max: life, size: radius * 0.15, grow: radius / life, rot: 0, spin: 0, color, drag: 0, above: true });

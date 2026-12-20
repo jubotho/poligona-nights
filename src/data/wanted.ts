@@ -17,6 +17,9 @@ export const CRIMES: Record<string, CrimeDef> = {
   police_car_theft: { heat: 34, needsWitness: false, cooldown: 0.6 },
   vehicle_destroyed: { heat: 16, needsWitness: false, cooldown: 0.5 },
   ram_police: { heat: 12, needsWitness: false, cooldown: 2.5 },
+  /** Frost (`src/data/frost.ts`): a passer-by frozen, an officer hit. Never a reward, always a star in the end. */
+  freeze_civilian: { heat: 5, needsWitness: true, cooldown: 1.5 },
+  chill_officer: { heat: 10, needsWitness: false, cooldown: 2 },
 };
 
 /** Heat required for 1..5 stars. */

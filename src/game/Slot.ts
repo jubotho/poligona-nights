@@ -33,6 +33,7 @@ import { Session } from './Session';
 import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
+import { Arsenal } from './Arsenal';
 import { PausePage } from './PausePage';
 import { Profile } from './Profile';
 import { Whereabouts } from './Whereabouts';
@@ -115,6 +116,12 @@ export class Slot {
   readonly profile: Profile;
   /** Where they are, for the save, and back there from one. */
   readonly whereabouts: Whereabouts;
+  /** Their throwers of frost: snowballs, later blasters (`game/Arsenal.ts`). */
+  readonly arsenal: Arsenal;
+  /** They play with ice with other players: another who does may freeze them, and they him (`docs/tasks/frost.md`, stage 5). */
+  icePlay = false;
+  /** How much of a hit's cold gets through to them (a warm jacket: less). */
+  coldTaken = 1;
 
   state: GameState = 'menu';
   mapOpen = false;
@@ -178,6 +185,7 @@ export class Slot {
     this.page = new PausePage(this);
     this.profile = new Profile(this);
     this.whereabouts = new Whereabouts(this);
+    this.arsenal = new Arsenal(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -200,6 +208,7 @@ export class Slot {
     this.income.reset();
     this.garage.reset();
     this.whereabouts.reset();
+    this.arsenal.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));
@@ -262,6 +271,7 @@ export class Slot {
     } else {
       // out of the action (the menu; paused, on the map or taking a picture in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
+      p.wantFire = false;
       const v = this.driving;
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;
@@ -303,6 +313,7 @@ export class Slot {
     this.quests.update(dt);
     this.encounters.update(dt);
     this.districtNotice.update(dt);
+    this.arsenal.update(dt);
     this.interaction.collectPickups();
     this.interaction.updatePrompt();
     this.interaction.updatePhones();

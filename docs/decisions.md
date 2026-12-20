@@ -29,6 +29,27 @@ loses its guest. Since a guest needs nothing typed, one address makes only so ma
 A guest's progress does not yet become a real name's (planned: the row only needs a name
 and a password).
 
+**Frost, not weapons.** The owner: "Като вкараме оръжия, които не могат да убиват, а само
+могат да, например, да те замразяват … пистолет, който обаче стреля не с куршуми, а просто
+замразява", "хем да е подходяща за тинейджери и нагоре, и да няма убийства и кръв, хем все
+пак да е интересно, защото е факт, че е доста по-интересно, когато можеш да се стреляш".
+Claude proposed the lines below and the owner took them all ("Напълно съм съгласен … Съгласен
+съм и с правилата и границите, които поставяш"). This moves the line of **For 13 and up,
+fun, and never violent to people** (2026-12-18): it was "no shooting at a person, so no
+weapons"; it is now "a person is never hurt". What may come in: snowballs and frost
+blasters that chill and freeze a person for a few seconds. What still never does: a
+firearm or anything that looks like one, bullets, blood, falling, pain, death. So:
+blasters look like toys of ice and glass, a shot is a visible ball or bolt of ice with
+an icy sound (no gunshot), a frozen person is a comic ice statue that shivers and shakes
+it off; a passer-by may be frozen, but it brings a star and no reward (the fun is in the
+chase with the police, who may freeze you too, more briefly); players freeze each other
+only when both chose to play with ice, and after a thaw nobody can be frozen again for a
+moment. Also by the owner the same day, on how: "Предпочитам да го направим бързо всичкото
+и да го качим и да давам допълнителен фидбек, докато го тествам, отколкото да изгубим много
+време в pull request-и", "Просто имай план и следвай целият план": the plan is
+`docs/tasks/frost.md`, five stages, each verified and merged into `main` on its own, the
+shared-world parts too (not tried on `multiplayer` first).
+
 **Smoke only when it matters.** The owner: "Smoke теста няма нужда да се ръмва за
 най-малкото нещо", "Хубав, пълен, голям smoke тест", "няма смисъл, примерно, началната
 страница, да кажем, да има еди какъв си някаква кутийка да се пипне", "трябва да можем да

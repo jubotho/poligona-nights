@@ -1,0 +1,350 @@
+import type { Game } from '../Game';
+import { M, dist } from '../core/math';
+import { FROST, getThrower } from '../data/frost';
+import type { ThrowerDef } from '../data/frost';
+import { TEXT } from '../data/text';
+import { chill } from '../entities/frost';
+import type { Chill } from '../entities/frost';
+import type { Npc } from '../entities/Npc';
+import type { Vehicle } from '../entities/Vehicle';
+import type { Slot } from '../game/Slot';
+
+/** A ball of snow or a bolt of frost in flight (world px, px/s; `z` above the ground). */
+export interface Shot {
+  id: number;
+  def: ThrowerDef;
+  /** The player who fired it (`Slot.id`), or 0. */
+  by: number;
+  /** The person who fired it (an officer's id), or 0. */
+  byNpc: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** Where it was at the start of the step (the view interpolates). */
+  px: number;
+  py: number;
+  pz: number;
+  /** Where it was fired from (who it hits runs from there). */
+  ox: number;
+  oy: number;
+  /** World px it may still fly. */
+  left: number;
+  /** `g.time` it was fired at. */
+  born: number;
+}
+
+/** Where a shot burst, and whether it froze someone there (a bigger burst). */
+export interface ShotEnd {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  froze: boolean;
+  /** `g.time` it burst at (kept a moment, to be told). */
+  at: number;
+}
+
+/** Shots in the air at once, at most (more and the oldest bursts). */
+const MAX_SHOTS = 240;
+/** Seconds a burst is kept to be told (longer than between two snapshots). */
+const END_KEPT = 1;
+const tmpN: Npc[] = [];
+const tmpV: Vehicle[] = [];
+
+/**
+ * Every snowball and bolt of frost in the air (`docs/tasks/frost.md`). The world that is
+ * stepped (the game server, a game alone) fires them (`fire`, from a player's `Arsenal`
+ * or an officer), flies them and decides what they hit: a person or a player is chilled
+ * and maybe frozen (`entities/frost.ts`), never hurt; a wall, a car or the ground only
+ * stops them. A browser of the shared world is told a shot once, when it is fired, and
+ * flies it itself for the view (`live` off), until it is told where it burst.
+ */
+export class Shots {
+  list: Shot[] = [];
+  /** Bursts of the last moment (the snapshots tell them). */
+  ended: ShotEnd[] = [];
+  /** A browser: ids of shots that burst here on their own (a wall, the ground), not to burst twice when told. */
+  private burstHere = new Set<number>();
+
+  constructor(private readonly g: Game) {}
+
+  /**
+   * Fire `def` from (x, y) at the point (tx, ty): a throw is lobbed to land there (as far
+   * as it reaches), a blast flies straight at the height of a chest. `rnd` spreads pellets.
+   */
+  fire(def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number): void {
+    const g = this.g;
+    const d = Math.min(Math.max(dist(x, y, tx, ty), 2 * M), def.range * M);
+    const yaw = Math.atan2(ty - y, tx - x);
+    const speed = def.speed * M;
+    const hand = FROST.hand * M;
+    for (let i = 0; i < def.pellets; i++) {
+      const a = yaw + (def.pellets > 1 ? (i / (def.pellets - 1) - 0.5) * def.spread : 0) + (def.pellets > 1 ? g.rng.range(-0.03, 0.03) : 0);
+      const up = def.kind === 'throw' ? lob(d, 1.1 * M - hand, speed) : 0;
+      if (this.list.length >= MAX_SHOTS) this.burst(this.list[0]!, false);
+      const shot: Shot = {
+        id: g.newId(), def, by, byNpc, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
+        px: x, py: y, pz: hand, ox: x, oy: y, left: def.range * M * 1.3, born: g.time,
+      };
+      this.list.push(shot);
+    }
+    g.audio.whoosh(x, y, def.kind === 'throw' ? 0 : 1);
+  }
+
+  /** A shot told by the server (a browser): flown here from where it was fired. */
+  told(def: string, id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, born: number, by: number): void {
+    if (this.list.some((s) => s.id === id)) return;
+    const shot: Shot = { id, def: getThrower(def), by, byNpc: 0, x, y, z, vx, vy, vz, px: x, py: y, pz: z, ox: x, oy: y, left: getThrower(def).range * M * 1.3, born };
+    // it flew a while already when this browser heard of it
+    const late = Math.min(1, Math.max(0, this.g.time - born));
+    for (let t = 0; t < late; t += 1 / 60) if (this.fly(shot, 1 / 60, false)) return;
+    shot.px = shot.x;
+    shot.py = shot.y;
+    shot.pz = shot.z;
+    this.list.push(shot);
+  }
+
+  /** The server says where a shot burst (a browser): burst it there, if it did not burst here already. */
+  toldEnd(id: number, x: number, y: number, z: number, froze: boolean): void {
+    if (this.burstHere.delete(id)) {
+      if (froze) this.g.fx.snow(x, y, true);
+      return;
+    }
+    const i = this.list.findIndex((s) => s.id === id);
+    if (i >= 0) this.list.splice(i, 1);
+    this.puff(x, y, z, froze, false);
+  }
+
+  update(dt: number, live = true): void {
+    const g = this.g;
+    if (this.ended.length && g.time - this.ended[0]!.at > END_KEPT) this.ended = this.ended.filter((e) => g.time - e.at <= END_KEPT);
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const s = this.list[i]!;
+      s.px = s.x;
+      s.py = s.y;
+      s.pz = s.z;
+      if (this.fly(s, dt, live)) this.list.splice(i, 1);
+    }
+    if (this.burstHere.size > 200) this.burstHere.clear();
+  }
+
+  /** One step of a shot's flight; true when it burst. */
+  private fly(s: Shot, dt: number, live: boolean): boolean {
+    const g = this.g;
+    const ax = s.x,
+      ay = s.y,
+      az = s.z;
+    let bx = ax + s.vx * dt,
+      by = ay + s.vy * dt;
+    let bz = az + s.vz * dt;
+    if (s.def.kind === 'throw') s.vz -= FROST.gravity * M * dt;
+    s.left -= Math.hypot(bx - ax, by - ay);
+    // a wall in the way (a shot over a building's roof flies on)
+    const wall = g.world.raycast(ax, ay, bx, by);
+    let stop = false;
+    if (wall && lerpZ(az, bz, wall.t) < (wall.building.height || 12) * M) {
+      bx = wall.x - (bx - ax) * 0.02;
+      by = wall.y - (by - ay) * 0.02;
+      bz = lerpZ(az, bz, wall.t);
+      stop = true;
+    }
+    if (live) {
+      const hit = this.hit(s, ax, ay, az, bx, by, bz);
+      if (hit) {
+        s.x = hit.x;
+        s.y = hit.y;
+        s.z = hit.z;
+        this.burst(s, hit.froze);
+        return true;
+      }
+    }
+    s.x = bx;
+    s.y = by;
+    s.z = bz;
+    if (stop || s.z <= 0 || s.left <= 0) {
+      s.z = Math.max(0, s.z);
+      if (live) this.burst(s, false);
+      else {
+        this.burstHere.add(s.id);
+        this.puff(s.x, s.y, s.z, false, false);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** It burst (the world that is stepped): a puff of snow, a sound, and the browsers are told. */
+  private burst(s: Shot, froze: boolean): void {
+    const i = this.list.indexOf(s);
+    if (i >= 0) this.list.splice(i, 1);
+    this.ended.push({ id: s.id, x: s.x, y: s.y, z: s.z, froze, at: this.g.time });
+    this.puff(s.x, s.y, s.z, froze, true);
+  }
+
+  /** The snow of a burst; its sound only where the world is stepped (a browser hears it from the server's cues). */
+  private puff(x: number, y: number, _z: number, froze: boolean, heard: boolean): void {
+    this.g.fx.snow(x, y, froze);
+    if (heard) this.g.audio.splat(x, y, froze ? 1 : 0);
+  }
+
+  /**
+   * What the shot meets between a and b, nearest first: a person, a player, a car. A person
+   * or a player is chilled (the shooter never hits themself).
+   */
+  private hit(s: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): { x: number; y: number; z: number; froze: boolean } | null {
+    const g = this.g;
+    const reach = FROST.reach * M;
+    const tall = FROST.tall * M;
+    const mx = (ax + bx) / 2,
+      my = (ay + by) / 2;
+    const len = Math.hypot(bx - ax, by - ay);
+    let best = Infinity;
+    let what: Npc | Slot | Vehicle | null = null;
+    tmpN.length = 0;
+    g.npcGrid.queryRadius(mx, my, len / 2 + 2 * M, tmpN);
+    for (const n of tmpN) {
+      if (!n.active || n.indoor !== '' || n.id === s.byNpc || n.fling) continue;
+      const t = along(ax, ay, bx, by, n.x, n.y, n.radius + reach);
+      if (t < 0 || t >= best) continue;
+      const z = lerpZ(az, bz, t);
+      if (z < -0.2 * M || z > tall) continue;
+      best = t;
+      what = n;
+    }
+    for (const o of g.slots) {
+      const p = o.player;
+      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu') continue;
+      if (Math.abs(p.x - mx) > len + 3 * M || Math.abs(p.y - my) > len + 3 * M) continue;
+      const t = along(ax, ay, bx, by, p.x, p.y, p.radius + reach);
+      if (t < 0 || t >= best) continue;
+      const z = lerpZ(az, bz, t) - p.z;
+      if (z < -0.2 * M || z > tall) continue;
+      best = t;
+      what = o;
+    }
+    tmpV.length = 0;
+    g.vehicleGrid.queryRadius(mx, my, len / 2 + 2 * M, tmpV);
+    for (const v of tmpV) {
+      if (!v.alive || v.flight?.z) continue;
+      const t = intoBox(ax, ay, bx, by, v);
+      if (t < 0 || t >= best) continue;
+      if (lerpZ(az, bz, t) > 2.2 * M * (v.def.length > 7 ? 1.6 : 1)) continue;
+      best = t;
+      what = v;
+    }
+    if (!what) return null;
+    const x = ax + (bx - ax) * best,
+      y = ay + (by - ay) * best,
+      z = lerpZ(az, bz, best);
+    let froze = false;
+    if (!('kind' in what)) froze = this.onPlayer(s, what) === 'froze';
+    else if (what.kind === 'npc') froze = this.onPerson(s, what) === 'froze';
+    return { x, y, z, froze };
+  }
+
+  /** A person on the street, hit. */
+  private onPerson(s: Shot, n: Npc): Chill {
+    const g = this.g;
+    const r = chill(n.frost, s.def.cold, s.def.freeze);
+    if (r === 'none') return r;
+    n.chilledFromX = s.ox;
+    n.chilledFromY = s.oy;
+    const police = n.type.faction === 'police';
+    if (r === 'froze') {
+      g.fx.popup(g.rng.pick(TEXT.frost.froze), n.x, n.y - 22, '#9fdcff', 13);
+      g.audio.freeze(n.x, n.y);
+    } else {
+      if (g.rng.chance(0.55)) g.fx.popup(g.rng.pick(TEXT.frost.hit), n.x, n.y - 22, '#e8f6ff', 12);
+      if (!police) n.startFlee(s.ox, s.oy, g.rng.range(2, 4));
+    }
+    const shooter = g.slot(s.by);
+    if (shooter) {
+      shooter.tally.add('frost.hit');
+      if (r === 'froze') shooter.tally.add(police ? 'frost.cops' : 'frost.froze');
+      if (police) shooter.reportCrime('chill_officer', n.x, n.y);
+      else if (r === 'froze') shooter.reportCrime('freeze_civilian', n.x, n.y);
+    }
+    return r;
+  }
+
+  /** A player, hit: only by an officer, or by another player when both play with ice. */
+  private onPlayer(s: Shot, o: Slot): Chill {
+    const g = this.g;
+    const shooter = g.slot(s.by);
+    if (shooter && !(shooter.icePlay && o.icePlay)) return 'none';
+    if (!shooter && !s.byNpc) return 'none';
+    const p = o.player;
+    const r = chill(p.frost, s.def.cold, s.def.freeze, o.coldTaken);
+    if (r === 'none') return r;
+    o.camera.addTrauma(r === 'froze' ? 0.45 : 0.18);
+    if (r === 'froze') {
+      g.audio.freeze(p.x, p.y);
+      o.tally.add('frost.frozen');
+    }
+    if (shooter) {
+      shooter.tally.add('frost.hit');
+      if (r === 'froze') shooter.tally.add('frost.players');
+    }
+    return r;
+  }
+}
+
+const lerpZ = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** The low angle up (radians) at which a throw at `speed` comes down `dz` higher, `d` away (as high as it goes: 45°). */
+function lob(d: number, dz: number, speed: number): number {
+  const a = (FROST.gravity * M * d * d) / (2 * speed * speed);
+  const disc = d * d - 4 * a * (a + dz);
+  if (disc < 0) return Math.PI / 4;
+  return Math.atan((d - Math.sqrt(disc)) / (2 * a));
+}
+
+/** Where along a→b (0..1) the segment first comes within `r` of the point; -1 if never. */
+function along(ax: number, ay: number, bx: number, by: number, px: number, py: number, r: number): number {
+  const dx = bx - ax,
+    dy = by - ay;
+  const fx = ax - px,
+    fy = ay - py;
+  const a = dx * dx + dy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  if (c <= 0) return 0;
+  if (a === 0) return -1;
+  const b = 2 * (fx * dx + fy * dy);
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return -1;
+  const t = (-b - Math.sqrt(disc)) / (2 * a);
+  return t >= 0 && t <= 1 ? t : -1;
+}
+
+/** Where along a→b (0..1) the segment enters a car's box; -1 if it does not. */
+function intoBox(ax: number, ay: number, bx: number, by: number, v: Vehicle): number {
+  const c = Math.cos(-v.angle),
+    s = Math.sin(-v.angle);
+  const lax = (ax - v.x) * c - (ay - v.y) * s,
+    lay = (ax - v.x) * s + (ay - v.y) * c;
+  const lbx = (bx - v.x) * c - (by - v.y) * s,
+    lby = (bx - v.x) * s + (by - v.y) * c;
+  let t0 = 0,
+    t1 = 1;
+  const dx = lbx - lax,
+    dy = lby - lay;
+  for (const [p, d, h] of [
+    [lax, dx, v.halfL],
+    [lay, dy, v.halfW],
+  ] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < -h || p > h) return -1;
+      continue;
+    }
+    let ta = (-h - p) / d,
+      tb = (h - p) / d;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta);
+    t1 = Math.min(t1, tb);
+    if (t0 > t1) return -1;
+  }
+  return t0;
+}
