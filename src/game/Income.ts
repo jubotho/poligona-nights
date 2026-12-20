@@ -1,5 +1,12 @@
 import { WORLD_CONFIG } from '../data/world';
-import type { Slot } from './Slot';
+import type { DownKind } from './PlayerLife';
+
+/** What it needs of its player: whether they are down, what they hold, and a way to pay them. */
+interface IncomeHost {
+  readonly life: { readonly downKind: DownKind };
+  readonly player: { readonly cash: number };
+  addCash(amount: number, x?: number, y?: number, quiet?: boolean): void;
+}
 
 /**
  * Money that comes by itself while you play: `WORLD_CONFIG.income.perSecond` each
@@ -10,7 +17,7 @@ export class Income {
   /** Seconds of play since the last payment (part of the game's state). */
   private timer = 0;
 
-  constructor(private readonly s: Slot) {}
+  constructor(private readonly s: IncomeHost) {}
 
   reset(): void {
     this.timer = 0;
