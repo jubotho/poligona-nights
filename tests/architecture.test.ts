@@ -15,9 +15,9 @@ import { PICKUPS } from '../src/data/world';
 import { HASHED } from '../server/deploy/hashed.mjs';
 
 /**
- * The architecture rules of CLAUDE.md, checked on every commit. When one fails, fix
+ * The architecture rules in docs/architecture/engine.md, checked on every commit. When one fails, fix
  * the code, not the test. Each exception below says why it is one; the lists may only
- * shrink. Architecture debt that is not yet fixed is listed in CLAUDE.md.
+ * shrink. Architecture debt that is not yet fixed is listed in docs/architecture/debt.md.
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url));

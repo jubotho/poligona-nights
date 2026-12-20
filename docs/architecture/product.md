@@ -1,0 +1,37 @@
+# Product rules (details in `docs/decisions.md`)
+
+- **Recognisable.** People who live there, their kids first, must recognise their
+  district: prefer real data (Google's city, OSM streets, block numbers, street
+  names, aerial photos) over invented detail.
+- **Fun for 13 and up, never violent to people.** The players are teenagers from 13
+  and adults: the game must be fun and cool, never sterile. Machines may fight
+  machines (cars ramming each other in a race or an arena, one day a battle in the
+  air), but a person is never hurt: nobody is run over, hit or killed, there is no
+  blood, no firearm and nothing that looks like one, and none of the brutality of the
+  big crime games. What may be shot at a person is frost: snowballs and toy-like frost
+  blasters that chill and freeze for a few seconds, a comic ice statue that shakes it
+  off (`docs/tasks/frost.md`); freezing a passer-by brings a star, never a reward, and
+  players freeze each other only when both chose to. The police chase, freeze and
+  arrest, a crew's cars only tail you, moving cars pass through people like ghosts.
+  Only the player can end up in hospital, by staying in a burning car. The armed game
+  is in git tag `v1.3.0`; never bring back its weapons or violence against people.
+- **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
+  (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
+  commits and docs are English;
+  credits for map data and imagery stay as their owners write them.
+- **Small.** Only Google's city with first and third person. The top-down and tilted
+  views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
+  asked. Google's trees stay as they are.
+- **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
+  smoke phone step for a new one); a phone plays in third person only.
+- **Ours first, by judgement.** As a rule of thumb, what the player's browser loads
+  comes from our own server (poligona.net on our EC2): the page, Google's 3D tiles (kept
+  on its disk the first time anyone asks for one), the aerial photos, and likely what
+  comes next (places, their photos, the game). Keeping and serving things ourselves is
+  usually better: faster for players, fewer billed calls, nothing secret in the page.
+  It is not absolute: weigh each case soberly (cost, size, how fresh it must be, how
+  much code it adds) and say why when you choose otherwise.
+- **Licences are the owner's.** Licences and terms of use (Cesium ion, Google's tiles,
+  the imagery, any data) are the owner's to handle: never research, raise or warn
+  about them, nor add steps for them to a plan: they are a settled question. We only
+  write code.

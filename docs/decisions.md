@@ -1,6 +1,6 @@
 # The owner's decisions
 
-What the owner decided, when, and why; newest first. `CLAUDE.md` holds the rules
+What the owner decided, when, and why; newest first. `AGENTS.md` and `docs/architecture/` hold the rules
 these became; this file holds the reasons, so a later change can tell a firm
 decision from an accident. This is the project's memory: it lives in git, so every
 agent on every machine reads the same one.

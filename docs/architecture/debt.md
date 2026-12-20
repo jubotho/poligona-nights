@@ -1,0 +1,94 @@
+# Architecture debt (known gaps: fix the one your task touches, never deepen one)
+
+- **The server may make up a stall before it hears the lines.** The steps it missed are
+  stepped in one tick; the players' commands of that time, if still in the sockets then,
+  come after their steps (`late` in the log) and only their newest keys count.
+- **Nothing a step does may grow with the map.** The server steps the whole city for
+  everyone on one thread: a step that takes 50 ms is a jump on every player's screen.
+  Routes are bounded (`systems/Routes.ts`), and what a world builds the first time it is
+  asked is built before anyone plays (`WorldMap.warm`, `g.places.warm`: add to them, never
+  build from the whole map in a step); still found in one go, with a cap: a police
+  car's and a fire engine's way (`followRoute` in `VehicleAI`), a person's (`Npc.pathTo`). The GPS path is sent whole each
+  time it gets shorter (every 0.7 s), and every snapshot is built and sent as JSON.
+- **A full collection of the server's memory stops the world for half a second.** The
+  map is over a gigabyte of small objects, and the collector's full run walks them all
+  (about 0.5 s on the machine's two cores). So it is run when nobody plays
+  (`server/collector.ts`), and while people play V8 runs one only when memory that
+  outlived the young generation has piled up: in its heap (a step must leave little
+  behind: `npm run loadtest -- --garbage F` shows who does, now mostly the snapshots) or
+  outside it (buffers: `outside` in the server's line must stand still). A session that
+  never empties still meets one in the end; the map kept as numbers in typed arrays
+  would make it short. Nothing that moves buffers belongs in the world's process: the
+  tiles, the places and the map are answered by one of their own (`server/files.ts`).
+- **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
+  turn of theirs is seen a round trip late, as a glide.
+- **A replay plays derived inputs, not the commands.** `Prediction` keeps what
+  `PlayerControls.drive` made of the keys, so getting in or out of a car (or a
+  conversation opening) is put right a round trip later, and `SharedClient.step` repeats
+  the out-of-action branch of `Slot.drive` by hand. Keeping the `StepCmd` and running
+  the same `drive` on it would end both.
+- **Shared clock, single owners.** In the shared world a quest's `setTime` action moves
+  the hour for everyone; `owner` is one slot id, so a cooperative quest will need a set.
+- **A password is guarded only by where it comes from.** No name is ever shut, so wrong
+  passwords slow down only the address the CDN says they came from (`server/guesses.ts`):
+  a request sent round the CDN, straight to the machine, can claim any address and so try
+  without waiting (the origin should take only the CDN's requests; mp.poligona.net has no
+  CDN in front at all). An address shared by many (a phone network, a school's Wi-Fi) is
+  slowed for all of them by one who guesses, though their own devices come in by key.
+  Passwords are short (6–12 small letters and digits): fine for family and friends, not for strangers. A crash of the
+  server loses up to `PLAYERS.keepEvery` (20 s) of everyone's play since the last write; a
+  stop (a deploy) writes everyone first.
+- **A paused player in the shared world** (paused, on the map or in photo mode: the server
+  hears only `halt`) stands still and solid, and the police leave them be: races will need a
+  paused player to be a ghost, and in freeze tag one paused can still be frozen.
+- **A browser's line can lie about where it comes from.** The address, country and city on a
+  line of `/api/diag` are what the CDN passes on; the machine answers on its own name too, so a
+  request sent round the CDN can claim any. Fine for finding slow devices, not for telling
+  who someone is.
+- **The server sees a player from their hero or car** (`viewCone`, along where they look):
+  photo mode's camera, up to `PHOTO.orbit` metres off, is told only by where it looks
+  (`look`), so from a camera stood far back a car or a person may be seen to appear or go.
+- **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
+  the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
+- **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
+  progress (cash, missions, flags, stats); vehicles, people and pickups live only in
+  memory as classes with references to each other.
+- **Factions are a closed union in code** (`'civ' | 'police' | 'gang'` in
+  `entities/Vehicle.ts`), not data; `gang` is left from the armed game (a crew).
+- **A plane is a car in the air.** Its box is its fuselage, as three circles (its wings, and
+  on a 747 the gaps between the circles, pass through walls and other planes), it flies over
+  a building only by the building's mapped height (coming down beside a taller one it is
+  pushed out of the whole footprint at once), the street's
+  traffic and people are still spawned under a player flying high, its smoke and fire are
+  drawn on the ground under it, and a correction of its height from the server jumps (the
+  glide is only along the ground: `ox / oy / oa`).
+- **A monument's picture is judged on the map** (`game/Sightseeing.ts`): the server knows where
+  photo mode's camera stood, not the screen's shape nor what of Google's city (a tree, a kiosk)
+  stood in front, so a monument counts within `SIGHT_PHOTO.aside` of the middle, taken as 4 m
+  tall, behind no wall of OSM's (one mapped inside a building: behind none at all).
+- **The water is a line on the ground.** A cannon's jet is stopped only by walls (it goes
+  through cars and people to what is behind them) and by no roof, and it lands on the flat
+  ground at its reach: what it hits is worked out in 2D (`systems/Hoses.ts`), as a car's crash.
+  It shoves only cars no player drives: the shove is not in the physics a browser runs on
+  ahead (`predictGroup`), so a car near a player that it shoves is put right a moment later.
+- **A job's car to follow or race may take a long way round.** Its goal is a place picked by
+  how far it is in a straight line (`JobGenerator`), and a boulevard, the ring road or the railway
+  between may make the way by the streets several times longer (a follow of minutes).
+- **A mission at the airport is never played by a test.** The tests and `smoke` play the
+  district, which does not hold the airport, so mission 2 (`vip_jet`) is checked there only
+  as data (its spots inside the city, its other places on the district); it was played
+  headless on the city's map by hand. A run of the story on the city's map would check it.
+- **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
+- **The game server holds the whole map in memory** and reads every cell when it starts
+  (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so
+  what would have to change is the road graph (routes) and where the cells are kept.
+- **The page's game behind the menu** is a whole small game on the part of the map round
+  the start (its own traffic, people, phones): it asks that part for places by name and
+  builds its road graphs, all thrown away on joining. A picture of the server's street
+  there would be cheaper on a phone.
+- **A player carried far away finds no map there for a moment.** Out of hospital or the
+  police station, across a city, the browser asks for the cells there only once it is
+  told the new place: for a few hundred milliseconds the predicted hero meets no walls.
+  The server could tell the place while the player is still down.
+- **Past the district a place is only what OSM knows**: the places import asks Google
+  (photos, hours, phones) only over the district, whose free calls a month it about fills.
