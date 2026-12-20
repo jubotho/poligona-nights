@@ -261,14 +261,20 @@ export class Scene3D {
     // a lens that sees kilometres starts a little further from the eye, or far things flicker
     c.near = 0.12 * Math.min(reach, 8);
     c.updateProjectionMatrix();
-    this.fog.near = d * 0.3;
+    // up high the haze starts further out, or the near city is lost in it too
+    const V = PLANES.view;
+    const up = (reach - 1) / Math.max(1, this.most - 1);
+    this.fog.near = d * (0.3 + (V.clear - 0.3) * Math.min(1, up));
     this.fog.far = d;
   }
+
+  /** How many times further the view may reach up high on this device. */
+  private readonly most = TOUCH_FIRST ? PLANES.view.phone : PLANES.view.most;
 
   /** The camera `h` m over the ground: the view reaches as far as that height lets it see. */
   private rise(h: number): void {
     const V = PLANES.view;
-    const reach = Math.min(V.most, 1 + Math.max(0, h - V.from) / V.per);
+    const reach = Math.min(this.most, 1 + Math.max(0, h - V.from) / V.per);
     if (Math.abs(reach - this.reach) > this.reach * 0.04 || (reach === 1 && this.reach !== 1)) this.lens(reach);
   }
 
