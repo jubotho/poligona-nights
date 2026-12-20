@@ -58,6 +58,10 @@ export interface ThrowerDef {
   /** What a shop asks for it (0: never sold: everyone has it, or only officers carry it), and what it says it does. */
   price: number;
   blurb: string;
+  /** Landing on the ground, it leaves a patch of ice so many metres wide (0: none): cars on it slide (`ICE`). */
+  ice?: number;
+  /** Hitting a car no player drives, it freezes its engine for so many seconds (0: none). */
+  engine?: number;
   /** How it is drawn in the hand: none (a snowball), or a blaster's body, barrel and glow. */
   blaster?: { body: string; glow: string; long: number };
 }
@@ -85,7 +89,7 @@ export const THROWERS: ThrowerDef[] = [
   },
   {
     id: 'iceberg', name: 'Айсберг', kind: 'blast', rate: 0.8, auto: false, speed: 75, range: 70,
-    cold: 1, freeze: 7, pellets: 1, spread: 0, load: 3, reload: 1.6, size: 0.2, color: '#4cc3ff', zone: 0, price: 2600, blurb: 'далеч и бавно, дълго замразява',
+    cold: 1, freeze: 7, pellets: 1, spread: 0, load: 3, reload: 1.6, size: 0.2, color: '#4cc3ff', zone: 0, price: 2600, blurb: 'далеч и бавно, дълго замразява', ice: 1.6, engine: 4,
     blaster: { body: '#c9ecff', glow: '#1fa8ff', long: 0.75 },
   },
   // ---- what officers carry (never sold): a shorter freeze, enough to put the cuffs on
@@ -96,9 +100,17 @@ export const THROWERS: ThrowerDef[] = [
   },
   {
     id: 'snowbomb', name: 'Снежна бомба', kind: 'throw', rate: 0.7, auto: false, speed: 16, range: 26,
-    cold: 1, freeze: 5, pellets: 1, spread: 0, load: 2, reload: 6, size: 0.34, color: '#ffffff', zone: 4.5, price: 900, blurb: 'замразява всички наоколо',
+    cold: 1, freeze: 5, pellets: 1, spread: 0, load: 2, reload: 6, size: 0.34, color: '#ffffff', zone: 4.5, price: 900, blurb: 'замразява всички наоколо', ice: 4,
   },
 ];
+
+/**
+ * A patch of ice on the road (`systems/Ice.ts`): it lasts `lasts` seconds and melts away
+ * over the last `melt`, at most `most` at once in the world (the oldest go first). On it a
+ * car keeps `grip` of its tyres' sideways grip, `pull` of its engine's and `brake` of its
+ * brakes', and rolls on with `coast` of its usual slowing down: it slides.
+ */
+export const ICE = { lasts: 30, melt: 4, most: 24, edge: 0.6, grip: 0.12, pull: 0.3, brake: 0.25, coast: 0.25 };
 
 /**
  * Officers on foot freeze a wanted player they see, from `stars` stars on, within `range`

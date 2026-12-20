@@ -165,6 +165,7 @@ export class Mirror {
     // snowballs and frost: flown here from where they were fired, burst where the server says
     for (const [id, def, x, y, z, vx, vy, vz, born, by] of s.shots ?? []) g.shots.told(def, id, x, y, z, vx, vy, vz, born, by);
     for (const [id, x, y, z, froze] of s.bursts ?? []) g.shots.toldEnd(id, x, y, z, !!froze);
+    if (s.ice) g.ice.told(s.ice);
   }
 
   private forget<T extends Vehicle | Npc>(map: Map<number, T>, id: number): void {

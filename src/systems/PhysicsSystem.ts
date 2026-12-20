@@ -155,6 +155,8 @@ export class PhysicsSystem {
       }
       // the ground under a player's car, where it is at this step (the same on the server, live and played again)
       if (v.driver === 'player') v.surface = this.surfaceAt(v);
+      // ice on the road (told to a browser too, so a car slides the same on both sides)
+      v.ice = this.g.ice.list.length && !v.flight?.z ? this.g.ice.at(v.x, v.y) : 0;
       v.update(dt);
       if (v.flight?.landed) this.touchdown(v);
       this.vehicleVsWorld(v);

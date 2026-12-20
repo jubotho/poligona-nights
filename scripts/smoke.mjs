@@ -687,6 +687,21 @@ try {
   await page.waitForTimeout(300);
   const cupAfter = await game(() => ({ cups: window.__me.arsenal.cups, frozen: window.__me.player.frost.frozen }));
   check('frost: frozen, G drinks a cup of hot cocoa and thaws them at once', cupFrozen.cups === 1 && cupAfter.cups === 0 && cupAfter.frozen === 0, JSON.stringify({ cupFrozen, cupAfter }));
+  // a snow bomb on the road leaves a patch of ice, drawn on the ground
+  const iced2 = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player, M = 14;
+    me.arsenal.give('snowbomb');
+    // along the way found clear above, a few metres off
+    const a = p.lookYaw;
+    g.shots.fire(me.arsenal.def, p.x, p.y, p.x + Math.cos(a) * 7 * M, p.y + Math.sin(a) * 7 * M, me.id, 0);
+    for (let i = 0; i < 60 * 3 && !g.ice.list.length; i++) g.step(1 / 60);
+    return { patches: g.ice.list.length, thrown: window.__me.stats.n['frost.thrown'] ?? 0 };
+  });
+  await page.waitForTimeout(300);
+  const drawnIce = await game(() => window.__renderer.scene.frost.patches.count);
+  await shot('2h-ice');
+  check('frost: a snow bomb on the ground leaves a patch of ice, drawn there', iced2.patches > 0 && drawnIce > 0, JSON.stringify({ iced2, drawnIce }));
+  await game(() => { window.__game.ice.reset(); window.__me.arsenal.held = 'snowball'; });
 
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });

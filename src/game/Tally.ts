@@ -32,7 +32,7 @@ export const STAT_KEYS = {
   n: [
     'walk', 'ride', 'drive', 'drive.night', 'fly', 'air', 'takeoffs', 'landings', 'wheelies', 'wheelie',
     'taken', 'blown', 'escapes', 'arrested', 'hospital', 'missions', 'jobs', 'cash', 'time', 'carry', 'bump',
-    'frost.thrown', 'frost.hit', 'frost.froze', 'frost.cops', 'frost.frozen', 'frost.players',
+    'frost.thrown', 'frost.hit', 'frost.froze', 'frost.cops', 'frost.frozen', 'frost.players', 'frost.engines',
   ],
   best: ['speed', 'stars', 'escape', 'height', 'wheelieTime', 'aboard'],
   seen: ['district', 'street', 'achievement', 'player', ...SIGHT_KINDS],

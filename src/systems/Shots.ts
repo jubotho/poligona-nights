@@ -182,6 +182,8 @@ export class Shots {
     const i = this.list.indexOf(s);
     if (i >= 0) this.list.splice(i, 1);
     if (s.def.zone > 0 && this.zone(s)) froze = true;
+    // a patch of ice on the ground under where it burst (on a person or a car too), not up on a wall
+    if ((s.def.ice ?? 0) > 0 && s.z < 2.5 * M && !this.g.world.isInsideBuilding(s.x, s.y)) this.g.ice.add(s.x, s.y, (s.def.ice ?? 0) * M);
     this.ended.push({ id: s.id, x: s.x, y: s.y, z: s.z, froze, at: this.g.time });
     this.puff(s.x, s.y, s.z, froze, true);
   }
@@ -245,6 +247,7 @@ export class Shots {
     let froze = false;
     if (!('kind' in what)) froze = this.onPlayer(s, what) === 'froze';
     else if (what.kind === 'npc') froze = this.onPerson(s, what) === 'froze';
+    else froze = this.onCar(s, what);
     return { x, y, z, froze };
   }
 
@@ -267,6 +270,22 @@ export class Shots {
     for (let k = 0; k < 3; k++) g.fx.snow(s.x + g.fx.rng.range(-r, r) * 0.5, s.y + g.fx.rng.range(-r, r) * 0.5, true);
     g.fx.ring(s.x, s.y, r, '220,244,255', 0.5);
     return froze;
+  }
+
+  /** A car hit: an Айсберг freezes the engine of one no player drives (a police car's: a star). */
+  private onCar(s: Shot, v: Vehicle): boolean {
+    const g = this.g;
+    const secs = s.def.engine ?? 0;
+    if (secs <= 0 || v.driver === 'player' || v.wreck) return false;
+    v.engineFrozen = Math.max(v.engineFrozen, secs);
+    g.fx.popup(TEXT.frost.engine, v.x, v.y - 30, '#9fdcff', 13);
+    g.audio.freeze(v.x, v.y);
+    const shooter = g.slot(s.by);
+    if (shooter) {
+      shooter.tally.add('frost.engines');
+      if (v.brain?.faction === 'police') shooter.reportCrime('chill_officer', v.x, v.y);
+    }
+    return true;
   }
 
   /** A person on the street, hit. */

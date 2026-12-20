@@ -97,6 +97,8 @@ export type PlayerRow = [number, number, string, number, number, number, number,
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
  * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it].
  */
+/** A patch of ice on the road: [id, x, y, r, born]. */
+export type IceRow = [number, number, number, number, number];
 export type ShotRow = [number, string, number, number, number, number, number, number, number, number];
 /** Where one burst: [id, x, y, z, froze someone (1)]. */
 export type BurstRow = [number, number, number, number, number];
@@ -193,6 +195,8 @@ export interface Snapshot {
   k: PickupRow[];
   /** Shots fired near this player since they were last told, and where shots burst (absent: none). */
   shots?: ShotRow[];
+  /** The ice on the roads, whole, when it changed since the last told (`[]`: none left). */
+  ice?: IceRow[];
   bursts?: BurstRow[];
   me: Me;
   /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */

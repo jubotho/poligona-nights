@@ -23,6 +23,7 @@ import { Hoses } from './systems/Hoses';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
+import { Ice } from './systems/Ice';
 import { Shots } from './systems/Shots';
 import { DayClock } from './systems/DayClock';
 import { Airfield } from './systems/Airfield';
@@ -103,6 +104,8 @@ export class Game {
   readonly hoses: Hoses;
   /** Every snowball and bolt of frost in the air (`systems/Shots.ts`). */
   readonly shots: Shots;
+  /** Ice on the road, and cars whose engine is frozen. */
+  readonly ice: Ice;
   /** The rooms behind real doors, placed in their buildings. */
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
@@ -155,6 +158,7 @@ export class Game {
     this.brigade = new FireBrigade(this);
     this.hoses = new Hoses(this);
     this.shots = new Shots(this);
+    this.ice = new Ice(this);
     this.traffic = new TrafficSystem(this);
     this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
@@ -262,6 +266,7 @@ export class Game {
     this.npcs = [];
     this.pickups = [];
     this.shots.list.length = 0;
+    this.ice.reset();
     this.fx.clear();
     for (const s of this.world.parkingSpots) s.used = false;
 
@@ -297,6 +302,7 @@ export class Game {
     this.airfield.update(dt);
     this.hoses.update(dt);
     this.shots.update(dt);
+    this.ice.update(dt);
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);
