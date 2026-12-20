@@ -259,7 +259,7 @@ export class Scene3D {
     const d = (this.viewDef?.drawDistance ?? 420) * this.quality.distance * reach;
     c.far = d * 1.6;
     // a lens that sees kilometres starts a little further from the eye, or far things flicker
-    c.near = 0.12 * Math.min(reach, 8);
+    c.near = 0.12 * Math.min(reach, 12);
     c.updateProjectionMatrix();
     // up high the haze starts further out, or the near city is lost in it too
     const V = PLANES.view;
