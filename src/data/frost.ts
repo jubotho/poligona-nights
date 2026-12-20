@@ -146,6 +146,15 @@ export const GEAR: GearDef[] = [
 ];
 export const GEAR_BY_ID = new Map(GEAR.map((g) => [g.id, g]));
 
+/**
+ * Гоненица на замръзване (`systems/FreezeTag.ts`): started by a player who plays with ice,
+ * with every other who does within `reach` metres (at least `min` players), split into two
+ * teams. A player frozen in a round stays frozen until a teammate on foot comes within
+ * `touch` metres; a team all frozen loses; a round lasts at most `lasts` seconds. Each team's
+ * colour on the names and the HUD: `colors`.
+ */
+export const FREEZE_TAG = { reach: 120, min: 2, touch: 1.6, lasts: 300, colors: ['#7fc8ff', '#ff8a8a'] as const };
+
 /** The thrower everyone has from the start. */
 export const FIRST_THROWER = 'snowball';
 

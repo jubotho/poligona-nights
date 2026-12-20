@@ -21,6 +21,8 @@ export class Arsenal {
   private cooldown = 0;
   private refill = 0;
   private wasDown = false;
+  /** A press of a single-shot thrower not fired yet (the cooldown): kept so long, then dropped. */
+  private pressed = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -67,7 +69,8 @@ export class Arsenal {
   /** A cup of cocoa (the `warm` intent): thawed at once, and a moment nobody can freeze them. */
   warm(): boolean {
     const f = this.s.player.frost;
-    if (this.cups < 1 || (f.frozen <= 0 && f.cold < 0.15)) return false;
+    // held in freeze tag only a teammate frees them
+    if (this.cups < 1 || (f.frozen <= 0 && f.cold < 0.15) || this.s.g.freezeTag.held(this.s.id)) return false;
     this.s.flags[Arsenal.CUPS] = this.cups - 1;
     f.frozen = 0;
     f.cold = 0;
@@ -142,8 +145,10 @@ export class Arsenal {
         load++;
       }
     } else this.refill = 0;
-    const pull = p.wantFire && (d.auto || !this.wasDown);
+    if (p.wantFire && !this.wasDown) this.pressed = 0.35;
+    else this.pressed = Math.max(0, this.pressed - dt);
     this.wasDown = p.wantFire;
+    const pull = d.auto ? p.wantFire : this.pressed > 0;
     const can = s.state === 'playing' && !s.halted && !s.dialog.active && !p.vehicle && !p.dead && !p.fling && p.indoor === '' && p.frost.frozen <= 0;
     if (pull && can && load >= 1 && this.cooldown <= 0) {
       const at = this.target(d.range * M);
@@ -152,6 +157,7 @@ export class Arsenal {
       const x = p.x + Math.cos(a) * 0.45 * M - Math.sin(a) * 0.25 * M,
         y = p.y + Math.sin(a) * 0.45 * M + Math.cos(a) * 0.25 * M;
       s.g.shots.fire(d, x, y, at.x, at.y, s.id, 0);
+      this.pressed = 0;
       load--;
       // cold hands throw slower (gloves keep them steady)
       this.cooldown = 1 / d.rate / (this.wears('gloves') ? 1 : Math.max(0.45, pace(p.frost)));

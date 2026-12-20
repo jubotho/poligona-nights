@@ -118,8 +118,17 @@ export class Slot {
   readonly whereabouts: Whereabouts;
   /** Their throwers of frost: snowballs, later blasters (`game/Arsenal.ts`). */
   readonly arsenal: Arsenal;
-  /** They play with ice with other players: another who does may freeze them, and they him (`docs/tasks/frost.md`, stage 5). */
-  icePlay = false;
+  /** They play with ice with other players: another who does may freeze them, and they them (pause → ЛЕД; kept in the save's flags). */
+  get icePlay(): boolean {
+    return this.flags['icePlay'] === true;
+  }
+  set icePlay(on: boolean) {
+    if (on) this.flags['icePlay'] = true;
+    else delete this.flags['icePlay'];
+  }
+  /** Their team in a round of freeze tag (0: in none; `systems/FreezeTag.ts`), and the round's score as told (a browser). */
+  tagTeam = 0;
+  tagScore: [number, number, number, number, number, number] | null = null;
   /** How much of a hit's cold gets through to them (a warm jacket: less). */
   coldTaken = 1;
 

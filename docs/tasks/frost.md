@@ -65,7 +65,7 @@ goes on with the first stage not marked done.
    ice patch (`systems/Ice.ts`, `g.ice`): cars on it lose grip and slide, in the very
    physics browsers run on ahead (so patches are told: born and gone). Айсберг on a car
    freezes its engine for a few seconds. Police cars spin out: machines against machines.
-5. **Playing with ice together** — a switch on the pause screen, "ИГРА С ЛЕД" (kept in
+5. **Playing with ice together** — DONE (pause → ЛЕД and ГОНЕНИЦА, `systems/FreezeTag.ts`; a round is started from the pause screen by one who plays with ice, with everyone near who does). a switch on the pause screen, "ИГРА С ЛЕД" (kept in
    the save, told in the player's row, a snowflake by their name): players freeze each
    other only when both have it on. Then **Гоненица на замръзване**: a round started
    near a mark in a park, the players with ice play near it split into two teams; a

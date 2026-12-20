@@ -23,6 +23,7 @@ import { Hoses } from './systems/Hoses';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
+import { FreezeTag } from './systems/FreezeTag';
 import { Ice } from './systems/Ice';
 import { Shots } from './systems/Shots';
 import { DayClock } from './systems/DayClock';
@@ -106,6 +107,8 @@ export class Game {
   readonly shots: Shots;
   /** Ice on the road, and cars whose engine is frozen. */
   readonly ice: Ice;
+  /** A round of freeze tag between players who play with ice. */
+  readonly freezeTag: FreezeTag;
   /** The rooms behind real doors, placed in their buildings. */
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
@@ -159,6 +162,7 @@ export class Game {
     this.hoses = new Hoses(this);
     this.shots = new Shots(this);
     this.ice = new Ice(this);
+    this.freezeTag = new FreezeTag(this);
     this.traffic = new TrafficSystem(this);
     this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
@@ -267,6 +271,7 @@ export class Game {
     this.pickups = [];
     this.shots.list.length = 0;
     this.ice.reset();
+    this.freezeTag.reset();
     this.fx.clear();
     for (const s of this.world.parkingSpots) s.used = false;
 
@@ -303,6 +308,7 @@ export class Game {
     this.hoses.update(dt);
     this.shots.update(dt);
     this.ice.update(dt);
+    this.freezeTag.update();
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);
