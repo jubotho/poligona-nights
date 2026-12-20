@@ -28,3 +28,52 @@
 | `npm run push-map` | Put the baked wide map (`bake-map -- --area city`) in the server's S3 bucket; the machine switches the sites that play on it over within a minute |
 | `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
 | `npm run build-sounds` | Cut the game's sounds out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
+
+## Extending smoke
+
+`scripts/smoke.mjs` is the entry: it runs `SCENARIOS` in order and prints the report.
+`scripts/smoke/setup.mjs` starts and stops the servers and the browser and builds the context.
+
+| File in `scripts/smoke/` | What it plays |
+| --- | --- |
+| `street.mjs` | boot, a new game, driving, walking, the police |
+| `vehicles.mjs` | dents, a motorbike, a plane, the fire engine, frost |
+| `story.mjs` | a mission, the hospital, shops |
+| `jobs.mjs` | street jobs and their step kinds |
+| `views.mjs` | a lorry, the siren, views, map, pause pages, photo mode (`photos.mjs`), day and night |
+| `people.mjs` | the rigged people and the people lab |
+| `phone.mjs` | the game alone by touch |
+| `shared.mjs` | the shared world, with several browsers, a server restart and joining by touch |
+
+**Add a step** to the file that fits. Drive the game with a real key or touch, wait for the
+outcome, then call `check(name, ok, detail)` once, with what was measured as the detail.
+
+- The first five scenarios share one page and continue from each other's state. Put a step
+  where its start state holds, and leave the player as the next step expects. `views` closes
+  that page at its end.
+- Functions given to `game`, `until` or `evaluate` run in the page. They see nothing of the
+  script, so pass values as the argument.
+- `until` and the local `wait` helpers do not throw on a timeout. The `check` after them must
+  read the result.
+- Prefer `steps(n)` to waiting for real time: headless frames are slow.
+
+**Add a scenario** as a new file that exports `async (ctx) => {}`, and add it to `SCENARIOS`.
+
+- Take what it needs from `ctx`, never from module state. Read `ctx.gameLog` and
+  `ctx.gameServer` from the context each time, because they change when the server restarts.
+- Open a page of its own with `ctx.browser`, call `watch(page)` on it so its errors count, and
+  close it with `shut`. Use `game0` for the game alone, `shared0` for the shared world.
+- Something every scenario needs goes in the context in `setup.mjs`.
+
+Keep the entry at `scripts/smoke.mjs`: a run finds other runs by that path. `npm run verify`
+counts all of `scripts/smoke/` as the core loop.
+
+**Runs queue** across worktrees (`scripts/smoke/queue.mjs`), because two at once fail each
+other's timing steps. Each leaves a mark with the time it joined in the temporary folder
+(`poligona-smoke-<pid>`), and the earliest goes first, then the lowest pid.
+
+- A run with child processes is at work, and everyone waits for it, whatever its version.
+- A run with no mark and no children is an older version that waits for everyone. It is passed
+  over once two looks, 5 seconds apart, find it idle. Nothing is ever stopped or timed out.
+- Older versions that wait only for one another stay so until someone ends them.
+- All runs need the same `TMPDIR`, or they take each other's waiting runs for older versions.

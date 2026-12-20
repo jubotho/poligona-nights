@@ -21,7 +21,7 @@ const LOOP = [
   /^server\/(?!deploy\/)/,
   /^src\/render\/(Renderer|Diagnostics)\.ts$/,
   /^src\/render\/three\/(Scene3D|CameraRigs|GoogleTiles3D)\.ts$/,
-  /^scripts\/smoke\.mjs$/,
+  /^scripts\/smoke(?:\.mjs$|\/)/,
   /^vite\.config\.ts$/,
   /^package(-lock)?\.json$/,
 ];

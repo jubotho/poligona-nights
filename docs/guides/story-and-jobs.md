@@ -38,6 +38,10 @@ Keep to these:
 
 Example: `hot_delivery` (one step) or `lost_thing` (a search) in `src/data/jobs/errands.ts`.
 
+For a delivery with a photo, start with `hot_delivery`. Its `GO_TO_LOCATION` at `$to` means
+the parcel has arrived. Follow it with `PHOTO_OF` from `photo_course` in `src/data/jobs/games.ts`,
+using the same `$to` and a radius that leaves room to frame the destination. The variant’s `limit` covers both steps, so leave time for the photo.
+
 Choose the group by what the job is mostly about. It only helps people find the job: the game
 reads them all as one list.
 
@@ -78,7 +82,9 @@ Example: `WAIT_AT` (polled each step) or `PHOTO_OF` (done by an event).
 
 1. Name it in `QuestStepType` and say in `StepTakes` which fields it must and may have. A new
    field goes in `KindFields`, or in `StepBase` when every kind reads it, with a comment. Numbers
-   go in `QUEST_TUNING`, hints in `TEXT.mission.hints`.
+   go in `QUEST_TUNING`, hints in `TEXT.mission.hints`. Default durations are in `HOLD` in
+   `src/systems/quest/context.ts`. Declare required targets in `STEP_TARGETS` in
+   `tests/registries.test.ts` and cover invalid inputs in `tests/quest-types.test.ts`.
 2. Write its `check`, `marker` and, if needed, `events` in the file of `src/systems/quest/` that
    fits: `locations.ts`, `vehicles.ts`, `encounters.ts` or `driving.ts`. Name the kind in that
    file's `Pick` and at the end of `STEP_HANDLERS` (`src/systems/QuestSystem.ts`). What several

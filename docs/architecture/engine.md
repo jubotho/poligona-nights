@@ -56,7 +56,7 @@
    thing. `npm run verify` decides from the change since `origin/main`
    (`scripts/verify.mjs`, which says why): it runs smoke when the loop's code changed
    (`src/Game.ts`, `main.ts`, `game/`, `systems/`, `entities/`, `net/`, `world/`,
-   `core/`, `server/`, the 3D scene and camera, `smoke.mjs`, the packages) by more than
+   `core/`, `server/`, the 3D scene and camera, `smoke.mjs`, `scripts/smoke/`, the packages) by more than
    a small fix (40 lines) or by a file new or gone. A word, a box on a screen, a HUD
    widget, data, looks, docs, tests and scripts are done with `check` alone. Your
    judgement goes over the script's: `-- --smoke` when you know a small change can
