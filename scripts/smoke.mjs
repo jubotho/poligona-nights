@@ -1299,10 +1299,10 @@ try {
       car.vy = Math.sin(car.angle) * (60 / 3.6) * M;
       run(120);
       out.baby.early = me.quests.active?.strikes ?? -1;
-      // back to pick them up: the car stands 3 m from them, on their way to it, whole
+      // back to pick them up: the car stands 3 m from them, on their way to it (else where it stood first), whole
       const a = Math.atan2(car.y - from.y, car.x - from.x);
       const back = { x: from.x + Math.cos(a) * 3 * M, y: from.y + Math.sin(a) * 3 * M };
-      Object.assign(car, w.isInsideBuilding(back.x, back.y) ? {} : back, { angle: yaw, vx: 0, vy: 0, health: car.def.health });
+      Object.assign(car, w.isInsideBuilding(back.x, back.y) ? start : back, { angle: yaw, vx: 0, vy: 0, health: car.def.health });
       car.onFire = false;
       // they climb in
       for (let i = 0; i < 900 && !car.passengers.length; i++) {

@@ -491,10 +491,10 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
   return alongPath(v, goalX, goalY);
 }
 
-/** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
 /** A node of a route this near (px) is passed, and the next one steered for. */
 export const NODE_REACH = 7.5 * M;
 
+/** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
 export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
   const b = v.brain!;
   const top = v.def.maxSpeed * M;
