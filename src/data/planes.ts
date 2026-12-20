@@ -84,9 +84,11 @@ export const PLANES = {
   /**
    * Up high the view reaches further (fog, the far end of the lens): once the camera is
    * `from` m over the ground, the view's distance grows by its own length every `per` m
-   * higher, up to `most` times as far (further asks Google for many more tiles).
+   * higher, up to `most` times as far (`phone`: a phone's, which holds fewer tiles), and the
+   * fog starts further out, from 0.3 of that distance on the ground to `clear` at the most.
+   * Far tiles come coarse, so their number grows slowly with the distance.
    */
-  view: { from: 30, per: 100, most: 6 },
+  view: { from: 10, per: 45, most: 12, phone: 6, clear: 0.6 },
   /** A plane left away from its stand, unseen this long (s), goes back to it (`systems/Airfield.ts`). */
   back: 120,
 };
