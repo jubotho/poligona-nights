@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-20
 
+**A drift car always beside the player.** The owner: "може ли да сложиш някаква нова кола
+като се родя, която винаги е до мен и с нея да правя супер якия дрифт", "да е модел
+СПЕЦИАЛНО за дрифт и да се дрифти много по-яко с нея". Every player gets a second car of
+their own, a Nissan Silvia S15 built for drifting (`starterVehicle.beside`), parked in the
+next lane at the start and brought beside them each time they come back into the game or
+come round in hospital or at the station. Drifting is a data field (`drift` on a vehicle),
+so any later car can be made loose the same way: the tail swings out on full throttle into
+a hard turn, a slide lasts while the foot stays down, and counter-steering catches it.
+
 **The rules are one short entry and documents read when needed.** The owner had the
 project reworked so that it can grow, with agents doing the work: "проектът да може да
 расте многократно, без всяка следваща функционалност да става все по-трудна за

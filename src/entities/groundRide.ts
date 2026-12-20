@@ -110,11 +110,15 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
   if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
 
   const handbrake = inp.handbrake && !parkedBrake;
-  if (handbrake) vf = approach(vf, 0, 5.5 * M * brakes * dt);
+  const dr = dead ? undefined : d.drift;
+  if (handbrake) vf = approach(vf, 0, (dr?.handbrake ?? 5.5) * M * brakes * dt);
 
   // lateral grip is finite: ask for more and the tyres let go
   v.slip = vl;
-  const grip = (handbrake ? d.driftGrip : d.grip) * M * (v.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
+  // a car built to drift keeps sliding while the throttle is held
+  const sliding = !!dr && Math.abs(vl) > dr.from * M && Math.abs(vf) > 3 * M;
+  const held = sliding && throttle > 0.3 ? dr.slideGrip : d.grip;
+  const grip = (handbrake ? d.driftGrip : held) * M * (v.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
   vl = approach(vl, 0, grip * dt);
 
   const absVf = Math.abs(vf);
@@ -126,7 +130,10 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
 
   v.steerAngle = handling.steer(d, vf, v.steerAngle, inp.steer, dead, dt);
   let steerOmega = (vf * Math.tan(v.steerAngle)) / handling.wheelbase(d);
-  if (handbrake) steerOmega *= 1.3;
+  if (handbrake) steerOmega *= dr?.handbrakeTurn ?? 1.3;
+  else if (sliding) steerOmega *= dr.turn;
+  // full throttle into a hard turn swings its tail out
+  if (dr && throttle > 0.8 && Math.abs(inp.steer) > 0.5 && vf > dr.kickFrom * M) v.spin += Math.sign(steerOmega) * dr.kick * dt;
   v.spin = clamp(damp(v.spin, 0, 3.2, dt), -7, 7);
   v.omega = steerOmega + v.spin;
 

@@ -88,6 +88,8 @@ export class PlayerLife {
     for (const n of s.g.npcs) if (n.type.faction === 'police' && ownedBy(n, s)) n.alive = false;
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
+    // their drift car is waiting beside them
+    s.vehicleUse.parkBesideCar();
     if (loss > 0) s.addCash(-loss);
     s.messages.notify(
       kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : insured ? TEXT.notice.insurancePaid(spot.label) : TEXT.notice.patched(spot.label, loss),
