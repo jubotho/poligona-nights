@@ -3,6 +3,7 @@ import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
+import { openTo } from '../entities/ownership';
 import type { Slot } from './Slot';
 
 /** Reach for each kind of thing the player can use with the interact key. */
@@ -63,7 +64,7 @@ export class Interaction {
 
   /** What talking to them starts: their own conversation (a seller's shop), or the quest's; nothing with another player's people. */
   private dialogOf(n: Npc): string | null {
-    if (n.owner && n.owner !== this.s.id) return null;
+    if (!openTo(n, this.s)) return null;
     return n.talk || (n.tag ? this.s.quests.dialogFor(n.tag) : null);
   }
 
@@ -163,7 +164,7 @@ export class Interaction {
     const p = s.player;
     const body = s.focus();
     for (const pk of g.pickups) {
-      if (!pk.active || (pk.owner && pk.owner !== s.id)) continue;
+      if (!pk.active || !openTo(pk, s)) continue;
       const reach = p.vehicle ? p.vehicle.halfW + 1.2 * M : 1.5 * M;
       if (p.dead || p.indoor || dist(pk.x, pk.y, body.x, body.y) > reach) continue;
       const e = pk.def.effect;

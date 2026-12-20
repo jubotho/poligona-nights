@@ -1,6 +1,6 @@
 # The owner's decisions
 
-What the owner decided, when, and why; newest first. `CLAUDE.md` holds the rules
+What the owner decided, when, and why; newest first. `AGENTS.md` and `docs/architecture/` hold the rules
 these became; this file holds the reasons, so a later change can tell a firm
 decision from an accident. This is the project's memory: it lives in git, so every
 agent on every machine reads the same one.
@@ -13,6 +13,29 @@ Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
 ## 2026-12-20
+
+**The rules are one short entry and documents read when needed.** The owner had the
+project reworked so that it can grow, with agents doing the work: "проектът да може да
+расте многократно, без всяка следваща функционалност да става все по-трудна за
+разработване, особено когато се разработва от AI агенти". `CLAUDE.md` had grown to 77 KB,
+loaded into every session. Now every agent (Claude, Codex, another) starts from
+`AGENTS.md`, which `CLAUDE.md` only imports: the workflow, the key invariants and where to
+find a task. The rest is opened when the task calls for it: `docs/architecture/` (product,
+engine rules, extension points, conventions, commands, debt, roadmap) and
+`docs/guides/` (story and jobs, vehicles, a checklist for other gameplay). The same rework
+made the rules hold by test rather than by reading (`tests/imports.test.ts`: which layer
+may load which; `tests/registries.test.ts`: every id and reference in the content; a quest
+step's fields by its kind, in the types) and split what had grown too big by purpose (the
+quest handlers, the job templates, the smoke test's scenarios, the ground physics out of
+`Vehicle`). It changed nothing a player sees: the same 59 vehicles, 45 job templates and 5
+missions, the same line format and saves. The plan and the progress log of that work are
+not kept in the repository, by the owner's word ("премахни двата .мд файла"): notes about
+one task belong to its commits. Tag `main-before-extensibility` is `main` before it.
+
+**It went straight into `main`, this once.** It touches `src/net/` and the physics a browser
+runs ahead with, which by the rule goes through `multiplayer` and mp.poligona.net first. The
+owner: "направо слей в main, за да видим как е, и без друго никой не играе играта освен
+мен". The rule stands for the changes to the shared world that come after.
 
 **The main story shows the game early: mission 2 is a plane at the airport.** The owner:
 "Искам много рано главният квест да те води до летището, където трябва да караш самолет.

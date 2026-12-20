@@ -806,7 +806,8 @@ describe('DialogSystem', () => {
 
 describe('Mission content', () => {
   it('ships chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Самолетът на Бетона', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
+    // the first five, in their order: a new mission goes after them
+    expect(QUESTS.slice(0, 5).map((q) => q.title)).toEqual(['Купето от Мола', 'Самолетът на Бетона', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
       // each needs the one before it that every map plays: one played only on the city's map

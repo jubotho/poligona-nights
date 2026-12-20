@@ -1,3 +1,4 @@
+import { openTo } from '../../entities/ownership';
 import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
@@ -37,8 +38,6 @@ import { poseHose } from './fireParts';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
-/** People are drawn a little larger than life so they read from the camera's height. */
-export const PERSON_SCALE_3D = 1.28;
 /** In a room people are drawn nearly life size: there is a ceiling to measure them against. */
 const INDOOR_SCALE = 0.82;
 /** Metres round a person's feet that hold all of them, lying down included. */
@@ -359,7 +358,7 @@ export class Actors3D {
         this.group.add(pg);
       }
       // another player's quest pickups are theirs to see
-      pg.visible = !this.space && pk.active && (!pk.owner || pk.owner === me.id) && vis(pk.x, pk.y);
+      pg.visible = !this.space && pk.active && openTo(pk, me) && vis(pk.x, pk.y);
       if (!pg.visible) continue;
       pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
       const spin = pg.children[0]!;

@@ -2,6 +2,7 @@ import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
 import type { Action, ActionOf, ActionVerb } from '../data/actions';
 import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
+import { letGoPerson, ownedBy } from '../entities/ownership';
 import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
 import { clearParts } from '../systems/CarParts';
@@ -33,7 +34,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     if (a.keys) v.playerOwned = true;
   },
   drive(s, a) {
-    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && o.owner === s.id && o.driverSlot === 0);
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && ownedBy(o, s) && o.driverSlot === 0);
     if (!v) return;
     const to = s.g.world.resolveAnchor(a.to);
     sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait, !!a.lineUp);
@@ -79,25 +80,22 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   dismiss(s, a) {
     for (const n of s.g.npcs) {
-      if (n.tag !== a.tag || n.owner !== s.id) continue;
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
       stepOut(s.g, n);
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
+      letGoPerson(n);
       n.state = 'walk';
-      n.fading = true;
     }
   },
   follow(s, a) {
-    for (const n of s.g.npcs) if (n.tag === a.tag && n.owner === s.id) n.brain = 'follower';
+    for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.brain = 'follower';
   },
   despawn(s, a) {
-    for (const n of s.g.npcs) if (n.tag === a.tag && n.owner === s.id) n.alive = false;
-    for (const v of s.g.vehicles) if (v.tag === a.tag && v.owner === s.id && v.driver !== 'player') v.alive = false;
-    s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || pk.owner !== s.id);
+    for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.alive = false;
+    for (const v of s.g.vehicles) if (v.tag === a.tag && ownedBy(v, s) && v.driver !== 'player') v.alive = false;
+    s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || !ownedBy(pk, s));
   },
   ignite(s, a) {
-    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && o.owner === s.id);
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && ownedBy(o, s));
     if (!v) return;
     if (!v.onFire) v.damage(v.health + 1, false);
     if (a.seconds !== undefined) v.fireTimer = a.seconds;

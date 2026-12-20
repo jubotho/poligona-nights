@@ -2,6 +2,7 @@ import { M, dist } from '../core/math';
 import { ENCOUNTERS, JOB_TEMPLATES } from '../data/jobs';
 import type { JobTemplate } from '../data/jobs';
 import type { Npc } from '../entities/Npc';
+import { letGoPerson, ownedBy } from '../entities/ownership';
 import type { Slot } from './Slot';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../systems/JobGenerator';
 import type { Job } from '../systems/JobGenerator';
@@ -66,7 +67,7 @@ export class Encounters {
 
   private giver(): Npc | null {
     const tag = this.meeting?.job.giver.tag;
-    return tag ? (this.s.g.npcs.find((n) => n.alive && n.tag === tag && n.owner === this.s.id) ?? null) : null;
+    return tag ? (this.s.g.npcs.find((n) => n.alive && n.tag === tag && ownedBy(n, this.s)) ?? null) : null;
   }
 
   update(dt: number): void {
@@ -151,11 +152,8 @@ export class Encounters {
     if (n) {
       n.hails = 0;
       n.talk = '';
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
+      letGoPerson(n);
       n.state = 'walk';
-      n.fading = true;
     }
     this.s.quests.withdraw(m.job.quest.id);
     this.s.dialog.remove(m.job.offer.id);

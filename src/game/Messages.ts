@@ -1,5 +1,12 @@
-import type { Slot } from './Slot';
-import type { Banner, PagerMessage, Toast } from './types';
+import type { Banner, GameState, PagerMessage, Toast } from './types';
+
+/** What they need of their player: the clock, whether they can read a message now, and the pager's sound. */
+interface MessagesHost {
+  readonly g: { readonly uiTime: number };
+  readonly state: GameState;
+  readonly dialog: { readonly active: boolean };
+  readonly audio: { pager(): void };
+}
 
 /** Everything the game tells the player in text: toasts, pager messages, big banners. */
 export class Messages {
@@ -8,7 +15,7 @@ export class Messages {
   banner: Banner | null = null;
   private queue: { from: string; text: string }[] = [];
 
-  constructor(private readonly s: Slot) {}
+  constructor(private readonly s: MessagesHost) {}
 
   clear(): void {
     this.toasts = [];

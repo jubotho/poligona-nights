@@ -10,7 +10,7 @@
  *
  * The address is what the CDN says the viewer's is (`viewerOf`), an IPv6 one taken by its
  * network (`guessKey`: a home gets a whole /64 to pick from); a request sent round the CDN
- * can claim any (*Architecture debt* in CLAUDE.md).
+ * can claim any (docs/architecture/debt.md).
  */
 import { PLAYERS } from '../src/data/net';
 

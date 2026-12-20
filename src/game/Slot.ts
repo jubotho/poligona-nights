@@ -9,6 +9,7 @@ import type { SaveStats } from '../core/SaveSystem';
 import type { Vec2 } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { IntelMarker } from '../entities/Entity';
+import { letGo, letGoPerson, ownedBy } from '../entities/ownership';
 import { Player } from '../entities/Player';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
@@ -249,24 +250,20 @@ export class Slot {
       this.player.vehicle = null;
     }
     for (const o of g.vehicles) {
-      if (o.owner !== this.id) continue;
-      o.owner = 0;
+      if (!ownedBy(o, this)) continue;
+      letGo(o);
       if (o.brain?.kind === 'pursuit') o.brain.state = o.brain.state === 'deployed' ? 'deployed' : 'leaving';
       else if (o.driver !== 'player') o.alive = false;
       o.persistent = false;
-      o.tag = '';
     }
     for (const n of g.npcs) {
       if (n.hails === this.id) n.hails = 0;
-      if (n.owner !== this.id) continue;
-      n.owner = 0;
-      n.tag = '';
+      if (!ownedBy(n, this)) continue;
+      letGoPerson(n);
       n.talk = '';
-      n.brain = 'civilian';
       n.state = 'walk';
-      n.fading = true;
     }
-    g.pickups = g.pickups.filter((pk) => pk.owner !== this.id);
+    g.pickups = g.pickups.filter((pk) => !ownedBy(pk, this));
   }
 
   // =================================================================== step

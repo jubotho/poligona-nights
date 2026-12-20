@@ -23,7 +23,7 @@
  */
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import type { SaveData } from '../src/core/SaveSystem';
-import { parseSave } from '../src/core/SaveSystem';
+import { SAVE_VERSION, parseSave } from '../src/core/SaveSystem';
 import { PLAYERS } from '../src/data/net';
 import { TEXT } from '../src/data/text';
 import { isGuestName, isPassword, nameKey, weakPassword } from '../src/net/names';
@@ -349,7 +349,7 @@ export class Players {
  */
 function ownSave(data: Omit<SaveData, 'version' | 'savedAt'>, name: string, now: number): SaveData {
   const { hour: _hour, day: _day, ...own } = data;
-  return parseSave({ ...own, muted: false, name, version: 1, savedAt: now })!;
+  return parseSave({ ...own, muted: false, name, version: SAVE_VERSION, savedAt: now })!;
 }
 
 /** What a save holds, short: its time aside (it is new every time). */

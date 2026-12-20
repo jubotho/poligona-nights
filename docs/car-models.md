@@ -90,7 +90,7 @@ library in one style, even if plainer. What exists (December 2026):
 | Kenney "Car Kit" | ~45 | no | low | OBJ, FBX, glTF | free | cartoon |
 
 Sketchfab "packs" of real cars (Traffic Racer / Traffic Rider NPC vehicles, Burnout 2)
-are rips from other games: not usable (an original game; `CLAUDE.md`). Single real
+are rips from other games: not usable (see `AGENTS.md` on original assets). Single real
 cars on Sketchfab vary model to model, which is what the owner rejected.
 
 At ~3k triangles a car (today's code-drawn car is ~2k), a library like the first can

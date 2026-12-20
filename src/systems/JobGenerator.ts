@@ -5,7 +5,7 @@ import type { DialogPhoto, DialogTree } from '../data/dialogs';
 import { ENCOUNTERS } from '../data/jobs';
 import { PLACE_KINDS } from '../data/placeKinds';
 import { TEXT } from '../data/text';
-import type { JobPlace, JobSpot, JobTemplate, JobVariant } from '../data/jobs';
+import type { FilledStep, JobPlace, JobSpot, JobTemplate, JobVariant } from '../data/jobs';
 import type { QuestDef, QuestStepDef } from '../data/quests';
 import type { PhaseId } from '../data/timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
@@ -52,8 +52,6 @@ const direction = (from: Place, to: Place): string => {
 };
 
 const isSpot = (d: JobPlace | JobSpot): d is JobSpot => 'around' in d;
-/** What a job's step has that a quest's does not (`JobStep`), taken off when it is written. */
-type JobExtras = { leg?: { base: number; perKm: number }; say?: string[]; speaker?: string };
 const inHours = ([from, to]: [number, number], hour: number): boolean => (from <= to ? hour >= from && hour < to : hour >= from || hour < to);
 
 /** How likely meeting this job is now (its weight, by the part of the day and the hour); 0: not now. */
@@ -172,19 +170,25 @@ export function makeJob(t: JobTemplate, at: Place, places: PlaceSource, rng: Rng
     if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, e]) => [k, write(e, k)]));
     return x;
   };
+  /** The step with the time its `leg` gives it, if it has one. */
+  const withLeg = <S extends { within?: number }>(step: S, leg: FilledStep['leg'], i: number): S =>
+    leg ? { ...step, within: Math.round((leg.base + leg.perKm * legKm[i]!) / 5) * 5 } : step;
   // what the people asked say: a conversation of one line each, which the step waits for
   const dialogs: DialogTree[] = [];
-  const steps = (write(v.steps, 'steps') as (QuestStepDef & JobExtras)[]).map((s, i) => {
+  // the quest's steps have none of what only a job's has (`leg`, `say`, `speaker`)
+  const steps = (write(v.steps, 'steps') as FilledStep[]).map((s, i): QuestStepDef => {
+    if (s.say === undefined) {
+      const { leg, say, speaker, ...step } = s;
+      return withLeg(step, leg, i);
+    }
     const { leg, say, speaker, ...step } = s;
-    const timed: QuestStepDef = leg ? { ...step, within: Math.round((leg.base + leg.perKm * legKm[i]!) / 5) * 5 } : step;
-    if (!say?.length) return timed;
     const tree: DialogTree = {
       id: `${id}.say${i}`,
       start: 'say',
       nodes: { say: { speaker: speaker ?? '', text: line(say), choices: [{ label: TEXT.mission.heard, tone: 'accept' }] } },
     };
     dialogs.push(tree);
-    return { ...timed, dialog: tree.id };
+    return { ...withLeg(step, leg, i), dialog: tree.id };
   });
   if (missing) return null;
 

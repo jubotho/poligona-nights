@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { PERSON_SCALE_3D } from './Actors3D';
 import { batchAll } from './Batches';
 import { box, mat } from './parts';
 import { S } from './util';
+
+/** People are drawn a little larger than life so they read from the camera's height. */
+const PERSON_SCALE_3D = 1.28;
 
 /** People made of flat-coloured boxes, and their pose (walking, jumping, lying down) for a frame. */
 export interface PersonLook {

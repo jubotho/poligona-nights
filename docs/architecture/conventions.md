@@ -1,0 +1,172 @@
+# Conventions
+
+- **Where code goes.** `src/Game.ts` is the shared world only: entities, world systems,
+  step order, spawning, the players (`g.slots`). World behaviour lives in `src/systems/`
+  and loops over `g.slots` where it meets players (`g.anyoneSees`, `g.driverOf`,
+  `g.slot(id)`), never one player. One player is `src/game/Slot.ts`: their hero, input,
+  camera, police heat, quests, dialog, GPS, messages, session, each a module in
+  `src/game/`, one concern per file. A new concern gets a new module owned by `Game`
+  (world) or `Slot` (player), not new methods on them. A player's module that needs only
+  a little of its `Slot` names just that in a small interface in its own file
+  (`DistrictNotice`, `Income`, `Messages`), so a test runs it on a plain object
+  (`tests/slotHosts.test.ts`). One that uses much of the player or the world (`Gps`)
+  takes the `Slot`. A player's events go on their
+  `slot.bus`, the world's are `g.broadcast` to every bus; what a player's quest or heat
+  puts in the world carries their `owner` id, and only they meet it.
+- **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
+  helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them. On a phone
+  (`k.touch`) they keep clear of the notch (`k.inset`) and of the thumbs, and never
+  name a key: the HUD adds `[F]` to prompts only on a computer.
+- **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
+  city plus our actors and effects; `CameraRigs`: first / third person);
+  `src/render/hud/` is the HUD on the 2D canvas over it. `V` switches the view, saved
+  in localStorage; a game starts in the device's first view in `views.ts` (third
+  person). The 3D scene is in metres (`S = 1 / M`): X east, Y up, Z south.
+- **The ground.** The simulation is flat, the district is not: everything drawn in 3D
+  (and the camera) stands at `Scene3D.ground(x, z)`, the real ground from `TerrainMap`
+  (flat without Google's tiles); Google's city never moves. Never place anything at a
+  fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
+  correct it; let go `terrain.keep` metres behind the player), and smoothed: re-measuring
+  all the time shakes the whole view. Where nothing is measured yet, things stand as high
+  as the ground last measured round the player. A bridge (`bridge` on its road) has a deck
+  of its own: a car or a person steps onto it only at its ends and keeps to it, the street
+  under it keeps to the street (`Scene3D.stand`, with the thing that stands).
+- **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
+  what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
+  the sky's tint). The camera itself is never moved by Google's city, only by the map's
+  walls (`world.raycast` in the rig): moved by trees, lamps and barriers it jumped about.
+- **Rooms.** A room behind a door stays where it really is, inside the real building
+  (`world/RoomPlacement.ts` puts its door on the wall of the mapped place that holds the
+  room, opens onto open pavement and is nearest the place and a street; `faces` in its
+  data when the real entrance is elsewhere; you stand 2.4 m out to go in), so
+  the map, the GPS and the street keep working. `indoor` on an entity names the room it is
+  in ('' = the street): the physics keeps it within that room's walls and furniture, only
+  people in the same place meet or are drawn, and the 3D view hides Google's city and
+  draws the room (`render/three/Room3D.ts`). Outside, each door gets an entrance of ours
+  (a glass porch, an awning, a lit sign with its `label`), and Google's city is cleared
+  from a small box in front of the nearest one (`render/three/cityCut.ts`). Going in and out, and the people who work
+  there, are `game/Indoors.ts`; the cars the player buys are `game/Garage.ts`, kept in the save.
+- The 3D view installs `camera.projector` on the local slot's camera (`main.ts`); a slot
+  with no view (the game server) sees a `viewCone`. Gameplay code goes through
+  `camera.screenToWorld / worldToScreen / isVisible / viewBounds`. `isVisible` is a view
+  cone out to the draw distance; `viewBounds` is the whole square around the camera:
+  ask "can the player see this" with `isVisible`, never the bounds.
+- Turning the view (the captured mouse, a finger's drag) arrives as `input.turn` and
+  writes only `player.lookYaw / lookPitch` (intent, in `PlayerControls`). W walks along
+  the yaw. Crashes and blasts shake the view through `camera.addTrauma`.
+- Aerial imagery is optional at runtime: `world.imagery` is null when it has not been
+  baked or with `?imagery=off`; the maps then draw the OSM vector map.
+  `manifest.json` `offset` calibrates the photos against the street data.
+- World units are pixels at `PX_PER_METER = 14`; write gameplay constants in metres
+  times `M` (`import { M } from './core/math'`). Y grows south, north is up.
+- Quest and payphone locations are **anchors** resolved by `WorldMap.resolveAnchor`
+  (road names, landmark names, relative map positions snapped to the road graph).
+  Never hardcode raw world coordinates in `src/data/`. Named anchors may list
+  alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
+  them a `rel` fallback for the procedural map. Two places of one name (two branches of
+  a chain) are told apart by their mapped street: `{ kind: 'landmark', name, street }`.
+- **The story stays in its district as the map grows.** `bbox` of `mapArea.json` is the
+  district (the map in git, which tests and `smoke` play on); a wider map only adds
+  city round it. A named anchor is looked for in the home district, then the district,
+  then the rest of the city (`findLandmark`, `Anchors.ts`), and a `rel` anchor is
+  measured in the district, so no place of the story moves when the map is widened.
+  A mission goes past the district only to places named in data (an airport's `spots`:
+  `{ kind: 'airport' }` anchors), listed in its `needs`: a map that does not hold them
+  does not play it (`storyOn`, `g.story`; a browser is told it by its payphone), so the
+  district's map, the tests and `smoke` play the rest of the story as before.
+  Past the photos' edge the maps draw the street data.
+- **The map is baked, in cells.** The world is built once, by the bake: `new
+  WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
+  `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only
+  those: the game server and a game alone read every cell (`WorldMap.fromData`), which
+  works nothing out again. So what shapes the world (`osmTags`, `ROAD_WIDTHS`,
+  `streetLights`, parking) takes effect at the next bake, which every build runs. A
+  street, building or area has one id across the cells it lies in; a land area wider
+  than `MAP_CELLS.wideArea` cells is cut into a piece a cell, each an area of its own.
+- **A player's browser holds only the map round them** (`WorldMap.streamed`,
+  `world.partial`): `MapStream` loads the cells coming into reach and lets go of the ones
+  left behind, so the map can be a city. Code that runs in a browser (the view, the HUD,
+  prediction) asks the world about near things only (the grids, `lampsNear`,
+  `isInsideBuilding`…), never keeps one of its lists (`world.roads`…: they change, `rev`
+  says when), and never asks for a route, an anchor or a place by name: those are the
+  game server's, which holds the whole map and tells the browser (the GPS path, the
+  street name, `WorldTold`, a quest step's marker and place name: `ActiveQuest.told`);
+  `world.asks` counts such questions and `smoke` checks it stands still once joined. A
+  streamed map builds its road graphs only if asked, of what it holds then (the streets
+  behind the menu). A page that meets a server of another build (`__BUILD__`, the commit, told in `welcome`)
+  loads the newest page once, by an address no cache kept (`?v=`). A page that loses its line (a phone's
+  page back from the background: one silent for `NET.silent` on screen is taken for lost) loads
+  again only once it is on screen and our server answers (`core/Reload.ts`: else the phone gives
+  the browser's offline copy), and goes straight back in under its name. A page waits for our server's map and never asks anyone else for one
+  while the server is only slow or starting again; a piece asked for under another
+  bake's id is refused (409) and the page loads itself again. While a cell right round
+  the player is still to come the map is `settling`, and the ground is not measured.
+- Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
+  (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
+  over/underpasses become real junctions in `linkCrossings`; road islands are bridged
+  in `WorldMap`.
+- Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`), never
+  the true one, unless an officer currently has line of sight.
+- Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only
+  observe events and the `QuestHost` interface (`src/systems/quest/context.ts`). `QuestSystem`, its
+  handlers in `src/systems/quest/`, `DialogSystem` and `JobGenerator` stay free of DOM, `Game`
+  and `src/game/` imports, types too, so they are unit-testable against a fake host.
+- **The shared world.** A player plays only in the one shared world (`g.shared`: no
+  rooms, no accounts, a name): the menu has one button (`session.sharedOnly`). Playing
+  alone (`g.solo`: it pauses) is only for automated runs, `?solo=1` (`smoke`,
+  `showroom`), which step the game with no server, on the whole map; never offer it to
+  a player. The game server
+  (`server/sharedWorld.ts`) steps the same `Game` headless; each browser is a `Seat`
+  (`net/Seat.ts`) that sends one `StepCmd` of held commands per step plus `Intent`s (its
+  steps are tied to the world's: every step of the world plays the next of the player's,
+  come or not; one that comes after its step is never played late, the server takes its
+  keys; the browser steps a little faster or slower to stay just ahead, `net/Pacing.ts`,
+  by the `lead` each snapshot tells; never move a player's steps to make up for a line), and
+  gets snapshots of what changed around it (`net/snapshot.ts`), each car with the
+  controls it is driven with. The browser (`net/SharedClient.ts`, in place of
+  `Game.step`) moves its own car or hero and the cars near it (`NET.predict`) on ahead,
+  in the present, with the server's own physics: `PhysicsSystem.predictGroup` runs the
+  very routines `step` runs (`moveCars`, `meetCars`), only with no damage and with the
+  knocks felt and heard at once, so change how cars move there and nowhere else. Once a
+  step the newest snapshot puts those cars back where the server had them and this
+  player's steps since are played again (`net/Prediction.ts`); what that moves glides
+  away in the view (`ox/oy/oa` on an `Entity`), never drawn inside another car.
+  A browser's slots carry the server's ids (`SlotOptions.id`: its own from `welcome`, the others' from their rows), so `driverSlot` and `owner` mean the same on both sides. `net/Mirror.ts` draws everything further a moment in the past, names over the players
+  (`render/three/NameTags3D.ts`); a car passing between the two glides, never jumps.
+  A stall must show as a moment's stillness, never as time going back: the server makes
+  up the steps it missed (`server/pace.ts`), and a browser tells the server's time from
+  an average of when snapshots came (`NET.clock`), never from one that came late.
+  A player's progress is the server's: their name and password (or their device's key for
+  the name; a guest's, the key alone) bring it from the store (`server/players.ts`), written while they play and when
+  they go, with where they are (`game/Whereabouts.ts`: on foot, at a room's door, or behind
+  the wheel of their own car, so they come back there after closing the page or a restart
+  of the server); nothing a browser keeps ever goes to the server as progress. Only the
+  server moves the hour.
+- **The save's version.** `parseSave` (`src/core/SaveSystem.ts`) finds the version, migrates,
+  then cleans, and refuses a version it does not know. A new optional field needs no new
+  version, only its line in `cleanSave`. When what is already kept changes its meaning or shape:
+  1. Raise `SAVE_VERSION` and add to `MIGRATIONS` the step from the version before. It is a
+     pure function that gives a new object and checks what it reads. Earlier steps stay.
+  2. Change `SaveData` and `cleanSave`. Stamp `SAVE_VERSION` wherever a save is written, and
+     leave the storage key as it is, `-v1` included.
+  3. In `tests/save.test.ts` keep what the old fixtures hold, change the exact JSON they are
+     read as, and add a fixture of the new version.
+  4. Plan the way back before shipping. An older build refuses what the new one wrote, so
+     after a rollback the server may refuse those players. In solo play, `continueGame`
+     treats an unreadable save as missing and `newGame` clears it. Preserve a copy first.
+- **Hosting.** The page, the tiles and the game server all live on one machine
+  (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
+  Manager only), deployed by pushing a branch
+  listed in `server/deploy/sites.json`; how it works: `README.md`, *The game server*.
+  A site with an `origin` is reached through a CDN (CloudFront, `npm run cdn`), which
+  keeps an answer as long as its Cache-Control says and at most `cdn.maxDays`: so how
+  long anything may be kept is said only by the machine (Caddy's headers in
+  `caddyfile.mjs`, the game server's own; `s-maxage` is for the CDN alone). A file with
+  no version in its name says nothing, or `no-cache`: never give one a long life. A file
+  named by its content's hash (`name.<8 hex>.ext`: the people, the sounds; `HASHED` in
+  `server/deploy/hashed.mjs`) is kept for good, and a build that changes it renames it.
+- `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
+  (and `window.__client`, this browser's side of the shared world)
+  expose the running game for debugging and browser automation (`window.__stream`: what
+  keeps the map loaded round the player); `__game.step(1 / 60)` in a loop fast-forwards
+  the simulation.

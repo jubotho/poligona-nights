@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "server", "scripts/places", "scripts/loadtest", "scripts/whatsnew", "scripts/writers", "vite.config.ts"]
+  "include": ["src", "tests", "server", "scripts/places", "scripts/loadtest", "scripts/map", "scripts/players", "scripts/whatsnew", "scripts/writers", "vite.config.ts"]
 }

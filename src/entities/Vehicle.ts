@@ -1,16 +1,18 @@
-import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
+import { M, clamp01, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
-import { MOTORBIKES } from '../data/bikes';
-import { ICE } from '../data/frost';
+import { vehicleProfile } from '../data/vehicleProfile';
+import type { VehicleProfile } from '../data/vehicleProfile';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
-import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
 import { fly, newFlight } from './flight';
 import type { Flight } from './flight';
+import { driveRoad, rideBike } from './groundRide';
 import { newHose, slewHose } from './hose';
 import type { Hose } from './hose';
 import type { Npc } from './Npc';
+
+export { engineRevs, steerLock, turnSpeed } from './groundRide';
 
 export interface DriveInput {
   /** -1 (reverse / brake when rolling forward) … 1 (accelerate). */
@@ -84,26 +86,6 @@ export interface Dent {
   depth: number;
 }
 
-/** The engine's revs (0.18 idle .. about 1) and gear at a speed (px/s) and throttle: a pretend gearbox, for the sound. */
-export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rpm: number; gear: number } {
-  const r = clamp01(Math.abs(speed) / (d.maxSpeed * M));
-  const gears = d.engine.gears ?? 4;
-  const gear = Math.min(gears - 1, Math.floor(r * gears));
-  return { rpm: 0.18 + (r * gears - gear) * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, gear };
-}
-
-/** A car's steering lock (radians) at a speed (px/s): it shrinks the faster it goes. Not a bike's (`bikeSteer`). */
-export const steerLock = (d: VehicleDef, speed: number): number => d.steer / (1 + Math.pow(Math.abs(speed) / (9 * M), 1.5));
-/** A car's wheelbase as its steering reads it (px). */
-const carWheelbase = (d: VehicleDef): number => d.length * M * 0.6;
-
-/** The fastest a car may go (px/s) and still turn a circle of `radius` (px) on its lock; 0 when not even at a crawl. */
-export function turnSpeed(d: VehicleDef, radius: number): number {
-  const need = Math.atan(carWheelbase(d) / Math.max(radius, 1));
-  if (need >= d.steer) return 0;
-  return 9 * M * Math.pow(d.steer / need - 1, 2 / 3);
-}
-
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
@@ -111,10 +93,13 @@ export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['fac
   };
 }
 
+/** One fixed step of a way of moving. It changes the vehicle's transform and motion, nothing else in the world. */
+type Move = (v: Vehicle, dt: number) => void;
+const MOVES: Record<VehicleProfile['movement'], Move> = { road: driveRoad, bike: rideBike, flight: fly };
+
 /**
- * Arcade 2D car: throttle / brake along the heading, limited lateral grip (so it
- * slides and drifts when asked for more than the tyres give), bicycle-model
- * steering, plus a free "spin" term fed by collision impulses.
+ * Anything that is driven, ridden or flown: its state, and the timers every kind has.
+ * How it moves is in `groundRide.ts` (cars, lorries, bikes) and `flight.ts` (planes).
  */
 export class Vehicle extends Entity {
   readonly kind = 'vehicle' as const;
@@ -176,6 +161,8 @@ export class Vehicle extends Entity {
   readonly flight: Flight | null;
   /** A water cannon on its roof (`entities/hose.ts`); null for everything else. */
   readonly hose: Hose | null;
+  /** The physics it moves by, chosen once from its profile. */
+  private readonly move: Move;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
@@ -223,6 +210,7 @@ export class Vehicle extends Entity {
     this.health = def.health;
     this.flight = def.plane ? newFlight() : null;
     this.hose = def.hose ? newHose(def.hose) : null;
+    this.move = MOVES[vehicleProfile(def).movement];
   }
 
   override beginStep(): void {
@@ -287,98 +275,6 @@ export class Vehicle extends Entity {
     if (this.hornTimer > 0) this.hornTimer -= dt;
     if (this.impactCooldown > 0) this.impactCooldown -= dt;
     if (this.hose) slewHose(this, dt);
-    // a plane flies by its own physics
-    if (this.flight) return fly(this, dt);
-    const d = this.def;
-    const cos = Math.cos(this.angle),
-      sin = Math.sin(this.angle);
-    let vf = this.vx * cos + this.vy * sin;
-    let vl = -this.vx * sin + this.vy * cos;
-    const inp = this.input;
-    const dead = this.wreck || this.onFire;
-    const engineHealth = this.healthFrac < 0.3 ? 0.78 : 1;
-    const maxV = d.maxSpeed * M * engineHealth * (this.surface < 1 ? 0.72 : 1);
-    const throttle = dead ? 0 : clamp(inp.throttle, -1, 1);
-    // on ice the tyres hold little: the engine spins them, the brakes lock them, the car slides on
-    const ice = this.ice;
-    const pull = 1 - (1 - ICE.pull) * ice,
-      brakes = 1 - (1 - ICE.brake) * ice;
-    // a bike's front wheel up in the air: it pulls a little less at the balance point
-    const accel = d.accel * M * engineHealth * pull * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
-    const parkedBrake = this.driver === 'none';
-
-    this.braking = false;
-    this.reversing = false;
-    if (throttle > 0) {
-      if (vf < -0.4 * M) {
-        vf = approach(vf, 0, d.brake * M * brakes * dt);
-        this.braking = true;
-      } else if (vf < maxV) {
-        const r = clamp01(vf / maxV);
-        vf += accel * throttle * (1 - r * r * r) * dt;
-      }
-    } else if (throttle < 0) {
-      if (vf > 0.5 * M) {
-        vf = approach(vf, 0, d.brake * M * brakes * -throttle * dt);
-        this.braking = true;
-      } else {
-        this.reversing = true;
-        // reverse pulls nearly as hard as first gear, easing off near its top speed
-        const r = clamp01(-vf / (d.reverseSpeed * M));
-        if (r < 1) vf += accel * 0.9 * throttle * (1 - r * r) * dt;
-      }
-    }
-    if (inp.brake > 0 && !dead) {
-      vf = approach(vf, 0, d.brake * M * brakes * inp.brake * dt);
-      this.braking = Math.abs(vf) > 0.3 * M || inp.brake > 0.5;
-    }
-    // rolling resistance, engine braking and rough ground
-    // a bike down on its side scrapes to a stop
-    const coast = this.fallen ? MOTORBIKES.throw.bikeSlide : (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
-    vf = approach(vf, 0, coast * M * (1 - (1 - ICE.coast) * ice) * dt);
-    vf -= vf * 0.05 * dt;
-    if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
-
-    const handbrake = inp.handbrake && !parkedBrake;
-    if (handbrake) vf = approach(vf, 0, 5.5 * M * brakes * dt);
-
-    // lateral grip is finite: ask for more and the tyres let go
-    this.slip = vl;
-    const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
-    vl = approach(vl, 0, grip * dt);
-
-    const absVf = Math.abs(vf);
-    const slideMs = Math.abs(this.slip) / M;
-    let skid = clamp01((slideMs - 1.7) / 4.5);
-    if (handbrake && absVf > 3.5 * M) skid = Math.max(skid, 0.75);
-    if (this.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
-    this.skid = this.surface < 1 ? skid * 0.5 : skid;
-
-    let wheelbase: number;
-    if (d.bike) {
-      // a bike leans into the turn, and the lean makes it (entities/bikeRide.ts)
-      this.steerAngle = bikeSteer(d, vf, this.steerAngle, dead ? 0 : inp.steer, dt);
-      wheelbase = bikeWheelbase(d) * M;
-    } else {
-      // steering: lock shrinks with speed
-      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * steerLock(d, absVf), 3.6 * dt);
-      wheelbase = carWheelbase(d);
-    }
-    let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
-    if (handbrake) steerOmega *= 1.3;
-    this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
-    this.omega = steerOmega + this.spin;
-
-    this.vx = cos * vf - sin * vl;
-    this.vy = sin * vf + cos * vl;
-    this.angle += this.omega * dt;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.speed = vf;
-
-    // pseudo gearbox for the engine note
-    const revs = engineRevs(d, absVf, throttle);
-    this.gear = revs.gear;
-    this.rpm = damp(this.rpm, dead ? 0 : revs.rpm, 9, dt);
+    this.move(this, dt);
   }
 }

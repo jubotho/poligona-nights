@@ -1,0 +1,125 @@
+# Story missions, street jobs and new objectives
+
+Pick the cheapest one that fits:
+
+| You want | Add | Code? |
+| --- | --- | --- |
+| a written mission with its own characters, offered on a payphone | a `StoryQuestDef` in `QUESTS` (`src/data/quests.ts`) | no |
+| a small errand that fills itself in from the real map, again and again | a `JobTemplate`, or a variant of one, in a group of `src/data/jobs/` | no |
+| many errands written by Claude | the writers' room (`README.md`, *The writers' room*) | no |
+| something the player has never been asked to do | a step kind: a handler in `src/systems/quest/`, listed in `STEP_HANDLERS` | yes |
+| something new that happens to the world or the player | a verb in `Action` (`src/data/actions.ts`) | yes |
+
+Missions and jobs run on the same machine (`QuestSystem`) with the same steps and verbs.
+Before adding code, read `QuestStepDef`: a condition (`onFoot`, `by`, `within`, `maxKmh`,
+`hidden`…) on an existing step often does it.
+
+## A story mission
+
+Example: `yellow_cab_hustle` in `src/data/quests.ts`, with its offer `offer_cab` in
+`src/data/dialogs.ts` and its characters in `src/data/characters.ts`.
+
+1. Add the characters (`CharacterDef`, the portrait is drawn from its `portrait`).
+2. Add the offer to `DIALOGS`. Between its choices it needs all four tones: `accept`, `push`,
+   `ask` and `decline`. The accepting node runs `{ do: 'startQuest', quest }`.
+3. Append the mission to `QUESTS`, with at least three steps. `requires` names the last
+   mission before it that has no `needs`.
+4. Run `npm test -- tests/registries.test.ts tests/quest.test.ts`. The first five titles are pinned. Later missions pass by meeting the same content rules.
+
+Keep to these:
+- A place is a named anchor with a `rel` fallback, never coordinates. The kinds and the `snap`
+  values are `AnchorSpec` in `src/world/WorldMap.ts`.
+- The story stays in its district. A place past it goes in `needs`, as in `vip_jet`.
+- Payphones stand more than 60 m apart.
+- A car the mission cannot lose goes in `protect`.
+- What the player reads is Bulgarian, and nobody is hurt.
+
+## A street job
+
+Example: `hot_delivery` (one step) or `lost_thing` (a search) in `src/data/jobs/errands.ts`.
+
+For a delivery with a photo, start with `hot_delivery`. Its `GO_TO_LOCATION` at `$to` means
+the parcel has arrived. Follow it with `PHOTO_OF` from `photo_course` in `src/data/jobs/games.ts`,
+using the same `$to` and a radius that leaves room to frame the destination. The variant’s `limit` covers both steps, so leave time for the photo.
+
+Choose the group by what the job is mostly about. It only helps people find the job: the game
+reads them all as one list.
+
+| File in `src/data/jobs/` | The job is |
+| --- | --- |
+| `errands.ts` | an everyday favour close by: a lift, something carried, fetched or found |
+| `visits.ts` | a favour with something to do at a stop: wait while they shop, start a car, look a place over |
+| `trips.ts` | about one certain place: far away, in another district, or of one name or cuisine |
+| `games.ts` | a challenge or a little story: a riddle, pictures, people to ask, a car to follow, a race |
+
+`places.ts` holds the lists of place kinds that jobs share. The types, `ENCOUNTERS` and the
+joined list `JOB_TEMPLATES` are in `src/data/jobs.ts`. A group takes only `import type` from it,
+since it loads the groups.
+
+**The order is part of the game.** A seed picks by position and weight, so moving an entry
+changes what the same seed gives.
+
+- Add a template at the end of its group. Do not sort templates, variants or lists of lines, and
+  do not move a template to another group to tidy up.
+- A new group is a new file, imported in `src/data/jobs.ts` and spread in `JOB_TEMPLATES` after the
+  other groups and before `WRITTEN.templates`.
+- `WRITTEN.templates`, the jobs kept from the writers' room, always come last.
+- Any new job shifts later picks for a seed. That is expected. A reorder with no new job is not.
+
+When writing it:
+
+- `places` are picked by kind and distance, at most `JOB_REACH` (3 km) from the place they are
+  measured from. The kinds are in `src/data/placeKinds.ts`.
+- In a step, `$to` is a place, `$giver` where the person stands, `@giver` the person and
+  `@thing` a tag of this job. In a text, `{to}`, `{name}`, `{item}` and `{reward}` are filled in.
+  The comment at the top of `src/data/jobs.ts` lists them all.
+- A line that needs a fact not always known (`{to.closes}`) also needs a version without it.
+- Prefer a new variant to a new template when the same person asks for nearly the same thing.
+
+## A new objective
+
+Example: `WAIT_AT` (polled each step) or `PHOTO_OF` (done by an event).
+
+1. Name it in `QuestStepType` and say in `StepTakes` which fields it must and may have. A new
+   field goes in `KindFields`, or in `StepBase` when every kind reads it, with a comment. Numbers
+   go in `QUEST_TUNING`, hints in `TEXT.mission.hints`. Default durations are in `HOLD` in
+   `src/systems/quest/context.ts`. Declare required targets in `STEP_TARGETS` in
+   `tests/registries.test.ts` and cover invalid inputs in `tests/quest-types.test.ts`.
+2. Write its `check`, `marker` and, if needed, `events` in the file of `src/systems/quest/` that
+   fits: `locations.ts`, `vehicles.ts`, `encounters.ts` or `driving.ts`. Name the kind in that
+   file's `Pick` and at the end of `STEP_HANDLERS` (`src/systems/QuestSystem.ts`). What several
+   files use is in `context.ts`. A handler sees the world only through `QuestHost`
+   (`context.ts`). A new question to the world is a method there, answered in
+   `src/game/StoryHost.ts` and in the `FakeHost` of `tests/quest.test.ts`.
+3. Keep progress in plain fields of `ActiveQuest` (`context.ts`), reset in `enterStep`. The server runs the
+   step and tells the browser its marker and hint. A field the HUD must read is also sent: `Me.quest`
+   in `src/net/protocol.ts`, `snapshot.ts` and `Mirror.ts`.
+4. Use it in a mission or a job: a test fails while a step kind is unused.
+5. If Claude may write jobs with it, add it to `WRITERS` in `scripts/writers/check.ts` and
+   explain it in `scripts/writers/brief.ts`.
+
+A new verb is a line in `Action` and a function in `ACTIONS` (`src/game/Actions.ts`). It acts for
+one player: what it spawns carries `owner: s.id`, and it touches only what is theirs.
+
+## Test it
+
+- `tests/quest.test.ts`: the state machine, ids, dialogs and real places. A new step kind gets a case.
+- `tests/jobs.test.ts`: every template and variant on the real district.
+- `tests/registries.test.ts`: ids and targets, every group joined in its own order, written jobs last.
+- `tests/errands.test.ts`: cars sent by `drive`, `FOLLOW` and `RACE`.
+
+## See it
+
+Run `npm run dev`, open `http://localhost:5173/?solo=1&google=off`, start a game, then in the console:
+
+```js
+__me.quests.completed.add('yellow_cab_hustle')   // what the mission requires
+__me.quests.start('panelka_shakedown')           // skips the payphone and the offer
+
+// Try this separately, when no mission is running.
+__me.encounters.reset()
+__me.encounters.meet(8, 60, false, 'lost_thing') // someone near asks for this job
+```
+
+`meet` returns null while a quest runs or when no fitting place is near. Answer the payphone at
+least once by hand, since `start` skips the offer. `vip_jet` needs the city's map.

@@ -10,6 +10,7 @@ import { SaveSystem } from '../src/core/SaveSystem';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { SharedClient } from '../src/net/SharedClient';
+import { VR } from '../src/net/vehicleRow';
 import { NET } from '../src/data/net';
 import { TEXT } from '../src/data/text';
 import type { Intent } from '../src/game/Intents';
@@ -150,7 +151,7 @@ describe('the shared world', () => {
     const s1 = a.snapshot(g, news())!;
     expect(s1.me.body[0]).toBe(a.slot!.player.id);
     expect(s1.p.map((p) => p[2])).toEqual(['Боби']);
-    expect(s1.v.some((v) => v[0] === a.slot!.player.vehicle!.id)).toBe(true);
+    expect(s1.v.some((v) => v[VR.id] ===a.slot!.player.vehicle!.id)).toBe(true);
     expect(s1.vNew.length).toBeGreaterThan(0);
     expect(s1.ack).toBe(60);
     // the second snapshot describes only what is new; parked cars that did not move are not repeated

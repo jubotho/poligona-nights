@@ -54,8 +54,9 @@ const DRIVE: Record<Size, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' 
   super: { mass: 1600, maxSpeed: 62, reverseSpeed: 22, accel: 16, brake: 27, grip: 34, driftGrip: 8.5, steer: 0.6, health: 125, engine: { idle: 55, range: 270, rough: 0.2, gears: 7, crackle: 0.5, loud: 1.25 } },
 };
 
-function car(o: {
+export function car(o: {
   id: string;
+  category?: VehicleDef['category'];
   name: string;
   size: Size;
   /** Length, width, height, wheelbase (m). */
@@ -76,6 +77,7 @@ function car(o: {
   const suv = o.shape.kind === 'suv';
   const drive = { ...DRIVE[o.size], ...o.drive };
   return {
+    ...(o.category ? { category: o.category } : {}),
     id: o.id, name: o.name, seats: o.seats, length, width, ...drive, engine: { ...drive.engine, recorded: o.recorded },
     horn: pickBy(o.id, HORNS[o.size]),
     colors: o.colors,

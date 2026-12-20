@@ -1,0 +1,292 @@
+import type { JobTemplate } from '../jobs';
+import { CHECKPOINTS, FOOD, SHOPS_AND_STOPS } from './places';
+
+/** Everyday favours close by: a lift, something carried, fetched or found. */
+export const ERRANDS: JobTemplate[] = [
+  {
+    id: 'ride_home',
+    weight: 3,
+    giver: { who: [{ npc: 'pensioner', character: 'baba_pena' }, { npc: 'pensioner', character: 'dyado_kolyo' }], at: SHOPS_AND_STOPS },
+    places: { to: { kinds: ['block'], from: 'giver', min: 250, max: 900, snap: 'curb' } },
+    title: ['Ще ме закараш ли?', 'До вкъщи'],
+    tagline: ['Торбите са тежки, а автобусът пак закъснява.', 'Пет минути с кола, половин час пеша.'],
+    yes: 'Качвай се',
+    no: 'Не мога сега',
+    thanks: ['Ти си злато! Чакай да си взема торбите.', 'Ех, бог да те поживи. Тръгваме.'],
+    bye: ['Нищо, ще почакам автобуса.', 'Добре, добре. Младите все бързат.'],
+    failText: ['{name} си хвана автобуса.'],
+    reward: { base: 120, perKm: 180 },
+    variants: [
+      {
+        weight: 3,
+        ask: [
+          'Миличко, ще ме закараш ли до {to}? Автобусът пак го няма, а торбите са тежки. Ще ти дам {reward}.',
+          'Ох, краката ме болят. Живея в {to} — ще ме метнеш ли? Имам {reward} за бензина.',
+        ],
+        steps: [
+          {
+            type: 'DELIVER_VEHICLE', at: '$to', radius: 8, withNpc: '@giver',
+            text: 'Закарай {name} до {place}',
+            onStart: [{ do: 'follow', tag: '@giver' }],
+            onDone: [{ do: 'dismiss', tag: '@giver' }],
+          },
+        ],
+        completeText: ['Пристигнахме! Ето, за бензина. И карай внимателно.', 'Благодаря ти, миличко. Като внуче си ми.'],
+      },
+      {
+        // in a hurry: the doctor will not wait
+        weight: 1,
+        places: { to: { kinds: ['hospital', 'clinic'], from: 'giver', min: 300, max: 1000, snap: 'curb' } },
+        ask: ['Имам час при лекаря в {to} след малко, а закъснявам! Ако ме закараш навреме, ще ти дам {reward}.'],
+        steps: [
+          {
+            type: 'DELIVER_VEHICLE', at: '$to', radius: 9, withNpc: '@giver',
+            text: 'Закарай {name} до {place} навреме — {time}',
+            onStart: [{ do: 'follow', tag: '@giver' }],
+            onDone: [{ do: 'dismiss', tag: '@giver' }],
+          },
+        ],
+        completeText: ['Точно навреме! Докторът даже не забеляза, че тичах.'],
+        pay: 1.6,
+        limit: { base: 50, perKm: 110 },
+      },
+      {
+        // changes their mind on the way
+        weight: 1,
+        places: { to2: { kinds: ['block'], from: 'to', min: 200, max: 600, snap: 'curb' } },
+        ask: ['Ще ме закараш ли до {to}? Ще ти дам {reward}, честна дума.'],
+        steps: [
+          {
+            type: 'DELIVER_VEHICLE', at: '$to', radius: 8, withNpc: '@giver',
+            text: 'Закарай {name} до {place}',
+            onStart: [{ do: 'follow', tag: '@giver' }],
+            onDone: [{ do: 'message', from: '{who}', text: 'Ой, чакай! Сетих се, че днес съм на гости у дъщеря ми — на {to2}. Ще те черпя отгоре!' }],
+          },
+          {
+            type: 'DELIVER_VEHICLE', at: '$to2', radius: 8, withNpc: '@giver',
+            text: 'Карай {name} до {place}',
+            onDone: [{ do: 'dismiss', tag: '@giver' }],
+          },
+        ],
+        completeText: ['Извинявай за обиколката. Ето, ей толкова отгоре — заслужи си ги.'],
+        pay: 1.5,
+      },
+    ],
+  },
+  {
+    id: 'hot_delivery',
+    weight: 2,
+    giver: { who: [{ npc: 'civilian', character: 'misho' }], at: FOOD },
+    places: { to: { kinds: ['block'], from: 'giver', min: 300, max: 1000, snap: 'curb' } },
+    items: ['пицата', 'баницата', 'мусаката', 'кутията с кюфтета', 'лазанята'],
+    title: ['Гореща доставка', 'Докато е топла'],
+    tagline: ['Разносвачът е болен, а поръчките не чакат.'],
+    yes: 'Давай я',
+    no: 'Друг път',
+    thanks: ['Супер! Ето я. Карай, но не я разклащай.'],
+    bye: ['Ясно. Ще я занеса сам, като затворя.'],
+    failText: ['{item} изстина. {name} връща парите на клиента.'],
+    reward: { base: 100, perKm: 200 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Разносвачът ми се разболя, а {item} трябва да стигне до {to}, докато е топла. Ще я занесеш ли? {reward} са твои.',
+          'Имам поръчка за {to}, а няма кой да я носи. Ако {item} стигне топла — {reward}. Става ли?',
+        ],
+        steps: [{ type: 'GO_TO_LOCATION', at: '$to', radius: 7, text: 'Занеси {item} до {place}, докато е топла — {time}' }],
+        completeText: ['Клиентът се обади — {item} пристигна топла. Браво!', 'Петица от клиента! Ела пак, имам още поръчки.'],
+        limit: { base: 60, perKm: 100 },
+      },
+    ],
+  },
+  {
+    id: 'parcel_pickup',
+    weight: 2,
+    phases: ['sunrise', 'day', 'sunset'],
+    giver: { who: [{ npc: 'civilian', character: 'lili' }], at: ['block'] },
+    places: { from: { kinds: ['parcel_locker'], from: 'giver', min: 200, max: 900, snap: 'curb' } },
+    title: ['Пратката на Лили'],
+    tagline: ['Три деца, един асансьор, нула свободни ръце.'],
+    yes: 'Ще ти я донеса',
+    no: 'Нямам време',
+    thanks: ['Спасяваш ме! Кодът ти го пратих на телефона.'],
+    bye: ['Няма нищо, ще взема децата и ще отидем заедно…'],
+    failText: ['Пратката се върна при подателя.'],
+    reward: { base: 80, perKm: 220 },
+    variants: [
+      {
+        weight: 1,
+        ask: ['Пратката ми чака в {from}, а съм сама с трите деца. Ще ми я донесеш ли? Ще ти дам {reward}.'],
+        steps: [
+          { type: 'GO_TO_LOCATION', at: '$from', radius: 6, text: 'Вземи пратката на {name} от {place}' },
+          { type: 'GO_TO_LOCATION', at: '$giver', radius: 5, text: 'Донеси пратката на {name} при {place}' },
+        ],
+        completeText: ['Точно това чаках! Децата ще са щастливи — вътре е новият им конструктор.'],
+      },
+    ],
+  },
+  {
+    id: 'lost_thing',
+    weight: 2,
+    phases: ['sunrise', 'day', 'sunset'],
+    giver: {
+      who: [{ npc: 'civilian', character: 'teodora' }, { npc: 'pensioner', character: 'dyado_kolyo' }, { npc: 'civilian', character: 'lili' }],
+      at: ['block'],
+    },
+    places: {
+      thing: { around: 'giver', min: 25, max: 65, snap: 'curb' },
+      area: { around: 'thing', min: 4, max: 14, snap: 'none' },
+    },
+    items: ['ключа от входа', 'телефона', 'портмонето', 'шала', 'плюшеното мече на детето'],
+    title: ['Изгубено', 'Детектив от блока'],
+    tagline: ['Някъде из двора. Сигурно.'],
+    yes: 'Ще потърся',
+    no: 'Съжалявам',
+    thanks: ['Благодаря! Беше някъде там — между колите и пейките.'],
+    bye: ['Добре… Ще търся сам до вечерта.'],
+    failText: ['{name} се отказа да търси.'],
+    reward: { base: 120, perKm: 0 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Изгубих {item} някъде тук, из двора. Ще ми помогнеш ли да потърся? Ще черпя {reward}.',
+          'Олеле, къде ми е {item}?! Някъде из двора трябва да е. Помогни ми да го намеря — {reward} са твои.',
+        ],
+        steps: [
+          {
+            type: 'FIND_ITEM', at: '$area', radius: 22, tag: '@thing',
+            text: 'Намери {item} на {name} — някъде в кръга',
+            onStart: [{ do: 'spawnPickup', tag: '@thing', pickup: 'lost_item', at: '$thing' }],
+          },
+          { type: 'GO_TO_LOCATION', at: '$giver', radius: 4, text: 'Върни {item} на {name}' },
+        ],
+        completeText: ['Ето го! Ти си истински детектив.', 'Благодаря ти! Без теб щях да търся до вечерта.'],
+      },
+    ],
+  },
+  {
+    id: 'three_points',
+    weight: 2,
+    giver: { who: [{ npc: 'tracksuit', character: 'vanko' }], at: ['fuel', 'charging_station', 'car_wash'] },
+    places: {
+      a: { kinds: CHECKPOINTS, from: 'giver', min: 250, max: 600, snap: 'road' },
+      b: { kinds: CHECKPOINTS, from: 'a', min: 250, max: 600, snap: 'road' },
+      c: { kinds: CHECKPOINTS, from: 'b', min: 250, max: 600, snap: 'road' },
+    },
+    title: ['Обиколката на Ванко', 'Три точки'],
+    tagline: ['Без катастрофи, без полиция. Само ти и часовникът.'],
+    yes: 'Дадено!',
+    no: 'Друг път',
+    thanks: ['Тръгвай! Часовникът вече тече.'],
+    bye: ['Страх, а? Добре, добре.'],
+    failText: ['{name} се смее: „Друг път, шампионе!“'],
+    reward: { base: 150, perKm: 120 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Хайде на бас! Обзалагам се, че не можеш да минеш през {a}, {b} и {c} за {limit}. Успееш ли — {reward} са твои.',
+          'Казват, че си най-бързият в Полигона. Първо {a}, после {b}, после {c} — за {limit}. Ако ги вземеш — {reward}.',
+        ],
+        steps: [
+          { type: 'GO_TO_LOCATION', at: '$a', radius: 14, text: 'Точка 1 от 3: {place} — {time}' },
+          { type: 'GO_TO_LOCATION', at: '$b', radius: 14, text: 'Точка 2 от 3: {place} — {time}' },
+          { type: 'GO_TO_LOCATION', at: '$c', radius: 14, text: 'Точка 3 от 3: {place} — {time}' },
+        ],
+        completeText: ['Е, браво бе! Не очаквах. Дръж, честно спечелени.'],
+        limit: { base: 25, perKm: 75 },
+      },
+    ],
+  },
+  {
+    // the nephew forgot his card at home, and the inspectors are already on the line
+    id: 'ticket_warning',
+    weight: 2,
+    hours: [7, 21],
+    giver: { who: [{ npc: 'pensioner', character: 'chicho_gosho' }], at: ['bus_stop'] },
+    places: { to: { kinds: ['bus_stop'], from: 'giver', min: 350, max: 850, snap: 'curb' } },
+    title: ['Спирката на контролата', 'Картата на Мишко'],
+    tagline: ['Контрольорите слязоха. Трамваят идва.'],
+    yes: 'Давай картата',
+    no: 'Не мога сега',
+    thanks: ['Ето я. Тичай! Чака на {to}.'],
+    bye: ['Ех, ще му звънна да слезе и да ходи пеша…'],
+    failText: ['Мишко се качи без карта и го глобиха. {name} въздиша.'],
+    reward: { base: 110, perKm: 210 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Племенникът ми си забрави картата за градския у дома, а контролата току-що слезе тук! Той чака на {to}. Ако му я занесеш преди трамвая — {reward}.',
+          'Видях контрольорите да вървят по линията, а Мишко е на {to} без карта. Занеси му я, преди да се качи. Ще ти дам {reward}.',
+        ],
+        steps: [{ type: 'GO_TO_LOCATION', at: '$to', radius: 10, leg: { base: 45, perKm: 80 }, text: 'Занеси картата на Мишко на {place} преди трамвая — {time}' }],
+        completeText: ['Мишко ми писа: качи се с картата и контролата само му кимна. Благодаря!'],
+      },
+    ],
+  },
+  {
+    id: 'jar_delivery',
+    weight: 2,
+    hours: [7, 20],
+    fragile: { knocks: 1, speed: 4.5 },
+    giver: { who: [{ npc: 'pensioner', character: 'lelya_maria' }], at: ['bus_stop', 'block'] },
+    places: { to: { kinds: ['block'], from: 'giver', min: 400, max: 1100, snap: 'curb' } },
+    items: ['лютеницата', 'компотите', 'туршията', 'буркана с мед', 'сладкото от смокини'],
+    title: ['Забравеният буркан', 'Касетката от село'],
+    tagline: ['Стъкло. Много стъкло. Карай като с яйца.'],
+    yes: 'Внимателно ще я карам',
+    no: 'Друг път',
+    thanks: ['Дръж я изправена! И по-кротко на легналите полицаи.'],
+    bye: ['Хм. Ще я нося сама, полека-лека.'],
+    failText: ['Касетката се разби. Цялата кола мирише на {item}.'],
+    reward: { base: 160, perKm: 190 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Синът ми живее в {to}, а аз забравих да му дам касетката с {item}. Ще му я закараш ли? Само внимателно — стъкло е! {reward} са твои.',
+          'Нося от село {item} за сина ми в {to}, ама краката не ме държат. Ще я занесеш ли, без да счупиш нищо? Ще ти дам {reward}.',
+        ],
+        steps: [{ type: 'GO_TO_LOCATION', at: '$to', radius: 8, text: 'Закарай касетката с {item} до {place} — без удари!' }],
+        completeText: ['Синът ми се обади — всичко е цяло! Ето, и един буркан за теб.'],
+      },
+    ],
+  },
+  {
+    id: 'night_pharmacy',
+    weight: 2,
+    hours: [20, 7],
+    offHours: 0.3,
+    giver: { who: [{ npc: 'civilian', character: 'bobi' }], at: ['block'] },
+    places: { to: { kinds: ['pharmacy'], from: 'giver', min: 400, max: 1200, snap: 'curb', open: true } },
+    title: ['Аварийна аптека', 'Сироп за Ния'],
+    tagline: ['Тридесет и осем и пет. И нито една свещичка вкъщи.'],
+    yes: 'Тръгвам веднага',
+    no: 'Съжалявам',
+    thanks: ['Благодаря! Сироп за температура, детски. Аз стоя при нея.'],
+    bye: ['Добре… Ще събудя съседката.'],
+    failText: ['Съседката донесе сироп преди теб. Ния вече спи.'],
+    reward: { base: 140, perKm: 240 },
+    variants: [
+      {
+        weight: 1,
+        ask: [
+          'Малката вдигна температура, а нямаме сироп! Най-близо е {to}. Ще отскочиш ли до там и обратно? Ще ти дам {reward}.',
+          'Моля те, помогни ми! Ния гори, а не мога да я оставя сама. Донеси ми детски сироп от {to} — {reward}.',
+          'Ния гори, а сироп няма! {to} работи до {to.closes} — ще стигнеш ли? Ще ти дам {reward}.',
+          'Само {to} е отворена наблизо, до {to.closes}. Детски сироп за температура, моля те! {reward} са твои.',
+        ],
+        steps: [
+          { type: 'GO_TO_LOCATION', at: '$to', radius: 7, text: 'Отиди до {place} — {time}' },
+          { type: 'WAIT_AT', at: '$to', radius: 9, seconds: 4, text: 'Купуваш сироп… {time}' },
+          { type: 'GO_TO_LOCATION', at: '$giver', radius: 5, text: 'Занеси сиропа на {name} — {time}' },
+        ],
+        completeText: ['Температурата падна. Ния спи като ангелче. Нямам думи.'],
+        limit: { base: 75, perKm: 110 },
+      },
+    ],
+  },
+];

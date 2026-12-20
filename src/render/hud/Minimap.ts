@@ -1,3 +1,4 @@
+import { openTo } from '../../entities/ownership';
 import { TEXT } from '../../data/text';
 import { TAU } from '../../core/math';
 import { JOB_MARK } from '../../data/jobs';
@@ -82,7 +83,7 @@ export class Minimap {
       c.arc(p.x, p.y, r, 0, TAU);
       c.fill();
     };
-    for (const pk of me.g.pickups) if (pk.active && !pk.def.hidden && (!pk.owner || pk.owner === me.id)) dot(pk.x, pk.y, 2.2, pk.def.color);
+    for (const pk of me.g.pickups) if (pk.active && !pk.def.hidden && openTo(pk, me)) dot(pk.x, pk.y, 2.2, pk.def.color);
     // someone with a job for you (held at the rim when further away)
     for (const n of me.g.npcs) {
       if (n.hails === me.id && n.active && n.indoor === me.player.indoor) dot(n.x, n.y, 3.6 + Math.sin(this.k.t * 6) * 0.8, JOB_MARK.color, true);

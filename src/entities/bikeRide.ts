@@ -22,7 +22,7 @@ const G = 9.81 * MOTORBIKES.turn;
 const LEAN_FROM = 1.5;
 const LEAN_RAMP = 3.5;
 
-/** Axle to axle (m): the turn a lean makes is worked out on it, and so is the bike's turn in `Vehicle.update`. */
+/** Axle to axle (m): the turn a lean makes is worked out on it, and so is the bike's turn in `groundRide.ts`. */
 export const bikeWheelbase = (d: VehicleDef): number => d.style.wheelbase ?? d.length * 0.68;
 const wheelbase = bikeWheelbase;
 
