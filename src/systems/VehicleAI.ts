@@ -3,6 +3,7 @@ import { M, angleDiff, clamp, clamp01, dist, hash32, lerp } from '../core/math';
 import { hornOf } from '../data/sounds';
 import { WORLD_CONFIG } from '../data/world';
 import type { Npc } from '../entities/Npc';
+import { turnSpeed } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavNode } from '../world/NavGraph';
@@ -490,14 +491,17 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
   return alongPath(v, goalX, goalY);
 }
 
+/** A node of a route this near (px) is passed, and the next one steered for. */
+export const NODE_REACH = 7.5 * M;
+
 /** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
 export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
   const b = v.brain!;
   const top = v.def.maxSpeed * M;
   let node: NavNode | undefined = b.path[b.pathI];
-  while (node && dist(v.x, v.y, node.x, node.y) < 7.5 * M && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
+  while (node && dist(v.x, v.y, node.x, node.y) < NODE_REACH && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
   // at the route's end (the junction nearest the goal): on to the goal itself, never round that junction
-  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < 7.5 * M) node = undefined;
+  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < NODE_REACH) node = undefined;
   if (!node) {
     const err = steerTo(v, goalX, goalY);
     return top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);
@@ -509,6 +513,12 @@ export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
     oy = ((node.x - prev.x) / sl) * 1.5 * M;
   const err = steerTo(v, node.x + ox, node.y + oy);
   let want = top * 0.82 * clamp(1 - Math.abs(err) * 0.6, 0.35, 1);
+  // a node near and off its nose: slow to a speed whose lock turns into it, or it circles it for good
+  // (the circle through it that leaves along the car's heading; a little tighter, for the wheel's lag)
+  if (!v.def.bike && Math.abs(err) > 0.3) {
+    const r = dist(v.x, v.y, node.x + ox, node.y + oy) / (2 * Math.sin(Math.min(Math.abs(err), Math.PI / 2)));
+    want = Math.min(want, Math.max(2 * M, turnSpeed(v.def, r * 0.8)));
+  }
   const after = b.path[b.pathI + 1];
   if (after) {
     const turn = Math.abs(angleDiff(Math.atan2(node.y - v.y, node.x - v.x), Math.atan2(after.y - node.y, after.x - node.x)));

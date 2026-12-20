@@ -50,10 +50,12 @@ export interface VehicleBrain {
   // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
   call: number;
   target: number;
-  // a car sent somewhere: where (world px), how hard it drives (1: its usual)
+  // a car sent somewhere: where (world px), how hard it drives (1: its usual); `lineUp`: waiting at
+  // a start, it turns round to face its way meanwhile (a race's rival)
   goalX: number;
   goalY: number;
   pace: number;
+  lineUp: boolean;
   // shared
   stuck: number;
   reversing: number;
@@ -90,10 +92,22 @@ export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rp
   return { rpm: 0.18 + (r * gears - gear) * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, gear };
 }
 
+/** A car's steering lock (radians) at a speed (px/s): it shrinks the faster it goes. Not a bike's (`bikeSteer`). */
+export const steerLock = (d: VehicleDef, speed: number): number => d.steer / (1 + Math.pow(Math.abs(speed) / (9 * M), 1.5));
+/** A car's wheelbase as its steering reads it (px). */
+const carWheelbase = (d: VehicleDef): number => d.length * M * 0.6;
+
+/** The fastest a car may go (px/s) and still turn a circle of `radius` (px) on its lock; 0 when not even at a crawl. */
+export function turnSpeed(d: VehicleDef, radius: number): number {
+  const need = Math.atan(carWheelbase(d) / Math.max(radius, 1));
+  if (need >= d.steer) return 0;
+  return 9 * M * Math.pow(d.steer / need - 1, 2 / 3);
+}
+
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 
@@ -347,9 +361,8 @@ export class Vehicle extends Entity {
       wheelbase = bikeWheelbase(d) * M;
     } else {
       // steering: lock shrinks with speed
-      const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
-      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
-      wheelbase = d.length * M * 0.6;
+      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * steerLock(d, absVf), 3.6 * dt);
+      wheelbase = carWheelbase(d);
     }
     let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
     if (handbrake) steerOmega *= 1.3;

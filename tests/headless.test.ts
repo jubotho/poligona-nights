@@ -8,6 +8,8 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
 import { QUESTS } from '../src/data/quests';
+import { TEXT } from '../src/data/text';
+import { getCharacter } from '../src/data/characters';
 import { ARREST } from '../src/data/wanted';
 import { WORLD_CONFIG } from '../src/data/world';
 import type { StoryQuestDef } from '../src/data/quests';
@@ -428,3 +430,27 @@ describe('the simulation without a browser', () => {
   });
 });
 
+
+describe('the interact key', () => {
+  it('a phone that cannot be answered gives way to the job\'s person standing by it', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    me.vehicleUse.leave(true);
+    g.clock.set(12, true);
+    const job = me.encounters.meet(8, 60, false, 'lost_cat');
+    expect(!!job && me.quests.start(job.quest.id)).toBe(true);
+    g.step(1 / 60);
+    const tag = me.quests.active!.def.steps[0].tag;
+    const n = g.npcs.find((o) => o.alive && o.tag === tag && o.owner === me.id)!;
+    expect(n).toBeTruthy();
+    // the player beside her, a payphone nearer still (its line busy: the player is on a job)
+    const ph = g.payphones[0];
+    Object.assign(ph, { x: n.x - 1.7 * M, y: n.y });
+    me.player.place(n.x - 1.2 * M, n.y, 0);
+    me.interaction.updatePrompt();
+    expect(me.interaction.prompt).toBe(TEXT.prompt.talk(getCharacter(n.character!).name));
+    me.interaction.interact();
+    expect(me.dialog.active).toBe(true);
+    expect(me.dialog.tree?.id).toContain('.say');
+  });
+});
