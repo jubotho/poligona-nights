@@ -18,8 +18,11 @@ import { PLANES } from '../../data/planes';
 import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
-import { canopyOpen } from '../../entities/parachute';
+import { BEACON } from '../../data/quests';
+import { GOOGLE_3D } from '../../data/google3d';
+import { aloft, canopyOpen } from '../../entities/parachute';
 import { buildCanopy } from './canopy';
+import { CITY_CUT } from './cityCut';
 import { REAL_PEOPLE, bodiesFor } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
@@ -411,6 +414,8 @@ export class Actors3D {
     // ---- mission beacon
     const marker = playing && !this.space ? me.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
+    const clear = CITY_CUT.uniforms.uClear.value;
+    clear.w = 0;
     if (marker) {
       const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
@@ -421,9 +426,12 @@ export class Actors3D {
       if (marker.kind === 'place') {
         const r = Math.max(marker.radius * S, 1.6);
         this.beaconColumn.visible = this.beaconRing.visible = true;
-        const cr = Math.min(r, 2.6) * (0.55 + 0.08 * Math.sin(time * 4));
+        // seen from a plane or under a parachute it is a tower, or it would be a speck
+        const air = !!me.player.vehicle?.def.plane || aloft(me.player);
+        const size = air ? BEACON.air : BEACON;
+        const cr = (air ? size.wide : Math.min(r, size.wide)) * (0.55 + 0.08 * Math.sin(time * 4));
         this.beaconColumn.position.set(mx, my, mz);
-        this.beaconColumn.scale.set(cr, 34, cr);
+        this.beaconColumn.scale.set(cr, size.tall, cr);
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar(r * (0.55 + pulse * 0.45));
       } else {
@@ -433,6 +441,15 @@ export class Actors3D {
         this.beaconCone.rotation.y = time * 3;
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
+        // a vehicle waiting empty: the photographed city's own cars and planes there step aside (cityCut.ts)
+        if (marker.kind === 'vehicle') {
+          const T = GOOGLE_3D.targetPocket;
+          for (const v of me.g.vehicles) {
+            if (!v.alive || v.occupied || Math.hypot(v.x - marker.x, v.y - marker.y) > M || Math.hypot(v.vx, v.vy) > M) continue;
+            clear.set(mx, my, mz, v.radius * S * T.grow + T.margin);
+            break;
+          }
+        }
       }
     }
   }

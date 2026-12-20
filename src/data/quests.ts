@@ -53,6 +53,13 @@ export const QUEST_TUNING = {
   race: { start: 18, count: 3, arrived: 10 },
 };
 
+/**
+ * The beacon over the place the player is sent to, in the 3D view: how tall its column of
+ * light is and how wide at most (m). From a plane or under a parachute (`air`) a column
+ * that size is a speck, so it stands much taller and wider.
+ */
+export const BEACON = { tall: 34, wide: 2.6, air: { tall: 500, wide: 12 } };
+
 /** What every step may have, whatever its kind: its line, its conditions and its actions. */
 interface StepBase {
   /** Objective line. `{place}` → resolved street / landmark, `{time}` → timer. */
@@ -216,7 +223,11 @@ const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов центъ
 // mission 2 starts at Sofia airport: a place only the city's map holds (`needs`)
 const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
 const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
-const ANDY_PHONE: AnchorSpec = { kind: 'near', of: ANDY_YARD, dist: 16, bearing: 90, snap: 'curb', fallback: rel(0.47, 0.45, 'curb') };
+// by the eye hospital „Зора“: on the kerb a few steps from its door, 30 m from the phone of mission 3
+const ZORA_PHONE: AnchorSpec = {
+  kind: 'near', of: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'none' }, dist: 12, bearing: 45, snap: 'curb',
+  fallback: rel(0.33, 0.57, 'curb'),
+};
 const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
 const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
@@ -260,7 +271,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Самолетът на Бетона',
     tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
     giver: 'andy',
-    payphone: ANDY_PHONE,
+    payphone: ZORA_PHONE,
     requires: ['tsarigradsko_boost'],
     needs: [JET_STAND],
     reward: 2500,

@@ -30,7 +30,7 @@ Keep to these:
 - A place is a named anchor with a `rel` fallback, never coordinates. The kinds and the `snap`
   values are `AnchorSpec` in `src/world/WorldMap.ts`.
 - The story stays in its district. A place past it goes in `needs`, as in `vip_jet`.
-- Payphones stand more than 60 m apart.
+- Payphones stand more than 25 m apart (two may ring by one landmark).
 - A car the mission cannot lose goes in `protect`.
 - What the player reads is Bulgarian, and nobody is hurt.
 

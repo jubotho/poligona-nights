@@ -24,6 +24,21 @@ where it falls. Nobody is hurt by it, as by any blast in the game: a machine is 
 (**For 13 and up**). The parachute is the game's, not the mission's: any plane high enough
 (`PARACHUTE.jump`) can be jumped out of, by its pilot and by one riding along.
 
+**From a plane the mission's columns of light are towers.** The owner: "направи по-високи
+стълбовете, покрай които трябва да мина, защото от самолета са джуджета, направи ги
+например високи 500 метра" (`BEACON.air`).
+
+**Mission 2 rings by the Zora eye hospital.** The owner: "телефона, от който взимам този
+куест не е на много добро място, сложи го също до болница Зора". It stands 30 m from the
+phone of mission 3, so payphones need only be 25 m apart now, not 60.
+
+**The mission's plane stood inside a plane of Google's city.** The owner: "самолета, в
+който трябва да вляза на летището е точно ВЪВ друг самолет и не се вижда". In the
+simulation it stands alone (the nearest plane is 80 m off): what hid it is a real plane
+parked there in the photographed city. Round the vehicle a mission points at, while it
+waits empty, the photographed city is cleared over the ground (`GOOGLE_3D.targetPocket`):
+it helps a car to take in a car park the same way.
+
 ## 2026-12-20
 
 **A drift car always beside the player.** The owner: "може ли да сложиш някаква нова кола
