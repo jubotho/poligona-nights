@@ -6,6 +6,7 @@
  * world stands still while nobody plays.
  */
 import type { WebSocket } from 'ws';
+import { SAVE_VERSION } from '../src/core/SaveSystem';
 import { NET, PLAYERS } from '../src/data/net';
 import { SIGHTS } from '../src/data/sightsData';
 import { TEXT } from '../src/data/text';
@@ -269,7 +270,7 @@ export class SharedWorld {
           if (old) {
             if (!r.known || !old.seat.slot || performance.now() - old.lastHeard < QUIET_MS) return this.refuse(c, 'here');
             // the same device again on a new line: the old one goes, and what its player has comes over
-            save = { ...old.seat.slot.session.data(), version: 1, savedAt: Date.now() };
+            save = { ...old.seat.slot.session.data(), version: SAVE_VERSION, savedAt: Date.now() };
             console.log(`${r.name} came back on a new line: the old one is closed`);
             old.ws.terminate();
             this.drop(old);

@@ -2,7 +2,7 @@
 
 The scope and acceptance of each item are in [PLAN.md](PLAN.md). Base commit: `e4f4f17`.
 
-**Now** Step 14 underway. Full integration verification follows the last step.
+**Now** Step 17 underway. Full integration verification follows the last step.
 
 **Statuses:** not started, in progress, drafted (written, not verified), blocked, done (verified by the
 coordinator).
@@ -22,10 +22,10 @@ coordinator).
 | 11 Vehicle profiles | done | All profile tests, stats, quests and baseline hashes passed. |
 | 12 Movement strategies | done | Drive, bikes, planes and prediction passed. The 283,200 trajectory samples and wire rows match. |
 | 13 Vehicle row codec | done | Network, prediction, rollback and golden rows passed. Full baseline hashes match. |
-| 14 Slot boundaries | in progress | |
-| 15 Co-op readiness, ownership only | not started | |
-| 16 Save migration seams | not started | |
-| 17 Independent review | not started | |
+| 14 Slot boundaries | done | Slot boundaries, headless, network, whereabouts and import tests passed. |
+| 15 Co-op readiness, ownership only | done | Two-slot ownership, network, headless and quest checks passed. |
+| 16 Save migration seams | done | Typecheck, save, player, stats, achievements, network and whereabouts tests passed. 10,000 generated inputs produced identical JSON compared with e4f4f17. |
+| 17 Independent review | in progress | |
 
 ## How to update
 
@@ -39,6 +39,8 @@ coordinator).
 
 Bugs, surprises and decisions met on the way, newest first, each with its item and file.
 
+- 14–16. Independent review found no runtime defect. Added a test for taking another player's empty car, including after release. Corrected the pickup wire description and solo rollback warning. All nine ownership tests passed. Extended the same predicates to police, vehicle entry and pickup drawing. Server reconnection also uses `SAVE_VERSION`.
+- 11–13. Commits `44c76fc`, `e7f729a` and `8df9587` passed the pre-commit checks.
 - 11–13. Review found that `car` and `heavy` dropped the optional category. Both now accept it and a test exercises the actual helpers. Preserved the `steerLock` export. Kept `netTail` as a description checked against every row length. The writer reads the actual flight or hose state.
 - 11–13. Typecheck and 200 focused tests passed after review. Six players over 720 simulation steps produced the same world checksum (1653952167) and average row payload (7290 bytes per player per snapshot). This is a parity check, not a performance benchmark.
 - 10. Commit `8aea0ae` passed the pre-commit check. The repeat browser run passed 159/159.

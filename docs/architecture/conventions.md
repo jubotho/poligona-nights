@@ -6,7 +6,11 @@
   `g.slot(id)`), never one player. One player is `src/game/Slot.ts`: their hero, input,
   camera, police heat, quests, dialog, GPS, messages, session, each a module in
   `src/game/`, one concern per file. A new concern gets a new module owned by `Game`
-  (world) or `Slot` (player), not new methods on them. A player's events go on their
+  (world) or `Slot` (player), not new methods on them. A player's module that needs only
+  a little of its `Slot` names just that in a small interface in its own file
+  (`DistrictNotice`, `Income`, `Messages`), so a test runs it on a plain object
+  (`tests/slotHosts.test.ts`). One that uses much of the player or the world (`Gps`)
+  takes the `Slot`. A player's events go on their
   `slot.bus`, the world's are `g.broadcast` to every bus; what a player's quest or heat
   puts in the world carries their `owner` id, and only they meet it.
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
@@ -138,6 +142,18 @@
   the wheel of their own car, so they come back there after closing the page or a restart
   of the server); nothing a browser keeps ever goes to the server as progress. Only the
   server moves the hour.
+- **The save's version.** `parseSave` (`src/core/SaveSystem.ts`) finds the version, migrates,
+  then cleans, and refuses a version it does not know. A new optional field needs no new
+  version, only its line in `cleanSave`. When what is already kept changes its meaning or shape:
+  1. Raise `SAVE_VERSION` and add to `MIGRATIONS` the step from the version before. It is a
+     pure function that gives a new object and checks what it reads. Earlier steps stay.
+  2. Change `SaveData` and `cleanSave`. Stamp `SAVE_VERSION` wherever a save is written, and
+     leave the storage key as it is, `-v1` included.
+  3. In `tests/save.test.ts` keep what the old fixtures hold, change the exact JSON they are
+     read as, and add a fixture of the new version.
+  4. Plan the way back before shipping. An older build refuses what the new one wrote, so
+     after a rollback the server may refuse those players. In solo play, `continueGame`
+     treats an unreadable save as missing and `newGame` clears it. Preserve a copy first.
 - **Hosting.** The page, the tiles and the game server all live on one machine
   (`poligona-game`, the game's own AWS account, profile `poligona`, Frankfurt, Session
   Manager only), deployed by pushing a branch
