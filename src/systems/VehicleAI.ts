@@ -3,6 +3,7 @@ import { M, angleDiff, clamp, clamp01, dist, hash32, lerp } from '../core/math';
 import { hornOf } from '../data/sounds';
 import { WORLD_CONFIG } from '../data/world';
 import type { Npc } from '../entities/Npc';
+import { turnSpeed } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavNode } from '../world/NavGraph';
@@ -509,6 +510,12 @@ export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
     oy = ((node.x - prev.x) / sl) * 1.5 * M;
   const err = steerTo(v, node.x + ox, node.y + oy);
   let want = top * 0.82 * clamp(1 - Math.abs(err) * 0.6, 0.35, 1);
+  // a node near and off its nose: slow to a speed whose lock turns into it, or it circles it for good
+  // (the circle through it that leaves along the car's heading; a little tighter, for the wheel's lag)
+  if (!v.def.bike && Math.abs(err) > 0.3) {
+    const r = dist(v.x, v.y, node.x + ox, node.y + oy) / (2 * Math.sin(Math.min(Math.abs(err), Math.PI / 2)));
+    want = Math.min(want, Math.max(2 * M, turnSpeed(v.def, r * 0.8)));
+  }
   const after = b.path[b.pathI + 1];
   if (after) {
     const turn = Math.abs(angleDiff(Math.atan2(node.y - v.y, node.x - v.x), Math.atan2(after.y - node.y, after.x - node.x)));

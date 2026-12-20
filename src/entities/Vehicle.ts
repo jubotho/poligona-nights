@@ -90,6 +90,18 @@ export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rp
   return { rpm: 0.18 + (r * gears - gear) * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, gear };
 }
 
+/** A car's steering lock (radians) at a speed (px/s): it shrinks the faster it goes. Not a bike's (`bikeSteer`). */
+export const steerLock = (d: VehicleDef, speed: number): number => d.steer / (1 + Math.pow(Math.abs(speed) / (9 * M), 1.5));
+/** A car's wheelbase as its steering reads it (px). */
+const carWheelbase = (d: VehicleDef): number => d.length * M * 0.6;
+
+/** The fastest a car may go (px/s) and still turn a circle of `radius` (px) on its lock; 0 when not even at a crawl. */
+export function turnSpeed(d: VehicleDef, radius: number): number {
+  const need = Math.atan(carWheelbase(d) / Math.max(radius, 1));
+  if (need >= d.steer) return 0;
+  return 9 * M * Math.pow(d.steer / need - 1, 2 / 3);
+}
+
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
@@ -347,9 +359,8 @@ export class Vehicle extends Entity {
       wheelbase = bikeWheelbase(d) * M;
     } else {
       // steering: lock shrinks with speed
-      const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
-      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
-      wheelbase = d.length * M * 0.6;
+      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * steerLock(d, absVf), 3.6 * dt);
+      wheelbase = carWheelbase(d);
     }
     let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
     if (handbrake) steerOmega *= 1.3;
