@@ -37,13 +37,20 @@ export class Interaction {
     return best;
   }
 
-  /** The payphone at hand, unless someone to talk to stands nearer (a phone beside a job's person must not hide them). */
+  /**
+   * The payphone at hand, unless someone to talk to stands nearer, or stands by a phone that
+   * cannot be answered (its line busy during a job, or dead): a phone beside a job's person must
+   * not hide them.
+   */
   private phoneFirst(street: boolean): Payphone | null {
     const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (!ph) return null;
     const t = this.nearestTalker(TALK_REACH);
+    if (!t) return ph;
     const p = this.s.player;
-    return t && Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
+    const q = this.s.quests.story(ph.questId);
+    const answers = !!q && this.s.quests.isAvailable(q.id);
+    return !answers || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
   }
 
   private nearestTalker(maxDist: number): Npc | null {
