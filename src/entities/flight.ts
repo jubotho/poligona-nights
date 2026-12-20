@@ -13,7 +13,8 @@ import type { Vehicle } from './Vehicle';
  * - The engines pull `thrust` at full lever; the air holds it back as the square of the
  *   speed, so full lever level it settles at `top`. Climbing costs speed, diving gives it.
  * - The wings lift (V / Vs)² g at most, Vs the stall speed (`PLANES.stall` of `rotate`):
- *   below `rotate` they cannot hold it up, so it stays on its wheels.
+ *   below `rotate` they cannot hold it up, so it stays on its wheels. Stopped dead in the
+ *   air (slower than `PLANES.still`) it has no path at all: its nose drops and it falls.
  * - The pilot asks for a load (g): what holds it level (the nose comes back to level by
  *   itself, as an autopilot would), plus a pull (Space) up to `pull`, or a push (Shift).
  *   The load bends its path up or down, and, banked, round: a turn of g n sin(bank) / V,
@@ -100,7 +101,8 @@ export function fly(v: Vehicle, dt: number): void {
   // in the air a knock that threw it backwards leaves it without its speed, not flying tail first
   if (!onGround && vf < 0) vf = 0;
   const V = Math.hypot(vf, vz);
-  const climb = onGround ? 0 : Math.atan2(vz, Math.max(0.1, vf));
+  // stopped dead in the air (a wall took its speed) it has no path to fly along: its nose drops and it falls
+  const climb = onGround ? 0 : V < PLANES.still ? -1.35 : Math.atan2(vz, Math.max(0.1, vf));
   const thrust = P.thrust * f.lever * clamp01((PLANES.ceiling - z) / PLANES.thin);
   const drag = P.thrust * (V / top) ** 2;
   // the most the wings lift (g), and the load the pilot asks of them

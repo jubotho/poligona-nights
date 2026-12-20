@@ -147,7 +147,8 @@ export class PhysicsSystem {
   private moveCars(cars: readonly Vehicle[], dt: number): void {
     for (const v of cars) {
       if (!v.alive || v.towedById) continue; // trailers follow their tractor
-      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
+      // a plane up in the air never sleeps, however still: it has to come down
+      const moving = v.occupied || airborne(v) || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
       if (!moving) {
         v.skid = 0;
         v.speed = 0;
