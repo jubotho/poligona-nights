@@ -1118,6 +1118,13 @@ try {
       }
       return null;
     };
+    // a car of the player's own to drive (one taken off the street would be a theft, and the police would come)
+    const ownCar = (x, y, angle) => {
+      const car = g.spawnVehicle('golf', x, y, angle);
+      car.playerOwned = true;
+      me.vehicleUse.enter(car);
+      return car;
+    };
     const out = {};
     // the riddle: no marker and no arrow, how warm you are; on foot at the place it is solved
     if (begin('riddle_hunt')) {
@@ -1153,8 +1160,7 @@ try {
     // posters: by car a stop does not count; on foot, all three in any order
     if (begin('concert_posters')) {
       const stops = step().stops.map(at).reverse();
-      const car = g.spawnVehicle('golf', stops[0].x, stops[0].y, 0);
-      me.vehicleUse.enter(car);
+      const car = ownCar(stops[0].x, stops[0].y, 0);
       run(3);
       out.posters = { byCar: hint(), counts: [] };
       me.vehicleUse.leave(true);
@@ -1210,12 +1216,13 @@ try {
         const from = { x: taxi.x, y: taxi.y };
         run(60);
         out.taxi.waited = Math.hypot(taxi.x - from.x, taxi.y - from.y) / M < 2 && hint() === 'Качи се в кола и се приближи — още не е тръгнала' && taxi.driver === 'ai';
-        const car = g.spawnVehicle('golf', taxi.x - Math.cos(taxi.angle) * 12 * M, taxi.y - Math.sin(taxi.angle) * 12 * M, taxi.angle);
-        me.vehicleUse.enter(car);
-        // kept up with: the player's car stood 14 m behind it every half second (never rammed into it)
+        const car = ownCar(taxi.x - Math.cos(taxi.angle) * 12 * M, taxi.y - Math.sin(taxi.angle) * 12 * M, taxi.angle);
+        // kept up with: the player's car stood 14 m behind it every half second (never rammed into it;
+        // a police car it is put onto is no crime of the player's)
         const behind = () => {
           Object.assign(car, { x: taxi.x - Math.cos(taxi.angle) * 14 * M, y: taxi.y - Math.sin(taxi.angle) * 14 * M, angle: taxi.angle, vx: 0, vy: 0, health: car.def.health });
           car.onFire = false;
+          me.wanted.clear();
         };
         // the way it still has to go, along its route
         const ahead = () => {
@@ -1230,7 +1237,9 @@ try {
         let t = 0;
         for (; t < 20 && !taxi.brain?.path.length; t += 0.5) [run(30), behind()];
         const first = ahead();
-        for (; t < 30 && step()?.type === 'FOLLOW'; t += 0.5) [run(30), behind()];
+        // 30 s of it from when its route is known (asked of `g.routes`, a little each step: it may take a while)
+        out.taxi.routeAt = t;
+        for (const end = t + 30; t < end && step()?.type === 'FOLLOW'; t += 0.5) [run(30), behind()];
         out.taxi.drove = Math.round(first - ahead());
         // the rest of a long way round is skipped: it is put on its route's last stretch
         const b = taxi.brain;
@@ -1252,8 +1261,7 @@ try {
       out.race = { spawned: !!rival };
       if (rival) {
         const goal = at(step().at);
-        const car = g.spawnVehicle('golf', rival.x + Math.cos(rival.angle + Math.PI / 2) * 4 * M, rival.y + Math.sin(rival.angle + Math.PI / 2) * 4 * M, rival.angle);
-        me.vehicleUse.enter(car);
+        const car = ownCar(rival.x + Math.cos(rival.angle + Math.PI / 2) * 4 * M, rival.y + Math.sin(rival.angle + Math.PI / 2) * 4 * M, rival.angle);
         run(30);
         out.race.count = hint();
         for (let i = 0; i < 600 && !me.quests.active?.started; i++) run(1);
@@ -1274,22 +1282,37 @@ try {
     }
     // the sleeping baby: over 40 km/h with them aboard, a warning (the next times, the end)
     if (begin('sleeping_baby')) {
-      const f = me.focus();
-      const car = g.spawnVehicle('golf', f.x, f.y, 0);
-      me.vehicleUse.enter(car);
-      out.baby = { limit: step().maxKmh, warned: '' };
+      const giver = g.npcs.find((o) => o.alive && o.tag === step().withNpc && o.owner === me.id);
+      out.baby = { limit: step().maxKmh, warned: '', giver: !!giver };
+      // the car beside them, as after the talk, facing a way with 40 m clear of walls
+      const w = g.world, from = giver ?? me.player;
+      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !w.raycast(from.x, from.y, from.x + Math.cos(a) * 40 * M, from.y + Math.sin(a) * 40 * M)) ?? 0;
+      const start = { x: from.x + Math.cos(yaw) * 3 * M, y: from.y + Math.sin(yaw) * 3 * M };
+      const car = ownCar(start.x, start.y, yaw);
+      // no other car on that way (a parked one there would stop it, a crash at 60 set it on fire)
+      const clearCars = () => {
+        for (const o of g.vehicles) if (o !== car && Math.hypot(o.x - car.x, o.y - car.y) < 60 * M) o.alive = false;
+      };
+      clearCars();
       // fast before they are aboard: nothing yet
       car.vx = Math.cos(car.angle) * (60 / 3.6) * M;
       car.vy = Math.sin(car.angle) * (60 / 3.6) * M;
       run(120);
       out.baby.early = me.quests.active?.strikes ?? -1;
-      car.vx = car.vy = 0;
+      // back to pick them up: the car stands 3 m from them, on their way to it, whole
+      const a = Math.atan2(car.y - from.y, car.x - from.x);
+      const back = { x: from.x + Math.cos(a) * 3 * M, y: from.y + Math.sin(a) * 3 * M };
+      Object.assign(car, w.isInsideBuilding(back.x, back.y) ? {} : back, { angle: yaw, vx: 0, vy: 0, health: car.def.health });
+      car.onFire = false;
       // they climb in
       for (let i = 0; i < 900 && !car.passengers.length; i++) {
         car.vx = car.vy = 0;
         run(1);
       }
       out.baby.aboard = car.passengers.length;
+      // over the limit with them aboard, along that clear way again
+      Object.assign(car, start, { angle: yaw, vx: 0, vy: 0 });
+      clearCars();
       for (let i = 0; i < 360 && !out.baby.warned; i++) {
         car.vx = Math.cos(car.angle) * (60 / 3.6) * M;
         car.vy = Math.sin(car.angle) * (60 / 3.6) * M;
