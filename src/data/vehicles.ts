@@ -4,6 +4,7 @@ import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
 import type { PlaneStyle } from './planes';
 import { SOFIA_PLANES } from './planes';
+import type { VehicleClass } from './quests';
 import { SOFIA_CARS } from './sofiaCars';
 import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 
@@ -15,6 +16,8 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 export interface VehicleDef {
   id: string;
   name: string;
+  /** What missions and stats take it for, when its body says otherwise (`src/data/vehicleProfile.ts`). It changes neither looks nor physics. */
+  category?: VehicleClass;
   /** People it seats, the driver too (`WORLD_CONFIG.ride.seats` when left out). */
   seats?: number;
   /** Metres. */

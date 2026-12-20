@@ -6,6 +6,7 @@ import { getCharacter } from '../data/characters';
 import type { Action } from '../data/actions';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { QuestDef, VehicleClass } from '../data/quests';
+import { vehicleProfile } from '../data/vehicleProfile';
 import type { VehicleDef } from '../data/vehicles';
 import type { PhotoCamera } from '../core/EventBus';
 import { makeBrain } from '../entities/Vehicle';
@@ -17,12 +18,7 @@ import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 import { runAction, stepOut } from './Actions';
 
 /** What kind of thing a vehicle is, for a step that asks to be driven in one (`by`). */
-export function vehicleClass(def: VehicleDef): VehicleClass {
-  if (def.plane) return 'plane';
-  if (def.bike) return 'bike';
-  const kind = def.style.shape?.kind;
-  return kind === 'van' ? 'van' : kind === 'truck' || kind === 'trailer' ? 'truck' : 'car';
-}
+export const vehicleClass = (def: VehicleDef): VehicleClass => vehicleProfile(def).questClass;
 
 /** What a browser that must not look for a place says of it: the game server's answer is the one shown. */
 const NOWHERE: ResolvedAnchor = { x: 0, y: 0, angle: 0, label: '' };

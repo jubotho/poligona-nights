@@ -32,8 +32,9 @@ const DRIVE: Record<Kind, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' 
 /** A van's horn, a lorry's air horn. */
 const HORNS: Record<Kind, string | undefined> = { van: 'van', truck: 'truck-1', tractor: 'truck-2', trailer: undefined };
 
-function heavy(o: {
+export function heavy(o: {
   id: string;
+  category?: VehicleDef['category'];
   name: string;
   kind: Kind;
   /** Length, width, height, wheelbase (m). */
@@ -53,6 +54,7 @@ function heavy(o: {
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   return {
+    ...(o.category ? { category: o.category } : {}),
     id: o.id, name: o.name, length, width, ...DRIVE[o.kind],
     horn: HORNS[o.kind],
     colors: o.colors,

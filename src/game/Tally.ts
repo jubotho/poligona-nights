@@ -2,6 +2,8 @@ import { M, dist } from '../core/math';
 import type { SaveStats } from '../core/SaveSystem';
 import { DISTRICTS } from '../data/districts';
 import { SIGHT_KINDS, SIGHT_PHOTO } from '../data/sights';
+import { VEHICLE_KINDS, vehicleProfile } from '../data/vehicleProfile';
+import type { VehicleKind } from '../data/vehicleProfile';
 import { VEHICLES } from '../data/vehicles';
 import type { VehicleDef } from '../data/vehicles';
 import { wheelieOf } from '../entities/bikeRide';
@@ -13,16 +15,11 @@ import { streetKey } from '../world/Sights';
 import type { Sight } from '../world/Sights';
 import type { Slot } from './Slot';
 
-/** What a vehicle is, for the counts: a car, a motorbike, a van or a lorry, a plane. */
-export const VEHICLE_KINDS = ['car', 'bike', 'lorry', 'plane'] as const;
-export type VehicleKind = (typeof VEHICLE_KINDS)[number];
+export { VEHICLE_KINDS };
+export type { VehicleKind };
 
-export function kindOf(d: VehicleDef): VehicleKind {
-  if (d.plane) return 'plane';
-  if (d.bike) return 'bike';
-  const shape = d.style.shape?.kind;
-  return shape === 'van' || shape === 'truck' || shape === 'trailer' ? 'lorry' : 'car';
-}
+/** What a vehicle is, for the counts. */
+export const kindOf = (d: VehicleDef): VehicleKind => vehicleProfile(d).statsKind;
 
 /**
  * Every key counted (the doc of `Tally` says what each means): an achievement or a row of
@@ -61,12 +58,12 @@ export function knownStat(map: keyof typeof STAT_KEYS, key: string): boolean {
 const SPEED_KEYS = Object.fromEntries(VEHICLE_KINDS.map((k) => [k, `speed.kind.${k}`])) as Record<VehicleKind, string>;
 
 /** A sum's keys by a vehicle (`drive.kind.car`, `drive.def.octavia`, `drive.of.civilian`), made once a pair: a step leaves nothing behind. */
-const VEHICLE_KEYS = new Map<string, Map<string, string[]>>();
+const VEHICLE_KEYS = new Map<string, WeakMap<VehicleDef, string[]>>();
 function keysFor(key: string, d: VehicleDef): string[] {
   let byDef = VEHICLE_KEYS.get(key);
-  if (!byDef) VEHICLE_KEYS.set(key, (byDef = new Map()));
-  let keys = byDef.get(d.id);
-  if (!keys) byDef.set(d.id, (keys = [`${key}.kind.${kindOf(d)}`, `${key}.def.${d.id}`, `${key}.of.${d.driver}`]));
+  if (!byDef) VEHICLE_KEYS.set(key, (byDef = new WeakMap()));
+  let keys = byDef.get(d);
+  if (!keys) byDef.set(d, (keys = [`${key}.kind.${kindOf(d)}`, `${key}.def.${d.id}`, `${key}.of.${d.driver}`]));
   return keys;
 }
 
@@ -352,7 +349,7 @@ export class Tally {
 
   private driving(v: Vehicle, m: number, dt: number): void {
     const d = v.def;
-    const kind = kindOf(d);
+    const { statsKind: kind, movement } = vehicleProfile(d);
     const up = airborne(v);
     if (up) this.addFor('fly', d, m);
     else {
@@ -371,7 +368,7 @@ export class Tally {
     const kmh = (Math.abs(v.speed) / M) * 3.6;
     this.pace += (kmh - this.pace) * Math.min(1, SPEED_FOLLOW * dt);
     this.best(SPEED_KEYS[kind], this.pace);
-    if (kind !== 'plane') this.best('speed', this.pace);
+    if (movement !== 'flight') this.best('speed', this.pace);
 
     const b = d.bike;
     if (b && b.wheelie > 0 && !v.fallen && wheelieOf(d, v.input.throttle, v.speed, v.braking) >= WHEELIE_UP * b.wheelie) {
