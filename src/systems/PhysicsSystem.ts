@@ -10,6 +10,7 @@ import type { Player } from '../entities/Player';
 import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
 import { airborne, heightOf, sameLevel } from '../entities/flight';
+import { aloft, heightOver } from '../entities/parachute';
 import { PLANES } from '../data/planes';
 import type { Building } from '../world/OsmParser';
 import type { Contact } from '../world/WorldMap';
@@ -85,7 +86,7 @@ export class PhysicsSystem {
       if (p.vehicle) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      this.circleVsWorld(p);
+      this.circleVsWorld(p, heightOver(p));
     }
     for (const n of g.npcs) {
       if (!n.alive || n.vehicle) continue;
@@ -128,8 +129,8 @@ export class PhysicsSystem {
       if (hero && !hero.vehicle) {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
-        this.circleVsWorld(hero);
-        if (!hero.dead && !hero.indoor) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        this.circleVsWorld(hero, heightOver(hero));
+        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
         this.keepInside(hero);
       }
       for (const v of cars) if (v.driver === 'player') this.keepInside(v);
@@ -228,7 +229,8 @@ export class PhysicsSystem {
     }
   }
 
-  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }): void {
+  /** `above`: how high over the ground the body is (m, under a parachute): what stands lower is passed over. */
+  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }, above = 0): void {
     // in a room its walls hold you, not the building's
     if (e.indoor) {
       this.g.rooms.collide(e);
@@ -236,7 +238,7 @@ export class PhysicsSystem {
     }
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
-      if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c)) break;
+      if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
       e.x += c.nx * c.depth;
       e.y += c.ny * c.depth;
       const vn = e.vx * c.nx + e.vy * c.ny;
@@ -555,7 +557,7 @@ export class PhysicsSystem {
       }
       for (const s of g.slots) {
         const p = s.player;
-        if (!p.vehicle && !p.dead && !p.indoor) this.pushOut(v, p);
+        if (!p.vehicle && !p.dead && !p.indoor && !aloft(p)) this.pushOut(v, p);
       }
     }
   }

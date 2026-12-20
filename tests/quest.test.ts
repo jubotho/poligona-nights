@@ -668,6 +668,20 @@ describe('QuestSystem state machine', () => {
     expect(host.ended[0]).toMatchObject({ id: 'burn', result: 'completed' });
   });
 
+  it('LEAVE_VEHICLE is done once the player is out of the vehicle, on the ground or under a parachute', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('jump', [{ type: 'LEAVE_VEHICLE', text: 'jump', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('jump');
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    expect(qs.marker()).toBeNull();
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'jump', result: 'completed' });
+  });
+
   it('WRECK_VEHICLE also ends when water put the fire out, and a burning car in the spot is delivered', () => {
     const host = new FakeHost();
     const qs = new QuestSystem(host, [
@@ -949,11 +963,11 @@ describe('Mission content', () => {
     for (const street of ['Иван Абаджиев', 'Петър Протич', 'Проф. Петър Мутафчиев', 'Посланик Джеймс Пардю', 'Цариградско шосе']) {
       expect(world.roads.some((r) => r.drivable && r.name.includes(street)), street).toBe(true);
     }
-    // the payphones are spread across the district
+    // the payphones are apart: two may ring by one landmark (missions 2 and 3 by the Zora hospital), never side by side
     const phones = QUESTS.map((q) => world.resolveAnchor(q.payphone));
     for (let i = 0; i < phones.length; i++) {
       for (let j = i + 1; j < phones.length; j++) {
-        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(60);
+        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(25);
       }
     }
   });

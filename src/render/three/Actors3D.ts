@@ -18,6 +18,11 @@ import { PLANES } from '../../data/planes';
 import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
+import { BEACON } from '../../data/quests';
+import { GOOGLE_3D } from '../../data/google3d';
+import { aloft, canopyOpen } from '../../entities/parachute';
+import { buildCanopy } from './canopy';
+import { CITY_CUT } from './cityCut';
 import { REAL_PEOPLE, bodiesFor } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
@@ -83,6 +88,8 @@ export class Actors3D {
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
+  /** The parachutes open over players coming down from a plane. */
+  private canopies = new Map<Slot, THREE.Mesh>();
   /** The mark over someone who has a job for you (game/Encounters.ts): one for each of them. */
   private marks = new Map<Npc, THREE.Mesh>();
   private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
@@ -316,11 +323,24 @@ export class Actors3D {
         y = p.ry(alpha);
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
       pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
+      // coming down from a plane: the canopy over them
+      let chute = this.canopies.get(s);
+      const open = pv.group.visible && canopyOpen(p);
+      if (open && !chute) {
+        this.canopies.set(s, (chute = buildCanopy()));
+        this.group.add(chute);
+      }
+      if (chute) chute.visible = open;
       if (!pv.group.visible) continue;
       const fl = this.flung(s, p.fling?.phase, time);
       posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      if (chute && open) {
+        // it sways a little, each one in its own time
+        chute.position.set(x * S, pv.group.position.y, y * S);
+        chute.rotation.set(Math.sin(time * 1.3 + s.id) * 0.06, p.rangle(alpha) * -1, Math.cos(time * 1.1 + s.id) * 0.06);
+      }
       // knocked out: the boxes lie down, the real body has no such pose yet
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
@@ -348,6 +368,7 @@ export class Actors3D {
       this.group.remove(pv.group);
       this.batches.release(pv.group);
     });
+    sweep(this.canopies, this.listed, (chute) => this.group.remove(chute));
     const playing = me.state === 'playing';
 
     // ---- pickups
@@ -393,6 +414,8 @@ export class Actors3D {
     // ---- mission beacon
     const marker = playing && !this.space ? me.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
+    const clear = CITY_CUT.uniforms.uClear.value;
+    clear.w = 0;
     if (marker) {
       const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
@@ -403,9 +426,12 @@ export class Actors3D {
       if (marker.kind === 'place') {
         const r = Math.max(marker.radius * S, 1.6);
         this.beaconColumn.visible = this.beaconRing.visible = true;
-        const cr = Math.min(r, 2.6) * (0.55 + 0.08 * Math.sin(time * 4));
+        // seen from a plane or under a parachute it is a tower, or it would be a speck
+        const air = !!me.player.vehicle?.def.plane || aloft(me.player);
+        const size = air ? BEACON.air : BEACON;
+        const cr = (air ? size.wide : Math.min(r, size.wide)) * (0.55 + 0.08 * Math.sin(time * 4));
         this.beaconColumn.position.set(mx, my, mz);
-        this.beaconColumn.scale.set(cr, 34, cr);
+        this.beaconColumn.scale.set(cr, size.tall, cr);
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar(r * (0.55 + pulse * 0.45));
       } else {
@@ -415,6 +441,15 @@ export class Actors3D {
         this.beaconCone.rotation.y = time * 3;
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
+        // a vehicle waiting empty: the photographed city's own cars and planes there step aside (cityCut.ts)
+        if (marker.kind === 'vehicle') {
+          const T = GOOGLE_3D.targetPocket;
+          for (const v of me.g.vehicles) {
+            if (!v.alive || v.occupied || Math.hypot(v.x - marker.x, v.y - marker.y) > M || Math.hypot(v.vx, v.vy) > M) continue;
+            clear.set(mx, my, mz, v.radius * S * T.grow + T.margin);
+            break;
+          }
+        }
       }
     }
   }

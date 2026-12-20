@@ -108,8 +108,8 @@ export function fly(v: Vehicle, dt: number): void {
   // the most the wings lift (g), and the load the pilot asks of them
   const lift = (V / vs) ** 2;
   const pitch = flown ? clamp(inp.pitch, -1, 1) : 0;
-  // the path it holds by itself: level, or, nobody at the controls, a glide down
-  const aim = flown ? 0 : -PLANES.glide;
+  // the path it holds by itself: level, or, nobody at the controls, a glide down (burning: a dive)
+  const aim = flown ? 0 : dead ? -PLANES.dive : -PLANES.glide;
   const hold = (Math.cos(climb) - (PLANES.level * (climb - aim) * Math.max(V, 5)) / G) / Math.max(0.35, Math.cos(f.bank));
   const n = clamp(hold + (pitch > 0 ? pitch * (P.pull - 1) : pitch * PLANES.push), -Math.min(1, lift * 0.5), Math.min(P.pull, lift));
   const bend = (G * (n * Math.cos(f.bank) - Math.cos(climb))) / Math.max(V, 4);

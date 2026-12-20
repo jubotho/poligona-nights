@@ -25,6 +25,13 @@ export const GOOGLE_3D = {
    * would swallow the porch and its sign; the game's walls stay the map's either way.
    */
   entrancePocket: { into: 0.3, out: 3.4, half: 2.4, up: 4.0, below: 0.5 },
+  /**
+   * The city is cleared round the vehicle a mission points at while it stands empty (a car
+   * to take, a plane on the apron): the photographed city has cars and planes of its own
+   * parked in such places, and ours would stand inside one, unseen. A round pocket `grow`
+   * times its radius plus `margin` metres wide, from `from` over the ground under it up to `up`.
+   */
+  targetPocket: { grow: 1.25, margin: 3, from: 0.45, up: 10 },
   // How sharp the city is (`errorTarget`) depends on how fast the device draws: QUALITY
   // in src/data/quality.ts.
   /**

@@ -12,6 +12,33 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-21
+
+**Mission 2 ends with a parachute jump, not a landing in a far field.** The owner, after
+playing it: "да скоча от самолета е по-добре отколкото да отида на 6км, за да го взривя",
+"просто след като мина покрай Points -> ми позволи да скоча и да падна някъде". This
+replaces the ending of 2026-12-20 below (land in the field past Vrazhdebna, run before it
+goes up). After the fly-over the player jumps (F, СЛЕЗ) and comes down under a parachute
+wherever they are; the plane, set alight by the mission as they leave it, dives and goes up
+where it falls. Nobody is hurt by it, as by any blast in the game: a machine is destroyed
+(**For 13 and up**). The parachute is the game's, not the mission's: any plane high enough
+(`PARACHUTE.jump`) can be jumped out of, by its pilot and by one riding along.
+
+**From a plane the mission's columns of light are towers.** The owner: "направи по-високи
+стълбовете, покрай които трябва да мина, защото от самолета са джуджета, направи ги
+например високи 500 метра" (`BEACON.air`).
+
+**Mission 2 rings by the Zora eye hospital.** The owner: "телефона, от който взимам този
+куест не е на много добро място, сложи го също до болница Зора". It stands 30 m from the
+phone of mission 3, so payphones need only be 25 m apart now, not 60.
+
+**The mission's plane stood inside a plane of Google's city.** The owner: "самолета, в
+който трябва да вляза на летището е точно ВЪВ друг самолет и не се вижда". In the
+simulation it stands alone (the nearest plane is 80 m off): what hid it is a real plane
+parked there in the photographed city. Round the vehicle a mission points at, while it
+waits empty, the photographed city is cleared over the ground (`GOOGLE_3D.targetPocket`):
+it helps a car to take in a car park the same way.
+
 ## 2026-12-20
 
 **A drift car always beside the player.** The owner: "може ли да сложиш някаква нова кола
@@ -59,7 +86,7 @@ owner chose: "Краят с взрива, почвай с двигателя и 
 villain of our own, Бетона, a builder who wants to pull down the playground between the
 blocks; the plane is empty, he never boards it, and it burns in an empty field north of
 Vrazhdebna, never over the city, so a machine is destroyed and nobody is hurt (**For 13 and
-up**). Mission 2, „Самолетът на Бетона“ (Andy, his payphone by his yard): reach his Pilatus
+up**; the ending was replaced on 2026-12-21 by a parachute jump, above). Mission 2, „Самолетът на Бетона“ (Andy, his payphone by his yard): reach his Pilatus
 PC-12 on the general aviation apron in 5:30, take off, fly low over the Mall, Poligona and
 Andy's yard, land in the field, run before it goes up, lose the police. The rest of the
 proposed line (a fire engine, a photo of Бетона, a 747 for the finale) waits for the owner.

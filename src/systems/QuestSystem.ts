@@ -40,6 +40,7 @@ export const STEP_HANDLERS: StepHandlers = {
   FOLLOW: driving.FOLLOW,
   RACE: driving.RACE,
   WRECK_VEHICLE: vehicles.WRECK_VEHICLE,
+  LEAVE_VEHICLE: vehicles.LEAVE_VEHICLE,
 };
 
 /** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */

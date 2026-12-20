@@ -31,7 +31,9 @@ export type QuestStepType =
    * Burn out the vehicle `tag` (a wreck, or gone): set it on fire (`ignite`) or let a crash do it,
    * and get out in time. Whoever stays in it ends up in hospital, which fails it.
    */
-  | 'WRECK_VEHICLE';
+  | 'WRECK_VEHICLE'
+  /** Get out of the vehicle `tag`: on the ground, or out of a plane in the air under a parachute. */
+  | 'LEAVE_VEHICLE';
 
 /** Vehicles a step may ask the player to arrive in (`by`): what kind of thing they drive. */
 export type VehicleClass = 'car' | 'van' | 'truck' | 'bike' | 'plane';
@@ -50,6 +52,13 @@ export const QUEST_TUNING = {
   /** RACE: how near the rival the start is (m), the count, and how near its goal it has arrived (m). */
   race: { start: 18, count: 3, arrived: 10 },
 };
+
+/**
+ * The beacon over the place the player is sent to, in the 3D view: how tall its column of
+ * light is and how wide at most (m). From a plane or under a parachute (`air`) a column
+ * that size is a speck, so it stands much taller and wider.
+ */
+export const BEACON = { tall: 34, wide: 2.6, air: { tall: 500, wide: 12 } };
 
 /** What every step may have, whatever its kind: its line, its conditions and its actions. */
 interface StepBase {
@@ -140,6 +149,7 @@ interface StepTakes {
   FOLLOW: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   WRECK_VEHICLE: Takes<'tag'>;
+  LEAVE_VEHICLE: Takes<'tag'>;
 }
 
 /** One plain object type for each member of a union, so that errors name fields, not helpers. */
@@ -210,11 +220,14 @@ const STASH_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 12, bearing:
 const STOYAN_GARAGE: AnchorSpec = { kind: 'road', name: 'Проф. Петър Мутафчиев', t: 0.6, snap: 'curb', fallback: rel(0.35, 0.42, 'curb') };
 const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница на БНБ', snap: 'curb', fallback: rel(0.84, 0.86, 'curb') };
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
-// mission 2 is at Sofia airport and past it: places only the city's map holds (`needs`)
+// mission 2 starts at Sofia airport: a place only the city's map holds (`needs`)
 const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
 const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
-const FIELD: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'field', snap: 'none' };
-const ANDY_PHONE: AnchorSpec = { kind: 'near', of: ANDY_YARD, dist: 16, bearing: 90, snap: 'curb', fallback: rel(0.47, 0.45, 'curb') };
+// by the eye hospital „Зора“: on the kerb a few steps from its door, 30 m from the phone of mission 3
+const ZORA_PHONE: AnchorSpec = {
+  kind: 'near', of: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'none' }, dist: 12, bearing: 45, snap: 'curb',
+  fallback: rel(0.33, 0.57, 'curb'),
+};
 const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
 const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
@@ -258,9 +271,9 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Самолетът на Бетона',
     tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
     giver: 'andy',
-    payphone: ANDY_PHONE,
+    payphone: ZORA_PHONE,
     requires: ['tsarigradsko_boost'],
-    needs: [JET_STAND, FIELD],
+    needs: [JET_STAND],
     reward: 2500,
     offer: 'offer_jet',
     steps: [
@@ -285,22 +298,23 @@ export const QUESTS: StoryQuestDef[] = [
       {
         type: 'VISIT_ALL', stops: [MALL, POLIGONA, ANDY_YARD], radius: 90, by: ['plane'], below: 200, protect: ['vip_jet'],
         text: 'Прелети ниско над Полигона: над Мола, над блоковете и над двора на Анди',
-        onDone: [{ do: 'message', from: 'andy', text: 'Видяхме те! Целият блок излезе по балконите. Сега го закарай в полето отвъд Враждебна — там никой няма да го търси.' }],
+        onDone: [{ do: 'message', from: 'andy', text: 'Видяхме те! Целият блок излезе по балконите. Под седалката има парашут: вдигни се малко и скачай. Самолетът да пада, където ще.' }],
       },
       {
-        type: 'DELIVER_VEHICLE', tag: 'vip_jet', at: FIELD, radius: 150, protect: ['vip_jet'],
-        text: 'Приземи самолета в полето отвъд Враждебна и спри',
+        // out of it in the air under the parachute, or landed and out: either way it burns next
+        type: 'LEAVE_VEHICLE', tag: 'vip_jet', protect: ['vip_jet'],
+        text: 'Скочи от самолета с парашута',
         onDone: [
-          { do: 'ignite', tag: 'vip_jet', seconds: 8 },
-          { do: 'message', from: 'andy', text: 'Резервоарът се спука при кацането и пламна! Изскачай и бягай — ще гръмне!' },
+          { do: 'ignite', tag: 'vip_jet', seconds: 2 },
+          { do: 'message', from: 'andy', text: 'Скочи! Моторът му пламна и пада сам. Гледай само къде ще стъпиш.' },
         ],
       },
       {
         type: 'WRECK_VEHICLE', tag: 'vip_jet',
-        text: 'Бягай далеч от самолета, преди да гръмне!',
+        text: 'Самолетът на Бетона пада — изчакай го да гръмне',
         onDone: [
           { do: 'setWanted', level: 1, mode: 'atLeast', hold: 5 },
-          { do: 'message', from: 'dispatch', text: 'До всички екипи: взрив в полето край летището. Частен самолет, празен. Пострадали няма. Търсим пилота.' },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: паднал частен самолет, празен. Пострадали няма. Търсим пилота, скочил е с парашут.' },
         ],
       },
       { type: 'LOSE_WANTED_LEVEL', text: 'Изчезни и ти — изгуби полицията' },

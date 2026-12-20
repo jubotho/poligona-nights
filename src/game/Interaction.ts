@@ -4,6 +4,7 @@ import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
 import { openTo } from '../entities/ownership';
+import { aloft } from '../entities/parachute';
 import type { Slot } from './Slot';
 
 /** Reach for each kind of thing the player can use with the interact key. */
@@ -118,6 +119,8 @@ export class Interaction {
       s.vehicleUse.leave();
       return;
     }
+    // under a parachute: nothing on the street is in reach yet
+    if (aloft(p)) return;
     const street = !p.indoor;
     const ph = this.phoneFirst(street);
     if (ph) {

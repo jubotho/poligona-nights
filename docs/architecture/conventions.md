@@ -33,7 +33,10 @@
   under it keeps to the street (`Scene3D.stand`, with the thing that stands).
 - **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
   what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
-  the sky's tint). The camera itself is never moved by Google's city, only by the map's
+  the sky's tint). Round the vehicle a mission points at while it waits empty (a car in a
+  car park, a plane on the apron) what stands over the ground is cleared too
+  (`GOOGLE_3D.targetPocket`, set by `Actors3D` with the beacon): the photographed city has
+  cars and planes of its own there, and ours would stand inside one. The camera itself is never moved by Google's city, only by the map's
   walls (`world.raycast` in the rig): moved by trees, lamps and barriers it jumped about.
 - **Rooms.** A room behind a door stays where it really is, inside the real building
   (`world/RoomPlacement.ts` puts its door on the wall of the mapped place that holds the

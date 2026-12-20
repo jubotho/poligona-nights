@@ -1,4 +1,5 @@
 import { ownedBy } from '../entities/ownership';
+import { aloft } from '../entities/parachute';
 import { TEXT } from '../data/text';
 import type { Slot } from '../game/Slot';
 import { M, clamp, clamp01, dist } from '../core/math';
@@ -224,7 +225,8 @@ export class WantedSystem {
     this.wasInCar = inCar;
     this.outOfCar = Math.max(0, this.outOfCar - dt);
     let cuffing = false;
-    if (this.level > 0 && !s.player.dead && s.player.invuln <= 0) {
+    // nobody is cuffed under a parachute
+    if (this.level > 0 && !s.player.dead && s.player.invuln <= 0 && !aloft(s.player)) {
       const slow = Math.hypot(p.vx, p.vy) < ARREST.slow * M;
       const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
