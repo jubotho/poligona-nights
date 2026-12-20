@@ -37,8 +37,11 @@ export interface PoliceResponse {
  * How an arrest goes: an officer at arm's length (`reach` m) fills the bar in `onFoot` or
  * `inCar` seconds (a car only once it is below `slow` m/s); moving off empties it at
  * `letGo` of a full bar a second. In a car it is slow, so a stop is not the end yet.
+ * Stepping out of a car, the bar stands still for `outOfCar` seconds, the officers'
+ * moment to grab you: else a bar the car had nearly filled ended on foot before you could
+ * run (it fills three times faster there).
  */
-export const ARREST = { onFoot: 1.6, inCar: 5, reach: { onFoot: 1.5, inCar: 2.6 }, slow: 1.5, letGo: 1.5 };
+export const ARREST = { onFoot: 1.6, inCar: 5, reach: { onFoot: 1.5, inCar: 2.6 }, slow: 1.5, letGo: 1.5, outOfCar: 1 };
 
 /** Officers never shoot: more stars only bring more cars, to box you in and arrest you. */
 export const POLICE_RESPONSE: PoliceResponse[] = [

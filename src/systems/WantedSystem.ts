@@ -26,6 +26,9 @@ export class WantedSystem {
   lastKnownY = 0;
   /** 0..1 progress of an arrest. */
   bustProgress = 0;
+  /** Seconds the bar still stands still after stepping out of a car (`ARREST.outOfCar`). */
+  outOfCar = 0;
+  private wasInCar = false;
   private cooldowns = new Map<string, number>();
   private spawnTimer = 0;
   /** Seconds since anyone last saw the suspect, before the search clock starts. */
@@ -215,6 +218,10 @@ export class WantedSystem {
     }
 
     // ---- arrest: an officer at arm's length while the suspect is on foot or stopped
+    const inCar = s.player.inVehicle;
+    if (this.wasInCar && !inCar) this.outOfCar = ARREST.outOfCar;
+    this.wasInCar = inCar;
+    this.outOfCar = Math.max(0, this.outOfCar - dt);
     let cuffing = false;
     if (this.level > 0 && !s.player.dead && s.player.invuln <= 0) {
       const slow = Math.hypot(p.vx, p.vy) < ARREST.slow * M;
@@ -224,8 +231,10 @@ export class WantedSystem {
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
-    const takes = s.player.inVehicle ? ARREST.inCar : ARREST.onFoot;
-    this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / takes : -dt * ARREST.letGo));
+    const takes = inCar ? ARREST.inCar : ARREST.onFoot;
+    // just out of a car, an officer still at you holds the bar where it was
+    const fill = this.outOfCar > 0 ? 0 : dt / takes;
+    this.bustProgress = clamp01(this.bustProgress + (cuffing ? fill : -dt * ARREST.letGo));
     if (this.bustProgress >= 1) {
       this.bustProgress = 0;
       s.life.busted();
