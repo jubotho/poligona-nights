@@ -95,6 +95,8 @@ export class PlayerControls {
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
       else if (choice === 'diag') s.ui.diag = !s.ui.diag;
+      else if (choice === 'ice') this.intend({ do: 'icePlay', on: !s.icePlay });
+      else if (choice === 'tag') this.intend({ do: 'tag' });
       else if (choice === 'time' && !s.g.shared) s.g.clock.next();
       if (choice) s.audio.uiSelect();
       this.tellHalted();

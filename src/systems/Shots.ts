@@ -221,7 +221,7 @@ export class Shots {
     }
     for (const o of g.slots) {
       const p = o.player;
-      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu') continue;
+      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || o.halted || !this.mayChill(s, o)) continue;
       if (Math.abs(p.x - mx) > len + 3 * M || Math.abs(p.y - my) > len + 3 * M) continue;
       const t = along(ax, ay, bx, by, p.x, p.y, p.radius + reach);
       if (t < 0 || t >= best) continue;
@@ -264,7 +264,7 @@ export class Shots {
     }
     for (const o of g.slots) {
       const p = o.player;
-      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || dist(p.x, p.y, s.x, s.y) > r) continue;
+      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || o.halted || dist(p.x, p.y, s.x, s.y) > r) continue;
       if (this.onPlayer(s, o) === 'froze') froze = true;
     }
     for (let k = 0; k < 3; k++) g.fx.snow(s.x + g.fx.rng.range(-r, r) * 0.5, s.y + g.fx.rng.range(-r, r) * 0.5, true);
@@ -313,15 +313,24 @@ export class Shots {
     return r;
   }
 
-  /** A player, hit: only by an officer, or by another player when both play with ice. */
-  private onPlayer(s: Shot, o: Slot): Chill {
+  /** Whether this shot may chill this player (else it flies on past them): an officer's, the one they chase; another player's, when both play with ice and are not teammates in freeze tag. */
+  private mayChill(s: Shot, o: Slot): boolean {
     const g = this.g;
     const shooter = g.slot(s.by);
-    if (shooter && !(shooter.icePlay && o.icePlay)) return 'none';
-    if (!shooter && (!s.byNpc || g.npcs.find((n) => n.id === s.byNpc)?.owner !== o.id)) return 'none';
+    if (shooter) return shooter.icePlay && o.icePlay && !(shooter.tagTeam && shooter.tagTeam === o.tagTeam);
+    return !!s.byNpc && g.npcs.find((n) => n.id === s.byNpc)?.owner === o.id;
+  }
+
+  /** A player, hit. */
+  private onPlayer(s: Shot, o: Slot): Chill {
+    const g = this.g;
+    if (!this.mayChill(s, o)) return 'none';
+    const shooter = g.slot(s.by);
     const p = o.player;
     const r = chill(p.frost, s.def.cold, s.def.freeze, o.coldTaken);
     if (r === 'none') return r;
+    // in freeze tag, frozen by the other team: held until a teammate comes
+    if (r === 'froze' && shooter?.tagTeam && o.tagTeam && shooter.tagTeam !== o.tagTeam) g.freezeTag.hold(o.id);
     o.camera.addTrauma(r === 'froze' ? 0.45 : 0.18);
     if (r === 'froze') {
       g.audio.freeze(p.x, p.y);

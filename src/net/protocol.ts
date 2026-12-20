@@ -91,8 +91,8 @@ export type DentRow = number[];
 export type NpcRow = [number, number, number, number, number, number, string, number, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
-/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand]. */
-export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand, their team in freeze tag (0: none)]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number];
 /**
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
  * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it].
@@ -130,6 +130,8 @@ export interface Me {
   /** Their frost: [ice (`iceCode`), seconds no freeze can take them], and the thrower in hand: [id, its load]. */
   frost: [number, number];
   arms: [string, number];
+  /** In a round of freeze tag: [team, seconds left, team 1 free, team 1 all, team 2 free, team 2 all]. */
+  tag?: [number, number, number, number, number, number];
   indoor: string;
   down: [string, number];
   wanted: [number, number, number, number, number, number];

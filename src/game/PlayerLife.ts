@@ -1,4 +1,5 @@
 import { TEXT } from '../data/text';
+import { newFrost } from '../entities/frost';
 import { clamp } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Slot } from './Slot';
@@ -76,6 +77,8 @@ export class PlayerLife {
     p.health = p.maxHealth;
     p.invuln = 3;
     p.knockX = p.knockY = p.vx = p.vy = 0;
+    // out of hospital or the station warm again
+    p.frost = newFrost();
     p.place(spot.x, spot.y, spot.angle);
     this.downKind = '';
     s.wanted.clear();

@@ -110,6 +110,10 @@ export const TEXT = {
     controls: 'УПРАВЛЕНИЕ',
     record: 'ДОСИЕ',
     resume: 'ПРОДЪЛЖИ',
+    /** Playing with ice with other players on or off, and freeze tag (`docs/tasks/frost.md`, stage 5). */
+    iceOn: 'ЛЕД: ДА',
+    iceOff: 'ЛЕД: НЕ',
+    tag: 'ГОНЕНИЦА',
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
@@ -518,6 +522,22 @@ export const TEXT = {
     breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
     /** A thing for sale: its name and what it does. */
     forSale: (name: string, blurb: string): string => `${name} — ${blurb}`,
+    /** Playing with ice with other players: switched on and off (pause → ЛЕД). */
+    iceOn: 'Играеш с лед: другите играчи с лед могат да те замразят',
+    iceOff: 'Вече не играеш с лед с другите',
+    /** Гоненица на замръзване. */
+    tag: {
+      title: 'ГОНЕНИЦА',
+      teams: ['СИНИТЕ', 'ЧЕРВЕНИТЕ'] as const,
+      start: (team: string): string => `Ти си от ${team}. Замрази другия отбор, спасявай своите с докосване!`,
+      few: 'За гоненица трябват поне двама наблизо, които играят с лед',
+      busy: 'Вече тече гоненица',
+      freed: (name: string): string => `Размрази ${name}!`,
+      won: 'Твоят отбор спечели!',
+      lost: 'Другият отбор спечели. Следващия път!',
+      draw: 'Времето свърши: равен резултат',
+      held: 'Замръзнал си! Чакай съотборник да те докосне',
+    },
     /** Over a car whose engine a shot froze. */
     engine: 'Моторът замръзна!',
     /** Something warm bought, and a cup of cocoa drunk (how many are left). */

@@ -1,5 +1,6 @@
 import { M } from '../core/math';
 import { hornOf } from '../data/sounds';
+import { TEXT } from '../data/text';
 import { breakOut } from '../entities/frost';
 import type { Slot } from './Slot';
 
@@ -27,6 +28,10 @@ export type Intent =
   | { do: 'arm' }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
   | { do: 'warm' }
+  /** Play with ice with other players, or not (pause → ЛЕД). */
+  | { do: 'icePlay'; on: boolean }
+  /** Start a round of freeze tag with the players near who play with ice. */
+  | { do: 'tag' }
   /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
   | { do: 'snap'; yaw: number; pitch: number; dist: number };
 
@@ -43,7 +48,10 @@ export function isIntent(it: unknown): it is Intent {
     case 'advance':
     case 'arm':
     case 'warm':
+    case 'tag':
       return true;
+    case 'icePlay':
+      return typeof o.on === 'boolean';
     case 'choose':
       return Number.isInteger(o.i) && (o.i as number) >= 0 && (o.i as number) < 12;
     case 'waypoint':
@@ -64,10 +72,12 @@ export function playIntent(s: Slot, it: Intent): boolean {
   const p = s.player;
   switch (it.do) {
     case 'interact':
-      // frozen: every press is a push against the ice
+      // frozen: every press is a push against the ice (held in freeze tag: only a teammate frees them)
+      if (s.g.freezeTag.held(s.id) && p.frost.frozen > 0) return true;
       if (!breakOut(p.frost)) s.interaction.interact();
       return true;
     case 'jump':
+      if (s.g.freezeTag.held(s.id) && p.frost.frozen > 0) return true;
       if (!breakOut(p.frost) && !p.vehicle) p.wantJump = true;
       return true;
     case 'horn': {
@@ -103,6 +113,14 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return s.arsenal.next();
     case 'warm':
       return s.arsenal.warm();
+    case 'icePlay':
+      // off in the middle of a round of freeze tag: out of it
+      if (s.icePlay === it.on) return false;
+      s.icePlay = it.on;
+      s.messages.notify(it.on ? TEXT.frost.iceOn : TEXT.frost.iceOff, '#9fdcff');
+      return true;
+    case 'tag':
+      return s.g.freezeTag.start(s);
     case 'title':
       if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;

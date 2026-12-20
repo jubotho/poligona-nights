@@ -61,7 +61,10 @@ export function breakOut(f: Frost): boolean {
 }
 
 /** The whole state as one number for the line: under 1, the cold; 1 and over, frozen, with that many seconds left above 1. */
-export const iceCode = (f: Frost): number => (f.frozen > 0 ? 1 + Math.round(f.frozen * 10) / 10 : Math.round(f.cold * 100) / 100);
+export const iceCode = (f: Frost): number => (f.frozen > 0 ? 1 + Math.round(f.frozen * 10) / 10 : Math.min(0.99, Math.round(f.cold * 100) / 100));
+
+/** The same, coarser, for the people on the street (fewer changes, so their rows are told again less often): half seconds frozen, a tenth of cold. */
+export const iceCoarse = (f: Frost): number => (f.frozen > 0 ? 1 + Math.ceil(f.frozen * 2) / 2 : Math.min(0.9, Math.round(f.cold * 10) / 10));
 
 /** Read `iceCode` back into a body's frost (a picture of it: no `immune`, no `since`). */
 export function readIce(f: Frost, code: number): void {
@@ -70,6 +73,8 @@ export function readIce(f: Frost, code: number): void {
     f.frozen = Math.max(0.001, code - 1);
     f.cold = 1;
   } else {
+    // colder than it was: a hit, so the wait before it thaws starts again (as `chill` does where the world is stepped)
+    if (code > f.cold + 0.005) f.since = 0;
     f.frozen = 0;
     f.cold = Math.max(0, code);
   }

@@ -2346,6 +2346,57 @@ async function sharedChecks() {
     JSON.stringify(two),
   );
 
+  // playing with ice together: both switch ЛЕД on on the pause screen, one starts freeze tag, each is on a team
+  {
+    const click = async (p, id) => {
+      const r = await p.evaluate((id) => window.__me.ui.buttons.find((b) => b.id === id)?.rect, id);
+      if (r) await p.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+      return !!r;
+    };
+    const pause = async (p, want) => {
+      await p.keyboard.press('Escape');
+      await p.waitForFunction((id) => window.__me.state === 'paused' && window.__me.ui.buttons.some((b) => b.id === id), want, { timeout: 5000 }).catch(() => {});
+    };
+    const resume = async (p) => {
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => window.__me.state === 'playing' && !window.__me.halted, null, { timeout: 5000 }).catch(() => {});
+    };
+    // a round is for players on foot: Ана gets out of her car
+    for (let k = 0; k < 20 && (await a.p.evaluate(() => !!window.__me.player.vehicle)); k++) {
+      await a.p.keyboard.press('f');
+      await a.p.waitForTimeout(400);
+    }
+    for (const p of [a.p, b.p]) {
+      await pause(p, 'ice');
+      await click(p, 'ice');
+      await p.waitForFunction(() => window.__me.icePlay, null, { timeout: 5000 }).catch(() => {});
+      if (p === b.p) await resume(p);
+    }
+    await a.p.waitForFunction(() => window.__me.ui.buttons.some((b) => b.id === 'tag'), null, { timeout: 5000 }).catch(() => {});
+    const offered = await click(a.p, 'tag');
+    await a.p.waitForTimeout(500);
+    const said = await a.p.evaluate(() => ({ toasts: window.__me.messages.toasts.map((t) => t.text), banner: window.__me.messages.banner?.subtitle ?? '' }));
+    await resume(a.p);
+    const team = (p) => p.waitForFunction(() => window.__me.tagTeam > 0, null, { timeout: 8000 }).then(() => p.evaluate(() => window.__me.tagTeam)).catch(() => 0);
+    const teams = [await team(a.p), await team(b.p)];
+    const aId = await a.p.evaluate(() => window.__me.id);
+    const flake = await b.p.evaluate((id) => !!window.__game.slots.find((s) => s.id === id)?.icePlay, aId);
+    await a.p.screenshot({ path: `${outDir}/9c-freeze-tag.jpg`, type: 'jpeg', quality: 80 });
+    // both off again: out of the round, which ends
+    for (const p of [a.p, b.p]) {
+      await pause(p, 'ice');
+      await click(p, 'ice');
+      await p.waitForFunction(() => !window.__me.icePlay && !window.__me.tagTeam, null, { timeout: 5000 }).catch(() => {});
+      await resume(p);
+    }
+    const after = [await a.p.evaluate(() => window.__me.tagTeam), await b.p.evaluate(() => window.__me.tagTeam)];
+    check(
+      'shared world: ЛЕД on the pause screen, a snowflake by the name; ГОНЕНИЦА puts both on opposite teams; ЛЕД off ends it',
+      offered && teams[0] > 0 && teams[1] > 0 && teams[0] !== teams[1] && flake && after[0] === 0 && after[1] === 0,
+      JSON.stringify({ offered, said, teams, flake, after }),
+    );
+  }
+
   /** Where Ана was when she closed her last page. */
   let anaLeft = null;
   // Ана's line goes quiet (a phone changing networks): the same device on a new line takes her name over, with what she has

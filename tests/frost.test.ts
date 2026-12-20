@@ -320,3 +320,126 @@ describe('ice on the road', () => {
     expect(v.input.throttle).toBe(0);
   });
 });
+
+describe('playing with ice together', () => {
+  /** A game of `n` players on foot close together, all playing with ice. */
+  function friends(n: number): { g: Game; slots: Slot[] } {
+    const g = new Game(world, new AudioSynth(), 9);
+    const r = road();
+    const slots: Slot[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+      s.state = 'playing';
+      if (s.player.vehicle) s.vehicleUse.leave(true);
+      s.player.place(r.x + r.dx * i * 6 * M, r.y + r.dy * i * 6 * M, 0);
+      expect(playIntent(s, { do: 'icePlay', on: true })).toBe(true);
+      slots.push(s);
+    }
+    g.vehicles.length = 0;
+    g.npcs.length = 0;
+    g.rebuildGrids();
+    return { g, slots };
+  }
+
+  it('the switch is kept in the save; only both with it on freeze each other', () => {
+    const { slots } = friends(1);
+    const s = slots[0]!;
+    expect(s.icePlay).toBe(true);
+    expect(s.flags['icePlay']).toBe(true);
+    playIntent(s, { do: 'icePlay', on: false });
+    expect(s.icePlay).toBe(false);
+    expect('icePlay' in s.flags).toBe(false);
+  });
+
+  it('freeze tag: two teams; a frozen one waits for a teammate; a team all frozen loses', () => {
+    const { g, slots } = friends(4);
+    expect(playIntent(slots[0]!, { do: 'tag' })).toBe(true);
+    const team = (k: number): Slot[] => slots.filter((s) => s.tagTeam === k);
+    expect(team(1).length).toBe(2);
+    expect(team(2).length).toBe(2);
+    const [a1, a2] = team(1) as [Slot, Slot];
+    const [b1, b2] = team(2) as [Slot, Slot];
+    // a1 frozen by the other team: held well past a freeze, breaking out does nothing
+    chill(a1.player.frost, 1, 2);
+    g.freezeTag.hold(a1.id);
+    for (let t = 0; t < 5; t += DT) {
+      playIntent(a1, { do: 'jump' });
+      g.step(DT);
+    }
+    expect(a1.player.frost.frozen).toBeGreaterThan(0);
+    // a teammate's touch frees them
+    a2.player.place(a1.player.x + 1 * M, a1.player.y, 0);
+    g.step(DT);
+    expect(a1.player.frost.frozen).toBe(0);
+    expect(a2.stats.n['tag.freed']).toBe(1);
+    // the other team all frozen: they lose
+    for (const s of [b1, b2]) {
+      s.player.place(s.player.x + 40 * M, s.player.y, 0);
+      chill(s.player.frost, 1, 2);
+      g.freezeTag.hold(s.id);
+    }
+    g.step(DT);
+    expect(g.freezeTag.round).toBeNull();
+    expect(a1.stats.n['tag.won']).toBe(1);
+    expect(b1.stats.n['tag.won'] ?? 0).toBe(0);
+    expect(slots.every((s) => s.tagTeam === 0)).toBe(true);
+  });
+
+  it('the other team’s snowballs freeze; freezing all of a team wins', () => {
+    const { g, slots } = friends(2);
+    playIntent(slots[0]!, { do: 'tag' });
+    const [a, b] = slots as [Slot, Slot];
+    expect(a.tagTeam).not.toBe(b.tagTeam);
+    b.player.place(a.player.x + 8 * M, a.player.y, 0);
+    for (let t = 0; t < 6 && g.freezeTag.round; t += 0.5) throwAt(g, a, b.player.x, b.player.y, 0.5);
+    // frozen by the other team, and they were all of it: the round is won, and they are let go
+    expect(g.freezeTag.round).toBeNull();
+    expect(a.stats.n['tag.won']).toBe(1);
+    expect(b.player.frost.frozen).toBe(0);
+  });
+});
+
+describe('frost: what the review found', () => {
+  it('out of hospital or the station a player is warm again', () => {
+    const { g, s } = alone();
+    chill(s.player.frost, 1, 4);
+    s.life.busted();
+    for (let t = 0; t < 8 && s.player.dead; t += DT) g.step(DT);
+    expect(s.player.dead).toBe(false);
+    expect(s.player.frost.frozen).toBe(0);
+  });
+
+  it('a shot that cannot chill a player flies on past them', () => {
+    const { g, slots } = (() => {
+      const g = new Game(world, new AudioSynth(), 9);
+      const r = road();
+      const slots = [0, 1, 2].map((i) => {
+        const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+        s.state = 'playing';
+        if (s.player.vehicle) s.vehicleUse.leave(true);
+        s.player.place(r.x + r.dx * i * 6 * M, r.y + r.dy * i * 6 * M, 0);
+        return s;
+      });
+      g.vehicles.length = 0;
+      g.npcs.length = 0;
+      g.rebuildGrids();
+      return { g, slots };
+    })();
+    const [a, mid, far] = slots as [Slot, Slot, Slot];
+    // the one between does not play with ice; the one behind them does, as the thrower
+    playIntent(a, { do: 'icePlay', on: true });
+    playIntent(far, { do: 'icePlay', on: true });
+    throwAt(g, a, far.player.x, far.player.y, 1.5);
+    expect(mid.player.frost.cold).toBe(0);
+    expect(far.player.frost.cold + far.player.frost.frozen).toBeGreaterThan(0);
+  });
+
+  it('cold that is not a freeze is never told as one', () => {
+    const f = newFrost();
+    f.cold = 0.997;
+    expect(iceCode(f)).toBeLessThan(1);
+    const seen = newFrost();
+    readIce(seen, iceCode(f));
+    expect(seen.frozen).toBe(0);
+  });
+});

@@ -57,9 +57,10 @@ export class Ice {
 
   /** Where the world is stepped: patches melt; cars with a frozen engine stand on their brakes. */
   update(dt: number): void {
-    const before = this.list.length;
-    this.list = this.list.filter((p) => this.g.time - p.born < ICE.lasts);
-    if (this.list.length !== before) this.rev++;
+    if (this.list.some((p) => this.g.time - p.born >= ICE.lasts)) {
+      this.list = this.list.filter((p) => this.g.time - p.born < ICE.lasts);
+      this.rev++;
+    }
     for (const v of this.g.vehicles) {
       if (v.engineFrozen <= 0) continue;
       v.engineFrozen = Math.max(0, v.engineFrozen - dt);

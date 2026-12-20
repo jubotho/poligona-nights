@@ -231,10 +231,13 @@ export class Menus {
       ['achievements', TEXT.pause.achievementsPage],
       // alone there is no one else; the hour is everyone's in the shared world
       me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
+      ['ice', me.icePlay ? TEXT.pause.iceOn : TEXT.pause.iceOff],
       ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
       ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
       me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],
     ];
+    // freeze tag, for one who plays with ice in the shared world
+    if (me.g.shared && me.icePlay && !me.tagTeam) buttons.splice(4, 0, ['tag', TEXT.pause.tag]);
     const gap = 12 * u;
     const bw = (pw - gap * (buttons.length - 1)) / buttons.length,
       bh = 48 * u;
