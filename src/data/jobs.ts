@@ -1,4 +1,4 @@
-import type { QuestStepDef } from './quests';
+import type { QuestStepDef, StepOf } from './quests';
 import type { PhaseId } from './timeOfDay';
 import type { AnchorSpec } from '../world/WorldMap';
 import { WRITTEN } from './written';
@@ -25,18 +25,22 @@ type Slot = `$${string}`;
 /** A quest step written with slots in place of anchors. */
 export type Templated<T> = T extends AnchorSpec
   ? AnchorSpec | Slot
-  : T extends readonly (infer U)[]
-    ? Templated<U>[]
-    : T extends object
-      ? { [K in keyof T]: Templated<T[K]> }
-      : T;
+  : T extends object
+    ? { [K in keyof T]: Templated<T[K]> }
+    : T;
 /**
- * A quest step written with slots; `leg` gives it time of its own (its `within`):
+ * A job's step with its slots filled in; `leg` gives it time of its own (its `within`):
  * `base` seconds plus `perKm` for each kilometre from the place of the step before.
- * On a TALK_TO_NPC step, `say` is what the person asked says (one is picked), as
- * `speaker` (a character): the job makes it a conversation of one line, which the step waits for.
+ * A TALK_TO_NPC step may have, in place of its `dialog`, `say`: what the person asked says (one
+ * is picked), as `speaker` (a character). The job makes it a conversation of one line, which the
+ * step waits for.
  */
-export type JobStep = Templated<QuestStepDef> & { leg?: { base: number; perKm: number }; say?: string[]; speaker?: string };
+export type FilledStep = { leg?: { base: number; perKm: number } } & (
+  | (QuestStepDef & { say?: never; speaker?: never })
+  | (Omit<StepOf<'TALK_TO_NPC'>, 'dialog'> & { dialog?: never; say: [string, ...string[]]; speaker: string })
+);
+/** A job's step as its template has it, written with slots. */
+export type JobStep = Templated<FilledStep>;
 
 /** One of the mapped places of these kinds, between `min` and `max` metres from another place of the job. */
 export interface JobPlace {

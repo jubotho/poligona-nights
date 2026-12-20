@@ -51,46 +51,14 @@ export const QUEST_TUNING = {
   race: { start: 18, count: 3, arrived: 10 },
 };
 
-
-export interface QuestStepDef {
-  type: QuestStepType;
+/** What every step may have, whatever its kind: its line, its conditions and its actions. */
+interface StepBase {
   /** Objective line. `{place}` → resolved street / landmark, `{time}` → timer. */
   text: string;
-  at?: AnchorSpec;
-  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
-  radius?: number;
-  /**
-   * The ring round `at` shows where to look, not where the thing is (FIND_ITEM always;
-   * STEAL_VEHICLE: a car parked somewhere in the ring, found by walking round).
-   */
-  search?: boolean;
-  /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
-  tag?: string;
-  /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
-  vehicleType?: string;
-  /** TALK_TO_NPC: dialog tree to run. */
-  dialog?: string;
-  /** SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look. */
-  seconds?: number;
   /** Seconds for this step alone (`{time}` shows them): it fails when they run out. */
   within?: number;
-  orWantedCleared?: boolean;
-  /** Arrival only counts while the wanted level is at most this. */
-  maxWanted?: number;
-  /** GO_TO_LOCATION: must be driving this tagged vehicle. */
-  inVehicle?: string;
-  /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
-  withNpc?: string;
   /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
-  /**
-   * The place is not shown: no marker, no arrow, only how warm the player is getting, and
-   * `clues` one after another (`QUEST_TUNING.hidden`); after the last the marker appears.
-   */
-  hidden?: boolean;
-  clues?: string[];
-  /** VISIT_ALL: the places to come to, in any order. */
-  stops?: AnchorSpec[];
   /** It counts only on foot. */
   onFoot?: boolean;
   /** It counts only driving one of these. */
@@ -100,11 +68,87 @@ export interface QuestStepDef {
   /** It counts only this many metres above the ground or higher (flying), or this low or lower. */
   above?: number;
   below?: number;
-  /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
-  pace?: number;
   onStart?: Action[];
   onDone?: Action[];
 }
+
+/** Fields only some kinds of step read. Which kind takes which: `StepTakes`. */
+interface KindFields {
+  at: AnchorSpec;
+  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
+  radius: number;
+  /**
+   * The ring round `at` shows where to look, not where the thing is (STEAL_VEHICLE: a car
+   * parked somewhere in the ring, found by walking round). FIND_ITEM always does, without it.
+   */
+  search: boolean;
+  /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
+  tag: string;
+  /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
+  vehicleType: string;
+  /** TALK_TO_NPC: dialog tree to run. */
+  dialog: string;
+  /**
+   * SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look; FOLLOW: how
+   * long it may be lost from sight; RACE: the count.
+   */
+  seconds: number;
+  /** SURVIVE_TIMER: losing the police ends it too. */
+  orWantedCleared: boolean;
+  /** Arrival only counts while the wanted level is at most this. */
+  maxWanted: number;
+  /** GO_TO_LOCATION: must be driving this tagged vehicle. */
+  inVehicle: string;
+  /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
+  withNpc: string;
+  /**
+   * The place is not shown: no marker, no arrow, only how warm the player is getting, and
+   * `clues` one after another (`QUEST_TUNING.hidden`); after the last the marker appears.
+   */
+  hidden: boolean;
+  clues: string[];
+  /** VISIT_ALL: the places to come to, in any order. */
+  stops: AnchorSpec[];
+  /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
+  pace: number;
+}
+
+/**
+ * The kind fields a step must have and may have. The rest are `never`, so typed definitions cannot give a
+ * field its step ignores, while code may still read any field of a step of any kind.
+ */
+type Takes<Must extends keyof KindFields = never, May extends keyof KindFields = never> =
+  Pick<KindFields, Must> & Partial<Pick<KindFields, May>> & { [F in Exclude<keyof KindFields, Must | May>]?: never };
+
+/** What each kind of step takes beside `StepBase`. A new kind in `QuestStepType` does not compile without its line here. */
+interface StepTakes {
+  /** Somewhere, or only so high or so low (a take-off), which has no place to arrive at. */
+  GO_TO_LOCATION: Takes<'at', 'radius' | 'tag' | 'inVehicle' | 'maxWanted' | 'hidden' | 'clues'> | (Takes & ({ above: number } | { below: number }));
+  /** `at` only names the place in its line: the marker is the person. */
+  TALK_TO_NPC: Takes<'tag' | 'dialog', 'at'>;
+  /** One car, or any of a type. */
+  STEAL_VEHICLE: Takes<'tag', 'vehicleType' | 'at' | 'radius' | 'search'> | Takes<'vehicleType', 'tag' | 'at' | 'radius' | 'search'>;
+  LOSE_WANTED_LEVEL: Takes;
+  /** A car brought, someone carried, or both. */
+  DELIVER_VEHICLE: Takes<'at' | 'tag', 'withNpc' | 'radius' | 'maxWanted'> | Takes<'at' | 'withNpc', 'tag' | 'radius' | 'maxWanted'>;
+  SURVIVE_TIMER: Takes<'seconds', 'orWantedCleared'>;
+  FIND_ITEM: Takes<'at' | 'tag', 'radius'>;
+  WAIT_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
+  LOOK_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
+  PHOTO_OF: Takes<'at', 'radius' | 'hidden' | 'clues'>;
+  VISIT_ALL: Takes<'stops', 'radius'>;
+  FOLLOW: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
+  RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
+  WRECK_VEHICLE: Takes<'tag'>;
+}
+
+/** One plain object type for each member of a union, so that errors name fields, not helpers. */
+type Flat<T> = T extends unknown ? { [F in keyof T]: T[F] } : never;
+
+/** A step of a quest: its `type` says which fields it must have and which it may. */
+export type QuestStepDef = { [K in QuestStepType]: Flat<{ type: K } & StepBase & StepTakes[K]> }[QuestStepType];
+/** The steps of one kind (or of a few). */
+export type StepOf<K extends QuestStepType> = Extract<QuestStepDef, { type: K }>;
 
 /**
  * What the quest machine runs: a story mission below, or a job made up on the street

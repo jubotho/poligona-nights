@@ -2,7 +2,7 @@ import { TEXT } from '../data/text';
 import type { EventBus, GameEvents, PhotoCamera } from '../core/EventBus';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { Action } from '../data/actions';
-import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef, VehicleClass } from '../data/quests';
+import type { QuestDef, QuestStepDef, QuestStepType, StepOf, StoryQuestDef, VehicleClass } from '../data/quests';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
 
 /**
@@ -99,21 +99,25 @@ export interface ActiveQuest {
   told?: { marker: QuestMarker | null; place: string };
 }
 
-interface StepCtx {
+/** What a handler sees: `step` is one of its own kind (of any kind, in what they share). */
+interface StepCtx<S extends QuestStepDef = QuestStepDef> {
   host: QuestHost;
   q: ActiveQuest;
-  step: QuestStepDef;
+  step: S;
   /** Ends the quest as failed (a car lost from sight, a race lost). */
   fail(reason: string): void;
 }
 
-type EventHook = { [K in keyof GameEvents]?: (ctx: StepCtx, e: GameEvents[K]) => void };
+type EventHook<K extends QuestStepType> = { [E in keyof GameEvents]?: (ctx: StepCtx<StepOf<K>>, e: GameEvents[E]) => void };
 
-interface StepHandler {
+/** What the machine asks of the current step. */
+interface StepPolled<K extends QuestStepType = QuestStepType> {
   /** Polled every fixed step; true = objective met. */
-  check(ctx: StepCtx, dt: number): boolean;
-  marker(ctx: StepCtx): QuestMarker | null;
-  events?: EventHook;
+  check(ctx: StepCtx<StepOf<K>>, dt: number): boolean;
+  marker(ctx: StepCtx<StepOf<K>>): QuestMarker | null;
+}
+interface StepHandler<K extends QuestStepType> extends StepPolled<K> {
+  events?: EventHook<K>;
 }
 
 const near = (ctx: StepCtx, x: number, y: number, radiusM: number): boolean => {
@@ -149,14 +153,14 @@ const between = (a: { x: number; y: number }, b: { x: number; y: number }): numb
  * off (a race's rival lines up meanwhile: it turns to face its way, as at a start). False while
  * it is only getting in, or when a player took it (that fails the job: it was someone else's).
  */
-const manned = (ctx: StepCtx, car: TaggedState): boolean => {
+const manned = (ctx: StepCtx<StepOf<'FOLLOW' | 'RACE'>>, car: TaggedState): boolean => {
   const { step, host } = ctx;
   if (car.byPlayer) {
     ctx.fail(TEXT.mission.tookCar);
     return false;
   }
   if (car.errand) return true;
-  host.runAction({ do: 'drive', tag: step.tag!, to: step.at!, pace: step.pace, wait: true, lineUp: step.type === 'RACE' });
+  host.runAction({ do: 'drive', tag: step.tag, to: step.at, pace: step.pace, wait: true, lineUp: step.type === 'RACE' });
   return false;
 };
 /** VISIT_ALL: the stops still to come to, with where they are. */
@@ -170,9 +174,10 @@ const searchMarker = (ctx: StepCtx): QuestMarker | null => {
 
 /**
  * STEP TYPE REGISTRY — the behaviour of each objective kind. Quests in
- * `data/quests.ts` only reference these by name.
+ * `data/quests.ts` only reference these by name. Each sees steps of its own kind. The checks
+ * for a target the types require stay: written jobs are JSON, which the compiler never sees.
  */
-export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
+export const STEP_HANDLERS: { [K in QuestStepType]: StepHandler<K> } = {
   GO_TO_LOCATION: {
     check(ctx) {
       const { step, host } = ctx;
@@ -429,7 +434,7 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
         // it waits for the player to come near in a car (or on foot, when the step is), then sets off
         q.hint = TEXT.mission.hints.reachCar;
         if (d > T.start || !(p.vehicleClass || step.onFoot)) return false;
-        host.runAction({ do: 'drive', tag: step.tag!, to: step.at, pace: step.pace });
+        host.runAction({ do: 'drive', tag: step.tag, to: step.at, pace: step.pace });
         q.started = true;
         q.timer = holdFor(step);
         return false;
@@ -467,7 +472,7 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
         q.timer -= dt;
         q.hint = TEXT.mission.hints.count(Math.ceil(q.timer));
         if (q.timer > 0) return false;
-        host.runAction({ do: 'drive', tag: step.tag!, to: step.at, pace: step.pace });
+        host.runAction({ do: 'drive', tag: step.tag, to: step.at, pace: step.pace });
         q.started = true;
         q.warn = 1.5;
         q.warnText = TEXT.mission.hints.go;
@@ -498,6 +503,9 @@ export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
     },
   },
 };
+
+/** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */
+const polled = (type: QuestStepType): StepPolled => STEP_HANDLERS[type];
 
 /** How warm the player is getting to a hidden place, and the newest clue told. */
 function heat(ctx: StepCtx): string {
@@ -676,7 +684,7 @@ export class QuestSystem {
     }
     if (q.warn > 0) q.warn -= dt;
     if (ctx.step.maxKmh !== undefined && this.speeding(ctx, dt)) return;
-    const met = q.done || STEP_HANDLERS[ctx.step.type].check(ctx, dt);
+    const met = q.done || polled(ctx.step.type).check(ctx, dt);
     if (this.active !== q) return; // the step failed it
     if (met) {
       // there, but not as asked (on foot, in a van…): it counts once they are
@@ -761,7 +769,7 @@ export class QuestSystem {
   marker(): QuestMarker | null {
     const ctx = this.ctx();
     if (!ctx) return null;
-    const own = (): QuestMarker | null => (ctx.step.hidden && !revealed(ctx) ? null : STEP_HANDLERS[ctx.step.type].marker(ctx));
+    const own = (): QuestMarker | null => (ctx.step.hidden && !revealed(ctx) ? null : polled(ctx.step.type).marker(ctx));
     const told = ctx.q.told;
     if (!told) return own();
     if (!told.marker || told.marker.kind === 'place') return told.marker;
