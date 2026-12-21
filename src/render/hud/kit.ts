@@ -79,7 +79,7 @@ export class HudKit {
   }
 
   /** A menu's button, lit under the mouse; a click or a tap on it is `id` (`me.ui.buttons`). */
-  button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+  button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean, size = 16): void {
     // a finger needs a bigger target than a mouse
     if (this.touch && h < 44) h = 44;
     const m = me.input.mouse;
@@ -90,7 +90,7 @@ export class HudKit {
     c.strokeStyle = primary ? '#ffd0e4' : 'rgba(255,255,255,0.3)';
     c.lineWidth = 1.5;
     c.stroke();
-    this.text(c, label, x + w / 2, y + h / 2 + 6 * this.u, `700 ${16 * this.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
+    this.text(c, label, x + w / 2, y + h / 2 + (size * 3) / 8 * this.u, `700 ${size * this.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
     me.ui.buttons.push({ id, rect: { x, y, w, h } });
   }
 
