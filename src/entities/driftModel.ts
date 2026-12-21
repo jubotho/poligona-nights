@@ -19,6 +19,8 @@ const LOW = 3,
   BLEND = 4;
 /** Physics steps inside one game step: the tyres are stiff. */
 const SUB = 3;
+/** What the handbrake drags the car's speed with (× the rear's load). */
+const HAND_DRAG = 0.6;
 
 /** The tyre force (N) of one axle with `load` N on it, from its slip angle `a` (rad): a Pacejka curve. */
 function tyre(a: number, load: number, mu: number, t: DriftDef): number {
@@ -63,7 +65,8 @@ export function driftStep(d: VehicleDef, t: DriftDef, s: DriftState, ax: number,
   let spinning = 0;
   // pull and braking ask the tyres for force; weight moves with them
   const acc = clamp(ax, -9, 9);
-  const dN = (m * acc * t.height) / L;
+  // the game pulls far harder than a real car: the weight moves as a real car's would, no more
+  const dN = (m * clamp(acc, -5, 4) * t.height) / L;
   const Nf = Math.max(m * G * (b / L) - dN, m * G * 0.12),
     Nr = Math.max(m * G * (a / L) + dN, m * G * 0.12);
   // the rear wheels pull (a share of the engine's push) and brake (a share of the brakes)
@@ -75,12 +78,9 @@ export function driftStep(d: VehicleDef, t: DriftDef, s: DriftState, ax: number,
     const Fyf = -tyre(af, Nf, t.gripFront, t);
     let Fyr: number, Fxr: number;
     if (handbrake) {
-      // the rear wheels locked: the force is sliding friction against where they go
-      const rvx = vf,
-        rvy = vl - b * r;
-      const sp = Math.hypot(rvx, rvy) || 1;
-      Fxr = (-t.slide * Nr * rvx) / sp;
-      Fyr = (-t.slide * Nr * rvy) / sp;
+      // the rear wheels held: little of their side grip is left, and they drag the car's speed down
+      Fxr = -HAND_DRAG * Nr * Math.sign(vf);
+      Fyr = -tyre(ar, Nr, t.gripRear, t) * t.slide;
       spinning = 1;
     } else {
       // the traction circle: what the engine takes of the rear's grip is not left for the corner
@@ -95,8 +95,9 @@ export function driftStep(d: VehicleDef, t: DriftDef, s: DriftState, ax: number,
     const fy = Fyf * cd + Fyr;
     // the engine's pull is already in `vf`: only a locked wheel's drag and the front's side force are added
     const fx = (handbrake ? Fxr : 0) - Fyf * sd;
-    vf += (fx / m + vl * r) * h;
-    vl += (fy / m - vf * r) * h;
+    // no `vl * r` terms: the car turning under its own speed is done by the world's transform each step
+    vf += (fx / m) * h;
+    vl += (fy / m) * h;
     r += ((a * Fyf * cd - b * Fyr) / Iz) * h;
     // the body's own twisting against the air and the frame
     r -= r * t.yawDamp * h;

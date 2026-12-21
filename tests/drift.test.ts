@@ -71,6 +71,17 @@ describe('the drift car', () => {
     expect(Math.abs(angle(v))).toBeLessThan(1.4);
   });
 
+  it('turns briskly on grip at 70 km/h, with no handbrake', () => {
+    const v = ready(id);
+    run(v, 0.5, -1);
+    const h0 = Math.atan2(v.vy, v.vx);
+    run(v, 0.5, -1);
+    let dh = Math.atan2(v.vy, v.vx) - h0;
+    if (dh > Math.PI) dh -= 2 * Math.PI;
+    if (dh < -Math.PI) dh += 2 * Math.PI;
+    expect(Math.abs(dh) / 0.5).toBeGreaterThan(0.8);
+  });
+
   it('turns by its tyres at speed, and by its wheels at a crawl', () => {
     const v = ready(id, 5);
     run(v, 1, 1, false, 0.2);

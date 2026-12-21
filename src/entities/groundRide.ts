@@ -131,7 +131,7 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
 
   if (dr) {
     // its wheels steer as the driver turns them, plus the counter-steer the wheels find themselves
-    const lock = dr.lock / (1 + Math.pow(absVf / (14 * M), 1.5));
+    const lock = dr.lock / (1 + Math.pow(absVf / (18 * M), 1.5));
     const want = clamp(clamp(inp.steer, -1, 1) * lock + helperSteer(dr, vf, vlIn), -dr.lock, dr.lock);
     v.steerAngle = approach(v.steerAngle, want, dr.rate * dt);
   } else v.steerAngle = handling.steer(d, vf, v.steerAngle, inp.steer, dead, dt);

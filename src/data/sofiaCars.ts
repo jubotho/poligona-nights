@@ -403,8 +403,8 @@ export const SOFIA_CARS: VehicleDef[] = [
     features: ['alloys', 'wing', 'splitter', 'diffuser', 'twinPipes', 'hoodVents'],
     drive: { mass: 1250, maxSpeed: 50, accel: 13.5, grip: 30, driftGrip: 6, steer: 0.72, health: 120, engine: { idle: 64, range: 290, rough: 0.25, gears: 6, whine: 0.8, crackle: 1, loud: 1.35 } },
     drift: {
-      cg: 0.47, inertia: 0.21, height: 0.45, gripFront: 1.15, gripRear: 1.04, slide: 0.62, peak: 0.2, drive: 0.3, brakeRear: 0.3,
-      spun: 0.2, yawDamp: 0.7, maxYaw: 3.2, lock: 0.85, rate: 5.5, assist: 1, assistFrom: 0.08,
+      cg: 0.47, inertia: 0.21, height: 0.45, gripFront: 3.4, gripRear: 3.1, slide: 0.3, peak: 0.2, drive: 1.1, brakeRear: 0.3,
+      spun: 0.2, yawDamp: 1.1, maxYaw: 3.2, lock: 0.85, rate: 5.5, assist: 1.3, assistFrom: 0.08,
     },
   }),
 ];

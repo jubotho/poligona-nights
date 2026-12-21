@@ -27,7 +27,7 @@ export interface DriftDef {
   /** Peak grip of the front and rear tyres (× load). */
   gripFront: number;
   gripRear: number;
-  /** Grip of a locked rear wheel on the handbrake, sliding (× load). */
+  /** The share of the rear's side grip left with the handbrake held. */
   slide: number;
   /** The slip angle at which a tyre holds most (rad); past it, grip falls. */
   peak: number;
