@@ -685,6 +685,12 @@ export class WorldMap {
     return { x, y };
   }
 
+  /** A car's place near (x, y): pulled off the tarmac of the nearest street, parallel to it. */
+  parkNear(x: number, y: number): ResolvedAnchor {
+    if (this.partial) this.asks++;
+    return this.anchors.snap(this.clampToBounds({ x, y }, 10 * M), 'park', '');
+  }
+
   /** A walkable spot near (x, y): on a pavement, clear of walls. */
   findSafeSpawn(x: number, y: number): ResolvedAnchor {
     return this.anchors.snap(this.clampToBounds({ x, y }, 10 * M), 'curb', '');

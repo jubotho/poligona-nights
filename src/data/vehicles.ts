@@ -12,6 +12,40 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
  * 3D model are all generated from this data. `features` name optional parts
  * understood by the renderer (`VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts).
  */
+/**
+ * How a car built to drift moves (`entities/driftModel.ts`): a single-track car with its own yaw
+ * rate, tyres that let go past a slip angle, power that eats the rear's grip. SI units, radians.
+ */
+export interface DriftDef {
+  /** Where the centre of gravity is along the wheelbase, from the front axle (0.5 = middle). */
+  cg: number;
+  /** Yaw inertia as a share of mass × wheelbase² (less is quicker to rotate). */
+  inertia: number;
+  /** Height of the centre of gravity (m): how much weight moves under power and brakes. */
+  height: number;
+  /** Peak grip of the front and rear tyres (× load). */
+  gripFront: number;
+  gripRear: number;
+  /** Grip of a locked rear wheel on the handbrake, sliding (× load). */
+  slide: number;
+  /** The slip angle at which a tyre holds most (rad); past it, grip falls. */
+  peak: number;
+  /** The share of the engine's pull that loads the rear tyres, and of the braking the rear takes. */
+  drive: number;
+  brakeRear: number;
+  /** Lateral grip the rear keeps with the engine asking for all of it (0..1, squared). */
+  spun: number;
+  /** Yaw damping (1/s). */
+  yawDamp: number;
+  maxYaw: number;
+  /** Steering lock at a crawl (rad) and how fast the wheels turn (rad/s). */
+  lock: number;
+  rate: number;
+  /** The wheels' own counter-steer: its gain, and the body angle (rad) it starts from. */
+  assist: number;
+  assistFrom: number;
+}
+
 export interface VehicleDef {
   id: string;
   name: string;
@@ -30,6 +64,8 @@ export interface VehicleDef {
   /** Lateral grip (m/s²): normal and with the handbrake pulled. */
   grip: number;
   driftGrip: number;
+  /** Built to drift (`DriftDef`): it slides on the throttle, not only on the handbrake. */
+  drift?: DriftDef;
   /** Maximum steering lock in radians. */
   steer: number;
   health: number;

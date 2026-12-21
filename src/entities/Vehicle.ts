@@ -6,6 +6,7 @@ import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
+import { driftBlend, driftStep, helperSteer } from './driftModel';
 import { fly, newFlight } from './flight';
 import type { Flight } from './flight';
 import { newHose, slewHose } from './hose';
@@ -306,6 +307,7 @@ export class Vehicle extends Entity {
     // a bike's front wheel up in the air: it pulls a little less at the balance point
     const accel = d.accel * M * engineHealth * pull * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
     const parkedBrake = this.driver === 'none';
+    const vf0 = vf;
 
     this.braking = false;
     this.reversing = false;
@@ -340,10 +342,14 @@ export class Vehicle extends Entity {
     if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
 
     const handbrake = inp.handbrake && !parkedBrake;
-    if (handbrake) vf = approach(vf, 0, 5.5 * M * brakes * dt);
+    const dr = dead || d.bike ? undefined : d.drift;
+    if (handbrake && !dr) vf = approach(vf, 0, 5.5 * M * brakes * dt);
+    // a car built to drift works out its tyres (`driftModel.ts`) once it moves fast enough
+    const w = dr ? driftBlend(vf) : 0;
 
     // lateral grip is finite: ask for more and the tyres let go
     this.slip = vl;
+    const vlIn = vl;
     const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
     vl = approach(vl, 0, grip * dt);
 
@@ -352,22 +358,38 @@ export class Vehicle extends Entity {
     let skid = clamp01((slideMs - 1.7) / 4.5);
     if (handbrake && absVf > 3.5 * M) skid = Math.max(skid, 0.75);
     if (this.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
-    this.skid = this.surface < 1 ? skid * 0.5 : skid;
 
     let wheelbase: number;
     if (d.bike) {
       // a bike leans into the turn, and the lean makes it (entities/bikeRide.ts)
       this.steerAngle = bikeSteer(d, vf, this.steerAngle, dead ? 0 : inp.steer, dt);
       wheelbase = bikeWheelbase(d) * M;
+    } else if (dr) {
+      // its wheels steer as the driver turns them, plus the counter-steer the wheels find themselves
+      const lock = dr.lock / (1 + Math.pow(absVf / (14 * M), 1.5));
+      const want = clamp(clamp(inp.steer, -1, 1) * lock + helperSteer(dr, vf, vlIn), -dr.lock, dr.lock);
+      this.steerAngle = approach(this.steerAngle, want, dr.rate * dt);
+      wheelbase = carWheelbase(d);
     } else {
       // steering: lock shrinks with speed
       this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * steerLock(d, absVf), 3.6 * dt);
       wheelbase = carWheelbase(d);
     }
-    let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
-    if (handbrake) steerOmega *= 1.3;
-    this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
-    this.omega = steerOmega + this.spin;
+    const steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
+    if (dr && w > 0) {
+      // the yaw rate is a state of its own (`spin`): knocks add to it, the tyres turn it
+      const st = driftStep(d, dr, { vf, vl: vlIn, r: this.spin, spinning: 0 }, ((vf - vf0) / dt) / M, this.steerAngle, handbrake, throttle, dt);
+      const kinSpin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
+      vl = vl + (st.vl - vl) * w;
+      vf = vf + (st.vf - vf) * w;
+      this.spin = (steerOmega + kinSpin) * (1 - w) + st.r * w;
+      this.omega = this.spin;
+      if (st.spinning > 1 && throttle > 0.3 && absVf > 2 * M) skid = Math.max(skid, 0.55);
+    } else {
+      this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
+      this.omega = steerOmega + this.spin;
+    }
+    this.skid = this.surface < 1 ? skid * 0.5 : skid;
 
     this.vx = cos * vf - sin * vl;
     this.vy = sin * vf + cos * vl;
