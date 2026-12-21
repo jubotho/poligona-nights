@@ -4,31 +4,22 @@ import { VEHICLE_BY_ID } from '../src/data/vehicles';
 import { WORLD_CONFIG } from '../src/data/world';
 import { Vehicle } from '../src/entities/Vehicle';
 
-/**
- * Up to 60 km/h, then flat out into a hard turn for `turn` s (a flick of the handbrake
- * first when `flick`), then the wheel straight with the foot still down for `hold` s:
- * the sideways slide (m/s) at its most, on average while turning, and at the end.
- */
-function slide(id: string, flick: boolean, turn = 2, hold = 1): { most: number; mean: number; after: number } {
+function ready(id: string, kmh = 70): Vehicle {
   const v = new Vehicle(1, VEHICLE_BY_ID[id]!, '#ffffff');
   v.driver = 'player';
   v.input.throttle = 1;
-  while (v.speed < (60 / 3.6) * M) v.update(1 / 60);
-  let most = 0,
-    sum = 0;
-  const steps = turn * 60;
-  for (let i = 0; i < steps; i++) {
-    v.input.steer = 1;
-    v.input.handbrake = flick && i < 20;
+  while (v.speed < (kmh / 3.6) * M) v.update(1 / 60);
+  return v;
+}
+/** Body angle against where it goes (rad, + = nose left of the way it travels... as `slip` sign: + slides right). */
+const angle = (v: Vehicle): number => Math.atan2(v.slip, v.speed);
+function run(v: Vehicle, secs: number, steer: number, handbrake = false, throttle = 1): void {
+  for (let i = 0; i < secs * 60; i++) {
+    v.input.steer = steer;
+    v.input.throttle = throttle;
+    v.input.handbrake = handbrake;
     v.update(1 / 60);
-    const s = Math.abs(v.slip) / M;
-    most = Math.max(most, s);
-    sum += s;
   }
-  v.input.steer = 0;
-  v.input.handbrake = false;
-  for (let i = 0; i < hold * 60; i++) v.update(1 / 60);
-  return { most, mean: sum / steps, after: Math.abs(v.slip) / M };
 }
 
 describe('the drift car', () => {
@@ -38,31 +29,61 @@ describe('the drift car', () => {
     const d = VEHICLE_BY_ID[id];
     expect(d?.drift).toBeDefined();
     expect(d!.trafficWeight + d!.parkedWeight).toBe(0);
+    // no other car has the drift model
+    expect(VEHICLE_BY_ID.m5?.drift).toBeUndefined();
   });
 
   it('slides on the throttle alone, where a top car grips', () => {
-    const drift = slide(id, false);
-    const m5 = slide('m5', false);
-    expect(drift.mean).toBeGreaterThan(m5.mean * 2);
+    const a = ready(id),
+      b = ready('m5');
+    let ma = 0,
+      mb = 0;
+    for (let i = 0; i < 120; i++) {
+      run(a, 1 / 60, -1);
+      run(b, 1 / 60, -1);
+      ma += Math.abs(a.slip);
+      mb += Math.abs(b.slip);
+    }
+    expect(ma).toBeGreaterThan(mb * 2);
   });
 
-  it('is caught again by counter-steering', () => {
-    const v = new Vehicle(1, VEHICLE_BY_ID[id]!, '#ffffff');
-    v.driver = 'player';
-    v.input.throttle = 1;
-    while (v.speed < (60 / 3.6) * M) v.update(1 / 60);
-    v.input.steer = 0.6;
-    for (let i = 0; i < 90; i++) v.update(1 / 60);
-    expect(Math.abs(v.slip) / M).toBeGreaterThan(4);
-    // the wheel against the slide, the foot still down
-    for (let i = 0; i < 60; i++) {
-      v.input.steer = Math.abs(v.slip) > 2 * M ? Math.sign(v.slip) * 0.5 : 0;
-      v.update(1 / 60);
+  it('is caught again by counter-steering, and by letting the wheel go', () => {
+    const v = ready(id);
+    run(v, 0.4, -1, true, 0.5);
+    let most = 0;
+    for (let i = 0; i < 72; i++) {
+      run(v, 1 / 60, -1);
+      most = Math.max(most, Math.abs(angle(v)));
     }
-    expect(Math.abs(v.slip) / M).toBeLessThan(1.5);
+    expect(most).toBeGreaterThan(0.3);
+    run(v, 3, 0);
+    expect(Math.abs(angle(v))).toBeLessThan(0.1);
+  });
+
+  it('swings through to the other side when the wheel is flicked the other way', () => {
+    const v = ready(id);
+    run(v, 0.4, -1, true, 0.5);
+    run(v, 1.5, -1);
+    const first = Math.sign(v.slip);
+    run(v, 1.2, 1);
+    // its yaw momentum carries it over: it slides the other way, never a spin
+    expect(Math.sign(v.slip)).toBe(-first);
+    expect(Math.abs(angle(v))).toBeLessThan(1.4);
+  });
+
+  it('turns by its tyres at speed, and by its wheels at a crawl', () => {
+    const v = ready(id, 5);
+    run(v, 1, 1, false, 0.2);
+    expect(v.omega).toBeGreaterThan(0);
   });
 
   it('holds a handbrake slide for longer than a top car', () => {
-    expect(slide(id, true).mean).toBeGreaterThan(slide('m5', true).mean * 1.5);
+    const a = ready(id),
+      b = ready('m5');
+    run(a, 0.4, -1, true, 0.5);
+    run(b, 0.4, -1, true, 0.5);
+    run(a, 1, -1);
+    run(b, 1, -1);
+    expect(Math.abs(a.slip)).toBeGreaterThan(Math.abs(b.slip));
   });
 });

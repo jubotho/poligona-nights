@@ -47,8 +47,16 @@ it helps a car to take in a car park the same way.
 their own, a Nissan Silvia S15 built for drifting (`starterVehicle.beside`), parked in the
 next lane at the start and brought beside them each time they come back into the game or
 come round in hospital or at the station. Drifting is a data field (`drift` on a vehicle),
-so any later car can be made loose the same way: the tail swings out on full throttle into
-a hard turn, a slide lasts while the foot stays down, and counter-steering catches it.
+so any later car can be made loose the same way.
+
+**The drift car moves by real tyre physics, and only it does** (2026-12-21, replaces the
+tail-kick of the entry above). The owner: the Nissan "не е достатъчно реалистичен, ОСОБЕНО
+при обратното завиване", "специалната физика да е САМО за нисс-на за дрифт, за останалите
+коли НИЩО да не се променя". A car with `drift` runs a single-track dynamic model
+(`entities/driftModel.ts`, used by `groundRide.ts`): yaw rate as a state in `Vehicle.spin`,
+Pacejka tyres, the engine eating the rear's grip, weight moving with power and brakes, a
+locked rear on the handbrake, a counter-steer helper on the wheels. Below ~3 m/s the plain
+model takes over. Every other car keeps the old physics.
 
 **The rules are one short entry and documents read when needed.** The owner had the
 project reworked so that it can grow, with agents doing the work: "проектът да може да

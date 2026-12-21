@@ -14,21 +14,37 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
  * understood by the renderer (`VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts).
  */
 /**
- * How a car built to drift slides (`entities/Vehicle.ts`), where every other car only lets
- * go on the handbrake and grips again at once. m/s, m/s², rad/s².
+ * How a car built to drift moves (`entities/driftModel.ts`): a single-track car with its own yaw
+ * rate, tyres that let go past a slip angle, power that eats the rear's grip. SI units, radians.
  */
 export interface DriftDef {
-  /** Lateral grip while it slides sideways faster than `from` with the throttle held: the slide lasts as long as the foot stays down. */
-  slideGrip: number;
-  from: number;
-  /** Full throttle and a hard turn above `kickFrom` swing the tail out by `kick` (the yaw it adds). */
-  kick: number;
-  kickFrom: number;
-  /** How much quicker the body turns while sliding (×), and on the handbrake (× in place of 1.3). */
-  turn: number;
-  handbrakeTurn: number;
-  /** What the handbrake takes off the speed (in place of 5.5): a flick, not a stop. */
-  handbrake: number;
+  /** Where the centre of gravity is along the wheelbase, from the front axle (0.5 = middle). */
+  cg: number;
+  /** Yaw inertia as a share of mass × wheelbase² (less is quicker to rotate). */
+  inertia: number;
+  /** Height of the centre of gravity (m): how much weight moves under power and brakes. */
+  height: number;
+  /** Peak grip of the front and rear tyres (× load). */
+  gripFront: number;
+  gripRear: number;
+  /** Grip of a locked rear wheel on the handbrake, sliding (× load). */
+  slide: number;
+  /** The slip angle at which a tyre holds most (rad); past it, grip falls. */
+  peak: number;
+  /** The share of the engine's pull that loads the rear tyres, and of the braking the rear takes. */
+  drive: number;
+  brakeRear: number;
+  /** Lateral grip the rear keeps with the engine asking for all of it (0..1, squared). */
+  spun: number;
+  /** Yaw damping (1/s). */
+  yawDamp: number;
+  maxYaw: number;
+  /** Steering lock at a crawl (rad) and how fast the wheels turn (rad/s). */
+  lock: number;
+  rate: number;
+  /** The wheels' own counter-steer: its gain, and the body angle (rad) it starts from. */
+  assist: number;
+  assistFrom: number;
 }
 
 export interface VehicleDef {

@@ -3,6 +3,7 @@ import { MOTORBIKES } from '../data/bikes';
 import { ICE } from '../data/frost';
 import type { VehicleDef } from '../data/vehicles';
 import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
+import { driftBlend, driftStep, helperSteer } from './driftModel';
 import type { Vehicle } from './Vehicle';
 
 /**
@@ -76,6 +77,7 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
     brakes = 1 - (1 - ICE.brake) * ice;
   const accel = d.accel * M * engineHealth * pull * handling.pull(d, throttle, vf);
   const parkedBrake = v.driver === 'none';
+  const vf0 = vf;
 
   v.braking = false;
   v.reversing = false;
@@ -110,15 +112,15 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
   if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
 
   const handbrake = inp.handbrake && !parkedBrake;
-  const dr = dead ? undefined : d.drift;
-  if (handbrake) vf = approach(vf, 0, (dr?.handbrake ?? 5.5) * M * brakes * dt);
+  const dr = dead || d.bike ? undefined : d.drift;
+  if (handbrake && !dr) vf = approach(vf, 0, 5.5 * M * brakes * dt);
+  // a car built to drift works out its tyres (`driftModel.ts`) once it moves fast enough
+  const w = dr ? driftBlend(vf) : 0;
 
   // lateral grip is finite: ask for more and the tyres let go
   v.slip = vl;
-  // a car built to drift keeps sliding while the throttle is held
-  const sliding = !!dr && Math.abs(vl) > dr.from * M && Math.abs(vf) > 3 * M;
-  const held = sliding && throttle > 0.3 ? dr.slideGrip : d.grip;
-  const grip = (handbrake ? d.driftGrip : held) * M * (v.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
+  const vlIn = vl;
+  const grip = (handbrake ? d.driftGrip : d.grip) * M * (v.surface < 1 ? 0.7 : 1) * (1 - (1 - ICE.grip) * ice);
   vl = approach(vl, 0, grip * dt);
 
   const absVf = Math.abs(vf);
@@ -126,16 +128,28 @@ function rollOnWheels(v: Vehicle, dt: number, handling: Handling): void {
   let skid = clamp01((slideMs - 1.7) / 4.5);
   if (handbrake && absVf > 3.5 * M) skid = Math.max(skid, 0.75);
   if (v.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
-  v.skid = v.surface < 1 ? skid * 0.5 : skid;
 
-  v.steerAngle = handling.steer(d, vf, v.steerAngle, inp.steer, dead, dt);
-  let steerOmega = (vf * Math.tan(v.steerAngle)) / handling.wheelbase(d);
-  if (handbrake) steerOmega *= dr?.handbrakeTurn ?? 1.3;
-  else if (sliding) steerOmega *= dr.turn;
-  // full throttle into a hard turn swings its tail out
-  if (dr && throttle > 0.8 && Math.abs(inp.steer) > 0.5 && vf > dr.kickFrom * M) v.spin += Math.sign(steerOmega) * dr.kick * dt;
-  v.spin = clamp(damp(v.spin, 0, 3.2, dt), -7, 7);
-  v.omega = steerOmega + v.spin;
+  if (dr) {
+    // its wheels steer as the driver turns them, plus the counter-steer the wheels find themselves
+    const lock = dr.lock / (1 + Math.pow(absVf / (14 * M), 1.5));
+    const want = clamp(clamp(inp.steer, -1, 1) * lock + helperSteer(dr, vf, vlIn), -dr.lock, dr.lock);
+    v.steerAngle = approach(v.steerAngle, want, dr.rate * dt);
+  } else v.steerAngle = handling.steer(d, vf, v.steerAngle, inp.steer, dead, dt);
+  const steerOmega = (vf * Math.tan(v.steerAngle)) / handling.wheelbase(d);
+  if (dr && w > 0) {
+    // the yaw rate is a state of its own (`spin`): knocks add to it, the tyres turn it
+    const st = driftStep(d, dr, { vf, vl: vlIn, r: v.spin, spinning: 0 }, (vf - vf0) / dt / M, v.steerAngle, handbrake, throttle, dt);
+    const kinSpin = clamp(damp(v.spin, 0, 3.2, dt), -7, 7);
+    vl = vl + (st.vl - vl) * w;
+    vf = vf + (st.vf - vf) * w;
+    v.spin = (steerOmega + kinSpin) * (1 - w) + st.r * w;
+    v.omega = v.spin;
+    if (st.spinning > 1 && throttle > 0.3 && absVf > 2 * M) skid = Math.max(skid, 0.55);
+  } else {
+    v.spin = clamp(damp(v.spin, 0, 3.2, dt), -7, 7);
+    v.omega = steerOmega + v.spin;
+  }
+  v.skid = v.surface < 1 ? skid * 0.5 : skid;
 
   v.vx = cos * vf - sin * vl;
   v.vy = sin * vf + cos * vl;
