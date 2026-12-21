@@ -1271,3 +1271,9 @@ made the whole view shake; each spot is now measured once and kept.
 **Real-world imagery is allowed.** The old "no image files" rule was lifted for aerial
 photos baked into `public/imagery/`.
 Google's 3D tiles are cached by the player's browser for 30 days.
+
+**Every task has a branch of its own, merged into `main`.** (owner, 2026-12-21) Two tasks
+in one working tree made a motorbike change impossible to commit, because the pre-commit
+`check` ran on the whole tree and the other task's unfinished edits failed it. "Всяка нова
+работа да се прави в отделен бранч, за да няма такива проблеми. Не е нужно да е отделно
+worktree, само отделен бранч + мърдж в мейн."
