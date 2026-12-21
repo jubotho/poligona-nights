@@ -52,23 +52,22 @@ export const TEXT = {
   /** The shared world: the name to play under, joining, the line to the server. */
   net: {
     title: 'ОБЩ СВЯТ',
-    /** The form's two sides: coming in under your name, and a new player. */
-    login: 'ВХОД',
-    make: 'НОВ ИГРАЧ',
+    /** The form's two sides: coming in under your account, and a new one (buttons on the first step, tabs on the form). */
+    login: 'ИМАМ АКАУНТ',
+    make: 'НОВ АКАУНТ',
     askLogin: 'Влез с името и паролата си.',
     askMake: 'Избери си име, с което да те виждат другите, и парола.',
     placeholder: 'Твоето име',
     join: 'ВЛЕЗ',
     create: 'СЪЗДАЙ',
     back: 'НАЗАД',
-    /** Playing as a guest (`PLAYERS.guest`): no name, no password, the progress kept by this device. */
-    guest: 'ИГРАЙ КАТО ГОСТ',
-    guestAgain: (name: string): string => `ПРОДЪЛЖИ КАТО ${name.toLocaleUpperCase('bg')}`,
-    /** The same where there is little room (a phone): the guest's name alone. */
-    guestAgainShort: (name: string): string => `▶ ${name.toLocaleUpperCase('bg')}`,
-    guestNote: 'Без име и парола. Парите и постиженията ти се пазят на това устройство.',
-    /** Or, under the guest's button: a name of your own. */
-    guestOr: 'или със собствено име',
+    /** The first step: in at once, as this device's account or as a guest (`PLAYERS.guest`: no account, the progress kept by this device). */
+    play: '▶ ИГРАЙ',
+    playAs: (name: string): string => `като ${name}`,
+    playAsGuest: (name: string): string => `като ${name} · прогресът се пази на това устройство`,
+    playNewGuest: 'като гост, без акаунт · прогресът се пази тук',
+    /** A third button when ▶ ИГРАЙ is an account's. */
+    asGuest: 'КАТО ГОСТ',
     /** The name a guest is given: this, a space and digits. */
     guestPrefix: 'Гост',
     guestTitle: 'ИГРАЕШ КАТО ГОСТ',
@@ -83,13 +82,12 @@ export const TEXT = {
     /** The password field of a name this device is let in with, unasked. */
     rememberedPlaceholder: 'запомнена тук',
     hintMake: 'Парола от 6 до 12 малки латински букви и цифри (a–z, 0–9). Запомни я: с нея влизаш от всяко устройство.',
-    hintLogin: 'Нов си? Натисни НОВ ИГРАЧ горе.',
     hintRemembered: (name: string): string => `Това устройство помни „${name}“: натисни ВЛЕЗ.`,
     badPassword: 'Паролата е от 6 до 12 малки латински букви и цифри (a–z, 0–9).',
     latinOnly: 'В паролата има само латински букви и цифри (a–z, 0–9): смени езика на клавиатурата.',
     mismatch: 'Двете пароли не са еднакви. Напиши ги пак.',
-    taken: (name: string): string => `Името „${name}“ е заето. Избери си друго или влез с него от ВХОД, ако е твое.`,
-    unknown: (name: string): string => `Няма играч „${name}“. Провери името или натисни НОВ ИГРАЧ.`,
+    taken: (name: string): string => `Името „${name}“ е заето. Избери си друго или влез с него от ИМАМ АКАУНТ, ако е твое.`,
+    unknown: (name: string): string => `Няма играч „${name}“. Провери името или натисни НОВ АКАУНТ.`,
     wrongPassword: (name: string): string => `Грешна парола за „${name}“.`,
     weakPassword: 'Тази парола се познава лесно (като qwerty, abc123 или името ти): измисли си друга.',
     digitsOnly: 'Само цифри се познават лесно (като дата или телефон): добави и букви.',

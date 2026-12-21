@@ -118,19 +118,19 @@ export interface FormState {
 
 /** Below this much visible height the form is one row at the top. */
 const COMPACT_BELOW = 300;
-/** Below this much the phone's own keyboard is up (a name is being typed): the guest's button makes room. */
-const GUEST_BELOW = 170;
 const CYAN = '#28e0ff';
 const LINE = 'rgba(255,255,255,0.25)';
 
 /**
- * Asking who plays in the shared world: first, big, ИГРАЙ КАТО ГОСТ (no name, no password:
- * the server gives one and keeps the progress by this device, `PLAYERS.guest`; ПРОДЪЛЖИ КАТО
- * its name once this browser has a guest); under it two sides, ВХОД (a name and its password) and НОВ
- * ИГРАЧ (a name, and a password typed twice, `PLAYERS.password`: small Latin letters and digits,
- * capitals typed made small). A small form over the game. Remembers the last name let in, and opens on
- * ВХОД when there is one; a name this device was let in under needs no password (`remembered`).
- * Resolves with what was asked, or null when the player goes back.
+ * Asking who plays in the shared world, in two steps. First one big ▶ ИГРАЙ (in at once: as
+ * the account this device is let in with, else as this browser's guest, or a new guest the
+ * server names, `PLAYERS.guest`), and under it two plain buttons, ИМАМ АКАУНТ and НОВ АКАУНТ
+ * (and КАТО ГОСТ when ▶ ИГРАЙ is an account's). Either opens the form on its side: a name and its
+ * password, or a name and a password typed twice (`PLAYERS.password`: small Latin letters and
+ * digits, capitals typed made small), the two buttons now its tabs; НАЗАД goes back to the first
+ * step. The form opens straight on the form when it is told a name (a refusal to put right).
+ * Remembers the last name let in; a name this device was let in under needs no password
+ * (`remembered`). Resolves with what was asked, or null when the player goes back.
  *
  * On a computer the fields are real (a password manager may keep the password). On a phone
  * the phone's own keyboard never comes up (lying sideways it can cover the whole page, field
@@ -148,51 +148,65 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       /* storage blocked */
     }
     let make = state.make ?? !lastName;
+    let stage: 'pick' | 'form' = state.name ? 'form' : 'pick';
     const wrap = document.createElement('div');
     wrap.style.cssText =
       'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,6,14,0.72);z-index:50;font-family:"Avenir Next","Segoe UI",Arial,sans-serif;';
     const box = document.createElement('form');
     box.style.cssText =
-      'background:#141826;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:22px 22px 18px;width:min(380px,88vw);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);';
+      'background:#141826;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:22px 22px 18px;width:min(380px,88vw);color:#fff;box-shadow:0 12px 40px rgba(0,0,0,0.5);box-sizing:border-box;';
     box.autocomplete = 'on';
     const title = document.createElement('div');
     title.textContent = TEXT.net.title;
-    title.style.cssText = 'font-weight:800;letter-spacing:0.12em;color:#28e0ff;margin-bottom:10px;';
+    title.style.cssText = 'font-weight:800;letter-spacing:0.12em;color:#28e0ff;margin-bottom:14px;text-align:center;';
 
-    // the guest's button, over everything: in with one press
-    const guestBox = document.createElement('div');
-    guestBox.style.cssText = 'margin-bottom:12px;';
-    const guest = document.createElement('button');
-    guest.type = 'button';
-    guest.dataset.guest = '';
+    // the first step: ▶ ИГРАЙ, as this device's account or this browser's guest
+    const known0 = lastName ? remembered(lastName) : null;
+    const account = known0 && !known0.guest ? known0 : null;
     const mine = asGuest();
-    guest.textContent = mine.device ? TEXT.net.guestAgain(mine.name) : TEXT.net.guest;
-    guest.style.cssText = `width:100%;font-weight:800;letter-spacing:0.08em;padding:14px 12px;border-radius:10px;border:0;cursor:pointer;font-size:17px;font-family:inherit;background:${CYAN};color:#04101a;`;
-    const guestNote = document.createElement('div');
-    guestNote.textContent = TEXT.net.guestNote;
-    guestNote.style.cssText = 'font-size:12px;opacity:0.6;margin-top:6px;line-height:1.35;';
-    const or = document.createElement('div');
-    or.textContent = TEXT.net.guestOr;
-    or.style.cssText = 'font-size:12px;letter-spacing:0.08em;opacity:0.5;text-align:center;margin-top:12px;';
-    guestBox.append(guest, guestNote, or);
+    const pick = document.createElement('div');
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.dataset.play = '';
+    if (!account) play.dataset.guest = '';
+    play.textContent = TEXT.net.play;
+    play.style.cssText = `width:100%;font-weight:800;letter-spacing:0.1em;padding:16px 12px;border-radius:12px;border:0;cursor:pointer;font-size:20px;font-family:inherit;background:${CYAN};color:#04101a;`;
+    const who = document.createElement('div');
+    who.dataset.who = '';
+    who.textContent = account ? TEXT.net.playAs(account.name) : mine.device ? TEXT.net.playAsGuest(mine.name) : TEXT.net.playNewGuest;
+    who.style.cssText = 'font-size:13px;color:rgba(255,255,255,0.65);margin:8px 0 16px;line-height:1.35;text-align:center;';
+    pick.append(play, who);
 
-    // the two sides, as tabs
-    const tabs = document.createElement('div');
-    tabs.style.cssText = 'display:flex;gap:6px;margin-bottom:10px;';
-    const tab = (label: string, side: 'login' | 'make'): HTMLButtonElement => {
+    // ИМАМ АКАУНТ / НОВ АКАУНТ: plain buttons on the first step, the form's tabs on the second
+    const choices = document.createElement('div');
+    choices.style.cssText = 'display:flex;gap:8px;';
+    const choice = (label: string): HTMLButtonElement => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      b.dataset.side = side;
-      b.style.cssText = 'flex:1 1 0;font-weight:800;letter-spacing:0.08em;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-family:inherit;';
+      b.style.cssText = 'flex:1 1 0;min-width:0;font-weight:800;letter-spacing:0.06em;border-radius:10px;cursor:pointer;font-family:inherit;white-space:nowrap;';
       return b;
     };
-    const loginTab = tab(TEXT.net.login, 'login');
-    const makeTab = tab(TEXT.net.make, 'make');
-    tabs.append(loginTab, makeTab);
+    const loginTab = choice(TEXT.net.login);
+    loginTab.dataset.side = 'login';
+    const makeTab = choice(TEXT.net.make);
+    makeTab.dataset.side = 'make';
+    choices.append(loginTab, makeTab);
+    // ▶ ИГРАЙ is an account's: the guest is a third button
+    const guest = account ? choice(TEXT.net.asGuest) : null;
+    if (guest) {
+      guest.dataset.guest = '';
+      choices.append(guest);
+    }
+    const leave = document.createElement('button');
+    leave.type = 'button';
+    leave.textContent = TEXT.net.back;
+    leave.style.cssText = 'display:block;margin:14px auto 0;background:none;border:0;color:rgba(255,255,255,0.55);font-size:13px;letter-spacing:0.08em;font-weight:700;cursor:pointer;font-family:inherit;padding:6px 12px;';
 
+    // the second step: the form
+    const formPart = document.createElement('div');
     const ask = document.createElement('div');
-    ask.style.cssText = 'opacity:0.85;margin-bottom:12px;';
+    ask.style.cssText = 'opacity:0.85;margin:12px 0;';
     const input = (name: string, placeholder: string, max: number): HTMLInputElement => {
       const f = document.createElement('input');
       f.name = name;
@@ -214,18 +228,10 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       f.spellcheck = false;
       f.style.letterSpacing = '0.15em';
     }
-    const note = document.createElement('div');
-    note.dataset.note = '';
-    note.style.cssText = 'min-height:18px;font-size:13px;margin:8px 0 6px;line-height:1.35;';
-    /** The note under the fields: a hint, or what is wrong (`data-wrong`, which automated runs read). */
-    const tell = (text: string, wrong: boolean): void => {
-      note.textContent = text;
-      note.dataset.wrong = String(wrong);
-      note.style.color = wrong ? '#ffc233' : 'rgba(255,255,255,0.6)';
-    };
     const back = document.createElement('button');
     back.type = 'button';
     back.textContent = TEXT.net.back;
+    back.dataset.back = '';
     const join = document.createElement('button');
     join.type = 'submit';
     for (const b of [back, join]) b.style.cssText = 'font-weight:800;letter-spacing:0.08em;padding:10px 18px;border-radius:8px;border:0;cursor:pointer;font-size:15px;font-family:inherit;';
@@ -237,22 +243,41 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
     // the page, which would take its focus and so put the phone's keyboard away at once
     const line = document.createElement('div');
     line.append(field, password, repeat, back, join);
-    box.append(title, guestBox, tabs, ask, line, note);
+    formPart.append(ask, line);
+
+    const note = document.createElement('div');
+    note.dataset.note = '';
+    note.style.cssText = 'font-size:13px;line-height:1.35;';
+    /** The note under the fields: a hint, or what is wrong (`data-wrong`, which automated runs read). */
+    const tell = (text: string, wrong: boolean): void => {
+      note.textContent = text;
+      note.dataset.wrong = String(wrong);
+      note.style.color = wrong ? '#ffc233' : 'rgba(255,255,255,0.6)';
+    };
+    box.append(title, pick, choices, formPart, note, leave);
 
     /** This device is let in under the name typed, with no password. */
     const known = (): boolean => !make && !!remembered(field.value.trim());
     /** What the note says when nothing is wrong. */
     const hint = (): void => {
       const name = field.value.trim();
-      tell(make ? TEXT.net.hintMake : known() ? TEXT.net.hintRemembered(name) : TEXT.net.hintLogin, false);
+      tell(stage === 'pick' ? '' : make ? TEXT.net.hintMake : known() ? TEXT.net.hintRemembered(name) : '', false);
     };
     const show = (): void => {
-      for (const [b, on] of [[loginTab, !make], [makeTab, make]] as const) {
-        b.style.background = on ? 'rgba(40,224,255,0.18)' : 'rgba(255,255,255,0.06)';
-        b.style.color = on ? CYAN : 'rgba(255,255,255,0.7)';
-        b.style.border = `1px solid ${on ? CYAN : 'rgba(255,255,255,0.14)'}`;
-        b.setAttribute('aria-pressed', String(on));
+      const form = stage === 'form';
+      pick.style.display = form ? 'none' : '';
+      leave.style.display = form ? 'none' : 'block';
+      formPart.style.display = form ? '' : 'none';
+      for (const [b, on] of [[loginTab, form && !make], [makeTab, form && make], [guest, false]] as const) {
+        if (!b) continue;
+        // a button on either step: a filled face and a clear edge
+        b.style.background = on ? 'rgba(40,224,255,0.18)' : 'rgba(255,255,255,0.10)';
+        b.style.color = on ? CYAN : '#fff';
+        b.style.border = `1px solid ${on ? CYAN : 'rgba(255,255,255,0.35)'}`;
+        b.style.opacity = form && !on ? '0.7' : '1';
+        if (b !== guest) b.setAttribute('aria-pressed', String(on));
       }
+      if (guest) guest.style.display = form ? 'none' : '';
       ask.textContent = make ? TEXT.net.askMake : TEXT.net.askLogin;
       repeat.style.display = make ? '' : 'none';
       join.textContent = make ? TEXT.net.create : TEXT.net.join;
@@ -260,16 +285,20 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       repeat.autocomplete = 'new-password';
       password.placeholder = known() ? TEXT.net.rememberedPlaceholder : TEXT.net.passwordPlaceholder;
     };
-    const side = (toMake: boolean): void => {
-      if (toMake === make) return;
+    /** To the form, on the side asked (or back to the first step). */
+    const go = (to: 'pick' | 'form', toMake = make): void => {
+      if (to === stage && toMake === make) return;
+      if (toMake !== make) password.value = repeat.value = '';
+      stage = to;
       make = toMake;
-      password.value = repeat.value = '';
       show();
       hint();
+      compact = null;
+      fit();
       first();
     };
-    loginTab.addEventListener('click', () => side(false));
-    makeTab.addEventListener('click', () => side(true));
+    loginTab.addEventListener('click', () => go('form', false));
+    makeTab.addEventListener('click', () => go('form', true));
 
     /** A password field as typed: small letters and digits only, the player told when something else was left out. */
     const clean = (f: HTMLInputElement): void => {
@@ -302,8 +331,14 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       if (pad) aim(to);
       else to.focus();
     };
-    /** The first field left to fill. */
-    const first = (): void => focus(!field.value.trim() ? field : known() ? field : !password.value ? password : make && !repeat.value ? repeat : field);
+    /** The first field left to fill; on the first step, ▶ ИГРАЙ (Enter plays). */
+    const first = (): void => {
+      if (stage === 'pick') {
+        if (!pad) play.focus();
+        return;
+      }
+      focus(!field.value.trim() ? field : known() ? field : !password.value ? password : make && !repeat.value ? repeat : field);
+    };
     if (pad) {
       for (const f of [field, password, repeat]) {
         f.readOnly = true;
@@ -314,7 +349,7 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
           aim(f);
         });
       }
-      box.append(pad.el);
+      formPart.append(pad.el);
     }
     show();
     if (state.error) tell(state.error, true);
@@ -327,38 +362,29 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
 
     const vv = window.visualViewport;
     let compact: boolean | null = null;
-    const fit = (): void => {
+    function fit(): void {
       const top = vv?.offsetTop ?? 0,
         height = vv?.height ?? window.innerHeight;
       wrap.style.top = `${top}px`;
       wrap.style.height = `${height}px`;
       wrap.style.bottom = 'auto';
-      guest.style.display = height < GUEST_BELOW ? 'none' : '';
-      const small = !!pad || height < COMPACT_BELOW;
+      // the form on a phone, or with little room: one row at the top, the keys under it
+      const small = stage === 'form' && (!!pad || height < COMPACT_BELOW);
       if (small === compact) return;
-      // little room (a phone and its keyboard): the guest's button is the first of the tabs' row, no row of its own
-      if (small) tabs.prepend(guest);
-      else guestBox.prepend(guest);
-      guestBox.style.display = small ? 'none' : '';
-      guest.style.flex = small ? '1.5 1 0' : '';
-      guest.style.width = small ? 'auto' : '100%';
       compact = small;
+      const form = stage === 'form';
       title.style.display = ask.style.display = small ? 'none' : '';
-      guest.style.padding = small ? '5px 8px' : '14px 12px';
-      // one line in the tabs' row, however narrow the phone
-      guest.textContent = mine.device ? (small ? TEXT.net.guestAgainShort : TEXT.net.guestAgain)(mine.name) : TEXT.net.guest;
-      guest.style.whiteSpace = small ? 'nowrap' : '';
-      guest.style.fontSize = small ? '14px' : '17px';
-      guest.style.borderRadius = small ? '8px' : '10px';
       wrap.style.alignItems = small ? 'flex-start' : 'center';
       box.style.padding = small ? '6px 8px' : '22px 22px 18px';
-      box.style.width = pad ? 'min(760px,98vw)' : small ? 'min(620px,96vw)' : 'min(380px,88vw)';
-      box.style.boxSizing = 'border-box';
+      box.style.width = small ? (pad ? 'min(760px,98vw)' : 'min(620px,96vw)') : form ? 'min(380px,88vw)' : 'min(420px,90vw)';
       box.style.marginTop = small ? '4px' : '0';
-      tabs.style.marginBottom = small ? '6px' : '10px';
-      for (const b of [loginTab, makeTab]) b.style.padding = small ? '5px 8px' : '8px 10px';
+      for (const b of [loginTab, makeTab, guest]) {
+        if (!b) continue;
+        b.style.padding = small ? '6px 8px' : form ? '9px 10px' : '13px 10px';
+        b.style.fontSize = small ? '13px' : form ? '14px' : '15px';
+      }
+      choices.style.marginBottom = small ? '6px' : '0';
       note.style.margin = small ? '2px 0 0' : '8px 0 0';
-      note.style.minHeight = small ? '0' : '18px';
       // a phone, or little room: [name][password][again][СЪЗДАЙ][НАЗАД] in a row (wrapping on a
       // narrow one); else each field a row over [НАЗАД][ВЛЕЗ]
       line.style.cssText = `display:flex;gap:${small ? 6 : 10}px;align-items:center;flex-wrap:wrap;justify-content:flex-end;`;
@@ -372,7 +398,7 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       join.style.order = small ? '1' : '2';
       back.style.order = small ? '2' : '1';
       for (const b of [back, join]) b.style.padding = small ? '8px 12px' : '10px 18px';
-    };
+    }
     fit();
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
@@ -388,14 +414,22 @@ export function askName(state: Partial<FormState> = {}): Promise<Asked | null> {
       wrap.remove();
       done(asked);
     };
-    back.addEventListener('click', () => close(null));
-    guest.addEventListener('click', () => {
+    /** In at once: as the account (▶ ИГРАЙ of a device let in), or as the guest. */
+    const playNow = (asGuestToo: boolean): void => {
       // a gesture, as ВЛЕЗ is: a phone that is not yet full screen gets there now
       if (TOUCH_FIRST) enterFullscreen();
-      close(asGuest());
+      close(account && !asGuestToo ? account : asGuest());
+    };
+    leave.addEventListener('click', () => close(null));
+    back.addEventListener('click', () => {
+      tell('', false);
+      go('pick');
     });
+    play.addEventListener('click', () => playNow(false));
+    guest?.addEventListener('click', () => playNow(true));
     box.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (stage === 'pick') return playNow(false);
       // pressing ВЛЕЗ is a gesture: a phone that is not yet full screen gets there now
       if (TOUCH_FIRST) enterFullscreen();
       const name = field.value.trim();

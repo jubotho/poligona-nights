@@ -1285,3 +1285,10 @@ in one working tree made a motorbike change impossible to commit, because the pr
 `check` ran on the whole tree and the other task's unfinished edits failed it. "Всяка нова
 работа да се прави в отделен бранч, за да няма такива проблеми. Не е нужно да е отделно
 worktree, само отделен бранч + мърдж в мейн."
+
+**Joining starts with one button.** (owner, 2026-12-21) The join form on a phone was three
+equal buttons, two of them lit, over a keyboard that covered the screen: "това е много грозно
+като дизайн и UX". Of three designs the owner chose the one with a single ▶ ИГРАЙ first (as
+the guest, or as the account this device knows), "но вместо име използвай account", and the
+other ways in as buttons that plainly look pressable: ИМАМ АКАУНТ and НОВ АКАУНТ. The name and
+password, and the game's keyboard, come only after one of them.
