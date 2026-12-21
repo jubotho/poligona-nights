@@ -341,6 +341,9 @@ export class TrafficSystem {
       // its share of the road's speed: a quick one rides faster, and faster still on a busy road
       const pace = (busy ? def.pace?.busy : undefined) ?? def.pace?.cruise ?? [0.72, 1.02];
       v.brain.cruise = g.rng.range(pace[0], pace[1]);
+      // some superbikes on a busy road ride at a set, far higher speed (`racers`)
+      const racers = busy?.def.racers;
+      if (racers && def.bike?.kind === 'sport' && g.rng.next() < racers.share) v.brain.cruise = ((racers.kmh / 3.6) * M) / e.road.speed;
       const s = e.road.speed * v.brain.cruise * 0.7;
       v.vx = e.dirX * s;
       v.vy = e.dirY * s;

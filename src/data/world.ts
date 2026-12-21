@@ -32,6 +32,11 @@ export interface BusyRoad {
   /** Moving cars per km of lane on it within `reach` metres of the player (instead of its class's `perKm`). */
   perKm: number;
   reach: number;
+  /**
+   * Some of the superbikes that come out on it ride at one set speed, far past the road's:
+   * this `share` of them, at `kmh` (they need a top speed above it).
+   */
+  racers?: { share: number; kmh: number };
 }
 
 export const PICKUP_BY_ID: Record<string, PickupDef> = Object.fromEntries(PICKUPS.map((p) => [p.id, p]));
@@ -186,7 +191,7 @@ export const WORLD_CONFIG = {
      * Roads that are never empty, like the real boulevard: while the player is near one,
      * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).
      */
-    busyRoads: [{ name: 'Цариградско шосе', perKm: 12, reach: 220 }] as BusyRoad[],
+    busyRoads: [{ name: 'Цариградско шосе', perKm: 12, reach: 220, racers: { share: 0.3, kmh: 320 } }] as BusyRoad[],
     /**
      * New cars appear out of sight; on a busy road (and a class of `traffic.popIn`) also in
      * sight, but only this many metres away or more (small, in the haze), so the oncoming

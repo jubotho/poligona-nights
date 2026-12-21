@@ -116,7 +116,7 @@ describe('a motorbike rides by its own physics', () => {
   it('the front wheel lifts under full throttle low down, not at cruise, never on a scooter; braking hard lifts the back', () => {
     const r1 = VEHICLE_BY_ID.r1!;
     expect(wheelieOf(r1, 1, 6 * M, false)).toBeGreaterThan(0.5);
-    expect(wheelieOf(r1, 1, 40 * M, false)).toBe(0);
+    expect(wheelieOf(r1, 1, 60 * M, false)).toBe(0);
     expect(wheelieOf(r1, 0.3, 6 * M, false)).toBe(0);
     expect(wheelieOf(VEHICLE_BY_ID.pcx!, 1, 6 * M, false)).toBe(0);
     expect(wheelieOf(r1, 0, 25 * M, true)).toBeLessThan(0);

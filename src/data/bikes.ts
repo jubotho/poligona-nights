@@ -59,6 +59,8 @@ export const MOTORBIKES = {
 };
 
 type Kind = BikeStyle['kind'];
+/** A superbike's top speed in the game (km/h), whatever its spec sheet says (owner, 2026-12-21). */
+const SPORT_TOP_KMH = 350;
 /** How each kind rides and sounds, before a model's own figures. */
 const RIDE: Record<Kind, Pick<VehicleDef, 'reverseSpeed' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health'> & { engine: EngineVoice; style: Omit<BikeStyle, 'seat' | 'wheels' | 'accent' | 'frame'> }> = {
   // an inline four screaming to 14 000 rpm
@@ -114,7 +116,7 @@ function bike(o: {
     seats: 1,
     // the rider's weight rides with it
     mass: mass + 80,
-    maxSpeed: Math.round(top * 0.2),
+    maxSpeed: o.kind === 'sport' ? Math.round(SPORT_TOP_KMH / 3.6) : Math.round(top * 0.2),
     accel: Math.round(((1.8 * 27.8) / sprint) * 10) / 10,
     engine: { ...engine, ...o.engine },
     horn: 'small-1',

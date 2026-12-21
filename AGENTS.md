@@ -45,9 +45,13 @@ grow a lot, so **every change must leave the next one cheap**.
 - **Every commit is a version and tells the player what is new**: one or more lines
   `Ново: <a short Bulgarian sentence>` (at most 70 characters) in its message, or
   `Ново: -` when nobody playing sees it. The `commit-msg` hook refuses a commit without one.
-- One change per commit. Several agents work in parallel worktrees: rebase on `main` before
-  you start and before you push, and push as soon as `npm run verify` passes. Never leave
-  finished work only on your machine.
+- **Every new task starts on a branch of its own** (`claude/<name>`, cut from an up-to-date
+  `main`) and returns to `main` by a merge (a pull request): never work on `main` or on
+  another task's branch, never leave a task's edits uncommitted in a tree that another task
+  will commit from. A separate worktree is not needed. If the tree you are given already
+  holds someone else's unfinished edits, say so and do not mix them into your commit.
+- One change per commit. Rebase on `main` before you start and before you push, and push as
+  soon as `npm run verify` passes. Never leave finished work only on your machine.
 - A change to how the shared world works is a pull request into the branch `multiplayer`,
   merged into `main` when the owner says it works.
 - For a big change (a new subsystem, multiplayer, a refactor across many modules) ask an
