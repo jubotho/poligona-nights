@@ -30,6 +30,8 @@
    it gets one, and is the stand-in while a recording loads. The car radio's music
    (`npm run build-radio`, `core/RadioPlayer.ts`) is made ahead of time too, and is heard
    a 20-second piece at a time: a whole song decoded is some 60 MB, too much for a phone.
+   So are the police radio's voices (`npm run build-voices` into `public/voices/`), kept
+   clean: the sound of the set is put on them as they are played (`core/radioVoice.ts`).
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
    fetched once into `data/map/osm.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`

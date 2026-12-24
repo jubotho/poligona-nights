@@ -25,6 +25,7 @@
     "fetch-imagery": "node scripts/fetch-imagery.mjs",
     "build-sounds": "node scripts/sounds/build.mjs",
     "build-radio": "node scripts/radio/build.mjs",
+    "build-voices": "vite build --ssr scripts/voices/main.ts --outDir scripts/.cache/voices-build --emptyOutDir --logLevel warn && node scripts/.cache/voices-build/main.js",
     "build-people": "node scripts/people/build.mjs",
     "fetch-places": "npm run build:places && node dist-server/places/main.js",
     "push-imagery": "node scripts/push-imagery.mjs",

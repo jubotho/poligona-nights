@@ -166,7 +166,7 @@
   long anything may be kept is said only by the machine (Caddy's headers in
   `caddyfile.mjs`, the game server's own; `s-maxage` is for the CDN alone). A file with
   no version in its name says nothing, or `no-cache`: never give one a long life. A file
-  named by its content's hash (`name.<8 hex>.ext`: the people, the sounds; `HASHED` in
+  named by its content's hash (`name.<8 hex>.ext`: the people, the sounds, the voices, the radio's music; `HASHED` in
   `server/deploy/hashed.mjs`) is kept for good, and a build that changes it renames it.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
   (and `window.__client`, this browser's side of the shared world)
