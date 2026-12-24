@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-24
 
+**The cars have radio, and each car its own music.** The owner: "когато влезеш в кола,
+различните коли да имат пуснато различно радио с различна музика", "повече техно, но не
+само", "Дачия може да има някаква относително романтична музика". So the stations are invented
+for the game, a model names the ones its driver would like, and the Dacia has only the sad
+love songs. The station belongs to the car, so two in one car hear the same. The music is
+made or found ahead of time and served by us, never by a live service.
+
+**The police radio crackles only at its ends.** The owner, of a first sample: "Пращене <-
+махни го, много е странно", "останалото, след 7мата секунда е супер". The narrow, squashed
+voice, the click as it opens and the burst of static as it closes stay; no hiss and no
+crackle under the words.
+
 **A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
 като блъскаща се количка отстрани с големи гуми", "отблъсква другите коли и като блъсне друга
 кола, колата се измества в някаква посока доста бързо, докато нашата … почти не усеща удара,

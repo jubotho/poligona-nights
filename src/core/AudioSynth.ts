@@ -1,4 +1,5 @@
 import { CITY_SOUND } from '../data/citySounds';
+import { RADIO } from '../data/radio';
 import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
@@ -6,6 +7,7 @@ import { TOUCH_FIRST, soundPastSilentSwitch } from './Device';
 import { EngineSound } from './EngineSound';
 import { LoopEngine } from './LoopEngine';
 import { M, clamp, clamp01 } from './math';
+import { RadioPlayer } from './RadioPlayer';
 import { SoundBank } from './SoundBank';
 
 /** A car heard around the player: its recorded engine (`EngineVoice.recorded`), where it is, its revs. */
@@ -47,6 +49,7 @@ export class AudioSynth {
   // continuous voices
   private engine!: EngineSound;
   private loops!: LoopEngine;
+  private radio!: RadioPlayer;
   /** The recorded engine `?engine=` puts in every car ('' = the synthesised one), undefined: each car's own. */
   private readonly forcedEngine = AudioSynth.engineParam();
   /** `?siren=<id>`: this siren in every police car (to try one). */
@@ -117,6 +120,7 @@ export class AudioSynth {
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
     this.loops = new LoopEngine(ctx, this.master, this.bank);
+    this.radio = new RadioPlayer(ctx, this.master);
 
     // tyre screech: band-passed noise loop
     const skidSrc = ctx.createBufferSource();
@@ -441,6 +445,11 @@ export class AudioSynth {
     this.engine.set(on, rpm, load, gear, voice, recorded ? 0 : 1);
   }
 
+  /** The radio of the car the player is in: the station it has on ('' : none), the world's clock (what is on now), how loud against its usual. */
+  setRadio(station: string, time: number, level = 1): void {
+    if (this.ctx && this.radio.set(station, time, RADIO.level * level)) this.city.heard.add(`radio:${station}`);
+  }
+
   private static sirenParam(): string | undefined {
     if (typeof location === 'undefined') return undefined;
     const q = new URLSearchParams(location.search).get('siren');
@@ -575,6 +584,7 @@ export class AudioSynth {
     this.sirenGain.gain.setTargetAtTime(0, t, 0.05);
     this.skidGain.gain.setTargetAtTime(0, t, 0.05);
     this.waterGain.gain.setTargetAtTime(0, t, 0.05);
+    this.radio.stop();
     this.siren.mute();
     this.tyres.mute();
     this.city.mute();

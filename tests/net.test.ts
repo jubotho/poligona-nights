@@ -13,6 +13,9 @@ import { SharedClient } from '../src/net/SharedClient';
 import { VR } from '../src/net/vehicleRow';
 import { NET } from '../src/data/net';
 import { TEXT } from '../src/data/text';
+import { nextStation } from '../src/core/radioDial';
+import { ON_AIR, STATION_BY_ID } from '../src/data/radio';
+import { playIntent } from '../src/game/Intents';
 import type { Intent } from '../src/game/Intents';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
@@ -320,6 +323,40 @@ describe('the shared world', () => {
     expect(bobi.player.vehicle).toBeNull();
     expect(ana.driving).toBe(car);
     expect(Math.hypot(bobi.player.x - car.x, bobi.player.y - car.y)).toBeLessThan(4 * 14);
+  });
+
+  it('the car radio: its driver turns the dial, everyone in the car and every browser has the same station', () => {
+    const g = sharedWorld();
+    const a = new Seat(), b = new Seat();
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set(['ана']));
+    const ana = a.slot!, bobi = b.slot!;
+    const car = ana.player.vehicle!;
+    expect(STATION_BY_ID[car.radio]).toBeTruthy();
+    bobi.vehicleUse.leave(true);
+    bobi.player.vehicle = car;
+    const told = (seat: Seat): string | undefined => (seat.snapshot(g, news()) as Snapshot).vNew.find((r) => r[0] === car.id)?.[7];
+    expect(told(b)).toBe(car.radio);
+    expect(told(b)).toBeUndefined();
+    // one riding along has no hand on the dial
+    const was = car.radio;
+    expect(playIntent(bobi, { do: 'radio' })).toBe(false);
+    expect(car.radio).toBe(was);
+    expect(playIntent(ana, { do: 'radio' })).toBe(true);
+    expect(car.radio).toBe(nextStation(was));
+    expect(told(b)).toBe(car.radio);
+    expect(bobi.radio.now()?.station.id).toBe(ana.radio.now()?.station.id);
+    // off after the last station; off in the next car too, for her alone, until she turns it on
+    while (car.radio) playIntent(ana, { do: 'radio' });
+    expect(ana.radio.now()).toBeNull();
+    const next = g.spawnVehicle(car.def.id, car.x + 300, car.y, 0);
+    expect(next.radio).not.toBe('');
+    ana.vehicleUse.leave(true);
+    ana.vehicleUse.enter(next);
+    expect(next.radio).toBe('');
+    playIntent(ana, { do: 'radio' });
+    expect(next.radio).toBe(ON_AIR[0]!.id);
+    expect(ana.flags['radioOff']).toBeUndefined();
   });
 
   it('a browser riding in another player\'s car shows it where the server has it, driven by its driver', () => {

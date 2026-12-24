@@ -2,6 +2,7 @@ import type { TrafficEngine } from '../core/AudioSynth';
 import { M, clamp01, dist, hash32 } from '../core/math';
 import { engineRevs, type Vehicle } from '../entities/Vehicle';
 import { CITY_SOUND } from '../data/citySounds';
+import { RADIO } from '../data/radio';
 import type { Slot } from './Slot';
 
 /**
@@ -23,6 +24,7 @@ export class Presentation {
     const f = s.focus();
     a.setListener(f.x, f.y);
     const v = s.player.vehicle;
+    s.radio.update();
     if (s.state !== 'playing') {
       a.quiet();
       return;
@@ -34,6 +36,7 @@ export class Presentation {
       a.setEngine(false);
       a.setSkid(0);
     }
+    a.setRadio(v && !v.wreck ? v.radio : '', s.g.time, s.dialog.active ? RADIO.talking : 1);
     a.setCity({
       hour: s.g.clock.hour,
       traffic: s.g.clock.traffic,

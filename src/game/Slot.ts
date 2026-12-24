@@ -17,6 +17,7 @@ import { DialogSystem } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import { allDialogs } from '../systems/shopDialog';
 import { WantedSystem } from '../systems/WantedSystem';
+import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
 import { Gps } from './Gps';
@@ -101,6 +102,8 @@ export class Slot {
   /** The view the player picked (V): first or third person; the views offered depend on the device. */
   readonly views: Views;
   readonly presentation: Presentation;
+  /** The radio of the car they are in. */
+  readonly radio: CarRadio;
   /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
   readonly photo: PhotoMode;
   /** The monuments in their pictures: found, and told of (`game/Sightseeing.ts`). */
@@ -181,6 +184,7 @@ export class Slot {
     this.touchControls = new TouchControls(this);
     this.session = new Session(this);
     this.presentation = new Presentation(this);
+    this.radio = new CarRadio(this);
     this.photo = new PhotoMode(this);
     this.sightseeing = new Sightseeing(this);
     this.sightHint = new SightHint(this);

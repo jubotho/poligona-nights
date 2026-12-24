@@ -27,7 +27,9 @@
    server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
    (`core/AudioSynth.ts`; the city around the player: `core/CitySound.ts`; a recorded
    engine: `core/LoopEngine.ts`); a sound with no recording yet is synthesised there until
-   it gets one, and is the stand-in while a recording loads.
+   it gets one, and is the stand-in while a recording loads. The car radio's music
+   (`npm run build-radio`, `core/RadioPlayer.ts`) is made ahead of time too, and is heard
+   a 20-second piece at a time: a whole song decoded is some 60 MB, too much for a phone.
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
    fetched once into `data/map/osm.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`

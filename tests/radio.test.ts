@@ -1,0 +1,68 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { nextStation, onAir, pieceLength, usualStation } from '../src/core/radioDial';
+import { ON_AIR, RADIO_PIECE, RADIO_TRACKS, STATIONS, STATION_BY_ID } from '../src/data/radio';
+import { VEHICLES } from '../src/data/vehicles';
+
+const pub = join(__dirname, '..', 'public');
+
+describe('the car radio', () => {
+  it('plays only tracks it has, each cut into as many pieces as its length asks', () => {
+    for (const s of STATIONS) for (const t of s.tracks) expect(RADIO_TRACKS[t], `${s.id}: ${t}`).toBeTruthy();
+    for (const [id, t] of Object.entries(RADIO_TRACKS)) {
+      expect(t.files.length, id).toBe(Math.ceil(t.length / RADIO_PIECE - 1e-6));
+      expect(pieceLength(t, t.files.length - 1), id).toBeGreaterThan(1.9);
+      // the music is kept in S3, not in git: whole where it is on this machine
+      if (existsSync(join(pub, 'radio'))) for (const f of t.files) expect(existsSync(join(pub, f)), f).toBe(true);
+    }
+    expect(ON_AIR.length).toBeGreaterThan(0);
+  });
+
+  it('gives every vehicle with a cab stations there are, and none to one in the open', () => {
+    for (const v of VEHICLES) {
+      for (const id of v.radio ?? []) expect(STATION_BY_ID[id], `${v.id}: ${id}`).toBeTruthy();
+      const open = !!(v.bike || v.plane || v.towed || v.bumper);
+      expect(!!v.radio?.length, v.id).toBe(!open);
+    }
+  });
+
+  it('gives a car one of the stations its kind likes, the same every time, and any on the air when none of them is', () => {
+    const likes = [ON_AIR[0]!.id, ON_AIR[1]!.id];
+    const got = new Set(Array.from({ length: 60 }, (_, i) => usualStation(likes, i)));
+    expect([...got].sort()).toEqual([...likes].sort());
+    expect(usualStation(likes, 7)).toBe(usualStation(likes, 7));
+    expect(STATION_BY_ID[usualStation(['nobody-plays-this'], 3)]?.tracks.length).toBeGreaterThan(0);
+    expect(usualStation(undefined, 3)).toBe('');
+  });
+
+  it('turns the dial through every station on the air, then off, then round again', () => {
+    const seen: string[] = [];
+    for (let id = nextStation(''); id; id = nextStation(id)) seen.push(id);
+    expect(seen).toEqual(ON_AIR.map((s) => s.id));
+  });
+
+  it('goes on whether anyone listens or not: every moment has its track, one after another', () => {
+    for (const s of ON_AIR) {
+      const whole = s.tracks.reduce((sum, t) => sum + RADIO_TRACKS[t]!.length, 0);
+      let changes = 0;
+      let before = onAir(s.id, 0)!;
+      for (let t = 1; t <= whole; t++) {
+        const now = onAir(s.id, t)!;
+        expect(now.at).toBeGreaterThanOrEqual(0);
+        expect(now.at).toBeLessThan(now.track.length);
+        expect(now.piece).toBe(Math.min(now.track.files.length - 1, Math.floor(now.at / RADIO_PIECE)));
+        if (now.index !== before.index) {
+          expect(now.index).toBe((before.index + 1) % s.tracks.length);
+          changes++;
+        } else if (s.tracks.length > 1) expect(now.at - before.at).toBeCloseTo(1, 5);
+        before = now;
+      }
+      if (s.tracks.length > 1) expect(changes).toBe(s.tracks.length);
+      // round again, the same
+      expect(onAir(s.id, whole + 5)!.at).toBeCloseTo(onAir(s.id, 5)!.at, 3);
+    }
+    expect(onAir('', 10)).toBeNull();
+    expect(onAir('no-such-station', 10)).toBeNull();
+  });
+});

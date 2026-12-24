@@ -4,7 +4,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'diag';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -31,6 +31,8 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   fire: ['Mouse0', 'KeyR'],
   /** On foot: the next thrower of frost in hand. */
   arm: ['KeyQ'],
+  /** At the wheel: the radio's next station (on foot the same key is `arm`). */
+  radio: ['KeyQ'],
   /** A cup of hot cocoa: thaws you at once. */
   warm: ['KeyG'],
   /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */

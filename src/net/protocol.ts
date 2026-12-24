@@ -80,8 +80,8 @@ export type VehicleRow = [
   spin: number, throttle: number, steer: number, brake: number,
   flightZOrHoseYaw?: number, flightVzOrHoseReach?: number, bank?: number, lever?: number, pitch?: number,
 ];
-/** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
-export type VehicleNew = [number, string, string, string, number, number, number];
+/** A vehicle the first time a player hears of it, and when one of these changes: [id, def, colour, tag, owner, trailerId, towedById, the radio station it has on]. */
+export type VehicleNew = [number, string, string, string, number, number, number, string];
 /**
  * A car's dents and lost parts, sent only when they change (and when a player first hears
  * of such a car): [id, rev, parts (`Vehicle.parts`), then for each dent x, y, z (cm, the

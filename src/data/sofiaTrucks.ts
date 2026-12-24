@@ -56,7 +56,7 @@ export function heavy(o: {
   return {
     ...(o.category ? { category: o.category } : {}),
     id: o.id, name: o.name, length, width, ...DRIVE[o.kind],
-    horn: HORNS[o.kind],
+    horn: HORNS[o.kind], ...(o.towed ? {} : { radio: ['longroad', 'tram'] }),
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,

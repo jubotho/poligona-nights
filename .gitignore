@@ -9,6 +9,9 @@ scripts/.cache
 # baked aerial photos (~100 MB of build output, rebuilt by npm run fetch-imagery)
 public/imagery
 
+# the car radio's music (~1 MB a minute, cut by npm run build-radio, kept in S3 by npm run push-radio)
+public/radio
+
 # the baked map's cells (built from data/map by npm run bake-map, before every build)
 public/map
 .smoke
