@@ -91,10 +91,10 @@ export function driveErrand(v: Vehicle, g: Game, dt: number): void {
   unstick(v, g, dt, want > 1 * M);
 }
 
-/** On its way: near the stretch it drives (on to the first junction: on it; with none found: for a while). */
+/** On its way: near the stretch it drives (on to the first junction: on it; past the last: on to the goal; with none found: for a while). */
 function onWay(v: Vehicle, b: VehicleBrain): boolean {
   if (!b.path.length) return b.repath > 0;
-  const node = b.path[Math.min(b.pathI, b.path.length - 1)]!;
+  const node = b.path[b.pathI] ?? { x: b.goalX, y: b.goalY };
   const prev = b.path[b.pathI - 1];
   return !prev || segmentDist(v.x, v.y, prev, node) < OFF_ROUTE;
 }
