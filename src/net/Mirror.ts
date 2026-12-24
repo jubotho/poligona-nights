@@ -130,7 +130,7 @@ export class Mirror {
       v.owner = owner;
       v.trailerId = trailerId || 0;
       v.towedById = towedById || 0;
-      v.radio = radio;
+      v.radio = radio ?? '';
     }
     // which car this player is in, before the rows: a car they leave or lose is one of the others again
     const mine = s.me.body[8];

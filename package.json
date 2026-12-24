@@ -28,6 +28,7 @@
     "build-people": "node scripts/people/build.mjs",
     "fetch-places": "npm run build:places && node dist-server/places/main.js",
     "push-imagery": "node scripts/push-imagery.mjs",
+    "push-radio": "node scripts/push-radio.mjs",
     "push-map": "node scripts/push-map.mjs",
     "cdn": "node scripts/cdn.mjs",
     "players-table": "node scripts/players-table.mjs",

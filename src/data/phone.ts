@@ -51,9 +51,9 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // a fire engine: the water goes where the view looks (a drag turns it)
-  { id: 'spray', action: 'spray', hold: true, modes: ['car'], needs: 'hose', label: 'ВОДА', from: 'br', x: 0.64, y: 0.36, w: 0.2, h: 0.17, color: '#28e0ff', solid: true },
-  // the radio's next station: small, beside the horn
-  { id: 'radio', action: 'radio', modes: ['car'], needs: 'radio', label: '', icon: 'note', from: 'br', x: 0.79, y: 0.105, w: 0.12, h: 0.12, color: '#b79bff' },
+  { id: 'spray', action: 'spray', hold: true, modes: ['car'], needs: 'hose', label: 'ВОДА', from: 'br', x: 0.64, y: 0.41, w: 0.2, h: 0.17, color: '#28e0ff', solid: true },
+  // the radio's next station: small, over the horn
+  { id: 'radio', action: 'radio', modes: ['car'], needs: 'radio', label: '', icon: 'note', from: 'br', x: 0.62, y: 0.258, w: 0.11, h: 0.11, color: '#b79bff' },
   // a plane: the nose up and down, where a car has its drift and its horn
   { id: 'climb', action: 'action', hold: true, modes: ['plane'], label: 'НАГОРЕ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#28e0ff' },
   { id: 'dive', action: 'run', hold: true, modes: ['plane'], label: 'НАДОЛУ', from: 'br', x: 0.64, y: 0.14, w: 0.2, h: 0.16, color: '#ffc233' },

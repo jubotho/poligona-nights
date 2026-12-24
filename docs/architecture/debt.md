@@ -89,10 +89,10 @@
   district, which does not hold the airport, so mission 2 (`vip_jet`) is checked there only
   as data (its spots inside the city, its other places on the district); it was played
   headless on the city's map by hand. A run of the story on the city's map would check it.
-- **The car radio's music is on one machine only.** `public/radio` is not in git, and
-  nothing puts it in S3 or brings it down on the server yet (as `push-imagery` does for the
-  photos): a build made elsewhere has the stations and their names, and no sound. To be
-  done once the owner has chosen the music, before the radio goes into `main`.
+- **The car radio's music has not been pushed.** `public/radio` is not in git: until
+  `npm run push-radio` is run once (and again after every new song), a site has the stations
+  and their names, and no sound. To be run once the owner has chosen the music, before the
+  radio goes into `main`.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so
