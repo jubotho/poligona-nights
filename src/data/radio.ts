@@ -32,12 +32,12 @@ export interface StationDef {
 
 /** In the order the dial goes through them. A new station: one entry, and its id on the vehicles that like it. */
 export const STATIONS: StationDef[] = [
-  { id: 'maze', name: 'Мазе 132', blurb: 'твърдо техно', color: '#ff2e88', tracks: ['gain', 'march', 'temples', 'control', 'gamia'] },
-  { id: 'nightline', name: 'Нощна линия', blurb: 'мелодично техно и хаус', color: '#28e0ff', tracks: ['nectar', 'jellyfish', 'silence', 'deep-care', 'blue', 'long-way-home'] },
-  { id: 'broken', name: 'Счупен ритъм', blurb: 'дръм енд бейс', color: '#7ee081', tracks: [] },
+  { id: 'maze', name: 'Мазе 132', blurb: 'твърдо техно', color: '#ff2e88', tracks: ['gain', 'transformer', 'march', 'temples', 'substation', 'control', 'gamia'] },
+  { id: 'nightline', name: 'Нощна линия', blurb: 'мелодично техно и хаус', color: '#28e0ff', tracks: ['nectar', 'jellyfish', 'silence', 'deep-care', 'ring-road', 'blue', 'long-way-home'] },
+  { id: 'broken', name: 'Счупен ритъм', blurb: 'дръм енд бейс', color: '#7ee081', tracks: ['lift', 'short-circuit', 'first-bus'] },
   { id: 'cassette', name: 'Касета', blurb: 'синтезатори като едно време', color: '#ffc233', tracks: ['pure', 'evolution', 'submarine-pop'] },
-  { id: 'tram', name: 'Последен трамвай', blurb: 'тъжни любовни песни', color: '#b79bff', tracks: [] },
-  { id: 'longroad', name: 'Дълъг път', blurb: 'рок и балкански ритми за път', color: '#ff9a2e', tracks: [] },
+  { id: 'tram', name: 'Последен трамвай', blurb: 'тъжни любовни песни', color: '#b79bff', tracks: ['stay', 'rain', 'train'] },
+  { id: 'longroad', name: 'Дълъг път', blurb: 'рок и балкански ритми за път', color: '#ff9a2e', tracks: ['third-lane', 'seven-eight', 'truck-coffee'] },
 ];
 
 /** The stations with something to play. */

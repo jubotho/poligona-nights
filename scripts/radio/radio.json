@@ -15,6 +15,18 @@
     { "id": "blue", "title": "Blue", "artist": "Of Far Different Nature" },
     { "id": "gamia", "title": "Gamia", "artist": "DJ Ariss" },
     { "id": "long-way-home", "title": "Long Way Home", "artist": "DJ Ariss" },
-    { "id": "submarine-pop", "title": "Submarine Pop", "artist": "DJ Ariss" }
+    { "id": "submarine-pop", "title": "Submarine Pop", "artist": "DJ Ariss" },
+    { "id": "transformer", "title": "Трансформатор", "artist": "Вход Б", "to": 69.2 },
+    { "id": "substation", "title": "Подстанция", "artist": "Вход Б", "to": 158.3 },
+    { "id": "ring-road", "title": "Околовръстно", "artist": "Нула Две", "to": 71.3 },
+    { "id": "lift", "title": "Асансьор", "artist": "Двойна смяна", "to": 67.3 },
+    { "id": "short-circuit", "title": "Късо съединение", "artist": "Двойна смяна", "to": 148.5 },
+    { "id": "first-bus", "title": "Първи автобус", "artist": "Двойна смяна", "to": 144 },
+    { "id": "stay", "title": "Остани до сутринта", "artist": "Комшиите", "from": 0.7 },
+    { "id": "rain", "title": "Когато спре дъждът", "artist": "Мила от Петия" },
+    { "id": "train", "title": "Пиши ми от влака", "artist": "Комшиите", "to": 128.6 },
+    { "id": "third-lane", "title": "Трета лента", "artist": "Резервна гума", "to": 92.3 },
+    { "id": "truck-coffee", "title": "Кафе на магистралата", "artist": "Резервна гума", "to": 136.9 },
+    { "id": "seven-eight", "title": "Седем осми", "artist": "Оркестър Кръгово", "to": 135.9 }
   ]
 }
