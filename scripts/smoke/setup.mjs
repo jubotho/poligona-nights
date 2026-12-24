@@ -36,10 +36,29 @@ export async function startRun({ root, outDir, headed }) {
   let gameServer = startServer();
   let server = null;
   let browser = null;
-  /** Closes the browser, then the dev server, then the game server last started: each even if the one before would not close. */
+  const launch = () => chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  /** The browsers of `device`, still open. */
+  const devices = new Set();
+  /**
+   * A player's own device: a context in a browser of its own, which goes when the context is
+   * closed. Pages of one browser share one graphics process, and with software graphics a page
+   * loading beside one that plays waited half a minute for it, long enough for the game server
+   * to let the silent player go.
+   */
+  const device = async (options) => {
+    const own = await launch();
+    devices.add(own);
+    const context = await own.newContext(options);
+    context.on('close', () => {
+      devices.delete(own);
+      own.close().catch(() => {});
+    });
+    return context;
+  };
+  /** Closes the browsers, then the dev server, then the game server last started: each even if the one before would not close. */
   const stop = async () => {
     try {
-      await browser?.close();
+      await Promise.allSettled([...devices, ...(browser ? [browser] : [])].map((b) => b.close()));
     } finally {
       try {
         await server?.close();
@@ -57,7 +76,7 @@ export async function startRun({ root, outDir, headed }) {
     // the page as a player opens it offers only the shared world (`sharedChecks`)
     const game0 = `${url}?google=off&solo=1`;
     const shared0 = `${url}?google=off`;
-    browser = await chromium.launch({ headless: !headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    browser = await launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     // loads that failed (told with the console errors, to say which)
@@ -110,7 +129,7 @@ export async function startRun({ root, outDir, headed }) {
     const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
     const ctx = {
-      page, game, steps, until, shot, check, reloaded, soundsHeard, browser, watch, shut, closing,
+      page, game, steps, until, shot, check, reloaded, soundsHeard, browser, device, watch, shut, closing,
       root, outDir, url, game0, shared0, gamePort, startServer,
       // these change during the run: read them from the context each time, never destructure them
       get gameLog() { return gameLog; },

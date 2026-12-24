@@ -480,7 +480,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
 export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goalY: number, toX = goalX, toY = goalY): number {
   const b = v.brain!;
   b.repath -= dt;
-  if (b.repath <= 0 || b.pathI >= b.path.length) {
+  if (b.repath <= 0 || !b.path.length) {
     b.repath = 1.3 + g.rng.range(0, 0.5);
     const nav = g.world.nav;
     const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
@@ -494,14 +494,14 @@ export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goal
 /** A node of a route this near (px) is passed, and the next one steered for. */
 export const NODE_REACH = 7.5 * M;
 
-/** Along `brain.path` from `pathI` (on to the goal at its end), keeping right: the speed it may go there. */
+/** Along `brain.path` from `pathI` (past its end, `path.length`: on to the goal), keeping right: the speed it may go there. */
 export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
   const b = v.brain!;
   const top = v.def.maxSpeed * M;
   let node: NavNode | undefined = b.path[b.pathI];
   while (node && dist(v.x, v.y, node.x, node.y) < NODE_REACH && b.pathI < b.path.length - 1) node = b.path[++b.pathI];
-  // at the route's end (the junction nearest the goal): on to the goal itself, never round that junction
-  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < NODE_REACH) node = undefined;
+  // at the route's end (the junction nearest the goal): on to the goal itself for good, never back round that junction
+  if (node && b.pathI === b.path.length - 1 && dist(v.x, v.y, node.x, node.y) < NODE_REACH) node = b.path[++b.pathI];
   if (!node) {
     const err = steerTo(v, goalX, goalY);
     return top * 0.6 * clamp(1 - Math.abs(err) * 0.5, 0.4, 1);

@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 
 /** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
 export async function sharedChecks(run) {
-  const { check, gamePort, startServer, browser, watch, shared0, outDir, shut, reloaded, closing } = run;
+  const { check, gamePort, startServer, device, watch, shared0, outDir, shut, reloaded, closing } = run;
   if (!run.gameServer) return check('shared world: the game server is built', false, 'no dist-server/main.js (npm run check builds it)');
   const health = async () => {
     try {
@@ -40,7 +40,7 @@ export async function sharedChecks(run) {
   const apart = (p, q) => (p && q ? Math.hypot(p.x - q.x, p.y - q.y) / 14 : Infinity);
   /** A browser of its own (another device) on the menu, its name form open. */
   const opened = async (before, arg) => {
-    const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    const ctx = await device({ viewport: { width: 960, height: 600 } });
     if (before) await ctx.addInitScript(before, arg);
     const p = await ctx.newPage();
     watch(p);
@@ -99,7 +99,7 @@ export async function sharedChecks(run) {
   };
   // the page as a player opens it: one way in, the shared world, and Enter takes it
   {
-    const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+    const ctx = await device({ viewport: { width: 960, height: 600 } });
     const p = await ctx.newPage();
     watch(p);
     await p.goto(shared0);
@@ -476,9 +476,11 @@ export async function sharedChecks(run) {
       Object.assign(w, { x: p.x, y: p.y, t: performance.now() });
     }
     p.lookYaw = Math.atan2(v.y - p.y, v.x - p.x) + w.off;
-    me.input.hold('up', d > 1);
+    // beside it, and F would take it: not a car parked nearer
+    const there = d <= 1 && me.vehicleUse.nearest(2.6 * 14) === v;
+    me.input.hold('up', !there);
     me.input.hold('run', d > 3);
-    return d <= 1;
+    return there;
   }, anaCar.toString(), { timeout: 30000, polling: 50 }).then(() => true, () => false));
   await b.p.evaluate(() => (window.__me.input.hold('up', false), window.__me.input.hold('run', false)));
   await pressUntil(b.p, 'f', () => !!window.__me.player.vehicle);
@@ -709,7 +711,7 @@ export async function sharedChecks(run) {
 
   // a phone lying sideways: the name is typed on the game's own keyboard (the phone's would cover the page)
   {
-    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const ctx = await device({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     const p = await ctx.newPage();
     watch(p);
     await p.goto(`${shared0}&touch=1`);

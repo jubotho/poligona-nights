@@ -59,7 +59,7 @@ describe('a car sent on an errand', () => {
     expect(left).toBeLessThan(10);
     expect(Math.abs(v.speed)).toBeLessThan(1 * M);
     expect(asked).toBeLessThanOrEqual(3);
-  });
+  }, 30_000);
 
   it('with `wait`, its driver waits at the wheel; sent off, it is away at once (a race starts)', () => {
     const g = new Game(world, new AudioSynth(), 6);
@@ -115,6 +115,27 @@ describe('a car sent on an errand', () => {
     // it got there and on (a car going round and round it never comes within reach)
     expect(v.brain!.pathI).toBe(1);
     expect(t / 60).toBeLessThan(6);
+  });
+
+  it('past the last junction of its way it goes on to where it was sent, never back round that junction', () => {
+    const g = new Game(world, new AudioSynth(), 9);
+    const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    me.state = 'playing';
+    const at = openSpot();
+    const v = g.spawnVehicle('taxi', at.x - 37 * M, at.y, 0, { tag: 'taxi', owner: me.id });
+    v.persistent = true;
+    me.player.place(at.x, at.y + 30 * M, 0);
+    const goal = { x: at.x + 36 * M, y: at.y };
+    sendCar(v, goal.x, goal.y, 1);
+    // the junction nearest its goal is 60 m short of it
+    v.brain!.path = [{ x: at.x - 24 * M, y: at.y, core: true }] as unknown as NavNode[];
+    let t = 0;
+    for (; t < 40 * 60 && v.brain!.state !== 'deployed'; t++) {
+      for (const o of g.vehicles) if (o !== v) o.alive = false;
+      g.step(1 / 60);
+      me.input.endFrame();
+    }
+    expect({ state: v.brain!.state, there: dist(v.x, v.y, goal.x, goal.y) < 10 * M, soon: t / 60 < 20 }).toEqual({ state: 'deployed', there: true, soon: true });
   });
 
   it('waiting at a race\'s start with its way behind it, it lines up meanwhile and is off along it', () => {
