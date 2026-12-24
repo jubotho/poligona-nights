@@ -7,7 +7,7 @@ import type { Game } from '../../Game';
 import type { Slot } from '../../game/Slot';
 import type { Actors3D } from './Actors3D';
 import { inHand } from './Throwers3D';
-import type { Held } from './Throwers3D';
+import type { Held, Holder } from './Throwers3D';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -17,8 +17,8 @@ const BODIES = 64;
 /** An ice statue's size round a body (m): its width, how tall it stands. */
 const SHELL_W = 0.62;
 const SHELL_H = 2.02;
-/** Blasters drawn in heroes' hands at once, at most. */
-const HELD = 16;
+/** Blasters drawn in hands at once, at most. */
+const HELD = 32;
 
 /**
  * Frost as the view sees it (`docs/tasks/frost.md`): every snowball and bolt in the air,
@@ -119,13 +119,13 @@ export class Frost3D {
     if (k) this.patches.instanceMatrix.needsUpdate = true;
   }
 
-  /** What the players hold: a blaster in the palm, pointing where they look; balls are drawn with the shots (`sync`). */
+  /** What players and officers hold: a blaster in the palm, pointing where they look; balls are drawn with the shots (`sync`). */
   private held(actors: Actors3D, time: number): void {
     let b = 0,
       l = 0;
     for (const [s, h] of actors.throwers.now()) {
       const look = h.def.blaster;
-      if (!look || b >= HELD) continue;
+      if (!look || b >= HELD || !h.motion.up) continue;
       const at = this.grip(h, s, look.long, this.at);
       this.q.setFromRotationMatrix(this.m.makeBasis(this.dir, this.top, h.frame.right));
       this.s.set(look.long, 1, 1);
@@ -134,7 +134,7 @@ export class Frost3D {
       this.bodies.setColorAt(b, this.c.set(look.body));
       b++;
       // the muzzle glows, and the tank breathes
-      const pulse = 0.85 + 0.15 * Math.sin(time * 5 + s.player.id);
+      const pulse = 0.85 + 0.15 * Math.sin(time * 5 + s.id);
       for (const [along, over, r] of [
         [look.long, 0, 0.9 * pulse + h.motion.kick],
         [look.long * 0.45, 0.07, 1.1],
@@ -160,10 +160,10 @@ export class Frost3D {
   }
 
   /** Where a blaster lies in the hand of `s` (into `out`), and the way it points (`dir`, `top` over it). */
-  private grip(h: Held, s: Slot, long: number, out: THREE.Vector3): THREE.Vector3 {
+  private grip(h: Held, s: Holder, long: number, out: THREE.Vector3): THREE.Vector3 {
     const f = h.frame;
     // along the body, up or down as the viewer's own hero looks (another's pitch is not told), kicking up at a shot
-    const up = (s === this.me && !h.eyes ? s.player.lookPitch : 0) + h.motion.kick * 0.16;
+    const up = (this.me && s === this.me && !h.eyes ? this.me.player.lookPitch : 0) + h.motion.kick * 0.16;
     this.dir.copy(f.fwd).multiplyScalar(Math.cos(up)).addScaledVector(f.up, Math.sin(up));
     this.top.crossVectors(f.right, this.dir);
     // the grip in the palm, the barrel over it
@@ -171,7 +171,7 @@ export class Frost3D {
   }
 
   /** Where a shot leaves the hand that fired it: the palm (a ball), the muzzle (a bolt). */
-  private readonly from = (h: Held, by: Slot, out: THREE.Vector3): THREE.Vector3 => {
+  private readonly from = (h: Held, by: Holder, out: THREE.Vector3): THREE.Vector3 => {
     const look = h.def.blaster;
     if (look) return this.grip(h, by, look.long, out).addScaledVector(this.dir, look.long);
     return this.actors.palm(h, by, (h.def.size / 2) * inHand(h), out);

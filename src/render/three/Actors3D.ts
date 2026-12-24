@@ -31,7 +31,7 @@ import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
 import type { PersonView } from './personModel';
 import { Throwers3D } from './Throwers3D';
-import type { Held } from './Throwers3D';
+import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { S } from './util';
@@ -262,6 +262,7 @@ export class Actors3D {
       disposeMerged(view3.group);
     });
 
+    this.throwers.begin(me, dt);
     // ---- people
     let nn = 0;
     for (const n of me.g.npcs) {
@@ -288,15 +289,19 @@ export class Actors3D {
       const down = fl?.phase === 'slide' || fl?.phase === 'lie';
       // frozen: an ice statue, the pose held as it was
       const iced = n.frost.frozen > 0;
-      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && !iced && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 || iced });
+      const feet = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
+      // an officer's frost in their hand
+      const held = !fl && this.throwers.busy(n) ? this.arms(n, me, x, y, feet, n.rangle(alpha), REAL_PEOPLE.scale, null) : null;
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && !iced && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 || iced, ...(held ? { arms: held.motion.pose } : {}) });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
+      pv.group.position.y = feet;
       if (this.real) {
         const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
         const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl || iced ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air' || iced);
         c.m.fling = fl;
+        c.m.held = held;
       }
       if (n.hails === me.id) {
         let mark = this.marks.get(n);
@@ -326,7 +331,6 @@ export class Actors3D {
     this.stats.vehicles = nv;
     this.stats.npcs = nn;
 
-    this.throwers.begin(me, dt);
     // ---- the players: every hero in the world, the viewer's own only when the camera is not in its eyes
     for (const s of me.g.slots) {
       const p = s.player;
@@ -554,12 +558,12 @@ export class Actors3D {
   }
 
   private readonly feet = new THREE.Vector3();
-  private arms(s: Slot, me: Slot, x: number, y: number, feet: number, yaw: number, size: number, eyes: THREE.Camera | null): Held {
+  private arms(s: Holder, me: Slot, x: number, y: number, feet: number, yaw: number, size: number, eyes: THREE.Camera | null): Held {
     return this.throwers.arms(s, me, this.feet.set(x * S, feet, y * S), yaw, size, eyes);
   }
 
-  /** The middle of a ball `r` m in radius in the hand of a player who holds something (into `out`): the real body's palm, else about there. */
-  readonly palm = (h: Held, s: Slot, r: number, out: THREE.Vector3): THREE.Vector3 => this.real?.hand(s, r, out) ?? Throwers3D.hand(h, out);
+  /** The middle of a ball `r` m in radius in the hand of someone who holds something (into `out`): the real body's palm, else about there. */
+  readonly palm = (h: Held, s: Holder, r: number, out: THREE.Vector3): THREE.Vector3 => this.real?.hand(s, r, out) ?? Throwers3D.hand(h, out);
 
   /** How long a thrown person has been in their throw's phase (the view's own clock), or null. */
   private flung(key: object, phase: FlingPhase | undefined, time: number): { phase: FlingPhase; t: number } | null {

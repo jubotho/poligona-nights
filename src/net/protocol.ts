@@ -100,7 +100,7 @@ export type NpcNew = [number, string, { shirt: string; pants: string; skin: stri
 export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number];
 /**
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
- * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it].
+ * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it (an officer: minus their id)].
  */
 /** A patch of ice on the road: [id, x, y, r, born]. */
 export type IceRow = [number, number, number, number, number];
@@ -120,8 +120,8 @@ export type PickupRow = [number, string, number, number, number, string];
 /** Bits of `VehicleRow` flags. */
 export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384, spray: 32768, burning: 65536 } as const;
 /** Bits of `NpcRow` flags; from bit `NF_FLING_SHIFT` up, the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
-export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16 } as const;
-export const NF_FLING_SHIFT = 5;
+export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
+export const NF_FLING_SHIFT = 6;
 /** Bits of `PlayerRow` flags; from bit `PF_FLING_SHIFT` up, the phase of a throw (as `NF`). */
 export const PF = { dead: 1, moving: 2, running: 4 } as const;
 export const PF_FLING_SHIFT = 3;

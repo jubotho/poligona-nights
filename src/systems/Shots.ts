@@ -135,10 +135,10 @@ export class Shots {
     return out;
   }
 
-  /** A shot told by the server (a browser): flown here from where it was fired. */
+  /** A shot told by the server (a browser): flown here from where it was fired. `by`: the player, or minus the officer's id. */
   told(def: string, id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, born: number, by: number): void {
     if (this.list.some((s) => s.id === id)) return;
-    const shot: Shot = { id, def: getThrower(def), by, byNpc: 0, x, y, z, vx, vy, vz, px: x, py: y, pz: z, ox: x, oy: y, left: getThrower(def).range * M * 1.3, born };
+    const shot: Shot = { id, def: getThrower(def), by: Math.max(0, by), byNpc: Math.max(0, -by), x, y, z, vx, vy, vz, px: x, py: y, pz: z, ox: x, oy: y, left: getThrower(def).range * M * 1.3, born };
     // it flew a while already when this browser heard of it
     const late = Math.min(1, Math.max(0, this.g.time - born));
     for (let t = 0; t < late; t += 1 / 60) if (this.fly(shot, 1 / 60, false)) return;
