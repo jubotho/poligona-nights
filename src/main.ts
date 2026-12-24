@@ -5,8 +5,10 @@ import { AudioSynth } from './core/AudioSynth';
 import { InputManager } from './core/InputManager';
 import { NetClient } from './net/NetClient';
 import { SharedClient } from './net/SharedClient';
-import { askName, forgetDevice, rememberDevice, rememberGuest, remembered } from './render/JoinForm';
-import type { Asked, FormState } from './render/JoinForm';
+import { joinForm } from './render/join/JoinForm';
+import type { Wrong } from './render/join/JoinForm';
+import { forgetDevice, rememberDevice, rememberGuest, remembered } from './render/join/known';
+import type { Asked } from './render/join/known';
 import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
 import { leaveCrumbs } from './core/Breadcrumb';
@@ -184,15 +186,19 @@ async function joinShared(
   /** The name and this device's key for it, to go back in with unasked (a page that lost its line): asked as ever if refused. */
   back?: Asked,
 ): Promise<void> {
-  let form: Partial<FormState> = {};
+  const form = joinForm();
+  let wrong: Wrong | undefined;
   for (;;) {
-    const asked = back ?? (await askName(form));
+    const asked = back ?? (await form.ask(wrong));
     back = undefined;
     if (!asked) return;
     let name = asked.name;
     const net = new NetClient();
+    // a line that never opens, or a server that never answers, is given up on: the form says so
+    const late = setTimeout(() => net.drop(), NET.joinWithin * 1000);
     if (!(await net.opened())) {
-      form = { make: asked.make, name, error: TEXT.net.unreachable };
+      clearTimeout(late);
+      wrong = { error: TEXT.net.unreachable };
       continue;
     }
     let told: WorldTold | undefined;
@@ -223,29 +229,27 @@ async function joinShared(
       const { make, password, device } = asked;
       net.send({ t: 'join', name, ...(make ? { make } : {}), ...(asked.guest ? { guest: true } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch });
     });
+    clearTimeout(late);
     if (answer !== 'welcome') {
       net.close();
-      // a device the name no longer knows is forgotten here: its password is asked
-      if (answer === 'device') forgetDevice(name);
-      form = {
-        // the side that can put it right: a name taken or a password too easy is a new player's, a wrong one is ВХОД's
-        make: answer === 'taken' || answer === 'weak' ? true : answer === 'unknown' || answer === 'password' || answer === 'device' ? false : asked.make,
-        // a guest's name is never written into the form: it is no name of the player's own
-        ...(asked.guest ? {} : { name }),
-        error: {
-          full: TEXT.net.full,
-          name: TEXT.net.badName,
-          taken: TEXT.net.taken(name),
-          unknown: TEXT.net.unknown(name),
-          password: TEXT.net.wrongPassword(name),
-          weak: TEXT.net.weakPassword,
-          device: TEXT.net.forgotten(name),
-          slow: TEXT.net.slow(Math.max(1, wait)),
-          here: TEXT.net.here(name),
-          down: TEXT.net.down,
-          closed: TEXT.net.unreachable,
-        }[answer],
+      // a name that no longer knows this device, or is no more, is no longer offered here
+      if (asked.device && (answer === 'device' || answer === 'unknown')) forgetDevice(name);
+      const typed = asked.guest ? {} : { name };
+      const wrongs: Record<typeof answer, Wrong> = {
+        full: { error: TEXT.net.full },
+        slow: { error: TEXT.net.slow(Math.max(1, wait)) },
+        here: { error: TEXT.net.here(name) },
+        down: { error: TEXT.net.down },
+        closed: { error: TEXT.net.unreachable },
+        // put right on the form, on the side that can: a name taken or an easy password is a new player's
+        name: { error: TEXT.net.badName, ...typed, at: 'name' },
+        taken: { error: TEXT.net.taken(name), side: 'make', ...typed, at: 'name' },
+        weak: { error: TEXT.net.weakPassword, side: 'make', ...typed, at: 'password' },
+        unknown: { error: TEXT.net.unknown(name), side: 'login', ...typed, at: 'name' },
+        password: { error: TEXT.net.wrongPassword(name), side: 'login', ...typed, at: 'password' },
+        device: { error: TEXT.net.forgotten(name), side: 'login', ...typed, at: 'password' },
       };
+      wrong = wrongs[answer];
       continue;
     }
     if (guest) rememberGuest(name, given);
@@ -266,6 +270,7 @@ async function joinShared(
       location.reload();
       return;
     }
+    form.close();
     const game = new Game(world, audio, 1, told);
     game.shared = true;
     const me = game.addSlotAsIs({ input, audio, name, id: you });
