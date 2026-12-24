@@ -61,7 +61,9 @@
    widget, data, looks, docs, tests and scripts are done with `check` alone. Your
    judgement goes over the script's: `-- --smoke` when you know a small change can
    break the loop (a step's order, the netcode, joining), `-- --fast` when a big one
-   cannot (a rename, a move). Never run smoke on its own just to be safe.
+   cannot (a rename, a move). Never run smoke on its own just to be safe. When another
+   smoke run is going on on the machine (another session's), `verify` skips smoke and the
+   change goes to `main` on `check` alone: never wait for a turn (`-- --wait` only if asked).
 
 ## Ownership
 

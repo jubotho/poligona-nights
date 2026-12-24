@@ -1317,3 +1317,10 @@ equal buttons, two of them lit, over a keyboard that covered the screen: "тов
 the guest, or as the account this device knows), "но вместо име използвай account", and the
 other ways in as buttons that plainly look pressable: ИМАМ АКАУНТ and НОВ АКАУНТ. The name and
 password, and the game's keyboard, come only after one of them.
+
+**Never wait for someone else's smoke run.** (owner, 2026-12-24) Smoke takes minutes and
+only one runs on the machine at a time, so a session that waited its turn behind another
+session's run lost a great deal of time. "ако някой друг вече върти тест - да не го пускаш и
+ти, а просто слей в main и ще го тестваме, просто този тест губи страшно много време". So
+`npm run verify` skips smoke while another run is going on, and the change is merged into
+`main` on `check` alone; the owner tests it there.

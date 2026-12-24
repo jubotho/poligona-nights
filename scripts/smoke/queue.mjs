@@ -48,6 +48,14 @@ export function blockers({ me, processes, markOf, now, idleBefore = new Set() })
   return { pids, idle };
 }
 
+/** The smoke runs going on on this machine now (any worktree, any version), by pid: what `npm run verify` does not wait for. */
+export function runningSmoke() {
+  const list = execFileSync('ps', ['-axwwo', 'pid=,ppid=,etime=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  return parseProcesses(list)
+    .filter((p) => p.pid !== process.pid && RUN.test(p.command))
+    .map((p) => p.pid);
+}
+
 const markFile = (pid) => join(tmpdir(), `poligona-smoke-${pid}`);
 function markOf(pid) {
   try {
