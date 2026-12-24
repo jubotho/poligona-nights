@@ -21,6 +21,7 @@
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
 | `npm run push-imagery` | Put the baked aerial photos in the server's S3 bucket (`AWS_PROFILE=poligona`) |
+| `npm run push-radio` | Put the car radio's music in the server's S3 bucket (`AWS_PROFILE=poligona`); nothing is deleted there |
 | `npm run diag-logs` | Make the CloudWatch Logs group the browsers' lines go to (each site's `diag` in `server/deploy/sites.json`), kept `diagDays` days, let the machine's role write to it, and put its dashboard (`poligona-diag`) as the code has it (`AWS_PROFILE=poligona`) |
 | `npm run players-table` | Make the DynamoDB table of the players each site in `server/deploy/sites.json` remembers (`players`), with point-in-time recovery, and let the machine's role read and write it (`AWS_PROFILE=poligona`) |
 | `npm run player-password -- <name> <password>` | Give a player who forgot their password a new one (their progress stays, their devices must type it): the site `main`'s table (`AWS_PROFILE=poligona`; `--site <branch>`, or `--dir <folder>` for one in a folder) |

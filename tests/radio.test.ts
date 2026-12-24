@@ -1,3 +1,4 @@
+import { TOUCH_BUTTONS } from '../src/data/phone';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -64,5 +65,24 @@ describe('the car radio', () => {
     }
     expect(onAir('', 10)).toBeNull();
     expect(onAir('no-such-station', 10)).toBeNull();
+  });
+
+  it('has its button where no other is, on any phone or tablet, a fire engine\'s too', () => {
+    const car = TOUCH_BUTTONS.filter((b) => b.modes.includes('car'));
+    const note = car.find((b) => b.action === 'radio')!;
+    for (const [w, h] of [[667, 375], [844, 390], [915, 412], [1180, 820], [1024, 768], [1366, 1024]] as const) {
+      const s = Math.min(w, h);
+      const rect = (b: (typeof car)[number]) => {
+        const cx = b.from.endsWith('l') ? b.x * s : w - b.x * s,
+          cy = b.from.startsWith('t') ? b.y * s : h - b.y * s;
+        return { l: cx - (b.w * s) / 2, r: cx + (b.w * s) / 2, t: cy - (b.h * s) / 2, b: cy + (b.h * s) / 2 };
+      };
+      const n = rect(note);
+      for (const o of car) {
+        if (o === note) continue;
+        const r = rect(o);
+        expect(n.l < r.r && n.r > r.l && n.t < r.b && n.b > r.t, `${o.id} at ${w}x${h}`).toBe(false);
+      }
+    }
   });
 });

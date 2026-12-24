@@ -195,6 +195,8 @@ for the others; `/health` says `"files":"own process"`.
 - **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
   within the hour.
+- **The car radio's music** is not in git either: `AWS_PROFILE=poligona npm run push-radio`
+  puts `public/radio/` in the bucket, and the machine brings it down within the hour.
 - **A wide map** is not in git either: `npm run push-map` puts a bake in the bucket
   (`map/<name>/<its id>/`), and the machine brings it down whole before it switches the
   sites that play on it over (*The map* above).
@@ -356,7 +358,7 @@ AGENTS.md        the entry for every coding agent, with links to the rest
 docs/            architecture/ (rules, conventions, extension points), guides/ (how to add things), decisions.md
 scripts/         fetch-map, fetch-imagery, map/ (bake the real district), writers/, smoke, verify, showroom
 data/map/        the district's street data, photographed cars and tree crowns (what the bake reads)
-public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked), people/, sounds/
+public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked), people/, sounds/, voices/, radio/ (music, not in git)
 server/          the game server: the shared world, tiles, places, players, deploy/ (sites, CDN, Caddy)
 src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render
 src/Game.ts      the shared world: entities, systems, step order, spawning

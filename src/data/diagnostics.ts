@@ -27,6 +27,8 @@ export const DIAG = {
     ['imagery', '/imagery/'],
     ['people', '/people/'],
     ['sounds', '/sounds/'],
+    ['radio', '/radio/'],
+    ['voices', '/voices/'],
   ] as const,
   /** GPU timings waiting for their answer at most; past them a frame is not timed. */
   gpuQueries: 6,

@@ -37,6 +37,8 @@ export class RadioPlayer {
   private readonly tone: BiquadFilterNode;
   private readonly out: GainNode;
   private tuned: Tuned | null = null;
+  /** The piece asked for and not played yet: the only one held. */
+  private asked = '';
 
   constructor(
     private readonly ctx: AudioContext,
@@ -56,6 +58,7 @@ export class RadioPlayer {
   set(id: string, time: number, level: number): boolean {
     const t = this.ctx.currentTime;
     if (!id) {
+      this.want('');
       if (this.tuned) {
         // out of the car: through its door, then gone
         this.tone.frequency.setTargetAtTime(420, t, 0.12);
@@ -79,14 +82,22 @@ export class RadioPlayer {
 
   /** Silent at once (the page hides, the game pauses); the programme goes on without it. */
   stop(): void {
+    this.want('');
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
     if (this.tuned) this.drop(this.tuned, 0.25);
+  }
+
+  /** A piece's sound, null while it loads; one asked for before and never played goes. */
+  private want(file: string): AudioBuffer | null {
+    if (this.asked && this.asked !== file) this.bank.drop(this.asked);
+    this.asked = file;
+    return file ? this.bank.get(file) : null;
   }
 
   /** In the middle of the piece that is on now, once it has loaded. */
   private tune(id: string, time: number): Tuned | null {
     const now = onAir(id, time);
-    if (!now || !this.bank.get(now.track.files[now.piece]!)) return null;
+    if (!now || !this.want(now.track.files[now.piece]!)) return null;
     const t = this.ctx.currentTime;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, t);
@@ -104,7 +115,7 @@ export class RadioPlayer {
     if (due > FETCH) return;
     // a hair into it: the programme's time at a seam may round to either side
     const now = onAir(on.id, on.next + 0.02);
-    if (!now || !this.bank.get(now.track.files[now.piece]!)) return;
+    if (!now || !this.want(now.track.files[now.piece]!)) return;
     if (due > QUEUE) return;
     // it loaded too late: from as far in as it should be by now
     const late = Math.max(0, -due);
@@ -135,7 +146,7 @@ export class RadioPlayer {
       on.playing = on.playing.filter((p) => p !== one);
     };
     // the playing source keeps its sound: the bank may let it go
-    this.bank.drop(file);
+    this.want('');
     on.next += from + long;
   }
 

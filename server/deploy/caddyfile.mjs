@@ -1,6 +1,6 @@
 // Prints Caddy's config for every site in sites.json: the page from its branch's last
 // build, the tiles, the places (and later the game) from its Node server, the aerial
-// photos and the place photos from the shared data folder; a site answers on its host and its
+// photos, the place photos and the car radio's music from the shared data folder; a site answers on its host and its
 // aliases, or, with a CDN in front of it (`origin`: cdnConfig.mjs), on that name in place of
 // its host: the host is then the CDN's, and what the CDN may keep is said here, in
 // Cache-Control (`s-maxage` is for the CDN alone); a file named by its content's hash
@@ -73,6 +73,12 @@ ${cdnKeeps ? `		@photos {
 		header @photos Cache-Control "${cdnKeeps}"
 		header /imagery/manifest.json Cache-Control "no-cache"
 ` : ''}		file_server
+	}
+	handle /radio/* {
+		root * ${cfg.data}
+		@music file
+		header @music Cache-Control "${FOR_GOOD}"
+		file_server
 	}
 	handle /photos/* {
 		root * ${cfg.data}

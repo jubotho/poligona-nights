@@ -5,11 +5,14 @@
  */
 export class SoundBank {
   private readonly buffers = new Map<string, AudioBuffer | null>();
+  /** Let go of while still on their way: forgotten as they arrive. */
+  private readonly unwanted = new Set<string>();
 
   constructor(private readonly ctx: BaseAudioContext) {}
 
   /** The decoded sound, or null while it loads (or if it cannot be had). */
   get(file: string): AudioBuffer | null {
+    this.unwanted.delete(file);
     if (!this.buffers.has(file)) this.load(file);
     return this.buffers.get(file) ?? null;
   }
@@ -22,6 +25,7 @@ export class SoundBank {
   /** Let a long sound go when it will not be heard for a while (a phone has little memory); asked again, it loads again. */
   drop(file: string): void {
     if (this.buffers.get(file)) this.buffers.delete(file);
+    else if (this.buffers.has(file)) this.unwanted.add(file);
   }
 
   private load(file: string): void {
@@ -29,7 +33,7 @@ export class SoundBank {
     fetch(file)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${file}: ${r.status}`))))
       .then((data) => this.ctx.decodeAudioData(data))
-      .then((buf) => void this.buffers.set(file, buf))
+      .then((buf) => void (this.unwanted.delete(file) ? this.buffers.delete(file) : this.buffers.set(file, buf)))
       // a network hiccup on a phone: try again a little later
       .catch(() => void setTimeout(() => this.buffers.delete(file), 8000));
   }
