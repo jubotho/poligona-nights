@@ -16,7 +16,7 @@
 | `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
 | `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `npm run bots -- --url ws://…/ws`: the same over real lines to a running server, as the players feel it, pacing themselves as a browser does |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
-| `npm run verify` | `check`, then `smoke` if the change needs it (rule 10; `-- --why` only says, `-- --smoke` / `-- --fast` decide): run before calling any change done |
+| `npm run verify` | `check`, then `smoke` if the change needs it (rule 10; `-- --why` only says, `-- --smoke` / `-- --fast` decide; skipped while another smoke run goes on, `-- --wait` to wait for it): run before calling any change done |
 | `npm run write-jobs -- write <kind,…>` | The writers' room: Claude writes jobs for kinds of places, an editor fixes them, the program checks them (`plan`, `resume <run>`, `retry <run>`, `recheck <run>`; `--per`, `--budget`, `--month`); reviewed on `joblab.html` under `npm run dev` |
 | `npm run build` | Typecheck + production build into `dist/` |
 | `npm run build:server` / `npm run server` | Build the game server into `dist-server/` / run it (port 8080: tiles and the shared world on `/ws`, which `npm run dev` forwards to it) |
@@ -69,7 +69,8 @@ Keep the entry at `scripts/smoke.mjs`: a run finds other runs by that path. `npm
 counts all of `scripts/smoke/` as the core loop.
 
 **Runs queue** across worktrees (`scripts/smoke/queue.mjs`), because two at once fail each
-other's timing steps. Each leaves a mark with the time it joined in the temporary folder
+other's timing steps. `npm run verify` never joins the queue: while another run goes on it skips
+smoke (`runningSmoke`) and the change is merged on `check` alone. Each leaves a mark with the time it joined in the temporary folder
 (`poligona-smoke-<pid>`), and the earliest goes first, then the lowest pid.
 
 - A run with child processes is at work, and everyone waits for it, whatever its version.

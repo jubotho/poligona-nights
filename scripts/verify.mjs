@@ -8,11 +8,18 @@
  *   npm run verify -- --smoke  check and smoke, whatever changed
  *   npm run verify -- --fast   check only
  *   npm run verify -- --why    only say whether smoke would run, and why
+ *   npm run verify -- --wait   smoke even when another run is going on (it waits its turn)
+ *
+ * When another smoke run is going on on this machine (another session, another worktree),
+ * smoke is skipped and the change goes to main on `check` alone: the run going on, or the
+ * players, will meet what it breaks. Waiting for a turn cost more than it found (the
+ * owner's rule, docs/decisions.md, 2026-12-24).
  *
  * The change is everything since the branch left origin/main: commits not pushed, the
  * working tree and new files. Why and when smoke runs: docs/decisions.md, 2026-12-20.
  */
 import { execSync, spawnSync } from 'node:child_process';
+import { runningSmoke } from './smoke/queue.mjs';
 
 /** The core loop: the simulation, the shared world and its server, the page's frame loop, the smoke test itself, the packages. */
 const LOOP = [
@@ -73,6 +80,11 @@ if (args.includes('--why')) {
 if (run('npm run --silent check') !== 0) process.exit(1);
 if (!smoke) {
   console.log(`verify: check passed; smoke skipped — ${why}. Run it anyway: npm run verify -- --smoke`);
+  process.exit(0);
+}
+const others = args.includes('--wait') ? [] : runningSmoke();
+if (others.length) {
+  console.log(`verify: check passed; smoke skipped — another smoke run is going on (pid ${others.join(', ')}), so merge on check alone. Wait for a turn anyway: npm run verify -- --wait`);
   process.exit(0);
 }
 console.log(`verify: check passed; smoke — ${why}`);
