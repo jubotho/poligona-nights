@@ -476,9 +476,11 @@ export async function sharedChecks(run) {
       Object.assign(w, { x: p.x, y: p.y, t: performance.now() });
     }
     p.lookYaw = Math.atan2(v.y - p.y, v.x - p.x) + w.off;
-    me.input.hold('up', d > 1);
+    // beside it, and F would take it: not a car parked nearer
+    const there = d <= 1 && me.vehicleUse.nearest(2.6 * 14) === v;
+    me.input.hold('up', !there);
     me.input.hold('run', d > 3);
-    return d <= 1;
+    return there;
   }, anaCar.toString(), { timeout: 30000, polling: 50 }).then(() => true, () => false));
   await b.p.evaluate(() => (window.__me.input.hold('up', false), window.__me.input.hold('run', false)));
   await pressUntil(b.p, 'f', () => !!window.__me.player.vehicle);

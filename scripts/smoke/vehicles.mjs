@@ -237,6 +237,8 @@ export async function vehicles(ctx) {
     const p = me.player;
     const hit = g.world.nav.nearestEdge(p.x - Math.cos(p.lookYaw) * 140 * M, p.y - Math.sin(p.lookYaw) * 140 * M, 120 * M, (e) => e.from.core && e.to.core);
     if (!hit) return { why: 'no road' };
+    // only these two burn: a parked car catching from them makes it a bigger fire, with a second engine
+    for (const o of g.vehicles) if (Math.hypot(o.x - hit.x, o.y - hit.y) < 45 * M) o.alive = false;
     const cars = [-4, 4].map((s) => {
       const c = g.spawnVehicle('octavia', hit.x + hit.edge.dirX * s * M, hit.y + hit.edge.dirY * s * M, Math.atan2(hit.edge.dirY, hit.edge.dirX));
       g.carDamage.explode(c);
