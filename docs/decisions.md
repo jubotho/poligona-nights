@@ -12,6 +12,21 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-24
+
+**The way in is a page of its own: who plays, then as little typing as can be.** The owner, of
+the form of 2026-12-21 (*Joining starts with one button*): "this is terrible ui and ux … do
+something very nice for the people", login, a new account and the guest above all. The keys
+covered a phone, a field said "запомнена тук" in place of a password, a button's words ran out
+of it. Claude chose: the page asks who plays and offers whom the device knows, each let in with
+one press and no password (several share a phone at home), the last account on the big ▶ ИГРАЙ,
+else the guest; the other accounts, the guest and the two forms beside it. On a phone the
+fields stand on the left and the game's keyboard on the right, both whole. A new password is
+typed once and shown while it is typed, an eye hides it: this replaces typing it twice (*A
+password in place of the PIN*), which guarded against the same mistyping with more work. The form
+stays up while the server answers, and a name that is taken is changed without typing the
+password again.
+
 ## 2026-12-21
 
 **Mission 2 ends with a parachute jump, not a landing in a far field.** The owner, after
@@ -230,7 +245,7 @@ Asked four questions, the owner took every recommendation: the form has two side
 НОВ ИГРАЧ, so each refusal has its own words (a name taken, no player of that name, a wrong
 password, a password too easy, the two not the same); the letters are Latin a–z only (a
 Cyrillic а and a Latin a look the same, and a password would be wrong for no reason one can
-see), capitals typed made small; a new player types the password twice (there is no e-mail:
+see), capitals typed made small; a new player types the password twice (once and shown since 2026-12-24; there is no e-mail:
 a password mistyped then is a name lost); a player who forgot theirs gets a new one from
 Claude at the owner's word (`npm run player-password`), their progress kept. Claude chose:
 no name is ever shut, a wrong password at ВХОД slows down only the address it came from (1 s,
@@ -1286,7 +1301,7 @@ in one working tree made a motorbike change impossible to commit, because the pr
 работа да се прави в отделен бранч, за да няма такива проблеми. Не е нужно да е отделно
 worktree, само отделен бранч + мърдж в мейн."
 
-**Joining starts with one button.** (owner, 2026-12-21) The join form on a phone was three
+**Joining starts with one button.** (owner, 2026-12-21; its looks replaced on 2026-12-24) The join form on a phone was three
 equal buttons, two of them lit, over a keyboard that covered the screen: "това е много грозно
 като дизайн и UX". Of three designs the owner chose the one with a single ▶ ИГРАЙ first (as
 the guest, or as the account this device knows), "но вместо име използвай account", and the

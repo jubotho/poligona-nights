@@ -97,6 +97,8 @@ export const NET = {
    * word of it may never reach the page.
    */
   silent: 6,
+  /** Seconds a browser waits to be let in (the line opened, the name answered) before the form says the world does not answer. */
+  joinWithin: 20,
   /**
    * Cars this near a player's browser (metres) are moved on ahead of the server there, in
    * the present, so knocks happen at once (`net/Prediction.ts`); they go back to being drawn

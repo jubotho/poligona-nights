@@ -135,7 +135,7 @@ export const TOUCH_HELP: [string, string][] = [
 ];
 
 /**
- * The game's own keyboard for typing a name on a phone (`render/NameKeyboard.ts`): a
+ * The game's own keyboard for typing a name on a phone (`render/join/NameKeyboard.ts`): a
  * phone's own keyboard lying sideways can cover the whole page, field and all. Each
  * layout is rows of keys, one character each; `label` is what its switch key reads.
  * Bulgarian is laid out phonetically, as on a Bulgarian phone.
@@ -147,6 +147,6 @@ export const NAME_KEYBOARD: { layouts: { id: string; label: string; rows: string
   ],
   /** The rows it shows for a password: digits and small Latin letters (`PLAYERS.password`). */
   password: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
-  /** CSS pixels; a row gets smaller when the screen is too short for all of them. */
-  keyHeight: 44,
+  /** The tallest a key gets (CSS pixels): the rows share the height there is. */
+  keyHeight: 58,
 };
