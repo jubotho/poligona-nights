@@ -48,6 +48,27 @@ export interface ShotEnd {
   at: number;
 }
 
+/** Where a shot would end (`Shots.trace`), and what it would meet there. */
+export interface Landing {
+  x: number;
+  y: number;
+  z: number;
+  /** A person or a player it would hit; false: the ground, a wall, a car, or as far as it flies. */
+  body: boolean;
+}
+
+/** What a stretch of a flight (or of a line of sight) meets first, and where along it (0..1). */
+interface Meeting {
+  what: Npc | Slot | Vehicle;
+  t: number;
+}
+
+/** Whose shot it is: a player's (`by`) or an officer's (`byNpc`). */
+type Whose = Pick<Shot, 'by' | 'byNpc'>;
+
+/** A step of `trace` (s: the world's own, or it would land elsewhere), and the longest flight it follows. */
+const TRACE_STEP = 1 / 60;
+const TRACE_MOST = 4;
 /** Shots in the air at once, at most (more and the oldest bursts). */
 const MAX_SHOTS = 240;
 /** Seconds a burst is kept to be told (longer than between two snapshots). */
@@ -73,27 +94,45 @@ export class Shots {
   constructor(private readonly g: Game) {}
 
   /**
-   * Fire `def` from (x, y) at the point (tx, ty): a throw is lobbed to land there (as far
-   * as it reaches), a blast flies straight at the height of a chest. `rnd` spreads pellets.
+   * Fire `def` from (x, y) at the point (tx, ty), `tz` above the ground: a throw is lobbed
+   * to come down there (as far as it reaches), a blast flies straight at it. Without `tz`
+   * a ball is thrown at a chest, a bomb at the ground, and a blast flies level.
    */
-  fire(def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number): void {
+  fire(def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, tz?: number): void {
     const g = this.g;
-    const d = Math.min(Math.max(dist(x, y, tx, ty), 2 * M), def.range * M);
-    const yaw = Math.atan2(ty - y, tx - x);
-    const speed = def.speed * M;
-    const hand = FROST.hand * M;
     for (let i = 0; i < def.pellets; i++) {
-      const a = yaw + (def.pellets > 1 ? (i / (def.pellets - 1) - 0.5) * def.spread : 0) + (def.pellets > 1 ? g.rng.range(-0.03, 0.03) : 0);
-      // a ball is thrown to reach a chest there, a bomb to land there
-      const up = def.kind === 'throw' ? lob(d, (def.zone > 0 ? 0 : 1.1 * M) - hand, speed) : 0;
+      const off = def.pellets > 1 ? (i / (def.pellets - 1) - 0.5) * def.spread + g.rng.range(-0.03, 0.03) : 0;
       if (this.list.length >= MAX_SHOTS) this.burst(this.list[0]!, false);
-      const shot: Shot = {
-        id: g.newId(), def, by, byNpc, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
-        px: x, py: y, pz: hand, ox: x, oy: y, left: def.range * M * 1.3, born: g.time,
-      };
-      this.list.push(shot);
+      this.list.push(launch(g.newId(), def, x, y, tx, ty, by, byNpc, tz, off, g.time));
     }
     g.audio.whoosh(x, y, def.kind === 'throw' ? 0 : 1);
+  }
+
+  /**
+   * Where a shot fired just so would end, as things stand now (into `out`): flown by the
+   * very steps a real one flies by, and nothing in the world changes. The crosshair asks it.
+   */
+  trace(def: ThrowerDef, x: number, y: number, tx: number, ty: number, tz: number, by: number, out: Landing): Landing {
+    const s = launch(0, def, x, y, tx, ty, by, 0, tz, 0, 0);
+    out.body = false;
+    for (let t = 0; t < TRACE_MOST; t += TRACE_STEP) {
+      const ax = s.x,
+        ay = s.y,
+        az = s.z;
+      const stop = this.advance(s, TRACE_STEP);
+      const m = this.meets(s, ax, ay, az, s.x, s.y, s.z);
+      if (m) {
+        s.x = ax + (s.x - ax) * m.t;
+        s.y = ay + (s.y - ay) * m.t;
+        s.z = lerpZ(az, s.z, m.t);
+        out.body = !isCar(m.what);
+      }
+      if (m || stop) break;
+    }
+    out.x = s.x;
+    out.y = s.y;
+    out.z = s.z;
+    return out;
   }
 
   /** A shot told by the server (a browser): flown here from where it was fired. */
@@ -133,8 +172,8 @@ export class Shots {
     if (this.burstHere.size > 200) this.burstHere.clear();
   }
 
-  /** One step of a shot's flight; true when it burst. */
-  private fly(s: Shot, dt: number, live: boolean): boolean {
+  /** One step of a shot's flight through the walls and over the ground; true when one of them, or its range, stops it there. */
+  private advance(s: Shot, dt: number): boolean {
     const g = this.g;
     const ax = s.x,
       ay = s.y,
@@ -153,8 +192,22 @@ export class Shots {
       bz = lerpZ(az, bz, wall.t);
       stop = true;
     }
+    s.x = bx;
+    s.y = by;
+    s.z = bz;
+    if (!stop && bz > 0 && s.left > 0) return false;
+    s.z = Math.max(0, bz);
+    return true;
+  }
+
+  /** One step of a shot's flight; true when it burst. */
+  private fly(s: Shot, dt: number, live: boolean): boolean {
+    const ax = s.x,
+      ay = s.y,
+      az = s.z;
+    const stop = this.advance(s, dt);
     if (live) {
-      const hit = this.hit(s, ax, ay, az, bx, by, bz);
+      const hit = this.hit(s, ax, ay, az, s.x, s.y, s.z);
       if (hit) {
         s.x = hit.x;
         s.y = hit.y;
@@ -163,19 +216,13 @@ export class Shots {
         return true;
       }
     }
-    s.x = bx;
-    s.y = by;
-    s.z = bz;
-    if (stop || s.z <= 0 || s.left <= 0) {
-      s.z = Math.max(0, s.z);
-      if (live) this.burst(s, false);
-      else {
-        this.burstHere.add(s.id);
-        this.puff(s.x, s.y, s.z, false, false);
-      }
-      return true;
+    if (!stop) return false;
+    if (live) this.burst(s, false);
+    else {
+      this.burstHere.add(s.id);
+      this.puff(s.x, s.y, s.z, false, false);
     }
-    return false;
+    return true;
   }
 
   /** It burst (the world that is stepped): a puff of snow, a sound, and the browsers are told; a bomb chills all round it. */
@@ -200,6 +247,21 @@ export class Shots {
    * or a player is chilled (the shooter never hits themself).
    */
   private hit(s: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): { x: number; y: number; z: number; froze: boolean } | null {
+    const m = this.meets(s, ax, ay, az, bx, by, bz);
+    if (!m) return null;
+    const what = m.what;
+    const x = ax + (bx - ax) * m.t,
+      y = ay + (by - ay) * m.t,
+      z = lerpZ(az, bz, m.t);
+    let froze = false;
+    if (!('kind' in what)) froze = this.onPlayer(s, what) === 'froze';
+    else if (what.kind === 'npc') froze = this.onPerson(s, what) === 'froze';
+    else froze = this.onCar(s, what);
+    return { x, y, z, froze };
+  }
+
+  /** The person, player or car that a shot of `s`'s would meet first between a and b (heights above the ground); walls are not asked. */
+  meets(s: Whose, ax: number, ay: number, az: number, bx: number, by: number, bz: number): Meeting | null {
     const g = this.g;
     const reach = FROST.reach * M;
     const tall = FROST.tall * M;
@@ -211,8 +273,7 @@ export class Shots {
     tmpN.length = 0;
     g.npcGrid.queryRadius(mx, my, len / 2 + 2 * M, tmpN);
     for (const n of tmpN) {
-      // an officer's frost is for the one they chase: it passes everyone else on the street
-      if (!n.active || n.indoor !== '' || s.byNpc || n.fling) continue;
+      if (!this.mayHit(s, n)) continue;
       const t = along(ax, ay, bx, by, n.x, n.y, n.radius + reach);
       if (t < 0 || t >= best) continue;
       const z = lerpZ(az, bz, t);
@@ -222,7 +283,7 @@ export class Shots {
     }
     for (const o of g.slots) {
       const p = o.player;
-      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || o.halted || !this.mayChill(s, o)) continue;
+      if (!this.mayHit(s, o)) continue;
       if (Math.abs(p.x - mx) > len + 3 * M || Math.abs(p.y - my) > len + 3 * M) continue;
       const t = along(ax, ay, bx, by, p.x, p.y, p.radius + reach);
       if (t < 0 || t >= best) continue;
@@ -241,15 +302,7 @@ export class Shots {
       best = t;
       what = v;
     }
-    if (!what) return null;
-    const x = ax + (bx - ax) * best,
-      y = ay + (by - ay) * best,
-      z = lerpZ(az, bz, best);
-    let froze = false;
-    if (!('kind' in what)) froze = this.onPlayer(s, what) === 'froze';
-    else if (what.kind === 'npc') froze = this.onPerson(s, what) === 'froze';
-    else froze = this.onCar(s, what);
-    return { x, y, z, froze };
+    return what && { what, t: best };
   }
 
   /** A bomb's burst: everyone within its zone, not behind a wall, is chilled. True when it froze someone. */
@@ -314,8 +367,16 @@ export class Shots {
     return r;
   }
 
+  /** Whether a shot of `s`'s can hit this person or player at all, else it flies on past them (the help aiming asks the same). */
+  mayHit(s: Whose, o: Npc | Slot): boolean {
+    // an officer's frost is for the one they chase: it passes everyone else on the street
+    if (!('player' in o)) return o.active && o.indoor === '' && !s.byNpc && !o.fling;
+    const p = o.player;
+    return o.id !== s.by && !p.vehicle && !p.dead && p.indoor === '' && o.state !== 'menu' && !o.halted && this.mayChill(s, o);
+  }
+
   /** Whether this shot may chill this player (else it flies on past them): an officer's, the one they chase; another player's, when both play with ice and are not teammates in freeze tag. */
-  private mayChill(s: Shot, o: Slot): boolean {
+  private mayChill(s: Whose, o: Slot): boolean {
     const g = this.g;
     const shooter = g.slot(s.by);
     if (shooter) return shooter.icePlay && o.icePlay && !(shooter.tagTeam && shooter.tagTeam === o.tagTeam);
@@ -345,6 +406,24 @@ export class Shots {
     return r;
   }
 }
+
+/** A shot of `def` as it leaves the hand at (x, y) for (tx, ty, tz), turned `off` radians aside (a pellet's spread). */
+function launch(id: number, def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, tz: number | undefined, off: number, born: number): Shot {
+  const speed = def.speed * M,
+    hand = FROST.hand * M;
+  const d = Math.min(Math.max(dist(x, y, tx, ty), 2 * M), def.range * M);
+  const thrown = def.kind === 'throw';
+  const dz = (tz ?? (!thrown ? hand : def.zone > 0 ? 0 : FROST.chest * M)) - hand;
+  const a = Math.atan2(ty - y, tx - x) + off,
+    up = thrown ? lob(d, dz, speed) : Math.atan2(dz, d);
+  return {
+    id, def, by, byNpc, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
+    px: x, py: y, pz: hand, ox: x, oy: y, left: def.range * M * 1.3, born,
+  };
+}
+
+/** What a shot met is a car (a player's slot has no `kind`). */
+export const isCar = (what: Npc | Slot | Vehicle): what is Vehicle => 'kind' in what && what.kind === 'vehicle';
 
 const lerpZ = (a: number, b: number, t: number): number => a + (b - a) * t;
 

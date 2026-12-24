@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash32, lerp } from '../../core/math';
-import { ICE, getThrower, isThrower } from '../../data/frost';
+import { ICE } from '../../data/frost';
 import type { Frost } from '../../entities/frost';
 import type { Game } from '../../Game';
+import type { Slot } from '../../game/Slot';
+import type { Actors3D } from './Actors3D';
+import { inHand } from './Throwers3D';
+import type { Held } from './Throwers3D';
 import { S } from './util';
 import type { Ground } from './util';
 
@@ -32,6 +36,8 @@ export class Frost3D {
   private readonly bodies: THREE.InstancedMesh;
   private readonly glows: THREE.InstancedMesh;
   private readonly at = new THREE.Vector3();
+  private readonly dir = new THREE.Vector3();
+  private readonly top = new THREE.Vector3();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
@@ -39,8 +45,10 @@ export class Frost3D {
   private readonly c = new THREE.Color();
   private readonly e = new THREE.Euler();
 
-  constructor() {
-    const ball = new THREE.IcosahedronGeometry(1, 1);
+  /** `actors`: whose hands hold and throw it. */
+  constructor(private readonly actors: Actors3D) {
+    // round enough to be looked at in the hand
+    const ball = new THREE.IcosahedronGeometry(1, 3);
     const ballMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#56708a' });
     this.balls = new THREE.InstancedMesh(ball, ballMat, SHOTS);
     this.balls.setColorAt(0, this.c.set('#ffffff'));
@@ -85,6 +93,9 @@ export class Frost3D {
     this.group.add(this.balls, this.shells, this.bodies, this.glows, this.patches);
   }
 
+  /** Whose view it is. */
+  private me: Slot | null = null;
+
   /** The patches of ice on the road, each a disc on the ground that shrinks as it melts (none indoors). */
   private ice(g: Game, ground: Ground, space: string): void {
     let k = 0;
@@ -108,34 +119,27 @@ export class Frost3D {
     if (k) this.patches.instanceMatrix.needsUpdate = true;
   }
 
-  /** Every hero holding a blaster (on foot, in the street), at their right hand: the real body's, else where the boxes have it. */
-  private held(g: Game, alpha: number, ground: Ground, space: string, hand: (key: object, out: THREE.Vector3) => THREE.Vector3 | null, time: number): void {
+  /** What the players hold: a blaster in the palm, pointing where they look; balls are drawn with the shots (`sync`). */
+  private held(actors: Actors3D, time: number): void {
     let b = 0,
       l = 0;
-    for (const s of g.slots) {
-      const p = s.player;
-      if (b >= HELD || p.vehicle || p.dead || p.indoor !== space || !isThrower(s.arsenal.held)) continue;
-      const d = getThrower(s.arsenal.held);
-      const look = d.blaster;
-      if (!look) continue;
-      const a = p.rangle(alpha);
-      const x = p.rx(alpha) * S,
-        z = p.ry(alpha) * S;
-      const at = hand(s, this.at) ?? this.at.set(x - Math.sin(a) * 0.24 + Math.cos(a) * 0.1, ground(x, z) + p.rz(alpha) * S + 0.95, z + Math.cos(a) * 0.24 + Math.sin(a) * 0.1);
-      this.e.set(0, -a, 0);
-      this.q.setFromEuler(this.e);
+    for (const [s, h] of actors.throwers.now()) {
+      const look = h.def.blaster;
+      if (!look || b >= HELD) continue;
+      const at = this.grip(h, s, look.long, this.at);
+      this.q.setFromRotationMatrix(this.m.makeBasis(this.dir, this.top, h.frame.right));
       this.s.set(look.long, 1, 1);
       this.m.compose(at, this.q, this.s);
       this.bodies.setMatrixAt(b, this.m);
       this.bodies.setColorAt(b, this.c.set(look.body));
       b++;
       // the muzzle glows, and the tank breathes
-      const pulse = 0.85 + 0.15 * Math.sin(time * 5 + p.id);
-      for (const [along, up, r] of [
-        [look.long, 0, 0.9 * pulse],
+      const pulse = 0.85 + 0.15 * Math.sin(time * 5 + s.player.id);
+      for (const [along, over, r] of [
+        [look.long, 0, 0.9 * pulse + h.motion.kick],
         [look.long * 0.45, 0.07, 1.1],
       ] as const) {
-        this.p.set(at.x + Math.cos(a) * along, at.y + up, at.z + Math.sin(a) * along);
+        this.p.copy(at).addScaledVector(this.dir, along).addScaledVector(this.top, over);
         this.s.setScalar(r);
         this.m.compose(this.p, this.q, this.s);
         this.glows.setMatrixAt(l, this.m);
@@ -155,24 +159,54 @@ export class Frost3D {
     }
   }
 
-  sync(g: Game, alpha: number, time: number, ground: Ground, space: string, hand: (key: object, out: THREE.Vector3) => THREE.Vector3 | null): void {
-    this.held(g, alpha, ground, space, hand, time);
+  /** Where a blaster lies in the hand of `s` (into `out`), and the way it points (`dir`, `top` over it). */
+  private grip(h: Held, s: Slot, long: number, out: THREE.Vector3): THREE.Vector3 {
+    const f = h.frame;
+    // along the body, up or down as the viewer's own hero looks (another's pitch is not told), kicking up at a shot
+    const up = (s === this.me && !h.eyes ? s.player.lookPitch : 0) + h.motion.kick * 0.16;
+    this.dir.copy(f.fwd).multiplyScalar(Math.cos(up)).addScaledVector(f.up, Math.sin(up));
+    this.top.crossVectors(f.right, this.dir);
+    // the grip in the palm, the barrel over it
+    return this.actors.palm(h, s, 0.02, out).addScaledVector(this.dir, -0.08 * long - h.motion.kick * 0.05).addScaledVector(this.top, 0.08);
+  }
+
+  /** Where a shot leaves the hand that fired it: the palm (a ball), the muzzle (a bolt). */
+  private readonly from = (h: Held, by: Slot, out: THREE.Vector3): THREE.Vector3 => {
+    const look = h.def.blaster;
+    if (look) return this.grip(h, by, look.long, out).addScaledVector(this.dir, look.long);
+    return this.actors.palm(h, by, (h.def.size / 2) * inHand(h), out);
+  };
+
+  /** `actors`: drawn this frame already (their hands are where the arms have them). */
+  sync(me: Slot, alpha: number, time: number, ground: Ground, space: string): void {
+    const g = me.g,
+      actors = this.actors;
+    this.me = me;
+    this.held(actors, time);
     this.ice(g, ground, space);
     let n = 0;
+    this.q.identity();
+    const ball = (r: number, color: string): void => {
+      this.s.set(r, r, r);
+      this.m.compose(this.p, this.q, this.s);
+      this.balls.setMatrixAt(n, this.m);
+      this.balls.setColorAt(n++, this.c.set(color));
+    };
     if (space === '') {
       for (const sh of g.shots.list) {
         if (n >= SHOTS) break;
         const x = lerp(sh.px, sh.x, alpha) * S,
           z = lerp(sh.py, sh.y, alpha) * S;
         this.p.set(x, ground(x, z) + lerp(sh.pz, sh.z, alpha) * S, z);
-        const r = sh.def.size / 2;
-        this.s.set(r, r, r);
-        this.q.identity();
-        this.m.compose(this.p, this.q, this.s);
-        this.balls.setMatrixAt(n, this.m);
-        this.balls.setColorAt(n, this.c.set(sh.def.color));
-        n++;
+        ball((sh.def.size / 2) * actors.throwers.place(sh, this.p, this.from), sh.def.color);
       }
+    }
+    // the ball in every hand that has one to throw
+    for (const [s, h] of actors.throwers.now()) {
+      if (n >= SHOTS || h.def.blaster || h.motion.ball <= 0) continue;
+      const r = (h.def.size / 2) * inHand(h) * h.motion.ball;
+      actors.palm(h, s, r, this.p);
+      ball(r, h.def.color);
     }
     this.balls.count = n;
     this.balls.visible = n > 0;

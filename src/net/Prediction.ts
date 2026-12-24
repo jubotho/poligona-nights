@@ -158,7 +158,9 @@ export class Prediction {
     const late = this.done.length > NET.predict.replayMax;
     if (late) this.done.length = 0;
     const walk = p.walkPhase,
-      jumping = p.wantJump;
+      jumping = p.wantJump,
+      aimX = p.aimX,
+      aimY = p.aimY;
     const counters: Counters[] = this.group.map((v) => ({ v, rpm: v.rpm, gear: v.gear, impactCooldown: v.impactCooldown, hornTimer: v.hornTimer }));
     const driving = this.me.driving;
     for (const d of this.done) {
@@ -173,6 +175,8 @@ export class Prediction {
     }
     p.walkPhase = walk;
     p.wantJump = jumping; // a jump asked for since the last step is still to come
+    p.aimX = aimX; // where they aim now, not a step ago: the crosshair goes by it
+    p.aimY = aimY;
     for (const c of counters) {
       c.v.rpm = c.rpm;
       c.v.gear = c.gear;

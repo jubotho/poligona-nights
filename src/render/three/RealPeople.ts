@@ -5,6 +5,9 @@ import { PEOPLE_MODELS, REAL_PEOPLE } from '../../data/people';
 import type { BodyId, ClipId, Gait } from '../../data/people';
 import { riderBones, seatRider } from './riderPose';
 import type { Ride, RiderBones } from './riderPose';
+import { inPalm, poseThrow, putBack, throwBones } from './throwBody';
+import type { ThrowBones } from './throwBody';
+import type { Held } from './Throwers3D';
 import { MOTORBIKES } from '../../data/bikes';
 import type { FlingPhase } from '../../entities/Fling';
 
@@ -32,6 +35,8 @@ interface Body {
   runSpeed: number;
   /** The body's own heading in the scene's x/z plane (radians, atan2(z, x)). */
   facing: number;
+  /** Its arms alone, for the hero's own eyes (made the first time they look through them). */
+  arms?: THREE.BufferGeometry;
 }
 
 /** Where a person is and how they move, this frame. */
@@ -52,6 +57,8 @@ export interface Motion {
   ride: Ride | null;
   /** Thrown off one (entities/Fling.ts): the phase, and how long it has lasted (s). */
   fling: { phase: FlingPhase; t: number } | null;
+  /** What they hold and how (Throwers3D.ts); through the hero's own eyes only the arms are drawn, on the camera. */
+  held: Held | null;
 }
 
 /** One person wanting to be drawn real this frame (reused from frame to frame). */
@@ -75,8 +82,10 @@ export class RealPerson {
   used = 0;
   /** Frames posed (spread by `n`, so those animated every 2nd or 3rd frame take turns). */
   ticks: number;
-  /** Its right hand's bone, found the first time something is held in it (null: not this skeleton). */
-  hand: THREE.Object3D | null | undefined;
+  /** The bones holding and throwing turn, found the first time something is held (null: not this skeleton). */
+  throws: ThrowBones | null | undefined;
+  private readonly skin: THREE.SkinnedMesh;
+  private readonly whole: THREE.BufferGeometry;
   /** Its mixer has posed it at least once (a body first seen in the air or frozen would stand in its bind pose). */
   posed = false;
   /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
@@ -88,6 +97,12 @@ export class RealPerson {
   ) {
     this.ticks = n;
     this.root = cloneSkinned(b.scene);
+    let skin: THREE.SkinnedMesh | undefined;
+    this.root.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh;
+    });
+    this.skin = skin!;
+    this.whole = this.skin.geometry;
     this.mixer = new THREE.AnimationMixer(this.root);
     const a = {} as Record<Gait, THREE.AnimationAction>;
     for (const g of GAITS) {
@@ -99,6 +114,12 @@ export class RealPerson {
     a.idle.time = (n * 2.371) % b.clips.idle.duration;
     a.talk.time = (n * 5.13) % b.clips.talk.duration;
     this.actions = a;
+  }
+
+  /** Draw all of it, or its arms alone (the hero through their own eyes). */
+  show(b: Body, armsOnly: boolean): void {
+    const geo = armsOnly ? (b.arms ??= armsOf(this.skin, this.whole)) : this.whole;
+    if (this.skin.geometry !== geo) this.skin.geometry = geo;
   }
 }
 
@@ -245,6 +266,7 @@ export class RealPeople {
         const s = o as THREE.SkinnedMesh;
         if (!s.isSkinnedMesh) return;
         s.geometry.dispose();
+        b.arms?.dispose();
         const mat = s.material as THREE.MeshLambertMaterial;
         mat.map?.dispose();
         mat.dispose();
@@ -298,9 +320,28 @@ export class RealPeople {
     }
   }
 
-  /** One body and how it moves. Also used by the people lab (peopleLab.ts). */
+  /** One body and how it moves, and what it holds. Also used by the people lab (peopleLab.ts). */
   pose(p: RealPerson, c: Candidate, dt: number): void {
     const b = this.bodies.get(p.body)!;
+    const m = c.m,
+      h = m.held;
+    if (p.throws) putBack(p.throws);
+    p.show(b, !!h?.eyes);
+    this.poseClip(p, b, c, dt);
+    if (!h || m.ride || m.fling) return;
+    if (p.throws === undefined) p.throws = throwBones(p.root);
+    if (!p.throws) return;
+    const r = p.root,
+      f = h.frame;
+    if (h.eyes) {
+      r.quaternion.setFromRotationMatrix(basis.makeBasis(f.fwd, f.up, f.right)).multiply(tq.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.facing));
+      r.position.copy(f.feet);
+      r.scale.setScalar(f.size);
+    }
+    poseThrow(r, p.throws, f, h.motion.pose, !h.eyes && !m.air && m.speed < REAL_PEOPLE.still);
+  }
+
+  private poseClip(p: RealPerson, b: Body, c: Candidate, dt: number): void {
     const m = c.m;
     const r = p.root;
     r.visible = true;
@@ -361,12 +402,11 @@ export class RealPeople {
     p.posed = true;
   }
 
-  /** Where the right hand of `key`'s real body is this frame (into `out`), null when it is not drawn real. */
-  hand(key: object, out: THREE.Vector3): THREE.Vector3 | null {
+  /** The middle of a ball `r` m in radius in the right palm of `key`'s real body this frame (into `out`), null when it is not drawn real. */
+  hand(key: object, r: number, out: THREE.Vector3): THREE.Vector3 | null {
     const p = this.views.get(key);
-    if (!p || p.used !== this.frame || !p.root.visible) return null;
-    if (p.hand === undefined) p.hand = (p.root.getObjectByName('Bip01_R_Hand') as THREE.Object3D | undefined) ?? null;
-    return p.hand ? p.hand.getWorldPosition(out) : null;
+    if (!p?.throws || p.used !== this.frame || !p.root.visible) return null;
+    return inPalm(p.throws.arms[1]![2], r, out);
   }
 
   /** A new person of this body for the lab, not tied to anyone in the game (null while it loads). */
@@ -401,6 +441,29 @@ export class RealPeople {
   }
 }
 
+/** A body's arms alone: the triangles its arm and hand bones carry, over the same points. */
+function armsOf(skin: THREE.SkinnedMesh, whole: THREE.BufferGeometry): THREE.BufferGeometry {
+  const arm = skin.skeleton.bones.map((b) => /_(UpperArm|Forearm|Hand)$/.test(b.name));
+  const joints = whole.getAttribute('skinIndex'),
+    weights = whole.getAttribute('skinWeight'),
+    index = whole.getIndex()!;
+  const carried = (i: number): boolean => {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (arm[joints.getComponent(i, k)]) w += weights.getComponent(i, k);
+    return w > 0.5;
+  };
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (t.every(carried)) kept.push(...t);
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(whole.attributes)) geo.setAttribute(name, a);
+  geo.setIndex(kept);
+  return geo;
+}
+
+const basis = new THREE.Matrix4();
 const fwdV = new THREE.Vector3(),
   sideV = new THREE.Vector3(),
   hipV = new THREE.Vector3(),

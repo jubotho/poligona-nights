@@ -37,6 +37,15 @@ password in place of the PIN*), which guarded against the same mistyping with mo
 stays up while the server answers, and a name that is taken is changed without typing the
 password again.
 
+**There is always a crosshair, and what is thrown is seen in the hand first.** The owner:
+"Трябва винаги да има мерник, за да се вижда, когато се хвърлят снежни топки или нещо от сорта
+на къде отиват", "да се вижда какво държиш в ръцете си, а не да идват от въздуха тези неща",
+and a throw with a "хубава, реалистична анимация". Claude chose: the crosshair stands where the
+shot would really land, worked out by the code that fires it, and closes in icy blue on someone
+it would hit; it is there whenever there is something to throw or a fire engine's cannon to
+aim. A ball leaves a moment after the press (`windup`), the time the arm takes to go back:
+the throw is worth that much, and held down it is no slower than before. A blaster fires at once.
+
 ## 2026-12-21
 
 **Mission 2 ends with a parachute jump, not a landing in a far field.** The owner, after

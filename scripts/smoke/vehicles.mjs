@@ -284,11 +284,21 @@ export async function vehicles(ctx) {
     window.__iced = n;
     return { open: g.world.lineOfSight(p.x, p.y, n.x, n.y) };
   });
+  // before anything is thrown: the crosshair is on them, and the next ball lies in the hand
+  let aimed = null;
+  for (let i = 0; i < 60 && !(aimed?.on > 0.5 && aimed.ball > 0); i++) {
+    await page.waitForTimeout(100);
+    aimed = await game(() => {
+      const c = window.__renderer.hud.crosshair.shown;
+      return { on: c?.on ?? null, x: c?.x, y: c?.y, ball: window.__renderer.scene.frost.balls.count, flying: window.__game.shots.list.length };
+    });
+  }
+  check('frost: a crosshair stands on the person a snowball would hit, and the ball is seen in the hand', aimed.on > 0.5 && aimed.ball > 0 && aimed.flying === 0, JSON.stringify(aimed));
   await page.keyboard.down('r');
   let snowFlying = 0;
   for (let i = 0; i < 20 && !snowFlying; i++) {
     await page.waitForTimeout(60);
-    snowFlying = await game(() => window.__renderer.scene.frost.balls.count);
+    snowFlying = await game(() => (window.__game.shots.list.length ? window.__renderer.scene.frost.balls.count : 0));
   }
   const iced = await game(() => {
     for (let i = 0; i < 60 * 3 && window.__iced.frost.frozen <= 0; i++) window.__game.step(1 / 60);
