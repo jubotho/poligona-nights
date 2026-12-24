@@ -60,14 +60,17 @@ export async function sharedChecks(run) {
    */
   const fillForm = async (p, name, password, make = false) => {
     const side = make ? 'make' : 'login';
-    await p.waitForSelector('form[data-stage]:not([data-busy])', { timeout: 5000 }).catch(() => {});
+    // (20 s: on a machine busy with other sessions' checks a press may take long to land)
+    await p.waitForSelector('form[data-stage]:not([data-busy])', { timeout: 20000 }).catch(() => {});
     // on that side already (a refusal leaves the form open), or by its button
-    if ((await p.getAttribute('form[data-stage]', 'data-stage', { timeout: 1000 }).catch(() => '')) !== side) await p.click(`form [data-side=${side}]:visible`, { timeout: 5000 }).catch(() => {});
-    await p.waitForSelector('form input[name=password]', { timeout: 5000 }).catch(() => {});
+    if ((await p.getAttribute('form[data-stage]', 'data-stage', { timeout: 1000 }).catch(() => '')) !== side) await p.click(`form [data-side=${side}]:visible`, { timeout: 20000 }).catch(() => {});
+    await p.waitForSelector('form input[name=password]', { timeout: 20000 }).catch(() => {});
     await p.fill('form input[name=name]', name, { timeout: 5000 }).catch(() => {});
     await p.fill('form input[name=password]', password, { timeout: 5000 }).catch(() => {});
   };
   const sendForm = async (p) => {
+    // still on who plays: Enter there is ▶ ИГРАЙ, in as a guest
+    if ((await p.getAttribute('form[data-stage]', 'data-stage', { timeout: 5000 }).catch(() => '')) === 'pick') return 'the form did not open';
     await p.keyboard.press('Enter');
     return p
       .waitForFunction(() => {
@@ -477,7 +480,7 @@ export async function sharedChecks(run) {
     }
     p.lookYaw = Math.atan2(v.y - p.y, v.x - p.x) + w.off;
     // beside it, and F would take it: not a car parked nearer
-    const there = d <= 1 && me.vehicleUse.nearest(2.6 * 14) === v;
+    const there = me.vehicleUse.nearest(2.6 * 14) === v;
     me.input.hold('up', !there);
     me.input.hold('run', d > 3);
     return there;

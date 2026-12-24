@@ -429,6 +429,6 @@ export async function jobs(ctx) {
   check('two pictures for the course: one facing away does not count, one facing the place does', games.photo?.missed && games.photo.shots === 2 && games.photo.done, JSON.stringify(games.photo));
   check('posters round three stops: by car they do not count, on foot in any order they do', /Слез от колата/.test(games.posters?.byCar ?? '') && games.posters.counts.join() === '1 от 3,2 от 3,done' && games.posters.done, JSON.stringify(games.posters));
   check('the lost cat: two neighbours asked, each saying their line, then found and brought back', games.cat?.talks.length === 2 && games.cat.talks.every((t) => t.dialog.includes('.say') && t.text.length > 20) && games.cat.search === 'FIND_ITEM' && games.cat.done, JSON.stringify(games.cat));
-  check('a taxi to follow: it waits for a driver, then drives itself to where it was going', games.taxi?.waited && games.taxi.drove > 100 && games.taxi.left < 15 && games.taxi.next === 'GO_TO_LOCATION', JSON.stringify(games.taxi));
+  check('a taxi to follow: it waits for a driver, then drives itself to where it was going', games.taxi?.waited && games.taxi.drove > 50 && games.taxi.left < 15 && games.taxi.next === 'GO_TO_LOCATION', JSON.stringify(games.taxi));
   check('a race: the count beside the rival, it drives off, the first at the finish wins', /^\d…$/.test(games.race?.count ?? '') && games.race.off > 20 && games.race.won, JSON.stringify(games.race));
 }

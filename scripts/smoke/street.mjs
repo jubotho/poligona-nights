@@ -118,6 +118,8 @@ export async function street(ctx) {
   // ---- a peaceful game: your car passes through people like ghosts, nobody falls or gets hurt
   const ghost = await game(() => {
     const g = window.__game, me = window.__me, v = me.player.vehicle;
+    // what went before (a knock from the traffic) is not this step's
+    me.wanted.clear();
     const n = g.spawnNpc('civilian', v.x + Math.cos(v.angle) * 4 * 14, v.y + Math.sin(v.angle) * 4 * 14, { tag: 'smoke_ghost' });
     n.brain = 'contact';
     const x0 = n.x, y0 = n.y;
