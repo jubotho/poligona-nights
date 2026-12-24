@@ -46,11 +46,23 @@ function knock(p: { g: Game; a: Vehicle; b: Vehicle }): { before: number; after:
   throw new Error('they never met');
 }
 
+/** Which way (radians off the push) a car standing `along` metres further on is thrown. */
+function thrownTo(along: number): number {
+  const p = meet(BUMPER.id, 'octavia', 12);
+  for (const v of [p.a, p.b]) v.place(v.x + Math.cos(start.angle) * along * M, v.y + Math.sin(start.angle) * along * M, v.angle);
+  p.g.rebuildGrids();
+  p.a.vx = Math.cos(start.angle) * 12 * M;
+  p.a.vy = Math.sin(start.angle) * 12 * M;
+  knock(p);
+  const d = Math.atan2(p.b.vy, p.b.vx) - start.angle;
+  return Math.atan2(Math.sin(d), Math.cos(d));
+}
+
 describe('the bumper car', () => {
   it('throws a car off fast and hardly slows, where a car stops half dead', () => {
     const k = knock(meet(BUMPER.id, 'octavia', 12));
     const plain = knock(meet('golf', 'octavia', 12));
-    expect(k.thrown).toBeGreaterThan(k.before * 1.3);
+    expect(k.thrown).toBeGreaterThan(k.before * 1.7);
     expect(k.thrown).toBeGreaterThan(plain.thrown * 2);
     // it feels it: a little
     expect(k.before - k.after).toBeGreaterThan(0.3);
@@ -64,8 +76,38 @@ describe('the bumper car', () => {
     for (let i = 0; i < 120; i++) p.g.physics.step(1 / 60);
     const far = Math.hypot(p.b.x - at.x, p.b.y - at.y) / M;
     expect(far).toBeGreaterThan(4);
-    expect(far).toBeLessThan(40);
+    expect(far).toBeLessThan(60);
     expect(Math.abs(p.b.angle - at.angle)).toBeGreaterThan(0.3);
+  });
+
+  it('throws them off whichever way chance has it, always away from itself', () => {
+    const ways = [0, 4, 8, 12, 16, 20, 24, 28].map(thrownTo);
+    expect(Math.max(...ways) - Math.min(...ways)).toBeGreaterThan(0.8);
+    for (const w of ways) expect(Math.abs(w)).toBeLessThan(1.4);
+  });
+
+  it('harms no car: not in the knock, nor in what the one thrown off runs into', () => {
+    const p = meet(BUMPER.id, 'octavia', 18);
+    const c = Math.cos(start.angle),
+      s = Math.sin(start.angle);
+    // a row of cars right behind it, to be run into
+    const row = [-6, -3, 0, 3, 6].map((o) => p.g.spawnVehicle('golf', p.b.x + (c * 5 - s * o) * M, p.b.y + (s * 5 + c * o) * M, start.angle));
+    p.g.rebuildGrids();
+    for (let i = 0; i < 180; i++) {
+      p.a.input.throttle = 1;
+      p.g.time += 1 / 60;
+      p.g.physics.step(1 / 60);
+    }
+    expect(row.some((v) => v.unharmedUntil > 0)).toBe(true);
+    for (const v of [p.b, ...row]) {
+      expect(v.health).toBe(v.def.health);
+      expect(v.dents).toHaveLength(0);
+      expect(v.parts).toBe(0);
+    }
+    // two cars with no bumper car about harm each other as ever
+    const o = meet('golf', 'octavia', 12);
+    knock(o);
+    expect(o.b.health).toBeLessThan(o.b.def.health);
   });
 
   it('is not thrown about when it is the one run into', () => {
@@ -101,7 +143,6 @@ describe('the bumper car', () => {
     const p = meet(BUMPER.id, 'octavia', 16);
     knock(p);
     expect(p.a.dents).toHaveLength(0);
-    expect(p.b.dents.length).toBeGreaterThan(0);
     expect(p.a.health).toBeLessThan(BUMPER.health);
     expect(p.a.healthFrac).toBeGreaterThan(0.97);
   });

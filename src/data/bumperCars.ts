@@ -18,6 +18,11 @@ export interface BumperDef {
   /** The rubber springs back: the two part at this share of the speed they met at, at most `most` m/s. */
   bounce: number;
   most: number;
+  /** The other is thrown off up to this far (radians) to either side of the push, spinning at up to `spin` rad/s. */
+  astray: number;
+  spin: number;
+  /** It harms nobody's car: neither the knock nor, for this many seconds, what the one thrown off runs into. */
+  unharmed: number;
   /** The share of a crash's damage it takes, and of the shake its driver feels. */
   harm: number;
   shake: number;
@@ -54,7 +59,7 @@ function bumperCar(o: {
     colors: o.colors,
     trafficWeight: 0, parkedWeight: 0, driver: 'civilian', crew: [], siren: false,
     style: { cabinStart: 0.3, cabinEnd: 0.6, corner: 0.5, taper: 0, roof: 'body', glass: '#1a2430', trim: '#16171a', height, wheelbase },
-    bumper: { feels: 0.08, against: 1500, mostFelt: 0.5, bounce: 0.9, most: 9, harm: 0.12, shake: 0.35, look: o.look },
+    bumper: { feels: 0.08, against: 1500, mostFelt: 0.5, bounce: 1.3, most: 12, astray: 1.05, spin: 5, unharmed: 4, harm: 0.12, shake: 0.35, look: o.look },
     features: [],
   };
 }

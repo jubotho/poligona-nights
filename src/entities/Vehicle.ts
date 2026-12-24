@@ -141,6 +141,8 @@ export class Vehicle extends Entity {
   /** Set when an explosion should set this vehicle off shortly (chain reactions). */
   chainTimer = -1;
   lastHitByPlayer = false;
+  /** Crashes do it no harm until this time (`g.time`): a bumper car threw it off (`systems/Bumpers.ts`). */
+  unharmedUntil = -1;
   /** The player (`Slot.id`) who last hit it, 0: nobody. */
   lastHitBy = 0;
   /** Where its body was hit (looks only), changed by `systems/Dents.ts` alone. */
