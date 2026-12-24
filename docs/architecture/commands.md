@@ -61,7 +61,8 @@ outcome, then call `check(name, ok, detail)` once, with what was measured as the
 
 - Take what it needs from `ctx`, never from module state. Read `ctx.gameLog` and
   `ctx.gameServer` from the context each time, because they change when the server restarts.
-- Open a page of its own with `ctx.browser`, call `watch(page)` on it so its errors count, and
+- Open a page of its own with `ctx.browser`, or with `ctx.device(options)` when several play at
+  once (a browser each: pages of one browser wait for each other's graphics), call `watch(page)` on it so its errors count, and
   close it with `shut`. Use `game0` for the game alone, `shared0` for the shared world.
 - Something every scenario needs goes in the context in `setup.mjs`.
 

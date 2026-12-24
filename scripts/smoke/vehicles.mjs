@@ -117,7 +117,7 @@ export async function vehicles(ctx) {
   );
   await game(() => { if (window.__bike) window.__bike.alive = false; });
 
-  // ---- a plane: taken up into the air, flown with the keys (W more throttle, Space the nose up), not left in the air, landed
+  // ---- a plane: taken up into the air, flown with the keys (W more throttle, Space the nose up), left in the air under a parachute (F); another landed
   const aloft = await game(() => {
     const g = window.__game, me = window.__me, p = me.player, M = 14;
     if (p.vehicle) me.vehicleUse.leave(true);
@@ -145,10 +145,23 @@ export async function vehicles(ctx) {
     return { z: v.flight.z / M, lever: v.flight.lever, drawn: view?.group.position.y ?? 0, camera: sc.camera.position.y, fog: sc.fog.far, gear: view?.plane?.gear.visible, inPlane: me.player.vehicle === v };
   });
   await page.keyboard.press('f');
-  await page.waitForTimeout(300);
-  const stayed = await game(() => window.__me.player.vehicle === window.__plane);
-  const landed = await game(() => {
-    const g = window.__game, me = window.__me, v = window.__plane, M = 14;
+  await until(() => !window.__me.player.vehicle);
+  const jumped = await game(() => {
+    const g = window.__game, p = window.__me.player, M = 14;
+    const out = !p.vehicle, from = p.z / M, health = p.health;
+    // nobody's plane now: what becomes of it is tests/parachute.test.ts
+    const { x, y, angle } = window.__plane;
+    window.__plane.alive = false;
+    let k = 0;
+    for (; k < 60 * 60 && p.z > 0; k++) g.step(1 / 60);
+    return { out, from, k, z: p.z, unhurt: !p.dead && p.health === health, at: { x, y, angle } };
+  });
+  // another plane, over where that one was left
+  const landed = await game((at) => {
+    const g = window.__game, me = window.__me, M = 14;
+    const v = (window.__plane = g.spawnVehicle('c172', at.x, at.y, at.angle));
+    me.vehicleUse.enter(v);
+    if (me.player.vehicle !== v) return { why: 'not in the plane' };
     // brought down to just over the ground, gently, at 110 km/h, throttle closed
     v.flight.z = 0.5 * M;
     v.flight.vz = -1 * M;
@@ -164,11 +177,11 @@ export async function vehicles(ctx) {
     }
     const out = me.vehicleUse.leave();
     return { k, z: v.flight.z, health, full: v.def.health, out };
-  });
+  }, jumped.at);
   check(
-    'a plane flies on the keys: more throttle, the nose pulled up climbs; drawn up there, the view reaches far, the wheels folded; nobody gets out in the air; a gentle landing, then out',
-    !aloft.why && flying.inPlane && flying.z > aloft.z + 3 && flying.lever > 0.6 && flying.drawn > 120 && flying.camera > 120 && flying.fog > 420 * 1.5 && flying.gear === false && stayed && landed.z === 0 && landed.health === landed.full && landed.out,
-    JSON.stringify({ aloft, flying, stayed, landed }),
+    'a plane flies on the keys: more throttle, the nose pulled up climbs; drawn up there, the view reaches far, the wheels folded; F jumps out under a parachute and the hero lands unhurt; a gentle landing, then out',
+    !aloft.why && flying.inPlane && flying.z > aloft.z + 3 && flying.lever > 0.6 && flying.drawn > 120 && flying.camera > 120 && flying.fog > 420 * 1.5 && flying.gear === false && jumped.out && jumped.from > 100 && jumped.z === 0 && jumped.unhurt && landed.z === 0 && landed.health === landed.full && landed.out,
+    JSON.stringify({ aloft, flying, jumped, landed }),
   );
   await game(() => { if (window.__plane) window.__plane.alive = false; });
 
