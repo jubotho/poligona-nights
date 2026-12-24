@@ -85,6 +85,7 @@ export class TouchControls {
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
       if (def.needs === 'hose' && !this.s.driving?.hose) continue;
+      if (def.needs === 'radio' && !this.s.driving?.def.radio) continue;
       if (def.needs === 'arms' && this.s.arsenal.owned.length < 2) continue;
       if (def.needs === 'cocoa' && (this.s.arsenal.cups < 1 || (this.s.player.frost.frozen <= 0 && this.s.player.frost.cold < 0.15))) continue;
       // bottom corners: under the thumbs, clear of the notch anyway

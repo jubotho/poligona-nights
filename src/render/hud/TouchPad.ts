@@ -84,6 +84,8 @@ export class TouchPad {
       c.fillRect(cx + s * 0.05, cy - s * 0.18, s * 0.1, s * 0.36);
     } else if (d.icon === 'camera') {
       this.k.camera(c, cx, cy, s * 0.52, ink);
+    } else if (d.icon === 'note') {
+      this.k.note(c, cx, cy, s * 0.5, ink);
     } else if (d.icon === 'close') {
       c.beginPath();
       c.moveTo(cx - s * 0.17, cy - s * 0.17);

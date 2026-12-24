@@ -1,0 +1,20 @@
+{
+  "loudness": -16,
+  "piece": 20,
+  "tracks": [
+    { "id": "gain", "title": "Gain", "artist": "Of Far Different Nature" },
+    { "id": "jellyfish", "title": "Jellyfish", "artist": "Of Far Different Nature" },
+    { "id": "control", "title": "Control", "artist": "Of Far Different Nature" },
+    { "id": "march", "title": "March", "artist": "Of Far Different Nature" },
+    { "id": "evolution", "title": "Evolution", "artist": "Of Far Different Nature" },
+    { "id": "pure", "title": "Pure", "artist": "Of Far Different Nature" },
+    { "id": "deep-care", "title": "Deep Care", "artist": "Of Far Different Nature" },
+    { "id": "temples", "title": "Temples", "artist": "Of Far Different Nature" },
+    { "id": "silence", "title": "Silence", "artist": "Of Far Different Nature" },
+    { "id": "nectar", "title": "Nectar", "artist": "Of Far Different Nature" },
+    { "id": "blue", "title": "Blue", "artist": "Of Far Different Nature" },
+    { "id": "gamia", "title": "Gamia", "artist": "DJ Ariss" },
+    { "id": "long-way-home", "title": "Long Way Home", "artist": "DJ Ariss" },
+    { "id": "submarine-pop", "title": "Submarine Pop", "artist": "DJ Ariss" }
+  ]
+}

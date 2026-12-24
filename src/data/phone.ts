@@ -12,14 +12,14 @@ import type { Action } from '../core/InputManager';
 /** Which controls are on screen: driving, on foot, the map, photo mode, or none (menus, talking). */
 /** What the player is doing: driving, flying a plane, riding along, on foot, on the map, taking a photo. */
 export type TouchMode = 'car' | 'plane' | 'ride' | 'foot' | 'map' | 'photo' | 'none';
-export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter';
+export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter' | 'note';
 
 export interface TouchButtonDef {
   id: string;
   /** The command it gives. */
   action: Action;
   /** Shown only while driving a vehicle that has this (a fire engine's water cannon). */
-  needs?: 'hose' | 'arms' | 'cocoa';
+  needs?: 'hose' | 'arms' | 'cocoa' | 'radio';
   /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
   hold?: boolean;
   modes: TouchMode[];
@@ -52,6 +52,8 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // a fire engine: the water goes where the view looks (a drag turns it)
   { id: 'spray', action: 'spray', hold: true, modes: ['car'], needs: 'hose', label: 'ВОДА', from: 'br', x: 0.64, y: 0.36, w: 0.2, h: 0.17, color: '#28e0ff', solid: true },
+  // the radio's next station: small, beside the horn
+  { id: 'radio', action: 'radio', modes: ['car'], needs: 'radio', label: '', icon: 'note', from: 'br', x: 0.79, y: 0.105, w: 0.12, h: 0.12, color: '#b79bff' },
   // a plane: the nose up and down, where a car has its drift and its horn
   { id: 'climb', action: 'action', hold: true, modes: ['plane'], label: 'НАГОРЕ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#28e0ff' },
   { id: 'dive', action: 'run', hold: true, modes: ['plane'], label: 'НАДОЛУ', from: 'br', x: 0.64, y: 0.14, w: 0.2, h: 0.16, color: '#ffc233' },
@@ -125,6 +127,7 @@ export const TOUCH_HELP: [string, string][] = [
   ['◀ ▶', 'Волан'],
   ['ГАЗ · СПРИ', 'Карай · спри, после назад'],
   ['ДРИФТ · БИБИТКА', 'Ръчна спирачка · поздрави'],
+  ['♪', 'Радиото в колата: следваща станция, накрая изключено'],
   ['ВОДА', 'Пожарната пръска натам, накъдето гледаш'],
   ['СЛЕЗ', 'Оранжевият бутон вдясно'],
   ['Ляв палец', 'Ходене пеша · до края: тичане'],

@@ -98,6 +98,7 @@ export class VehicleUse {
     v.input.throttle = v.input.brake = v.input.steer = v.input.pitch = 0;
     v.input.handbrake = false;
     p.vehicle = v;
+    s.radio.enter(v);
     this.lastCar = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);

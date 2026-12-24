@@ -36,6 +36,15 @@ const HORNS: Record<Size, string[]> = {
   sport: ['car-2', 'car-4'],
   super: ['car-2', 'car-4', 'car-1'],
 };
+/** The radio stations each size of car has on (`STATIONS`, radio.ts), unless the model has its own (`radio`). */
+const RADIO: Record<Size, string[]> = {
+  small: ['cassette', 'nightline', 'tram'],
+  mid: ['cassette', 'nightline', 'longroad'],
+  premium: ['nightline', 'maze'],
+  suv: ['nightline', 'longroad', 'cassette'],
+  sport: ['maze', 'broken'],
+  super: ['maze', 'broken', 'nightline'],
+};
 /** A model's own pick from a list: the same every time, different from model to model. */
 const pickBy = (id: string, list: string[]): string => list[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % list.length];
 /** How each size of car drives and sounds. */
@@ -68,6 +77,8 @@ export function car(o: {
   features?: string[];
   /** This model's own figures where they differ from its size's (top speed, pull, engine voice…). */
   drive?: Partial<(typeof DRIVE)[Size]>;
+  /** The radio stations this model has on, when not its size's (`RADIO`). */
+  radio?: string[];
   /** Its recorded engine (`ENGINE_SOUNDS` in `sounds.ts`), played over its engine voice's note. */
   recorded?: string;
   /** People it seats, the driver too, when not the usual (a two-seater). */
@@ -81,7 +92,7 @@ export function car(o: {
   return {
     ...(o.category ? { category: o.category } : {}),
     id: o.id, name: o.name, seats: o.seats, length, width, ...drive, drift: o.drift, engine: { ...drive.engine, recorded: o.recorded },
-    horn: pickBy(o.id, HORNS[o.size]),
+    horn: pickBy(o.id, HORNS[o.size]), radio: o.radio ?? RADIO[o.size],
     colors: o.colors,
     trafficWeight: o.weight, parkedWeight: o.weight, driver: 'civilian', crew: [], siren: false,
     style: {
@@ -115,7 +126,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'corolla', name: 'Toyota Corolla', size: 'mid', dims: [4.63, 1.78, 1.435, 2.7], weight: 8, recorded: 'cruze',
+    id: 'corolla', name: 'Toyota Corolla', size: 'mid', radio: ['cassette', 'nightline'], dims: [4.63, 1.78, 1.435, 2.7], weight: 8, recorded: 'cruze',
     colors: [C.white, C.white, C.pearl, C.silver, C.grey, C.black, C.red],
     shape: { kind: 'sedan', ground: 0.3, nose: 0.72, belt: 0.95, beltRise: 0.05, bonnet: 1.05, windscreen: 0.88, rearWindow: 0.72, deck: 0.72, tumblehome: 0.83, pillars: B('body', 0.22), chrome: true, lamps: { front: 0.72, rear: 0.9 } },
     face: {
@@ -126,7 +137,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'golf', name: 'Volkswagen Golf', size: 'small', dims: [4.22, 1.79, 1.465, 2.6], weight: 9, recorded: 'octavia',
+    id: 'golf', name: 'Volkswagen Golf', size: 'small', radio: ['cassette', 'maze'], dims: [4.22, 1.79, 1.465, 2.6], weight: 9, recorded: 'octavia',
     colors: [C.silver, C.silver, C.grey, C.graphite, C.black, C.white, C.navy, C.red],
     shape: { kind: 'hatch', ground: 0.3, nose: 0.72, belt: 0.98, beltRise: 0.06, bonnet: 1.0, windscreen: 0.75, rearWindow: 0.32, deck: 0, tumblehome: 0.83, pillars: B('body', 0.5), lamps: { front: 0.72, rear: 0.92 } },
     face: {
@@ -159,7 +170,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'passat', name: 'Volkswagen Passat Variant', size: 'mid', dims: [4.771, 1.82, 1.517, 2.712], weight: 7, recorded: 'octavia',
+    id: 'passat', name: 'Volkswagen Passat Variant', size: 'mid', radio: ['cassette', 'longroad'], dims: [4.771, 1.82, 1.517, 2.712], weight: 7, recorded: 'octavia',
     colors: [C.black, C.black, C.black, C.silver, C.grey, C.white, C.navy, C.brown],
     shape: { kind: 'estate', ground: 0.3, nose: 0.75, belt: 0.97, beltRise: 0.05, bonnet: 1.1, windscreen: 0.85, rearWindow: 0.18, deck: 0, tumblehome: 0.84, pillars: B('body', 0.25, C.black), chrome: true, lamps: { front: 0.75, rear: 0.95 } },
     face: {
@@ -227,7 +238,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     features: ['cladding', 'roofRails', 'alloys'],
   }),
   car({
-    id: 'bmw5', name: 'BMW 5 Series', size: 'premium', dims: [4.899, 1.86, 1.464, 2.968], weight: 3, recorded: 'z370',
+    id: 'bmw5', name: 'BMW 5 Series', size: 'premium', radio: ['nightline', 'maze'], dims: [4.899, 1.86, 1.464, 2.968], weight: 3, recorded: 'z370',
     colors: [C.black, C.black, C.black, C.grey, C.white, C.navy, C.silver],
     shape: BMW5_SHAPE,
     face: BMW5_FACE,
@@ -268,7 +279,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     features: ['cladding', 'roofRails', 'alloys'],
   }),
   car({
-    id: 'duster', name: 'Dacia Duster', size: 'suv', dims: [4.341, 1.804, 1.69, 2.676], weight: 5, recorded: 'octavia',
+    id: 'duster', name: 'Dacia Duster', size: 'suv', radio: ['tram'], dims: [4.341, 1.804, 1.69, 2.676], weight: 5, recorded: 'octavia',
     colors: [C.white, C.white, C.white, C.grey, C.brown, C.blue, C.black],
     shape: { kind: 'suv', ground: 0.34, nose: 0.9, belt: 1.05, beltRise: 0.04, bonnet: 1.1, windscreen: 0.75, rearWindow: 0.2, deck: 0, tumblehome: 0.85, pillars: B('body', 0.3, C.black), lamps: { front: 0.84, rear: 1.02 } },
     face: {
@@ -282,7 +293,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   // ---- sports and supercars: rare in traffic, sold at Пламен's (shops.ts) ----
   car({
     // G82 M4 Competition: 4794 × 1887 × 1393 mm, wheelbase 2857 mm; 0–100 in 3.9 s, 290 km/h. Twin-turbo straight six.
-    id: 'm4', name: 'BMW M4 Competition', size: 'super', dims: [4.794, 1.887, 1.393, 2.857], weight: 0.6, recorded: 's2000',
+    id: 'm4', name: 'BMW M4 Competition', size: 'super', radio: ['maze'], dims: [4.794, 1.887, 1.393, 2.857], weight: 0.6, recorded: 's2000',
     colors: ['#13584c', '#13584c', '#e6c200', '#7c8186', C.black, C.white, '#9b1b21'],
     shape: { kind: 'coupe', ground: 0.24, nose: 0.7, belt: 0.95, beltRise: 0.05, bonnet: 1.42, windscreen: 0.92, rearWindow: 0.82, deck: 0.6, tumblehome: 0.79, pillars: B('body', 0.3, C.black), lamps: { front: 0.71, rear: 0.9 }, wheel: 0.35 },
     face: {
@@ -297,7 +308,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // S550 Mustang GT 5.0: 4789 × 1916 × 1381 mm, wheelbase 2720 mm; 0–100 in 4.6 s, 250 km/h. The cross-plane V8 rumble.
-    id: 'mustang', name: 'Ford Mustang GT', size: 'super', dims: [4.789, 1.916, 1.381, 2.72], weight: 0.5, recorded: 'camaro',
+    id: 'mustang', name: 'Ford Mustang GT', size: 'super', radio: ['longroad', 'maze'], dims: [4.789, 1.916, 1.381, 2.72], weight: 0.5, recorded: 'camaro',
     colors: ['#b3141d', '#b3141d', '#2a6fd0', C.black, C.white, '#1d3f7a', C.grey],
     shape: { kind: 'coupe', ground: 0.25, nose: 0.74, belt: 0.98, beltRise: 0.05, bonnet: 1.72, windscreen: 0.82, rearWindow: 1.05, deck: 0.34, tumblehome: 0.8, pillars: B('body', 0.45, C.black), lamps: { front: 0.76, rear: 0.9 }, wheel: 0.35 },
     face: {
@@ -312,7 +323,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // RS 6 Avant (C8): 4995 × 1951 × 1460 mm, wheelbase 2929 mm; 0–100 in 3.6 s, 305 km/h. Nardo grey, the one people know.
-    id: 'rs6', name: 'Audi RS 6 Avant', size: 'super', dims: [4.995, 1.951, 1.46, 2.929], weight: 0.8, recorded: 'cayenne',
+    id: 'rs6', name: 'Audi RS 6 Avant', size: 'super', radio: ['maze'], dims: [4.995, 1.951, 1.46, 2.929], weight: 0.8, recorded: 'cayenne',
     colors: ['#8f9396', '#8f9396', '#8f9396', C.black, '#4c4f52', C.white, '#1d2b4a'],
     shape: { kind: 'estate', ground: 0.27, nose: 0.74, belt: 0.98, beltRise: 0.05, bonnet: 1.35, windscreen: 0.9, rearWindow: 0.22, deck: 0, tumblehome: 0.81, pillars: B('body', 0.25, C.black), lamps: { front: 0.74, rear: 0.95 }, wheel: 0.36 },
     face: {
@@ -327,7 +338,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // R35 GT-R: 4710 × 1895 × 1370 mm, wheelbase 2780 mm; 0–100 in 2.8 s, 315 km/h. Twin-turbo V6, all-wheel drive.
-    id: 'gtr', name: 'Nissan GT-R', size: 'super', dims: [4.71, 1.895, 1.37, 2.78], weight: 0.3, recorded: 'z370',
+    id: 'gtr', name: 'Nissan GT-R', size: 'super', radio: ['broken'], dims: [4.71, 1.895, 1.37, 2.78], weight: 0.3, recorded: 'z370',
     colors: [C.pearl, C.pearl, '#4a4e52', '#1f4fa0', C.black, '#8e1c22'],
     shape: { kind: 'coupe', ground: 0.24, nose: 0.72, belt: 0.94, beltRise: 0.05, bonnet: 1.45, windscreen: 0.9, rearWindow: 0.82, deck: 0.55, tumblehome: 0.78, pillars: B('body', 0.36), lamps: { front: 0.74, rear: 0.94 }, wheel: 0.35 },
     face: {
@@ -373,7 +384,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // Huracán EVO: 4520 × 1933 × 1165 mm, wheelbase 2620 mm; 0–100 in 2.9 s, 325 km/h. A V10 that screams to 8500 rpm, behind the seats.
-    id: 'huracan', name: 'Lamborghini Huracán EVO', size: 'super', seats: 2, dims: [4.52, 1.933, 1.165, 2.62], weight: 0.2, recorded: 'testarossa',
+    id: 'huracan', name: 'Lamborghini Huracán EVO', size: 'super', radio: ['maze'], seats: 2, dims: [4.52, 1.933, 1.165, 2.62], weight: 0.2, recorded: 'testarossa',
     colors: ['#5fb31f', '#5fb31f', '#f2b705', C.white, C.black, C.grey, '#2e5288'],
     shape: { kind: 'coupe', ground: 0.17, nose: 0.55, belt: 0.82, beltRise: 0.08, bonnet: 1.05, windscreen: 1.05, rearWindow: 0.62, deck: 0.82, tumblehome: 0.7, pillars: B('body', 0.42, C.black), corner: 0.44, lamps: { front: 0.64, rear: 0.78 }, wheel: 0.35 },
     face: {
@@ -390,7 +401,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     // The drift car (it stood beside every player, `starterVehicle.beside`, until the bumper car):
     // one of a kind, never in traffic nor sold. S15 Spec-R: 4445 × 1695 × 1285 mm, wheelbase 2525 mm, a turbo four
     // built up for drifting: a big angle kit (`steer`), loose on the throttle (`drift`).
-    id: 's15drift', name: 'Nissan Silvia S15 за дрифт', size: 'super', dims: [4.445, 1.695, 1.285, 2.525], weight: 0, recorded: 's2000',
+    id: 's15drift', name: 'Nissan Silvia S15 за дрифт', size: 'super', radio: ['broken'], dims: [4.445, 1.695, 1.285, 2.525], weight: 0, recorded: 's2000',
     colors: ['#e0115f'],
     shape: { kind: 'coupe', ground: 0.2, nose: 0.66, belt: 0.92, beltRise: 0.05, bonnet: 1.3, windscreen: 0.9, rearWindow: 0.9, deck: 0.5, tumblehome: 0.8, pillars: B('body', 0.3, C.black), corner: 0.4, lamps: { front: 0.7, rear: 0.88 }, wheel: 0.34 },
     face: {

@@ -113,6 +113,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | stats, achievements, sights | `src/data/stats.ts`, `src/data/achievements.ts`, `src/data/sights.ts` |
 | words, HUD, phone controls | `src/data/text.ts`, `src/render/hud/`, `src/data/phone.ts` |
 | city sound | `src/data/citySounds.ts`, `scripts/sounds/sounds.json` |
+| the car radio | `src/data/radio.ts`, `scripts/radio/radio.json` |
 | the map, streets and places | `src/data/mapArea.json`, `src/world/`, `src/data/places.ts` |
 | the 3D view, the ground, quality | `src/render/three/`, `src/data/google3d.ts`, `src/data/quality.ts` |
 | the shared world and its lines | `src/net/`, `src/data/net.ts`, `server/sharedWorld.ts` |

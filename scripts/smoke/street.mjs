@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 export async function street(ctx) {
   const { page, game0, game, reloaded, check, until, shot, steps, soundsHeard } = ctx;
   await page.goto(game0);
@@ -86,6 +88,16 @@ export async function street(ctx) {
   const engine = await game(() => window.__me.player.vehicle?.def.engine.recorded);
   const revved = !engine || (await until(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
   check('the car\'s engine is a real recording', !!engine && revved, `${engine ?? 'synthesised'} ${revved ? 'heard' : 'silent'}`);
+  // the radio is on from the moment you get in; Q turns the dial, and off is one of its places
+  const dial = () => game(() => ({ on: window.__me.player.vehicle?.radio ?? '', now: window.__me.radio.now()?.track.title ?? '' }));
+  const first = await dial();
+  await page.keyboard.press('q');
+  const second = await until(`window.__me.player.vehicle?.radio !== '${first.on}'`, 3000).then((h) => !!h);
+  const after = await dial();
+  // the music itself is not in git (npm run build-radio): heard only where it is
+  const music = first.on !== '' && existsSync('public/radio');
+  const played = !music || (await until(`[...window.__me.audio.heard].some((id) => id.startsWith('radio:'))`, 8000).then((h) => !!h));
+  check('the car has its radio on, and Q changes the station', first.on !== '' && first.now !== '' && second && played, `${first.on} (${first.now}) → ${after.on || 'off'}${music ? (played ? ', heard' : ', silent') : ', no music here'}`);
   // a car driving by is heard too, its own recorded engine
   await game(() => {
     const g = window.__game, v = window.__me.player.vehicle, M = 14;

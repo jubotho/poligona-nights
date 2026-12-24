@@ -2,6 +2,9 @@ import { AudioSynth } from '../core/AudioSynth';
 import { CLIP_SOUNDS, ENGINE_SOUNDS, HIT_SOUNDS, HORN_IDS } from '../data/sounds';
 import { CITY_SOUND } from '../data/citySounds';
 import type { CityScene } from '../core/CitySound';
+import { onAir } from '../core/radioDial';
+import { ON_AIR, RADIO_TRACKS } from '../data/radio';
+import { TEXT } from '../data/text';
 import { VEHICLES, type EngineVoice } from '../data/vehicles';
 
 /**
@@ -73,6 +76,21 @@ for (const s of CITY_SOUND.sirens)
     b.classList.toggle('on', siren);
     if (siren) audio.useSiren(s.id);
   });
+// the car radio: a station as the car plays it; pressed again, its next track
+let station = '';
+/** The radio's own clock here: a press moves it on to the next track. */
+let radioTime = 0;
+for (const s of ON_AIR)
+  button($('stations'), s.name, (b) => {
+    const now = station === s.id ? onAir(s.id, radioTime) : null;
+    radioTime = now ? radioTime + RADIO_TRACKS[s.tracks[now.index]!]!.length - now.at + 0.1 : radioTime;
+    station = s.id;
+    for (const o of $('stations').children) o.classList.toggle('on', o === b);
+  });
+button($('stations'), TEXT.radio.off, () => {
+  station = '';
+  for (const o of $('stations').children) o.classList.remove('on');
+});
 $('skid').onclick = () => {
   audio.unlock();
   skid = !skid;
@@ -136,6 +154,10 @@ function frame(now: number): void {
   audio.setCity(scene);
   audio.setSiren(siren ? 0.8 : 0);
   audio.setSkid(skid ? 0.8 : 0);
+  radioTime += dt;
+  const plays = onAir(station, radioTime);
+  audio.setRadio(station, radioTime);
+  $('onair').textContent = plays ? `${plays.station.blurb} · ${TEXT.radio.track(plays.track.title, plays.track.artist)}` : '';
   audio.update(dt);
   requestAnimationFrame(frame);
 }
