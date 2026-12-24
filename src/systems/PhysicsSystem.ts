@@ -1,6 +1,6 @@
 import type { Game } from '../Game';
 import { M, clamp } from '../core/math';
-import { bumpWeight, partingSpeed, shakeOf } from './Bumpers';
+import { bumpWeight, partingSpeed, shakeOf, softKnock, spared, spares, throwAstray } from './Bumpers';
 import { Hitches } from './Hitches';
 
 /** A car slower than this (px/s) is solid to people; a faster one passes through them. */
@@ -294,9 +294,10 @@ export class PhysicsSystem {
         this.reportHit(v, c.building, -vn);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
         if (this.mode === 'world') {
-          if (-vn > 4 * M) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+          const safe = spared(v, g.time);
+          if (-vn > 4 * M && !safe) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
           // the wall pushes the metal in where the car met it
-          g.carDamage.dent(v, v.x + rx, v.y + ry, c.nx, c.ny, -vn / M);
+          if (!safe || v.def.bike) g.carDamage.dent(v, v.x + rx, v.y + ry, c.nx, c.ny, -vn / M);
         }
       }
       if (!any) break;
@@ -329,9 +330,10 @@ export class PhysicsSystem {
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
     const k = clamp(ms / 16, 0.15, 1);
-    g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
-    if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
-    if (ms > 9) g.fx.glass(x, y, 5);
+    const soft = softKnock(v, other);
+    if (!soft) g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
+    if (ms > 7 && !soft) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
+    if (ms > 9 && !soft) g.fx.glass(x, y, 5);
     g.audio.crash(k, x, y);
     if (this.mode === 'live') {
       this.onKnock?.(x, y);
@@ -423,6 +425,14 @@ export class PhysicsSystem {
     const ma = a.mass * (a.wreck ? 3 : 1),
       mb = b.mass * (b.wreck ? 3 : 1);
     const total = ma + mb;
+    const ax = a.x,
+      ay = a.y,
+      bx = b.x,
+      by = b.y,
+      avx = a.vx,
+      avy = a.vy,
+      bvx = b.vx,
+      bvy = b.vy;
     // in the knock itself a bumper car counts as far heavier than what it meets (systems/Bumpers.ts)
     const ka = bumpWeight(a, ma, b, mb),
       kb = bumpWeight(b, mb, a, ma);
@@ -464,6 +474,8 @@ export class PhysicsSystem {
     this.impulse(b, jt * (b.mass / kb), tx, ty, rbx, rby);
 
     const impact = -vn;
+    throwAstray(a, b, bvx, bvy, bx, by, impact);
+    throwAstray(b, a, avx, avy, ax, ay, impact);
     const angle = Math.atan2(m.ny, m.nx);
     this.reportHit(a, b, impact, intoA > intoB);
     this.reportHit(b, a, impact, intoB > intoA);
@@ -472,14 +484,15 @@ export class PhysicsSystem {
     const sa = this.mode === 'world' ? g.driverOf(a) : null,
       sb = this.mode === 'world' ? g.driverOf(b) : null;
     if (this.mode === 'world') {
-      // each car's metal is pushed in toward its own middle, the lighter car's more
-      g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
-      g.carDamage.dent(b, cx, cy, m.nx, m.ny, ((impact / M) * 2 * ma) / total);
+      const soft = spares(a, b, g.time);
+      // each car's metal is pushed in toward its own middle, the lighter car's more (a motorbike goes down)
+      if (!soft || a.def.bike) g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
+      if (!soft || b.def.bike) g.carDamage.dent(b, cx, cy, m.nx, m.ny, ((impact / M) * 2 * ma) / total);
     }
     if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
-      g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
-      g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
+      if (!spared(a, g.time)) g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
+      if (!spared(b, g.time)) g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
       const driver = sa ?? sb;
       if (driver) {
         const other = sa ? b : a;

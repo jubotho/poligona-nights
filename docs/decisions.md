@@ -24,6 +24,12 @@ before. It costs $5000 in Пламен's shop (once Миро's, as the owner sti
 each time they come in or come round. The drift car stays in the registry, met nowhere, so
 putting it back is that one word.
 
+**The bumper car harms no other car, it only throws them off.** The owner, after trying it:
+"прави прекалено много щети на останалите коли", "не трябва да и прави щети, просто да ги
+отблъсква силно на рандом посоки". The car it hits is thrown harder, up to 60° to either side
+of the push and spinning, with no damage, dents or lost parts; nor from what it runs into for
+the next 4 s, nor does whatever it runs into then. The bumper car itself still wears a little.
+
 **The way in is a page of its own: who plays, then as little typing as can be.** The owner, of
 the form of 2026-12-21 (*Joining starts with one button*): "this is terrible ui and ux … do
 something very nice for the people", login, a new account and the guest above all. The keys
