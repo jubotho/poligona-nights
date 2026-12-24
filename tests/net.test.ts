@@ -14,6 +14,7 @@ import { VR } from '../src/net/vehicleRow';
 import { NET } from '../src/data/net';
 import { TEXT } from '../src/data/text';
 import { nextStation } from '../src/core/radioDial';
+import { VEHICLE_WORDS, plain } from '../src/data/policeRadio';
 import { ON_AIR, STATION_BY_ID } from '../src/data/radio';
 import { playIntent } from '../src/game/Intents';
 import type { Intent } from '../src/game/Intents';
@@ -357,6 +358,44 @@ describe('the shared world', () => {
     playIntent(ana, { do: 'radio' });
     expect(next.radio).toBe(ON_AIR[0]!.id);
     expect(ana.flags['radioOff']).toBeUndefined();
+  });
+
+  it('the police radio: a browser hears of its own chase from what the server tells it, and nobody else does', () => {
+    const g = sharedWorld();
+    const hunted = new Seat(), calm = new Seat();
+    hunted.join(g, 'Ана', null, false, new Set());
+    calm.join(g, 'Боби', null, false, new Set(['ана']));
+    const browser = (seat: Seat) => {
+      const c = new Game(world, new AudioSynth(), 1);
+      c.shared = true;
+      const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
+      me.state = 'playing';
+      vi.spyOn(me.audio, 'policeCall').mockReturnValue(2);
+      vi.spyOn(me.audio, 'policeSpeaking', 'get').mockReturnValue(true);
+      const handlers: ((m: ServerMsg) => void)[] = [];
+      const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
+      new SharedClient(c, me, net, () => g.time);
+      const said: string[] = [];
+      return { me, said, hear: (): void => {
+        const snap = seat.snapshot(g, news());
+        if (snap) for (const h of handlers) h(snap);
+        me.policeRadio.update(1 / 60);
+        const t = me.policeRadio.words?.text;
+        if (t && t !== said.at(-1)) said.push(t);
+      } };
+    };
+    const a = browser(hunted), b = browser(calm);
+    a.hear();
+    b.hear();
+    hunted.slot!.reportCrime('police_car_theft', hunted.slot!.player.x, hunted.slot!.player.y);
+    for (let i = 0; i < 4 * 60; i++) {
+      run(g, [hunted, calm], 1 / 60, [[], []]);
+      a.hear();
+      b.hear();
+    }
+    expect(a.me.wanted.level).toBeGreaterThan(0);
+    expect(a.said[0]).toContain(plain(VEHICLE_WORDS[hunted.slot!.player.vehicle!.def.id]!));
+    expect(b.said).toEqual([]);
   });
 
   it('a browser riding in another player\'s car shows it where the server has it, driven by its driver', () => {
