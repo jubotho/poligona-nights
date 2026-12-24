@@ -17,6 +17,7 @@ import { DialogSystem } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import { allDialogs } from '../systems/shopDialog';
 import { WantedSystem } from '../systems/WantedSystem';
+import { PoliceRadio } from './PoliceRadio';
 import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
@@ -104,6 +105,8 @@ export class Slot {
   readonly presentation: Presentation;
   /** The radio of the car they are in. */
   readonly radio: CarRadio;
+  /** The police radio, heard in the car while they are chased. */
+  readonly policeRadio: PoliceRadio;
   /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
   readonly photo: PhotoMode;
   /** The monuments in their pictures: found, and told of (`game/Sightseeing.ts`). */
@@ -185,6 +188,7 @@ export class Slot {
     this.session = new Session(this);
     this.presentation = new Presentation(this);
     this.radio = new CarRadio(this);
+    this.policeRadio = new PoliceRadio(this);
     this.photo = new PhotoMode(this);
     this.sightseeing = new Sightseeing(this);
     this.sightHint = new SightHint(this);

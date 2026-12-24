@@ -7,6 +7,17 @@ import type { HudKit } from './kit';
 const BLUE = '#4d8dff';
 
 /**
+ * Where the plate begins and ends (px down the screen): under the band of a banner
+ * (`StatusHud.banner`, down to 82 u under h * 0.26 with a line of detail), which a chase's
+ * first star brings.
+ */
+export function arrestBand(h: number, u: number): { top: number; bottom: number } {
+  const high = 54 * u;
+  const top = Math.max(h * 0.38 - high / 2, h * 0.26 + 86 * u);
+  return { top, bottom: top + high };
+}
+
+/**
  * An arrest under way (`WantedSystem.bustProgress`): a blue plate over the hero, above
  * everything else in play, saying what to do (run, or drive off) with the bar filling under
  * it. It pulses faster as the bar fills.
@@ -20,11 +31,9 @@ export class ArrestBar {
     const k = this.k;
     const u = k.u;
     const pw = Math.min(360 * u, w - 20 - k.inset.l - k.inset.r),
-      ph = 54 * u;
-    // under the band of a banner (`StatusHud.banner`, down to 82 u under h * 0.26 with a line
-    // of detail), which a chase's first star brings
+      ph = arrestBand(h, u).bottom - arrestBand(h, u).top;
     const x = w / 2 - pw / 2,
-      y = Math.max(h * 0.38 - ph / 2, h * 0.26 + 86 * u);
+      y = arrestBand(h, u).top;
     const pulse = 0.5 + 0.5 * Math.sin(k.t * (6 + 10 * done));
     c.save();
     c.shadowColor = BLUE;

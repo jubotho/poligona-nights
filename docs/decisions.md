@@ -24,7 +24,11 @@ made or found ahead of time and served by us, never by a live service.
 **The police radio crackles only at its ends.** The owner, of a first sample: "Пращене <-
 махни го, много е странно", "останалото, след 7мата секунда е супер". The narrow, squashed
 voice, the click as it opens and the burst of static as it closes stay; no hiss and no
-crackle under the words.
+crackle under the words. It is about this very chase ("да е ясно как си приказва, че нас ни
+гонят"): the car, its colour and the neighbourhood are the player's own, and nothing is said
+that is not so. It is a set of its own, not one of the car's stations: heard at the wheel
+of anything while chased, with the music switched off too (Claude's choice, the owner may
+say otherwise).
 
 **A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
 като блъскаща се количка отстрани с големи гуми", "отблъсква другите коли и като блъсне друга

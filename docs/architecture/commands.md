@@ -30,6 +30,7 @@
 | `npm run build-people` | Turn the rigged people in `scripts/people/people.json` (kept in `scripts/.cache/people`) into `public/people/` (one atlas and one material a body; finger and face bones baked into hand and head) |
 | `npm run build-sounds` | Cut the game's sounds out of the recordings in `scripts/sounds/sounds.json` (kept in `scripts/.cache/sounds`) into `public/sounds/`; `node scripts/sounds/analyse.mjs <file>` shows a recording's pitch over time |
 | `npm run build-radio` | Cut the car radio's songs (`scripts/radio/radio.json`, their files in `scripts/.cache/radio`) into 20-second pieces in `public/radio/` (not in git) and `src/data/radioBanks.json`; `-- <id>` cuts only that one. Needs ffmpeg |
+| `npm run build-voices` | List what the police radio has to say (`scripts/.cache/voices/clauses.json`) and pack the recordings found beside it into `public/voices/` and `src/data/voiceBanks.json`. `scripts/voices/record.py` reads the list aloud with a voice model on this machine. Needs ffmpeg |
 
 ## Extending smoke
 

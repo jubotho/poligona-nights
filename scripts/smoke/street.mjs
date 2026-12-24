@@ -98,6 +98,16 @@ export async function street(ctx) {
   const music = first.on !== '' && existsSync('public/radio');
   const played = !music || (await until(`[...window.__me.audio.heard].some((id) => id.startsWith('radio:'))`, 8000).then((h) => !!h));
   check('the car has its radio on, and Q changes the station', first.on !== '' && first.now !== '' && second && played, `${first.on} (${first.now}) → ${after.on || 'off'}${music ? (played ? ', heard' : ', silent') : ', no music here'}`);
+  // chased, the police are heard on the radio in the car, speaking of this very one
+  const hunted = await game(() => {
+    const me = window.__me;
+    me.reportCrime('police_car_theft', me.player.x, me.player.y);
+    return me.wanted.level;
+  });
+  const spoke = await until('window.__me.policeRadio.words', 10000).then((h) => !!h);
+  const words = await game(() => window.__me.policeRadio.words?.text ?? '');
+  await game(() => window.__me.wanted.clear());
+  check('chased in the car, the police radio is heard and read', hunted > 0 && spoke && words !== '', words || 'silent');
   // a car driving by is heard too, its own recorded engine
   await game(() => {
     const g = window.__game, v = window.__me.player.vehicle, M = 14;
