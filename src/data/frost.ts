@@ -119,9 +119,10 @@ export const ICE = { lasts: 30, melt: 4, most: 24, edge: 0.6, grip: 0.12, pull: 
 /**
  * Officers on foot freeze a wanted player they see, from `stars` stars on, within `range`
  * metres (not closer than `near`: there they just put the cuffs on), one shot every
- * `every` seconds (from..to, each officer their own). A player in a car is left alone.
+ * `every` seconds (from..to, each officer their own). They hold it out while they see them,
+ * and `keepOut` seconds after. A player in a car is left alone.
  */
-export const POLICE_FROST = { thrower: 'police_frost', stars: 2, range: 18, near: 2.5, every: [1.1, 2] as const };
+export const POLICE_FROST = { thrower: 'police_frost', stars: 2, range: 18, near: 2.5, every: [1.1, 2] as const, keepOut: 1.5 };
 
 /**
  * What keeps a player warm, sold at Пламен's: worn for good (kept in the save's flags,

@@ -109,8 +109,8 @@ function sample({ t: ts, rows }: Track, t: number, out: Row): void {
 
 /** What someone's hand is asked this frame. */
 export interface Asked {
-  /** `throw`: a ball is thrown by the arm; `blast`: a blaster is held out. */
-  kind: 'throw' | 'blast';
+  /** `throw`: a ball is thrown by the arm; `blast`: a blaster is held out; `none`: what was held is put away. */
+  kind: 'throw' | 'blast' | 'none';
   /** There is one in the hand to throw. */
   loaded: boolean;
   /** They want to throw now (the trigger), and whether holding it keeps throwing (else once a press). */
@@ -148,6 +148,11 @@ export class ThrowMotion {
   /** Seconds since their last shot. */
   private since = Infinity;
 
+  /** The arm holds something up (not hanging, nor nearly so). */
+  get up(): boolean {
+    return this.pose[AT.hold]! > 0.3;
+  }
+
   /** Seconds till the ball leaves the hand; 0 once it has (or nothing is being thrown). */
   get letsGoIn(): number {
     return this.act === 'throw' ? Math.max(0, LETS_GO - this.t) : 0;
@@ -158,7 +163,10 @@ export class ThrowMotion {
     this.since = a.shot ? 0 : this.since + dt;
     const go = a.fire && a.loaded && this.since > a.pause && (a.auto || !this.wasFiring);
     this.kick = Math.max(0, this.kick - dt * 6);
-    if (a.kind === 'blast') {
+    if (a.kind === 'none') {
+      this.rest(STILL.empty);
+      this.ball = 0;
+    } else if (a.kind === 'blast') {
       if (a.shot) this.kick = 1;
       this.rest(a.eyes ? STILL.levelEyes : STILL.level);
       this.ball = 0;

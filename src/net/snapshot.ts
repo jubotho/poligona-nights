@@ -159,7 +159,7 @@ export class Snapshots {
       if (this.shotsTold.has(o.id) || Math.abs(o.x - x) > reach || Math.abs(o.y - y) > reach) continue;
       this.shotsTold.add(o.id);
       // where it is now, so its time is now (a browser flies it on from there by how late it heard)
-      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(g.time), o.by]);
+      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(g.time), o.byNpc ? -o.byNpc : o.by]);
     }
     const ended = new Set<number>();
     for (const e of g.shots.ended) {
@@ -184,7 +184,7 @@ export class Snapshots {
   private npcRow(o: Npc, s: Slot): NpcRow {
     const flags =
       (Math.hypot(o.vx, o.vy) > 0.3 * M ? NF.moving : 0) | (o.fading ? NF.fading : 0) | (o.hails === s.id ? NF.hailsYou : 0) |
-      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
+      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (o.armed > 0 ? NF.armed : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
     return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z), iceCoarse(o.frost)];
   }
 

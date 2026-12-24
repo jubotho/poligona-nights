@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clamp01, lerp } from '../../core/math';
+import { POLICE_FROST, getThrower } from '../../data/frost';
 import type { ThrowerDef } from '../../data/frost';
+import type { Npc } from '../../entities/Npc';
 import { PRESS_KEPT } from '../../game/Arsenal';
 import type { Slot } from '../../game/Slot';
 import type { Shot } from '../../systems/Shots';
@@ -14,7 +16,10 @@ const CATCH_UP = 0.2;
 /** A shot fired longer ago than this when first seen is on its way already (s). */
 const LATE = 0.35;
 
-/** What a player on foot has in their hand this frame, and how their arms are. */
+/** Who holds something: a player, or an officer with their frost out. */
+export type Holder = Slot | Npc;
+
+/** What someone on foot has in their hand this frame, and how their arms are. */
 export interface Held {
   def: ThrowerDef;
   motion: ThrowMotion;
@@ -29,7 +34,7 @@ export interface Held {
 
 /** A shot on its way out of a hand. */
 interface Leaving {
-  by: Slot;
+  by: Holder;
   /** Seconds since it let go; under 0, still in the hand. */
   t: number;
   /** How far from its true place the hand let go of it. */
@@ -37,13 +42,13 @@ interface Leaving {
 }
 
 /**
- * What players hold and how they throw it, as the view shows it: an arm each
+ * What players and officers hold and how they throw it, as the view shows it: an arm each
  * (`throwMotion.ts`), driven by what they hold, by the viewer's own trigger (so the arm
  * goes back at once, before the server has answered) and by the shots seen fired. A shot
  * is drawn in the hand until the hand lets go, then on to where it truly flies.
  */
 export class Throwers3D {
-  private readonly held = new Map<Slot, Held>();
+  private readonly held = new Map<Holder, Held>();
   private readonly leaving = new Map<number, Leaving>();
   private frame = 0;
   private dt = 0;
@@ -61,13 +66,20 @@ export class Throwers3D {
     }
   }
 
+  /** Whether an officer's arm is to be asked for: their frost is out, or on its way down. */
+  busy(n: Npc): boolean {
+    if (n.armed > 0) return true;
+    const h = this.held.get(n);
+    return !!h && this.frame - h.seen <= 1 && h.motion.up;
+  }
+
   /**
    * The arms of `s`, on foot, this frame. `feet` (scene metres), facing `yaw`; through the
    * viewer's own eyes, on the camera `eyes` instead.
    */
-  arms(s: Slot, me: Slot, feet: THREE.Vector3, yaw: number, size: number, eyes: THREE.Camera | null): Held {
-    const a = s.arsenal,
-      def = a.def;
+  arms(s: Holder, me: Slot, feet: THREE.Vector3, yaw: number, size: number, eyes: THREE.Camera | null): Held {
+    const a = 'arsenal' in s ? s.arsenal : null,
+      def = a ? a.def : getThrower(POLICE_FROST.thrower);
     let h = this.held.get(s);
     if (!h) {
       const v = (): THREE.Vector3 => new THREE.Vector3();
@@ -88,19 +100,19 @@ export class Throwers3D {
       f.feet.copy(feet);
     }
     let shot = false;
-    for (const o of s.g.shots.list) {
-      if (o.by !== s.id || o.id <= h.last) continue;
+    for (const o of me.g.shots.list) {
+      if ((a ? o.by : o.byNpc) !== s.id || o.id <= h.last) continue;
       h.last = o.id;
-      if (s.g.time - o.born > LATE) continue;
+      if (me.g.time - o.born > LATE) continue;
       shot = true;
       this.leaving.set(o.id, { by: s, t: 0, off: null });
     }
     // frozen, the arm stays as it was
-    const p = s.player;
-    if (h.seen !== this.frame && p.frost.frozen <= 0) {
-      const mine = s === me && a.ready;
+    const { frost } = 'arsenal' in s ? s.player : s;
+    if (h.seen !== this.frame && frost.frozen <= 0) {
+      const mine = s === me && me.arsenal.ready;
       h.motion.update(this.dt, {
-        kind: def.kind, loaded: a.load >= 1, fire: mine && (p.wantFire || a.winding > 0), auto: def.auto, shot, windup: def.windup, eyes: h.eyes,
+        kind: 'arsenal' in s || s.armed > 0 ? def.kind : 'none', loaded: !a || a.load >= 1, fire: mine && (me.player.wantFire || me.arsenal.winding > 0), auto: def.auto, shot, windup: def.windup, eyes: h.eyes,
         pause: Math.max(0, 1 / def.rate - def.windup - (def.auto ? 0 : PRESS_KEPT)),
       });
     }
@@ -111,7 +123,7 @@ export class Throwers3D {
   }
 
   /** Everyone whose arms were asked for this frame. */
-  *now(): Iterable<[Slot, Held]> {
+  *now(): Iterable<[Holder, Held]> {
     for (const e of this.held) if (e[1].seen === this.frame) yield e;
   }
 
@@ -125,7 +137,7 @@ export class Throwers3D {
   }
 
   /** Where to draw a shot whose true place is `at`: in or just out of the hand that threw it (`hand` answers where that is), else there. Answers how large it is drawn against its size in flight. */
-  place(shot: Shot, at: THREE.Vector3, hand: (h: Held, by: Slot, out: THREE.Vector3) => THREE.Vector3): number {
+  place(shot: Shot, at: THREE.Vector3, hand: (h: Held, by: Holder, out: THREE.Vector3) => THREE.Vector3): number {
     const l = this.leaving.get(shot.id);
     if (!l) return 1;
     const h = this.held.get(l.by);

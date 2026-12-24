@@ -72,6 +72,8 @@ export class Npc extends Entity {
   frost: Frost = newFrost();
   /** An officer: seconds till their next shot of frost at the player they chase. */
   fireIn = 0;
+  /** An officer: seconds more they hold their frost out (over 0: it is in their hand; a browser is told only whether). */
+  armed = 0;
   /** Where the last frost that hit them came from (they run from there once thawed). */
   chilledFromX = 0;
   chilledFromY = 0;
@@ -294,6 +296,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   },
 
   police(n, g, dt) {
+    n.armed = Math.max(0, n.armed - dt);
     // an officer is after the player whose heat brought them (their `owner`)
     const chased = g.slot(n.owner);
     const w = chased?.wanted;
@@ -319,7 +322,9 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
       face(n, t.x, t.y, dt);
       // from two stars, frost at a suspect on foot they see: frozen, they are easier to cuff
       n.fireIn -= dt;
-      if (n.fireIn <= 0 && n.sees && !t.inVehicle && w.level >= POLICE_FROST.stars && d < POLICE_FROST.range * M && d > POLICE_FROST.near * M) {
+      const out = n.sees && !t.inVehicle && w.level >= POLICE_FROST.stars;
+      if (out) n.armed = POLICE_FROST.keepOut;
+      if (n.fireIn <= 0 && out && d < POLICE_FROST.range * M && d > POLICE_FROST.near * M) {
         n.fireIn = g.rng.range(POLICE_FROST.every[0], POLICE_FROST.every[1]);
         const def = getThrower(POLICE_FROST.thrower);
         const lead = d / (def.speed * M);

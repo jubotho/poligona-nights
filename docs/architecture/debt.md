@@ -52,8 +52,7 @@
 - **Another player's arm is not told going back.** A browser knows their throw from the shot
   (`ShotRow`), so of other players it draws the arm coming over but not the wind-up, and a
   blaster in their hands points level: their trigger and how high they look would be two more
-  numbers in the player's row. An officer's frost comes from an empty hand: `Throwers3D` holds
-  players only.
+  numbers in the player's row.
 - **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
   the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only

@@ -264,6 +264,7 @@ export class Mirror {
     n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
     n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
+    n.armed = f & NF.armed ? 1 : 0;
     n.hails = f & NF.hailsYou ? this.me.id : 0;
     n.indoor = indoor;
     n.vehicle = this.vehicle(vehicleId);

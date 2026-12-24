@@ -51,6 +51,8 @@ shot would really land, worked out by the code that fires it, and closes in icy 
 it would hit; it is there whenever there is something to throw or a fire engine's cannon to
 aim. A ball leaves a moment after the press (`windup`), the time the arm takes to go back:
 the throw is worth that much, and held down it is no slower than before. A blaster fires at once.
+Asked whether an officer's frost should be in their hand too, the owner said "Да, направи го":
+an officer holds it out from two stars, while they see the player on foot, so it is seen coming.
 
 ## 2026-12-21
 

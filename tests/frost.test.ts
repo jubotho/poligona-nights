@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
-import { FROST, ICE, getThrower } from '../src/data/frost';
+import { FROST, ICE, POLICE_FROST, getThrower } from '../src/data/frost';
 import type { Npc } from '../src/entities/Npc';
 import { breakOut, chill, iceCode, newFrost, pace, readIce, stepFrost } from '../src/entities/frost';
 import { Game } from '../src/Game';
@@ -337,6 +337,19 @@ describe('frost in the shared world', () => {
     const snap = deliver();
     expect(snap.shots?.length).toBe(1);
     expect(c.shots.list.length).toBe(1);
+    // an officer's: a browser knows whose hand it came from, and that they hold it out
+    const cop = g.spawnNpc('cop', s.player.x + 8 * M, s.player.y);
+    cop.armed = 1;
+    g.rebuildGrids();
+    g.shots.fire(getThrower(POLICE_FROST.thrower), cop.x, cop.y, cop.x + 10 * M, cop.y + 10 * M, 0, cop.id);
+    deliver();
+    expect(c.shots.list.at(-1)).toMatchObject({ by: 0, byNpc: cop.id });
+    const officer = c.npcs.find((o) => o.id === cop.id)!;
+    expect(officer.armed).toBeGreaterThan(0);
+    expect(officer.fling).toBeNull();
+    cop.armed = 0;
+    deliver();
+    expect(officer.armed).toBe(0);
     // told only once
     expect(deliver().shots).toBeUndefined();
     chill(n.frost, 1, 4);
@@ -418,6 +431,7 @@ describe('the police with frost, and what keeps you warm', () => {
     const one = chased(1, 12);
     for (let t = 0; t < 2; t += DT) one.g.step(DT);
     expect(one.g.shots.ended.length + one.g.shots.list.length).toBe(0);
+    expect(one.cop.armed).toBe(0);
     const two = chased(2, 12);
     let cold = 0;
     for (let t = 0; t < 4 && two.s.player.frost.frozen <= 0; t += DT) {
@@ -425,6 +439,18 @@ describe('the police with frost, and what keeps you warm', () => {
       cold = Math.max(cold, two.s.player.frost.cold);
     }
     expect(cold).toBeGreaterThan(0);
+  });
+
+  it('an officer has their frost out before the first shot, and puts it away once the player is in a car or let go', () => {
+    const { g, s, cop } = chased(2, 12);
+    for (let t = 0; t < 2 && !g.shots.list.length; t += DT) {
+      g.step(DT);
+      if (g.shots.list.length) expect(cop.armed).toBeGreaterThan(0);
+    }
+    expect(g.shots.list[0]!.byNpc).toBe(cop.id);
+    s.wanted.clear();
+    for (let t = 0; t < POLICE_FROST.keepOut + 0.2; t += DT) g.step(DT);
+    expect(cop.armed).toBe(0);
   });
 
   it('a jacket lets half the cold through; a cup of cocoa thaws at once', () => {

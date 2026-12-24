@@ -24,6 +24,15 @@ describe('the throwing arm', () => {
     expect(m.pose[AT.hold]).toBeCloseTo(0);
   });
 
+  it('holds a blaster out while asked to, and puts it away', () => {
+    const m = new ThrowMotion();
+    run(m, { kind: 'blast' }, 0.6);
+    expect(m.up).toBe(true);
+    expect(forward(m)).toBeGreaterThan(0.4);
+    run(m, { kind: 'none' }, 0.6);
+    expect(m.up).toBe(false);
+  });
+
   it('goes back behind the shoulder, comes over it, lets the ball go in front, and takes the next', () => {
     const m = new ThrowMotion();
     run(m, {}, 1);
