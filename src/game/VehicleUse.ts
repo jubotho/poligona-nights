@@ -19,7 +19,7 @@ export class VehicleUse {
   homeCar: Vehicle | null = null;
   /** Which of `starterVehicle.vehicles` this player's car is. */
   private homeId = '';
-  /** Their second car, built to drift (`starterVehicle.beside`), parked beside them as they come in. */
+  /** Their second car (`starterVehicle.beside`), parked beside them as they come in. */
   besideCar: Vehicle | null = null;
   /** The car the player last got into. */
   lastCar: Vehicle | null = null;
@@ -274,7 +274,7 @@ export class VehicleUse {
   }
 
   /**
-   * Their drift car (`starterVehicle.beside`) brought beside where they are now, out of the
+   * Their second car (`starterVehicle.beside`) brought beside where they are now, out of the
    * traffic (`besideSpot`); in `color` when given. Left where it is while they (or anyone) sit in it.
    */
   parkBesideCar(color?: string): Vehicle | null {

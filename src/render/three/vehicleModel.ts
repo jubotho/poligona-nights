@@ -17,6 +17,8 @@ import type { DentedBody } from './DentedBody';
 import type { DentFit } from './dentShape';
 import { buildBike } from './bikeModel';
 import type { BikeView } from './bikeModel';
+import { buildBumper } from './bumperModel';
+import type { BumperView } from './bumperModel';
 import { buildPlane } from './planeModel';
 import type { PlaneView } from './planeModel';
 
@@ -213,6 +215,8 @@ export interface VehicleView {
   plane?: PlaneView;
   /** A fire engine's water cannon (fireParts.ts); absent for everything else. */
   hose?: HoseView;
+  /** A bumper car's wheels and its driver's place (bumperModel.ts); absent for everything else. */
+  bumper?: BumperView;
 }
 
 
@@ -230,6 +234,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const def = v.def;
   if (def.bike) return buildBike(v, { off: HEAD_OFF, tail: TAIL_OFF });
   if (def.plane) return buildPlane(v, { off: HEAD_OFF });
+  if (def.bumper) return buildBumper(v, { head: HEAD_OFF, tail: TAIL_OFF });
   const L = def.length,
     W = def.width;
   const group = new THREE.Group();

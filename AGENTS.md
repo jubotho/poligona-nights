@@ -97,6 +97,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | --- | --- |
 | a car | `car({...})` in `src/data/sofiaCars.ts` |
 | a motorbike | `bike({...})` in `src/data/bikes.ts`, riding in `src/entities/bikeRide.ts` |
+| a bumper car | `bumperCar({...})` in `src/data/bumperCars.ts`, its knocks in `src/systems/Bumpers.ts` |
 | a van, lorry, trailer or fire engine | `heavy({...})` in `src/data/sofiaTrucks.ts`, coupling in `src/systems/Hitches.ts`, the fire brigade in `src/data/fire.ts` |
 | an aeroplane | `plane({...})` in `src/data/planes.ts`, flight in `src/entities/flight.ts`, stands in `src/data/airports.ts` |
 | how any vehicle looks or sounds | `style` and `engine` on its entry, then `src/render/three/vehicleModel.ts` and `src/core/EngineSound.ts` |

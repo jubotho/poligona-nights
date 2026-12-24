@@ -26,6 +26,8 @@ export class CarDamage {
   damage(v: Vehicle, amount: number, by: Slot | null, cause: string): void {
     if (v.wreck || !v.alive) return;
     const driver = this.g.driverOf(v);
+    // a bumper car's rubber takes most of a crash
+    if (cause === 'crash' && v.def.bumper) amount *= v.def.bumper.harm;
     // no single crash writes off the car you are driving
     if (driver && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
     const caught = v.damage(amount, by !== null);
@@ -44,6 +46,8 @@ export class CarDamage {
     if (v.def.bike) return knockBike(this.g, v, speed);
     // a plane's body is not shaped like a car's: it shows no dents (yet)
     if (v.def.plane) return;
+    // rubber springs back
+    if (v.def.bumper) return;
     hitDent(v, x, y, nx, ny, speed);
     knockParts(v, x, y, nx, ny, speed);
   }

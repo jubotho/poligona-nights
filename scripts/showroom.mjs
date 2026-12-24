@@ -11,6 +11,8 @@
  *   npm run showroom -- octavia 5 paint gone high   seen from above
  *   npm run showroom -- r1,mt09 5 paint ridden      motorbikes with their riders ("lean": leaning into a turn at speed, "wheelie", "fallen": down on its side)
  *
+ *   npm run showroom -- dodgem 4 paint ridden      an open car with its driver
+ *
  * Without "paint" every car is silver so shapes are easy to compare.
  */
 import { chromium } from 'playwright-core';
@@ -68,6 +70,7 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
       hit(-v.halfL, -v.halfW * 0.3, 1, 0, 12); // the back
     }
     v.tag = 'showroom';
+    if (v.def.bumper && bikes.ridden) v.driver = 'player';
     if (v.def.bike) {
       if (bikes.ridden || bikes.lean || bikes.wheelie) {
         v.driver = 'ai';

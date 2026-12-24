@@ -95,10 +95,10 @@ export const WORLD_CONFIG = {
    * Your car: one of the top cars, picked at random (`g.rng`) each time a player comes into
    * the game. A new game starts behind its wheel (`startInside`). It is yours (driving off
    * in it is no theft), it is never cleared away, and the same one is waiting at `at` after
-   * a wreck. `beside` is a second car of theirs, built to drift: parked beside them each time
+   * a wreck. `beside` is a second car of theirs (now the bumper car): parked beside them each time
    * they come into the game or come round (hospital, the station), unless they are in it.
    */
-  starterVehicle: { vehicles: ['m5', 'm4', 'mustang', 'rs6', 'gtr', 'amggt', 'p911', 'huracan'], at: START, startInside: true, beside: 's15drift' },
+  starterVehicle: { vehicles: ['m5', 'm4', 'mustang', 'rs6', 'gtr', 'amggt', 'p911', 'huracan'], at: START, startInside: true, beside: 'dodgem' },
   playerLook: { shirt: '#c8473b', pants: '#27303d', skin: '#e2b48c', hair: '#2a2018', hat: 'none', hatColor: '#000000', build: 1.08 },
   pickups: [
     { pickup: 'medkit', at: { kind: 'landmark', name: 'Галантус', snap: 'curb', fallback: rel(0.06, 0.6) } },

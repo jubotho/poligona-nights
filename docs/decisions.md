@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-24
 
+**A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
+като блъскаща се количка отстрани с големи гуми", "отблъсква другите коли и като блъсне друга
+кола, колата се измества в някаква посока доста бързо, докато нашата … почти не усеща удара,
+но малко го усеща", "чупи много малко и бавно". A new model with a data field of its own
+(`bumper`): only the knock between two cars is different, every car without it meets others as
+before. It costs $5000 in Пламен's shop (once Миро's, as the owner still calls it). "За целите
+на теста" it stands beside every player in place of the drift car (`starterVehicle.beside`),
+each time they come in or come round. The drift car stays in the registry, met nowhere, so
+putting it back is that one word.
+
 **The way in is a page of its own: who plays, then as little typing as can be.** The owner, of
 the form of 2026-12-21 (*Joining starts with one button*): "this is terrible ui and ux … do
 something very nice for the people", login, a new account and the guest above all. The keys
@@ -56,7 +66,7 @@ it helps a car to take in a car park the same way.
 
 ## 2026-12-20
 
-**A drift car always beside the player.** The owner: "може ли да сложиш някаква нова кола
+**A drift car always beside the player** (since 2026-12-24 the bumper car stands there, above). The owner: "може ли да сложиш някаква нова кола
 като се родя, която винаги е до мен и с нея да правя супер якия дрифт", "да е модел
 СПЕЦИАЛНО за дрифт и да се дрифти много по-яко с нея". Every player gets a second car of
 their own, a Nissan Silvia S15 built for drifting (`starterVehicle.beside`), parked in the

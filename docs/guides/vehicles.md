@@ -11,6 +11,7 @@ nothing in the game does yet, such as a hovercraft. It is engine work first, the
 | van or lorry | `heavy({...})` in `src/data/sofiaTrucks.ts` | `sprinter`, `atego` |
 | articulated lorry | two `heavy({...})`: the tractor `tows`, the trailer is `towed` | `actros` with `curtainsider` |
 | motorbike | `bike({...})` in `src/data/bikes.ts` | `mt09` |
+| bumper car | `bumperCar({...})` in `src/data/bumperCars.ts` | `dodgem` |
 | aeroplane | `plane({...})` in `src/data/planes.ts`, a stand in `src/data/airports.ts` | `c172` |
 
 - Take the size, wheelbase and weight from the spec sheet, in metres and kilograms. No badges:

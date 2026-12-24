@@ -105,6 +105,7 @@ export const SHOPS: ShopDef[] = [
       car('golf', 'Volkswagen Golf', 2400),
       car('octavia', 'Škoda Octavia', 3200),
       car('tucson', 'Hyundai Tucson', 4500),
+      car('dodgem', 'Блъскаща количка', 5000),
       car('mustang', 'Ford Mustang GT', 6000, 'sport'),
       car('rs6', 'Audi RS 6 Avant', 7000, 'sport'),
       car('m4', 'BMW M4 Competition', 7500, 'sport'),

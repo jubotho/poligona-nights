@@ -71,27 +71,27 @@ describe('coming back where one was', () => {
     expect(you.driving).toBe(mine);
     expect([mine.def.id, mine.color]).toEqual([car.def.id, car.color]);
     expect(dist(mine.x, mine.y, at.x, at.y)).toBeLessThan(2 * M);
-    // only one car of theirs: the one parked at the start went, and their drift car came along
-    const drift = you.vehicleUse.besideCar!;
-    expect(g.vehicles.filter((v) => v.alive && v.owner === you.id && v.persistent && v !== drift)).toHaveLength(1);
-    expect(dist(drift.x, drift.y, mine.x, mine.y)).toBeLessThan(160 * M);
-    expect(drift.driver).not.toBe('player');
+    // only one car of theirs: the one parked at the start went, and their second car came along
+    const second = you.vehicleUse.besideCar!;
+    expect(g.vehicles.filter((v) => v.alive && v.owner === you.id && v.persistent && v !== second)).toHaveLength(1);
+    expect(dist(second.x, second.y, mine.x, mine.y)).toBeLessThan(160 * M);
+    expect(second.driver).not.toBe('player');
   });
 
-  it('their drift car stands beside them at the start, and brings them back behind its wheel', () => {
+  it('their second car stands beside them at the start, and brings them back behind its wheel', () => {
     const { me } = play();
-    const drift = me.vehicleUse.besideCar!;
-    expect(drift.def.id).toBe(WORLD_CONFIG.starterVehicle.beside);
+    const second = me.vehicleUse.besideCar!;
+    expect(second.def.id).toBe(WORLD_CONFIG.starterVehicle.beside);
     // near, and parked out of the traffic: off the boulevard's carriageway
-    expect(dist(drift.x, drift.y, me.player.x, me.player.y)).toBeLessThan(60 * M);
-    expect(world.isInsideBuilding(drift.x, drift.y)).toBe(false);
-    expect(world.roadClearance(drift.x, drift.y, 10 * M, (r) => r.drivable && r.cls === 'trunk')).toBeGreaterThan(0);
+    expect(dist(second.x, second.y, me.player.x, me.player.y)).toBeLessThan(60 * M);
+    expect(world.isInsideBuilding(second.x, second.y)).toBe(false);
+    expect(world.roadClearance(second.x, second.y, 10 * M, (r) => r.drivable && r.cls === 'trunk')).toBeGreaterThan(0);
     me.vehicleUse.leave(true);
-    me.vehicleUse.enter(drift);
+    me.vehicleUse.enter(second);
     const at = street(me);
-    drift.place(at.x, at.y, at.angle);
+    second.place(at.x, at.y, at.angle);
     const save = saved(me);
-    expect(save.place?.car?.vehicle).toBe(drift.def.id);
+    expect(save.place?.car?.vehicle).toBe(second.def.id);
     const { me: you } = back(save);
     expect(you.player.vehicle).toBe(you.vehicleUse.besideCar);
     expect(dist(you.player.x, you.player.y, at.x, at.y)).toBeLessThan(2 * M);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
-import { VEHICLE_BY_ID } from '../src/data/vehicles';
-import { WORLD_CONFIG } from '../src/data/world';
+import { VEHICLES, VEHICLE_BY_ID } from '../src/data/vehicles';
 import { Vehicle } from '../src/entities/Vehicle';
 
 function ready(id: string, kmh = 70): Vehicle {
@@ -23,7 +22,7 @@ function run(v: Vehicle, secs: number, steer: number, handbrake = false, throttl
 }
 
 describe('the drift car', () => {
-  const id = WORLD_CONFIG.starterVehicle.beside;
+  const id = VEHICLES.find((d) => d.drift)!.id;
 
   it('is a car built to drift, never in traffic', () => {
     const d = VEHICLE_BY_ID[id];
