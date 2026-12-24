@@ -13,12 +13,14 @@ import type { Npc } from '../src/entities/Npc';
 import { breakOut, chill, iceCode, newFrost, pace, readIce, stepFrost } from '../src/entities/frost';
 import { Game } from '../src/Game';
 import { runAction } from '../src/game/Actions';
+import { landingOf } from '../src/game/aiming';
 import { playIntent } from '../src/game/Intents';
 import type { Slot } from '../src/game/Slot';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg, Snapshot } from '../src/net/protocol';
 import { Seat } from '../src/net/Seat';
 import { SharedClient } from '../src/net/SharedClient';
+import type { Landing, ShotEnd } from '../src/systems/Shots';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
@@ -58,6 +60,17 @@ function throwAt(g: Game, s: Slot, x: number, y: number, secs: number): void {
     g.step(DT);
   }
   s.input.hold('fire', false);
+}
+
+/** The player's view with the ground at (x, y) in the middle of the screen, as a camera 2 m over them has it. */
+function lookAtGround(s: Slot, x: number, y: number): void {
+  const p = s.player;
+  const d = Math.hypot(x - p.x, y - p.y);
+  const chest = (2 - FROST.chest) / 2;
+  p.lookYaw = Math.atan2(y - p.y, x - p.x);
+  p.lookPitch = -Math.atan2(2 * M, d);
+  p.aimX = p.x + (x - p.x) * chest;
+  p.aimY = p.y + (y - p.y) * chest;
 }
 
 describe('a body’s frost', () => {
@@ -133,7 +146,171 @@ describe('snowballs', () => {
   });
 });
 
+describe('the crosshair', () => {
+  const at = (): Landing => ({ x: 0, y: 0, z: 0, body: false });
+  /** One press, and where the shot it fired burst. */
+  function burst(g: Game, s: Slot): ShotEnd {
+    s.input.hold('fire', true);
+    g.step(DT);
+    s.input.hold('fire', false);
+    for (let t = 0; t < 4 && !g.shots.ended.length; t += DT) g.step(DT);
+    return g.shots.ended[0]!;
+  }
+
+  it('says where a throw lands: on the ground the player looks at', () => {
+    const { g, s } = alone();
+    const r = road();
+    for (const d of [5, 12, 20]) {
+      const x = s.player.x + r.dx * d * M,
+        y = s.player.y + r.dy * d * M;
+      lookAtGround(s, x, y);
+      const said = landingOf(s, s.arsenal.def, at());
+      expect(said.body).toBe(false);
+      expect(Math.hypot(said.x - x, said.y - y) / M).toBeLessThan(0.8);
+      g.shots.ended.length = 0;
+      const e = burst(g, s);
+      expect(Math.hypot(e.x - said.x, e.y - said.y) / M).toBeLessThan(0.1);
+      for (let t = 0; t < 1; t += DT) g.step(DT);
+    }
+  });
+
+  it('is on a car that stands in the way, not on the ground behind it, and nothing in the world changes by asking', () => {
+    const { g, s } = alone();
+    const r = road();
+    const v = g.spawnVehicle('sedan', s.player.x + r.dx * 10 * M, s.player.y + r.dy * 10 * M, Math.atan2(r.dy, r.dx) + Math.PI / 2);
+    g.rebuildGrids();
+    lookAtGround(s, s.player.x + r.dx * 20 * M, s.player.y + r.dy * 20 * M);
+    const said = landingOf(s, s.arsenal.def, at());
+    expect(Math.hypot(said.x - v.x, said.y - v.y)).toBeLessThan(v.halfL + 0.5 * M);
+    expect(said.z).toBeGreaterThan(0.3 * M);
+    expect(g.shots.list.length + g.shots.ended.length).toBe(0);
+  });
+
+  it('is on a passer-by near the middle, and says it would hit them', () => {
+    const { g, s } = alone();
+    const r = road();
+    const n = g.spawnNpc('pedestrian', s.player.x + r.dx * 9 * M, s.player.y + r.dy * 9 * M);
+    n.brain = 'contact';
+    g.rebuildGrids();
+    lookAtGround(s, n.x + r.dx * 4 * M - r.dy * 0.6 * M, n.y + r.dy * 4 * M + r.dx * 0.6 * M);
+    const said = landingOf(s, s.arsenal.def, at());
+    expect(said.body).toBe(true);
+    expect(Math.hypot(said.x - n.x, said.y - n.y)).toBeLessThan(0.1 * M);
+  });
+
+  it('does not say it would hit someone it flies past: a teammate, one knocked out, one lying after a throw', () => {
+    const { g, s } = alone();
+    const r = road();
+    const o = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    o.state = 'playing';
+    if (o.player.vehicle) o.vehicleUse.leave(true);
+    g.vehicles.length = 0;
+    o.player.place(s.player.x + r.dx * 9 * M, s.player.y + r.dy * 9 * M);
+    g.rebuildGrids();
+    lookAtGround(s, s.player.x + r.dx * 12 * M, s.player.y + r.dy * 12 * M);
+    const on = (): boolean => landingOf(s, s.arsenal.def, at()).body;
+    expect(on()).toBe(false);
+    s.icePlay = o.icePlay = true;
+    expect(on()).toBe(true);
+    s.tagTeam = o.tagTeam = 1;
+    expect(on()).toBe(false);
+    s.tagTeam = o.tagTeam = 0;
+    o.player.dead = true;
+    expect(on()).toBe(false);
+    const n = g.spawnNpc('pedestrian', o.player.x, o.player.y);
+    n.brain = 'contact';
+    g.rebuildGrids();
+    expect(on()).toBe(true);
+    n.fling = { phase: 'lie', left: 1 } as unknown as NonNullable<Npc['fling']>;
+    expect(on()).toBe(false);
+  });
+
+  it('a snowball leaves the hand only once the arm has gone back, at the full rate when held', () => {
+    const { g, s } = alone();
+    const r = road();
+    const ball = getThrower('snowball');
+    lookAtGround(s, s.player.x + r.dx * 20 * M, s.player.y + r.dy * 20 * M);
+    s.input.hold('fire', true);
+    const born: number[] = [];
+    let seen = 0;
+    for (let t = 0; t < 1.5; t += DT) {
+      g.step(DT);
+      const n = s.stats.n['frost.thrown'] ?? 0;
+      if (n > seen) born.push(t);
+      seen = n;
+    }
+    expect(born[0]).toBeGreaterThan(ball.windup - 0.03);
+    expect(born[1]! - born[0]!).toBeCloseTo(1 / ball.rate, 1);
+    // tapped, it is thrown all the same
+    s.input.hold('fire', false);
+    for (let t = 0; t < 1; t += DT) g.step(DT);
+    const before = s.stats.n['frost.thrown']!;
+    s.input.hold('fire', true);
+    g.step(DT);
+    s.input.hold('fire', false);
+    for (let t = 0; t < 0.5; t += DT) g.step(DT);
+    expect(s.stats.n['frost.thrown']).toBe(before + 1);
+  });
+});
+
 describe('frost in the shared world', () => {
+  it('the crosshair in a browser says what the server would do: on a person, and on a car in the way', () => {
+    const g = new Game(world, new AudioSynth(), 21);
+    g.shared = true;
+    g.resetWorld();
+    const seat = new Seat();
+    seat.join(g, 'Ива', null, false, new Set());
+    const s = g.slots[0]!;
+    if (s.player.vehicle) s.vehicleUse.leave(true);
+    g.vehicles.length = g.npcs.length = 0;
+    const r = road();
+    s.player.place(r.x, r.y);
+    const c = new Game(world, new AudioSynth(), 1);
+    c.shared = true;
+    const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: s.id });
+    me.state = 'playing';
+    const handlers: ((m: ServerMsg) => void)[] = [];
+    const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: () => {} } as unknown as NetClient;
+    let clock = 0;
+    const client = new SharedClient(c, me, net, () => clock);
+    const both = (): [Landing, Landing] => {
+      g.rebuildGrids();
+      for (let i = 0; i < 30; i++) {
+        const snap = structuredClone(seat.snapshot(g, { cues: [], booms: [], pops: [] })!);
+        for (const h of handlers) h(snap);
+        client.step(DT);
+        clock += DT;
+        client.frame(DT);
+      }
+      return [s, me].map((q) => {
+        lookAtGround(q, r.x + r.dx * 13 * M, r.y + r.dy * 13 * M);
+        return landingOf(q, q.arsenal.def, { x: 0, y: 0, z: 0, body: false });
+      }) as [Landing, Landing];
+    };
+    const same = ([a, b]: [Landing, Landing]): void => {
+      expect(b.body).toBe(a.body);
+      expect(Math.hypot(a.x - b.x, a.y - b.y) / M).toBeLessThan(0.2);
+    };
+    const n = g.spawnNpc('pedestrian', r.x + r.dx * 9 * M, r.y + r.dy * 9 * M);
+    n.brain = 'contact';
+    const person = both();
+    expect(person[0].body).toBe(true);
+    same(person);
+    g.npcs.length = 0;
+    g.spawnVehicle('sedan', r.x + r.dx * 8 * M, r.y + r.dy * 8 * M, Math.atan2(r.dy, r.dx) + Math.PI / 2);
+    const car = both();
+    expect(car[0].body).toBe(false);
+    expect(car[0].z).toBeGreaterThan(0.2 * M);
+    same(car);
+    // turning, a word from the server does not put the aim a step back
+    me.player.aimX += 50;
+    const aim = me.player.aimX;
+    const snap = structuredClone(seat.snapshot(g, { cues: [], booms: [], pops: [] })!);
+    for (const h of handlers) h({ ...snap, ack: snap.ack - 5 });
+    client.step(DT);
+    expect(me.player.aimX).toBe(aim);
+  });
+
   it('a browser is told the shots near it and the frost of the people', () => {
     const g = new Game(world, new AudioSynth(), 21);
     g.shared = true;
@@ -217,7 +394,10 @@ describe('frost blasters', () => {
     });
     g.rebuildGrids();
     // aimed at the ground between them (no one on the line to it)
-    throwAt(g, s, cx + r.dy * 2 * M, cy - r.dx * 2 * M, 0.1);
+    lookAtGround(s, cx + r.dy * 2 * M, cy - r.dx * 2 * M);
+    s.input.hold('fire', true);
+    g.step(DT);
+    s.input.hold('fire', false);
     for (let t = 0; t < 2; t += DT) g.step(DT);
     expect(people.filter((n) => n.frost.frozen > 0).length).toBe(3);
   });

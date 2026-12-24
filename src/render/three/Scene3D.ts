@@ -1,3 +1,4 @@
+import { FROST } from '../../data/frost';
 import { PLANES } from '../../data/planes';
 import * as THREE from 'three';
 import { carEnvironment } from './carLook';
@@ -35,7 +36,7 @@ import { Decks } from './Decks';
 import type { TileDiag } from '../Diagnostics';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
-const AIM_HEIGHT = 1.1;
+const AIM_HEIGHT = FROST.chest;
 
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
@@ -71,7 +72,7 @@ export class Scene3D {
   private readonly tags = new NameTags3D();
   private fx = new Fx3D();
   private water = new Water3D();
-  private frost = new Frost3D();
+  private frost = new Frost3D(this.actors);
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
   private viewW = 1280;
@@ -145,7 +146,7 @@ export class Scene3D {
     this.scene.add(this.hemi, this.sun, this.sun.target);
 
     this.projector = {
-      toScreen: (wx, wy) => this.toScreen(wx, wy, AIM_HEIGHT),
+      toScreen: (wx, wy, above = AIM_HEIGHT) => this.toScreen(wx, wy, above),
       toWorld: (sx, sy) => this.toWorld(sx, sy, AIM_HEIGHT),
       bounds: (margin) => {
         // everything within the draw distance, all round (you can turn)
@@ -328,6 +329,7 @@ export class Scene3D {
     else this.sky.sync(this.skyState, sunDirection(me.g.clock.hour), me.g.time, c, this.night);
     this.lamps.group.visible = !here;
     this.actors.showBody = this.rig.body;
+    this.actors.eyes = view.rig === 'eye' ? c : null;
 
     const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
@@ -338,7 +340,7 @@ export class Scene3D {
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
-    this.frost.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space, (key, out) => this.actors.real?.hand(key, out) ?? null);
+    this.frost.sync(me, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);

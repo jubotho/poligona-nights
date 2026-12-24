@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { MAP_ZOOM } from '../data/map';
-import { LOOK_PITCH_LIMIT } from '../data/views';
+import { AIM, LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
 import { noseUp } from '../entities/flight';
 import { aimAt } from '../entities/hose';
@@ -197,10 +197,18 @@ export class PlayerControls {
       fy = Math.sin(p.lookYaw);
     const c = s.camera.screenToWorld(s.camera.viewW / 2, s.camera.viewH / 2);
     const along = (c.x - f.x) * fx + (c.y - f.y) * fy;
-    // looking at your feet or the sky: aim straight ahead instead
-    const ok = along > 3 * M && along < 90 * M;
-    p.aimX = ok ? c.x : f.x + fx * 30 * M;
-    p.aimY = ok ? c.y : f.y + fy * 30 * M;
+    const { near, far } = AIM;
+    if (along > near * M && along < far * M) {
+      p.aimX = c.x;
+      p.aimY = c.y;
+    } else {
+      // at your feet or at the sky: straight ahead, under the middle of the screen (the camera stands over a shoulder)
+      const d = (p.lookPitch < 0 && along <= near * M ? near : far) * M;
+      const view = s.views.current;
+      const side = v || view.rig !== 'shoulder' ? 0 : view.foot.side * M;
+      p.aimX = f.x + fx * d - fy * side;
+      p.aimY = f.y + fy * d + fx * side;
+    }
   }
 
   /** Inside the fixed step: held direction keys move the player or drive the car. */

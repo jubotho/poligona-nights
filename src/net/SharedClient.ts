@@ -143,6 +143,8 @@ export class SharedClient {
   /** Each rendered frame: the others to where they were a moment ago, and what this player did to the server. */
   frame(dtReal: number): void {
     this.mirror.place(this.clock(), dtReal);
+    // who and what stands near a point is asked here too (the crosshair, steam on a fire): the grids as things are drawn
+    this.g.rebuildGrids();
     if (!this.pending.length && !this.intents.length) return;
     this.net.send({ t: 'cmd', seq: this.seq - this.pending.length, steps: this.pending, intents: this.intents });
     this.pending = [];

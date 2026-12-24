@@ -25,6 +25,8 @@ export const FROST = {
   gravity: 8,
   /** Where shots leave the hand (m above the ground), and how far a burst's snow sprays. */
   hand: 1.45,
+  /** What is thrown at someone flies at their chest (m above the ground). */
+  chest: 1.1,
   splash: 0.9,
 } as const;
 
@@ -38,6 +40,8 @@ export interface ThrowerDef {
   /** Shots a second at most, and whether holding the trigger keeps firing (else one a press). */
   rate: number;
   auto: boolean;
+  /** Seconds the arm goes back before a throw leaves the hand (0: a blaster, at once). */
+  windup: number;
   /** m/s, and the furthest it flies (m). */
   speed: number;
   range: number;
@@ -68,38 +72,38 @@ export interface ThrowerDef {
 
 export const THROWERS: ThrowerDef[] = [
   {
-    id: 'snowball', name: 'Снежна топка', kind: 'throw', rate: 2.6, auto: true, speed: 19, range: 32,
+    id: 'snowball', name: 'Снежна топка', kind: 'throw', windup: 0.24, rate: 2.6, auto: true, speed: 19, range: 32,
     cold: 0.5, freeze: 4, pellets: 1, spread: 0, load: 6, reload: 0.55, size: 0.22, color: '#f4fbff', zone: 0, price: 0, blurb: '',
   },
   // ---- frost blasters: toys of ice and glass, sold at Пламен's (src/data/shops.ts)
   {
-    id: 'flake', name: 'Снежинка', kind: 'blast', rate: 4, auto: false, speed: 40, range: 36,
+    id: 'flake', name: 'Снежинка', kind: 'blast', windup: 0, rate: 4, auto: false, speed: 40, range: 36,
     cold: 0.55, freeze: 3.5, pellets: 1, spread: 0, load: 8, reload: 0.4, size: 0.13, color: '#7fe3ff', zone: 0, price: 450, blurb: 'един точен изстрел',
     blaster: { body: '#e8f7ff', glow: '#3fd0ff', long: 0.32 },
   },
   {
-    id: 'blizzard', name: 'Виелица', kind: 'blast', rate: 11, auto: true, speed: 46, range: 32,
+    id: 'blizzard', name: 'Виелица', kind: 'blast', windup: 0, rate: 11, auto: true, speed: 46, range: 32,
     cold: 0.15, freeze: 3, pellets: 1, spread: 0, load: 40, reload: 0.09, size: 0.09, color: '#b4f2ff', zone: 0, price: 1600, blurb: 'та-та-та, малко студ всеки',
     blaster: { body: '#d8f0ff', glow: '#7af0ff', long: 0.55 },
   },
   {
-    id: 'avalanche', name: 'Лавина', kind: 'blast', rate: 1.4, auto: false, speed: 30, range: 13,
+    id: 'avalanche', name: 'Лавина', kind: 'blast', windup: 0, rate: 1.4, auto: false, speed: 30, range: 13,
     cold: 0.4, freeze: 4, pellets: 7, spread: 0.5, load: 4, reload: 0.9, size: 0.11, color: '#dff7ff', zone: 0, price: 1200, blurb: 'ветрило от лед отблизо',
     blaster: { body: '#f2fbff', glow: '#9fe8ff', long: 0.5 },
   },
   {
-    id: 'iceberg', name: 'Айсберг', kind: 'blast', rate: 0.8, auto: false, speed: 75, range: 70,
+    id: 'iceberg', name: 'Айсберг', kind: 'blast', windup: 0, rate: 0.8, auto: false, speed: 75, range: 70,
     cold: 1, freeze: 7, pellets: 1, spread: 0, load: 3, reload: 1.6, size: 0.2, color: '#4cc3ff', zone: 0, price: 2600, blurb: 'далеч и бавно, дълго замразява', ice: 1.6, engine: 4,
     blaster: { body: '#c9ecff', glow: '#1fa8ff', long: 0.75 },
   },
   // ---- what officers carry (never sold): a shorter freeze, enough to put the cuffs on
   {
-    id: 'police_frost', name: 'Полицейски лед', kind: 'blast', rate: 1, auto: false, speed: 30, range: 20,
+    id: 'police_frost', name: 'Полицейски лед', kind: 'blast', windup: 0, rate: 1, auto: false, speed: 30, range: 20,
     cold: 0.5, freeze: 2.4, pellets: 1, spread: 0, load: 99, reload: 1, size: 0.12, color: '#6fa8ff', zone: 0, price: 0, blurb: '',
     blaster: { body: '#e3ecff', glow: '#4d8dff', long: 0.4 },
   },
   {
-    id: 'snowbomb', name: 'Снежна бомба', kind: 'throw', rate: 0.7, auto: false, speed: 16, range: 26,
+    id: 'snowbomb', name: 'Снежна бомба', kind: 'throw', windup: 0.36, rate: 0.7, auto: false, speed: 16, range: 26,
     cold: 1, freeze: 5, pellets: 1, spread: 0, load: 2, reload: 6, size: 0.34, color: '#ffffff', zone: 4.5, price: 900, blurb: 'замразява всички наоколо', ice: 4,
   },
 ];

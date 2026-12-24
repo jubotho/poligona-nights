@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchAll } from './Batches';
 import { box, mat } from './parts';
+import { AT } from './throwMotion';
 import { S } from './util';
 
 /** People are drawn a little larger than life so they read from the camera's height. */
@@ -73,9 +74,24 @@ export interface Pose {
   lying: boolean;
   /** In a jump: legs tucked, arms up. */
   air: boolean;
+  /** How the arms hold or throw something (`ThrowMotion.pose`); left out: they swing. */
+  arms?: readonly number[];
 }
 
 export function posePerson(v: PersonView, x: number, y: number, angle: number, p: Pose): void {
+  poseBody(v, x, y, angle, p);
+  if (!p.arms || p.lying) return;
+  // each arm is one box: it points from the shoulder at where its hand is
+  for (const [arm, at, hold] of [[v.armR, AT.hand, AT.hold], [v.armL, AT.other, AT.otherHold]] as const) {
+    const w = p.arms[hold]!;
+    arm.rotation.z += (Math.atan2(p.arms[at]!, SHOULDER - p.arms[at + 1]!) - arm.rotation.z) * w;
+  }
+}
+
+/** A shoulder's height (m), as `throwMotion.ts` measures a body. */
+const SHOULDER = 1.42;
+
+function poseBody(v: PersonView, x: number, y: number, angle: number, p: Pose): void {
   v.group.position.set(x * S, 0, y * S);
   v.group.rotation.y = -angle;
   if (p.lying) {

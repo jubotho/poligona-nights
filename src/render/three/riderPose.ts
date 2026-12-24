@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aim, reach } from './limbs';
 
 /**
  * A real body sat on a motorbike (`bikeModel.ts`): the hips on the seat, the back bent
@@ -43,22 +44,16 @@ export function riderBones(root: THREE.Object3D): RiderBones | null {
 
 const v1 = new THREE.Vector3(),
   v2 = new THREE.Vector3(),
-  v3 = new THREE.Vector3(),
   v4 = new THREE.Vector3(),
   v5 = new THREE.Vector3();
 const q1 = new THREE.Quaternion(),
-  q2 = new THREE.Quaternion(),
   q3 = new THREE.Quaternion();
 const m1 = new THREE.Matrix4();
 const fwd = new THREE.Vector3(),
   up = new THREE.Vector3(),
   right = new THREE.Vector3();
 // kept for the poses, so a rider costs no garbage a frame
-const pa = new THREE.Vector3(),
-  pb = new THREE.Vector3(),
-  pc = new THREE.Vector3(),
-  elbow = new THREE.Vector3(),
-  spineAt = new THREE.Vector3(),
+const spineAt = new THREE.Vector3(),
   chest = new THREE.Vector3(),
   joint = new THREE.Vector3(),
   shoulder = new THREE.Vector3(),
@@ -68,42 +63,6 @@ const pa = new THREE.Vector3(),
   pole = new THREE.Vector3(),
   peg = new THREE.Vector3();
 const grips = [new THREE.Vector3(), new THREE.Vector3()];
-
-/** Turns `bone` so the point `from` (world) it carries comes to lie towards `to` (world). */
-function aim(bone: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3): void {
-  const at = bone.getWorldPosition(v1);
-  const a = v2.copy(from).sub(at);
-  const b = v3.copy(to).sub(at);
-  if (a.lengthSq() < 1e-10 || b.lengthSq() < 1e-10) return;
-  q1.setFromUnitVectors(a.normalize(), b.normalize());
-  bone.getWorldQuaternion(q2);
-  q2.premultiply(q1);
-  bone.parent!.getWorldQuaternion(q3).invert();
-  bone.quaternion.copy(q3.multiply(q2));
-  bone.updateMatrixWorld(true);
-}
-
-/** A limb of two bones reaching for `target`, its middle joint bent towards `pole` (a direction). */
-function reach(chain: [THREE.Bone, THREE.Bone, THREE.Bone], target: THREE.Vector3, bend: THREE.Vector3): void {
-  const [a, b, c] = chain;
-  a.getWorldPosition(pa);
-  b.getWorldPosition(pb);
-  c.getWorldPosition(pc);
-  const l1 = pa.distanceTo(pb),
-    l2 = pb.distanceTo(pc);
-  const toT = v4.copy(target).sub(pa);
-  const d = Math.min(Math.max(toT.length(), Math.abs(l1 - l2) + 1e-3), l1 + l2 - 1e-3);
-  const n = toT.normalize();
-  // the bend: the pole's part across the reach
-  const q = v5.copy(bend).addScaledVector(n, -bend.dot(n));
-  if (q.lengthSq() < 1e-8) q.set(0, 1, 0).addScaledVector(n, -n.y);
-  q.normalize();
-  const cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d);
-  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-  elbow.copy(pa).addScaledVector(n, l1 * cosA).addScaledVector(q, l1 * sinA);
-  aim(a, pb, elbow);
-  aim(b, c.getWorldPosition(pc), target);
-}
 
 /**
  * Sits the body (`root`, its bones posed by the mixer this frame) on the bike. `facing` is

@@ -3,6 +3,7 @@ import { clamp } from '../core/math';
 import type { WorldMap } from '../world/WorldMap';
 import type { DiagReading } from './Diagnostics';
 import { ArrestBar } from './hud/ArrestBar';
+import { Crosshair } from './hud/Crosshair';
 import { FrostHud } from './hud/FrostHud';
 import { DiagPanel } from './hud/DiagPanel';
 import { DialogBox } from './hud/DialogBox';
@@ -45,6 +46,7 @@ export class HudRenderer {
   private readonly status: StatusHud;
   private readonly arrest: ArrestBar;
   private readonly frost: FrostHud;
+  readonly crosshair: Crosshair;
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly statsPage: StatsPage;
@@ -61,6 +63,7 @@ export class HudRenderer {
     this.status = new StatusHud(this.k);
     this.arrest = new ArrestBar(this.k);
     this.frost = new FrostHud(this.k);
+    this.crosshair = new Crosshair(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.statsPage = new StatsPage(this.k);
@@ -125,6 +128,7 @@ export class HudRenderer {
     const s = this.status;
     s.vignettes(c, me, w, h);
     this.frost.draw(c, me, w, h);
+    this.crosshair.draw(c, me);
     s.gpsArrow(c, me, w, h);
     s.prompt(c, me, w);
     if (!me.dialog.active) this.sight.draw(c, me, w, h);

@@ -40,7 +40,8 @@
   stop (a deploy) writes everyone first.
 - **A paused player in the shared world** (paused, on the map or in photo mode: the server
   hears only `halt`) stands still and solid, and the police leave them be: races will need a
-  paused player to be a ghost, and in freeze tag one paused can still be frozen.
+  paused player to be a ghost, in freeze tag one paused can still be frozen, and a
+  browser is not told who is paused: its crosshair closes on them though a snowball flies by.
 - **A browser's line can lie about where it comes from.** The address, country and city on a
   line of `/api/diag` are what the CDN passes on; the machine answers on its own name too, so a
   request sent round the CDN can claim any. Fine for finding slow devices, not for telling
@@ -48,6 +49,11 @@
 - **The server sees a player from their hero or car** (`viewCone`, along where they look):
   photo mode's camera, up to `PHOTO.orbit` metres off, is told only by where it looks
   (`look`), so from a camera stood far back a car or a person may be seen to appear or go.
+- **Another player's arm is not told going back.** A browser knows their throw from the shot
+  (`ShotRow`), so of other players it draws the arm coming over but not the wind-up, and a
+  blaster in their hands points level: their trigger and how high they look would be two more
+  numbers in the player's row. An officer's frost comes from an empty hand: `Throwers3D` holds
+  players only.
 - **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
   the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only

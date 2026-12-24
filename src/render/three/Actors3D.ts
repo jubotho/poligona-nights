@@ -30,6 +30,8 @@ import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
 import type { PersonView } from './personModel';
+import { Throwers3D } from './Throwers3D';
+import type { Held } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { S } from './util';
@@ -130,6 +132,10 @@ export class Actors3D {
 
   /** Draw the viewer's own hero (not when the camera is in the hero's eyes). */
   showBody = true;
+  /** The camera, while it is in the eyes of the viewer's own hero: their arms are drawn on it. */
+  eyes: THREE.Camera | null = null;
+  /** What the players hold and how they throw it. */
+  readonly throwers = new Throwers3D();
   /** The room the camera is in ('' = the street): only what is there is drawn. */
   space = '';
 
@@ -320,6 +326,7 @@ export class Actors3D {
     this.stats.vehicles = nv;
     this.stats.npcs = nn;
 
+    this.throwers.begin(me, dt);
     // ---- the players: every hero in the world, the viewer's own only when the camera is not in its eyes
     for (const s of me.g.slots) {
       const p = s.player;
@@ -341,11 +348,21 @@ export class Actors3D {
         this.group.add(chute);
       }
       if (chute) chute.visible = open;
-      if (!pv.group.visible) continue;
+      const armed = !p.vehicle && !p.dead && !p.fling && !open;
+      if (!pv.group.visible) {
+        // through their own eyes: the arms alone, and what is in the hand even while the real body is not there to have any
+        if (s !== me || !this.eyes || !armed) continue;
+        const held = this.arms(s, me, x, y, 0, p.rangle(alpha), REAL_PEOPLE.scale, this.eyes);
+        const speed = Math.hypot(p.vx, p.vy) / M;
+        this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, 0, p.rangle(alpha), speed, cx, cy, false, p.airborne || p.frost.frozen > 0).m.held = held;
+        continue;
+      }
       const fl = this.flung(s, p.fling?.phase, time);
-      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
+      const feet = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      const held = armed ? this.arms(s, me, x, y, feet, p.rangle(alpha), REAL_PEOPLE.scale, null) : null;
+      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne, ...(held ? { arms: held.motion.pose } : {}) });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      pv.group.position.y = feet;
       if (chute && open) {
         // it sways a little, each one in its own time
         chute.position.set(x * S, pv.group.position.y, y * S);
@@ -358,6 +375,7 @@ export class Actors3D {
         const iced = p.frost.frozen > 0;
         const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl || iced ? 0 : speed, cx, cy, false, p.airborne || iced);
         c.m.fling = fl;
+        c.m.held = held;
       }
     }
     // the nearest people drawn real, in place of their boxes
@@ -535,6 +553,14 @@ export class Actors3D {
     }
   }
 
+  private readonly feet = new THREE.Vector3();
+  private arms(s: Slot, me: Slot, x: number, y: number, feet: number, yaw: number, size: number, eyes: THREE.Camera | null): Held {
+    return this.throwers.arms(s, me, this.feet.set(x * S, feet, y * S), yaw, size, eyes);
+  }
+
+  /** The middle of a ball `r` m in radius in the hand of a player who holds something (into `out`): the real body's palm, else about there. */
+  readonly palm = (h: Held, s: Slot, r: number, out: THREE.Vector3): THREE.Vector3 => this.real?.hand(s, r, out) ?? Throwers3D.hand(h, out);
+
   /** How long a thrown person has been in their throw's phase (the view's own clock), or null. */
   private flung(key: object, phase: FlingPhase | undefined, time: number): { phase: FlingPhase; t: number } | null {
     if (!phase) {
@@ -569,7 +595,7 @@ export class Actors3D {
   ): Candidate {
     let c = this.cands[this.ncand];
     if (!c) {
-      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null } };
+      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null } };
       this.cands.push(c);
     }
     c.key = key;
@@ -587,6 +613,7 @@ export class Actors3D {
     m.indoor = !!this.space;
     m.ride = null;
     m.fling = null;
+    m.held = null;
     this.candViews[this.ncand] = hide;
     this.ncand++;
     return c;
