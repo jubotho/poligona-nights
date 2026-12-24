@@ -387,8 +387,8 @@ export const SOFIA_CARS: VehicleDef[] = [
     drive: { mass: 1422, maxSpeed: 65, accel: 17.3, grip: 36, driftGrip: 9, health: 115, engine: { idle: 68, range: 360, rough: 0.14, gears: 7, crackle: 0.85, loud: 1.45 } },
   }),
   car({
-    // The drift car parked beside every player (WORLD_CONFIG.starterVehicle.beside): one of a kind,
-    // never in traffic. S15 Spec-R: 4445 × 1695 × 1285 mm, wheelbase 2525 mm, a turbo four
+    // The drift car (it stood beside every player, `starterVehicle.beside`, until the bumper car):
+    // one of a kind, never in traffic nor sold. S15 Spec-R: 4445 × 1695 × 1285 mm, wheelbase 2525 mm, a turbo four
     // built up for drifting: a big angle kit (`steer`), loose on the throttle (`drift`).
     id: 's15drift', name: 'Nissan Silvia S15 за дрифт', size: 'super', dims: [4.445, 1.695, 1.285, 2.525], weight: 0, recorded: 's2000',
     colors: ['#e0115f'],

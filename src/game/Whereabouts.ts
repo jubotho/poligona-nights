@@ -76,7 +76,7 @@ export class Whereabouts {
       const car = bought ?? use.moveHomeCar(c.vehicle, c.color, { x, y, angle: at.angle });
       if (car) use.enter(car);
     }
-    // their drift car comes beside them, wherever they come back
+    // their second car comes beside them, wherever they come back
     use.parkBesideCar();
   }
 }

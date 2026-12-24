@@ -2,6 +2,8 @@ import type { RoadClass } from '../world/OsmParser';
 import type { BikeStyle } from './bikes';
 import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
+import { BUMPER_CARS } from './bumperCars';
+import type { BumperDef } from './bumperCars';
 import type { PlaneStyle } from './planes';
 import { SOFIA_PLANES } from './planes';
 import type { VehicleClass } from './quests';
@@ -109,6 +111,11 @@ export interface VehicleDef {
    * Its `width` is its fuselage's, `maxSpeed` its top speed level, `accel` its engines' pull.
    */
   plane?: PlaneStyle;
+  /**
+   * A bumper car (`src/data/bumperCars.ts`): it throws off what it runs into and hardly feels it
+   * (`systems/Bumpers.ts`), and is drawn as one, its driver in the open (`render/three/bumperModel.ts`).
+   */
+  bumper?: BumperDef;
   /**
    * How it is driven in traffic, where it differs from a car's: its share of the road's
    * speed (`cruise`, and `busy` on a busy road: `WORLD_CONFIG.ambient.busyRoads`), how
@@ -344,8 +351,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES];
+/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes and bumper cars. */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

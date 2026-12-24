@@ -24,8 +24,8 @@ export function partsOf(def: VehicleDef): readonly number[] {
   let list = owned.get(def);
   if (!list) {
     const kind = def.style.shape?.kind ?? 'box';
-    // a motorbike has none of a car's parts
-    list = def.bike ? [] : CAR_PARTS.parts
+    // a motorbike and a bumper car have none of a car's parts
+    list = def.bike || def.bumper ? [] : CAR_PARTS.parts
       .map((p, i) => ((!p.kinds || p.kinds.includes(kind)) && (!p.needs || p.needs.some((f) => def.features.includes(f))) ? i : -1))
       .filter((i) => i >= 0);
     owned.set(def, list);

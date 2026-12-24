@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M, clamp } from '../core/math';
+import { bumpWeight, partingSpeed, shakeOf } from './Bumpers';
 import { Hitches } from './Hitches';
 
 /** A car slower than this (px/s) is solid to people; a faster one passes through them. */
@@ -335,12 +336,12 @@ export class PhysicsSystem {
     if (this.mode === 'live') {
       this.onKnock?.(x, y);
       const mine = this.feel?.player.vehicle;
-      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55);
+      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55 * shakeOf(mine));
       return;
     }
     // felt by everyone in either car, those riding along too
-    for (const s of g.inCar(v)) s.camera.addTrauma(k * 0.55);
-    if (other) for (const s of g.inCar(other)) s.camera.addTrauma(k * 0.55);
+    for (const s of g.inCar(v)) s.camera.addTrauma(k * 0.55 * shakeOf(v));
+    if (other) for (const s of g.inCar(other)) s.camera.addTrauma(k * 0.55 * shakeOf(other));
   }
 
   /**
@@ -422,10 +423,15 @@ export class PhysicsSystem {
     const ma = a.mass * (a.wreck ? 3 : 1),
       mb = b.mass * (b.wreck ? 3 : 1);
     const total = ma + mb;
-    a.x -= m.nx * m.depth * (mb / total);
-    a.y -= m.ny * m.depth * (mb / total);
-    b.x += m.nx * m.depth * (ma / total);
-    b.y += m.ny * m.depth * (ma / total);
+    // in the knock itself a bumper car counts as far heavier than what it meets (systems/Bumpers.ts)
+    const ka = bumpWeight(a, ma, b, mb),
+      kb = bumpWeight(b, mb, a, ma);
+    const ia = ka === ma ? a.inertia : (a.inertia * ka) / a.mass,
+      ib = kb === mb ? b.inertia : (b.inertia * kb) / b.mass;
+    a.x -= m.nx * m.depth * (kb / (ka + kb));
+    a.y -= m.ny * m.depth * (kb / (ka + kb));
+    b.x += m.nx * m.depth * (ka / (ka + kb));
+    b.y += m.ny * m.depth * (ka / (ka + kb));
 
     const rax = cx - a.x,
       ray = cy - a.y,
@@ -444,18 +450,18 @@ export class PhysicsSystem {
       intoB = -(vbx * m.nx + vby * m.ny);
     const ran = rax * m.ny - ray * m.nx,
       rbn = rbx * m.ny - rby * m.nx;
-    const denom = 1 / ma + 1 / mb + (ran * ran) / a.inertia + (rbn * rbn) / b.inertia;
-    const j = (-(1 + 0.25) * vn) / denom;
-    this.impulse(a, -j * (a.mass / ma), m.nx, m.ny, rax, ray);
-    this.impulse(b, j * (b.mass / mb), m.nx, m.ny, rbx, rby);
+    const denom = 1 / ka + 1 / kb + (ran * ran) / ia + (rbn * rbn) / ib;
+    const j = (partingSpeed(a, b, -vn, 0.25) - vn) / denom;
+    this.impulse(a, -j * (a.mass / ka), m.nx, m.ny, rax, ray);
+    this.impulse(b, j * (b.mass / kb), m.nx, m.ny, rbx, rby);
     const tx = -m.ny,
       ty = m.nx;
     const vt = rvx * tx + rvy * ty;
     const rat = rax * ty - ray * tx,
       rbt = rbx * ty - rby * tx;
-    const jt = clamp(-vt / (1 / ma + 1 / mb + (rat * rat) / a.inertia + (rbt * rbt) / b.inertia), -0.3 * j, 0.3 * j);
-    this.impulse(a, -jt * (a.mass / ma), tx, ty, rax, ray);
-    this.impulse(b, jt * (b.mass / mb), tx, ty, rbx, rby);
+    const jt = clamp(-vt / (1 / ka + 1 / kb + (rat * rat) / ia + (rbt * rbt) / ib), -0.3 * j, 0.3 * j);
+    this.impulse(a, -jt * (a.mass / ka), tx, ty, rax, ray);
+    this.impulse(b, jt * (b.mass / kb), tx, ty, rbx, rby);
 
     const impact = -vn;
     const angle = Math.atan2(m.ny, m.nx);

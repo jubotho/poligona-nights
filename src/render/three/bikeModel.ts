@@ -440,8 +440,8 @@ function rakeLocal(rake: THREE.Object3D, turn: THREE.Object3D, p: THREE.Vector3)
   return rake.parent!.localToWorld(p.clone());
 }
 
-/** The rider far off: a jacket, jeans, gloves and boots between the seat, the pegs and the grips. Returns where the helmet goes. */
-function riderBoxes(parent: THREE.Object3D, seat: THREE.Vector3, pegs: THREE.Vector3[], grips: THREE.Object3D[], turn: THREE.Object3D, tuck: number): THREE.Vector3 {
+/** A rider or an open car's driver far off: a jacket and jeans between the seat, the pegs and the grips. Returns where the head goes. */
+export function riderBoxes(parent: THREE.Object3D, seat: THREE.Vector3, pegs: THREE.Vector3[], grips: THREE.Object3D[], turn: THREE.Object3D, tuck: number): THREE.Vector3 {
   const jacket = '#2b2d31',
     jeans = '#2f3b52';
   const hip = seat.clone().setY(seat.y + 0.1);

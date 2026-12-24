@@ -12,6 +12,8 @@ import { MOTORBIKES } from '../../data/bikes';
 import { bikeLean, wheelieOf } from '../../entities/bikeRide';
 import type { FlingPhase } from '../../entities/Fling';
 import type { BikeView } from './bikeModel';
+import { poseBumper } from './bumperModel';
+import type { BumperView } from './bumperModel';
 import { PLANE_GROUND } from './planeModel';
 import type { PlaneView } from './planeModel';
 import { PLANES } from '../../data/planes';
@@ -67,6 +69,13 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
     drop(view);
     views.delete(k);
   }
+}
+
+/** The real body at the wheel of an open vehicle: the hero's for a player, one of its driver's kind otherwise. */
+function driverBody(v: Vehicle): Candidate['body'] {
+  if (v.driver === 'player') return REAL_PEOPLE.hero;
+  const list = bodiesFor(v.driverType || v.def.driver);
+  return list[v.id % list.length]!;
 }
 
 /**
@@ -187,6 +196,7 @@ export class Actors3D {
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
+      if (view3.bumper) this.sitIn(view3, view3.bumper, v, me, dt, cx, cy, x, y);
       if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, under);
       if (view3.hose) poseHose(view3.hose, v, alpha);
       if (v.dentRev !== view3.dentRev && !pressed) {
@@ -478,12 +488,21 @@ export class Actors3D {
     bv.boxes.visible = bv.helmet.visible = shown;
     if (!shown || !this.real) return;
     view3.group.updateMatrixWorld(true);
-    const body = v.driver === 'player' ? REAL_PEOPLE.hero : bodiesFor(v.driverType || d.driver)[v.id % bodiesFor(v.driverType || d.driver).length]!;
-    const c = this.candidate(v, body, bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
+    const c = this.candidate(v, driverBody(v), bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
     c.m.ride = bv.ride ??= { frame: bv.body, seat: bv.seat, pegs: bv.pegs, grips: bv.grips, tuck: bv.style.tuck, scale: RIDER_SCALE, head: new THREE.Vector3() };
     const r = (this.riders[this.nriders++] ??= { bike: bv, at: 0 });
     r.bike = bv;
     r.at = this.ncand - 1;
+  }
+
+  /** A bumper car's wheels rolling, and its driver in the open: a real body near the camera, boxes further off. */
+  private sitIn(view3: VehicleView, b: BumperView, v: Vehicle, me: Slot, dt: number, cx: number, cy: number, x: number, y: number): void {
+    poseBumper(b, v, dt);
+    const shown = v.occupied && !v.wreck && (v !== me.player.vehicle || this.showBody);
+    b.boxes.visible = shown;
+    if (!shown || !this.real) return;
+    view3.group.updateMatrixWorld(true);
+    this.candidate(v, driverBody(v), b.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false).m.ride = b.ride;
   }
 
   /**
