@@ -1,3 +1,4 @@
+import type { DailyIssue } from '../data/daily';
 import type { Action } from '../core/InputManager';
 import type { StatsTold } from './statsTold';
 import type { DialogNode } from '../data/dialogs';
@@ -170,6 +171,8 @@ export interface Me {
   title?: string;
   garage?: GarageCar[];
   intel?: IntelMarker[];
+  /** The daily paper's issue: with the first snapshot, and when a new one comes out. */
+  issue?: DailyIssue;
 }
 
 export interface Snapshot {

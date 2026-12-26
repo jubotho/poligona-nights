@@ -1,0 +1,211 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { AudioSynth } from '../src/core/AudioSynth';
+import { InputManager } from '../src/core/InputManager';
+import { DAILY_ISSUES, dailyQuestId } from '../src/data/daily';
+import type { DailyIssue } from '../src/data/daily';
+import type { DialogNode } from '../src/data/dialogs';
+import { Game } from '../src/Game';
+import { issueProblems } from '../src/game/issueCheck';
+import type { Slot } from '../src/game/Slot';
+import { parseOsm } from '../src/world/OsmParser';
+import type { OsmData } from '../src/world/OsmParser';
+import { WorldMap } from '../src/world/WorldMap';
+import { DailyIssues } from '../server/dailyIssues';
+import { toIssue } from '../scripts/writers/daily/draft';
+import { parseFeed } from '../scripts/writers/daily/feeds';
+import { Ledger } from '../scripts/writers/daily/ledger';
+import { wordProblems } from '../scripts/writers/daily/words';
+
+const LAST = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
+/** The last issue as if written for another day, changed by `edit`. */
+function issueOf(date: string, edit: (issue: DailyIssue) => void = () => {}): DailyIssue {
+  const issue = JSON.parse(JSON.stringify(LAST).replaceAll(LAST.date, date)) as DailyIssue;
+  edit(issue);
+  return issue;
+}
+
+/** The last thing said in the first talk an issue has. */
+function talkOf(i: DailyIssue): DialogNode {
+  const nodes = Object.values(i.missions.flatMap((m) => m.dialogs ?? [])[0]!.nodes);
+  return nodes[nodes.length - 1]!;
+}
+
+let world: WorldMap;
+beforeAll(() => {
+  const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
+  world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
+});
+function player(): Slot {
+  const s = new Game(world, new AudioSynth(), 5).addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+  s.state = 'playing';
+  return s;
+}
+const finish = (s: Slot): void => s.bus.emit('QUEST_COMPLETED', { quest: s.quests.active!.def.id, reward: 0 } as never);
+
+describe('an issue that comes as a file', () => {
+  it('is held to what the paper may use', () => {
+    expect(issueProblems(LAST).join('\n')).toBe('');
+    const broken: [RegExp, (i: DailyIssue) => void][] = [
+      [/missions/, (i) => i.missions.pop()],
+      [/no such action "giveCash"/, (i) => (i.missions[0]!.quest.steps[0]!.onStart = [{ do: 'giveCash', amount: 9 }])],
+      [/spawnVehicle: its vehicle/, (i) => (i.missions[0]!.quest.steps[0]!.onStart = [{ do: 'spawnVehicle', tag: 'x', vehicle: 'toString', at: i.missions[0]!.quest.steps[0]!.at! }])],
+      [/spawnNpc: its npc/, (i) => (i.missions[0]!.quest.steps[0]!.onStart = [{ do: 'spawnNpc', tag: 'x', npc: 'cop', at: i.missions[0]!.quest.steps[0]!.at! }])],
+      [/spawnPickup: its pickup/, (i) => (i.missions[0]!.quest.steps[0]!.onStart = [{ do: 'spawnPickup', tag: 'x', pickup: 'cash_big', at: i.missions[0]!.quest.steps[0]!.at! }])],
+      [/dialogs: a list/, (i) => ((i.missions[0] as { dialogs: unknown }).dialogs = 5)],
+      [/a talk is wrong/, (i) => (talkOf(i).choices![0]!.next = 'toString')],
+      [/a talk is wrong/, (i) => Object.assign(talkOf(i), { choices: undefined, next: 'n0' })],
+      [/a talk is wrong/, (i) => (talkOf(i).effects = [{ do: 'giveCash', amount: 9 }])],
+      [/reward/, (i) => (i.missions[1]!.quest.reward = 1e9)],
+      [/giver/, (i) => (i.missions[1]!.quest.giver = 'nobody')],
+      [/type is wrong/, (i) => ((i.missions[2]!.quest.steps[0] as { type: string }).type = 'STEAL_VEHICLE')],
+      [/at is wrong/, (i) => (i.missions[2]!.quest.steps[0]!.at = { kind: 'rel', u: 0, v: 0 })],
+      [/withNpc 'ghost'/, (i) => ((i.missions[2]!.quest.steps[1] as { withNpc: string }).withNpc = 'ghost')],
+      [/source/, (i) => (i.missions[3]!.source.url = 'javascript:alert(1)')],
+      [/its id is/, (i) => (i.missions[4]!.quest.id = 'tsarigradsko_boost')],
+    ];
+    for (const [what, edit] of broken) expect(issueProblems(issueOf('2027-01-05', edit)).join('\n')).toMatch(what);
+    for (const junk of [null, 5, {}, { date: '2027-01-05', missions: [null, 1, 2, 3, 4] }]) expect(issueProblems(junk).length).toBeGreaterThan(0);
+  });
+
+  describe('in the folder the server looks in', () => {
+    let dir = '';
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'issues-'));
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      rmSync(dir, { recursive: true });
+      vi.restoreAllMocks();
+    });
+    const put = (date: string, text = JSON.stringify(issueOf(date))): void => writeFileSync(join(dir, `${date}.json`), text);
+
+    it('comes out at midnight in Sofia, not before', async () => {
+      const g = player().g;
+      let now = new Date('2027-01-04T21:59:00Z');
+      const paper = new DailyIssues(dir, g, () => now);
+      put('2027-01-05');
+      await paper.look();
+      expect(g.issue.date).toBe(LAST.date);
+      now = new Date('2027-01-04T22:00:00Z');
+      await paper.look();
+      expect(g.issue.date).toBe('2027-01-05');
+    });
+
+    it('stays out when it is broken: the newest whole one is taken, and nothing is thrown', async () => {
+      const g = player().g;
+      put('2027-01-05');
+      put('2027-01-06', '{ "date": "2027-01-06", "missions": [');
+      put('2027-01-07', JSON.stringify(issueOf('2027-01-05')));
+      await new DailyIssues(dir, g, () => new Date('2027-01-08T10:00:00Z')).look();
+      expect(g.issue.date).toBe('2027-01-05');
+      expect(vi.mocked(console.error)).toHaveBeenCalledTimes(2);
+      await new DailyIssues(join(dir, 'gone'), g).look();
+    });
+  });
+});
+
+describe('a new issue while they play', () => {
+  const NEW = '2027-01-05';
+  it('lets the mission being played end, which counts for no stamp of the new one, then leads on', () => {
+    const s = player();
+    s.daily.enter();
+    s.daily.start('quick');
+    s.g.publish(issueOf(NEW));
+    const old = dailyQuestId(LAST.date, 'quick');
+    expect(s.quests.active?.def.id).toBe(old);
+    expect(s.daily.next).toBe('quick');
+    (s.quests as { active: unknown }).active = null;
+    s.bus.emit('QUEST_COMPLETED', { quest: old } as never);
+    expect(s.daily.count).toBe(0);
+    s.messages.banner = null;
+    s.daily.update(100);
+    expect(s.quests.active?.def.id).toBe(dailyQuestId(NEW, 'quick'));
+    finish(s);
+    expect(s.daily.count).toBe(1);
+  });
+
+  it('leaves alone who had given the missions up, and each player to their own', () => {
+    const s = player();
+    const other = s.g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    other.state = 'playing';
+    s.daily.enter();
+    other.daily.enter();
+    s.daily.drop();
+    s.g.publish(issueOf(NEW));
+    expect([s.daily.next, other.daily.next]).toEqual(['', 'quick']);
+    expect(s.daily.stateOf('quick')).toBe('open');
+  });
+});
+
+describe('what the writer hands in', () => {
+  const news = [0, 1, 2, 3, 4].map((n) => ({ title: `Новина ${n}`, about: '', url: `https://a.bg/${n}`, source: 'a.bg', day: '2027-01-04' }));
+  const city = { byId: (id: unknown) => (id === 7 ? { id: 7, name: 'бл. 7' } : null) } as never;
+  const draft = (kind: string, n: number): Record<string, unknown> => ({
+    kind, news: n, headline: 'Истинско заглавие от вчера', title: 'Мисия', tagline: 'Иди и виж.', giver: 'zhoro', reward: 300,
+    places: { home: { place: 7 }, yard: { place: 7, dist: 10, bearing: 90, snap: 'open' } },
+    talks: { hello: { speaker: 'zhoro', lines: ['Здрасти!', 'Готово.'], answer: 'Ясно' } },
+    steps: [{ type: 'TALK_TO_NPC', tag: 'z', dialog: 'hello', text: 'Говори с Жоро', onStart: [{ do: 'spawnNpc', tag: 'z', npc: 'civilian', at: '$yard' }] }, { type: 'GO_TO_LOCATION', at: '$home', radius: 10, text: 'Иди до {place}' }],
+    completeText: 'Браво!', failText: 'Друг път.',
+  });
+  const all = (): Record<string, unknown>[] => ['big', 'quick', 'drive', 'person', 'riddle'].map(draft);
+
+  it('becomes an issue the game can play, in the order of the page, its news and places by their numbers', () => {
+    const { issue, problems } = toIssue(all(), '2027-01-05', news, city);
+    expect(problems).toEqual([]);
+    expect(issueProblems(issue)).toEqual([]);
+    expect(wordProblems(issue!)).toEqual([]);
+    expect(issue!.missions[0]!.source).toEqual({ name: 'a.bg', url: 'https://a.bg/1' });
+    expect(issue!.missions[0]!.quest.steps[1]!.at).toEqual({ kind: 'landmark', name: 'бл. 7', id: 7, snap: 'curb' });
+  });
+
+  it('is sent back with what is wrong: a made-up place, news or talk, one story twice, a word out of place', () => {
+    const wrong = (edit: (d: Record<string, unknown>[]) => void): string => {
+      const d = all();
+      edit(d);
+      return toIssue(d, '2027-01-05', news, city).problems.join('\n');
+    };
+    expect(wrong((d) => (d[0]!.places = { home: { place: 8 }, yard: { place: 7 } }))).toMatch(/no place number 8/);
+    expect(wrong((d) => (d[0]!.news = 99))).toMatch(/no item number 99/);
+    expect(wrong((d) => (d[0]!.news = 1))).toMatch(/different item/);
+    expect(wrong((d) => (d[0]!.talks = {}))).toMatch(/none of its talks/);
+    expect(wrong((d) => d.pop())).toMatch(/one of each kind/);
+    expect(toIssue('all', '2027-01-05', news, city).issue).toBeNull();
+    const { issue } = toIssue(all(), '2027-01-05', news, city);
+    issue!.missions[0]!.quest.title = 'Go {place}';
+    issue!.missions[1]!.quest.completeText = 'Ето ти бира!';
+    expect(wordProblems(issue!).join('\n')).toMatch(/Latin[\s\S]*бира/);
+  });
+});
+
+describe('the money of the paper', () => {
+  it('is counted before it is spent, stays counted when an answer never comes, and holds over all tries', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ledger-'));
+    const open = (): Ledger => new Ledger(join(dir, 'ledger.json'), { issue: 3, month: 5, tries: 2 }, '2027-01-05', '2027-01');
+    const first = open();
+    first.tried();
+    first.reserve(1)(0.25);
+    first.reserve(1);
+    const second = open();
+    expect([second.spent, second.spentInMonth, second.mayTry]).toEqual([1.25, 1.25, true]);
+    expect(() => second.reserve(2)).toThrow(/this issue/);
+    second.tried();
+    expect(open().mayTry).toBe(false);
+    const next = new Ledger(join(dir, 'ledger.json'), { issue: 30, month: 5, tries: 2 }, '2027-01-06', '2027-01');
+    expect(() => next.reserve(4)).toThrow(/this month/);
+    rmSync(dir, { recursive: true });
+  });
+});
+
+describe('the news', () => {
+  it('are read from a feed by Sofia\'s day, with their tags and entities gone, and what is no news left out', () => {
+    const item = (title: string, link: string, at: string): string => `<item><title>${title}</title><link>${link}</link><description><![CDATA[<p>Три &quot;коли&quot;</p>]]></description><pubDate>${at}</pubDate></item>`;
+    const xml = `<rss>${item('<![CDATA[Трамвай &amp; сняг]]>', 'https://a.bg/1', 'Sat, 26 Dec 2026 22:30:00 GMT')}${item('Без връзка', 'javascript:1', 'Sat, 26 Dec 2026 10:00:00 GMT')}${item('Без дата', 'https://a.bg/2', '')}</rss>`;
+    expect(parseFeed(xml, 'a.bg')).toEqual([{ title: 'Трамвай & сняг', about: 'Три "коли"', url: 'https://a.bg/1', source: 'a.bg', day: '2026-12-27' }]);
+  });
+});

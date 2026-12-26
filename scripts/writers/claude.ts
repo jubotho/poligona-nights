@@ -16,7 +16,7 @@ export const MODEL = 'claude-opus-5-5';
 const PRICE = { input: 4, output: 20, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2, batch: 0.5 };
 
 /** The key, from the environment or `.env.local` (here, or in the checkout this worktree belongs to). */
-function apiKey(): string {
+export function apiKey(): string {
   if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
   for (const home of [...new Set([process.cwd(), mainCheckout()])]) {
     const file = join(home, '.env.local');

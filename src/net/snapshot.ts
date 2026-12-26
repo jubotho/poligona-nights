@@ -238,6 +238,7 @@ export class Snapshots {
     if (!d.node) this.sent.delete('node');
     if (!this.same('path', s.gps.path)) me.path = s.gps.path.map((pt) => [r1(pt.x), r1(pt.y)]);
     if (!this.same('intel', s.intel)) me.intel = s.intel;
+    if (!this.same('issue', g.issue)) me.issue = g.issue;
     const completed = [...s.quests.completed];
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;

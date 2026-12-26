@@ -91,9 +91,12 @@
   headless on the city's map by hand. A run of the story on the city's map would check it.
 - **A real radio station may move or close its stream** and nobody is told: its cars then play
   the station that stands in for it. Now and then try them all on `soundlab.html`.
-- **The daily paper's missions past the district are never played by a test.** Three of the first
-  issue need the city's map, which is not in git: the tests check their data only, and they were
-  played headless on the city's map by hand.
+- **The daily paper's missions past the district are never played by a test.** The city's map is
+  not in git, so the tests check an issue's data only. The nightly program plays each one through
+  (`scripts/writers/daily/play.ts`), but by jumping from place to place: it does not see a yard
+  whose only way in is fenced off, or a car that cannot be driven to the pavement it must stop at.
+- **Nobody is told when a night's issue was not written.** The last one stays, and only the
+  server's journal says why (`journalctl -u poligona-daily`).
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so

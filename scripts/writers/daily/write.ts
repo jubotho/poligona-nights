@@ -1,0 +1,199 @@
+/**
+ * Claude writes an issue of the daily paper: one conversation with two tools, a look-up of
+ * the city's places and the handing in, which answers with everything the program and the
+ * editor (a second Claude, who sees only the finished text) find wrong, until nothing is.
+ * What it spends is counted after every answer, and it stops at the night's limit.
+ */
+import Anthropic from '@anthropic-ai/sdk';
+import { DAILY_KINDS } from '../../../src/data/daily';
+import type { DailyIssue } from '../../../src/data/daily';
+import { issueProblems } from '../../../src/game/issueCheck';
+import { EDITOR, WRITER, newsList } from './brief';
+import type { City, Wanted } from './city';
+import { toIssue } from './draft';
+import type { News } from './feeds';
+import type { Ledger } from './ledger';
+import { playThrough } from './play';
+import { linesOf, wordProblems } from './words';
+
+export const MODEL = 'claude-opus-5-6';
+/** Dollars a million tokens. */
+const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
+/** Turns of the conversation, issues handed in, and problems told at once. */
+const MOST = { turns: 60, handed: 10, told: 40 };
+// a request the model's safeguards decline is answered by another model instead of ending the night
+const FALLBACK = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } satisfies Partial<Anthropic.Beta.Messages.MessageCreateParams>;
+
+export interface Written {
+  issue: DailyIssue;
+  /** How many times it was handed in. */
+  handed: number;
+}
+export interface Desk {
+  client: Anthropic;
+  city: City;
+  date: string;
+  news: News[];
+  /** The headlines and titles of the last issues, not to be told again. */
+  before: string[];
+  money: Pick<Ledger, 'reserve'>;
+  log(line: string): void;
+}
+
+type Tokens = Pick<Anthropic.Beta.Messages.BetaUsage, 'input_tokens' | 'output_tokens' | 'cache_creation_input_tokens' | 'cache_read_input_tokens'>;
+const priced = (u: Tokens): number =>
+  (u.input_tokens * PRICE.input + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead + u.output_tokens * PRICE.output) / 1e6;
+
+const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
+  {
+    name: 'find_places',
+    description: 'Looks places of the city up by part of their name, their kinds, their neighbourhood, or round another place. Call it before you use any place: it gives the numbers. Several searches in one call; at most 25 places each, only ones a player can come to. An empty answer: try a shorter part of the name or other kinds.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        searches: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'part of the name as on the map (бл. 50, Майчин дом, Женски пазар)' },
+              kinds: { type: 'array', items: { type: 'string' } },
+              district: { type: 'string', description: 'the neighbourhood (Младост 1, Лозенец)' },
+              near: { type: 'integer', description: 'the number of a place: only places round it, the nearest first' },
+              within: { type: 'integer', description: 'metres from near (1500 when left out)' },
+            },
+          },
+        },
+      },
+      required: ['searches'],
+    },
+  },
+  {
+    name: 'submit_issue',
+    description: 'Hands in the whole issue: all five missions, every time. It answers with what must be mended, or that the issue is accepted.',
+    input_schema: { type: 'object', properties: { missions: { type: 'array', items: { type: 'object' } } }, required: ['missions'] },
+  },
+];
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const words = (x: unknown): string[] | undefined => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : undefined);
+const whole = (x: unknown): number | undefined => (Number.isInteger(x) ? (x as number) : undefined);
+const text = (x: unknown): string | undefined => (typeof x === 'string' && x ? x : undefined);
+
+function lookUp(input: unknown, city: City): string {
+  const list = isObj(input) && Array.isArray(input.searches) ? input.searches.filter(isObj).slice(0, 20) : [];
+  if (!list.length) return 'searches: a list of searches';
+  return JSON.stringify(
+    list.map((q) => {
+      const wanted: Wanted = { name: text(q.name), kinds: words(q.kinds), district: text(q.district), near: whole(q.near), within: whole(q.within) };
+      return !wanted.name && !wanted.kinds?.length && wanted.near === undefined && !wanted.district ? 'say a name, kinds, a district or near' : city.find(wanted);
+    }),
+  );
+}
+
+const told = (problems: string[]): string => `Not accepted. Mend this and hand in all five again:\n${problems.slice(0, MOST.told).map((p) => `- ${p}`).join('\n')}`;
+
+/** An answer's cost: of every model that ran for it, one that declined it too. */
+const cost = (u: Anthropic.Beta.Messages.BetaUsage): number => {
+  const runs = (u.iterations ?? []) as Tokens[];
+  return Math.max(priced(u), runs.reduce((sum, r) => sum + priced(r), 0));
+};
+/** The most a request may cost: all of its text written to the cache anew, and every token it may answer. */
+const worst = (params: { max_tokens: number }): number => ((JSON.stringify(params).length / 2) * PRICE.cacheWrite + params.max_tokens * PRICE.output) / 1e6;
+
+/** One answer of the API, whole; its cost is counted before anything is made of it. */
+async function ask(desk: Desk, params: Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'model' | 'stream' | 'betas' | 'fallbacks'>): Promise<Anthropic.Beta.Messages.BetaMessage> {
+  const settle = desk.money.reserve(worst(params));
+  const m = await desk.client.beta.messages.stream({ model: MODEL, ...FALLBACK, ...params }).finalMessage();
+  settle(cost(m.usage));
+  return m;
+}
+
+/** The editor's word on a mission each: what must change (nothing: it may come out). */
+async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
+  const pages = issue.missions.map((m) => {
+    const from = desk.news.find((n) => n.url === m.source.url);
+    return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => s.type), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
+  });
+  const m = await ask(desk, {
+    max_tokens: 24_000,
+    system: EDITOR,
+    output_config: {
+      effort: 'high',
+      format: {
+        type: 'json_schema',
+        schema: {
+          type: 'object', additionalProperties: false, required: ['missions'],
+          properties: {
+            missions: {
+              type: 'array',
+              items: { type: 'object', additionalProperties: false, required: ['kind', 'ok', 'why'], properties: { kind: { type: 'string', enum: [...DAILY_KINDS] }, ok: { type: 'boolean' }, why: { type: 'string' } } },
+            },
+          },
+        },
+      },
+    },
+    messages: [{ role: 'user', content: JSON.stringify(pages) }],
+  });
+  if (m.stop_reason !== 'end_turn') throw new Error(`the editor stopped: ${m.stop_reason}`);
+  const said = JSON.parse(m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')) as { missions: { kind: string; ok: boolean; why: string }[] };
+  // a mission the editor said nothing of is not passed
+  return DAILY_KINDS.flatMap((kind) => {
+    const v = said.missions.find((o) => o.kind === kind);
+    return v?.ok ? [] : [`${kind}, the editor: ${v?.why || 'not judged'}`];
+  });
+}
+
+/** Everything wrong with what was handed in, the cheap checks first; the issue once there is nothing. */
+async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
+  const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city);
+  if (!made.issue) return made;
+  const issue = made.issue;
+  let problems = issueProblems(issue);
+  if (!problems.length) problems = wordProblems(issue);
+  if (!problems.length) problems = issue.missions.flatMap((m) => {
+      try {
+        return playThrough(m, desk.city);
+      } catch (e) {
+        return [`${m.kind}: the game broke while playing it (${e instanceof Error ? e.message : String(e)}): make it simpler`];
+      }
+    });
+  if (!problems.length) problems = await edit(desk, issue);
+  return { issue: problems.length ? null : issue, problems };
+}
+
+export async function writeIssue(desk: Desk): Promise<Written> {
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{
+    role: 'user',
+    content: `The issue of ${desk.date}. What happened the day before:\n<items>\n${newsList(desk.news)}\n</items>\n\nAlready told in the last issues (other news, other stories, other people this time):\n${desk.before.join('\n') || 'nothing'}`,
+  }];
+  let handed = 0;
+  for (let turn = 0; turn < MOST.turns; turn++) {
+    const m = await ask(desk, {
+      max_tokens: 40_000,
+      cache_control: { type: 'ephemeral' },
+      system: WRITER,
+      output_config: { effort: 'high' },
+      tools: TOOLS,
+      messages,
+    });
+    messages.push({ role: 'assistant', content: m.content });
+    if (m.stop_reason !== 'tool_use') throw new Error(`the writer stopped with nothing accepted: ${m.stop_reason}`);
+    const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
+    for (const b of m.content) {
+      if (b.type !== 'tool_use') continue;
+      let content: string;
+      if (b.name === 'submit_issue') {
+        const r = await judge(desk, b.input);
+        handed++;
+        if (r.issue) return { issue: r.issue, handed };
+        desk.log(`handed in ${handed}: ${r.problems.length} to mend\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
+        if (handed >= MOST.handed) throw new Error(`nothing accepted after ${handed} times`);
+        content = told(r.problems);
+      } else content = lookUp(b.input, desk.city);
+      results.push({ type: 'tool_result', tool_use_id: b.id, content });
+    }
+    messages.push({ role: 'user', content: results });
+  }
+  throw new Error(`nothing accepted after ${MOST.turns} turns`);
+}

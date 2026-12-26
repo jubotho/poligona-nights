@@ -21,6 +21,7 @@
  *   SITE_DIR            the built page (only for its map/)
  *   PLAYERS_TABLE       the DynamoDB table of the players it remembers (AWS_REGION), else
  *   PLAYERS_DIR         a folder for them (server/.cache/players): server/playerStores.ts
+ *   DAILY_DIR           the daily paper's issues written at night (server/.cache/daily): server/dailyIssues.ts
  */
 import { fork } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -28,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { NET } from '../src/data/net';
 import { missingFlags } from './collector';
+import { DailyIssues } from './dailyIssues';
 import { viewerOf } from './diagLog';
 import { guessKey } from './guesses';
 import { Files, fileServer, mapDirOf, placesDbOf, runFiles } from './files';
@@ -102,6 +104,7 @@ function runWorld(): void {
     sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws, guessKey(String(viewerOf(req.headers, req.socket.remoteAddress).ip ?? ''))));
   });
   shared.start();
+  new DailyIssues(env.DAILY_DIR || 'server/.cache/daily', shared.game).start();
 
   // stopped (a deploy restarts the server): what everyone has is written before it goes
   let stopping = false;

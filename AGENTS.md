@@ -105,7 +105,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | damage, dents, lost parts | `src/systems/CarDamage.ts`, `src/data/dents.ts`, `src/data/carParts.ts` |
 | the story: a written mission, its characters and dialogs | quest, character and dialog entries in `src/data/`, with named anchors (*The story stays in its district* in conventions), held by `tests/quest.test.ts` |
 | a small job from someone on the street, filled in from the real map | the group that fits in `src/data/jobs/`, joined in `JOB_TEMPLATES` (`src/data/jobs.ts`), run by `src/systems/JobGenerator.ts` |
-| jobs written ahead by Claude; the daily paper | `npm run write-jobs`, `scripts/writers/`; an issue in `src/data/daily/`, `src/game/DailyPaper.ts` |
+| jobs written ahead by Claude; the daily paper | `npm run write-jobs`, `scripts/writers/`; the paper writes itself: `scripts/writers/daily/`, `src/game/DailyPaper.ts` |
 | a new objective or verb, for story and jobs alike | `QuestStepType`, `StepTakes` and `KindFields` in `src/data/quests.ts`, its handler in `src/systems/quest/`, listed in `STEP_HANDLERS` (`src/systems/QuestSystem.ts`), `Action` in `src/data/actions.ts` with `src/game/Actions.ts` |
 | people and AI | `NPC_TYPES` in `src/data/npcs.ts`, `src/data/people.ts`, `BRAINS` in `src/entities/Npc.ts` |
 | frost and freeze tag | `src/data/frost.ts`, `docs/tasks/frost.md` |

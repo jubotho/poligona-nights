@@ -270,6 +270,13 @@ What the store holds: `docs/places-store.md`.
   again what is older than `refreshMonths`; `--offline` rebuilds the store from `raw/`.
   Overpass refuses AWS addresses at times: then fetch OSM's answer elsewhere
   (`npm run fetch-places -- --no-google`) and copy `places/raw/osm/overpass.json` over.
+- The daily paper (`poligona-daily.timer`, set by `deploy.sh` from `daily` in `sites.json`): every
+  hour it keeps the newspapers' headlines, from 23:00 in Sofia it has Claude write tomorrow's issue
+  into `/var/lib/poligona/daily`, and the world takes it at midnight without a restart. Its key is
+  Parameter Store's `/poligona/anthropic-api-key`, in a file only root reads. What it did and what
+  it cost: `journalctl -u poligona-daily`, `/var/lib/poligona/daily-state/ledger.json`. To take an
+  issue back: rename `<date>.json` to `<date>.off` (so it is not written again) and restart the
+  site, which goes back to the issue before it; to stop it all: remove `daily` from `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
   run with `--offline`.
 

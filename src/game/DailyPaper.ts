@@ -1,4 +1,4 @@
-import { DAILY_ISSUES, DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../data/daily';
+import { DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../data/daily';
 import type { DailyIssue, DailyKind, DailyMission } from '../data/daily';
 import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
@@ -25,22 +25,25 @@ const GOLD = '#ffd34d';
 export class DailyPaper {
   static readonly FLAG = 'dailyPaper';
   static readonly NEXT = 'dailyNext';
-  readonly issue: DailyIssue = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
   /** Seconds of play until the next mission starts. */
   private leadIn: number = DAILY_LEAD.first;
   /** Where they failed one: it starts over once they have gone from there, not for someone who is away. */
   private failedAt: { x: number; y: number } | null = null;
 
+  /** The mission being played: of the last issue still, when a new one came out meanwhile. */
+  private playing: { date: string; mission: DailyMission } | null = null;
   /** Whether the whole map holds each mission's places, looked for once. */
-  private readonly held = new Map<DailyMission, boolean>();
+  private readonly held = new WeakMap<DailyMission, boolean>();
 
   constructor(private readonly s: Slot) {
     s.bus.on('QUEST_COMPLETED', (e) => {
       const m = this.missionOf(e.quest);
       if (!m) return;
+      const old = !!this.playing && this.playing.date !== this.issue.date;
       this.putAway(m);
-      this.finish(m.kind);
-      this.next = this.after(m.kind);
+      // one of the last issue is paid like any other, but counts for no stamp of the new one
+      if (!old) this.finish(m.kind);
+      this.next = this.after(old ? null : m.kind);
     });
     s.bus.on('QUEST_FAILED', (e) => {
       const m = this.missionOf(e.quest);
@@ -50,6 +53,22 @@ export class DailyPaper {
     const ended = (): void => void (this.leadIn = DAILY_LEAD.after);
     s.bus.on('QUEST_COMPLETED', ended);
     s.bus.on('QUEST_FAILED', ended);
+  }
+
+  get issue(): DailyIssue {
+    return this.s.g.issue;
+  }
+
+  /**
+   * A new issue is out while they play. What they are playing goes on to its end; then the new
+   * one leads them, unless they had chosen to be left alone.
+   */
+  turn(): void {
+    const s = this.s;
+    const led = !!s.flags[DailyPaper.NEXT] || !!this.playing || this.allDone;
+    this.failedAt = null;
+    this.next = led ? this.after(null) : '';
+    if (s.state !== 'menu') s.messages.notify(TEXT.daily.out, GOLD);
   }
 
   reset(): void {
@@ -83,7 +102,7 @@ export class DailyPaper {
   }
 
   private missionOf(quest: string): DailyMission | undefined {
-    return this.issue.missions.find((m) => m.quest.id === quest);
+    return [...(this.playing ? [this.playing.mission] : []), ...this.issue.missions].find((m) => m.quest.id === quest);
   }
 
   /** The kinds done of this issue; the flag of an older one counts for nothing. */
@@ -93,6 +112,12 @@ export class DailyPaper {
     if (date !== this.issue.date) return [];
     const list = (kinds ?? '').split(',');
     return DAILY_KINDS.filter((k) => list.includes(k));
+  }
+
+  /** Whether they had nothing left of the issue the flag tells of. */
+  private get allDone(): boolean {
+    const flag = this.s.flags[DailyPaper.FLAG];
+    return typeof flag === 'string' && flag.split(',').length === DAILY_KINDS.length;
   }
 
   /** How many of the issue's missions they did. */
@@ -158,6 +183,7 @@ export class DailyPaper {
     if (s.story.begin(m.quest.id, led)) {
       this.next = kind;
       this.failedAt = null;
+      this.playing = { date: this.issue.date, mission: m };
       return true;
     }
     this.putAway(m);
@@ -174,6 +200,7 @@ export class DailyPaper {
   }
 
   private putAway(m: DailyMission): void {
+    this.playing = null;
     this.s.quests.withdraw(m.quest.id);
     for (const d of m.dialogs ?? []) this.s.dialog.remove(d.id);
   }

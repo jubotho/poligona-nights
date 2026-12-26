@@ -1,0 +1,231 @@
+/**
+ * The program plays a mission of the paper through, alone in the whole city, before anyone
+ * else does: it goes where each step sends it, talks, takes the picture, finds the thing,
+ * follows the car, and the mission must complete. What a step's time allows is measured
+ * against the way there. It jumps from place to place, so a mission takes seconds.
+ */
+import { AudioSynth } from '../../../src/core/AudioSynth';
+import { InputManager } from '../../../src/core/InputManager';
+import { M, dist } from '../../../src/core/math';
+import type { DailyMission } from '../../../src/data/daily';
+import { QUEST_TUNING } from '../../../src/data/quests';
+import type { QuestStepDef, VehicleClass } from '../../../src/data/quests';
+import type { Vehicle } from '../../../src/entities/Vehicle';
+import { Game } from '../../../src/Game';
+import type { Slot } from '../../../src/game/Slot';
+import { vehicleClass } from '../../../src/game/StoryHost';
+import type { AnchorSpec } from '../../../src/world/WorldMap';
+import type { City } from './city';
+
+const STEP = 1 / 60;
+/** Metres a second a player covers of the straight line (roads wind, lights and turns slow them), and the seconds any step costs. */
+const PACE = { foot: 3, car: 8, start: 20 };
+/** The longest straight way of one step, and of a whole mission of each kind (metres). */
+const LONGEST = { quick: 5_000, drive: 25_000, person: 25_000, riddle: 15_000, big: 40_000 };
+const SECONDS = 420;
+
+/** Plays it; what is wrong with it, in English for the writer (nothing: it was completed). */
+export function playThrough(m: DailyMission, city: City): string[] {
+  const g = new Game(city.world, new AudioSynth(), 7);
+  const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+  g.resetWorld();
+  s.state = 'playing';
+  const q = m.quest;
+  const out: string[] = [];
+  let ended = '';
+  s.bus.on('QUEST_COMPLETED', (e) => void (e.quest === q.id && (ended = 'completed')));
+  s.bus.on('QUEST_FAILED', (e) => void (e.quest === q.id && (ended = `failed: ${e.reason}`)));
+
+  for (const spec of placesOf(m)) if (!city.reachable(spec)) out.push(`${m.kind}: nobody can come to ${label(city, spec)} (in a wall, or no road near): another place, snap or dist`);
+  if (out.length) return out;
+
+  s.quests.offer(q);
+  for (const d of m.dialogs ?? []) s.dialog.add(d);
+  if (!s.story.begin(q.id)) return [`${m.kind}: the game does not start it`];
+
+  let way = 0,
+    needed = 0;
+  // the first place is come to from anywhere: only what follows is measured
+  let from: { x: number; y: number } | null = null;
+  for (let i = 0; i < q.steps.length && !ended; i++) {
+    const step = q.steps[i]!;
+    const where = `${m.kind} step ${i} ${step.type}`;
+    if (s.quests.active?.index !== i) return [...out, `${where}: the step before it did not end where it should`];
+    const legs = goals(step, s, city);
+    let leg = 0;
+    for (const p of legs) {
+      if (from) leg += dist(from.x, from.y, p.x, p.y) / M;
+      from = p;
+    }
+    way += leg;
+    const time = PACE.start + leg / (step.onFoot ? PACE.foot : PACE.car) + (step.type === 'WAIT_AT' || step.type === 'LOOK_AT' ? (step.seconds ?? 0) : 0) + (step.type === 'FIND_ITEM' || step.hidden ? 90 : 0);
+    needed += time;
+    if (step.within !== undefined && step.within < time) out.push(`${where}: within ${step.within} s is too short, its way of ${Math.round(leg)} m needs ${Math.ceil(time)} s or more`);
+    if (step.onFoot && leg > 1200) out.push(`${where}: ${Math.round(leg)} m on foot is too far (1200 at most)`);
+    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i);
+    if (why) return [...out, `${where}: ${why}`];
+  }
+  if (ended !== 'completed') out.push(`${m.kind}: played to its end it was ${ended || 'not over'}`);
+  if (way > LONGEST[m.kind]) out.push(`${m.kind}: ${Math.round(way)} m between its places in all, ${LONGEST[m.kind]} at most for this kind`);
+  if (q.limit !== undefined && q.limit < needed + 60) out.push(`${m.kind}: limit ${q.limit} s is too short, it needs ${Math.ceil(needed + 60)} s or more`);
+  return out;
+}
+
+const label = (city: City, spec: AnchorSpec): string => `"${city.world.resolveAnchor(spec, false).label}"`;
+
+function placesOf(m: DailyMission): AnchorSpec[] {
+  return m.quest.steps.flatMap((s) => [
+    ...(s.at ? [s.at] : []), ...(s.stops ?? []),
+    ...[...(s.onStart ?? []), ...(s.onDone ?? [])].flatMap((a) => ('at' in a && a.do !== 'intel' ? [a.at] : [])),
+  ]);
+}
+
+/** Where a step sends the player, in order. */
+function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number }[] {
+  const at = (spec: AnchorSpec): { x: number; y: number } => city.world.resolveAnchor(spec);
+  if (step.type === 'TALK_TO_NPC') {
+    const t = s.story.tagged(step.tag);
+    return t.exists ? [t] : [];
+  }
+  if (step.type === 'FOLLOW' || step.type === 'RACE') {
+    const t = s.story.tagged(step.tag);
+    return [...(t.exists ? [{ x: t.x, y: t.y }] : []), at(step.at)];
+  }
+  return [...(step.at ? [at(step.at)] : []), ...(step.stops ?? []).map(at)];
+}
+
+/** Does one step; why it cannot be done, else null. */
+function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean): string | null {
+  const g = s.g;
+  /** The game goes on until `done` (or the step is over), at most so many seconds. */
+  const play = (seconds: number, done: () => boolean = () => false): boolean => {
+    for (let i = 0; i < seconds * 60; i++) {
+      if (over() || done()) return true;
+      g.step(STEP);
+    }
+    return over() || done();
+  };
+  const walk = (x: number, y: number): void => {
+    if (s.player.vehicle) s.vehicleUse.leave(true);
+    s.player.place(x, y, 0);
+  };
+  const drive = (x: number, y: number, angle = 0): void => {
+    let v = s.player.vehicle;
+    const right = step.by ? !!v && step.by.includes(vehicleClass(v.def)) : !!v;
+    if (!right || !v) {
+      if (v) s.vehicleUse.leave(true);
+      const tagged = step.tag ? g.vehicles.find((o) => o.tag === step.tag && o.alive) : undefined;
+      const kind = step.by?.includes('car') === false ? CAR_OF[step.by[0]!] : 'golf';
+      v = step.type === 'DELIVER_VEHICLE' && tagged ? tagged : g.spawnVehicle(kind ?? 'golf', x, y, angle);
+      v.playerOwned = true;
+      s.player.place(v.x, v.y, 0);
+      s.vehicleUse.enter(v);
+    }
+    v.place(x, y, angle);
+    v.vx = v.vy = 0;
+    s.player.place(x, y, angle);
+  };
+  const go = (p: { x: number; y: number }): void => (step.by || (s.player.vehicle && !step.onFoot) ? drive(p.x, p.y) : walk(p.x, p.y));
+  const to = step.at ? city.world.resolveAnchor(step.at) : null;
+
+  switch (step.type) {
+    case 'GO_TO_LOCATION':
+    case 'WAIT_AT':
+      if (!to) return 'no at';
+      go(to);
+      return play((step.seconds ?? 0) + 8) ? null : 'being there did not complete it';
+    case 'LOOK_AT': {
+      if (!to) return 'no at';
+      walk(to.x - 3 * M, to.y);
+      s.player.lookYaw = s.player.angle = 0;
+      return play((step.seconds ?? 0) + 8) ? null : 'standing there and looking at it did not complete it';
+    }
+    case 'VISIT_ALL':
+      for (const spec of step.stops) {
+        go(city.world.resolveAnchor(spec));
+        play(1.5);
+      }
+      return play(3) ? null : 'coming to every stop did not complete it';
+    case 'PHOTO_OF': {
+      const reach = Math.min(step.radius ?? QUEST_TUNING.photo.reach, 40);
+      for (const d of [reach * 0.4, reach * 0.7, 6]) {
+        for (let a = 0; a < 12; a++) {
+          const yaw = (a / 12) * Math.PI * 2;
+          const x = to!.x - Math.cos(yaw) * d * M,
+            y = to!.y - Math.sin(yaw) * d * M;
+          if (city.world.isInsideBuilding(x, y)) continue;
+          walk(x, y);
+          s.sightseeing.snap(yaw, 0, 2);
+          if (play(0.2)) return null;
+        }
+      }
+      return 'no picture of it can be taken from any side';
+    }
+    case 'TALK_TO_NPC': {
+      if (!play(3, () => s.story.tagged(step.tag).exists)) return `nobody tagged '${step.tag}' stands anywhere`;
+      const n = s.story.tagged(step.tag);
+      walk(n.x + 1.2 * M, n.y);
+      for (let i = 0; i < 60 * 40 && !over(); i++) {
+        if (!s.dialog.active) {
+          const o = s.story.tagged(step.tag);
+          s.player.place(o.x + 1.2 * M, o.y, 0);
+          s.interaction.interact();
+        } else if (s.dialog.choices.length && !s.dialog.typing) s.dialog.choose(0);
+        else s.dialog.advance();
+        g.step(STEP);
+      }
+      return over() ? null : 'talking to them did not complete it';
+    }
+    case 'FIND_ITEM': {
+      const it = s.story.tagged(step.tag);
+      if (!it.exists) return `nothing tagged '${step.tag}' lies anywhere`;
+      if (dist(it.x, it.y, to!.x, to!.y) > (step.radius ?? 20) * M) return 'the thing lies outside its ring: put it nearer to at, or widen radius';
+      if (city.world.isInsideBuilding(it.x, it.y)) return 'the thing lies inside a building';
+      walk(it.x, it.y);
+      return play(5) ? null : 'standing on the thing did not complete it';
+    }
+    case 'DELIVER_VEHICLE': {
+      if (step.withNpc) {
+        const n = s.story.tagged(step.withNpc);
+        if (!n.exists) return `nobody tagged '${step.withNpc}' stands anywhere`;
+        drive(n.x + 3 * M, n.y);
+        if (!play(25, () => s.story.passengerTags().includes(step.withNpc!))) return `'${step.withNpc}' does not get in: they need a follow action before this step`;
+      }
+      drive(to!.x, to!.y);
+      return play(8) ? null : 'bringing it there did not complete it';
+    }
+    case 'FOLLOW': {
+      const car = (): Vehicle | undefined => g.vehicles.find((v) => v.tag === step.tag && v.alive);
+      let k = 0;
+      const near = (): boolean => {
+        const c = car();
+        if (c && k++ % 20 === 0) {
+          // behind it, out of its way
+          const x = c.x - Math.cos(c.angle) * 25 * M,
+            y = c.y - Math.sin(c.angle) * 25 * M;
+          if (step.onFoot) walk(x, y);
+          else drive(x, y, c.angle);
+        }
+        return false;
+      };
+      return play(SECONDS, near) ? null : 'the car did not get there: another street to start from (snap road or lane) or a nearer goal';
+    }
+    case 'RACE': {
+      const car = (): Vehicle | undefined => g.vehicles.find((v) => v.tag === step.tag && v.alive);
+      if (!play(15, () => car()?.brain?.kind === 'errand')) return 'the rival does not take the wheel';
+      const c = car()!;
+      const start = { x: c.x, y: c.y };
+      drive(c.x - Math.cos(c.angle) * 12 * M, c.y - Math.sin(c.angle) * 12 * M, c.angle);
+      play(20, () => !!s.quests.active?.started);
+      if (!s.quests.active?.started) return 'the race does not start';
+      play(25);
+      if (dist(c.x, c.y, start.x, start.y) < 60 * M) return 'the rival does not drive off: another street to start from (snap road or lane)';
+      drive(to!.x, to!.y);
+      return play(5) ? null : 'reaching the finish did not complete it';
+    }
+    default:
+      return 'not a kind of step the paper uses';
+  }
+}
+
+const CAR_OF: Record<VehicleClass, string> = { car: 'golf', van: 'transit', truck: 'golf', bike: 'golf', plane: 'golf' };

@@ -12,6 +12,18 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-27
+
+**The daily paper is written and comes out by itself; nobody approves an issue.** The owner: "не
+искам да одобрявам, всичко е 100% автоматично". This replaces "with the owner's yes to each issue"
+of 2026-12-26. Claude writes on our server before midnight, in a program of its own, never while
+the game asks for it: the game still has no language model in it. In place of the owner's yes stand
+the program's checks (only peaceful steps and verbs, the words, the lengths), a play-through of
+every mission on the whole city's map, and a second Claude as a strict editor who holds the rules
+of 2026-12-26 (no deaths, no victims, no politics, no real people). An issue that fails any of
+these does not come out and the last one stays. An issue may cost $6, all its tries together, and a month $70 at most (Claude's
+choice; the first trial issue cost $1.03).
+
 ## 2026-12-26
 
 **The paper comes first.** The owner: "тези мисии са доста по-яки от side quest-овете, трябва да
@@ -34,7 +46,7 @@ kind (quick, by car, with someone, a riddle, a big one). Each pays; three of fiv
 stamp, all five a gold one, so a quarter of an hour is enough; a missed day is never punished.
 The headline is true, the story and its people are invented; no deaths, no crimes with victims,
 no politics. The first issue is written by hand to see whether it is fun; only then does Claude
-write one each night, with the owner's yes to each issue.
+write one each night, with the owner's yes to each issue (replaced on 2026-12-27: no yes is asked).
 
 **Real Bulgarian stations play in the cars, beside our own.** The owner: "не можем ли да пускаме
 ИСТИНСКО българско радио?", and of the mix proposed: "Да, сложи ги". Eleven real stations come
