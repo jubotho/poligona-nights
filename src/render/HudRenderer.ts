@@ -11,6 +11,8 @@ import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { PhotoHud } from './hud/PhotoHud';
+import { PoliceWords } from './hud/PoliceWords';
+import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
 import { StatsPage } from './hud/StatsPage';
 import { AchievementsPage } from './hud/AchievementsPage';
@@ -55,6 +57,8 @@ export class HudRenderer {
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
+  private readonly radio: RadioPlate;
+  private readonly policeWords: PoliceWords;
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
 
@@ -71,6 +75,8 @@ export class HudRenderer {
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
+    this.radio = new RadioPlate(this.k);
+    this.policeWords = new PoliceWords(this.k);
     this.sight = new SightPrompt(this.k);
     this.photo = new PhotoHud(this.k, photos, this.sight);
     this.diag = new DiagPanel(this.k);
@@ -140,6 +146,8 @@ export class HudRenderer {
     else {
       s.pager(c, me, h);
       s.vehiclePanel(c, me, w, h);
+      this.radio.draw(c, me, w, h);
+      this.policeWords.draw(c, me, w, h);
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);

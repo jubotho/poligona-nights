@@ -14,12 +14,38 @@ the repository is public.
 
 ## 2026-12-26
 
+**Real Bulgarian stations play in the cars, beside our own.** The owner: "не можем ли да пускаме
+ИСТИНСКО българско радио?", and of the mix proposed: "Да, сложи ги". Eleven real stations come
+first on the dial, live, each car with those its driver would have on (a BMW Вероника, a Dacia
+БГ Радио or our sad love songs, a lorry rock, old pop-folk or the news); the fast cars keep our
+techno and drum and bass, which no real station plays all day. A station that cannot be had is
+stood in for by one of ours, so a car is never silent for it. This replaces "never by a live
+service" of 2026-12-24.
+
+**The police radio stays as it is, voices too.** The owner: "радиостанцията е супер", "правим я".
+
 **No achievement is secret.** The owner: "постиженията - да няма такива с ?????, всички да са
 видими". The page shows every one with its name, what to do, how far the player is and what it
 pays, earned or not. This replaces the "about 15% are secret" of the first plan. The few small
 ones that everyone heard of because they were secret keep that by a mark of their own (`told`).
 
 ## 2026-12-24
+
+**The cars have radio, and each car its own music.** The owner: "когато влезеш в кола,
+различните коли да имат пуснато различно радио с различна музика", "повече техно, но не
+само", "Дачия може да има някаква относително романтична музика". So the stations are invented
+for the game, a model names the ones its driver would like, and the Dacia has only the sad
+love songs. The station belongs to the car, so two in one car hear the same. The music is
+made or found ahead of time and served by us (since 2026-12-26 real stations play live beside it).
+
+**The police radio crackles only at its ends.** The owner, of a first sample: "Пращене <-
+махни го, много е странно", "останалото, след 7мата секунда е супер". The narrow, squashed
+voice, the click as it opens and the burst of static as it closes stay; no hiss and no
+crackle under the words. It is about this very chase ("да е ясно как си приказва, че нас ни
+гонят"): the car, its colour and the neighbourhood are the player's own, and nothing is said
+that is not so. It is a set of its own, not one of the car's stations: heard at the wheel
+of anything while chased, with the music switched off too (Claude's choice, the owner may
+say otherwise).
 
 **A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
 като блъскаща се количка отстрани с големи гуми", "отблъсква другите коли и като блъсне друга

@@ -176,6 +176,8 @@ fi
 stamp=$DATA/imagery/.synced
 if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mmin +60)" ]; then
   aws s3 sync --quiet --delete --exclude .synced "s3://$BUCKET/imagery" "$DATA/imagery" && touch "$stamp" || echo "imagery not synced" >&2
+  # the car radio's music (npm run push-radio): nothing is deleted, the sites may play different cuts
+  aws s3 sync --quiet "s3://$BUCKET/radio" "$DATA/radio" || echo "radio not synced" >&2
   # the place photos (the places import puts them on this disk and in S3): S3 fills in
   # what a new disk lacks, never deletes what the import has just made
   runuser -u poligona -- aws s3 sync --quiet "s3://$BUCKET/photos" "$DATA/photos" || echo "place photos not synced" >&2

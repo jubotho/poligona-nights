@@ -24,6 +24,8 @@ export type Intent =
   | { do: 'halt'; on: boolean }
   /** Go by this achievement's name (one earned; `''`: by none). */
   | { do: 'title'; id: string }
+  /** The next station on the radio of the car they drive (`game/CarRadio.ts`). */
+  | { do: 'radio' }
   /** The next thrower of frost they have, in hand (`game/Arsenal.ts`). */
   | { do: 'arm' }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
@@ -45,6 +47,7 @@ export function isIntent(it: unknown): it is Intent {
     case 'interact':
     case 'jump':
     case 'horn':
+    case 'radio':
     case 'advance':
     case 'arm':
     case 'warm':
@@ -94,6 +97,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       s.g.peds.panic(v.x, v.y, 7 * M);
       return true;
     }
+    case 'radio':
+      return s.radio.next();
     case 'choose':
       return s.dialog.choose(it.i);
     case 'advance':

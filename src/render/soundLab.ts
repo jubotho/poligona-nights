@@ -2,6 +2,10 @@ import { AudioSynth } from '../core/AudioSynth';
 import { CLIP_SOUNDS, ENGINE_SOUNDS, HIT_SOUNDS, HORN_IDS } from '../data/sounds';
 import { CITY_SOUND } from '../data/citySounds';
 import type { CityScene } from '../core/CitySound';
+import { onAir } from '../core/radioDial';
+import { CALLS, CALL_SIGNS, DISPATCHER, VEHICLE_WORDS, VOICES, colourClause, placeClause, plain, type CallId } from '../data/policeRadio';
+import { ON_AIR, RADIO_TRACKS } from '../data/radio';
+import { TEXT } from '../data/text';
 import { VEHICLES, type EngineVoice } from '../data/vehicles';
 
 /**
@@ -73,6 +77,36 @@ for (const s of CITY_SOUND.sirens)
     b.classList.toggle('on', siren);
     if (siren) audio.useSiren(s.id);
   });
+// the car radio: a station as the car plays it; pressed again, its next track
+let station = '';
+/** The radio's own clock here: a press moves it on to the next track. */
+let radioTime = 0;
+for (const s of ON_AIR)
+  button($('stations'), s.name, (b) => {
+    const now = station === s.id ? onAir(s.id, radioTime) : null;
+    radioTime = now ? radioTime + RADIO_TRACKS[s.tracks[now.index]!]!.length - now.at + 0.1 : radioTime;
+    station = s.id;
+    for (const o of $('stations').children) o.classList.toggle('on', o === b);
+  });
+// the police radio: each press one of a call's wordings, as the set in the car plays it
+let wording = 0;
+let call: { files: string[]; weak: number; officer: boolean } | null = null;
+for (const id of Object.keys(CALLS) as CallId[]) {
+  const def = CALLS[id];
+  button($('calls'), id, () => {
+    const who = def.who === DISPATCHER ? DISPATCHER : wording % 2 ? 'unit12' : 'unit14';
+    const sign = CALL_SIGNS[who === 'unit12' ? 'unit12' : 'unit14'];
+    const cars = Object.values(VEHICLE_WORDS);
+    const slots: Record<string, string> = { '{car}': cars[(wording * 7) % cars.length]!, '{colour}': colourClause('white'), '{place}': placeClause($('calls').dataset.place!), '{me}': sign.me, '{unit}': sign.unit };
+    const says = def.says[wording++ % def.says.length]!.map((t) => plain(slots[t] ?? t)).filter((t) => VOICES[who][t]);
+    $('said').textContent = says.join(' ');
+    call = says.length ? { files: says.map((t) => VOICES[who][t]![0]), weak: def.weak, officer: who !== DISPATCHER } : null;
+  });
+}
+button($('stations'), TEXT.radio.off, () => {
+  station = '';
+  for (const o of $('stations').children) o.classList.remove('on');
+});
 $('skid').onclick = () => {
   audio.unlock();
   skid = !skid;
@@ -136,6 +170,13 @@ function frame(now: number): void {
   audio.setCity(scene);
   audio.setSiren(siren ? 0.8 : 0);
   audio.setSkid(skid ? 0.8 : 0);
+  radioTime += dt;
+  // asked for again until its recordings are here
+  if (call && audio.policeCall(call, Math.random)) call = null;
+  const plays = onAir(station, radioTime);
+  const on = audio.setRadio(station, radioTime);
+  const real = ON_AIR.find((s) => s.id === station && s.live);
+  $('onair').textContent = plays ? `${plays.station.blurb} · ${TEXT.radio.track(plays.track.title, plays.track.artist)}` : real ? `${real.blurb} · ${audio.radioTitle || on}` : '';
   audio.update(dt);
   requestAnimationFrame(frame);
 }

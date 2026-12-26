@@ -13,6 +13,10 @@ import { SharedClient } from '../src/net/SharedClient';
 import { VR } from '../src/net/vehicleRow';
 import { NET } from '../src/data/net';
 import { TEXT } from '../src/data/text';
+import { nextStation } from '../src/core/radioDial';
+import { VEHICLE_WORDS, plain } from '../src/data/policeRadio';
+import { ON_AIR, STATION_BY_ID } from '../src/data/radio';
+import { playIntent } from '../src/game/Intents';
 import type { Intent } from '../src/game/Intents';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
@@ -320,6 +324,78 @@ describe('the shared world', () => {
     expect(bobi.player.vehicle).toBeNull();
     expect(ana.driving).toBe(car);
     expect(Math.hypot(bobi.player.x - car.x, bobi.player.y - car.y)).toBeLessThan(4 * 14);
+  });
+
+  it('the car radio: its driver turns the dial, everyone in the car and every browser has the same station', () => {
+    const g = sharedWorld();
+    const a = new Seat(), b = new Seat();
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set(['ана']));
+    const ana = a.slot!, bobi = b.slot!;
+    const car = ana.player.vehicle!;
+    expect(STATION_BY_ID[car.radio]).toBeTruthy();
+    bobi.vehicleUse.leave(true);
+    bobi.player.vehicle = car;
+    const told = (seat: Seat): string | undefined => (seat.snapshot(g, news()) as Snapshot).vNew.find((r) => r[0] === car.id)?.[7];
+    expect(told(b)).toBe(car.radio);
+    expect(told(b)).toBeUndefined();
+    // one riding along has no hand on the dial
+    const was = car.radio;
+    expect(playIntent(bobi, { do: 'radio' })).toBe(false);
+    expect(car.radio).toBe(was);
+    expect(playIntent(ana, { do: 'radio' })).toBe(true);
+    expect(car.radio).toBe(nextStation(was));
+    expect(told(b)).toBe(car.radio);
+    expect(bobi.radio.station?.id).toBe(ana.radio.station?.id);
+    // off after the last station; off in the next car too, for her alone, until she turns it on
+    while (car.radio) playIntent(ana, { do: 'radio' });
+    expect(ana.radio.station).toBeNull();
+    const next = g.spawnVehicle(car.def.id, car.x + 300, car.y, 0);
+    expect(next.radio).not.toBe('');
+    ana.vehicleUse.leave(true);
+    ana.vehicleUse.enter(next);
+    expect(next.radio).toBe('');
+    playIntent(ana, { do: 'radio' });
+    expect(next.radio).toBe(ON_AIR[0]!.id);
+    expect(ana.flags['radioOff']).toBeUndefined();
+  });
+
+  it('the police radio: a browser hears of its own chase from what the server tells it, and nobody else does', () => {
+    const g = sharedWorld();
+    const hunted = new Seat(), calm = new Seat();
+    hunted.join(g, 'Ана', null, false, new Set());
+    calm.join(g, 'Боби', null, false, new Set(['ана']));
+    const browser = (seat: Seat) => {
+      const c = new Game(world, new AudioSynth(), 1);
+      c.shared = true;
+      const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: seat.slot!.id });
+      me.state = 'playing';
+      vi.spyOn(me.audio, 'policeCall').mockReturnValue(2);
+      vi.spyOn(me.audio, 'policeSpeaking', 'get').mockReturnValue(true);
+      const handlers: ((m: ServerMsg) => void)[] = [];
+      const net = { onMessage: (h: (m: ServerMsg) => void) => handlers.push(h), send: (m: ClientMsg) => seat.receive(g, m) } as unknown as NetClient;
+      new SharedClient(c, me, net, () => g.time);
+      const said: string[] = [];
+      return { me, said, hear: (): void => {
+        const snap = seat.snapshot(g, news());
+        if (snap) for (const h of handlers) h(snap);
+        me.policeRadio.update(1 / 60);
+        const t = me.policeRadio.words?.text;
+        if (t && t !== said.at(-1)) said.push(t);
+      } };
+    };
+    const a = browser(hunted), b = browser(calm);
+    a.hear();
+    b.hear();
+    hunted.slot!.reportCrime('police_car_theft', hunted.slot!.player.x, hunted.slot!.player.y);
+    for (let i = 0; i < 4 * 60; i++) {
+      run(g, [hunted, calm], 1 / 60, [[], []]);
+      a.hear();
+      b.hear();
+    }
+    expect(a.me.wanted.level).toBeGreaterThan(0);
+    expect(a.said[0]).toContain(plain(VEHICLE_WORDS[hunted.slot!.player.vehicle!.def.id]!));
+    expect(b.said).toEqual([]);
   });
 
   it('a browser riding in another player\'s car shows it where the server has it, driven by its driver', () => {

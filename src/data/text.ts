@@ -216,6 +216,7 @@ export const TEXT = {
     ['Tab', 'Карта (влачи, скролвай, клик = точка)'],
     ['T / V', 'Напред до изгрев / ден / залез / нощ · първо / трето лице'],
     ['H / C', 'Клаксон · фото режим: снимай'],
+    ['Q', 'Радиото в колата: следваща станция, накрая изключено'],
     ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
     ['M / Esc', 'Без звук · пауза'],
     ['F3', 'Данни на живо: кадри, процесор, памет, заявки'],
@@ -246,6 +247,15 @@ export const TEXT = {
     hideKeys: 'F3 скрива',
     hideTouch: 'Пауза → ДАННИ скрива',
   },
+
+  /** The car radio (its stations' names: `src/data/radio.ts`). */
+  radio: {
+    off: 'Радиото е изключено',
+    track: (title: string, artist: string): string => `${title} · ${artist}`,
+  },
+
+  /** Who speaks over the police radio (its words: `src/data/policeRadio.ts`). */
+  policeRadio: { dispatch: 'ДИСПЕЧЕР', officer: 'ПАТРУЛ' },
 
   hud: {
     /** A price on a shop's counter, in the game's money. */

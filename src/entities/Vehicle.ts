@@ -1,5 +1,6 @@
 import { M, clamp01, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
+import { usualStation } from '../core/radioDial';
 import { vehicleProfile } from '../data/vehicleProfile';
 import type { VehicleProfile } from '../data/vehicleProfile';
 import type { VehicleDef } from '../data/vehicles';
@@ -176,6 +177,8 @@ export class Vehicle extends Entity {
   /** Quest followers riding along. */
   passengers: Npc[] = [];
   sirenOn = false;
+  /** The radio station it has on (`STATIONS`, `src/data/radio.ts`), '' : off, or no radio. Its driver turns the dial (`game/CarRadio.ts`). */
+  radio: string;
   hornTimer = 0;
   /** Player has driven it at least once (no longer "stolen" on entry). */
   playerOwned = false;
@@ -210,6 +213,7 @@ export class Vehicle extends Entity {
     this.mass = def.mass;
     this.inertia = (def.mass * (def.length * def.length + def.width * def.width) * M * M) / 12 * 1.3;
     this.health = def.health;
+    this.radio = usualStation(def.radio, id);
     this.flight = def.plane ? newFlight() : null;
     this.hose = def.hose ? newHose(def.hose) : null;
     this.move = MOVES[vehicleProfile(def).movement];

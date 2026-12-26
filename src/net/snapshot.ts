@@ -65,7 +65,7 @@ export class Snapshots {
       const json = JSON.stringify(row);
       seenV.set(o.id, json);
       const was = this.knownV.get(o.id);
-      const desc: VehicleNew = [o.id, o.def.id, o.color, o.tag, o.owner, o.trailerId ?? 0, o.towedById ?? 0];
+      const desc: VehicleNew = [o.id, o.def.id, o.color, o.tag, o.owner, o.trailerId ?? 0, o.towedById ?? 0, o.radio];
       if (this.redescribe(o.id, desc)) vNew.push(desc);
       if (was !== json) v.push(row);
       if (o.dentRev !== (this.dentsTold.get(o.id) ?? 0)) {

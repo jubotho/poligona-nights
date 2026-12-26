@@ -58,6 +58,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/Breadcrumb.ts': 'notes in the browser that the page is alive; tells our server when the last one ended without a word',
   'src/core/Reload.ts': 'loads the page again once it is on screen and our server answers',
   'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',
+  'src/core/LiveRadio.ts': "reads a real radio station's live stream, while its player is in a car with it on",
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
@@ -225,10 +226,10 @@ describe('Architecture', () => {
     }
   });
 
-  it('names a file our server says to keep for good by its content: the people and the sounds carry their SHA-1', () => {
+  it('names a file our server says to keep for good by its content: the people, the sounds and the voices carry their SHA-1', () => {
     const files = (dir: string): string[] =>
       readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? files(`${dir}/${n}`) : [`${dir}/${n}`]));
-    for (const f of [...files('public/people'), ...files('public/sounds')]) {
+    for (const f of [...files('public/people'), ...files('public/sounds'), ...files('public/voices')]) {
       expect(HASHED.test(f), `${f}: no hash in its name, so no browser keeps it`).toBe(true);
       const sha = createHash('sha1').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
       expect(f, `${f} changed under its old name: browsers keep that one for good`).toContain(`.${sha}.`);

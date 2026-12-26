@@ -2,6 +2,8 @@ import type { TrafficEngine } from '../core/AudioSynth';
 import { M, clamp01, dist, hash32 } from '../core/math';
 import { engineRevs, type Vehicle } from '../entities/Vehicle';
 import { CITY_SOUND } from '../data/citySounds';
+import { POLICE_RADIO } from '../data/policeRadio';
+import { RADIO } from '../data/radio';
 import type { Slot } from './Slot';
 
 /**
@@ -13,18 +15,20 @@ export class Presentation {
 
   update(dt: number): void {
     this.s.camera.update(dt);
-    this.audio();
+    this.audio(dt);
   }
 
-  private audio(): void {
+  private audio(dt: number): void {
     const s = this.s;
     const a = s.audio;
     if (!a.ready) return;
     const f = s.focus();
     a.setListener(f.x, f.y);
     const v = s.player.vehicle;
+    s.radio.update();
     if (s.state !== 'playing') {
       a.quiet();
+      s.policeRadio.hush();
       return;
     }
     if (v && !v.wreck) {
@@ -34,6 +38,9 @@ export class Presentation {
       a.setEngine(false);
       a.setSkid(0);
     }
+    s.policeRadio.update(dt);
+    const police = s.policeRadio.speaking ? POLICE_RADIO.music : s.wanted.level > 0 ? POLICE_RADIO.chased : 1;
+    s.radio.hears(a.setRadio(v && !v.wreck ? v.radio : '', s.g.time, Math.min(police, s.dialog.active ? RADIO.talking : 1)), a.radioTitle);
     a.setCity({
       hour: s.g.clock.hour,
       traffic: s.g.clock.traffic,
