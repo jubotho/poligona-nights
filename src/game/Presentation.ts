@@ -40,7 +40,7 @@ export class Presentation {
     }
     s.policeRadio.update(dt);
     const police = s.policeRadio.speaking ? POLICE_RADIO.music : s.wanted.level > 0 ? POLICE_RADIO.chased : 1;
-    a.setRadio(v && !v.wreck ? v.radio : '', s.g.time, Math.min(police, s.dialog.active ? RADIO.talking : 1));
+    s.radio.hears(a.setRadio(v && !v.wreck ? v.radio : '', s.g.time, Math.min(police, s.dialog.active ? RADIO.talking : 1)), a.radioTitle);
     a.setCity({
       hour: s.g.clock.hour,
       traffic: s.g.clock.traffic,

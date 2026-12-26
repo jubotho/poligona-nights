@@ -89,7 +89,7 @@ export async function street(ctx) {
   const revved = !engine || (await until(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
   check('the car\'s engine is a real recording', !!engine && revved, `${engine ?? 'synthesised'} ${revved ? 'heard' : 'silent'}`);
   // the radio is on from the moment you get in; Q turns the dial, and off is one of its places
-  const dial = () => game(() => ({ on: window.__me.player.vehicle?.radio ?? '', now: window.__me.radio.now()?.track.title ?? '' }));
+  const dial = () => game(() => ({ on: window.__me.player.vehicle?.radio ?? '', now: window.__me.radio.words }));
   const first = await dial();
   await page.keyboard.press('q');
   const second = await until(`window.__me.player.vehicle?.radio !== '${first.on}'`, 3000).then((h) => !!h);

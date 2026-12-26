@@ -1,4 +1,5 @@
-import { RADIO, RADIO_PAD, RADIO_PIECE } from '../data/radio';
+import { RADIO, RADIO_PAD, RADIO_PIECE, STATION_BY_ID } from '../data/radio';
+import { LiveRadio } from './LiveRadio';
 import { onAir, pieceLength } from './radioDial';
 import type { OnAir } from './radioDial';
 import { SoundBank } from './SoundBank';
@@ -30,7 +31,8 @@ interface Tuned {
  * Plays a radio station in the player's car (`src/data/radio.ts`): the piece of the track
  * that is on now, from the very moment it is at, and the next ones after it without a gap.
  * Only a piece or two is in memory at a time. Stepping out, it goes dull, as through a
- * closed door, and fades. View only: what is on is worked out from the clock it is given.
+ * closed door, and fades. A real station is heard live (`LiveRadio`); while it cannot be
+ * had, a station of ours plays in its place (`standIn`). View only: what is on is worked out from the clock it is given.
  */
 export class RadioPlayer {
   private readonly bank: SoundBank;
@@ -39,10 +41,15 @@ export class RadioPlayer {
   private tuned: Tuned | null = null;
   /** The piece asked for and not played yet: the only one held. */
   private asked = '';
+  private readonly live: LiveRadio;
+  /** Something is heard: not while a piece loads or a real station is being reached. */
+  heard = false;
 
+  /** `real`: whether real stations may be asked for at all. */
   constructor(
     private readonly ctx: AudioContext,
     dest: AudioNode,
+    private readonly real = true,
   ) {
     this.bank = new SoundBank(ctx);
     this.tone = ctx.createBiquadFilter();
@@ -52,28 +59,47 @@ export class RadioPlayer {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
     this.tone.connect(this.out).connect(dest);
+    this.live = new LiveRadio(ctx, this.tone);
   }
 
-  /** The station `id` as it is at `time` (the world's clock) and this loud; '' : nothing. Called every step. Answers whether it is heard. */
-  set(id: string, time: number, level: number): boolean {
+  /** The song a live station says it plays now, '' when it does not say. */
+  get title(): string {
+    return this.live.title;
+  }
+
+  /** The station `id` as it is at `time` (the world's clock) and this loud; '' : nothing. Called every step. Answers which station it is on: another one while a real one cannot be had. */
+  set(id: string, time: number, level: number): string {
     const t = this.ctx.currentTime;
     if (!id) {
       this.want('');
-      if (this.tuned) {
+      if (this.tuned || this.live.heard) {
         // out of the car: through its door, then gone
         this.tone.frequency.setTargetAtTime(420, t, 0.12);
         this.out.gain.setTargetAtTime(0, t, RADIO.leaving / 3);
-        this.drop(this.tuned, RADIO.leaving);
       }
-      return false;
-    }
-    if (this.tuned && (this.tuned.id !== id || Math.abs(t - this.tuned.zero - time) > DRIFT)) {
-      const g = this.tuned.gain.gain;
-      g.setTargetAtTime(0, t, 0.05);
-      this.drop(this.tuned, 0.3);
+      if (this.tuned) this.drop(this.tuned, RADIO.leaving);
+      this.live.leave(RADIO.leaving);
+      this.heard = false;
+      return '';
     }
     this.tone.frequency.setTargetAtTime(18000, t, 0.1);
     this.out.gain.setTargetAtTime(level, t, 0.15);
+    const station = STATION_BY_ID[id];
+    if (!station?.live) this.live.leave(0.3);
+    else if (this.real && this.live.play(station.live)) {
+      this.want('');
+      if (this.tuned) this.fade(this.tuned);
+      this.heard = this.live.heard;
+      return id;
+    }
+    const ours = station?.standIn ?? id;
+    this.heard = this.own(ours, time);
+    return ours;
+  }
+
+  /** A station with music of ours; false while its piece loads. */
+  private own(id: string, time: number): boolean {
+    if (this.tuned && (this.tuned.id !== id || Math.abs(this.ctx.currentTime - this.tuned.zero - time) > DRIFT)) this.fade(this.tuned);
     const on = this.tuned ?? this.tune(id, time);
     if (!on) return false;
     this.queue(on);
@@ -85,6 +111,8 @@ export class RadioPlayer {
     this.want('');
     this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
     if (this.tuned) this.drop(this.tuned, 0.25);
+    this.live.leave(0.25);
+    this.heard = false;
   }
 
   /** A piece's sound, null while it loads; one asked for before and never played goes. */
@@ -148,6 +176,12 @@ export class RadioPlayer {
     // the playing source keeps its sound: the bank may let it go
     this.want('');
     on.next += from + long;
+  }
+
+  /** Off this station, on to another. */
+  private fade(on: Tuned): void {
+    on.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    this.drop(on, 0.3);
   }
 
   /** Stops what a station has playing and queued, `after` seconds from now. */

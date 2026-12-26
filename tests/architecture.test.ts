@@ -58,6 +58,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/Breadcrumb.ts': 'notes in the browser that the page is alive; tells our server when the last one ended without a word',
   'src/core/Reload.ts': 'loads the page again once it is on screen and our server answers',
   'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',
+  'src/core/LiveRadio.ts': "reads a real radio station's live stream, while its player is in a car with it on",
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',

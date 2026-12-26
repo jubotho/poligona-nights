@@ -122,7 +122,7 @@ export class AudioSynth {
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
     this.loops = new LoopEngine(ctx, this.master, this.bank);
-    this.radio = new RadioPlayer(ctx, this.master);
+    this.radio = new RadioPlayer(ctx, this.master, AudioSynth.realRadio());
     this.police = new PoliceSet(ctx, this.bank, this.master);
 
     // tyre screech: band-passed noise loop
@@ -448,9 +448,22 @@ export class AudioSynth {
     this.engine.set(on, rpm, load, gear, voice, recorded ? 0 : 1);
   }
 
-  /** The radio of the car the player is in: the station it has on ('' : none), the world's clock (what is on now), how loud against its usual. */
-  setRadio(station: string, time: number, level = 1): void {
-    if (this.ctx && this.radio.set(station, time, RADIO.level * level)) this.city.heard.add(`radio:${station}`);
+  /** The radio of the car the player is in: the station it has on ('' : none), the world's clock (what is on now), how loud against its usual. Answers which one it is on (`RadioPlayer.set`). */
+  setRadio(station: string, time: number, level = 1): string {
+    if (!this.ctx) return '';
+    const on = this.radio.set(station, time, RADIO.level * level);
+    if (this.radio.heard) this.city.heard.add(`radio:${on}`);
+    return on;
+  }
+
+  /** The song the live station playing says it plays, '' when it does not say. */
+  get radioTitle(): string {
+    return this.ctx ? this.radio.title : '';
+  }
+
+  /** `?live=off`: no real station is asked for, ours play in their place (the smoke run: no outside requests). */
+  private static realRadio(): boolean {
+    return typeof location === 'undefined' || new URLSearchParams(location.search).get('live') !== 'off';
   }
 
   /** A call on the police radio in the player's car: its length in seconds, 0 while it still loads. */

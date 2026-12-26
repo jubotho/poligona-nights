@@ -174,8 +174,9 @@ function frame(now: number): void {
   // asked for again until its recordings are here
   if (call && audio.policeCall(call, Math.random)) call = null;
   const plays = onAir(station, radioTime);
-  audio.setRadio(station, radioTime);
-  $('onair').textContent = plays ? `${plays.station.blurb} · ${TEXT.radio.track(plays.track.title, plays.track.artist)}` : '';
+  const on = audio.setRadio(station, radioTime);
+  const real = ON_AIR.find((s) => s.id === station && s.live);
+  $('onair').textContent = plays ? `${plays.station.blurb} · ${TEXT.radio.track(plays.track.title, plays.track.artist)}` : real ? `${real.blurb} · ${audio.radioTitle || on}` : '';
   audio.update(dt);
   requestAnimationFrame(frame);
 }

@@ -4,7 +4,7 @@
  * plays the core loop with real key presses, in first and third person, then on a
  * phone with real touches (on-screen controls, third person only). Fails on any
  * console error, page error or broken step. Screenshots go to .smoke/ (git-ignored).
- * Runs without Google's city (`?google=off`): no billed session, no outside requests.
+ * Runs without Google's city and the real radio stations (`?google=off&live=off`): no billed session, no outside requests.
  *
  *   npm run smoke            all checks
  *   npm run smoke -- --headed  watch it run

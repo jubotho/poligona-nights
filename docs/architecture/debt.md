@@ -93,6 +93,8 @@
   `npm run push-radio` is run once (and again after every new song), a site has the stations
   and their names, and no sound. To be run once the owner has chosen the music, before the
   radio goes into `main`.
+- **A real radio station may move or close its stream** and nobody is told: its cars then play
+  the station that stands in for it. Now and then try them all on `soundlab.html`.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so

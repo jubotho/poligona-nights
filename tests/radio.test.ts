@@ -20,6 +20,18 @@ describe('the car radio', () => {
     expect(ON_AIR.length).toBeGreaterThan(0);
   });
 
+  it('has for every real station a stream over https, and one of ours to play when it is gone', () => {
+    const real = STATIONS.filter((s) => s.live);
+    expect(real.length).toBeGreaterThan(0);
+    for (const s of real) {
+      expect(s.live!.url, s.id).toMatch(/^https:/);
+      expect(s.tracks, s.id).toEqual([]);
+      expect(STATION_BY_ID[s.standIn!]?.tracks.length, s.id).toBeGreaterThan(0);
+      expect(onAir(s.id, 10), s.id).toBeNull();
+    }
+    expect(new Set(STATIONS.map((s) => s.id)).size).toBe(STATIONS.length);
+  });
+
   it('gives every vehicle with a cab stations there are, and none to one in the open', () => {
     for (const v of VEHICLES) {
       for (const id of v.radio ?? []) expect(STATION_BY_ID[id], `${v.id}: ${id}`).toBeTruthy();
@@ -33,7 +45,7 @@ describe('the car radio', () => {
     const got = new Set(Array.from({ length: 60 }, (_, i) => usualStation(likes, i)));
     expect([...got].sort()).toEqual([...likes].sort());
     expect(usualStation(likes, 7)).toBe(usualStation(likes, 7));
-    expect(STATION_BY_ID[usualStation(['nobody-plays-this'], 3)]?.tracks.length).toBeGreaterThan(0);
+    expect(ON_AIR.map((s) => s.id)).toContain(usualStation(['nobody-plays-this'], 3));
     expect(usualStation(undefined, 3)).toBe('');
   });
 
@@ -44,7 +56,7 @@ describe('the car radio', () => {
   });
 
   it('goes on whether anyone listens or not: every moment has its track, one after another', () => {
-    for (const s of ON_AIR) {
+    for (const s of ON_AIR.filter((o) => !o.live)) {
       const whole = s.tracks.reduce((sum, t) => sum + RADIO_TRACKS[t]!.length, 0);
       let changes = 0;
       let before = onAir(s.id, 0)!;

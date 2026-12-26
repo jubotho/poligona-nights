@@ -38,11 +38,11 @@ const HORNS: Record<Size, string[]> = {
 };
 /** The radio stations each size of car has on (`STATIONS`, radio.ts), unless the model has its own (`radio`). */
 const RADIO: Record<Size, string[]> = {
-  small: ['cassette', 'nightline', 'tram'],
-  mid: ['cassette', 'nightline', 'longroad'],
-  premium: ['nightline', 'maze'],
-  suv: ['nightline', 'longroad', 'cassette'],
-  sport: ['maze', 'broken'],
+  small: ['radio1', 'city', 'nrj90s', 'cassette'],
+  mid: ['radio1', 'bgradio', 'nrj90s', 'city'],
+  premium: ['nova', 'nrj', 'nightline'],
+  suv: ['nrj', 'city', 'radio1rock'],
+  sport: ['maze', 'broken', 'nova'],
   super: ['maze', 'broken', 'nightline'],
 };
 /** A model's own pick from a list: the same every time, different from model to model. */
@@ -126,7 +126,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'corolla', name: 'Toyota Corolla', size: 'mid', radio: ['cassette', 'nightline'], dims: [4.63, 1.78, 1.435, 2.7], weight: 8, recorded: 'cruze',
+    id: 'corolla', name: 'Toyota Corolla', size: 'mid', radio: ['radio1', 'bgradio'], dims: [4.63, 1.78, 1.435, 2.7], weight: 8, recorded: 'cruze',
     colors: [C.white, C.white, C.pearl, C.silver, C.grey, C.black, C.red],
     shape: { kind: 'sedan', ground: 0.3, nose: 0.72, belt: 0.95, beltRise: 0.05, bonnet: 1.05, windscreen: 0.88, rearWindow: 0.72, deck: 0.72, tumblehome: 0.83, pillars: B('body', 0.22), chrome: true, lamps: { front: 0.72, rear: 0.9 } },
     face: {
@@ -137,7 +137,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'golf', name: 'Volkswagen Golf', size: 'small', radio: ['cassette', 'maze'], dims: [4.22, 1.79, 1.465, 2.6], weight: 9, recorded: 'octavia',
+    id: 'golf', name: 'Volkswagen Golf', size: 'small', radio: ['nrj90s', 'city', 'maze'], dims: [4.22, 1.79, 1.465, 2.6], weight: 9, recorded: 'octavia',
     colors: [C.silver, C.silver, C.grey, C.graphite, C.black, C.white, C.navy, C.red],
     shape: { kind: 'hatch', ground: 0.3, nose: 0.72, belt: 0.98, beltRise: 0.06, bonnet: 1.0, windscreen: 0.75, rearWindow: 0.32, deck: 0, tumblehome: 0.83, pillars: B('body', 0.5), lamps: { front: 0.72, rear: 0.92 } },
     face: {
@@ -159,7 +159,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'bmw3', name: 'BMW 3 Series', size: 'premium', dims: [4.624, 1.811, 1.429, 2.81], weight: 6, recorded: 'e30',
+    id: 'bmw3', name: 'BMW 3 Series', size: 'premium', radio: ['veronika', 'nrj'], dims: [4.624, 1.811, 1.429, 2.81], weight: 6, recorded: 'e30',
     colors: [C.black, C.black, C.black, C.white, C.grey, C.blue, C.silver],
     shape: { kind: 'sedan', ground: 0.29, nose: 0.7, belt: 0.95, beltRise: 0.05, bonnet: 1.3, windscreen: 0.85, rearWindow: 0.7, deck: 0.75, tumblehome: 0.82, pillars: B('body', 0.26), chrome: true, lamps: { front: 0.7, rear: 0.9 } },
     face: {
@@ -170,7 +170,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
-    id: 'passat', name: 'Volkswagen Passat Variant', size: 'mid', radio: ['cassette', 'longroad'], dims: [4.771, 1.82, 1.517, 2.712], weight: 7, recorded: 'octavia',
+    id: 'passat', name: 'Volkswagen Passat Variant', size: 'mid', radio: ['radio1rock', 'veselinaretro'], dims: [4.771, 1.82, 1.517, 2.712], weight: 7, recorded: 'octavia',
     colors: [C.black, C.black, C.black, C.silver, C.grey, C.white, C.navy, C.brown],
     shape: { kind: 'estate', ground: 0.3, nose: 0.75, belt: 0.97, beltRise: 0.05, bonnet: 1.1, windscreen: 0.85, rearWindow: 0.18, deck: 0, tumblehome: 0.84, pillars: B('body', 0.25, C.black), chrome: true, lamps: { front: 0.75, rear: 0.95 } },
     face: {
@@ -238,7 +238,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     features: ['cladding', 'roofRails', 'alloys'],
   }),
   car({
-    id: 'bmw5', name: 'BMW 5 Series', size: 'premium', radio: ['nightline', 'maze'], dims: [4.899, 1.86, 1.464, 2.968], weight: 3, recorded: 'z370',
+    id: 'bmw5', name: 'BMW 5 Series', size: 'premium', radio: ['veronika'], dims: [4.899, 1.86, 1.464, 2.968], weight: 3, recorded: 'z370',
     colors: [C.black, C.black, C.black, C.grey, C.white, C.navy, C.silver],
     shape: BMW5_SHAPE,
     face: BMW5_FACE,
@@ -279,7 +279,7 @@ export const SOFIA_CARS: VehicleDef[] = [
     features: ['cladding', 'roofRails', 'alloys'],
   }),
   car({
-    id: 'duster', name: 'Dacia Duster', size: 'suv', radio: ['tram'], dims: [4.341, 1.804, 1.69, 2.676], weight: 5, recorded: 'octavia',
+    id: 'duster', name: 'Dacia Duster', size: 'suv', radio: ['bgradio', 'tram'], dims: [4.341, 1.804, 1.69, 2.676], weight: 5, recorded: 'octavia',
     colors: [C.white, C.white, C.white, C.grey, C.brown, C.blue, C.black],
     shape: { kind: 'suv', ground: 0.34, nose: 0.9, belt: 1.05, beltRise: 0.04, bonnet: 1.1, windscreen: 0.75, rearWindow: 0.2, deck: 0, tumblehome: 0.85, pillars: B('body', 0.3, C.black), lamps: { front: 0.84, rear: 1.02 } },
     face: {
@@ -293,7 +293,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   // ---- sports and supercars: rare in traffic, sold at Пламен's (shops.ts) ----
   car({
     // G82 M4 Competition: 4794 × 1887 × 1393 mm, wheelbase 2857 mm; 0–100 in 3.9 s, 290 km/h. Twin-turbo straight six.
-    id: 'm4', name: 'BMW M4 Competition', size: 'super', radio: ['maze'], dims: [4.794, 1.887, 1.393, 2.857], weight: 0.6, recorded: 's2000',
+    id: 'm4', name: 'BMW M4 Competition', size: 'super', radio: ['veronika', 'maze'], dims: [4.794, 1.887, 1.393, 2.857], weight: 0.6, recorded: 's2000',
     colors: ['#13584c', '#13584c', '#e6c200', '#7c8186', C.black, C.white, '#9b1b21'],
     shape: { kind: 'coupe', ground: 0.24, nose: 0.7, belt: 0.95, beltRise: 0.05, bonnet: 1.42, windscreen: 0.92, rearWindow: 0.82, deck: 0.6, tumblehome: 0.79, pillars: B('body', 0.3, C.black), lamps: { front: 0.71, rear: 0.9 }, wheel: 0.35 },
     face: {
@@ -308,7 +308,7 @@ export const SOFIA_CARS: VehicleDef[] = [
   }),
   car({
     // S550 Mustang GT 5.0: 4789 × 1916 × 1381 mm, wheelbase 2720 mm; 0–100 in 4.6 s, 250 km/h. The cross-plane V8 rumble.
-    id: 'mustang', name: 'Ford Mustang GT', size: 'super', radio: ['longroad', 'maze'], dims: [4.789, 1.916, 1.381, 2.72], weight: 0.5, recorded: 'camaro',
+    id: 'mustang', name: 'Ford Mustang GT', size: 'super', radio: ['radio1rock', 'longroad'], dims: [4.789, 1.916, 1.381, 2.72], weight: 0.5, recorded: 'camaro',
     colors: ['#b3141d', '#b3141d', '#2a6fd0', C.black, C.white, '#1d3f7a', C.grey],
     shape: { kind: 'coupe', ground: 0.25, nose: 0.74, belt: 0.98, beltRise: 0.05, bonnet: 1.72, windscreen: 0.82, rearWindow: 1.05, deck: 0.34, tumblehome: 0.8, pillars: B('body', 0.45, C.black), lamps: { front: 0.76, rear: 0.9 }, wheel: 0.35 },
     face: {

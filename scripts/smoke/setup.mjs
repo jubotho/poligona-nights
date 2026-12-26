@@ -74,8 +74,8 @@ export async function startRun({ root, outDir, headed }) {
     const url = server.resolvedUrls.local[0];
     // the game alone (`solo=1`: never offered to a player) for the steps that drive it step by step;
     // the page as a player opens it offers only the shared world (`sharedChecks`)
-    const game0 = `${url}?google=off&solo=1`;
-    const shared0 = `${url}?google=off`;
+    const game0 = `${url}?google=off&live=off&solo=1`;
+    const shared0 = `${url}?google=off&live=off`;
     browser = await launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];

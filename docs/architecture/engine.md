@@ -32,6 +32,10 @@
    a 20-second piece at a time: a whole song decoded is some 60 MB, too much for a phone.
    So are the police radio's voices (`npm run build-voices` into `public/voices/`), kept
    clean: the sound of the set is put on them as they are played (`core/radioVoice.ts`).
+   A real station (`live` in `src/data/radio.ts`) is the one sound not from our server: the
+   page of a player sitting in a car with it on reads its stream (`core/LiveRadio.ts`), one line
+   at a time, let go as the dial leaves; never through an `<audio>` element, which on an
+   iPhone gives Web Audio nothing of a live stream. Tests and `smoke` (`?live=off`) ask no station.
 7. **Never hammer Overpass, Google Places, Wikimedia or the imagery server.** OSM is
    fetched once into `data/map/osm.json` (`npm run fetch-map`), aerial tiles once
    into `public/imagery/` (raw downloads in `scripts/.cache/imagery`, `--offline`

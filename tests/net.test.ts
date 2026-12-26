@@ -346,10 +346,10 @@ describe('the shared world', () => {
     expect(playIntent(ana, { do: 'radio' })).toBe(true);
     expect(car.radio).toBe(nextStation(was));
     expect(told(b)).toBe(car.radio);
-    expect(bobi.radio.now()?.station.id).toBe(ana.radio.now()?.station.id);
+    expect(bobi.radio.station?.id).toBe(ana.radio.station?.id);
     // off after the last station; off in the next car too, for her alone, until she turns it on
     while (car.radio) playIntent(ana, { do: 'radio' });
-    expect(ana.radio.now()).toBeNull();
+    expect(ana.radio.station).toBeNull();
     const next = g.spawnVehicle(car.def.id, car.x + 300, car.y, 0);
     expect(next.radio).not.toBe('');
     ana.vehicleUse.leave(true);

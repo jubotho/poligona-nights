@@ -21,7 +21,8 @@ const programme = (s: StationDef): number => s.tracks.reduce((sum, id) => sum + 
 /**
  * What `station` plays at `time` (the world's clock, `g.time`): it goes on whether anyone
  * listens or not, so two people in one car hear the same, and each station starts its
- * programme from a moment of its own. Null: no such station, or nothing to play.
+ * programme from a moment of its own. Null: no such station, nothing to play, or a real
+ * one: what that plays only its stream says.
  */
 export function onAir(id: string, time: number): OnAir | null {
   const station = STATION_BY_ID[id];
@@ -41,7 +42,7 @@ export function onAir(id: string, time: number): OnAir | null {
 /** The station a car has on when nobody has touched its dial: one of those its kind likes, its own (by its id). '' : it has no radio. */
 export function usualStation(likes: readonly string[] | undefined, carId: number): string {
   if (!likes || !ON_AIR.length) return '';
-  const heard = likes.filter((id) => STATION_BY_ID[id]?.tracks.length);
+  const heard = likes.filter((id) => ON_AIR.some((s) => s.id === id));
   const list = heard.length ? heard : ON_AIR.map((s) => s.id);
   return list[hash32(carId) % list.length]!;
 }
