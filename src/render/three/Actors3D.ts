@@ -25,7 +25,7 @@ import { GOOGLE_3D } from '../../data/google3d';
 import { aloft, canopyOpen } from '../../entities/parachute';
 import { buildCanopy } from './canopy';
 import { CITY_CUT } from './cityCut';
-import { REAL_PEOPLE, bodiesFor } from '../../data/people';
+import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
@@ -296,10 +296,9 @@ export class Actors3D {
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
       pv.group.position.y = feet;
       if (this.real) {
-        const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
-        const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl || iced ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air' || iced);
+        const c = this.candidate(n, bodyOf(n.type.id, n.id, n.character), pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl || iced ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air' || iced);
         c.m.fling = fl;
         c.m.held = held;
       }
