@@ -89,10 +89,6 @@
   district, which does not hold the airport, so mission 2 (`vip_jet`) is checked there only
   as data (its spots inside the city, its other places on the district); it was played
   headless on the city's map by hand. A run of the story on the city's map would check it.
-- **The car radio's music has not been pushed.** `public/radio` is not in git: until
-  `npm run push-radio` is run once (and again after every new song), a site has the stations
-  and their names, and no sound. To be run once the owner has chosen the music, before the
-  radio goes into `main`.
 - **A real radio station may move or close its stream** and nobody is told: its cars then play
   the station that stands in for it. Now and then try them all on `soundlab.html`.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
