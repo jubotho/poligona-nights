@@ -165,8 +165,6 @@ export const TEXT = {
     /** The page (pause → ПОСТИЖЕНИЯ). */
     title: 'ПОСТИЖЕНИЯ',
     of: (have: number, all: number): string => `${have} / ${all}`,
-    secret: '???',
-    secretText: 'Тайно постижение: ще разбереш какво е, като го спечелиш',
     done: 'СПЕЧЕЛЕНО',
     prize: (what: string): string => `+ ${what}`,
     page: (at: number, all: number): string => `${at} / ${all}`,

@@ -36,8 +36,8 @@ class Earned {
 /**
  * The achievements page over the pause screen (pause → ПОСТИЖЕНИЯ): a tab for each group
  * (`ACHIEVEMENT_GROUPS`, with how many of it are earned), its achievements a page at a time,
- * the earned first; each with what to do, how far the player is and what it pays. A secret
- * one not yet earned is "???". An earned one is a button: the player goes by its name (their
+ * the earned first; each with what to do, how far the player is and what it pays. None
+ * is kept hidden. An earned one is a button: the player goes by its name (their
  * title, under their name for everyone), or no more. Its buttons' choices go to `slot.page`.
  */
 export class AchievementsPage {
@@ -130,7 +130,6 @@ export class AchievementsPage {
   private row(c: CanvasRenderingContext2D, me: Slot, a: AchievementDef, done: boolean, x: number, y: number, w: number, h: number, u: number): void {
     const k = this.k;
     const book = me.g.achievements;
-    const hidden = !!a.secret && !done;
     const worn = done && me.title === a.id;
     const m = me.input.mouse;
     const hover = done && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h - 6 * u;
@@ -147,10 +146,9 @@ export class AchievementsPage {
     k.text(c, done ? '★' : '☆', x + 14 * u, y + 27 * u, `${20 * u}px ${UI}`, done ? GOLD : 'rgba(255,255,255,0.35)', 'center', false);
     const right = 230 * u;
     c.font = `700 ${15 * u}px ${UI}`;
-    k.text(c, fit(c, hidden ? TEXT.achievements.secret : a.name, w - right - 50 * u), x + 34 * u, y + 19 * u, c.font, done ? '#ffffff' : 'rgba(255,255,255,0.88)', 'left', false);
+    k.text(c, fit(c, a.name, w - right - 50 * u), x + 34 * u, y + 19 * u, c.font, done ? '#ffffff' : 'rgba(255,255,255,0.88)', 'left', false);
     c.font = `${12 * u}px ${UI}`;
-    k.text(c, fit(c, hidden ? TEXT.achievements.secretText : a.text, w - right - 50 * u), x + 34 * u, y + 37 * u, c.font, 'rgba(255,255,255,0.6)', 'left', false);
-    if (hidden) return;
+    k.text(c, fit(c, a.text, w - right - 50 * u), x + 34 * u, y + 37 * u, c.font, 'rgba(255,255,255,0.6)', 'left', false);
 
     // what it pays, and how far the player is
     const pays = [a.cash ? TEXT.achievements.cash(a.cash) : '', a.prize ? TEXT.achievements.prize(a.prize) : ''].filter((s) => s).join('  ');

@@ -63,20 +63,20 @@ export interface AchievementDef {
   reward?: Action[];
   /** What the page says it gives besides the cash. */
   prize?: string;
-  /** Shown as "???" until earned. */
-  secret?: boolean;
+  /** Everyone hears of it, however little it pays (`TOLD_TO_ALL`). */
+  told?: boolean;
 }
 
 /**
  * Which earned achievements every other player in the world hears of (a line in their
- * corner, `TEXT.achievements.told`): the secret ones, those that give something besides
- * cash, and those paying at least `cash`. The small ones stay the player's own.
+ * corner, `TEXT.achievements.told`): those that give something besides cash, those
+ * paying at least `cash`, and those marked `told`. The small ones stay the player's own.
  */
-export const TOLD_TO_ALL = { cash: 1500, secret: true, reward: true };
+export const TOLD_TO_ALL = { cash: 1500, reward: true };
 
 /** Whether everyone hears of it (`TOLD_TO_ALL`). */
 export function toldToAll(a: AchievementDef): boolean {
-  return (TOLD_TO_ALL.secret && !!a.secret) || (TOLD_TO_ALL.reward && !!a.reward?.length) || (a.cash ?? 0) >= TOLD_TO_ALL.cash;
+  return !!a.told || (TOLD_TO_ALL.reward && !!a.reward?.length) || (a.cash ?? 0) >= TOLD_TO_ALL.cash;
 }
 
 const km = (key: string, k: number): Goal => ({ n: key, at: k * 1000, unit: 'km' });
@@ -111,8 +111,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'city.station1', group: 'city', name: 'На гарата', text: 'Стигни до жп гара', goal: seen('station', 1), cash: 300 },
   { id: 'city.park10', group: 'city', name: 'Паркова душа', text: 'Влез в 10 парка', goal: seen('park', 10), cash: 1000 },
   { id: 'city.monument25', group: 'city', name: 'Ходеща енциклопедия', text: 'Снимай 25 паметника', goal: seen('monument', 25), cash: 1500 },
-  { id: 'city.peak1', group: 'city', name: 'На върха', text: 'Изкачи връх', goal: seen('peak', 1), cash: 500, secret: true },
-  { id: 'city.view1', group: 'city', name: 'С изглед към всичко', text: 'Стигни до площадка с изглед', goal: seen('viewpoint', 1), cash: 500, secret: true },
+  { id: 'city.peak1', group: 'city', name: 'На върха', text: 'Изкачи връх', goal: seen('peak', 1), cash: 500, told: true },
+  { id: 'city.view1', group: 'city', name: 'С изглед към всичко', text: 'Стигни до площадка с изглед', goal: seen('viewpoint', 1), cash: 500, told: true },
 
   // the road
   { id: 'road.km1', group: 'road', name: 'Първи километър', text: 'Изкарай 1 км с кола', goal: km('drive', 1), cash: 100 },
@@ -123,13 +123,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'road.walk42', group: 'road', name: 'Маратонец от квартала', text: 'Извърви цял маратон пеша', goal: { n: 'walk', at: 42195, unit: 'km' }, cash: 3000 },
   { id: 'road.speed100', group: 'road', name: 'Първите сто', text: 'Вдигни 100 км/ч', goal: { best: 'speed', at: 100, unit: 'kmh' }, cash: 200 },
   { id: 'road.speed200', group: 'road', name: 'Двеста и нагоре', text: 'Вдигни 200 км/ч', goal: { best: 'speed', at: 200, unit: 'kmh' }, cash: 1000 },
-  { id: 'road.speed300', group: 'road', name: 'Звуковата бариера се притесни', text: 'Вдигни 300 км/ч', goal: { best: 'speed', at: 300, unit: 'kmh' }, cash: 5000, secret: true },
+  { id: 'road.speed300', group: 'road', name: 'Звуковата бариера се притесни', text: 'Вдигни 300 км/ч', goal: { best: 'speed', at: 300, unit: 'kmh' }, cash: 5000 },
   { id: 'road.night20', group: 'road', name: 'Нощна птица', text: 'Изкарай 20 км нощем', goal: km('drive.night', 20), cash: 800 },
   { id: 'road.bike10', group: 'road', name: 'Две колела стигат', text: 'Изкарай 10 км с мотор', goal: km('drive.kind.bike', 10), cash: 600 },
   { id: 'road.lorry20', group: 'road', name: 'Тирджия', text: 'Изкарай 20 км с бус или камион', goal: km('drive.kind.lorry', 20), cash: 800 },
   {
     id: 'road.taxi20', group: 'road', name: 'Таксиметров шофьор', text: 'Изкарай 20 км с такси', goal: km('drive.of.cabbie', 20), cash: 1000,
-    reward: [car('taxi')], prize: 'Такси', secret: true,
+    reward: [car('taxi')], prize: 'Такси',
   },
 
   // frost: snowballs and blasters (docs/tasks/frost.md): a person is frozen a moment, never hurt
@@ -141,15 +141,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'frost.cop1', group: 'frost', name: 'Студена глава', text: 'Замрази полицай', goal: times('frost.cops', 1), cash: 300 },
   {
     id: 'frost.cop100', group: 'frost', name: 'Ледникова епоха', text: 'Замрази 100 полицаи', goal: times('frost.cops', 100), cash: 5000,
-    reward: [{ do: 'giveThrower', id: 'iceberg' }], prize: 'Бластер „Айсберг“', secret: true,
+    reward: [{ do: 'giveThrower', id: 'iceberg' }], prize: 'Бластер „Айсберг“',
   },
   { id: 'frost.engine1', group: 'frost', name: 'Студен старт', text: 'Замрази мотора на кола с Айсберг', goal: times('frost.engines', 1), cash: 300 },
-  { id: 'frost.engine25', group: 'frost', name: 'Зимна гума? Не, благодаря', text: 'Замрази 25 мотора', goal: times('frost.engines', 25), cash: 2000, secret: true },
+  { id: 'frost.engine25', group: 'frost', name: 'Зимна гума? Не, благодаря', text: 'Замрази 25 мотора', goal: times('frost.engines', 25), cash: 2000 },
   { id: 'frost.tag1', group: 'frost', name: 'Гоненица!', text: 'Изиграй гоненица на замръзване', goal: times('tag.played', 1), cash: 200 },
   { id: 'frost.tag10', group: 'frost', name: 'Шампион по гоненица', text: 'Спечели 10 гоненици', goal: times('tag.won', 10), cash: 3000 },
   { id: 'frost.freed10', group: 'frost', name: 'Размразителят', text: 'Освободи 10 замръзнали съотборници', goal: times('tag.freed', 10), cash: 1200 },
   { id: 'frost.frozen1', group: 'frost', name: 'Бррррр', text: 'Замръзни', goal: times('frost.frozen', 1), cash: 50 },
-  { id: 'frost.frozen25', group: 'frost', name: 'Хладилникът', text: 'Замръзни 25 пъти', goal: times('frost.frozen', 25), cash: 600, secret: true },
+  { id: 'frost.frozen25', group: 'frost', name: 'Хладилникът', text: 'Замръзни 25 пъти', goal: times('frost.frozen', 25), cash: 600, told: true },
   { id: 'frost.players10', group: 'frost', name: 'Снежна битка', text: 'Замрази 10 пъти други играчи', goal: times('frost.players', 10), cash: 1000 },
 
   // mischief with machines (never with a person)
@@ -163,16 +163,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'mis.star5', group: 'mischief', name: 'Цялото управление след мен', text: 'Вдигни 5 звезди', goal: { best: 'stars', at: 5, unit: 'stars' }, cash: 3000 },
   { id: 'mis.escape1', group: 'mischief', name: 'Изпарих се', text: 'Измъкни се от полицията', goal: times('escapes', 1), cash: 300 },
   { id: 'mis.escape3', group: 'mischief', name: 'Неуловимият', text: 'Измъкни се от 3 звезди', goal: { best: 'escape', at: 3, unit: 'stars' }, cash: 1500 },
-  { id: 'mis.escape5', group: 'mischief', name: 'Призракът на Цариградско', text: 'Измъкни се от 5 звезди', goal: { best: 'escape', at: 5, unit: 'stars' }, cash: 8000, secret: true },
+  { id: 'mis.escape5', group: 'mischief', name: 'Призракът на Цариградско', text: 'Измъкни се от 5 звезди', goal: { best: 'escape', at: 5, unit: 'stars' }, cash: 8000 },
   { id: 'mis.wheelie1', group: 'mischief', name: 'На задна', text: 'Направи задна гума с мотор', goal: times('wheelies', 1), cash: 200 },
   { id: 'mis.wheelie5', group: 'mischief', name: 'Цирк на две колела', text: 'Карай 5 секунди на задна гума', goal: { best: 'wheelieTime', at: 5, unit: 's' }, cash: 1500 },
   {
     id: 'mis.cop100', group: 'mischief', name: 'Служебна кола', text: 'Изкарай 100 км с полицейска кола', goal: km('drive.of.cop', 100), cash: 3000,
-    reward: [car('police')], prize: 'Полицейска кола', secret: true,
+    reward: [car('police')], prize: 'Полицейска кола',
   },
-  { id: 'mis.fire10', group: 'mischief', name: 'Пожарникар по душа', text: 'Изкарай 10 км с пожарна', goal: km('drive.of.firefighter', 10), cash: 2000, secret: true },
-  { id: 'mis.hospital10', group: 'mischief', name: 'Редовен пациент', text: 'Попадни 10 пъти в болница', goal: times('hospital', 10), cash: 500, secret: true },
-  { id: 'mis.arrest10', group: 'mischief', name: 'Познават ме по име', text: 'Попадни 10 пъти в участъка', goal: times('arrested', 10), cash: 500, secret: true },
+  { id: 'mis.fire10', group: 'mischief', name: 'Пожарникар по душа', text: 'Изкарай 10 км с пожарна', goal: km('drive.of.firefighter', 10), cash: 2000 },
+  { id: 'mis.hospital10', group: 'mischief', name: 'Редовен пациент', text: 'Попадни 10 пъти в болница', goal: times('hospital', 10), cash: 500, told: true },
+  { id: 'mis.arrest10', group: 'mischief', name: 'Познават ме по име', text: 'Попадни 10 пъти в участъка', goal: times('arrested', 10), cash: 500, told: true },
 
   // the air
   { id: 'air.takeoff', group: 'air', name: 'Отлепих!', text: 'Излети със самолет', goal: times('takeoffs', 1), cash: 500 },
@@ -180,7 +180,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'air.land25', group: 'air', name: 'Пилот на авиокомпания', text: 'Кацни меко 25 пъти', goal: times('landings', 25), cash: 6000 },
   { id: 'air.fly100', group: 'air', name: 'Прелетях София', text: 'Прелети 100 км', goal: km('fly', 100), cash: 3000 },
   { id: 'air.high1000', group: 'air', name: 'Над облаците', text: 'Издигни се на 1000 м', goal: { best: 'height', at: 1000, unit: 'm' }, cash: 1500 },
-  { id: 'air.ceiling', group: 'air', name: 'Таванът на небето', text: 'Издигни се на 2900 м', goal: { best: 'height', at: 2900, unit: 'm' }, cash: 5000, secret: true },
+  { id: 'air.ceiling', group: 'air', name: 'Таванът на небето', text: 'Издигни се на 2900 м', goal: { best: 'height', at: 2900, unit: 'm' }, cash: 5000 },
   { id: 'air.time30', group: 'air', name: 'Живея във въздуха', text: 'Прекарай 30 минути във въздуха', goal: { n: 'air', at: 1800, unit: 'min' }, cash: 4000 },
 
   // together: with the other players in the city (cars may bump cars; nobody is hurt)
@@ -195,7 +195,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'two.bump1', group: 'together', name: 'Целувка с броня', text: 'Блъсни колата на друг играч', goal: times('bump', 1), cash: 200 },
   { id: 'two.bump25', group: 'together', name: 'Автомобилно сумо', text: 'Блъсни колите на други играчи 25 пъти', goal: times('bump', 25), cash: 2000 },
   {
-    id: 'two.fly10', group: 'together', name: 'Авиокомпания за приятели', text: 'Прелети 10 км с друг играч на борда', goal: km('carry.kind.plane', 10), cash: 4000, secret: true,
+    id: 'two.fly10', group: 'together', name: 'Авиокомпания за приятели', text: 'Прелети 10 км с друг играч на борда', goal: km('carry.kind.plane', 10), cash: 4000,
   },
 
   // work and time
