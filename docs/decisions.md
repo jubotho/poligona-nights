@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-26
 
+**The paper comes first.** The owner: "тези мисии са доста по-яки от side quest-овете, трябва да
+ги промотираме". The paper opens every time a player comes in, and they close it themselves
+("ПОКАЗВАМЕ вестника ЗАДЪЛЖИТЕЛНО и играча трябва да го затвори"). The first mission is theirs
+already, marked ОТКАЖИ СЕ, and the blue arrow leads to it, then to the second and on ("синята
+стрелка вече сочи към първа мисия, после втора и т.н."). They may swap missions as they like.
+People with small jobs come up only while no mission of the paper is on: "ако не е взел нито една
+мисия, а останалите седят отворени за взимане - това означава, че не е на daily мисия и може да
+се показват side quest-овете". The story stays in sight ("main quest-а си се показва"): its phone
+rings and the red arrow points to it during a mission of the paper, which gives way to it and
+starts over afterwards. A page that only lost its line and came back does not open the paper again
+(Claude's choice).
+
 **A daily paper: five missions a day from yesterday's true news.** The owner: "искам идеи за
 daily quest-ове, ще е яко да са базирани на истински събития от предишния ден", then of one a day:
 "можем да имаме повече от една мисия на ден", "например да имаме 5 дневни мисии, вдъхновени от

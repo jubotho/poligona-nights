@@ -35,6 +35,8 @@ async function run(people) {
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   });
   await page.keyboard.press('n');
+  // the daily paper lies open: closed, with its first mission given up
+  await page.evaluate(() => { window.__me.daily.drop(); window.__me.page.back(); });
   await page.waitForFunction(() => window.__me.state === 'playing');
   await page.waitForTimeout(500);
   await page.keyboard.press('f');

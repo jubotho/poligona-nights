@@ -102,15 +102,24 @@ describe('messages', () => {
     const host = {
       g: { uiTime: 0 },
       state: 'playing' as GameState,
+      halted: false,
       dialog: { active: false },
       beeps: 0,
       audio: { pager: (): void => void host.beeps++ },
     };
-    return { host, messages: new Messages(host) };
+    const messages = new Messages(host);
+    /** Played on to that moment, step by step. */
+    const until = (t: number): void => {
+      while (host.g.uiTime < t) {
+        host.g.uiTime = Math.min(t, host.g.uiTime + 0.1);
+        messages.update();
+      }
+    };
+    return { host, messages, until };
   }
 
   it('wait on the pager until the player can read them, then come one at a time', () => {
-    const { host, messages } = setup();
+    const { host, messages, until } = setup();
     messages.page('a', 'first');
     messages.page('b', 'second');
     host.dialog.active = true;
@@ -127,23 +136,35 @@ describe('messages', () => {
     expect(messages.pager?.text).toBe('first');
     expect(host.beeps).toBe(1);
 
-    host.g.uiTime = 60;
-    messages.update();
-    expect(messages.pager).toMatchObject({ from: 'b', text: 'second', born: 60 });
+    until(5);
+    expect(messages.pager).toMatchObject({ from: 'b', text: 'second' });
     expect(host.beeps).toBe(2);
   });
 
   it('refresh a repeated line, and take a banner down when its time is up', () => {
-    const { host, messages } = setup();
+    const { messages, until } = setup();
     messages.notify('line');
     messages.showBanner('title', '', '#ffffff', 4);
-    host.g.uiTime = 3;
+    until(3);
     messages.notify('line');
-    messages.update();
     expect(messages.toasts).toEqual([{ text: 'line', color: '#ffffff', born: 3 }]);
     expect(messages.banner?.title).toBe('title');
-    host.g.uiTime = 5;
+    until(5);
+    expect(messages.banner).toBeNull();
+  });
+
+  it('wait under a page that covers them, in the shared world and alone (where nothing steps meanwhile)', () => {
+    const { host, messages, until } = setup();
+    messages.showBanner('title', '', '#ffffff', 4);
+    until(1);
+    host.halted = true;
+    until(20);
+    host.halted = false;
+    expect(messages.banner).not.toBeNull();
+    host.g.uiTime = 60;
     messages.update();
+    expect(host.g.uiTime - messages.banner!.born).toBeCloseTo(1, 5);
+    until(64);
     expect(messages.banner).toBeNull();
   });
 });

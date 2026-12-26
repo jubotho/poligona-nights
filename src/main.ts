@@ -189,6 +189,8 @@ async function joinShared(
   const form = joinForm();
   let wrong: Wrong | undefined;
   for (;;) {
+    // only the line was lost: the paper does not open again, and what they chose of it stays
+    const again = back !== undefined;
     const asked = back ?? (await form.ask(wrong));
     back = undefined;
     if (!asked) return;
@@ -227,7 +229,7 @@ async function joinShared(
       void net.closed().then(() => done('closed'));
       // a new player starts from nothing: nothing of this browser's goes along
       const { make, password, device } = asked;
-      net.send({ t: 'join', name, ...(make ? { make } : {}), ...(asked.guest ? { guest: true } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch });
+      net.send({ t: 'join', name, ...(make ? { make } : {}), ...(asked.guest ? { guest: true } : {}), ...(password !== undefined ? { password } : {}), ...(device ? { device } : {}), touch: input.touch, ...(again ? { back: true } : {}) });
     });
     clearTimeout(late);
     if (answer !== 'welcome') {
@@ -284,6 +286,7 @@ async function joinShared(
       return true;
     };
     const client = new SharedClient(game, me, net, () => performance.now() / 1000);
+    if (!again) client.onReady = () => me.page.greet();
     me.messages.notify(TEXT.net.joined(name), '#28e0ff');
     // lost: the page loads again once it can come back (on screen, online, the server answering) and goes straight back in
     void net.closed().then(() => {

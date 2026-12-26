@@ -111,19 +111,20 @@ export class Session {
     };
   }
 
-  /** Save now and then, never in the middle of a mission or a respawn. */
+  /** Save now and then, never in the middle of a mission (the paper's are nearly always on, and start over) or a respawn. */
   update(dt: number): void {
     const s = this.s;
     this.sinceSave += dt;
-    if (this.sinceSave > AUTOSAVE_EVERY && !s.quests.active && !s.life.downKind) this.save();
+    if (this.sinceSave > AUTOSAVE_EVERY && (!s.quests.active || s.quests.active.def.yields) && !s.life.downKind) this.save();
   }
 
   private begin(): void {
     const s = this.s;
     s.state = 'playing';
     s.mapOpen = false;
-    s.page.close();
     s.photo.close();
+    s.daily.enter();
+    s.page.greet();
     s.audio.unlock();
     s.audio.uiSelect();
   }

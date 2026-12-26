@@ -2,6 +2,11 @@ import { existsSync } from 'node:fs';
 
 export async function street(ctx) {
   const { page, game0, game, reloaded, check, until, shot, steps, soundsHeard } = ctx;
+  const press = async (id) => {
+    await until((b) => window.__me.ui.buttons.some((o) => o.id === b), 10000, id);
+    const r = await game((b) => window.__me.ui.buttons.find((o) => o.id === b)?.rect, id);
+    if (r) await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+  };
   await page.goto(game0);
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   await game(() => localStorage.clear());
@@ -12,7 +17,16 @@ export async function street(ctx) {
 
   // ---- new game: behind the wheel of your car on Tsarigradsko shose
   await page.keyboard.press('n');
+  // the daily paper lies open: its first mission is theirs already, until they give it up; closing it is the way into play
+  await until(() => window.__me.page.greeting && window.__me.ui.buttons.some((b) => b.id === 'daily:quick'));
+  const paper = await game(() => ({ open: window.__me.page.open, state: window.__me.state, first: window.__me.daily.stateOf('quick'), second: window.__me.daily.stateOf('drive') }));
+  await shot('0-paper');
+  await press('daily:quick');
+  await until(() => window.__me.daily.stateOf('quick') === 'open');
+  const free = await game(() => ({ open: window.__me.page.open, first: window.__me.daily.stateOf('quick') }));
+  await press('page_back');
   await until(() => window.__me.state === 'playing');
+  check('the daily paper lies open as you come in, its first mission yours to give up, and closing it starts play', paper.open === 'paper' && paper.state === 'paused' && paper.first === 'playing' && paper.second !== 'playing' && free.open === 'paper' && free.first === 'open' && (await game(() => window.__me.state === 'playing' && !window.__me.page.open)), JSON.stringify({ paper, free }));
   await page.waitForTimeout(500);
   const start = await game(() => {
     const g = window.__game, me = window.__me;

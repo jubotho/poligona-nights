@@ -34,7 +34,27 @@ export class PausePage {
   /** The player whose profile the players page shows (their slot's id; 0: the list of them). */
   who = 0;
 
+  /** The paper as they come in: closing it starts play, not the pause screen. */
+  greeting = false;
+
   constructor(private readonly s: Slot) {}
+
+  /** The player has just come in: the paper lies open before them, and they close it. */
+  greet(): void {
+    this.close();
+    this.open = 'paper';
+    this.greeting = true;
+    this.s.state = 'paused';
+  }
+
+  /** Back from the page: to the pause screen, or into play when it was the paper they came in to. */
+  back(): void {
+    const greeted = this.greeting;
+    this.close();
+    if (!greeted) return;
+    this.s.state = 'playing';
+    this.s.input.lockPointer();
+  }
 
   /** The player whose profile is open, if they are still here (else the list again). */
   profiled(): Slot | null {
@@ -47,6 +67,7 @@ export class PausePage {
   close(): void {
     this.open = '';
     this.who = 0;
+    this.greeting = false;
   }
 
   /** A button's choice; false when it is none of the pages'. */
@@ -54,7 +75,7 @@ export class PausePage {
     // a profile goes back to the list of players, a page to the pause screen
     if (choice === 'page_back') {
       if (this.who) this.who = 0;
-      else this.open = '';
+      else this.back();
     } else if (isPage(choice)) {
       this.open = choice;
       this.first = 0;

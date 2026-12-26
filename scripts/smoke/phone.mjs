@@ -46,6 +46,9 @@ export async function phoneChecks(run) {
     return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
   });
   await tap(start, 1);
+  await wait(() => window.__me.page.greeting && window.__me.ui.buttons.some((b) => b.id === 'page_back'));
+  await phone.screenshot({ path: `${outDir}/8-phone-paper.jpg`, type: 'jpeg', quality: 80 });
+  await run.putPaperAway(phone);
   await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.mode === 'car');
   const gas = await button('gas');
   await finger('touchStart', [{ ...gas, id: 2 }]);

@@ -87,7 +87,8 @@ Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each 
    The story, the people and their names are invented: no real person is a character.
 3. Write the mission as a `QuestDef` whose id is `dailyQuestId(date, kind)`, and its talks as
    `dialogs` with ids that start with it. There is no offer: the first step's `message` tells
-   what it is about, and that step has no time limit, since the player may be anywhere.
+   what it is about, and that step has no time limit, since the player may be anywhere (the paper
+   starts the next mission by itself where the last one ended).
 4. A place is named with its OSM `id` (names repeat across Sofia). Every place past the
    district goes in `needs`: on the district's map alone the mission is then not offered.
 5. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.

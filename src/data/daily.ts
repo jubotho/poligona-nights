@@ -39,8 +39,12 @@ export interface DailyIssue {
 /** So many missions of an issue earn its stamp, and so many make the stamp gold. */
 export const DAILY_STAMP = { stamp: 3, gold: DAILY_KINDS.length };
 
-/** Seconds of play before the player is told there are missions left in the paper. */
-export const DAILY_TOLD_AFTER = 20;
+/**
+ * How the paper leads from mission to mission by itself: seconds of play before the first one
+ * starts (they have just closed the paper) and `after` one has ended; one that was failed
+ * starts over once they are `gone` metres from there, so not for someone who is away.
+ */
+export const DAILY_LEAD = { first: 2.5, after: 6, gone: 4 };
 
 export const dailyQuestId = (date: string, kind: DailyKind): string => `daily.${date}.${kind}`;
 

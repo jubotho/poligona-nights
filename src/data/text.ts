@@ -180,8 +180,8 @@ export const TEXT = {
     goldStamped: 'Златен печат в албума „Моята София“!',
     dropped: 'Отказа се от мисията',
     refused: 'Мисията не може да започне точно сега',
-    /** Told once, a little after play starts. */
-    waiting: (left: number): string => `Вестник „Вчера в София“: ${left === 1 ? 'чака те 1 мисия' : `чакат те ${left} мисии`} (пауза → ВЕСТНИК)`,
+    /** Closes the paper that lies open as a player comes in. */
+    toGame: 'КЪМ ИГРАТА',
   },
 
   /** Achievements (`src/data/achievements.ts`): the banner when one is earned, the page. */

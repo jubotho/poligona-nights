@@ -128,8 +128,28 @@ export async function startRun({ root, outDir, headed }) {
     const until = (fn, ms = 10000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).catch(() => {});
     const shot = (name) => page.screenshot({ path: `${outDir}/${name}.jpg`, type: 'jpeg', quality: 80 });
 
+    /**
+     * The daily paper lies open as a player comes in, its first mission marked as theirs: give
+     * that one up and close the paper, so that nothing starts by itself in the steps that follow.
+     * Answers what the paper showed.
+     */
+    const putPaperAway = async (p) => {
+      await p.waitForFunction(() => window.__me.page.greeting, null, { timeout: 20000, polling: 50 }).catch(() => {});
+      const shown = await p.evaluate(() => {
+        const me = window.__me;
+        const had = { greeting: me.page.greeting, open: me.page.open, state: me.state, next: me.daily.next };
+        if (had.greeting) {
+          if (had.next) me.page.choose(`daily:${had.next}`);
+          me.page.choose('page_back');
+        }
+        return had;
+      });
+      await p.waitForFunction(() => window.__me.state === 'playing' && !window.__me.daily.next, null, { timeout: 10000, polling: 50 }).catch(() => {});
+      return shown;
+    };
+
     const ctx = {
-      page, game, steps, until, shot, check, reloaded, soundsHeard, browser, device, watch, shut, closing,
+      putPaperAway, page, game, steps, until, shot, check, reloaded, soundsHeard, browser, device, watch, shut, closing,
       root, outDir, url, game0, shared0, gamePort, startServer,
       // these change during the run: read them from the context each time, never destructure them
       get gameLog() { return gameLog; },

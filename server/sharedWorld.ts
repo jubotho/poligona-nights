@@ -279,6 +279,7 @@ export class SharedWorld {
           c.seat.join(this.game, r.name, save, msg.touch === true, new Set());
           const s = c.seat.slot;
           if (!s) return this.refuse(c, 'name');
+          s.daily.enter(msg.back === true);
           c.keptAt = performance.now();
           c.mark = markOf(s);
           if (r.fresh && r.guest) s.messages.showBanner(TEXT.net.guestTitle, TEXT.net.guestFresh(s.name, PLAYERS.guest.days), '#28e0ff', 7);

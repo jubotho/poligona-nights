@@ -9,7 +9,7 @@ export async function peopleChecks(run) {
   await p.goto(game0);
   await wait(() => window.__renderer?.scene.actors.real?.ready);
   await p.keyboard.press('n');
-  await wait(() => window.__me.state === 'playing');
+  await run.putPaperAway(p);
   await p.waitForTimeout(500);
   await p.keyboard.press('f');
   await wait(() => !window.__me.player.vehicle);
@@ -32,7 +32,7 @@ export async function peopleChecks(run) {
  * busy loading the city) are asked for again, and the hero is a real body all the same.
  * A page of its own, not watched: the failed loads and their warnings are this check's.
  */
-async function retriedPeopleCheck({ root, browser, game0, check, shut }) {
+async function retriedPeopleCheck({ root, browser, game0, check, shut, putPaperAway }) {
   const q = await browser.newPage({ viewport: { width: 960, height: 600 } });
   // REAL_PEOPLE.hero and one of the clips (src/data/people.ts), by the names they are served by
   const models = JSON.parse(readFileSync(`${root}src/data/peopleModels.json`, 'utf8'));
@@ -42,7 +42,7 @@ async function retriedPeopleCheck({ root, browser, game0, check, shut }) {
   await q.goto(game0);
   await wait(() => window.__me?.state === 'menu');
   await q.keyboard.press('n');
-  await wait(() => window.__me.state === 'playing');
+  await putPaperAway(q);
   await q.waitForTimeout(500);
   await q.keyboard.press('f');
   await wait(() => !window.__me.player.vehicle);

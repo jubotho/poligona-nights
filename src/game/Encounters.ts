@@ -93,7 +93,8 @@ export class Encounters {
       return;
     }
     const p = s.player;
-    if (s.quests.active || s.dialog.active || p.dead || p.indoor) return;
+    // the paper is about to start its next mission: nobody new until it is over or given up
+    if (s.quests.active || s.daily.next || s.dialog.active || p.dead || p.indoor) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = s.g.rng.range(...ENCOUNTERS.every);

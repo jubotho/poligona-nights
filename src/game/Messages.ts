@@ -4,9 +4,13 @@ import type { Banner, GameState, PagerMessage, Toast } from './types';
 interface MessagesHost {
   readonly g: { readonly uiTime: number };
   readonly state: GameState;
+  readonly halted: boolean;
   readonly dialog: { readonly active: boolean };
   readonly audio: { pager(): void };
 }
+
+/** Longer than this between two updates (seconds), the game stood still. */
+const STOOD = 0.5;
 
 /** Everything the game tells the player in text: toasts, pager messages, big banners. */
 export class Messages {
@@ -14,6 +18,8 @@ export class Messages {
   pager: PagerMessage | null = null;
   banner: Banner | null = null;
   private queue: { from: string; text: string }[] = [];
+  /** The clock at the last `update`. */
+  private at = 0;
 
   constructor(private readonly s: MessagesHost) {}
 
@@ -51,6 +57,12 @@ export class Messages {
 
   update(): void {
     const s = this.s;
+    // a page over the game covers them (the paper as they come in): they wait, and are read after it.
+    // Alone in the world nothing steps meanwhile, so there a gap since the last update says it
+    const gap = s.g.uiTime - this.at;
+    const wait = s.halted || gap > STOOD ? gap : 0;
+    this.at = s.g.uiTime;
+    if (wait > 0) for (const m of [...this.toasts, this.pager, this.banner]) if (m) m.born = Math.min(s.g.uiTime, m.born + wait);
     if (this.pager && s.g.uiTime - this.pager.born > this.pager.life) this.pager = null;
     // taken down here too, not only when drawn: the game server draws nothing, and the next banner waits for this one
     if (this.banner && s.g.uiTime - this.banner.born > this.banner.life) this.banner = null;

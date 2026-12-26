@@ -287,7 +287,7 @@ export async function views(ctx) {
   await page.goto(`${game0}&imagery=off`);
   await until(() => window.__game && window.__renderer, 60000);
   await page.keyboard.press('n');
-  await until(() => window.__me.state === 'playing');
+  await ctx.putPaperAway(page);
   await page.waitForTimeout(1500);
   await page.keyboard.press('Tab');
   await until(() => window.__me.mapOpen);

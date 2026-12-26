@@ -85,7 +85,7 @@ export class Interaction {
     const ph = this.phoneFirst(street);
     if (ph) {
       const q = s.quests.byId(ph.questId);
-      const text = s.quests.active
+      const text = s.quests.active && !s.quests.active.def.yields
         ? TEXT.prompt.lineBusy
         : q && s.quests.isAvailable(q.id)
           ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
@@ -156,7 +156,7 @@ export class Interaction {
     const s = this.s;
     const next = s.quests.nextStoryQuest();
     this.rings.clear();
-    if (s.quests.active || !next) return;
+    if (!next || !s.quests.isAvailable(next.id)) return;
     for (const ph of s.g.payphones) if (next.id === ph.questId) this.rings.add(ph.id);
   }
 

@@ -70,7 +70,7 @@ export class PlayerControls {
     if (inp.pressed('pause')) {
       if (s.photo.open) s.photo.close();
       else if (s.mapOpen) s.mapOpen = false;
-      else if (s.page.open) s.page.close();
+      else if (s.page.open) s.page.back();
       else if (s.state === 'paused') {
         s.state = 'playing';
         inp.lockPointer();
