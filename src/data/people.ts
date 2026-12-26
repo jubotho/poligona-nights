@@ -1,3 +1,4 @@
+import { CHARACTER_BY_ID } from './characters';
 import models from './peopleModels.json';
 
 /**
@@ -129,6 +130,21 @@ export function bodiesFor(typeId: string): BodyId[] {
     byType.set(typeId, list.length ? list : ALL);
   }
   return byType.get(typeId)!;
+}
+
+/**
+ * The body someone wears: a character with a `body` of their own always the same grown-up one,
+ * anyone else by their number.
+ */
+export function bodyOf(typeId: string, id: number, character: string): BodyId {
+  const own = CHARACTER_BY_ID[character]?.body;
+  const list = own ? ALL.filter((b) => models.bodies[b].group === 'adult' && models.bodies[b].set === own) : bodiesFor(typeId);
+  let k = id;
+  if (own) {
+    k = 0;
+    for (const ch of character) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
+  }
+  return list[k % list.length]!;
 }
 
 /** What a body is called in the people lab: its group's word and its number ("Строител 3"). */

@@ -91,6 +91,9 @@
   headless on the city's map by hand. A run of the story on the city's map would check it.
 - **A real radio station may move or close its stream** and nobody is told: its cars then play
   the station that stands in for it. Now and then try them all on `soundlab.html`.
+- **The daily paper's missions past the district are never played by a test.** Three of the first
+  issue need the city's map, which is not in git: the tests check their data only, and they were
+  played headless on the city's map by hand.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so

@@ -132,6 +132,8 @@ export const TEXT = {
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
+    /** The daily paper, with how many of its missions are done. */
+    paperPage: (done: number, all: number): string => `ВЕСТНИК ${done}/${all}`,
     /** The shared world: everyone in the city now, and each one's profile. */
     playersPage: 'ИГРАЧИТЕ',
     audioOn: 'ЗВУК: ДА',
@@ -155,6 +157,31 @@ export const TEXT = {
     },
     km: 'км',
     min: 'мин',
+  },
+
+  /** The daily paper (pause → ВЕСТНИК, `src/data/daily.ts`). */
+  daily: {
+    title: 'ВЧЕРА В СОФИЯ',
+    date: (iso: string): string => iso.split('-').reverse().join('.'),
+    note: 'Заглавията са истински. Историите и героите са измислени.',
+    kinds: { quick: 'БЪРЗА', drive: 'С КОЛА', person: 'С ЧОВЕК', riddle: 'ЗАГАДКА', big: 'ГОЛЯМАТА' },
+    /** What the player can do with a mission: play it, give it up, or why not now. */
+    play: 'ИГРАЙ',
+    drop: 'ОТКАЖИ СЕ',
+    done: 'ГОТОВО ✓',
+    busy: 'ПО-КЪСНО',
+    missing: 'НЕ Е НА КАРТАТА',
+    /** How far the issue's stamp is. */
+    toStamp: (left: number): string => (left === 1 ? 'Още 1 мисия до печата' : `Още ${left} мисии до печата`),
+    toGold: (left: number): string => (left === 1 ? 'Имаш печата! Още 1 до златния' : `Имаш печата! Още ${left} до златния`),
+    gold: 'Златен печат! Целият брой е твой',
+    album: (stamps: number, gold: number): string => `Моята София: ${stamps} ${stamps === 1 ? 'печат' : 'печата'}${gold ? `, златни: ${gold}` : ''}`,
+    stamped: 'Нов печат в албума „Моята София“!',
+    goldStamped: 'Златен печат в албума „Моята София“!',
+    dropped: 'Отказа се от мисията',
+    refused: 'Мисията не може да започне точно сега',
+    /** Told once, a little after play starts. */
+    waiting: (left: number): string => `Вестник „Вчера в София“: ${left === 1 ? 'чака те 1 мисия' : `чакат те ${left} мисии`} (пауза → ВЕСТНИК)`,
   },
 
   /** Achievements (`src/data/achievements.ts`): the banner when one is earned, the page. */

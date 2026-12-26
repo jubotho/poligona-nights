@@ -7,6 +7,7 @@ Pick the cheapest one that fits:
 | a written mission with its own characters, offered on a payphone | a `StoryQuestDef` in `QUESTS` (`src/data/quests.ts`) | no |
 | a small errand that fills itself in from the real map, again and again | a `JobTemplate`, or a variant of one, in a group of `src/data/jobs/` | no |
 | many errands written by Claude | the writers' room (`README.md`, *The writers' room*) | no |
+| the day's five missions, from yesterday's true news | an issue in `src/data/daily/`, joined last in `DAILY_ISSUES` | no |
 | something the player has never been asked to do | a step kind: a handler in `src/systems/quest/`, listed in `STEP_HANDLERS` | yes |
 | something new that happens to the world or the player | a verb in `Action` (`src/data/actions.ts`) | yes |
 
@@ -75,6 +76,22 @@ When writing it:
   The comment at the top of `src/data/jobs.ts` lists them all.
 - A line that needs a fact not always known (`{to.closes}`) also needs a version without it.
 - Prefer a new variant to a new template when the same person asks for nearly the same thing.
+
+## An issue of the daily paper
+
+Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each of `DAILY_KINDS`.
+
+1. Pick five things that really happened in Sofia the day before. Never a death, a crime with a
+   victim or politics. Read the article, not only its headline.
+2. Write the headline in your own words, saying only what the article says, with its `source`.
+   The story, the people and their names are invented: no real person is a character.
+3. Write the mission as a `QuestDef` whose id is `dailyQuestId(date, kind)`, and its talks as
+   `dialogs` with ids that start with it. There is no offer: the first step's `message` tells
+   what it is about, and that step has no time limit, since the player may be anywhere.
+4. A place is named with its OSM `id` (names repeat across Sofia). Every place past the
+   district goes in `needs`: on the district's map alone the mission is then not offered.
+5. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.
+   The tests hold only the district, so play a mission with `needs` on the city's map by hand.
 
 ## A new objective
 

@@ -14,7 +14,12 @@
 - **More achievements** (`docs/tasks/achievements.md`, in stages; the stats, the sights found,
   the achievements themselves, titles, the players' profiles and achievements for two are in):
   what is known painted on the map, leaderboards (the server remembers its players:
-  `server/players.ts`), daily challenges.
+  `server/players.ts`), a weekly challenge.
+- **The daily paper by itself.** Its first issue is written by hand and stays until the next is
+  added (`src/data/daily/`). Next: Claude writes an issue each night from the day's news, the
+  program checks its places on the city's map, the owner says yes to each, and a thin day is
+  filled from the weather or the same date in the past; then issues must reach the game without a
+  deploy, and the player's album show each day's stamp.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons; the frost throwers and warm things are flags of the save today).
 - A guest's progress taken over by a name and password of its own (a guest is a row like a

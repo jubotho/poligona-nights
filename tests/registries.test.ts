@@ -6,6 +6,7 @@ import { AIRPORTS } from '../src/data/airports';
 import { CAR_PARTS } from '../src/data/carParts';
 import type { CarPartDef } from '../src/data/carParts';
 import { CHARACTERS, CHARACTER_BY_ID } from '../src/data/characters';
+import { DAILY_ISSUES } from '../src/data/daily';
 import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { DialogTree } from '../src/data/dialogs';
 import { GEAR, THROWERS } from '../src/data/frost';
@@ -309,6 +310,12 @@ describe('Missions and jobs', () => {
   it.each(QUESTS.map((q) => [q.id, q] as const))('mission %s: every step has its target, and the offer starts it', (_, q) => {
     expect(questProblems(q, DIALOG_BY_ID)).toEqual([]);
     expect(offerProblems(q.id, DIALOG_BY_ID[q.offer])).toEqual([]);
+  });
+
+  it('every mission of the daily paper: every step has its target, and what is said is its own', () => {
+    for (const { missions } of DAILY_ISSUES) {
+      for (const { quest, dialogs = [] } of missions) expect(questProblems(quest, Object.fromEntries(dialogs.map((d) => [d.id, d])))).toEqual([]);
+    }
   });
 
   it('every variant of every job: each step has its target, and the offer starts it', () => {

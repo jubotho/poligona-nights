@@ -1,9 +1,11 @@
 import { ACHIEVEMENT_GROUPS } from '../data/achievements';
+import { DAILY_KINDS } from '../data/daily';
+import type { DailyKind } from '../data/daily';
 import { playersOf } from './Profile';
 import type { Slot } from './Slot';
 
 /** The pages over the pause screen, each opened by its button there (the players' only in the shared world). */
-export const PAUSE_PAGES = ['stats', 'achievements', 'players'] as const;
+export const PAUSE_PAGES = ['paper', 'stats', 'achievements', 'players'] as const;
 export type PageId = (typeof PAUSE_PAGES)[number];
 
 const isPage = (id: string): id is PageId => (PAUSE_PAGES as readonly string[]).includes(id);
@@ -13,9 +15,12 @@ export const TITLE_CHOICE = 'title:';
 /** A row of the players page is a button: that player's profile (by their slot's id). */
 export const PLAYER_CHOICE = 'player:';
 
+/** A mission of the daily paper is a button: play it, or give it up when it is the one being played. */
+export const DAILY_CHOICE = 'daily:';
+
 /**
- * The page open over the pause screen (❚❚ → СТАТИСТИКА, ПОСТИЖЕНИЯ, ИГРАЧИТЕ:
- * `render/hud/StatsPage.ts`, `AchievementsPage.ts`, `PlayersPage.ts`), and where it is: the
+ * The page open over the pause screen (❚❚ → ВЕСТНИК, СТАТИСТИКА, ПОСТИЖЕНИЯ,
+ * ИГРАЧИТЕ: `render/hud/PaperPage.ts`, `StatsPage.ts`, `AchievementsPage.ts`, `PlayersPage.ts`), and where it is: the
  * achievements' tab (`ACHIEVEMENT_GROUPS`), the first row shown, whose profile is open. The
  * view only; its buttons' choices come here (`PlayerControls`), and the one the world must
  * hear (a title chosen) goes on as an intent.
@@ -61,11 +66,27 @@ export class PausePage {
     } else if (choice.startsWith(TITLE_CHOICE)) {
       const id = choice.slice(TITLE_CHOICE.length);
       this.s.controls.intend({ do: 'title', id: id === this.s.title ? '' : id });
+    } else if (choice.startsWith(DAILY_CHOICE)) {
+      const kind = DAILY_KINDS.find((k) => k === choice.slice(DAILY_CHOICE.length));
+      if (kind) this.daily(kind);
     } else if (choice === 'page_prev') this.first = Math.max(0, this.first - this.rows);
     else if (choice === 'page_next') {
       if (this.first + this.rows < this.shown()) this.first += this.rows;
     } else return false;
     return true;
+  }
+
+  /** Give up the mission of the paper being played, or straight into the one chosen. */
+  private daily(kind: DailyKind): void {
+    const s = this.s;
+    const state = s.daily.stateOf(kind);
+    if (state === 'playing') s.controls.intend({ do: 'dropDaily' });
+    else if (state === 'open') {
+      s.controls.intend({ do: 'playDaily', kind });
+      this.close();
+      s.state = 'playing';
+      s.input.lockPointer();
+    }
   }
 
   /** How many rows the page open holds: the achievements of its tab, or the players. */

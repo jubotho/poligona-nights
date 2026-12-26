@@ -202,6 +202,7 @@ export class Menus {
   private pauseButtons(me: Slot): PauseButton[][] {
     const pages: PauseButton[] = [
       ['resume', TEXT.pause.resume],
+      ['paper', TEXT.pause.paperPage(me.daily.count, me.daily.issue.missions.length)],
       ['stats', TEXT.pause.statsPage],
       ['achievements', TEXT.pause.achievementsPage],
       // alone there is no one else; the hour is everyone's in the shared world

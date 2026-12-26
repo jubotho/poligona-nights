@@ -469,6 +469,21 @@ describe('QuestSystem state machine', () => {
     expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.broken });
   });
 
+  it('counts the knocks of a fragile load only from the step it is taken in', () => {
+    const go = { type: 'GO_TO_LOCATION', at: at(0, 0), radius: 5, text: '' } as const;
+    const qs = new QuestSystem(host, [quest('q', [go, { ...go, at: at(1, 0) }], { fragile: { knocks: 0, speed: 5, from: 1 } })]);
+    const knock = (): void => host.bus.emit('VEHICLE_HIT', { vehicle: { driver: 'player' } as unknown as Vehicle, speed: 9 });
+    host.moveTo(0.5, 0);
+    qs.start('q');
+    knock();
+    expect(qs.active!.knocks).toBe(0);
+    host.moveTo(0, 0);
+    tick(qs);
+    expect(qs.active!.index).toBe(1);
+    knock();
+    expect(host.ended[0]!.reason).toBe(TEXT.mission.broken);
+  });
+
   it('hides a riddle\'s place: no marker, how warm you are, the clues one by one, then the marker', () => {
     const qs = new QuestSystem(host, [quest('riddle', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, hidden: true, clues: ['първа', 'втора'], text: 'Намери го' }])]);
     qs.start('riddle');

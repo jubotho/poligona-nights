@@ -92,5 +92,6 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    (`server/playerStores.ts`, `npm run players-table`), written every minute, on leaving
    and when the server stops; the form on a phone's own keyboard too.
    Still to come: the leaderboards and "first on the server".
-6. **Challenges.** A daily and a weekly one, the same for everyone (from the date), a streak
-   that never punishes a missed day.
+6. **Challenges.** The daily one is the paper „Вчера в София“ (`src/data/daily.ts`): five
+   missions an issue, a stamp for three, a gold one for all, a missed day never punished.
+   Still to come: a weekly one, achievements for the stamps (`stats.seen.stamp`, `goldStamp`).

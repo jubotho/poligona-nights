@@ -180,12 +180,18 @@ export class StoryHost implements QuestHost, DialogHost {
     if (!this.pendingQuest) return;
     const q = this.pendingQuest;
     this.pendingQuest = '';
-    if (s.quests.start(q)) {
-      const def = s.quests.byId(q)!;
-      s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
-      s.audio.missionStart();
-      s.gps.waypoint = null;
-      s.gps.reroute();
-    }
+    this.begin(q);
+  }
+
+  /** Start a quest that can be started (`QuestSystem.start`), with its banner, its sound and the GPS on it. */
+  begin(id: string): boolean {
+    const s = this.s;
+    if (!s.quests.start(id)) return false;
+    const def = s.quests.byId(id)!;
+    s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
+    s.audio.missionStart();
+    s.gps.waypoint = null;
+    s.gps.reroute();
+    return true;
   }
 }

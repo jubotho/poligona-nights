@@ -180,8 +180,9 @@ export interface QuestDef {
   /**
    * The player carries something that breaks (jars, a cake): each knock of the car they
    * drive at `speed` metres a second or more counts, and the `knocks + 1`th fails it.
+   * `from`: only from that step on (its index), when they take it later than at the start.
    */
-  fragile?: { knocks: number; speed: number };
+  fragile?: { knocks: number; speed: number; from?: number };
 }
 
 /** A story mission: offered on a payphone, unlocked by the missions before it. */
