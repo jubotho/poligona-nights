@@ -82,5 +82,5 @@ export const RADIO = {
   /** Seconds it takes to go when the player steps out, dull through the closed door. */
   leaving: 0.9,
   /** Seconds the station's name stands on the screen. */
-  shown: 4.5,
+  shown: 3,
 };

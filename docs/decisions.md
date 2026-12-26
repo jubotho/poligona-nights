@@ -22,7 +22,12 @@ techno and drum and bass, which no real station plays all day. A station that ca
 stood in for by one of ours, so a car is never silent for it. This replaces "never by a live
 service" of 2026-12-24.
 
-**The police radio stays as it is, voices too.** The owner: "радиостанцията е супер", "правим я".
+**The police radio stays as it is, voices too, and is only heard.** The owner: "радиостанцията
+е супер", "правим я"; then, of its words on the screen: "диспечър текста пречи, не го слагай
+изобщо". Nothing of what the police say is written.
+
+**The radio's station shows at the top, and briefly.** The owner: "станцията я покажи по-нагоре
+за кратко, за да не пречи и тя". One low line under the objective, 3 s, never over a banner.
 
 **No achievement is secret.** The owner: "постиженията - да няма такива с ?????, всички да са
 видими". The page shows every one with its name, what to do, how far the player is and what it

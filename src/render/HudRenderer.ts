@@ -11,7 +11,6 @@ import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { PhotoHud } from './hud/PhotoHud';
-import { PoliceWords } from './hud/PoliceWords';
 import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
 import { StatsPage } from './hud/StatsPage';
@@ -58,7 +57,6 @@ export class HudRenderer {
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
   private readonly radio: RadioPlate;
-  private readonly policeWords: PoliceWords;
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
 
@@ -76,7 +74,6 @@ export class HudRenderer {
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
     this.radio = new RadioPlate(this.k);
-    this.policeWords = new PoliceWords(this.k);
     this.sight = new SightPrompt(this.k);
     this.photo = new PhotoHud(this.k, photos, this.sight);
     this.diag = new DiagPanel(this.k);
@@ -140,14 +137,13 @@ export class HudRenderer {
     if (!me.dialog.active) this.sight.draw(c, me, w, h);
     this.minimap.minimap(c, me);
     s.status(c, me, w);
-    s.objective(c, me, w);
+    const top = s.objective(c, me, w);
     s.toasts(c, me, w);
     if (me.dialog.active) this.dialog.dialog(c, me, w, h);
     else {
       s.pager(c, me, h);
       s.vehiclePanel(c, me, w, h);
-      this.radio.draw(c, me, w, h);
-      this.policeWords.draw(c, me, w, h);
+      this.radio.draw(c, me, w, top);
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);

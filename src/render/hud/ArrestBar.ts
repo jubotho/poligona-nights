@@ -11,7 +11,7 @@ const BLUE = '#4d8dff';
  * (`StatusHud.banner`, down to 82 u under h * 0.26 with a line of detail), which a chase's
  * first star brings.
  */
-export function arrestBand(h: number, u: number): { top: number; bottom: number } {
+function arrestBand(h: number, u: number): { top: number; bottom: number } {
   const high = 54 * u;
   const top = Math.max(h * 0.38 - high / 2, h * 0.26 + 86 * u);
   return { top, bottom: top + high };

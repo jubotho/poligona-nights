@@ -107,7 +107,7 @@ export async function street(ctx) {
   const spoke = await until('window.__me.policeRadio.words', 10000).then((h) => !!h);
   const words = await game(() => window.__me.policeRadio.words?.text ?? '');
   await game(() => window.__me.wanted.clear());
-  check('chased in the car, the police radio is heard and read', hunted > 0 && spoke && words !== '', words || 'silent');
+  check('chased in the car, the police radio is heard', hunted > 0 && spoke && words !== '', words || 'silent');
   // a car driving by is heard too, its own recorded engine
   await game(() => {
     const g = window.__game, v = window.__me.player.vehicle, M = 14;

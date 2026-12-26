@@ -103,15 +103,16 @@ export class StatusHud {
     drawClock(this.k, c, me, right - bw, by + 2 * u, bw);
   }
 
-  objective(c: CanvasRenderingContext2D, me: Slot, w: number): void {
+  /** What to do now, at the top in the middle. Answers how far down the screen it comes (0: nothing is there). */
+  objective(c: CanvasRenderingContext2D, me: Slot, w: number): number {
     const u = this.k.u;
     const q = me.quests.active;
     const maxW = Math.min(600, w - 2 * (220 * u + 30));
-    if (maxW < 200) return;
+    if (maxW < 200) return 0;
     if (!q) {
       const next = me.quests.nextStoryQuest();
       const ph = next ? me.g.payphones.find((p) => p.questId === next.id) : null;
-      if (!ph || me.dialog.active) return;
+      if (!ph || me.dialog.active) return 0;
       c.font = `600 ${13 * u}px ${UI}`;
       const label = TEXT.hud.ringing(ph.label);
       const tw = c.measureText(label).width + 44;
@@ -121,7 +122,7 @@ export class StatusHud {
       c.arc(w / 2 - tw / 2 + 17, 16 + 15 * u, 4 + Math.sin(this.k.t * 6) * 1.5, 0, TAU);
       c.fill();
       this.k.text(c, label, w / 2 + 10, 16 + 19.5 * u, `600 ${13 * u}px ${UI}`, '#ffffff', 'center', false);
-      return;
+      return 16 + 30 * u;
     }
     c.font = `600 ${15 * u}px ${UI}`;
     const lines = this.k.wrap(c, me.quests.objectiveText(), maxW - 32);
@@ -133,6 +134,7 @@ export class StatusHud {
     this.k.text(c, `${q.def.title.toUpperCase()}  ·  ${q.index + 1}/${q.def.steps.length}`, x + 16, 16 + 19 * u, `700 ${11 * u}px ${UI}`, giver.color, 'left', false);
     lines.forEach((l, i) => this.k.text(c, l, x + 16, 16 + 40 * u + i * 20 * u, `600 ${15 * u}px ${UI}`, '#ffffff', 'left', false));
     if (hint) this.k.text(c, '▸ ' + hint, x + 16, 16 + 40 * u + lines.length * 20 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    return 16 + hgt;
   }
 
   toasts(c: CanvasRenderingContext2D, me: Slot, w: number): void {
