@@ -254,9 +254,6 @@ export const TEXT = {
     track: (title: string, artist: string): string => `${title} · ${artist}`,
   },
 
-  /** Who speaks over the police radio (its words: `src/data/policeRadio.ts`). */
-  policeRadio: { dispatch: 'ДИСПЕЧЕР', officer: 'ПАТРУЛ' },
-
   hud: {
     /** A price on a shop's counter, in the game's money. */
     price: (amount: number): string => '$' + amount.toLocaleString('bg-BG'),

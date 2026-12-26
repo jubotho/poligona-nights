@@ -24,16 +24,15 @@ interface Known {
  * generator. The words: `src/data/policeRadio.ts`.
  */
 export class PoliceRadio {
-  /** What is being said, for the screen: null when nothing is. */
+  /** What is being said (heard only: nothing of it is written on the screen), null when nothing is. */
   words: { officer: boolean; text: string } | null = null;
   /** Someone is on the air now: the music goes down under them. */
   speaking = false;
 
   private clock = 0;
   private waiting: { id: CallId; at: number; officer: Speaker }[] = [];
-  /** When the voice ends, when its words go, when the next may begin. */
+  /** When the voice ends, when the next may begin. */
   private voiceEnds = 0;
-  private wordsEnd = 0;
   private free = 0;
   private chatterAt = 0;
   private readonly lastSaid: Partial<Record<CallId, { at: number; variant: number }>> = {};
@@ -59,7 +58,7 @@ export class PoliceRadio {
     this.waiting = [];
     this.words = null;
     this.speaking = false;
-    this.voiceEnds = this.wordsEnd = 0;
+    this.voiceEnds = 0;
     this.s.audio.policeHush();
   }
 
@@ -70,18 +69,19 @@ export class PoliceRadio {
     if (v && !v.wreck) this.inCarAt = this.clock;
     this.follow(dt);
     const now = this.clock;
-    // the voice is over, or was cut off (the map, a hidden page): the words follow it
+    // the voice is over, or was cut off (the map, a hidden page)
     if (this.speaking && now < this.voiceEnds && !s.audio.policeSpeaking) {
       this.voiceEnds = now;
-      this.wordsEnd = now + POLICE_RADIO.readFor;
       this.free = Math.min(this.free, now + POLICE_RADIO.gap[1]);
     }
-    if (now >= this.voiceEnds) this.speaking = false;
-    if (now >= this.wordsEnd) this.words = null;
+    if (now >= this.voiceEnds) {
+      this.speaking = false;
+      this.words = null;
+    }
     // the set is in the car: out of it nobody is heard, but the last word as they are led away
     const hears = now - this.inCarAt < (this.down ? POLICE_RADIO.lastWord : 0.1);
     if (!hears) {
-      if (this.speaking || this.words) this.hush();
+      if (this.speaking) this.hush();
       this.waiting = [];
       return;
     }
@@ -245,7 +245,6 @@ export class PoliceRadio {
     this.speaking = true;
     this.words = { officer: who !== DISPATCHER, text: plain(clauses.join(' ')) };
     this.voiceEnds = this.clock + Math.max(long, transmissionLength(files.map(([, n]) => n), who === DISPATCHER));
-    this.wordsEnd = this.voiceEnds + POLICE_RADIO.readFor;
     this.free = this.voiceEnds + rng.range(...POLICE_RADIO.gap);
     this.chatterAt = this.voiceEnds + rng.range(...POLICE_RADIO.chatter);
     // the dispatcher answers the officer who spoke

@@ -252,8 +252,6 @@ export const POLICE_RADIO = {
   /** Over this speed the officer remarks on it, under the other the car is about to stop (km/h). */
   fast: 75,
   slow: 10,
-  /** Seconds the words stay on the screen after the voice. */
-  readFor: 0.8,
   /** What is heard behind an officer, and how loud: their siren and their engine (`CLIP_SOUNDS`, `ENGINE_SOUNDS`, which of its loops). */
   behind: { siren: { id: 'siren-yelp', level: 0.05 }, engine: { id: 'crownvic', level: 0.035 }, loop: 3 },
 };
