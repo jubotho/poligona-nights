@@ -40,6 +40,8 @@ await page.reload();
 await page.waitForFunction(() => window.__game);
 await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
+// the daily paper lies open: closed, with its first mission given up
+await page.evaluate(() => { window.__me.daily.drop(); window.__me.page.back(); });
 const distance = Number(zoomArg ?? 9);
 const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent, parts, high, bikes }) => {
   const g = window.__game, me = window.__me;

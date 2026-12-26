@@ -63,7 +63,7 @@ export class PaperPage {
     const fy = y0 + (HEAD + issue.missions.length * ROW) * u;
     k.text(c, this.stampLine(me), x0 + pad, fy + 30 * u, `700 ${17 * u}px ${SERIF}`, RED, 'left', false);
     k.text(c, TEXT.daily.album(stamps.all, stamps.gold), x0 + pad, fy + 52 * u, `${13 * u}px ${UI}`, FADED, 'left', false);
-    this.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - pad - 150 * u, fy + 34 * u, 150 * u, u, INK, PAPER);
+    this.button(c, me, 'page_back', me.page.greeting ? TEXT.daily.toGame : TEXT.stats.back, x0 + pw - pad - 150 * u, fy + 34 * u, 150 * u, u, INK, PAPER);
   }
 
   private stampLine(me: Slot): string {

@@ -39,7 +39,7 @@ export type ClientMsg =
    * A page of a build before passwords sends `pin` (and before PINs, neither): it is told
    * only the build, so that it loads the newest page.
    */
-  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; guest?: boolean; touch: boolean; pin?: string }
+  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; guest?: boolean; touch: boolean; pin?: string; back?: boolean }
   /** Steps `seq` .. `seq + steps.length - 1`, and what the player did since the last message. */
   /** `steps` are for steps `seq`, `seq + 1`…; each intent names the step it happened before. */
   | { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [step: number, it: Intent][] }

@@ -1,5 +1,6 @@
-import { DAILY_ISSUES, DAILY_KINDS, DAILY_STAMP, DAILY_TOLD_AFTER, dailyQuestId } from '../data/daily';
+import { DAILY_ISSUES, DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../data/daily';
 import type { DailyIssue, DailyKind, DailyMission } from '../data/daily';
+import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
 import type { Slot } from './Slot';
 
@@ -15,12 +16,20 @@ const GOLD = '#ffd34d';
  * (`<date>:<kind>,<kind>`), so it does not grow with the issues; the stamps earned are kept
  * by date in `stats.seen` (`stamp`, `goldStamp`). A browser of the shared world only reads
  * both: its choices go to the server as intents (`playDaily`, `dropDaily`).
+ *
+ * The paper leads: as the player comes in it starts the first mission left, after each one
+ * the next (`next`, a flag too, so the page shows it before it starts), until they give one
+ * up; then nothing starts by itself until they choose. A mission gives way to the story
+ * (`QuestDef.yields`) and starts over after it.
  */
 export class DailyPaper {
   static readonly FLAG = 'dailyPaper';
+  static readonly NEXT = 'dailyNext';
   readonly issue: DailyIssue = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
-  /** Seconds of play until they are told what is left of the issue; Infinity once told. */
-  private tellIn = DAILY_TOLD_AFTER;
+  /** Seconds of play until the next mission starts. */
+  private leadIn: number = DAILY_LEAD.first;
+  /** Where they failed one: it starts over once they have gone from there, not for someone who is away. */
+  private failedAt: { x: number; y: number } | null = null;
 
   /** Whether the whole map holds each mission's places, looked for once. */
   private readonly held = new Map<DailyMission, boolean>();
@@ -31,15 +40,46 @@ export class DailyPaper {
       if (!m) return;
       this.putAway(m);
       this.finish(m.kind);
+      this.next = this.after(m.kind);
     });
     s.bus.on('QUEST_FAILED', (e) => {
       const m = this.missionOf(e.quest);
       if (m) this.putAway(m);
+      if (m && e.reason) this.failedAt = { x: s.focus().x, y: s.focus().y };
     });
+    const ended = (): void => void (this.leadIn = DAILY_LEAD.after);
+    s.bus.on('QUEST_COMPLETED', ended);
+    s.bus.on('QUEST_FAILED', ended);
   }
 
   reset(): void {
-    this.tellIn = DAILY_TOLD_AFTER;
+    this.leadIn = DAILY_LEAD.first;
+    this.failedAt = null;
+  }
+
+  /** They come in: the first mission left is next. `back`: only their line was lost, so what they chose stays. */
+  enter(back = false): void {
+    this.reset();
+    if (!back) this.next = this.after(null);
+  }
+
+  /** The mission the paper starts by itself ('': none, they choose). */
+  get next(): DailyKind | '' {
+    const kind = DAILY_KINDS.find((k) => k === this.s.flags[DailyPaper.NEXT]);
+    return kind && !this.done().includes(kind) ? kind : '';
+  }
+  private set next(kind: DailyKind | '') {
+    this.s.flags[DailyPaper.NEXT] = kind;
+  }
+
+  /** The first mission left after `kind` in the page's order, round to the first again. */
+  private after(kind: DailyKind | null): DailyKind | '' {
+    const at = kind ? DAILY_KINDS.indexOf(kind) + 1 : 0;
+    const done = this.done();
+    return [...DAILY_KINDS.slice(at), ...DAILY_KINDS.slice(0, at)].find((k) => {
+      const m = this.issue.missions.find((o) => o.kind === k);
+      return m && !done.includes(k) && this.onMap(m);
+    }) ?? '';
   }
 
   private missionOf(quest: string): DailyMission | undefined {
@@ -78,10 +118,18 @@ export class DailyPaper {
     const s = this.s;
     if (this.done().includes(kind)) return 'done';
     const active = s.quests.active;
-    if (active) return active.def.id === dailyQuestId(this.issue.date, kind) ? 'playing' : 'busy';
+    if (active?.def.id === dailyQuestId(this.issue.date, kind)) return 'playing';
+    if (active && !active.def.yields) return 'busy';
     const m = this.issue.missions.find((o) => o.kind === kind);
     if (!m || !this.onMap(m)) return 'missing';
-    return s.dialog.active || s.player.dead || s.player.indoor || s.life.downKind ? 'busy' : 'open';
+    if (!active && this.next === kind) return 'playing';
+    return this.free ? 'open' : 'busy';
+  }
+
+  /** Nothing of the moment stands in the way of starting one. */
+  private get free(): boolean {
+    const s = this.s;
+    return !s.dialog.active && !s.player.dead && !s.player.indoor && !s.life.downKind;
   }
 
   /** Whether the map holds its places. A browser that has only the map round its player leaves it to the server. */
@@ -100,22 +148,28 @@ export class DailyPaper {
     return ok;
   }
 
-  private begin(kind: DailyKind): boolean {
+  private begin(kind: DailyKind, led = false): boolean {
     const s = this.s;
     const m = this.issue.missions.find((o) => o.kind === kind);
-    if (!m || s.state === 'menu' || this.stateOf(kind) !== 'open') return false;
-    s.quests.offer(m.quest);
+    const state = this.stateOf(kind);
+    if (!m || s.state === 'menu' || !this.free || (state !== 'open' && !(state === 'playing' && !s.quests.active))) return false;
+    s.quests.offer({ ...m.quest, yields: true });
     for (const d of m.dialogs ?? []) s.dialog.add(d);
-    if (s.story.begin(m.quest.id)) return true;
+    if (s.story.begin(m.quest.id, led)) {
+      this.next = kind;
+      this.failedAt = null;
+      return true;
+    }
     this.putAway(m);
     return false;
   }
 
-  /** Give up the mission of the paper being played: it can be started again. */
+  /** Give up the mission of the paper being played, or about to start: they choose from here on. */
   drop(): boolean {
     const q = this.s.quests.active;
-    if (!q || !this.missionOf(q.def.id)) return false;
-    this.s.quests.fail(TEXT.daily.dropped);
+    if (q ? !this.missionOf(q.def.id) : !this.next) return false;
+    this.next = '';
+    if (q) this.s.quests.fail(TEXT.daily.dropped);
     return true;
   }
 
@@ -134,14 +188,16 @@ export class DailyPaper {
     if (n >= DAILY_STAMP.gold && s.tally.saw('goldStamp', this.issue.date)) s.messages.notify(TEXT.daily.goldStamped, GOLD);
   }
 
+  /** The next mission starts by itself, once they have closed the paper and read how the last one ended. */
   update(dt: number): void {
     const s = this.s;
-    // only while they can read it, and could start one
-    if (this.tellIn === Infinity || s.quests.active || s.halted || s.dialog.active || s.player.indoor || s.player.dead || s.life.downKind) return;
-    this.tellIn -= dt;
-    if (this.tellIn > 0) return;
-    this.tellIn = Infinity;
-    const left = this.issue.missions.filter((m) => this.stateOf(m.kind) === 'open').length;
-    if (left) this.s.messages.notify(TEXT.daily.waiting(left), GOLD);
+    const next = this.next;
+    if (!next || s.quests.active || s.halted || s.messages.banner || !this.free) return;
+    const f = s.focus();
+    if (this.failedAt && dist(f.x, f.y, this.failedAt.x, this.failedAt.y) < DAILY_LEAD.gone * M) return;
+    this.leadIn -= dt;
+    if (this.leadIn > 0) return;
+    this.leadIn = DAILY_LEAD.after;
+    this.begin(next, true);
   }
 }

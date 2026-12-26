@@ -138,9 +138,9 @@ export class QuestSystem {
   get stories(): readonly StoryQuestDef[] {
     return this.quests;
   }
-  /** Unlocked (prerequisites done) and not running. Completed quests can be replayed. */
+  /** Unlocked (prerequisites done) and nothing running that would not give way. Completed quests can be replayed. */
   isAvailable(id: string): boolean {
-    if (this.active) return false;
+    if (this.active && (!this.active.def.yields || this.active.def.id === id)) return false;
     const story = this.story(id);
     return story ? story.requires.every((r) => this.completed.has(r)) : this.jobs.has(id);
   }
@@ -163,6 +163,8 @@ export class QuestSystem {
   start(id: string): boolean {
     const def = this.byId(id);
     if (!def || !this.isAvailable(id)) return false;
+    // what gives way is put aside, silently
+    if (this.active) this.fail('');
     this.active = {
       def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
       stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0,

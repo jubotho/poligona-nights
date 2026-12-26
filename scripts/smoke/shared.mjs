@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 
 /** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
 export async function sharedChecks(run) {
-  const { check, gamePort, startServer, device, watch, shared0, outDir, shut, reloaded, closing } = run;
+  const { check, gamePort, startServer, device, watch, shared0, outDir, shut, reloaded, closing, putPaperAway } = run;
   if (!run.gameServer) return check('shared world: the game server is built', false, 'no dist-server/main.js (npm run check builds it)');
   const health = async () => {
     try {
@@ -72,13 +72,15 @@ export async function sharedChecks(run) {
     // still on who plays: Enter there is ▶ ИГРАЙ, in as a guest
     if ((await p.getAttribute('form[data-stage]', 'data-stage', { timeout: 5000 }).catch(() => '')) === 'pick') return 'the form did not open';
     await p.keyboard.press('Enter');
-    return p
+    const said = await p
       .waitForFunction(() => {
-        if (window.__game.shared && window.__me.state === 'playing') return 'in';
+        if (window.__game.shared) return 'in';
         const note = document.querySelector('form [data-note]');
         return note?.dataset.wrong === 'true' ? note.textContent : null;
       }, null, { timeout: 20000, polling: 100 })
       .then((h) => h.jsonValue(), () => 'nothing');
+    if (said === 'in' && !(await putPaperAway(p)).greeting) return 'in, but the daily paper did not open';
+    return said;
   };
   const ask = async (p, ...how) => {
     await fillForm(p, ...how);
@@ -137,8 +139,9 @@ export async function sharedChecks(run) {
       const label = await p.textContent('form [data-who]').catch(() => '');
       await p.click('form [data-guest]').catch(() => {});
       const name = await p
-        .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name, null, { timeout: 20000, polling: 100 })
+        .waitForFunction(() => window.__game.shared && window.__me.name, null, { timeout: 20000, polling: 100 })
         .then((h) => h.jsonValue(), () => '');
+      if (name) await putPaperAway(p);
       return { label, name };
     };
     const first = await guestIn();
@@ -680,10 +683,11 @@ export async function sharedChecks(run) {
       .waitForFunction(() => !window.__before && window.__client && window.__me?.name === 'Ана' && !document.querySelector('form'), null, { timeout: 30000, polling: 200 })
       .then(() => 'in', () => 'not back');
     const after = await toldPlace(t.p, moved);
+    const paper = await t.p.evaluate(() => window.__me.page.open);
     check(
-      'players: the server stops and starts again: the page comes back in by itself with its key (never slowed by the wrong passwords from here), where the player was when it stopped, in the same car',
-      stopped === 0 && again === 'in' && apart(moved, here) > 2 && apart(after, moved) < 6 && after.car === moved.car,
-      JSON.stringify({ stopped, again, drove: +apart(moved, here).toFixed(1), metres: +apart(after, moved).toFixed(1), car: [moved.car, after.car] }),
+      'players: the server stops and starts again: the page comes back in by itself with its key (never slowed by the wrong passwords from here), where the player was when it stopped, in the same car, with no paper over it',
+      stopped === 0 && !paper && again === 'in' && apart(moved, here) > 2 && apart(after, moved) < 6 && after.car === moved.car,
+      JSON.stringify({ stopped, again, paper, drove: +apart(moved, here).toFixed(1), metres: +apart(after, moved).toFixed(1), car: [moved.car, after.car] }),
     );
     await shut(t.ctx);
   }
@@ -759,8 +763,9 @@ export async function sharedChecks(run) {
     check('phone: a new player types the password once on the same keyboard, in sight, digits and small Latin letters only, what it needs ticked, and it fits', make && pad.password === 'kotka7' && pad.met === 3 && pad.readOnly && pad.shown && pad.keys === 37 && pad.letters && pad.fits, JSON.stringify({ make, ...pad }));
     await p.tap('form button[type=submit]').catch(() => {});
     const joined = await p
-      .waitForFunction(() => window.__game.shared && window.__me.state === 'playing' && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
+      .waitForFunction(() => window.__game.shared && window.__me.name === 'Ди 7', null, { timeout: 20000, polling: 100 })
       .then(() => true, () => false);
+    if (joined) await putPaperAway(p);
     check('phone: СЪЗДАЙ takes a new player into the shared world under that name', joined);
     // the players page by touch: ❚❚, ИГРАЧИТЕ, their own row opens their profile, НАЗАД back to the list, НАЗАД to the pause screen
     const tapOn = async (id) => {

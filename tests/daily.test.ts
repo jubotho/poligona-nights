@@ -5,7 +5,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { M, dist } from '../src/core/math';
 import { InputManager } from '../src/core/InputManager';
 import { CHARACTERS, CHARACTER_BY_ID } from '../src/data/characters';
-import { DAILY_ISSUES, DAILY_KINDS, DAILY_STAMP, DAILY_TOLD_AFTER, dailyQuestId } from '../src/data/daily';
+import { DAILY_ISSUES, DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../src/data/daily';
 import type { DailyKind, DailyMission } from '../src/data/daily';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { PEOPLE_MODELS, bodyOf } from '../src/data/people';
@@ -111,22 +111,6 @@ it('a character with a body of their own wears a grown-up one of that sex, the s
 });
 
 describe('a player\'s daily paper', () => {
-  it('tells once what waits in it, and only when the player can read it', () => {
-    const s = player();
-    const told = (): number => s.messages.toasts.filter((t) => t.text.startsWith('Вестник')).length;
-    s.state = 'paused';
-    s.daily.update(DAILY_TOLD_AFTER + 1);
-    expect(told()).toBe(0);
-    s.state = 'playing';
-    s.daily.update(DAILY_TOLD_AFTER + 1);
-    s.messages.clear();
-    s.daily.update(DAILY_TOLD_AFTER + 1);
-    expect(told()).toBe(0);
-    s.daily.reset();
-    s.daily.update(DAILY_TOLD_AFTER + 1);
-    expect(told()).toBe(1);
-  });
-
   /** As if every step of it were done. */
   const finish = (s: Slot, kind: DailyKind): void => {
     s.quests.active = null;
@@ -138,8 +122,12 @@ describe('a player\'s daily paper', () => {
     expect(playIntent(s, { do: 'playDaily', kind: 'quick' })).toBe(true);
     expect(s.quests.active?.def.id).toBe(dailyQuestId(s.daily.issue.date, 'quick'));
     expect(s.daily.stateOf('quick')).toBe('playing');
-    expect(s.daily.stateOf('drive')).toBe('busy');
-    expect(playIntent(s, { do: 'playDaily', kind: 'drive' })).toBe(false);
+    // another is taken straight in its place
+    const other = DAILY_KINDS.find((k) => k !== 'quick' && s.daily.stateOf(k) === 'open')!;
+    expect(playIntent(s, { do: 'playDaily', kind: other })).toBe(true);
+    expect(s.daily.stateOf(other)).toBe('playing');
+    expect(s.daily.stateOf('quick')).toBe('open');
+    expect(playIntent(s, { do: 'playDaily', kind: 'quick' })).toBe(true);
     expect(playIntent(s, { do: 'dropDaily' })).toBe(true);
     expect(s.quests.active).toBeNull();
     expect(s.messages.banner?.subtitle).toBe(TEXT.daily.dropped);
@@ -178,6 +166,121 @@ describe('a player\'s daily paper', () => {
   it('does not offer a mission whose places the map does not hold', () => {
     const s = player();
     for (const m of s.daily.issue.missions) expect(s.daily.stateOf(m.kind), m.kind).toBe(m.needs ? 'missing' : 'open');
+  });
+
+  describe('leads from mission to mission', () => {
+    /** Seconds of play later, the last banner read. */
+    const later = (s: Slot, seconds: number): void => {
+      s.messages.banner = null;
+      s.daily.update(seconds);
+    };
+
+    it('by itself only after the banner on the screen, and leaves the point marked on the map', () => {
+      const s = player();
+      s.daily.enter();
+      s.messages.showBanner('ДОБРЕ ДОШЪЛ', '', '#ffffff', 7);
+      s.daily.update(100);
+      expect(running(s)).toBe('');
+      const marked = { x: 10, y: 20, label: '' };
+      s.gps.waypoint = marked;
+      later(s, 100);
+      expect(running(s)).toBe('quick');
+      expect(s.gps.waypoint).toBe(marked);
+    });
+
+    const running = (s: Slot): string => s.quests.active?.def.id.split('.').at(-1) ?? '';
+
+    it('shows the first one as theirs at once, starts it when they are out of the paper, then the next', () => {
+      const s = player();
+      s.daily.enter();
+      expect(s.daily.stateOf('quick')).toBe('playing');
+      s.state = 'paused';
+      later(s, DAILY_LEAD.first + 1);
+      expect(running(s)).toBe('');
+      s.state = 'playing';
+      later(s, DAILY_LEAD.first + 1);
+      expect(running(s)).toBe('quick');
+      finish(s, 'quick');
+      const second = s.daily.next;
+      expect(second).not.toBe('');
+      expect(second).not.toBe('quick');
+      later(s, DAILY_LEAD.after - 1);
+      expect(running(s)).toBe('');
+      later(s, 2);
+      expect(running(s)).toBe(second);
+    });
+
+    it('leaves them be once they give one up, also before it started, until they choose or come in again', () => {
+      const s = player();
+      s.daily.enter();
+      expect(playIntent(s, { do: 'dropDaily' })).toBe(true);
+      expect(s.daily.stateOf('quick')).toBe('open');
+      later(s, 100);
+      expect(running(s)).toBe('');
+      // only their line was lost: nothing changes; coming in anew, the first is theirs again
+      s.daily.enter(true);
+      expect(s.daily.next).toBe('');
+      s.daily.enter();
+      expect(s.daily.next).toBe('quick');
+    });
+
+    it('starts a failed one over only once they have gone from there', () => {
+      const s = player();
+      s.daily.start('quick');
+      s.quests.fail('late');
+      later(s, 100);
+      expect(running(s)).toBe('');
+      const body = s.player.vehicle ?? s.player;
+      body.x += (DAILY_LEAD.gone + 1) * M;
+      later(s, 100);
+      expect(running(s)).toBe('quick');
+    });
+
+    it('gives way to the story, whose phone rings meanwhile, and starts over after it', () => {
+      const s = player();
+      s.daily.start('quick');
+      s.interaction.updatePhones();
+      expect(s.interaction.rings.size).toBe(1);
+      expect(s.gps.main()?.label).toBe(TEXT.gps.payphone);
+      expect(s.gps.target()?.side ?? true).toBe(true);
+      expect(s.story.begin('tsarigradsko_boost')).toBe(true);
+      expect(running(s)).toBe('tsarigradsko_boost');
+      expect(s.daily.stateOf('quick')).toBe('busy');
+      s.interaction.updatePhones();
+      expect(s.interaction.rings.size).toBe(0);
+      s.quests.fail('');
+      later(s, DAILY_LEAD.after + 1);
+      expect(running(s)).toBe('quick');
+    });
+
+    it('people with a job come up only when no mission of it is on or about to be', () => {
+      const s = player();
+      s.daily.enter();
+      for (let i = 0; i < 400; i++) s.encounters.update(1);
+      expect(s.encounters.waiting).toBeNull();
+      s.daily.drop();
+      for (let i = 0; i < 400 && !s.encounters.waiting; i++) s.encounters.update(1);
+      expect(s.encounters.waiting).not.toBeNull();
+    });
+
+    it('has nothing left to start once all are done', () => {
+      const s = player();
+      for (const kind of DAILY_KINDS) finish(s, kind);
+      s.daily.enter();
+      expect(s.daily.next).toBe('');
+    });
+  });
+
+  it('lies open as they come in, and closing it is the way into play', () => {
+    const s = player();
+    s.page.greet();
+    expect([s.state, s.page.open]).toEqual(['paused', 'paper']);
+    s.page.choose('page_back');
+    expect([s.state, s.page.open]).toEqual(['playing', '']);
+    s.state = 'paused';
+    s.page.choose('paper');
+    s.page.choose('page_back');
+    expect([s.state, s.page.open]).toEqual(['paused', '']);
   });
 
   it('takes only a mission\'s kind from the network', () => {

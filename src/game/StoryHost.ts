@@ -183,14 +183,14 @@ export class StoryHost implements QuestHost, DialogHost {
     this.begin(q);
   }
 
-  /** Start a quest that can be started (`QuestSystem.start`), with its banner, its sound and the GPS on it. */
-  begin(id: string): boolean {
+  /** Start a quest that can be started (`QuestSystem.start`), with its banner, its sound and the GPS on it. `led`: it starts by itself, so the point the player marked on the map stays. */
+  begin(id: string, led = false): boolean {
     const s = this.s;
     if (!s.quests.start(id)) return false;
     const def = s.quests.byId(id)!;
     s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
     s.audio.missionStart();
-    s.gps.waypoint = null;
+    if (!led) s.gps.waypoint = null;
     s.gps.reroute();
     return true;
   }

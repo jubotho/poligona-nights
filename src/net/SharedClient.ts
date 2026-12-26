@@ -38,6 +38,8 @@ export class SharedClient {
   readonly mirror: Mirror;
   /** The first snapshot has come: there is a world to draw. */
   ready = false;
+  /** Called once, when it has. */
+  onReady: (() => void) | null = null;
   private seq = 1;
   private pending: StepCmd[] = [];
   private intents: [number, Intent][] = [];
@@ -206,5 +208,7 @@ export class SharedClient {
     for (const [text, x, y, color, size] of snap.pops) g.fx.popup(text, x, y, color, size);
     this.ready = true;
     s.session.hold = false;
+    this.onReady?.();
+    this.onReady = null;
   }
 }

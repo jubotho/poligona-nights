@@ -183,6 +183,11 @@ export interface QuestDef {
    * `from`: only from that step on (its index), when they take it later than at the start.
    */
   fragile?: { knocks: number; speed: number; from?: number };
+  /**
+   * It gives way: another quest can be started while it runs, and puts it aside with nothing
+   * said (a mission of the daily paper, which is always there to go back to).
+   */
+  yields?: boolean;
 }
 
 /** A story mission: offered on a payphone, unlocked by the missions before it. */
