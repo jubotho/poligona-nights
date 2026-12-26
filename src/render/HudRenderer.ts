@@ -10,6 +10,7 @@ import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
+import { PaperPage } from './hud/PaperPage';
 import { PhotoHud } from './hud/PhotoHud';
 import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
@@ -51,6 +52,7 @@ export class HudRenderer {
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly statsPage: StatsPage;
+  private readonly paperPage: PaperPage;
   private readonly achievementsPage: AchievementsPage;
   private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
@@ -69,6 +71,7 @@ export class HudRenderer {
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.statsPage = new StatsPage(this.k);
+    this.paperPage = new PaperPage(this.k);
     this.achievementsPage = new AchievementsPage(this.k);
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
@@ -118,7 +121,8 @@ export class HudRenderer {
     }
     if (me.state === 'paused') {
       // the pause screen and its pages alone: the HUD showing through them made them hard to read
-      if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
+      if (me.page.open === 'paper') this.paperPage.draw(c, me, w, h);
+      else if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
       else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
       else this.menus.pause(c, me, w, h);

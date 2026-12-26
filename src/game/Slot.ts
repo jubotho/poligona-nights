@@ -1,3 +1,4 @@
+import { DailyPaper } from './DailyPaper';
 import { DistrictNotice } from './DistrictNotice';
 import type { AudioSynth } from '../core/AudioSynth';
 import { Camera, viewCone } from '../core/Camera';
@@ -84,6 +85,8 @@ export class Slot {
   readonly wanted: WantedSystem;
   /** People on the street who have a small job for this player (made up from src/data/jobs.ts). */
   readonly encounters: Encounters;
+  /** The daily paper: its five missions, which of them they did, their stamps. */
+  readonly daily: DailyPaper;
   /** Naming the neighbourhood they come into. */
   readonly districtNotice: DistrictNotice;
   readonly controls: PlayerControls;
@@ -197,6 +200,7 @@ export class Slot {
     this.quests = new QuestSystem(this.story, g.story);
     this.dialog = new DialogSystem(this.story, allDialogs());
     this.encounters = new Encounters(this);
+    this.daily = new DailyPaper(this);
     this.districtNotice = new DistrictNotice(this);
     this.tally = new Tally(this);
     this.achievements = new Achievements(this);
@@ -218,6 +222,7 @@ export class Slot {
     if (this.quests.active) this.quests.fail('');
     this.release();
     this.encounters.reset();
+    this.daily.reset();
     this.districtNotice.reset();
     this.wanted.clear();
     this.messages.clear();
@@ -328,6 +333,7 @@ export class Slot {
     this.wanted.update(dt);
     this.quests.update(dt);
     this.encounters.update(dt);
+    this.daily.update(dt);
     this.districtNotice.update(dt);
     this.arsenal.update(dt);
     this.interaction.collectPickups();

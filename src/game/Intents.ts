@@ -1,5 +1,7 @@
 import { M } from '../core/math';
 import { hornOf } from '../data/sounds';
+import { DAILY_KINDS } from '../data/daily';
+import type { DailyKind } from '../data/daily';
 import { TEXT } from '../data/text';
 import { breakOut } from '../entities/frost';
 import type { Slot } from './Slot';
@@ -32,6 +34,9 @@ export type Intent =
   | { do: 'warm' }
   /** Play with ice with other players, or not (pause → ЛЕД). */
   | { do: 'icePlay'; on: boolean }
+  /** Start that mission of the daily paper, or give up the one being played (`game/DailyPaper.ts`). */
+  | { do: 'playDaily'; kind: DailyKind }
+  | { do: 'dropDaily' }
   /** Start a round of freeze tag with the players near who play with ice. */
   | { do: 'tag' }
   /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
@@ -52,7 +57,10 @@ export function isIntent(it: unknown): it is Intent {
     case 'arm':
     case 'warm':
     case 'tag':
+    case 'dropDaily':
       return true;
+    case 'playDaily':
+      return (DAILY_KINDS as readonly unknown[]).includes(o.kind);
     case 'icePlay':
       return typeof o.on === 'boolean';
     case 'choose':
@@ -126,6 +134,10 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return true;
     case 'tag':
       return s.g.freezeTag.start(s);
+    case 'playDaily':
+      return s.daily.start(it.kind);
+    case 'dropDaily':
+      return s.daily.drop();
     case 'title':
       if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;

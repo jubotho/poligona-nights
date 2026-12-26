@@ -233,6 +233,49 @@ const OWN: CharacterDef[] = [
       jacket: '#5a3b2a', shirt: '#d9d0bc', smile: 0.6, browTilt: -0.3, jaw: 1.0, age: 0.45, extras: [], bg: ['#5a4a14', '#1a1606'],
     },
   },
+  // ---- the people of the daily paper (src/data/daily/)
+  {
+    id: 'krasi', name: 'Краси', role: 'Татко от тази нощ · по пантофи', color: '#ffd23a', body: 'm',
+    portrait: {
+      skin: '#e8bd98', hair: '#3a2a1c', hairStyle: 'curly', beard: 'stubble', glasses: 'round', hat: 'none', hatColor: '#000000',
+      jacket: '#4a6a8a', shirt: '#f0e6d2', smile: 0.9, blush: 0.5, browTilt: -0.5, jaw: 0.98, age: 0.3, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'vasko_koledar', name: 'Васко', role: 'Коледар · цялата пета група', color: '#ffd23a', body: 'm',
+    portrait: {
+      skin: '#dfae86', hair: '#2a2018', hairStyle: 'short', beard: 'mustache', glasses: 'none', hat: 'beanie', hatColor: '#1c1a18',
+      jacket: '#efe6d2', shirt: '#a8242c', smile: 0.6, blush: 0.4, browTilt: -0.2, jaw: 1.08, age: 0.45, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'moni_koledar', name: 'Мони', role: 'Коледар · знае втория куплет, но не и пътя', color: '#ffd23a', body: 'm',
+    portrait: {
+      skin: '#f0c9a4', hair: '#7a4a24', hairStyle: 'curly', beard: 'none', glasses: 'none', hat: 'beanie', hatColor: '#1c1a18',
+      jacket: '#efe6d2', shirt: '#a8242c', smile: 0.7, blush: 0.6, browTilt: -0.4, jaw: 0.9, age: 0.15, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'iva_bagazh', name: 'Ива', role: 'Багажното на летището · колега на едно куче', color: '#ffd23a', body: 'f',
+    portrait: {
+      skin: '#eec3a0', hair: '#2b1d16', hairStyle: 'bun', beard: 'none', glasses: 'none', hat: 'cap', hatColor: '#1e3a5a',
+      jacket: '#1e3a5a', shirt: '#dfe6ee', smile: 0.5, browTilt: 0, jaw: 0.92, age: 0.35, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
+  {
+    id: 'pesho_taxi', name: 'Пешо', role: 'Таксиджия · Терминал 1', color: '#ffe14a', body: 'm',
+    portrait: {
+      skin: '#d6a47a', hair: '#5a544c', hairStyle: 'bald', beard: 'mustache', glasses: 'shades', hat: 'flatcap', hatColor: '#3a3428',
+      jacket: '#5a4a2a', shirt: '#d8d0bc', smile: 0.4, jaw: 1.15, age: 0.6, extras: ['toothpick'], bg: ['#5c5210', '#1a1808'],
+    },
+  },
+  {
+    id: 'gencho', name: 'Генчо', role: 'Пътник за Мюнхен · с 14 кила луканка', color: '#ffd23a', body: 'm',
+    portrait: {
+      skin: '#e2b08a', hair: '#6a6258', hairStyle: 'short', beard: 'full', glasses: 'none', hat: 'flatcap', hatColor: '#4a3a24',
+      jacket: '#6a4a2a', shirt: '#c9b48a', smile: 0.8, blush: 0.5, browTilt: -0.4, jaw: 1.18, age: 0.6, extras: [], bg: ['#5a4a14', '#1a1606'],
+    },
+  },
 ];
 
 /** The game's people, and the ones the writers' room brought (`written.ts`). */

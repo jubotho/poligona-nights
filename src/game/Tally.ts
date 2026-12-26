@@ -32,7 +32,7 @@ export const STAT_KEYS = {
     'frost.thrown', 'frost.hit', 'frost.froze', 'frost.cops', 'frost.frozen', 'frost.players', 'frost.engines', 'tag.played', 'tag.won', 'tag.freed',
   ],
   best: ['speed', 'stars', 'escape', 'height', 'wheelieTime', 'aboard'],
-  seen: ['district', 'street', 'achievement', 'player', ...SIGHT_KINDS],
+  seen: ['district', 'street', 'achievement', 'player', 'stamp', 'goldStamp', ...SIGHT_KINDS],
 } as const;
 
 /** Sums counted by the vehicle too: `<key>.kind.<kind>`, `<key>.def.<vehicle id>`, `<key>.of.<who usually drives one>`. */

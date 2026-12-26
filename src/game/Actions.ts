@@ -90,7 +90,11 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.brain = 'follower';
   },
   despawn(s, a) {
-    for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.alive = false;
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n); // leaves no one in a car's seat
+      n.alive = false;
+    }
     for (const v of s.g.vehicles) if (v.tag === a.tag && ownedBy(v, s) && v.driver !== 'player') v.alive = false;
     s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || !ownedBy(pk, s));
   },

@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-26
 
+**A daily paper: five missions a day from yesterday's true news.** The owner: "искам идеи за
+daily quest-ове, ще е яко да са базирани на истински събития от предишния ден", then of one a day:
+"можем да имаме повече от една мисия на ден", "например да имаме 5 дневни мисии, вдъхновени от
+вчерашно събитие", and of the plan: "да, това е супер, давай". An issue has one mission of each
+kind (quick, by car, with someone, a riddle, a big one). Each pays; three of five earn the day's
+stamp, all five a gold one, so a quarter of an hour is enough; a missed day is never punished.
+The headline is true, the story and its people are invented; no deaths, no crimes with victims,
+no politics. The first issue is written by hand to see whether it is fun; only then does Claude
+write one each night, with the owner's yes to each issue.
+
 **Real Bulgarian stations play in the cars, beside our own.** The owner: "не можем ли да пускаме
 ИСТИНСКО българско радио?", and of the mix proposed: "Да, сложи ги". Eleven real stations come
 first on the dial, live, each car with those its driver would have on (a BMW Вероника, a Dacia

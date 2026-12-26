@@ -100,7 +100,7 @@ export class QuestSystem {
   private knocked(player: boolean, speed: number): void {
     const q = this.active;
     const f = q?.def.fragile;
-    if (!q || !f || !player || speed < f.speed) return;
+    if (!q || !f || !player || speed < f.speed || q.index < (f.from ?? 0)) return;
     q.knocks++;
     if (q.knocks > f.knocks) {
       this.fail(TEXT.mission.broken);

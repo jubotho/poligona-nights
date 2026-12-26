@@ -174,6 +174,27 @@ export async function views(ctx) {
   if (backBtn) await page.mouse.click(backBtn.x + backBtn.w / 2, backBtn.y + backBtn.h / 2);
   await until(() => !window.__me.page.open);
   check('the pause screen opens the achievements page: a tab, a page on, НАЗАД back', achPage.open === 'achievements' && achPage.tab === 6 && achPage.first === achPage.rows && (await game(() => !window.__me.page.open && window.__me.state === 'paused')), JSON.stringify(achPage));
+  // the daily paper: its button on the pause screen, a mission played straight from it, given up from it again
+  const press = async (id) => {
+    await until((b) => window.__me.ui.buttons.some((o) => o.id === b), 10000, id);
+    const r = await game((b) => window.__me.ui.buttons.find((o) => o.id === b)?.rect, id);
+    if (r) await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+  };
+  await press('paper');
+  await until(() => window.__me.page.open === 'paper' && window.__me.ui.buttons.some((b) => b.id === 'daily:quick'));
+  await shot('5e-paper');
+  await press('daily:quick');
+  await until(() => window.__me.state === 'playing' && !!window.__me.quests.active);
+  const daily = await game(() => ({ state: window.__me.state, quest: window.__me.quests.active?.def.id ?? '', cars: window.__game.vehicles.filter((v) => v.alive && v.tag.startsWith('cheeky')).length, banner: window.__me.messages.banner?.title ?? '' }));
+  await page.keyboard.press('Escape');
+  await until(() => window.__me.state === 'paused');
+  await press('paper');
+  await press('daily:quick');
+  await until(() => !window.__me.quests.active);
+  const dropped = await game(() => ({ active: !!window.__me.quests.active, state: window.__me.daily.stateOf('quick'), page: window.__me.page.open }));
+  check('the daily paper opens from the pause screen: a mission starts straight from it, and is given up from it', daily.state === 'playing' && daily.quest.startsWith('daily.') && daily.cars === 3 && !dropped.active && dropped.state === 'open' && dropped.page === 'paper', JSON.stringify({ daily, dropped }));
+  await press('page_back');
+  await until(() => !window.__me.page.open);
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
