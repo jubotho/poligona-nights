@@ -65,11 +65,8 @@ describe('the achievements as data', () => {
       }
   });
 
-  it('start with about sixty written, about one in seven secret', () => {
+  it('start with about sixty written', () => {
     expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(55);
-    const secret = ACHIEVEMENTS.filter((a) => a.secret).length / ACHIEVEMENTS.length;
-    expect(secret).toBeGreaterThan(0.1);
-    expect(secret).toBeLessThan(0.2);
   });
 });
 
@@ -136,7 +133,7 @@ describe('a player earning them', () => {
     expect(me.messages.banner?.title).toMatch(/ПОСТИЖЕНИЯ/);
   });
 
-  it('earns a park come to, and a secret one gives the car it promises', () => {
+  it('earns a park come to, and a car where one is promised', () => {
     const { g, me } = play();
     run(g, 1);
     const park = g.sights.named('park')[0]!;

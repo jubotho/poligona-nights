@@ -12,6 +12,13 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-26
+
+**No achievement is secret.** The owner: "постиженията - да няма такива с ?????, всички да са
+видими". The page shows every one with its name, what to do, how far the player is and what it
+pays, earned or not. This replaces the "about 15% are secret" of the first plan. The few small
+ones that everyone heard of because they were secret keep that by a mark of their own (`told`).
+
 ## 2026-12-24
 
 **A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
@@ -409,7 +416,7 @@ missed day; about five achievements in the first ten minutes and goals for month
 map); funny names, which Claude proposes and the owner strikes out; every mischief with
 machines counts (cars blown up, police cars taken, stars, escapes, hospital), nothing done
 to a person; "my neighbourhood, my block" is chosen by the player and kept only in their
-browser; about 15% are secret. The stages: `docs/tasks/achievements.md`.
+browser; about 15% are secret (replaced on 2026-12-26: none is). The stages: `docs/tasks/achievements.md`.
 
 **For 13 and up, fun, and never violent to people.** The owner, so that every agent
 keeps it in mind: when we say the game is for children, it is for children from 13 up
