@@ -7,8 +7,9 @@ import { ISSUE_2026_12_26 } from './daily/2026-12-26';
  * THE DAILY PAPER — „Вчера в София“: an issue is five missions, each made up from something
  * that really happened in the city the day before. The headline is true and told in our own
  * words; the story, its people and their names are invented. Never from a death, a crime with
- * a victim or politics. An issue is a file in `src/data/daily/`, the newest last in
- * `DAILY_ISSUES`: that one is on the street, the same for everyone (`src/game/DailyPaper.ts`,
+ * a victim or politics. Claude writes one each night on the server (`scripts/writers/daily/`),
+ * which publishes it (`Game.publish`); written by hand it is a file in `src/data/daily/`, the
+ * newest last in `DAILY_ISSUES`. The newest is on the street, the same for everyone (`src/game/DailyPaper.ts`,
  * pause → ВЕСТНИК).
  */
 

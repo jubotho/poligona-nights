@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "bake-map": "vite build --ssr scripts/map/main.ts --outDir scripts/.cache/map-bake --emptyOutDir --logLevel warn && node scripts/.cache/map-bake/main.js",
     "preview": "vite preview",
-    "build:server": "vite build --ssr server/main.ts --outDir dist-server --emptyOutDir --logLevel warn && npm run build:places",
+    "build:server": "vite build --ssr server/main.ts --outDir dist-server --emptyOutDir --logLevel warn && npm run build:places && npm run build:daily",
     "build:places": "vite build --ssr scripts/places/main.ts --outDir dist-server/places --emptyOutDir --logLevel warn",
     "server": "node --no-memory-reducer --heap-growing-percent=100 dist-server/main.js",
     "typecheck": "tsc --noEmit",
@@ -37,6 +37,8 @@
     "diag-logs": "node scripts/diag-logs.mjs",
     "showroom": "node scripts/showroom.mjs",
     "bots": "vite build --ssr src/net/Pacing.ts --outDir scripts/.cache/bots --emptyOutDir --logLevel warn && node scripts/loadtest/bots.mjs",
+    "build:daily": "vite build --ssr scripts/writers/daily/main.ts --outDir dist-server/daily --emptyOutDir --logLevel warn",
+    "write-paper": "npm run build:daily && node dist-server/daily/main.js",
     "write-jobs": "vite build --ssr scripts/writers/main.ts --outDir scripts/.cache/writers-build --emptyOutDir --logLevel warn && node scripts/.cache/writers-build/main.js",
     "loadtest": "vite build --ssr scripts/loadtest/main.ts --outDir scripts/.cache/loadtest --emptyOutDir --logLevel warn && node --max-old-space-size=6000 scripts/.cache/loadtest/main.js"
   },

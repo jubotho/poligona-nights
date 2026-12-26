@@ -168,6 +168,8 @@ export const TEXT = {
     /** What the player can do with a mission: play it, give it up, or why not now. */
     play: 'ИГРАЙ',
     drop: 'ОТКАЖИ СЕ',
+    /** A new issue came out while they play. */
+    out: 'Излезе новият брой на „Вчера в София“ — виж го от паузата',
     done: 'ГОТОВО ✓',
     busy: 'ПО-КЪСНО',
     missing: 'НЕ Е НА КАРТАТА',

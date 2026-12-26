@@ -1,3 +1,5 @@
+import { DAILY_ISSUES } from './data/daily';
+import type { DailyIssue } from './data/daily';
 import type { AudioSynth } from './core/AudioSynth';
 import { EventBus } from './core/EventBus';
 import type { GameEvents } from './core/EventBus';
@@ -125,6 +127,8 @@ export class Game {
   readonly sights: Sights;
   /** Every achievement, the written and those made from the map (`game/AchievementBook.ts`); each player's are `slot.achievements`. */
   readonly achievements: AchievementBook;
+  /** The issue of the daily paper on the street, the same for everyone (`game/DailyPaper.ts`). */
+  issue: DailyIssue = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
 
   /** Simulation time in seconds. */
   time = 0;
@@ -285,6 +289,12 @@ export class Game {
     this.traffic.prefill(start);
     this.rebuildGrids();
     this.peds.prefill(start);
+  }
+
+  /** A new issue of the daily paper comes out, for everyone at once. */
+  publish(issue: DailyIssue): void {
+    this.issue = issue;
+    for (const s of this.slots) s.daily.turn();
   }
 
   // ============================================================== simulation

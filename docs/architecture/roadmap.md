@@ -15,11 +15,8 @@
   the achievements themselves, titles, the players' profiles and achievements for two are in):
   what is known painted on the map, leaderboards (the server remembers its players:
   `server/players.ts`), a weekly challenge.
-- **The daily paper by itself.** Its first issue is written by hand and stays until the next is
-  added (`src/data/daily/`). Next: Claude writes an issue each night from the day's news, the
-  program checks its places on the city's map, the owner says yes to each, and a thin day is
-  filled from the weather or the same date in the past; then issues must reach the game without a
-  deploy, and the player's album show each day's stamp.
+- **The daily paper's album.** The player's stamps, day by day, with the headlines of the days
+  they played; a very thin day filled from the same date in the past.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - Items and inventory (no weapons; the frost throwers and warm things are flags of the save today).
 - A guest's progress taken over by a name and password of its own (a guest is a row like a

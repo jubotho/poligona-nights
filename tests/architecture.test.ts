@@ -193,7 +193,7 @@ describe('Architecture', () => {
     }
   });
 
-  it('keeps a language model out of the game: only the writers\' room on this machine asks one, ahead of time', () => {
+  it('keeps a language model out of the game: only the writers\' programs ask one, ahead of time', () => {
     for (const f of [...ALL, ...sources('server')]) {
       expect(code(f), `${f}: Claude writes jobs ahead of time (scripts/writers/), never while anyone plays`).not.toMatch(/@anthropic-ai|ANTHROPIC_API_KEY|scripts\/writers/);
     }

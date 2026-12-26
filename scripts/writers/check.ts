@@ -10,6 +10,7 @@ import type { CharacterDef, PortraitSpec } from '../../src/data/characters';
 import { JOB_REACH } from '../../src/data/jobs';
 import type { JobPlace, JobSpot, JobStep, JobTemplate, JobVariant } from '../../src/data/jobs';
 import { NPC_BY_ID } from '../../src/data/npcs';
+import { PEACEFUL } from '../../src/data/peaceful';
 import { PLACE_KINDS } from '../../src/data/placeKinds';
 import { PHASES } from '../../src/data/timeOfDay';
 import { VEHICLE_BY_ID } from '../../src/data/vehicles';
@@ -24,10 +25,10 @@ export interface Issue {
 /** What a written job may use: a peaceful errand of the street, never the police or the story. */
 export const WRITERS = {
   /** Who may ask, and who a job may put on the street. */
-  npcs: ['civilian', 'pensioner', 'tracksuit', 'cabbie', 'courier'],
+  npcs: PEACEFUL.npcs,
   /** The cars a job may put on the street (to follow, to race, to bring back). */
-  vehicles: ['taxi', 'octavia', 'corolla', 'golf', 'yaris', 'clio', 'duster', 'passat', 'tucson', 'sportage', 'qashqai', 'cclass', 'bmw3', 'a4', 'eclass', 'm4', 'mustang', 'gtr', 'p911', 'sprinter', 'transit', 'transporter'],
-  pickups: ['lost_item'],
+  vehicles: PEACEFUL.vehicles,
+  pickups: PEACEFUL.pickups,
   steps: ['GO_TO_LOCATION', 'TALK_TO_NPC', 'DELIVER_VEHICLE', 'FIND_ITEM', 'WAIT_AT', 'LOOK_AT', 'PHOTO_OF', 'VISIT_ALL', 'FOLLOW', 'RACE'],
   // a car to follow or race is sent off by its step (FOLLOW / RACE), never by a verb
   verbs: ['spawnVehicle', 'spawnNpc', 'spawnPickup', 'dismiss', 'follow', 'despawn', 'message', 'intel'],

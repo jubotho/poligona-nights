@@ -79,6 +79,9 @@ When writing it:
 
 ## An issue of the daily paper
 
+Claude writes one every night by itself (`scripts/writers/daily/`; `npm run write-paper` on this
+machine). By hand, for a day of its own (the nightly program leaves a day that has an issue alone):
+
 Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each of `DAILY_KINDS`.
 
 1. Pick five things that really happened in Sofia the day before. Never a death, a crime with a
