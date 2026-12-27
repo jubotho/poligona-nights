@@ -21,13 +21,16 @@
  *   SITE_DIR            the built page (only for its map/)
  *   PLAYERS_TABLE       the DynamoDB table of the players it remembers (AWS_REGION), else
  *   PLAYERS_DIR         a folder for them (server/.cache/players): server/playerStores.ts
- *   DAILY_DIR           the daily paper's issues written at night (server/.cache/daily): server/dailyIssues.ts
+ *   DAILY_DIR           the daily paper's issues written at night (server/.cache/daily): server/dailyIssues.ts;
+ *                       the city's goal is kept there too, `city.<PORT>.json`: server/cityGoals.ts
  */
 import { fork } from 'node:child_process';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { NET } from '../src/data/net';
+import { CityKeeper } from './cityGoals';
 import { missingFlags } from './collector';
 import { DailyIssues } from './dailyIssues';
 import { viewerOf } from './diagLog';
@@ -104,7 +107,11 @@ function runWorld(): void {
     sockets.handleUpgrade(req, socket, head, (ws) => shared.connect(ws, guessKey(String(viewerOf(req.headers, req.socket.remoteAddress).ip ?? ''))));
   });
   shared.start();
-  new DailyIssues(env.DAILY_DIR || 'server/.cache/daily', shared.game).start();
+  const daily = env.DAILY_DIR || 'server/.cache/daily';
+  // the city's goal of the day, kept by each world for itself beside the issues (which several worlds read)
+  const city = new CityKeeper(join(daily, `city.${Number(env.PORT) || 8080}.json`), shared.game);
+  city.start();
+  new DailyIssues(daily, shared.game).start();
 
   // stopped (a deploy restarts the server): what everyone has is written before it goes
   let stopping = false;
@@ -113,6 +120,7 @@ function runWorld(): void {
     stopping = true;
     console.log(`world: ${signal}: keeping what everyone playing has, then stopping`);
     shared.stop();
+    city.save();
     const late = setTimeout(() => {
       console.log('world: the store of players did not answer in time: stopping');
       process.exit(1);

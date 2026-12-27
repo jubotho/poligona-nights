@@ -23,6 +23,11 @@ export type Action =
    * `pace` 1 is its usual. `wait`: its driver gets in and waits at the wheel till a `drive` without it.
    */
   | { do: 'drive'; tag: string; to: AnchorSpec; pace?: number; wait?: boolean; lineUp?: boolean }
+  /**
+   * Something done for everyone: `n` points (1 when left out) for the city's goal of the day
+   * (`game/CityGoal.ts`), given when the mission of the paper it is a step of is completed.
+   */
+  | { do: 'chipIn'; n?: number }
   /** The person `tag` runs from the player, as a game, until caught up with (`RUNAWAY` in npcs.ts). `CATCH` sends them off by itself. */
   | { do: 'runAway'; tag: string }
   /** The person `tag` walks by the pavements to `to` and waits there; `pace` 1 is their walk. `SHADOW` sends them off by itself. */

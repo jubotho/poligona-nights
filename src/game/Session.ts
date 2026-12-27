@@ -47,6 +47,7 @@ export class Session {
       g.clock.set(DAY_CYCLE.startHour, true);
       g.clock.day = 0;
       g.resetWorld();
+      g.city.reset();
     }
     s.reset();
     this.begin();

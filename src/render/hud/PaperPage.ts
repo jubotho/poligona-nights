@@ -10,6 +10,8 @@ import type { HudKit } from './kit';
 const WIDTH = 860;
 const HEAD = 104;
 const ROW = 74;
+/** The city's goal of the day, between the head and the missions. */
+const CITY = 62;
 const FOOT = 74;
 const SERIF = 'Georgia, "Times New Roman", serif';
 const PAPER = '#efe7d3';
@@ -25,7 +27,8 @@ const LABEL: Record<DailyState, string> = {
 /**
  * The daily paper over the pause screen (pause → ВЕСТНИК): a sheet with the true headline of
  * each mission of the issue, the story made up from it, what it pays, and its button: play it,
- * or give up the one being played. Under them how far the issue's stamp is, and the album.
+ * or give up the one being played. Over them the city's goal of the day and how far everyone
+ * is with it; under them how far the issue's stamp is, and the album.
  * The buttons' choices go to `slot.page`.
  */
 export class PaperPage {
@@ -40,7 +43,7 @@ export class PaperPage {
       right = w - 12 - k.inset.r,
       top = 8 + k.inset.t,
       bottom = h - 8 - k.inset.b;
-    const tall = HEAD + ROW * issue.missions.length + FOOT;
+    const tall = HEAD + CITY + ROW * issue.missions.length + FOOT;
     const u = Math.min(k.u, (right - left) / WIDTH, (bottom - top) / tall);
     const pw = WIDTH * u;
     const x0 = (left + right) / 2 - pw / 2;
@@ -57,13 +60,44 @@ export class PaperPage {
     k.text(c, TEXT.daily.date(issue.date), x0 + pad, y0 + 84 * u, `700 ${12.5 * u}px ${MONO}`, INK, 'left', false);
     k.text(c, TEXT.daily.note, x0 + pw - pad, y0 + 84 * u, `italic ${12.5 * u}px ${SERIF}`, FADED, 'right', false);
 
-    issue.missions.forEach((m, i) => this.row(c, me, m, x0 + pad, y0 + (HEAD + i * ROW) * u, pw - 2 * pad, u));
+    this.city(c, me, x0 + pad, y0 + HEAD * u, pw - 2 * pad, u);
+    issue.missions.forEach((m, i) => this.row(c, me, m, x0 + pad, y0 + (HEAD + CITY + i * ROW) * u, pw - 2 * pad, u));
 
     // the stamp, the album, and back
-    const fy = y0 + (HEAD + issue.missions.length * ROW) * u;
+    const fy = y0 + (HEAD + CITY + issue.missions.length * ROW) * u;
     k.text(c, this.stampLine(me), x0 + pad, fy + 30 * u, `700 ${17 * u}px ${SERIF}`, RED, 'left', false);
     k.text(c, TEXT.daily.album(stamps.all, stamps.gold), x0 + pad, fy + 52 * u, `${13 * u}px ${UI}`, FADED, 'left', false);
     this.button(c, me, 'page_back', me.page.greeting ? TEXT.daily.toGame : TEXT.stats.back, x0 + pw - pad - 150 * u, fy + 34 * u, 150 * u, u, INK, PAPER);
+  }
+
+  /** The city's goal: what everyone does together today, how far they are, and what this player gave. */
+  private city(c: CanvasRenderingContext2D, me: Slot, x: number, y: number, w: number, u: number): void {
+    const k = this.k;
+    const { count, reached, city } = me.g.city.state;
+    const T = TEXT.daily.city;
+    // wide enough for the line under the bar (what they gave, what each is paid)
+    const bw = (k.touch ? 230 : 310) * u;
+    const room = w - bw - 18 * u;
+    c.fillStyle = 'rgba(168,36,44,0.08)';
+    c.fillRect(x - 8 * u, y - 4 * u, w + 16 * u, (CITY - 6) * u);
+    k.text(c, T.kicker, x, y + 11 * u, `700 ${(k.touch ? 12 : 10.5) * u}px ${MONO}`, RED, 'left', false);
+    c.font = `700 ${17 * u}px ${SERIF}`;
+    k.text(c, fit(c, city.title, room), x, y + 30 * u, c.font, INK, 'left', false);
+    // a small screen shows less, larger: what the player gave and gets, not the goal's own line
+    const mine = `${T.mine(me.g.city.given(me))} · ${T.prize(city.reward)}`;
+    c.font = `${(k.touch ? 14.5 : 12.5) * u}px ${UI}`;
+    k.text(c, fit(c, k.touch ? mine : city.text, room), x, y + 48 * u, c.font, FADED, 'left', false);
+    // the bar: how far the city is
+    const bx = x + w - bw,
+      by = y + 18 * u,
+      bh = 14 * u;
+    k.text(c, reached ? T.done : T.of(count, city.goal), x + w, y + 11 * u, `700 ${12.5 * u}px ${MONO}`, reached ? GOLD : INK, 'right', false);
+    c.fillStyle = 'rgba(29,26,22,0.16)';
+    c.fillRect(bx, by, bw, bh);
+    c.fillStyle = reached ? GOLD : RED;
+    c.fillRect(bx, by, bw * Math.min(1, count / Math.max(1, city.goal)), bh);
+    c.font = `${11.5 * u}px ${UI}`;
+    if (!k.touch) k.text(c, fit(c, mine, bw), x + w, y + 47 * u, c.font, FADED, 'right', false);
   }
 
   private stampLine(me: Slot): string {

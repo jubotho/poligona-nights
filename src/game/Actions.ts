@@ -120,6 +120,9 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   follow(s, a) {
     for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.brain = 'follower';
   },
+  chipIn(s, a) {
+    s.g.city.promise(s, a.n ?? 1);
+  },
   runAway(s, a) {
     for (const n of s.g.npcs) {
       if (n.tag !== a.tag || !ownedBy(n, s)) continue;

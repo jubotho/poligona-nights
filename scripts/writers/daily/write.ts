@@ -5,7 +5,7 @@
  * What it spends is counted after every answer, and it stops at the night's limit.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { DAILY_KINDS } from '../../../src/data/daily';
+import { DAILY_CITY, DAILY_KINDS } from '../../../src/data/daily';
 import type { DailyIssue } from '../../../src/data/daily';
 import { issueProblems } from '../../../src/game/issueCheck';
 import { recalled } from '../../../src/systems/quest/memory';
@@ -16,7 +16,7 @@ import { toIssue } from './draft';
 import type { News } from './feeds';
 import type { Ledger } from './ledger';
 import { playThrough } from './play';
-import { linesOf, wordProblems } from './words';
+import { cityLines, linesOf, wordProblems } from './words';
 
 export const MODEL = 'claude-opus-5-6';
 /** Dollars a million tokens. */
@@ -40,6 +40,8 @@ export interface Desk {
   before: string[];
   /** The issue of the day before, whose missions this one may recall. */
   yesterday?: DailyIssue;
+  /** The points the city needs for its goal of this issue (`cityGoalFor`). */
+  goal: number;
   money: Pick<Ledger, 'reserve'>;
   log(line: string): void;
 }
@@ -75,7 +77,14 @@ const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: 'submit_issue',
     description: 'Hands in the whole issue: all five missions, every time. It answers with what must be mended, or that the issue is accepted.',
-    input_schema: { type: 'object', properties: { missions: { type: 'array', items: { type: 'object' } } }, required: ['missions'] },
+    input_schema: {
+      type: 'object',
+      properties: {
+        missions: { type: 'array', items: { type: 'object' } },
+        city: { type: 'object', description: "The city's goal of the day.", properties: { title: { type: 'string' }, text: { type: 'string' }, doneText: { type: 'string' } }, required: ['title', 'text', 'doneText'] },
+      },
+      required: ['missions', 'city'],
+    },
   },
 ];
 
@@ -127,8 +136,9 @@ async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
       format: {
         type: 'json_schema',
         schema: {
-          type: 'object', additionalProperties: false, required: ['missions'],
+          type: 'object', additionalProperties: false, required: ['missions', 'city'],
           properties: {
+            city: { type: 'object', additionalProperties: false, required: ['ok', 'why'], properties: { ok: { type: 'boolean' }, why: { type: 'string' } } },
             missions: {
               type: 'array',
               items: { type: 'object', additionalProperties: false, required: ['kind', 'ok', 'why'], properties: { kind: { type: 'string', enum: [...DAILY_KINDS] }, ok: { type: 'boolean' }, why: { type: 'string' } } },
@@ -137,15 +147,18 @@ async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
         },
       },
     },
-    messages: [{ role: 'user', content: JSON.stringify(pages) }],
+    messages: [{ role: 'user', content: JSON.stringify({ missions: pages, city: Object.fromEntries(cityLines(issue).map(([where, line]) => [where, line])) }) }],
   });
   if (m.stop_reason !== 'end_turn') throw new Error(`the editor stopped: ${m.stop_reason}`);
-  const said = JSON.parse(m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')) as { missions: { kind: string; ok: boolean; why: string }[] };
+  const said = JSON.parse(m.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')) as { missions: { kind: string; ok: boolean; why: string }[]; city: { ok: boolean; why: string } };
   // a mission the editor said nothing of is not passed
-  return DAILY_KINDS.flatMap((kind) => {
-    const v = said.missions.find((o) => o.kind === kind);
-    return v?.ok ? [] : [`${kind}, the editor: ${v?.why || 'not judged'}`];
-  });
+  return [
+    ...DAILY_KINDS.flatMap((kind) => {
+      const v = said.missions.find((o) => o.kind === kind);
+      return v?.ok ? [] : [`${kind}, the editor: ${v?.why || 'not judged'}`];
+    }),
+    ...(said.city?.ok ? [] : [`city, the editor: ${said.city?.why || 'not judged'}`]),
+  ];
 }
 
 /** The answers of a mission's talks that note something, for the editor: what is said, and what it notes. */
@@ -164,6 +177,14 @@ const recallsOf = (m: DailyIssue['missions'][number], yesterday?: DailyIssue): s
 export const yesterdayList = (y: DailyIssue | undefined): string =>
   y ? y.missions.map((m) => `- ${m.kind}: „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver}). It ended "" (the plain way): „${m.quest.completeText}“${(m.quest.endings ?? []).map((e) => `; "${e.if}": „${e.completeText}“`).join('')}`).join('\n') : 'there was none: nothing can be recalled';
 
+/**
+ * The points the city needs today, from what it made the day before (`made`: its points then,
+ * left out when nobody knows): a little more than that, so the same people playing as much
+ * come close, and never less than one player's own day nor more than the issue allows.
+ */
+export const cityGoalFor = (made?: number): number =>
+  made === undefined ? DAILY_CITY.goal : Math.min(DAILY_CITY.goals[1], Math.max(DAILY_CITY.goals[0], Math.ceil(made * 1.2)));
+
 /** How many of an issue's missions the player's own doing takes more than one way (what they did yesterday is not a choice of today). */
 export const branching = (issue: DailyIssue): number =>
   issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways).ways.filter((w) => !w.recalled.length).length > 1).length;
@@ -172,7 +193,10 @@ export const branching = (issue: DailyIssue): number =>
 async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
   const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city, desk.yesterday);
   if (!made.issue) return made;
-  const issue = made.issue;
+  const face = isObj(input) && isObj(input.city) ? input.city : null;
+  if (!face || ![face.title, face.text, face.doneText].every((x) => typeof x === 'string' && x.trim())) return { issue: null, problems: ['city: { title, text, doneText }: what the whole city does together today'] };
+  // its numbers are the program's: how many points, and what each who helped is paid
+  const issue: DailyIssue = { ...made.issue, city: { title: face.title as string, text: face.text as string, doneText: face.doneText as string, goal: desk.goal, reward: DAILY_CITY.reward } };
   let problems = issueProblems(issue);
   if (!problems.length) problems = wordProblems(issue);
   if (!problems.length && branching(issue) < BRANCHING.least) problems = [`only ${branching(issue)} of the five missions branch: at least ${BRANCHING.least} give the player a choice (answers that note a fact) or forgive a slip (orElse), with endings of their own`];

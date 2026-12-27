@@ -31,11 +31,38 @@ export interface DailyMission {
   needs?: AnchorSpec[];
 }
 
+/**
+ * What the whole city does together on the day of an issue: every mission of it that any
+ * player completes is a point, and all the points make one number (`src/game/CityGoal.ts`).
+ */
+export interface DailyCity {
+  /** Its name on the page. */
+  title: string;
+  /** What a point stands for, in one line. */
+  text: string;
+  /** What everyone who helped hears when the city makes it. */
+  doneText: string;
+  /** The points the city needs. */
+  goal: number;
+  /** What each who helped is paid when it is made. */
+  reward: number;
+}
+
 export interface DailyIssue {
   /** The day it came out, `YYYY-MM-DD`: the stamp in the player's album carries it. */
   date: string;
   missions: DailyMission[];
+  /** The city's goal of the day; an issue without one has the plain one (`TEXT.daily.city`, `DAILY_CITY`). */
+  city?: DailyCity;
 }
+
+/**
+ * The city's goal: the points and the pay of an issue that names none, the points a mission
+ * completed is, the most one player gives a day, and the least and the most points an issue
+ * may ask for: the least is what one player's whole issue gives, so that a quiet day's goal
+ * can still be made.
+ */
+export const DAILY_CITY = { goal: 12, reward: 400, mission: 1, most: 12, goals: [6, 600] as const };
 
 /** So many missions of an issue earn its stamp, and so many make the stamp gold. */
 export const DAILY_STAMP = { stamp: 3, gold: DAILY_KINDS.length };

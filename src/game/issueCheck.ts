@@ -1,5 +1,5 @@
 import { CHARACTER_BY_ID } from '../data/characters';
-import { DAILY_KINDS, dailyQuestId } from '../data/daily';
+import { DAILY_CITY, DAILY_KINDS, dailyQuestId } from '../data/daily';
 import type { DailyIssue, DailyKind } from '../data/daily';
 import type { DialogTree } from '../data/dialogs';
 import { PEACEFUL } from '../data/peaceful';
@@ -28,7 +28,7 @@ const VERBS: Record<string, Record<string, (x: unknown) => boolean>> = {
   spawnVehicle: { tag: line, vehicle: (x) => PEACEFUL.vehicles.includes(x as string), at: anchor, 'color?': (x) => typeof x === 'string' && /^#[\da-f]{6}$/i.test(x), 'keys?': flag },
   spawnNpc: { tag: line, npc: (x) => PEACEFUL.npcs.includes(x as string), at: anchor, 'character?': (x) => has(CHARACTER_BY_ID, x), 'count?': within(1, 6) },
   spawnPickup: { tag: line, pickup: (x) => PEACEFUL.pickups.includes(x as string), at: anchor, 'count?': within(1, 8), 'spread?': within(5, 60) },
-  dismiss: { tag: line }, follow: { tag: line }, despawn: { tag: line }, runAway: { tag: line }, stay: { tag: line },
+  dismiss: { tag: line }, follow: { tag: line }, despawn: { tag: line }, runAway: { tag: line }, stay: { tag: line }, chipIn: { 'n?': within(1, 3) },
   walk: { tag: line, to: anchor, 'pace?': within(0.8, 1.6) },
   message: { from: (x) => has(CHARACTER_BY_ID, x), text: line },
   note: { fact },
@@ -126,6 +126,10 @@ export function issueProblems(raw: unknown): string[] {
   const date = raw.date;
   const out: string[] = [];
   if (raw.missions.map((m: unknown) => isObj(m) && m.kind).join() !== DAILY_KINDS.join()) return [`missions: one of each kind, in this order: ${DAILY_KINDS.join(', ')}`];
+  const c = raw.city;
+  if (c !== undefined && !(isObj(c) && only(c, ['title', 'text', 'doneText', 'goal', 'reward']) && line(c.title) && line(c.text) && line(c.doneText) && within(...DAILY_CITY.goals)(c.goal) && within(...REWARD)(c.reward))) {
+    out.push(`city: { title, text, doneText, goal: ${DAILY_CITY.goals.join(' to ')}, reward: ${REWARD.join(' to ')} }`);
+  }
   raw.missions.forEach((m: Record<string, unknown>, i) => {
     const kind = DAILY_KINDS[i]!;
     const say = (what: string): void => void out.push(`${kind}: ${what}`);

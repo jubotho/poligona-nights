@@ -27,10 +27,14 @@ export function linesOf(m: DailyIssue['missions'][number]): [where: string, text
   return out;
 }
 
+/** The lines of the city's goal, as `linesOf` gives a mission's. */
+export const cityLines = (issue: DailyIssue): [where: string, text: string, most: number][] =>
+  issue.city ? [['title', issue.city.title, LENGTH.cityTitle], ['text', issue.city.text, LENGTH.cityText], ['doneText', issue.city.doneText, LENGTH.ending]] : [];
+
 export function wordProblems(issue: DailyIssue): string[] {
   const out: string[] = [];
-  for (const m of issue.missions) {
-    for (const [where, text, most] of linesOf(m)) {
+  for (const m of [...issue.missions.map((o) => ({ kind: o.kind as string, lines: linesOf(o) })), { kind: 'city', lines: cityLines(issue) }]) {
+    for (const [where, text, most] of m.lines) {
       const say = (what: string): void => void out.push(`${m.kind} ${where}: ${what}`);
       if (typeof text !== 'string' || !text.trim()) {
         say('a line of text');
@@ -40,6 +44,7 @@ export function wordProblems(issue: DailyIssue): string[] {
       if (text.length > most) say(`${text.length} characters, ${most} at most`);
       if (/[{}]/.test(words) || (words !== text && !/^steps\[\d+\]\.text$/.test(where))) say('braces: only {place} and {time}, only in a step\'s text');
       if (/[A-Za-z]/.test(words)) say('Latin letters: every word is written in Bulgarian');
+      if (m.kind === 'city' && /\d/.test(words)) say('no numbers: the page shows how many');
       if (!/[а-я]/i.test(words)) say('no Bulgarian in it');
       const bad = badWord(words);
       if (bad) say(`"${bad}" is not said in this game`);

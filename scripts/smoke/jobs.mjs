@@ -662,4 +662,25 @@ export async function jobs(ctx) {
     return out;
   });
   check('what was done before is remembered: a later mission begins knowing it, and ends as for someone known', JSON.stringify(memory.fresh) === '[]' && String(memory.kept).endsWith('smoke.then:kind') && JSON.stringify(memory.after) === '["met","kind"]' && memory.ends.join() === 'smoke.now:,smoke.then:kind,smoke.now:kind', JSON.stringify(memory));
+  // ---- the city's goal of the day: a point is told, and when the city makes it who gave is paid
+  const cityGoal = await game(() => {
+    const g = window.__game, me = window.__me;
+    const st = g.city.state;
+    const out = { title: st.city.title, cash: me.player.cash, reward: st.city.reward };
+    st.city = { ...st.city, goal: st.count + 2 };
+    delete me.flags.cityGoal;
+    g.city.chipIn(me, 1);
+    out.toast = me.messages.toasts.at(-1)?.text ?? '';
+    out.given = g.city.given(me);
+    g.city.chipIn(me, 1);
+    out.reached = st.reached;
+    // told once the screen is free
+    me.messages.banner = null;
+    for (let i = 0; i < 5; i++) g.step(1 / 60);
+    out.banner = me.messages.banner?.title ?? '';
+    out.paid = me.player.cash - out.cash;
+    me.messages.banner = null;
+    return out;
+  });
+  check('the city\'s goal of the day: a point is told, and when the city makes it who gave is paid', cityGoal.given === 1 && /София/.test(cityGoal.toast) && cityGoal.reached && cityGoal.banner === 'СОФИЯ УСПЯ!' && cityGoal.paid === cityGoal.reward, JSON.stringify(cityGoal));
 }

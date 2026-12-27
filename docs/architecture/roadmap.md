@@ -3,7 +3,9 @@
 - **More to do together** in the shared world (on poligona.net): ways to
   compete (races, tag, chases, cars ramming cars, one day planes against planes: no
   person is ever hurt) and cooperative missions, so a quest must be able to belong to
-  several players. A change to how the shared world works is a pull request into the
+  several players. The first thing done together is the city's goal of the day
+  (`src/game/CityGoal.ts`): one number everyone's missions of the paper count towards. A
+  change to how the shared world works is a pull request into the
   branch `multiplayer` (tried on mp.poligona.net) for the owner's own review, and is
   merged into `main` when the owner says it works.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
