@@ -14,7 +14,7 @@
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Bake the map, then Vitest: architecture rules, file sizes, data, world, quest logic |
 | `npm run check` | typecheck + tests + build (the pre-commit hook) |
-| `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch) |
+| `npm run smoke` | browser smoke test of the core loop, screenshots in `.smoke/` (`-- --headed` to watch, `-- --seed 7` another city, `-- --only phone,shared` some of it) |
 | `npm run loadtest -- --players 6` | step the shared world with players who drive about and time every step and its parts (`--map scripts/.cache/map-baked/sofia`: the city; `--routes`: what a route costs); `npm run bots -- --url ws://…/ws`: the same over real lines to a running server, as the players feel it, pacing themselves as a browser does |
 | `npm run showroom -- octavia,golf` | photograph vehicles side by side in `.smoke/showroom/`, for tuning how cars look |
 | `npm run verify` | `check`, then `smoke` if the change needs it (rule 10; `-- --why` only says, `-- --smoke` / `-- --fast` decide; skipped while another smoke run goes on, `-- --wait` to wait for it): run before calling any change done |
@@ -36,8 +36,9 @@
 
 ## Extending smoke
 
-`scripts/smoke.mjs` is the entry: it runs `SCENARIOS` in order and prints the report.
-`scripts/smoke/setup.mjs` starts and stops the servers and the browser and builds the context.
+`scripts/smoke.mjs` is the entry: it plays `SCENARIOS` and prints the report, with the slowest
+checks. `scripts/smoke/setup.mjs` starts and stops the servers and the browsers and builds the
+context. A run takes about a minute.
 
 | File in `scripts/smoke/` | What it plays |
 | --- | --- |
@@ -48,34 +49,67 @@
 | `views.mjs` | a lorry, the siren, views, map, pause pages, photo mode (`photos.mjs`), day and night |
 | `people.mjs` | the rigged people and the people lab |
 | `phone.mjs` | the game alone by touch |
-| `shared.mjs` | the shared world, with several browsers, a server restart and joining by touch |
+| `joining.mjs` | the menu, a guest, the name form, wrong passwords, a server restart, joining by touch |
+| `shared.mjs` | two players in one shared world, and one of them back on another device |
+
+**A run is a seed.** `-- --seed 7` plays another city (1 if not given), and a failed run says its
+seed: the same one plays it again. `-- --only phone,shared` plays only those files. Each of the
+files on the main page prints the mark of its world as it ends (time and randomness): the same
+seed and code give the same marks. If they do not, something waited with `until` for what loads.
+A scenario that breaks ends only its own line, the others still play.
+
+**Side by side.** `LINES` in `scripts/smoke.mjs` says what plays at the same time. The first five
+files share one page and continue from each other's state, so they are one line. Put a step where
+its start state holds, and leave the player as the next step expects. `views` closes that page.
+
+**The game alone stands until it is stepped** (`game0` has `steps=hand`): its world moves only
+when the script says so, so what happens never depends on how busy the machine is.
+
+| In `ctx` | What it does |
+| --- | --- |
+| `game(fn, arg)` | runs `fn` in the page, and lets a frame see what it did (each key gets a frame of its own too) |
+| `steps(n)` | n steps of the world, at once |
+| `play(ms)` | that much of the world's time goes by, and is drawn |
+| `until(fn, ms, arg)` | steps the world until `fn` holds |
+| `drawn(fn, ms, arg)` | the world stands while something comes by the clock: a file, a worker, a sound, the picture |
+
+`hands(page)` gives the last three for another page. The **shared world runs by the clock** on its
+server, so there wait for what must come (`waitForFunction`, up to `PATIENCE`), and press again
+until it is done (`pressUntil`, `clickUntil` in `players.mjs`).
 
 **Add a step** to the file that fits. Drive the game with a real key or touch, wait for the
 outcome, then call `check(name, ok, detail)` once, with what was measured as the detail.
 
-- The first five scenarios share one page and continue from each other's state. Put a step
-  where its start state holds, and leave the player as the next step expects. `views` closes
-  that page at its end.
+- Never `waitForTimeout` and then look: wait for the outcome itself. The limit is for what never
+  comes, so a long one costs a good run nothing.
+- The street is alive. Check what the step is about, and nothing that a passing car, an
+  achievement's prize or another fire may change.
 - Functions given to `game`, `until` or `evaluate` run in the page. They see nothing of the
   script, so pass values as the argument.
 - `until` and the local `wait` helpers do not throw on a timeout. The `check` after them must
   read the result.
-- Prefer `steps(n)` to waiting for real time: headless frames are slow.
 
-**Add a scenario** as a new file that exports `async (ctx) => {}`, and add it to `SCENARIOS`.
+**Add a scenario** as a new file that exports `async (ctx) => {}`, and add it to `SCENARIOS` and
+`LINES`.
 
-- Take what it needs from `ctx`, never from module state. Read `ctx.gameLog` and
-  `ctx.gameServer` from the context each time, because they change when the server restarts.
+- Take what it needs from `ctx`, never from module state.
 - Open a page of its own with `ctx.browser`, or with `ctx.device(options)` when several play at
   once (a browser each: pages of one browser wait for each other's graphics), call `watch(page)` on it so its errors count, and
-  close it with `shut`. Use `game0` for the game alone, `shared0` for the shared world.
+  close it with `shut`. Use `game0` for the game alone.
+- `await ctx.openWorld(name)` gives a shared world of its own: a game server with its own players,
+  its page (`url`), `health()`, `log` and `restart()`. `playersOf(ctx, world)` has its players join,
+  drive and press. Never share a world between scenarios that play side by side.
 - Something every scenario needs goes in the context in `setup.mjs`.
+
+**On a Mac the pages draw with its graphics chip** (`--use-angle=metal`). Drawn by the processor,
+as elsewhere, a page takes four cores and makes some 4 frames a second. It then falls behind the
+shared world, so expect a slower run there.
 
 Keep the entry at `scripts/smoke.mjs`: a run finds other runs by that path. `npm run verify`
 counts all of `scripts/smoke/` as the core loop.
 
-**Runs queue** across worktrees (`scripts/smoke/queue.mjs`), because two at once fail each
-other's timing steps. `npm run verify` never joins the queue: while another run goes on it skips
+**Runs queue** across worktrees (`scripts/smoke/queue.mjs`), because the shared
+world runs by the clock and two runs at once slow each other down. `npm run verify` never joins the queue: while another run goes on it skips
 smoke (`runningSmoke`) and the change is merged on `check` alone. Each leaves a mark with the time it joined in the temporary folder
 (`poligona-smoke-<pid>`), and the earliest goes first, then the lowest pid.
 

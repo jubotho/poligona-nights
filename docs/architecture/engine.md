@@ -61,8 +61,8 @@
    `GOOGLE_3D.pace`, `render/three/tilesPace.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
    hook (`.githooks/`, set up by `npm install`); never bypass it.
-10. **Smoke when it matters.** The smoke test is big and slow (minutes, one run on the
-   machine at a time: a second one waits): it is for the core loop, not for every small
+10. **Smoke when it matters.** The smoke test is heavy (about a minute of several
+   browsers and servers, one run on the machine at a time: a second one waits): it is for the core loop, not for every small
    thing. `npm run verify` decides from the change since `origin/main`
    (`scripts/verify.mjs`, which says why): it runs smoke when the loop's code changed
    (`src/Game.ts`, `main.ts`, `game/`, `systems/`, `entities/`, `net/`, `world/`,

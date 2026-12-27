@@ -52,6 +52,9 @@ async function boot(): Promise<void> {
   // alone stays for automated runs (`npm run smoke`, `showroom`), which drive it step by
   // step with no server and so need the whole map here
   const solo = new URLSearchParams(location.search).get('solo') === '1';
+  // `?steps=hand`: the game alone draws and takes keys, but its world stands until the script steps it
+  // (`Game.step`): what happens then never depends on how fast this machine draws (`scripts/smoke/setup.mjs`)
+  const byHand = solo && new URLSearchParams(location.search).get('steps') === 'hand';
   // the server has another bake of the map by now (a deploy since this page loaded): its pieces
   // do not fit this page's, so the page loads itself again (not over and over: once in a while)
   const stale = (): void => {
@@ -72,7 +75,8 @@ async function boot(): Promise<void> {
   // a game alone finds the sights itself: loaded only then (the shared world's page is told how many)
   if (solo) game.sights.load((await import('./data/sightsData')).SIGHTS, world.roads);
   const me = game.addSlot({ input, audio });
-  me.camera.projector = renderer.scene.projector;
+  // stepped by hand, the world asks what the player sees as the game server does (`viewCone`): the drawn camera glides by the clock
+  me.camera.projector = byHand ? { ...renderer.scene.projector, isVisible: me.camera.projector.isVisible } : renderer.scene.projector;
   me.session.sharedOnly = !solo;
   /** What this page plays: the game alone, or the shared world (then `client` stands in for its steps). */
   let cur: { game: Game; me: typeof me; client: SharedClient | null } = { game, me, client: null };
@@ -135,6 +139,7 @@ async function boot(): Promise<void> {
   // ---- fixed-timestep loop: accumulate real time, step at 60 Hz, render interpolated
   let last = performance.now();
   let acc = 0;
+  let looked = 0;
   let fps = 60;
   // a phone that kills the tab says nothing: the next page tells our server (automated runs do not)
   if (!solo) leaveCrumbs(() => ({ playing: cur.me.state === 'playing', touch: TOUCH_FIRST, step: renderer.qualityStep, fps: Math.round(fps), shared: cur.client !== null }));
@@ -162,10 +167,12 @@ async function boot(): Promise<void> {
       const at = me.focus();
       stream.update(at.x, at.y);
     }
-    me.controls.frame(real);
+    // stepped by hand, the look settles behind a car by the world's time too, and stands while it stands
+    me.controls.frame(real, byHand ? Math.max(0, me.g.time - looked) : real);
+    looked = me.g.time;
     input.endFrame();
     // in the shared world a little faster or slower than the wall, to stay just ahead of the server
-    acc += client ? client.pace(real) : real;
+    acc += client ? client.pace(real) : byHand ? 0 : real;
     let steps = 0;
     while (acc >= STEP && steps < MAX_STEPS) {
       if (client) client.step(STEP);
@@ -181,7 +188,7 @@ async function boot(): Promise<void> {
     canvas.style.cursor = me.photo.open ? 'grab' : me.state === 'playing' && !me.mapOpen && !me.dialog.active ? 'none' : 'default';
     // the diagnostics panel's main thread: the game's part of the frame, before the drawing
     renderer.diag.stepped(performance.now() - worked);
-    renderer.render(me, acc / STEP, fps);
+    renderer.render(me, byHand ? 1 : acc / STEP, fps);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

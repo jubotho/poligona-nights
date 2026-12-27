@@ -35,7 +35,8 @@ export class PlayerControls {
     this.intend = (it) => playIntent(s, it);
   }
 
-  frame(dtReal: number): void {
+  /** `dtReal` seconds since the last frame; `dtLook` of them for the look settling behind a car. */
+  frame(dtReal: number, dtLook = dtReal): void {
     const s = this.s;
     const inp = s.input;
     const m = inp.mouse;
@@ -155,7 +156,7 @@ export class PlayerControls {
       inp.lockPointer();
       inp.consumeClick();
     }
-    this.look(dtReal);
+    this.look(dtLook);
   }
 
   /** The inventory, open and shut: straight from play (and back to it), or from the pause screen as its button does. */
@@ -196,7 +197,7 @@ export class PlayerControls {
   }
 
   /** Turning (the mouse, a finger) turns the view; the player faces the point at the screen centre. */
-  private look(dtReal: number): void {
+  private look(dt: number): void {
     const s = this.s;
     const t = s.input.turn;
     const p = s.player;
@@ -204,12 +205,12 @@ export class PlayerControls {
       p.lookYaw += t.yaw;
       p.lookPitch = clamp(p.lookPitch + t.pitch, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
       this.idleLook = 0;
-    } else this.idleLook += dtReal;
+    } else this.idleLook += dt;
     const v = p.vehicle;
     // spraying, the view stays where the water is aimed
     if (v && this.idleLook > 0.8 && !(s.driving === v && v.hose?.on)) {
       // driving: the camera settles back behind the car (at once from the driver's eyes)
-      const k = 1 - Math.exp(-(s.views.current.rig === 'eye' ? 9 : 3.5) * dtReal);
+      const k = 1 - Math.exp(-(s.views.current.rig === 'eye' ? 9 : 3.5) * dt);
       p.lookYaw = angleLerp(p.lookYaw, v.angle, k);
       // flying: the camera looks along the plane's climb, a little from above
       const eye = s.views.current.rig === 'eye';

@@ -1,5 +1,5 @@
 export async function vehicles(ctx) {
-  const { game, until, page, shot, check } = ctx;
+  const { game, until, play, drawn, page, shot, check } = ctx;
   // ---- a car thrown into a wall is dented where it hit, and drawn so (looks only)
   const crash = await game(() => {
     const g = window.__game, me = window.__me, w = g.world, M = 14, p = me.player;
@@ -36,20 +36,20 @@ export async function vehicles(ctx) {
     return { dents: -1 };
   });
   // drawn once the car is in view and its pressed body has come from the dents' worker: the body pressed in, the draw calls as they were
-  await until(() => {
+  await drawn(() => {
     const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
     return !!view && view.dentRev === v.dentRev && view.dented?.stats.moved > 50;
-  }, 10000);
-  const drawn = await game(() => {
+  });
+  const pressed = await game(() => {
     const v = window.__dented, view = window.__renderer.scene.actors.vehicles.get(v);
     return view?.dented ? { ...view.dented.stats, meshes: view.group.children.length } : null;
   });
-  await page.waitForTimeout(400);
+  await play(400);
   await shot('2b-dent');
   check(
     'a car thrown into a wall is dented at its nose, and its body is drawn dented',
-    crash.dents > 0 && crash.front && crash.depth > 0.05 && !!drawn && drawn.moved > 50 && drawn.vertices > drawn.base && drawn.most <= 0.3,
-    JSON.stringify({ crash, drawn }),
+    crash.dents > 0 && crash.front && crash.depth > 0.05 && !!pressed && pressed.moved > 50 && pressed.vertices > pressed.base && pressed.most <= 0.3,
+    JSON.stringify({ crash, pressed }),
   );
   // ---- thrown at the wall again, harder: the bumper that hung loose comes off and lies on the road
   const lost = await game(() => {
@@ -62,15 +62,15 @@ export async function vehicles(ctx) {
     for (let k = 0; k < 90; k++) g.step(1 / 60);
     return { before, parts: v.parts };
   });
-  await until(() => {
+  await drawn(() => {
     const v = window.__dented, a = window.__renderer.scene.actors, view = v && a.vehicles.get(v);
     return !!view && view.dentRev === v.dentRev && a.debris.count > 0;
-  }, 10000);
+  });
   const fell = await game(() => {
     const v = window.__dented, a = window.__renderer.scene.actors, view = a.vehicles.get(v);
     return view?.dented ? { loose: view.dented.stats.loose, gone: view.dented.stats.gone, ms: view.dented.stats.ms, debris: a.debris.count, plates: view.plates.filter((p) => p.userData.off).length } : null;
   });
-  await page.waitForTimeout(1500);
+  await play(1500);
   await shot('2c-parts');
   check(
     'a harder crash knocks the loose bumper off: cut out of the body, its plate with it, lying on the road',
@@ -86,10 +86,10 @@ export async function vehicles(ctx) {
     window.__oldView = old;
     return { debris, parts: v.parts, wreck: v.wreck };
   });
-  await until(() => {
+  await drawn(() => {
     const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
     return !!view && view !== window.__oldView && view.wreck && view.dentRev === v.dentRev;
-  }, 10000);
+  });
   const burnt = await game(() => {
     const v = window.__dented, a = window.__renderer.scene.actors, view = a.vehicles.get(v);
     if (!view) return null;
@@ -101,7 +101,7 @@ export async function vehicles(ctx) {
     for (let k = 0; s && k < s.count; k += 97) if (s.getZ(k) > 0.5 && c.getX(k) + c.getY(k) + c.getZ(k) > 0.2) lacquer++;
     return { rebuilt: view !== window.__oldView, wreck: view.wreck, own: own.length, body: !!body, lacquer, debris: a.debris.count, gone: view.dented?.stats.gone ?? 0, oldInScene: !!window.__oldView?.group.parent };
   });
-  await page.waitForTimeout(600);
+  await play(600);
   await shot('2c-burnt');
   check(
     'a car that blows up in sight throws its parts on the road and is drawn as a burnt shell, one body still',
@@ -126,7 +126,7 @@ export async function vehicles(ctx) {
     p.lookYaw = Math.atan2(-w.ny, -w.nx);
     p.lookPitch = -0.2;
   });
-  const parkedIs = (seen) => until((seen) => {
+  const parkedIs = (seen) => drawn((seen) => {
     const v = window.__parked, view = v && window.__renderer.scene.actors.vehicles.get(v);
     return !!view && view.group.visible === seen && view.group.userData.rests === true;
   }, 10000, seen);
@@ -136,7 +136,7 @@ export async function vehicles(ctx) {
   await game(() => { window.__me.player.lookYaw += Math.PI; });
   await parkedIs(false);
   await game(() => { const v = window.__parked; v.place(v.x, v.y, v.angle + 1.2); });
-  await page.waitForTimeout(300);
+  await play(300);
   const unseen = await page.evaluate(parkedView);
   await game(() => { window.__me.player.lookYaw -= Math.PI; });
   await parkedIs(true);
@@ -172,7 +172,7 @@ export async function vehicles(ctx) {
     window.__bike = v;
     return { k, phase: p.fling?.phase ?? null, off: !p.vehicle, fallen: v.fallen, vx: Math.hypot(p.vx, p.vy) / M, z: p.z / M, health };
   });
-  await until(() => {
+  await drawn(() => {
     const v = window.__bike, view = v && window.__renderer.scene.actors.vehicles.get(v);
     return !!view?.bike && view.bike.shownLean < -0.9;
   }, 10000);
@@ -208,10 +208,10 @@ export async function vehicles(ctx) {
   });
   await page.keyboard.down('w');
   await page.keyboard.down('Space');
-  await page.waitForTimeout(1800);
+  await play(1800);
   await page.keyboard.up('Space');
   await page.keyboard.up('w');
-  await page.waitForTimeout(600);
+  await play(600);
   await shot('2e-plane');
   const flying = await game(() => {
     const me = window.__me, v = window.__plane, M = 14, sc = window.__renderer.scene, view = sc.actors.vehicles.get(v);
@@ -232,7 +232,11 @@ export async function vehicles(ctx) {
   // another plane, over where that one was left
   const landed = await game((at) => {
     const g = window.__game, me = window.__me, M = 14;
-    const v = (window.__plane = g.spawnVehicle('c172', at.x, at.y, at.angle));
+    // the way with the most room to come down on, no car standing there
+    const room = (a) => g.world.raycast(at.x, at.y, at.x + Math.cos(a) * 90 * M, at.y + Math.sin(a) * 90 * M)?.t ?? 1;
+    const way = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => at.angle + (i * Math.PI) / 4).reduce((a, b) => (room(b) > room(a) ? b : a));
+    for (const o of g.vehicles) if (Math.hypot(o.x - at.x, o.y - at.y) < 100 * M) o.alive = false;
+    const v = (window.__plane = g.spawnVehicle('c172', at.x, at.y, way));
     me.vehicleUse.enter(v);
     if (me.player.vehicle !== v) return { why: 'not in the plane' };
     // brought down to just over the ground, gently, at 110 km/h, throttle closed
@@ -268,7 +272,8 @@ export async function vehicles(ctx) {
     return { in: p.vehicle === v, hose: !!v.hose };
   });
   await page.keyboard.down('r');
-  await page.waitForTimeout(700);
+  await until(() => window.__engine.hose.on);
+  await play(700);
   // a car burning where the water lands
   const lit = await game(() => {
     const g = window.__game, v = window.__engine, M = 14;
@@ -283,7 +288,7 @@ export async function vehicles(ctx) {
     window.__burning = w;
     return { on: v.hose.on, reach: r / M };
   });
-  await page.waitForTimeout(800);
+  await drawn(() => window.__renderer.scene.water.drops.count > 50);
   const waterDrawn = await game(() => window.__renderer.scene.water.drops.count);
   await shot('2f-fire-engine');
   // R still held: the game stepped on (a headless page draws slower than the game runs)
@@ -292,9 +297,9 @@ export async function vehicles(ctx) {
     return window.__burning.fire;
   });
   await page.keyboard.up('r');
-  await page.waitForTimeout(200);
+  await until(() => !window.__engine.hose.on);
   await page.keyboard.press('h');
-  await page.waitForTimeout(200);
+  await until(() => window.__engine.sirenOn);
   const hoseOff = await game(() => ({ on: window.__engine.hose.on, siren: window.__engine.sirenOn }));
   check(
     'a fire engine: R sprays where the view looks, the water is drawn and puts a burning car out; let go, it stops; the horn is its siren',
@@ -317,22 +322,32 @@ export async function vehicles(ctx) {
       g.carDamage.explode(c);
       return c;
     });
-    let sent = 0, sprayed = false, k = 0, last = '';
+    // the cars burning there: one that catches from them, passing by, is part of the fire, and four take a second engine
+    let sent = 0, burnt = 2, sprayed = false, k = 0, last = '';
     for (; k < 60 * 120 && cars.some((c) => c.fire > 0); k++) {
       g.step(1 / 60);
-      const e = g.vehicles.filter((v) => v.alive && v.brain?.kind === 'brigade');
+      // the call to these two (cars that burn elsewhere have their own)
+      const call = g.brigade.calls.find((c) => c.cars.includes(cars[0].id));
+      if (!call) continue;
+      const e = g.brigade.engines(call);
       sent = Math.max(sent, e.length);
+      burnt = Math.max(burnt, call.cars.length);
       if (e.some((v) => v.hose.on)) sprayed = true;
       if (e[0]) last = `${e[0].brain.state} ${Math.round(Math.hypot(e[0].x - cars[0].x, e[0].y - cars[0].y) / M)} m at ${Math.round(e[0].x)},${Math.round(e[0].y)} ${Math.round(e[0].speed / M)} m/s; fire at ${Math.round(cars[0].x)},${Math.round(cars[0].y)}`;
     }
-    return { sent, sprayed, s: Math.round(k / 60), out: cars.every((c) => c.fire === 0), last, from: Math.round(Math.hypot(hit.x - p.x, hit.y - p.y) / M) };
+    return { sent, burnt, sprayed, s: Math.round(k / 60), out: cars.every((c) => c.fire === 0), last, from: Math.round(Math.hypot(hit.x - p.x, hit.y - p.y) / M) };
   });
-  check('two cars burning near each other bring the fire brigade: an engine drives there and puts them out', !brigade.why && brigade.sent === 1 && brigade.sprayed && brigade.out, JSON.stringify(brigade));
+  check('two cars burning near each other bring the fire brigade: an engine drives there and puts them out', !brigade.why && brigade.sent >= 1 && brigade.sent <= Math.ceil(brigade.burnt / 3) && brigade.sprayed && brigade.out, JSON.stringify(brigade));
 
   // ---- frost: on foot, R held throws snowballs at a passer-by where the view looks; they freeze, unhurt, and the ice is drawn
   const frostAt = await game(() => {
     const g = window.__game, me = window.__me, p = me.player, M = 14;
     if (p.vehicle) me.vehicleUse.leave(true);
+    // nothing that drives or walks comes between in the meantime (a policeman hit by a snowball arrests)
+    const quiet = () => {
+      for (const o of [...g.vehicles, ...g.npcs]) if (o !== me.vehicleUse.homeCar && !o.tag && Math.hypot(o.x - p.x, o.y - p.y) < 40 * M) o.alive = false;
+    };
+    quiet();
     // a way to look that is clear of walls and of parked cars (a car between catches the ball)
     const clear = (a) => {
       const tx = p.x + Math.cos(a) * 9 * M, ty = p.y + Math.sin(a) * 9 * M;
@@ -340,16 +355,19 @@ export async function vehicles(ctx) {
       return !g.vehicles.some((v) => {
         if (!v.alive) return false;
         const t = Math.max(0, Math.min(1, ((v.x - p.x) * (tx - p.x) + (v.y - p.y) * (ty - p.y)) / (81 * M * M)));
-        return Math.hypot(v.x - p.x - (tx - p.x) * t, v.y - p.y - (ty - p.y) * t) < 2.2 * M;
+        return Math.hypot(v.x - p.x - (tx - p.x) * t, v.y - p.y - (ty - p.y) * t) < v.halfL + 0.8 * M;
       });
     };
     let a = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => p.lookYaw + (i * Math.PI) / 6).find(clear);
     if (a === undefined) {
       const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
       p.place(home.x, home.y, 0);
+      quiet();
       a = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => (i * Math.PI) / 6).find(clear) ?? 0;
     }
     p.lookYaw = a;
+    // level, a little down: not as the plane before left it
+    p.lookPitch = -0.06;
     p.angle = a;
     const n = g.spawnNpc('pedestrian', p.x + Math.cos(a) * 9 * M, p.y + Math.sin(a) * 9 * M);
     n.brain = 'contact';
@@ -358,27 +376,22 @@ export async function vehicles(ctx) {
     return { open: g.world.lineOfSight(p.x, p.y, n.x, n.y) };
   });
   // before anything is thrown: the crosshair is on them, and the next ball lies in the hand
-  let aimed = null;
-  for (let i = 0; i < 60 && !(aimed?.on > 0.5 && aimed.ball > 0); i++) {
-    await page.waitForTimeout(100);
-    aimed = await game(() => {
-      const c = window.__renderer.hud.crosshair.shown;
-      return { on: c?.on ?? null, x: c?.x, y: c?.y, ball: window.__renderer.scene.frost.balls.count, flying: window.__game.shots.list.length };
-    });
-  }
+  await drawn(() => window.__renderer.hud.crosshair.shown?.on > 0.5 && window.__renderer.scene.frost.balls.count > 0);
+  const aimed = await game(() => {
+    const c = window.__renderer.hud.crosshair.shown;
+    return { on: c?.on ?? null, x: c?.x, y: c?.y, ball: window.__renderer.scene.frost.balls.count, flying: window.__game.shots.list.length };
+  });
   check('frost: a crosshair stands on the person a snowball would hit, and the ball is seen in the hand', aimed.on > 0.5 && aimed.ball > 0 && aimed.flying === 0, JSON.stringify(aimed));
   await page.keyboard.down('r');
-  let snowFlying = 0;
-  for (let i = 0; i < 20 && !snowFlying; i++) {
-    await page.waitForTimeout(60);
-    snowFlying = await game(() => (window.__game.shots.list.length ? window.__renderer.scene.frost.balls.count : 0));
-  }
+  await until(() => window.__game.shots.list.length > 0, 3000);
+  await drawn(() => window.__renderer.scene.frost.balls.count > 0, 5000);
+  const snowFlying = await game(() => (window.__game.shots.list.length ? window.__renderer.scene.frost.balls.count : 0));
   const iced = await game(() => {
     for (let i = 0; i < 60 * 3 && window.__iced.frost.frozen <= 0; i++) window.__game.step(1 / 60);
     return { frozen: window.__iced.frost.frozen, alive: window.__iced.alive, thrown: window.__me.stats.n['frost.thrown'] ?? 0 };
   });
   await page.keyboard.up('r');
-  await page.waitForTimeout(300);
+  await drawn(() => window.__renderer.scene.frost.shells.count > 0, 5000);
   const shells = await game(() => window.__renderer.scene.frost.shells.count);
   await shot('2g-frost');
   check(
@@ -393,10 +406,10 @@ export async function vehicles(ctx) {
     me.arsenal.give('blizzard');
     return { held: me.arsenal.held, owned: me.arsenal.owned.join(',') };
   });
-  await page.waitForTimeout(300);
+  await drawn(() => window.__renderer.scene.frost.bodies.count > 0);
   const blaster = await game(() => window.__renderer.scene.frost.bodies.count);
   await page.keyboard.press('q');
-  await page.waitForTimeout(300);
+  await until(() => window.__me.arsenal.held !== 'blizzard');
   const switched = await game(() => window.__me.arsenal.held);
   check(
     'frost: a blaster bought is in hand and drawn there; Q switches to the next one',
@@ -414,7 +427,7 @@ export async function vehicles(ctx) {
     return { cups: me.arsenal.cups, frozen: f.frozen };
   });
   await page.keyboard.press('g');
-  await page.waitForTimeout(300);
+  await until(() => window.__me.arsenal.cups === 0);
   const cupAfter = await game(() => ({ cups: window.__me.arsenal.cups, frozen: window.__me.player.frost.frozen }));
   check('frost: frozen, G drinks a cup of hot cocoa and thaws them at once', cupFrozen.cups === 1 && cupAfter.cups === 0 && cupAfter.frozen === 0, JSON.stringify({ cupFrozen, cupAfter }));
   // a snow bomb on the road leaves a patch of ice, drawn on the ground
@@ -427,7 +440,7 @@ export async function vehicles(ctx) {
     for (let i = 0; i < 60 * 3 && !g.ice.list.length; i++) g.step(1 / 60);
     return { patches: g.ice.list.length, thrown: window.__me.stats.n['frost.thrown'] ?? 0 };
   });
-  await page.waitForTimeout(300);
+  await drawn(() => window.__renderer.scene.frost.patches.count > 0, 5000);
   const drawnIce = await game(() => window.__renderer.scene.frost.patches.count);
   await shot('2h-ice');
   check('frost: a snow bomb on the ground leaves a patch of ice, drawn there', iced2.patches > 0 && drawnIce > 0, JSON.stringify({ iced2, drawnIce }));

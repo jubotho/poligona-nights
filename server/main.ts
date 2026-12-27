@@ -20,6 +20,7 @@
  *   MAP_DIR             the baked map (`npm run bake-map`): SITE_DIR/map, else ../site/map next to
  *                       this file (a deployed build), else public/map
  *   SITE_DIR            the built page (only for its map/)
+ *   SEED                the shared world's randomness again (unset: a fresh one)
  *   PLAYERS_TABLE       the DynamoDB table of the players it remembers (AWS_REGION), else
  *   PLAYERS_DIR         a folder for them (server/.cache/players): server/playerStores.ts
  *   ALBUM_DIR           the pictures players took (server/.cache/album): server/album.ts
@@ -59,7 +60,8 @@ function runWorld(): void {
   const mapDir = mapDirOf(env);
   const world = loadWorld(mapDir);
   const known = new Players(playerStoreOf(env));
-  const shared = new SharedWorld(world, (Math.random() * 2 ** 32) >>> 0, known, mapIndex(mapDir)?.id);
+  // `SEED`: the same randomness again (`npm run smoke`, a bug to repeat); otherwise a fresh one
+  const shared = new SharedWorld(world, Number(env.SEED) >>> 0 || (Math.random() * 2 ** 32) >>> 0, known, mapIndex(mapDir)?.id);
   console.log(`players: kept in ${known.store.label}`);
   // what jobs tell of the places they send you to (hours, photos…): the store, read here at once
   shared.game.places.facts = new StoreFacts(new PlaceStore({ db: placesDbOf(env) }));

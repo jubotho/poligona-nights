@@ -1,5 +1,5 @@
 export async function story(ctx) {
-  const { game, steps, page, until, check, shot } = ctx;
+  const { game, steps, page, until, drawn, play, check, shot } = ctx;
   // ---- payphone → dialog → mission
   await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);
@@ -9,15 +9,17 @@ export async function story(ctx) {
   await shot('3-dialog');
   for (let i = 0; i < 40 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(150);
+    await play(150);
     await page.keyboard.press('1');
-    await page.waitForTimeout(150);
+    await play(150);
   }
   const quest = await game(() => ({ id: window.__me.quests.active?.def.id ?? '', gps: window.__me.gps.target()?.label ?? '' }));
   check('mission starts', quest.id !== '', quest.id);
   check('GPS points at the objective', quest.gps === 'ЦЕЛ');
 
   // ---- the projection: screen ↔ world
+  await game(() => { window.__me.player.lookPitch = -0.2; });
+  await play(300);
   const aim = await game(() => {
     const g = window.__game, me = window.__me, p = me.player;
     // a spot 10 m ahead, where the hero looks
@@ -99,7 +101,9 @@ export async function story(ctx) {
   await until(() => window.__me.dialog.active);
   await shot('3b-shop');
   const cash0 = await game(() => window.__me.player.cash);
-  const earned0 = await game(() => [...(window.__me.stats.seen.achievement ?? [])]);
+  // an achievement earned meanwhile (a street, a neighbourhood, a first blaster) pays its own cash: what they all paid so far
+  const prizes = () => game(() => (window.__me.stats.seen.achievement ?? []).reduce((sum, id) => sum + (window.__game.achievements.get(id)?.cash ?? 0), 0));
+  const prizes0 = await prizes();
   // each key waits for the game to take it (headless frames can be slow)
   const ready = () => until(() => window.__me.dialog.awaitingChoice);
   // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
@@ -108,7 +112,7 @@ export async function story(ctx) {
     let n = await find();
     for (let i = 0; i < 12 && n < 1; i++) {
       await page.keyboard.press('Space');
-      await page.waitForTimeout(150);
+      await play(150);
       n = await find();
     }
     if (n < 1) throw new Error(`no answer «${label}»`);
@@ -122,11 +126,8 @@ export async function story(ctx) {
   await ready();
   await pick('Аптечка');
   await until(() => window.__me.player.health === 100);
-  // an achievement earned meanwhile (a street, a neighbourhood) pays its cash too
-  const bought = await game((before) => ({
-    hp: window.__me.player.health, cash: window.__me.player.cash,
-    paid: (window.__me.stats.seen.achievement ?? []).filter((id) => !before.includes(id)).reduce((sum, id) => sum + (window.__game.achievements.get(id)?.cash ?? 0), 0),
-  }), earned0);
+  const bought = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
+  bought.paid = (await prizes()) - prizes0;
   check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100 + bought.paid, JSON.stringify({ cash0, ...bought }));
   // a sports car: back to the counters, the sports cars, the cheapest one
   await game(() => { window.__me.player.cash = 20000; });
@@ -153,22 +154,24 @@ export async function story(ctx) {
   await pick(blaster);
   await until((n) => window.__me.arsenal.owned.length > n, 10000, had);
   const once = await game(() => ({ cash: window.__me.player.cash, owned: window.__me.arsenal.owned.join(), held: window.__me.arsenal.held }));
+  once.prizes = await prizes();
   await toBlasters();
   await pick(blaster);
   await until(() => window.__me.dialog.nodeId === 'owned');
   const twice = await game(() => ({ node: window.__me.dialog.nodeId, cash: window.__me.player.cash, owned: window.__me.arsenal.owned.join() }));
+  twice.prizes = await prizes();
   check(
     'a frost blaster is sold once: asked for again, the seller says they have it and the money stays',
-    !!blaster && once.owned.split(',').length === had + 1 && once.owned.endsWith(`,${once.held}`) && twice.node === 'owned' && twice.cash === once.cash && twice.owned === once.owned,
+    !!blaster && once.owned.split(',').length === had + 1 && once.owned.endsWith(`,${once.held}`) && twice.node === 'owned' && twice.cash - once.cash === twice.prizes - once.prizes && twice.owned === once.owned,
     JSON.stringify({ blaster, had, once, twice }),
   );
   for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(150);
+    await play(150);
     if (await game(() => window.__me.dialog.awaitingChoice)) {
       // «Довиждане» is the last answer at the counter
       await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
-      await page.waitForTimeout(150);
+      await play(150);
     }
   }
   await until(() => !window.__me.dialog.active);
@@ -195,7 +198,7 @@ export async function story(ctx) {
   await page.keyboard.press('i');
   await until(() => window.__me.state === 'playing');
   // and play goes on: the mouse is taken back once, or the browser would drop it and the game pause again
-  await page.waitForTimeout(700);
+  await play(700);
   check(
     'the inventory: I opens it, the blaster and the car bought are in it, a card takes the snowballs in hand, I goes back to play and play goes on',
     bag.state === 'paused' && bag.tabs === 5 && bag.held !== 'snowball' && !!bag.card && bag.cars >= 1 && inHand === 'snowball' && (await game(() => window.__me.state)) === 'playing',
@@ -203,9 +206,9 @@ export async function story(ctx) {
   );
   // ---- clothes: the jacket got is drawn on the hero, its card takes it off again
   await game(() => { const me = window.__me; me.inventory.add('jacket'); me.wardrobe.putOn('jacket'); });
-  const drawn = () => { let n = 0; window.__renderer.scene.actors.real.group.traverseVisible((o) => { if (o.isSkinnedMesh && o.geometry.getAttribute('lay')) n++; }); return n; };
-  await until(drawn, 25000);
-  const dressed = await game(drawn);
+  const layers = () => { let n = 0; window.__renderer.scene.actors.real.group.traverseVisible((o) => { if (o.isSkinnedMesh && o.geometry.getAttribute('lay')) n++; }); return n; };
+  await drawn(layers, 60000);
+  const dressed = await game(layers);
   await shot('3d-jacket');
   await page.keyboard.press('i');
   await until(() => window.__me.page.open === 'inventory');
@@ -222,10 +225,10 @@ export async function story(ctx) {
   await until(() => !window.__me.wardrobe.has('jacket'));
   await page.keyboard.press('i');
   await until(() => window.__me.state === 'playing');
-  await page.waitForTimeout(700);
-  await page.waitForFunction((f) => !new Function(`return (${f})()`)(), drawn.toString(), { timeout: 10000, polling: 50 }).catch(() => {});
+  await play(700);
+  await drawn(`!(${layers})()`);
   const off = await game(() => ({ on: window.__me.wardrobe.on.length, mine: window.__me.inventory.has('jacket') }));
-  check('clothes: a jacket got is drawn on the hero, its picture in the inventory changes its colour, its card takes it off, and it stays theirs', dressed === 1 && !!colour && off.on === 0 && off.mine && (await game(drawn)) === 0, JSON.stringify({ dressed, colour, ...off }));
+  check('clothes: a jacket got is drawn on the hero, its picture in the inventory changes its colour, its card takes it off, and it stays theirs', dressed === 1 && !!colour && off.on === 0 && off.mine && (await game(layers)) === 0, JSON.stringify({ dressed, colour, ...off }));
   // the steps after this one start with snowballs alone
   await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); delete me.flags.gear; delete me.flags.gearOff; delete me.flags.gearColors; });
 
@@ -249,6 +252,7 @@ export async function story(ctx) {
   await until(() => window.__me.dialog.active);
   await shot('3c-diner');
   const cash1 = await game(() => window.__me.player.cash);
+  const prizes1 = await prizes();
   await page.keyboard.press('Space');
   await until(() => window.__me.dialog.awaitingChoice);
   await page.keyboard.press('5');
@@ -258,13 +262,13 @@ export async function story(ctx) {
   await page.keyboard.press('1');
   await until(() => window.__me.player.health > 50);
   const ate = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
-  check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2, JSON.stringify({ cash1, ...ate }));
+  check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2 + ((await prizes()) - prizes1), JSON.stringify({ cash1, ...ate }));
   for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(150);
+    await play(150);
     if (await game(() => window.__me.dialog.awaitingChoice)) {
       await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
-      await page.waitForTimeout(150);
+      await play(150);
     }
   }
   await until(() => !window.__me.dialog.active);
