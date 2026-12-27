@@ -18,7 +18,8 @@ import { apiKey } from '../claude';
 import { City } from './city';
 import { collect, dayFrom, newsOf, sofiaDay, sofiaHour } from './feeds';
 import { Ledger } from './ledger';
-import { writeIssue } from './write';
+import { cityDays } from '../../../server/cityGoals';
+import { cityGoalFor, writeIssue } from './write';
 
 /** From this hour in Sofia tomorrow's issue is written. */
 const FROM_HOUR = 23;
@@ -57,16 +58,28 @@ async function main(): Promise<void> {
   const issues = [...DAILY_ISSUES, ...readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as DailyIssue)];
   // the issue of the day before: what a player may have done, for today's to recall
   const yesterday = issues.find((i) => i.date === dayFrom(date, -1));
+  // the points the city made that day, in the busiest of the worlds that keep theirs here (`server/cityGoals.ts`)
+  const made = readdirSync(dir)
+    .filter((f) => /^city\.\d+\.json$/.test(f))
+    .flatMap((f) => {
+      try {
+        return cityDays(JSON.parse(readFileSync(join(dir, f), 'utf8'))).filter((d) => d.date === dayFrom(date, -1)).map((d) => d.count);
+      } catch {
+        return [];
+      }
+    });
+  const goal = cityGoalFor(made.length ? Math.max(...made) : undefined);
   const before = issues
     .slice(-REMEMBERED)
     .flatMap((i) => i.missions.map((m) => `${i.date}: ${m.headline} → „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver})`));
 
   log(`issue of ${date}: writing from ${items.length} news`);
   try {
-    const { issue, handed } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, money: ledger, log });
+    const { issue, handed } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, goal, money: ledger, log });
     // whole or not at all: the server looks at this folder at any moment
     writeFileSync(`${file}.new`, JSON.stringify(issue, null, 1));
     renameSync(`${file}.new`, file);
+    log(`issue of ${date}: the city's goal is ${goal} points (it made ${made.length ? Math.max(...made) : 'nobody knows how many'} the day before): „${issue.city?.title ?? ''}“`);
     log(`issue of ${date}: accepted the ${handed}. time, $${ledger.spent.toFixed(2)}, $${ledger.spentInMonth.toFixed(2)} this month\n${issue.missions.map((m) => `  ${m.kind}: ${m.headline} → ${m.quest.title}`).join('\n')}`);
   } catch (e) {
     log(`issue of ${date}: NOT written ($${ledger.spent.toFixed(2)}): ${e instanceof Error ? e.message : String(e)}`);

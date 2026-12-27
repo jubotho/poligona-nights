@@ -75,7 +75,8 @@ export class PaperPage {
     const k = this.k;
     const { count, reached, city } = me.g.city.state;
     const T = TEXT.daily.city;
-    const bw = 230 * u;
+    // wide enough for the line under the bar (what they gave, what each is paid)
+    const bw = (k.touch ? 230 : 310) * u;
     const room = w - bw - 18 * u;
     c.fillStyle = 'rgba(168,36,44,0.08)';
     c.fillRect(x - 8 * u, y - 4 * u, w + 16 * u, (CITY - 6) * u);

@@ -113,6 +113,13 @@ Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each 
 6. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.
    The tests hold only the district, so play a mission with `needs` on the city's map by hand.
 
+An issue may name what the whole city does together that day: `city: { title, text, doneText,
+goal, reward }` (`DailyCity`). Each mission of the issue any player completes is a point, a step
+may give more (`{ do: 'chipIn', n }` in its `onDone`: something done for everyone), and when the
+count reaches `goal` everyone who gave a point is paid `reward`. An issue without one has the
+plain goal (`TEXT.daily.city`, `DAILY_CITY`). The nightly program sets `goal` a little over what
+the city made the day before (`cityGoalFor`).
+
 ## A mission that branches
 
 Example: the quest `secret` in `tests/quest.test.ts` (*a quest that branches*).
