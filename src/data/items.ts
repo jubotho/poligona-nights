@@ -1,3 +1,4 @@
+import { FOODS, LEFTOVERS, foodSays } from './food';
 import { FIRST_THROWER, GEAR, THROWERS } from './frost';
 
 /**
@@ -7,13 +8,15 @@ import { FIRST_THROWER, GEAR, THROWERS } from './frost';
  * there is to have, how its card is drawn. A player's own are `game/Inventory.ts`, given by
  * the verb `giveItem`, shown under pause → ИНВЕНТАР (`render/hud/InventoryPage.ts`). A new
  * blaster or warm thing is an entry there and is an item by itself; a thing of another kind
- * is an entry in `OTHER` below. The cars a player bought are no items: they stand in the
+ * is an entry in `OTHER` below, something to eat one in `food.ts`. The cars a player bought are no items: they stand in the
  * world (`game/Garage.ts`).
  */
-export type ItemKind = 'thrower' | 'wear' | 'supply';
+export type ItemKind = 'thrower' | 'wear' | 'food' | 'supply';
 
 /** How an item's card is drawn (`render/hud/itemIcons.ts`): a shape in its colours. */
-export type ItemShape = 'ball' | 'blaster' | 'jacket' | 'vest' | 'gloves' | 'cup' | 'paper';
+export type ItemShape = 'ball' | 'blaster' | 'jacket' | 'vest' | 'gloves' | 'cup' | 'paper'
+  // food (`food.ts`): a round fruit, a can, a jar…
+  | 'crescent' | 'fruit' | 'bunch' | 'slice' | 'pot' | 'jar' | 'bulb' | 'bag' | 'bubble' | 'can' | 'bottle' | 'loaf' | 'wedge' | 'pastry' | 'flaps';
 export interface ItemIcon {
   shape: ItemShape;
   color: string;
@@ -50,6 +53,7 @@ export interface ItemDef {
 export const ITEM_KINDS: Record<ItemKind, { flag: string }> = {
   thrower: { flag: 'arms' },
   wear: { flag: 'gear' },
+  food: { flag: 'food' },
   supply: { flag: 'supplies' },
 };
 
@@ -60,6 +64,7 @@ export const ITEM_KINDS: Record<ItemKind, { flag: string }> = {
 export const INVENTORY_TABS: { id: ItemKind | 'cars'; label: string }[] = [
   { id: 'thrower', label: 'ЛЕД' },
   { id: 'wear', label: 'ДРЕХИ' },
+  { id: 'food', label: 'ХРАНА' },
   { id: 'supply', label: 'ЗАПАСИ' },
   { id: 'cars', label: 'КОЛИ' },
 ];
@@ -86,6 +91,7 @@ export const ITEMS: ItemDef[] = [
     id: d.id, kind: d.cup ? 'supply' : 'wear', name: d.name, blurb: d.blurb, price: d.price, icon: d.icon,
     ...(d.cup ? { many: true } : {}),
   })),
+  ...[...FOODS, ...LEFTOVERS].map((d): ItemDef => ({ id: d.id, kind: 'food', name: d.name, blurb: foodSays(d), price: d.price, icon: d.icon, many: true })),
   ...OTHER,
 ];
 

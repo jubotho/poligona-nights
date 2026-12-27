@@ -1,3 +1,4 @@
+import { CHAIN_OF_SHOP } from '../data/chains';
 import { DIALOG_BY_ID } from '../data/dialogs';
 import type { DialogChoice, DialogNode, DialogTree } from '../data/dialogs';
 import { ITEM_BY_ID } from '../data/items';
@@ -17,6 +18,7 @@ export const shopDialogId = (shopId: string): string => 'shop_' + shopId;
  */
 export function shopDialog(shop: ShopDef): DialogTree {
   const s = shop.seller;
+  const market = CHAIN_OF_SHOP.has(shop.id) ? shop.id : undefined;
   const counters = (): DialogChoice[] => [
     ...shop.groups.map((gr): DialogChoice => ({ label: gr.label, tone: 'ask', next: 'g_' + gr.id })),
     { label: TEXT.shop.bye, tone: 'decline', next: 'bye' },
@@ -41,6 +43,7 @@ export function shopDialog(shop: ShopDef): DialogTree {
           return {
             label: it.label, tone: 'accept', price: it.price, tooPoor: 'poor', next: 'got_' + it.id,
             effects: [it.action],
+            ...(market && kept ? { market } : {}),
             ...(kept ? { item: kept, owned: ITEM_BY_ID.get(kept)?.many ? 'full' : 'owned' } : {}),
           };
         }),

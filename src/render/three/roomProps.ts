@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { InteriorProp, PropKind } from '../../data/interiors';
 import { DINING_PROPS } from './diningProps';
 import { box, mat } from './parts';
-import { BOTTLE, GOODS, glass, picture, texture } from './propKit';
+import { BOTTLE, FRUIT, GOODS, glass, picture, texture } from './propKit';
 import type { PropBuilder } from './propKit';
 
 /**
@@ -27,6 +27,11 @@ function medkit(): THREE.Material {
   return new THREE.MeshLambertMaterial({ map: medkitTex });
 }
 
+/** Fruit and vegetables in the crates: the colour, the size (m), how many times as long as wide. */
+const PRODUCE: readonly (readonly [string, number, number])[] = [
+  ['#ffd83d', 0.045, 2.6], ['#e33b3b', 0.055, 1], ['#ff9327', 0.055, 1], ['#7a3fb0', 0.035, 1], ['#4c9a3a', 0.05, 2.8], ['#d6402c', 0.05, 1], ['#a9793f', 0.05, 1.3], ['#8fbf4a', 0.07, 1], ['#f0662a', 0.035, 3.2],
+];
+
 /** Rows of goods on a board from x0 to x1 at height y, front edge at z. */
 function stock(o: THREE.Object3D, goods: InteriorProp['goods'], x0: number, x1: number, y: number, z: number, maxH: number, rnd: () => number): void {
   let x = x0;
@@ -35,6 +40,12 @@ function stock(o: THREE.Object3D, goods: InteriorProp['goods'], x0: number, x1: 
     if (goods === 'medkits') {
       w = 0.22;
       box(o, medkit(), w, 0.15, 0.16, x + w / 2, y + 0.075, z);
+    } else if (goods === 'loaves') {
+      w = Math.min(0.16 + rnd() * 0.16, x1 - x);
+      const b = new THREE.Mesh(FRUIT, mat(['#c98240', '#d99a52', '#a8652c', '#e2b06a'][Math.floor(rnd() * 4)]!));
+      b.scale.set(w / 2, 0.07, 0.12);
+      b.position.set(x + w / 2, y + 0.06, z);
+      o.add(b);
     } else if (goods === 'drinks' || rnd() < 0.3) {
       w = 0.08;
       const b = new THREE.Mesh(BOTTLE, mat(GOODS[Math.floor(rnd() * GOODS.length)]!));
@@ -42,7 +53,7 @@ function stock(o: THREE.Object3D, goods: InteriorProp['goods'], x0: number, x1: 
       b.position.set(x + w / 2, y, z);
       o.add(b);
     } else {
-      w = 0.08 + rnd() * 0.12;
+      w = Math.min(0.08 + rnd() * 0.12, x1 - x);
       const h = Math.min(maxH, 0.12 + rnd() * 0.22);
       box(o, mat(GOODS[Math.floor(rnd() * GOODS.length)]!), w, h, 0.14, x + w / 2, y + h / 2, z);
     }
@@ -117,6 +128,32 @@ export const INTERIOR_PROPS: Record<PropKind, PropBuilder> = {
     return o;
   },
 
+  produce(p, rnd) {
+    const o = new THREE.Group();
+    box(o, mat('#5d6b4a'), p.w, 0.42, p.d, 0, 0.21, 0);
+    // two rows of crates, the back one higher, each heaped with one thing
+    const n = Math.max(1, Math.round(p.w / 0.5)),
+      cw = p.w / n;
+    for (let row = 0; row < 2; row++)
+      for (let i = 0; i < n; i++) {
+        const x = -p.w / 2 + cw * (i + 0.5),
+          z = p.d * (row ? -0.25 : 0.25),
+          y = row ? p.h - 0.28 : 0.42;
+        if (row) box(o, mat('#5d6b4a'), cw, y - 0.42, p.d / 2, x, (y + 0.42) / 2, z);
+        box(o, mat('#b98a52'), cw - 0.03, 0.16, p.d / 2 - 0.03, x, y + 0.08, z);
+        const [color, r, long] = PRODUCE[Math.floor(rnd() * PRODUCE.length)]!;
+        const m = mat(color);
+        for (let k = 0; k < 14; k++) {
+          const f = new THREE.Mesh(FRUIT, m);
+          f.scale.set(r, r, r * long);
+          f.position.set(x + (rnd() - 0.5) * (cw - 0.12), y + 0.15 + rnd() * 0.05, z + (rnd() - 0.5) * (p.d / 2 - 0.12));
+          f.rotation.y = rnd() * 3;
+          o.add(f);
+        }
+      }
+    return o;
+  },
+
   fridge(p) {
     const o = new THREE.Group();
     box(o, mat('#f2f2f2'), p.w, p.h, p.d, 0, p.h / 2, 0);
@@ -137,7 +174,7 @@ export const INTERIOR_PROPS: Record<PropKind, PropBuilder> = {
     door.position.set(0, p.h / 2 - 0.08, p.d / 2 + 0.1);
     door.renderOrder = 2;
     o.add(door);
-    box(o, mat('#d01e2e', 0.4), p.w, 0.2, p.d + 0.02, 0, p.h - 0.1, 0);
+    box(o, mat(p.color ?? '#d01e2e', 0.4), p.w, 0.2, p.d + 0.02, 0, p.h - 0.1, 0);
     return o;
   },
 
@@ -253,7 +290,9 @@ export const INTERIOR_PROPS: Record<PropKind, PropBuilder> = {
         c.fillStyle = p.color ?? '#ffc233';
         c.fillRect(0, 0, W, H);
         c.fillStyle = '#ffffff';
-        c.font = `bold ${H * 0.62}px sans-serif`;
+        let size = H * 0.62;
+        c.font = `bold ${size}px sans-serif`;
+        while (c.measureText(lines[0] ?? '').width > W * 0.92 && size > 8) c.font = `bold ${(size *= 0.92)}px sans-serif`;
         c.fillText(lines[0] ?? '', W / 2, H / 2 + H * 0.04);
       }
     });

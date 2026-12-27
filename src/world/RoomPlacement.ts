@@ -89,6 +89,12 @@ interface Doorway {
   score: number;
 }
 
+/** What a doorway may be asked for besides: `free`, no other door stands there; `loose`, the room need not fit in the building. */
+export interface DoorWants {
+  free?: (x: number, y: number) => boolean;
+  loose?: boolean;
+}
+
 /** The building a point is in, or the one whose wall is nearest to it. */
 function buildingAt(world: WorldMap, x: number, y: number, reach: number): Building | null {
   let best: Building | null = null,
@@ -131,7 +137,7 @@ function clearOfBuildings(world: WorldMap, x: number, y: number, r: number): boo
  * would hang over you), and the door should face a street or a footpath and be near
  * the mapped place. The best of these wins; deterministic, from the map alone.
  */
-function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: number, ay: number): Doorway | null {
+function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: number, ay: number, wants: DoorWants = {}): Doorway | null {
   const box = roomBox(def);
   let best: Doorway | null = null;
   const pts = b.pts;
@@ -153,10 +159,11 @@ function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: numbe
     for (let s = END_GAP; s <= len - END_GAP + 1e-6; s += 0.5) {
       const x = a.x + ux * s * M,
         y = a.y + uy * s * M;
+      if (wants.free && !wants.free(x, y)) continue;
       const room = { def, x, y, rx: -iy, ry: ix, ix, iy } as Room;
       // the whole room inside the building (its outline sampled every metre or so)
       let fits = true;
-      for (let k = 0; k <= 8 && fits; k++)
+      for (let k = 0; k <= 8 && fits && !wants.loose; k++)
         for (let m = 0; m <= 8 && fits; m++) {
           const lx = box.x0 + 0.15 + ((box.x1 - box.x0 - 0.3) * k) / 8,
             lz = 0.15 + ((box.z1 - 0.3) * m) / 8;
@@ -181,16 +188,8 @@ function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: numbe
   return best;
 }
 
-export function placeRoom(world: WorldMap, def: InteriorDef): Room {
-  const spot = world.locate(def.at)?.p ?? world.resolveAnchor(def.at);
-  const b = buildingAt(world, spot.x, spot.y, 25 * M);
-  let door = b ? chooseDoorway(world, b, def, spot.x, spot.y) : null;
-  if (!door) {
-    // no building here (the procedural map): the room goes in the way the anchor faces
-    const a = world.resolveAnchor(def.at);
-    door = { x: a.x, y: a.y, ix: Math.cos(a.angle), iy: Math.sin(a.angle), score: 0 };
-  }
-  const { x, y, ix, iy } = door;
+/** A room with its door at (x, y), going in along (ix, iy): all the rest follows from its data. */
+export function roomAt(def: InteriorDef, { x, y, ix, iy }: Pick<Room, 'x' | 'y' | 'ix' | 'iy'>): Room {
   const room: Room = { def, x, y, rx: -iy, ry: ix, ix, iy, inside: { x, y, angle: 0 }, outside: { x, y, angle: 0 }, solids: [] };
   const inP = roomToWorld(room, 0, 0.9),
     outP = roomToWorld(room, 0, -OUT);
@@ -198,6 +197,28 @@ export function placeRoom(world: WorldMap, def: InteriorDef): Room {
   room.outside = { x: outP.x, y: outP.y, angle: Math.atan2(-iy, -ix) };
   room.solids = def.props.filter((p) => p.solid).map(footprint);
   return room;
+}
+
+export function placeRoom(world: WorldMap, def: InteriorDef): Room {
+  const spot = world.locate(def.at)?.p ?? world.resolveAnchor(def.at);
+  const b = buildingAt(world, spot.x, spot.y, 25 * M);
+  const door = b ? chooseDoorway(world, b, def, spot.x, spot.y) : null;
+  if (door) return roomAt(def, door);
+  // no building here (the procedural map): the room goes in the way the anchor faces
+  const a = world.resolveAnchor(def.at);
+  return roomAt(def, { x: a.x, y: a.y, ix: Math.cos(a.angle), iy: Math.sin(a.angle) });
+}
+
+/**
+ * A room for the place at a point of the map, in the building it stands in; null when it does not
+ * fit there, or its door would open into another building. See `DoorWants`.
+ */
+export function placeRoomAt(world: WorldMap, def: InteriorDef, at: Vec2, wants: DoorWants): Room | null {
+  const b = buildingAt(world, at.x, at.y, 40 * M);
+  const door = b && chooseDoorway(world, b, def, at.x, at.y, wants);
+  if (!door) return null;
+  const room = roomAt(def, door);
+  return world.isInsideBuilding(room.outside.x, room.outside.y) ? null : room;
 }
 
 /** Keep a person (circle, world px) inside the room's walls and out of its furniture. */

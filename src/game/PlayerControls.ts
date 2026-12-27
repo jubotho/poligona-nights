@@ -146,6 +146,7 @@ export class PlayerControls {
     if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });
     if (inp.pressed('radio') && s.driving?.def.radio) this.intend({ do: 'radio' });
     if (inp.pressed('arm') && !p.vehicle && s.arsenal.owned.length > 1) this.intend({ do: 'arm' });
+    if (inp.pressed('eat') && s.eating.next()) this.intend({ do: 'eat' });
     if (inp.pressed('warm') && s.arsenal.cups > 0) this.intend({ do: 'warm' });
     if (!inp.pointerLocked && m.pressed) {
       // a click captures the mouse

@@ -24,7 +24,8 @@ export class PlayerLife {
   damage(amount: number, cause: string): void {
     const s = this.s;
     if (s.state !== 'playing' || s.dialog.active) return;
-    const died = s.player.damage(amount);
+    const most = s.eating.now.most;
+    const died = s.player.damage(Number.isFinite(most) ? Math.min(amount, most, Math.max(0, s.player.health - 1)) : amount);
     s.camera.addTrauma(clamp(amount / 60, 0.1, 0.5));
     if (died) this.down('dead', cause);
   }
@@ -45,6 +46,7 @@ export class PlayerLife {
 
   private down(kind: 'dead' | 'busted', cause: string): void {
     const s = this.s;
+    s.eating.reset();
     const p = s.player;
     if (p.vehicle) s.vehicleUse.leave(true);
     this.downKind = kind;

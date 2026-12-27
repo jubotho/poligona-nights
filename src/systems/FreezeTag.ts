@@ -79,6 +79,7 @@ export class FreezeTag {
       o.messages.showBanner(TEXT.frost.tag.title, TEXT.frost.tag.start(TEXT.frost.tag.teams[o.tagTeam - 1]!), '#9fdcff');
       o.player.frost.frozen = 0;
       o.player.frost.cold = 0;
+      o.eating.fairPlay();
     }
     return true;
   }

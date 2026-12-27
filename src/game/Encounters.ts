@@ -129,7 +129,7 @@ export class Encounters {
   private clear(pl: Place): boolean {
     const s = this.s;
     const r = ENCOUNTERS.clear * M;
-    return s.g.payphones.every((ph) => dist(ph.x, ph.y, pl.x, pl.y) > r) && s.g.rooms.list.every((d) => dist(d.outside.x, d.outside.y, pl.x, pl.y) > r);
+    return s.g.payphones.every((ph) => dist(ph.x, ph.y, pl.x, pl.y) > r) && !s.g.rooms.doorNear(pl.x, pl.y, r);
   }
 
   private show(job: Job): void {

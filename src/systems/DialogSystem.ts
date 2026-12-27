@@ -11,10 +11,14 @@ export interface DialogHost {
   dialogBlip(speaker: string): void;
   dialogStarted(id: string): void;
   dialogEnded(id: string, outcome: string): void;
+  /** What a choice costs this player today (an offer of the day). */
+  priceOf?(choice: DialogChoice): number;
   /** Take `amount` of the player's money; false (and nothing taken) when they have less. */
   pay(amount: number): boolean;
   /** The player has all of this thing there is to have (`ITEMS`): it is not sold to them again. */
   owns(item: string): boolean;
+  /** A choice was paid for and done. */
+  sold?(choice: DialogChoice): void;
 }
 
 const CHARS_PER_SECOND = 58;
@@ -137,13 +141,14 @@ export class DialogSystem {
       this.enter(c.owned);
       return true;
     }
-    if (c.price && !this.host.pay(c.price)) {
+    if (c.price && !this.host.pay(this.host.priceOf?.(c) ?? c.price)) {
       // short of money: the other person says so, nothing happens
       if (c.tooPoor) this.enter(c.tooPoor);
       else this.end();
       return true;
     }
     for (const fx of c.effects ?? []) this.apply(fx);
+    if (c.price) this.host.sold?.(c);
     if (c.next) this.enter(c.next);
     else this.end();
     return true;

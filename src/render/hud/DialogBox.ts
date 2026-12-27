@@ -1,6 +1,7 @@
 import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
 import { ITEM_BY_ID } from '../../data/items';
+import { priceToday } from '../../systems/offers';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
 import { CYAN, DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
@@ -119,8 +120,9 @@ export class DialogBox {
         if (have) this.k.text(c, ITEM_BY_ID.get(ch2.item!)?.many ? TEXT.shop.most : TEXT.shop.have, rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${12.5 * u}px ${MONO}`, CYAN, 'right', false);
         else if (ch2.price) {
           // what it costs, red when the money is short
-          const afford = me.player.cash >= ch2.price;
-          this.k.text(c, TEXT.hud.price(ch2.price), rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${14.5 * u}px ${MONO}`, afford ? '#7ee081' : '#ff4d5e', 'right', false);
+          const price = priceToday(ch2, me.g.clock.day);
+          const afford = me.player.cash >= price;
+          this.k.text(c, price < ch2.price ? TEXT.shop.offer(TEXT.hud.price(price)) : TEXT.hud.price(price), rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${14.5 * u}px ${MONO}`, afford ? '#7ee081' : '#ff4d5e', 'right', false);
         }
         c.globalAlpha = 1;
       });

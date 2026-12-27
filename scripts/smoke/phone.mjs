@@ -253,9 +253,9 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.arsenal.held === 'blizzard');
   const held = await pg(() => window.__me.arsenal.held);
   // the cars' tab, then back
-  const carsAt = await menuButton('bag_tab_3');
+  const carsAt = await menuButton('bag_tab_4');
   if (carsAt) await tap(carsAt, 43);
-  await wait(() => window.__me.page.bag === 3);
+  await wait(() => window.__me.page.bag === 4);
   const onCars = await pg(() => window.__me.page.bag);
   const bagBack = await menuButton('page_back');
   if (bagBack) await tap(bagBack, 44);
@@ -263,9 +263,19 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
   check(
     'phone: the bag opens the inventory, its cards fit the screen and a finger, one takes a blaster in hand, НАЗАД goes back to play',
-    bag.state === 'paused' && bag.tabs === 4 && bag.low >= 44 && bag.bottom <= bag.h && bag.right <= bag.w && held === 'blizzard' && onCars === 3 && (await pg(() => window.__me.state)) === 'playing',
+    bag.state === 'paused' && bag.tabs === 5 && bag.low >= 44 && bag.bottom <= bag.h && bag.right <= bag.w && held === 'blizzard' && onCars === 4 && (await pg(() => window.__me.state)) === 'playing',
     JSON.stringify({ ...bag, held, onCars }),
   );
+
+  // ---- something to eat in the bag: its button is there, and eats it
+  await pg(() => window.__me.inventory.add('apple'));
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.action === 'eat'), 5000);
+  await tap(await button(await pg(() => window.__me.ui.touch?.buttons.find((b) => b.def.action === 'eat')?.def.id)), 45);
+  await wait(() => window.__me.eating.active.length > 0);
+  await phone.screenshot({ path: `${outDir}/13b-phone-ate.jpg`, type: 'jpeg', quality: 80 });
+  const ate = await pg(() => window.__me.eating.active.map((a) => a.id).join());
+  check('phone: ХАПНИ eats what is in the bag', ate === 'apple', ate);
+  await pg(() => window.__me.eating.reset());
   await shut(ctx);
 }
 

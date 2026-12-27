@@ -135,6 +135,28 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
+    // the crews of the supermarkets (chains.ts), each in its chain's shirt
+    id: 'lidl_crew', name: 'Служител', brain: 'contact', faction: 'civ',
+    walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
+    look: {
+      shirts: ['#1d4fa8'], pants: ['#22252a'], skins: SKINS, hairs: HAIRS, hat: 'none', hatColor: '#000000', build: 0.92,
+    },
+  },
+  {
+    id: 'kaufland_crew', name: 'Служител', brain: 'contact', faction: 'civ',
+    walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
+    look: {
+      shirts: ['#d3212d'], pants: ['#22252a'], skins: SKINS, hairs: HAIRS, hat: 'none', hatColor: '#000000', build: 0.92,
+    },
+  },
+  {
+    id: 'billa_crew', name: 'Служител', brain: 'contact', faction: 'civ',
+    walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,
+    look: {
+      shirts: ['#f2c21a'], pants: ['#22252a'], skins: SKINS, hairs: HAIRS, hat: 'none', hatColor: '#000000', build: 0.92,
+    },
+  },
+  {
     // the crew of „Шосе Бургер“: a teal shirt and cap
     id: 'burger_crew', name: 'Служител', brain: 'contact', faction: 'civ',
     walk: 1.4, run: 5, sightRange: 20, ambientWeight: 0,

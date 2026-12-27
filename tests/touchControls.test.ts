@@ -19,6 +19,7 @@ function phone() {
     driving: car,
     interaction: { prompt: '' },
     ui: {},
+    eating: { next: () => null },
     input: {
       touches: { fingers },
       stick: { x: 0, y: 0 },

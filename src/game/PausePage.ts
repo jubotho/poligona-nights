@@ -2,7 +2,7 @@ import { M, dist } from '../core/math';
 import { ACHIEVEMENT_GROUPS } from '../data/achievements';
 import { DAILY_KINDS } from '../data/daily';
 import type { DailyKind } from '../data/daily';
-import { INVENTORY_TABS } from '../data/items';
+import { INVENTORY_TABS, ITEM_BY_ID } from '../data/items';
 import { WAYPOINT_REACH } from './Gps';
 import { playersOf } from './Profile';
 import type { Slot } from './Slot';
@@ -20,7 +20,7 @@ export const PLAYER_CHOICE = 'player:';
 
 /** A mission of the daily paper is a button: play it, or give it up when it is the one being played. */
 export const DAILY_CHOICE = 'daily:';
-/** A card of the inventory is a button: a thrower of theirs goes in hand; a car of theirs (by its place in the garage) gets the GPS's point, or loses it. */
+/** A card of the inventory is a button: a thrower of theirs goes in hand, food is eaten; a car of theirs (by its place in the garage) gets the GPS's point, or loses it. */
 export const ITEM_CHOICE = 'item:';
 export const CAR_CHOICE = 'car:';
 /** The GPS's point is a car's when it is within so many metres of where the car stands: two of them parked side by side are two points. */
@@ -109,7 +109,10 @@ export class PausePage {
     } else if (choice.startsWith('bag_tab_')) {
       this.bag = Math.max(0, Math.min(INVENTORY_TABS.length - 1, Number(choice.slice('bag_tab_'.length)) || 0));
       this.first = 0;
-    } else if (choice.startsWith(ITEM_CHOICE)) this.s.controls.intend({ do: 'arm', id: choice.slice(ITEM_CHOICE.length) });
+    } else if (choice.startsWith(ITEM_CHOICE)) {
+      const id = choice.slice(ITEM_CHOICE.length);
+      this.s.controls.intend({ do: ITEM_BY_ID.get(id)?.kind === 'food' ? 'eat' : 'arm', id });
+    }
     else if (choice.startsWith(CAR_CHOICE)) this.car(Number(choice.slice(CAR_CHOICE.length)));
     else if (choice.startsWith(TITLE_CHOICE)) {
       const id = choice.slice(TITLE_CHOICE.length);

@@ -1,5 +1,6 @@
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Action } from './actions';
+import { FOODS, MARKET_GROUPS, foodShort } from './food';
 import { GEAR } from './frost';
 import { INSURANCE, ITEMS, ITEM_BY_ID } from './items';
 import { TEXT } from './text';
@@ -40,6 +41,8 @@ export interface ShopDef {
   /** When you ask for a thing to keep that you have already (a shop that sells none says `TEXT.shop.owned`). */
   owned?: string;
   bye: string;
+  /** Where its things are sold, as the inventory says it, when not by the seller's name. */
+  where?: string;
   /** `icon`: the food a restaurant's menu board draws for the group. */
   groups: { id: string; label: string; line: string; icon?: FoodIcon }[];
   items: ShopItem[];
@@ -89,7 +92,21 @@ const SHOSE_MENU: ShopItem[] = [
   food('desserts', 'muffin', 'Мъфин', 3, 8, 'Шоколадов мъфин, ето.'),
 ];
 
+/** What every supermarket sells (`food.ts`); each food is carried and eaten later. */
+const MARKET_ITEMS: ShopItem[] = FOODS.map((d) => ({ id: d.id, group: d.group, label: `${d.name}: ${foodShort(d)}`, price: d.price, action: { do: 'giveItem', id: d.id }, line: d.line }));
+const market = (id: string, seller: string, greeting: string, bye: string): ShopDef => ({
+  id, seller, greeting, bye,
+  again: `Друго? ${TEXT.shop.three}`,
+  poor: 'Ох, не стигат. Да върнем нещо на рафта?',
+  where: 'в Лидл, Кауфланд и Билла',
+  groups: MARKET_GROUPS.map((g) => ({ ...g })),
+  items: MARKET_ITEMS,
+});
+
 export const SHOPS: ShopDef[] = [
+  market('lidl', 'toni', 'Здравейте! Плодовете са до вратата, хлябът е топъл. Какво ще вземете?', 'Приятен ден! И не тичайте с бананите.'),
+  market('kaufland', 'vanya', 'Добре дошли в Кауфланд! Торбичка ще искате ли? Кажете какво да маркирам.', 'Благодаря, заповядайте пак!'),
+  market('billa', 'gergana', 'Здравейте, здравейте! Имате ли карта? Няма значение. Какво да бъде?', 'Довиждане, и поздрави вкъщи!'),
   {
     id: 'plamen',
     seller: 'plamen',
