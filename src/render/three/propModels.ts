@@ -20,6 +20,17 @@ export function buildPickup(def: PickupDef): THREE.Group {
       box(spin, m, 0.6, 0.32, 0.08, 0, 0, 0);
       box(spin, mat('#eaffea', 0.3), 0.2, 0.2, 0.1, 0, 0, 0);
       break;
+    case 'envelope':
+      // an envelope, its flap a darker strip
+      box(spin, m, 0.62, 0.4, 0.05, 0, 0, 0);
+      box(spin, mat('#c94f4f', 0.4), 0.14, 0.12, 0.06, 0.2, 0.1, 0);
+      break;
+    case 'box':
+      // a parcel tied with string
+      box(spin, m, 0.56, 0.44, 0.44, 0, 0, 0);
+      box(spin, mat('#efe6d0', 0.3), 0.58, 0.06, 0.46, 0, 0, 0);
+      box(spin, mat('#efe6d0', 0.3), 0.06, 0.46, 0.46, 0, 0, 0);
+      break;
     default:
       box(spin, m, 0.5, 0.42, 0.34, 0, 0, 0);
       box(spin, mat('#2a1420'), 0.3, 0.1, 0.2, 0, 0.26, 0);

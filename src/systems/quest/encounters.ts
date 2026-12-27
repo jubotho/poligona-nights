@@ -4,6 +4,8 @@ import { PX_PER_M, placeMarker, unmet, searchMarker } from './context';
 import type { QuestMarker, StepCtx, StepHandlers } from './context';
 import type { StepOf, StepPerson } from '../../data/quests';
 
+/** The ring drawn on a thing to gather (m). */
+const THING_MARK = 2;
 type People = StepCtx<StepOf<'ASK_ALL' | 'CHOOSE_ONE'>>;
 /** The marker on the nearest of `people` who still stands somewhere. */
 function nearestOf(ctx: People, people: StepPerson[]): QuestMarker | null {
@@ -27,7 +29,7 @@ const spoken = (ctx: People, dialog: string): [StepPerson, number] | null => {
 const talkOf = (ctx: People, tag: string): string | null => (ctx.step.people ?? []).find((p) => p.tag === tag)?.dialog ?? null;
 
 /** Someone or something met on the way: a contact, the police, a lost thing, a sight to photograph. */
-export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' | 'FIND_ITEM' | 'PHOTO_OF' | 'ASK_ALL' | 'CHOOSE_ONE'> = {
+export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' | 'FIND_ITEM' | 'PHOTO_OF' | 'ASK_ALL' | 'CHOOSE_ONE' | 'COLLECT'> = {
   TALK_TO_NPC: {
     check(ctx) {
       // nothing to talk about once the contact is gone
@@ -99,6 +101,33 @@ export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' 
     events: {
       PICKUP_COLLECTED(ctx, e) {
         if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
+      },
+    },
+  },
+  COLLECT: {
+    check(ctx) {
+      const { step, q, host } = ctx;
+      const left = host.everyTagged(step.tag ?? '').length;
+      if (left && !q.hint) q.hint = TEXT.mission.hints.visited(q.visited.length, q.visited.length + left);
+      return left === 0;
+    },
+    marker(ctx) {
+      if (ctx.step.search && ctx.step.at) return searchMarker(ctx);
+      // the nearest of those still lying about
+      const p = ctx.host.questPlayer();
+      let best: QuestMarker | null = null,
+        d = Infinity;
+      for (const t of ctx.host.everyTagged(ctx.step.tag ?? '')) {
+        const e = Math.hypot(t.x - p.x, t.y - p.y);
+        if (e >= d) continue;
+        d = e;
+        best = { x: t.x, y: t.y, radius: THING_MARK * PX_PER_M, kind: 'place' };
+      }
+      return best;
+    },
+    events: {
+      PICKUP_COLLECTED(ctx, e) {
+        if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.visited.push(ctx.q.visited.length);
       },
     },
   },

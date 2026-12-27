@@ -13,7 +13,8 @@ export type Action =
   /** `keys`: the player was given its keys, so getting in is not stealing it. */
   | { do: 'spawnVehicle'; tag: string; vehicle: string; at: AnchorSpec; color?: string; keys?: boolean }
   | { do: 'spawnNpc'; tag: string; npc: string; at: AnchorSpec; count?: number; character?: string }
-  | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec }
+  /** `count`: so many of them, scattered up to `spread` metres round `at` (`COLLECT` gathers them). */
+  | { do: 'spawnPickup'; tag: string; pickup: string; at: AnchorSpec; count?: number; spread?: number }
   /** Cars that pull out of side streets and tail the player (they never shoot or stop to fight). */
   | { do: 'chase'; tag: string; vehicle: string; count: number }
   | { do: 'setWanted'; level: number; mode?: 'set' | 'atLeast' | 'atMost'; hold?: number }

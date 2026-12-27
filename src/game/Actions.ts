@@ -11,6 +11,8 @@ import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
 
+/** Things scattered by `spawnPickup` with `count`: how far round the spot when it gives no `spread`, and how far from each other at least (m). */
+const SCATTER = { spread: 25, apart: 4 };
 /** People a story puts in the world stand at least this far from each other (m), unless they come as one group (`count`). */
 const PEOPLE_APART = 5;
 
@@ -66,7 +68,23 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   spawnPickup(s, a) {
     const at = s.g.world.resolveAnchor(a.at);
-    s.g.spawnPickup(a.pickup, at.x, at.y, { tag: a.tag, owner: s.id });
+    const w = s.g.world;
+    const count = a.count ?? 1;
+    const lie: { x: number; y: number }[] = [];
+    for (let i = 0; i < count; i++) {
+      let p = { x: at.x, y: at.y };
+      // several: scattered round the spot, each out of walls and a few steps from the others
+      for (let tries = 0; count > 1 && tries < 16; tries++) {
+        const ang = s.g.rng.range(0, Math.PI * 2),
+          r = Math.sqrt(s.g.rng.next()) * (a.spread ?? SCATTER.spread) * M;
+        const c = { x: at.x + Math.cos(ang) * r, y: at.y + Math.sin(ang) * r };
+        if (!w.inBounds(c.x, c.y) || w.isInsideBuilding(c.x, c.y) || lie.some((o) => dist(o.x, o.y, c.x, c.y) < SCATTER.apart * M)) continue;
+        p = c;
+        break;
+      }
+      lie.push(p);
+      s.g.spawnPickup(a.pickup, p.x, p.y, { tag: a.tag, owner: s.id });
+    }
   },
   chase(s, a) {
     // a crew's cars pull out of side streets around the player and tail them

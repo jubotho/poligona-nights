@@ -12,11 +12,11 @@ import { questProblems } from '../systems/quest/check';
  * police, the time of day or what the player owns. It may branch (`note`, `if`, `endings`,
  * `orElse`), and every way through it is then held to the same.
  */
-const STEPS = ['GO_TO_LOCATION', 'TALK_TO_NPC', 'DELIVER_VEHICLE', 'FIND_ITEM', 'WAIT_AT', 'LOOK_AT', 'PHOTO_OF', 'VISIT_ALL', 'FOLLOW', 'RACE', 'ASK_ALL', 'CHOOSE_ONE'];
+const STEPS = ['GO_TO_LOCATION', 'TALK_TO_NPC', 'DELIVER_VEHICLE', 'FIND_ITEM', 'WAIT_AT', 'LOOK_AT', 'PHOTO_OF', 'VISIT_ALL', 'FOLLOW', 'RACE', 'ASK_ALL', 'CHOOSE_ONE', 'COLLECT'];
 const STEP_KEYS: Record<string, (x: unknown) => boolean> = {
   type: (x) => STEPS.includes(x as string), text: line, at: anchor, stops: (x) => Array.isArray(x) && x.length > 1 && x.length <= 6 && x.every(anchor),
-  radius: within(4, 100), seconds: within(1, 30), within: within(20, 1800), pace: within(0.4, 1.1), maxKmh: within(20, 90),
-  tag: line, dialog: line, inVehicle: line, withNpc: line, protect: lines, clues: lines, onFoot: flag, hidden: flag,
+  radius: within(4, 100), seconds: within(1, 30), within: within(20, 1800), pace: within(0.4, 1.1), maxKmh: within(10, 90),
+  tag: line, dialog: line, inVehicle: line, withNpc: line, protect: lines, clues: lines, onFoot: flag, hidden: flag, search: flag,
   by: (x) => Array.isArray(x) && x.length > 0 && x.every((c) => ['car', 'van', 'truck', 'bike'].includes(c as string)), onStart: actions, onDone: actions,
   if: fact, unless: fact, orElse: actions,
   people: (x) => Array.isArray(x) && x.length >= 2 && x.length <= 4 && x.every((p) => isObj(p) && only(p, ['tag', 'dialog', 'note']) && line(p.tag) && line(p.dialog) && (p.note === undefined || fact(p.note))),
@@ -27,7 +27,7 @@ const ACTION_LISTS = ['onStart', 'onDone', 'orElse'];
 const VERBS: Record<string, Record<string, (x: unknown) => boolean>> = {
   spawnVehicle: { tag: line, vehicle: (x) => PEACEFUL.vehicles.includes(x as string), at: anchor, 'color?': (x) => typeof x === 'string' && /^#[\da-f]{6}$/i.test(x), 'keys?': flag },
   spawnNpc: { tag: line, npc: (x) => PEACEFUL.npcs.includes(x as string), at: anchor, 'character?': (x) => has(CHARACTER_BY_ID, x), 'count?': within(1, 6) },
-  spawnPickup: { tag: line, pickup: (x) => PEACEFUL.pickups.includes(x as string), at: anchor },
+  spawnPickup: { tag: line, pickup: (x) => PEACEFUL.pickups.includes(x as string), at: anchor, 'count?': within(1, 8), 'spread?': within(5, 60) },
   dismiss: { tag: line }, follow: { tag: line }, despawn: { tag: line },
   message: { from: (x) => has(CHARACTER_BY_ID, x), text: line },
   note: { fact },

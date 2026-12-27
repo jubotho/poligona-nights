@@ -6,7 +6,7 @@ export interface PickupDef {
   id: string;
   label: string;
   color: string;
-  glyph: 'cross' | 'cash' | 'bag';
+  glyph: 'cross' | 'cash' | 'bag' | 'envelope' | 'box';
   effect:
     | { type: 'health'; amount: number }
     | { type: 'cash'; min: number; max: number }
@@ -24,6 +24,9 @@ export const PICKUPS: PickupDef[] = [
   { id: 'stash', label: 'Касата на блока', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
   // whatever a neighbour lost in the yard (src/data/jobs.ts)
   { id: 'lost_item', label: 'Намерено!', color: '#ffd23a', glyph: 'bag', effect: { type: 'quest' }, respawn: 0, hidden: true },
+  // things a mission scatters to be gathered (`COLLECT`)
+  { id: 'letter', label: 'Взето!', color: '#f4f1ea', glyph: 'envelope', effect: { type: 'quest' }, respawn: 0, hidden: true },
+  { id: 'parcel', label: 'Взето!', color: '#c98a4b', glyph: 'box', effect: { type: 'quest' }, respawn: 0, hidden: true },
 ];
 /** A road that is never empty (`WORLD_CONFIG.ambient.busyRoads`). */
 export interface BusyRoad {

@@ -16,6 +16,21 @@ beforeAll(() => {
   world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
 });
 
+it('things a story scatters lie round the spot, out of walls, a few steps from each other, and only its player sees them as theirs', () => {
+  const s = new Game(world, new AudioSynth(), 5).addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+  const at: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb' };
+  runAction(s, { do: 'spawnPickup', tag: 'letters', pickup: 'letter', at, count: 6, spread: 30 });
+  const spot = world.resolveAnchor(at);
+  const lie = s.g.pickups.filter((p) => p.tag === 'letters');
+  expect(lie).toHaveLength(6);
+  expect(lie.every((p) => p.owner === s.id && !world.isInsideBuilding(p.x, p.y) && Math.hypot(p.x - spot.x, p.y - spot.y) / 14 <= 30)).toBe(true);
+  for (const a of lie) for (const b of lie) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y) / 14).toBeGreaterThanOrEqual(4);
+  expect(s.story.everyTagged('letters')).toHaveLength(6);
+  // one alone lies where it was put
+  runAction(s, { do: 'spawnPickup', tag: 'one', pickup: 'parcel', at });
+  expect(s.story.everyTagged('one')).toEqual([{ exists: true, alive: true, x: spot.x, y: spot.y }]);
+});
+
 it('people a story puts at one spot stand apart, each to be talked to; a group that comes together stays together', () => {
   const s = new Game(world, new AudioSynth(), 5).addSlot({ input: new InputManager(null), audio: new AudioSynth() });
   const other = s.g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });

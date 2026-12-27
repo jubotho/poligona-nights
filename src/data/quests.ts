@@ -34,6 +34,11 @@ export type QuestStepType =
   | 'WRECK_VEHICLE'
   /** Get out of the vehicle `tag`: on the ground, or out of a plane in the air under a parachute. */
   | 'LEAVE_VEHICLE'
+  /**
+   * Gather every pickup tagged `tag` (several share it: `spawnPickup` with `count`, or one each).
+   * The nearest left is marked; with `at` and `search`, only a ring to look in.
+   */
+  | 'COLLECT'
   /** Talk to every one of `people`, in any order: each has a talk of their own. */
   | 'ASK_ALL'
   /** Talk to one of `people`, whichever the player picks: that ends it, and what that one stands for is noted. */
@@ -179,6 +184,7 @@ interface StepTakes {
   RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   WRECK_VEHICLE: Takes<'tag'>;
   LEAVE_VEHICLE: Takes<'tag'>;
+  COLLECT: Takes<'tag', 'at' | 'radius' | 'search'>;
   /** `at` only names the place in its line: the markers are the people. */
   ASK_ALL: Takes<'people', 'at'>;
   CHOOSE_ONE: Takes<'people', 'at'>;
