@@ -19,7 +19,7 @@ import { City } from './city';
 import { collect, dayFrom, newsOf, sofiaDay, sofiaHour } from './feeds';
 import { Ledger } from './ledger';
 import { cityDays } from '../../../server/cityGoals';
-import { cityGoalFor, writeIssue } from './write';
+import { billed, cityGoalFor, writeIssue } from './write';
 
 /** From this hour in Sofia tomorrow's issue is written. */
 const FROM_HOUR = 23;
@@ -75,12 +75,12 @@ async function main(): Promise<void> {
 
   log(`issue of ${date}: writing from ${items.length} news`);
   try {
-    const { issue, handed } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, goal, money: ledger, log });
+    const { issue, handed, bill } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, goal, money: ledger, log });
     // whole or not at all: the server looks at this folder at any moment
     writeFileSync(`${file}.new`, JSON.stringify(issue, null, 1));
     renameSync(`${file}.new`, file);
     log(`issue of ${date}: the city's goal is ${goal} points (it made ${made.length ? Math.max(...made) : 'nobody knows how many'} the day before): „${issue.city?.title ?? ''}“`);
-    log(`issue of ${date}: accepted the ${handed}. time, $${ledger.spent.toFixed(2)}, $${ledger.spentInMonth.toFixed(2)} this month\n${issue.missions.map((m) => `  ${m.kind}: ${m.headline} → ${m.quest.title}`).join('\n')}`);
+    log(`issue of ${date}: accepted the ${handed}. time, $${ledger.spent.toFixed(2)} (${billed(bill)}), $${ledger.spentInMonth.toFixed(2)} this month\n${issue.missions.map((m) => `  ${m.kind}: ${m.headline} → ${m.quest.title}`).join('\n')}`);
   } catch (e) {
     log(`issue of ${date}: NOT written ($${ledger.spent.toFixed(2)}): ${e instanceof Error ? e.message : String(e)}`);
     process.exitCode = 1;

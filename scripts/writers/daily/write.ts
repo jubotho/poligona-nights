@@ -2,7 +2,8 @@
  * Claude writes an issue of the daily paper: one conversation with two tools, a look-up of
  * the city's places and the handing in, which answers with everything the program and the
  * editor (a second Claude, who sees only the finished text) find wrong, until nothing is.
- * What it spends is counted after every answer, and it stops at the night's limit.
+ * What it spends is counted after every answer, and it stops at the night's limit. Every
+ * answer's tokens and price go into the log, and the issue's bill says who was paid what.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { DAILY_CITY, DAILY_KINDS } from '../../../src/data/daily';
@@ -26,10 +27,15 @@ const MOST = { turns: 60, handed: 10, told: 40 };
 // a request the model's safeguards decline is answered by another model instead of ending the night
 const FALLBACK = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } satisfies Partial<Anthropic.Beta.Messages.MessageCreateParams>;
 
+/** Who an answer is paid for: the writer's conversation, or the editor's reading of a hand-in. */
+type Who = 'writer' | 'editor';
+/** What an issue cost, by who was asked: dollars, and how many answers. */
+export type Bill = Record<Who, { cost: number; answers: number }>;
 export interface Written {
   issue: DailyIssue;
   /** How many times it was handed in. */
   handed: number;
+  bill: Bill;
 }
 export interface Desk {
   client: Anthropic;
@@ -114,21 +120,29 @@ const cost = (u: Anthropic.Beta.Messages.BetaUsage): number => {
 /** The most a request may cost: all of its text written to the cache anew, and every token it may answer. */
 const worst = (params: { max_tokens: number }): number => ((JSON.stringify(params).length / 2) * PRICE.cacheWrite + params.max_tokens * PRICE.output) / 1e6;
 
-/** One answer of the API, whole; its cost is counted before anything is made of it. */
-async function ask(desk: Desk, params: Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'model' | 'stream' | 'betas' | 'fallbacks'>): Promise<Anthropic.Beta.Messages.BetaMessage> {
+/** One answer of the API, whole; its cost is counted before anything is made of it, and told in the log. */
+async function ask(desk: Desk, bill: Bill, who: Who, params: Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'model' | 'stream' | 'betas' | 'fallbacks'>): Promise<Anthropic.Beta.Messages.BetaMessage> {
   const settle = desk.money.reserve(worst(params));
   const m = await desk.client.beta.messages.stream({ model: MODEL, ...FALLBACK, ...params }).finalMessage();
-  settle(cost(m.usage));
+  const u = m.usage,
+    paid = cost(u);
+  settle(paid);
+  bill[who].cost += paid;
+  bill[who].answers++;
+  desk.log(`  ${who} ${bill[who].answers}: $${paid.toFixed(3)} (read ${u.input_tokens} new, ${u.cache_creation_input_tokens ?? 0} into the cache, ${u.cache_read_input_tokens ?? 0} from it; wrote ${u.output_tokens}, ${u.output_tokens_details?.thinking_tokens ?? 0} of them thinking)`);
   return m;
 }
 
+/** An issue's bill in a line: who was paid what, for how many answers. */
+export const billed = (bill: Bill): string => (Object.keys(bill) as Who[]).map((who) => `the ${who} $${bill[who].cost.toFixed(2)} for ${bill[who].answers} answers`).join(', ');
+
 /** The editor's word on a mission each: what must change (nothing: it may come out). */
-async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
+async function edit(desk: Desk, bill: Bill, issue: DailyIssue): Promise<string[]> {
   const pages = issue.missions.map((m) => {
     const from = desk.news.find((n) => n.url === m.source.url);
     return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, ...(m.quest.recalls ? { recalls: recallsOf(m, desk.yesterday) } : {}), reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => `${s.type}${s.if ? ` if ${s.if}` : ''}${s.unless ? ` unless ${s.unless}` : ''}`), answers: answersOf(m), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
   });
-  const m = await ask(desk, {
+  const m = await ask(desk, bill, 'editor', {
     max_tokens: 24_000,
     system: EDITOR,
     output_config: {
@@ -190,7 +204,7 @@ export const branching = (issue: DailyIssue): number =>
   issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways).ways.filter((w) => !w.recalled.length).length > 1).length;
 
 /** Everything wrong with what was handed in, the cheap checks first; the issue once there is nothing. */
-async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
+async function judge(desk: Desk, bill: Bill, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
   const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city, desk.yesterday);
   if (!made.issue) return made;
   const face = isObj(input) && isObj(input.city) ? input.city : null;
@@ -207,7 +221,7 @@ async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | 
         return [`${m.kind}: the game broke while playing it (${e instanceof Error ? e.message : String(e)}): make it simpler`];
       }
     });
-  if (!problems.length) problems = await edit(desk, issue);
+  if (!problems.length) problems = await edit(desk, bill, issue);
   return { issue: problems.length ? null : issue, problems };
 }
 
@@ -216,9 +230,10 @@ export async function writeIssue(desk: Desk): Promise<Written> {
     role: 'user',
     content: `The issue of ${desk.date}. What happened the day before:\n<items>\n${newsList(desk.news)}\n</items>\n\nAlready told in the last issues (other news, other stories, other people this time):\n${desk.before.join('\n') || 'nothing'}\n\nYesterday's missions, which a player may have completed (one of today's may recall one of them):\n${yesterdayList(desk.yesterday)}`,
   }];
+  const bill: Bill = { writer: { cost: 0, answers: 0 }, editor: { cost: 0, answers: 0 } };
   let handed = 0;
   for (let turn = 0; turn < MOST.turns; turn++) {
-    const m = await ask(desk, {
+    const m = await ask(desk, bill, 'writer', {
       max_tokens: 40_000,
       cache_control: { type: 'ephemeral' },
       system: WRITER,
@@ -233,10 +248,10 @@ export async function writeIssue(desk: Desk): Promise<Written> {
       if (b.type !== 'tool_use') continue;
       let content: string;
       if (b.name === 'submit_issue') {
-        const r = await judge(desk, b.input);
+        const r = await judge(desk, bill, b.input);
         handed++;
-        if (r.issue) return { issue: r.issue, handed };
-        desk.log(`handed in ${handed}: ${r.problems.length} to mend\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
+        if (r.issue) return { issue: r.issue, handed, bill };
+        desk.log(`handed in ${handed} (${JSON.stringify(b.input).length} letters): ${r.problems.length} to mend\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
         if (handed >= MOST.handed) throw new Error(`nothing accepted after ${handed} times`);
         content = told(r.problems);
       } else content = lookUp(b.input, desk.city);
