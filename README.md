@@ -274,7 +274,9 @@ What the store holds: `docs/places-store.md`.
   hour it keeps the newspapers' headlines, from 23:00 in Sofia it has Claude write tomorrow's issue
   into `/var/lib/poligona/daily`, and the world takes it at midnight without a restart. Its key is
   Parameter Store's `/poligona/anthropic-api-key`, in a file only root reads. What it did and what
-  it cost: `journalctl -u poligona-daily`, `/var/lib/poligona/daily-state/ledger.json`. To take an
+  it cost, answer by answer (tokens read, cached, written and thought, and the writer's share
+  against the editor's): `journalctl -u poligona-daily`; the sums by issue and month:
+  `/var/lib/poligona/daily-state/ledger.json`. To take an
   issue back: rename `<date>.json` to `<date>.off` (so it is not written again) and restart the
   site, which goes back to the issue before it; to stop it all: remove `daily` from `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
