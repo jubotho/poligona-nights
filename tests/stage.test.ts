@@ -2,7 +2,8 @@
 // scene's matrices are worked out, and what the camera sees is told from what it does not.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { rest, Sight, Stage } from '../src/render/three/Stage';
+import { BuildPace, rest, Sight, Stage } from '../src/render/three/Stage';
+import { BUILD } from '../src/data/quality';
 
 /** A model of a body and a wheel on a pivot, as a car's is. */
 function model(): { root: THREE.Group; wheel: THREE.Mesh } {
@@ -132,5 +133,44 @@ describe('what the fog has taken', () => {
     expect(sight.sees(0, 60, -400, 40, true)).toBe(true);
     // out of the picture it is out of sight all the same
     expect(sight.sees(900, 60, -400, 40, true)).toBe(false);
+  });
+});
+
+describe('the models a frame builds', () => {
+  it('are as many as it has time for: the one that goes over the time is its last, the rest wait for the next frame', () => {
+    const pace = new BuildPace(3);
+    pace.frame();
+    // six cars come near together, each 2 ms to build: two in this frame, two in each of the next
+    let built = 0;
+    const frames: number[] = [];
+    while (built < 6) {
+      pace.frame();
+      let now = 0;
+      for (let car = built; car < 6 && pace.may(); car++) {
+        pace.took(2);
+        now++;
+      }
+      built += now;
+      frames.push(now);
+    }
+    expect(frames).toEqual([2, 2, 2]);
+  });
+
+  it('are one at least in a frame, however long it takes, and one more that cannot wait', () => {
+    const pace = new BuildPace(3);
+    pace.frame();
+    expect(pace.may()).toBe(true);
+    // a lorry
+    pace.took(15);
+    expect(pace.may()).toBe(false);
+    // the car a player sits in
+    expect(pace.may(true)).toBe(true);
+    pace.frame();
+    expect(pace.may()).toBe(true);
+  });
+
+  it('get a few milliseconds of a frame, not the frame', () => {
+    expect(BUILD.ms).toBeGreaterThan(0);
+    expect(BUILD.ms).toBeLessThanOrEqual(8);
   });
 });

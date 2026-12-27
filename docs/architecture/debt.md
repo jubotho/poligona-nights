@@ -63,6 +63,10 @@
   the parts a crash knocks off are cut out of the body on the page (`DentedBody.recut`), and a
   car that blows up is cut for the road and then built again as a burnt shell (`buildVehicle`):
   a frame of about 25 ms each on a slow phone, where a dent alone costs it under 2.
+- **A car's model is built on the page.** One a frame while someone plays (`BuildPace`), but
+  that one is the page's work: 3 ms in the middle, 13 to 16 for a lorry or a sports car (a
+  phone's settings, the processor slowed four times). Bodies kept by model and colour, or
+  built in a worker as the dents are pressed, would take that too.
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level

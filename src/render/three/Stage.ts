@@ -25,6 +25,33 @@ export function rest(model: THREE.Object3D, on: boolean): void {
   model.userData.rests = on;
 }
 
+/**
+ * How many models a frame builds. Building one takes milliseconds (a lorry's many), and
+ * five cars that came near together were one long frame: a frame builds for `ms` and leaves
+ * the rest to the next ones. The model that goes over the time is the last of its frame, so
+ * every frame builds one at least.
+ */
+export class BuildPace {
+  private spent = 0;
+
+  constructor(private readonly ms: number) {}
+
+  /** A new frame. */
+  frame(): void {
+    this.spent = 0;
+  }
+
+  /** Whether one more may be built in this frame. `must`: it cannot wait for the next. */
+  may(must = false): boolean {
+    return must || this.spent < this.ms;
+  }
+
+  /** One was built, and took this long. */
+  took(ms: number): void {
+    this.spent += ms;
+  }
+}
+
 /** What the camera sees this frame. */
 export class Sight {
   private readonly frustum = new THREE.Frustum();

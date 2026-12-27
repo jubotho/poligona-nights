@@ -77,3 +77,10 @@ export const DETAIL = {
    */
   plates: 30,
 };
+
+/**
+ * Models built while someone plays. A car's model takes milliseconds to build, a lorry's
+ * many, and several cars come near together: a frame gives building this long (the one that
+ * goes over it is the last of that frame) and leaves the rest of them to the next frames.
+ */
+export const BUILD = { ms: 3 };
