@@ -22,6 +22,13 @@ is `SHADOW` (always with an `orElse`: noticed or lost is a turn of the story), a
 hides is `TALK_TO_NPC` with `hidden` and `clues`: `CATCH_EXAMPLE` and `SHADOW_EXAMPLE` there.
 Nobody is chased in earnest: being caught ends in a laugh.
 
+A quest may **recall** what the player did in an earlier one: the earlier says `remembered: true`
+(every mission of the paper does), the later `recalls: { met: '<its id>', late: '<its id>:<ending>' }`,
+and those facts are noted from its start, to be read with `if` / `unless` like any other. Most
+players did not do the earlier one, so the quest is whole without it; every set of recalled facts
+is a way of its own and is checked and played (`RECALL_EXAMPLE`). An issue recalls only the
+missions of the three issues before it, two facts at most.
+
 ## A story mission
 
 Example: `yellow_cab_hustle` in `src/data/quests.ts`, with its offer `offer_cab` in

@@ -17,6 +17,7 @@ import { Game } from '../../../src/Game';
 import type { Slot } from '../../../src/game/Slot';
 import { vehicleClass } from '../../../src/game/StoryHost';
 import { questWays } from '../../../src/systems/quest/ways';
+import { recalled } from '../../../src/systems/quest/memory';
 import type { QuestWay } from '../../../src/systems/quest/ways';
 import type { AnchorSpec } from '../../../src/world/WorldMap';
 import { BRANCHING } from './brief';
@@ -54,6 +55,9 @@ function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
   s.bus.on('QUEST_COMPLETED', (e) => void (e.quest === q.id && (ended = `completed${e.ending ? `, with the ending ${e.ending}` : ''}`)));
   s.bus.on('QUEST_FAILED', (e) => void (e.quest === q.id && (ended = `failed: ${e.reason}`)));
 
+  // what this way recalls of the days before is in their save: a quest done at all first, then how
+  const before = way.recalled.map((f) => recalled(q.recalls?.[f] ?? '')).sort((a, b) => Number(a.ending !== undefined) - Number(b.ending !== undefined));
+  for (const b of before) s.story.remember(b.id, b.ending ?? '');
   s.quests.offer(q);
   for (const d of m.dialogs ?? []) s.dialog.add(d);
   if (!s.story.begin(q.id)) return [`${m.kind}: the game does not start it`];

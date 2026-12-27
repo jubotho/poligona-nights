@@ -100,5 +100,24 @@ export const SHADOW_EXAMPLE = {
   endings: [{ if: 'seen', completeText: 'Усетил те е, а? Той и мен ме усеща, щом тръгна да му бъркам в джобовете. Важното е, че знам къде ходи.' }],
 };
 
+/** A mission that recalls yesterday's: who did it is greeted as someone known, and how they did it is not forgotten. */
+export const RECALL_EXAMPLE = {
+  recalls: { met: { mission: 'person' }, ran: { mission: 'person', ending: 'ran' } },
+  places: { post: { place: 1, label: 'пощата' }, stop: { place: 2, label: 'спирката' } },
+  steps: [
+    {
+      type: 'GO_TO_LOCATION', at: '$post', radius: 10, text: 'Вземи колета на Дончо от {place}',
+      onStart: [
+        { do: 'message', from: 'doncho', unless: 'met', text: 'Ало, млади! Дончо съм, пощальонът. Един колет ме чака в пощата, а аз не смогвам.' },
+        { do: 'message', from: 'doncho', if: 'met', unless: 'ran', text: 'Пак ти! Вчера ми спаси и петте писма. Днес е по-лесно: един колет в пощата.' },
+        { do: 'message', from: 'doncho', if: 'ran', text: 'А, бегачът! Две писма още ги търся из дворовете. Днес е колет: него вятърът не го носи.' },
+      ],
+    },
+    { type: 'GO_TO_LOCATION', at: '$stop', radius: 10, text: 'Занеси колета до {place}' },
+  ],
+  completeText: 'Точен си! Ако утре пак ми трябва човек, ще ти звънна.',
+  endings: [{ if: 'met', completeText: 'Втори ден ме спасяваш. Още малко и ще ти шия униформа.' }],
+};
+
 /** Every one of them, by what it shows. */
-export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE, catch: CATCH_EXAMPLE, shadow: SHADOW_EXAMPLE };
+export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE, catch: CATCH_EXAMPLE, shadow: SHADOW_EXAMPLE, recall: RECALL_EXAMPLE };

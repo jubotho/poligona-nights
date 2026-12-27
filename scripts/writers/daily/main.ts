@@ -54,13 +54,16 @@ async function main(): Promise<void> {
   const items = newsOf(news, dayFrom(date, -1));
   if (items.length < LEAST_NEWS) return log(`issue of ${date}: only ${items.length} news of the day before, not written`);
   ledger.tried();
-  const before = [...DAILY_ISSUES, ...readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as DailyIssue)]
+  const issues = [...DAILY_ISSUES, ...readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as DailyIssue)];
+  // the issue of the day before: what a player may have done, for today's to recall
+  const yesterday = issues.find((i) => i.date === dayFrom(date, -1));
+  const before = issues
     .slice(-REMEMBERED)
     .flatMap((i) => i.missions.map((m) => `${i.date}: ${m.headline} → „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver})`));
 
   log(`issue of ${date}: writing from ${items.length} news`);
   try {
-    const { issue, handed } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, money: ledger, log });
+    const { issue, handed } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, money: ledger, log });
     // whole or not at all: the server looks at this folder at any moment
     writeFileSync(`${file}.new`, JSON.stringify(issue, null, 1));
     renameSync(`${file}.new`, file);
