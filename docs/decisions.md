@@ -35,7 +35,8 @@ stands in its place, as big as ГАЗ. The brake was also the only way to back, 
 nose in a wall must get out, so Claude chose: the drift held on until the car has all but
 stopped backs it (`standing` in `TOUCH_BUTTONS`), unless the gas is held too. A plane keeps its
 СПРИ: it has no drift, and nothing else slows it. Every on-screen control is see-through
-(`TOUCH.opacity`), more solid under a finger.
+(`TOUCH.opacity`), more solid under a finger. Told that the drift backs too, the owner had the
+button say so: "сложи бутона ДРИФТ да е ДРИФТ НАЗАД едно под друго".
 
 **An inventory, and one of each thing.** The owner: "трябва ни система за инвентар: да се вижда
 какво имаш купено, да се виждат оръжията, които имаш, дрехите; да не можеш да купиш една и
