@@ -28,7 +28,6 @@ import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
 import { StreetLights3D } from './StreetLights3D';
 import { TOUCH_FIRST } from '../../core/Device';
-import { WORLD_CONFIG } from '../../data/world';
 import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
 import type { Ground, Stand } from './util';
@@ -109,11 +108,9 @@ export class Scene3D {
     hudCanvas: HTMLCanvasElement,
     world: WorldMap,
   ) {
-    const n = WORLD_CONFIG.streetLights.nearest;
     this.world = world;
-    this.lamps = new StreetLights3D(world, TOUCH_FIRST ? n.phone : n.computer);
-    const cars = WORLD_CONFIG.headlights.nearest;
-    this.beams = new HeadLights3D(TOUCH_FIRST ? cars.phone : cars.computer);
+    this.lamps = new StreetLights3D(world);
+    this.beams = new HeadLights3D();
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
     hudCanvas.parentElement!.insertBefore(this.canvas, hudCanvas);
@@ -226,7 +223,7 @@ export class Scene3D {
     nightAt(me.g.time, me.g.clock.day, me.g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
     this.sky.sync(s, sun, me.g.time, this.camera, this.night);
     const c = this.camera.position;
-    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street, this.deckAt);
+    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street, this.deckAt, this.renderer);
     // by day the sun lights the street, by night the moon (opposite it)
     const k = sun.y >= 0 ? 1 : -1;
     this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);
@@ -336,7 +333,7 @@ export class Scene3D {
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
     this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand, c);
     // the cars found lit light the city ahead of them (in a room there is no city)
-    this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
+    this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount, c.position.x, c.position.z, this.renderer);
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);

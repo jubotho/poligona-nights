@@ -4,6 +4,7 @@ import type { SkyState } from '../../systems/DayClock';
 import type { NightEvents } from './nightSky';
 import { CITY_CUT, CITY_CUT_COMMON, CITY_CUT_FRAGMENT } from './cityCut';
 import { BEAM_GLSL } from './HeadLights3D';
+import { LIGHT_MAP_GLSL } from './LightMap';
 import { LAMP_GLSL } from './StreetLights3D';
 
 /**
@@ -330,7 +331,7 @@ export class Sky3D {
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LIGHT_MAP_GLSL}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
         .replace(
           '#include <fog_fragment>',
           /* glsl */ `${CITY_CUT_FRAGMENT}

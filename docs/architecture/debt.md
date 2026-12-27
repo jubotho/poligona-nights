@@ -55,6 +55,12 @@
   numbers in the player's row.
 - **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
   the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
+- **A light map is flat.** The lamps' and the headlights' light on the city is read from
+  maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
+  height a texel. The headlights have two maps, the street's and a bridge's: a third level
+  (a bridge over a bridge), or a pool that falls, on the map, over a street well under or
+  over its car's, dims the light there. A device that cannot draw into half floats keeps no
+  heights at all: its lamps and headlights light as if the ground round the camera were level.
 - **The world state is not serialisable.** A save (`core/SaveSystem.ts`) keeps only
   progress (cash, missions, flags, stats); vehicles, people and pickups live only in
   memory as classes with references to each other.
