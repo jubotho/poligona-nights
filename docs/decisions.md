@@ -70,6 +70,13 @@ looks different. And a phone's crowd wears a mesh of half the triangles: by the 
 phone 100,000 triangles are 3.2 ms of a frame, and fourteen bodies in sight are 112,000. Half
 is as far as it goes: a body's head is two fifths of its triangles and its hands a fifth, and
 with a third of them left noses and mouths smear, which shows on the people one talks to.
+The minimap drawn 15 times a second was measured and left out: its map is 1.5% of a slow
+phone's frame, a phone drawing 26 frames a second would draw it 15 times in place of 26, and
+laying the kept picture down each frame costs a third of what that saves: 0.3% in all. What
+the minimap did spend was on looking its streets up and sorting them every frame, a third of
+its cost: they are now looked up once and kept while the view slides (about 1% of the frame,
+at any frame rate). The whole HUD is 7.5% of that frame (the minimap 2.2, the phone's buttons
+1.4, the status 1.4): drawn every frame as it is, whatever changed.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
