@@ -200,6 +200,7 @@ function show(page: number): void {
     key: {},
     body: id,
     dist: 6,
+    seen: true,
     real: true,
     m: { x: i * GAP, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null },
   }));

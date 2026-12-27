@@ -121,7 +121,7 @@ $('copy').onclick = (): void => {
 // ---- the hero dressed, and beside him as he is
 const APART = 0.55;
 const person = (): Candidate => ({
-  key: {}, body: REAL_PEOPLE.hero, dist: 2, real: true,
+  key: {}, body: REAL_PEOPLE.hero, dist: 2, seen: true, real: true,
   m: { x: 0, y: 0, z: 0, angle: Math.PI / 2, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null },
 });
 const cands = [person(), person()];
