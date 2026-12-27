@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M, clamp } from '../core/math';
+import { bumpWeight, partingSpeed, shakeOf, softKnock, spared, spares, throwAstray } from './Bumpers';
 import { Hitches } from './Hitches';
 
 /** A car slower than this (px/s) is solid to people; a faster one passes through them. */
@@ -10,6 +11,7 @@ import type { Player } from '../entities/Player';
 import type { Slot } from '../game/Slot';
 import { Vehicle } from '../entities/Vehicle';
 import { airborne, heightOf, sameLevel } from '../entities/flight';
+import { aloft, heightOver } from '../entities/parachute';
 import { PLANES } from '../data/planes';
 import type { Building } from '../world/OsmParser';
 import type { Contact } from '../world/WorldMap';
@@ -85,7 +87,7 @@ export class PhysicsSystem {
       if (p.vehicle) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      this.circleVsWorld(p);
+      this.circleVsWorld(p, heightOver(p));
     }
     for (const n of g.npcs) {
       if (!n.alive || n.vehicle) continue;
@@ -128,8 +130,8 @@ export class PhysicsSystem {
       if (hero && !hero.vehicle) {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
-        this.circleVsWorld(hero);
-        if (!hero.dead && !hero.indoor) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        this.circleVsWorld(hero, heightOver(hero));
+        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
         this.keepInside(hero);
       }
       for (const v of cars) if (v.driver === 'player') this.keepInside(v);
@@ -147,7 +149,8 @@ export class PhysicsSystem {
   private moveCars(cars: readonly Vehicle[], dt: number): void {
     for (const v of cars) {
       if (!v.alive || v.towedById) continue; // trailers follow their tractor
-      const moving = v.occupied || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
+      // a plane up in the air never sleeps, however still: it has to come down
+      const moving = v.occupied || airborne(v) || Math.abs(v.vx) + Math.abs(v.vy) + Math.abs(v.spin) > 0.5;
       if (!moving) {
         v.skid = 0;
         v.speed = 0;
@@ -155,6 +158,8 @@ export class PhysicsSystem {
       }
       // the ground under a player's car, where it is at this step (the same on the server, live and played again)
       if (v.driver === 'player') v.surface = this.surfaceAt(v);
+      // ice on the road (told to a browser too, so a car slides the same on both sides)
+      v.ice = this.g.ice.list.length && !v.flight?.z ? this.g.ice.at(v.x, v.y) : 0;
       v.update(dt);
       if (v.flight?.landed) this.touchdown(v);
       this.vehicleVsWorld(v);
@@ -225,7 +230,8 @@ export class PhysicsSystem {
     }
   }
 
-  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }): void {
+  /** `above`: how high over the ground the body is (m, under a parachute): what stands lower is passed over. */
+  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }, above = 0): void {
     // in a room its walls hold you, not the building's
     if (e.indoor) {
       this.g.rooms.collide(e);
@@ -233,7 +239,7 @@ export class PhysicsSystem {
     }
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
-      if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c)) break;
+      if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
       e.x += c.nx * c.depth;
       e.y += c.ny * c.depth;
       const vn = e.vx * c.nx + e.vy * c.ny;
@@ -288,9 +294,10 @@ export class PhysicsSystem {
         this.reportHit(v, c.building, -vn);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
         if (this.mode === 'world') {
-          if (-vn > 4 * M) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
+          const safe = spared(v, g.time);
+          if (-vn > 4 * M && !safe) g.carDamage.damage(v, ((-vn / M - 4) * 1.6 * 1200) / Math.max(900, v.mass) + 1, null, 'crash');
           // the wall pushes the metal in where the car met it
-          g.carDamage.dent(v, v.x + rx, v.y + ry, c.nx, c.ny, -vn / M);
+          if (!safe || v.def.bike) g.carDamage.dent(v, v.x + rx, v.y + ry, c.nx, c.ny, -vn / M);
         }
       }
       if (!any) break;
@@ -323,19 +330,20 @@ export class PhysicsSystem {
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
     const k = clamp(ms / 16, 0.15, 1);
-    g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
-    if (ms > 7) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
-    if (ms > 9) g.fx.glass(x, y, 5);
+    const soft = softKnock(v, other);
+    if (!soft) g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
+    if (ms > 7 && !soft) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
+    if (ms > 9 && !soft) g.fx.glass(x, y, 5);
     g.audio.crash(k, x, y);
     if (this.mode === 'live') {
       this.onKnock?.(x, y);
       const mine = this.feel?.player.vehicle;
-      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55);
+      if (mine && (v === mine || other === mine)) this.feel!.camera.addTrauma(k * 0.55 * shakeOf(mine));
       return;
     }
     // felt by everyone in either car, those riding along too
-    for (const s of g.inCar(v)) s.camera.addTrauma(k * 0.55);
-    if (other) for (const s of g.inCar(other)) s.camera.addTrauma(k * 0.55);
+    for (const s of g.inCar(v)) s.camera.addTrauma(k * 0.55 * shakeOf(v));
+    if (other) for (const s of g.inCar(other)) s.camera.addTrauma(k * 0.55 * shakeOf(other));
   }
 
   /**
@@ -417,10 +425,23 @@ export class PhysicsSystem {
     const ma = a.mass * (a.wreck ? 3 : 1),
       mb = b.mass * (b.wreck ? 3 : 1);
     const total = ma + mb;
-    a.x -= m.nx * m.depth * (mb / total);
-    a.y -= m.ny * m.depth * (mb / total);
-    b.x += m.nx * m.depth * (ma / total);
-    b.y += m.ny * m.depth * (ma / total);
+    const ax = a.x,
+      ay = a.y,
+      bx = b.x,
+      by = b.y,
+      avx = a.vx,
+      avy = a.vy,
+      bvx = b.vx,
+      bvy = b.vy;
+    // in the knock itself a bumper car counts as far heavier than what it meets (systems/Bumpers.ts)
+    const ka = bumpWeight(a, ma, b, mb),
+      kb = bumpWeight(b, mb, a, ma);
+    const ia = ka === ma ? a.inertia : (a.inertia * ka) / a.mass,
+      ib = kb === mb ? b.inertia : (b.inertia * kb) / b.mass;
+    a.x -= m.nx * m.depth * (kb / (ka + kb));
+    a.y -= m.ny * m.depth * (kb / (ka + kb));
+    b.x += m.nx * m.depth * (ka / (ka + kb));
+    b.y += m.ny * m.depth * (ka / (ka + kb));
 
     const rax = cx - a.x,
       ray = cy - a.y,
@@ -439,20 +460,22 @@ export class PhysicsSystem {
       intoB = -(vbx * m.nx + vby * m.ny);
     const ran = rax * m.ny - ray * m.nx,
       rbn = rbx * m.ny - rby * m.nx;
-    const denom = 1 / ma + 1 / mb + (ran * ran) / a.inertia + (rbn * rbn) / b.inertia;
-    const j = (-(1 + 0.25) * vn) / denom;
-    this.impulse(a, -j * (a.mass / ma), m.nx, m.ny, rax, ray);
-    this.impulse(b, j * (b.mass / mb), m.nx, m.ny, rbx, rby);
+    const denom = 1 / ka + 1 / kb + (ran * ran) / ia + (rbn * rbn) / ib;
+    const j = (partingSpeed(a, b, -vn, 0.25) - vn) / denom;
+    this.impulse(a, -j * (a.mass / ka), m.nx, m.ny, rax, ray);
+    this.impulse(b, j * (b.mass / kb), m.nx, m.ny, rbx, rby);
     const tx = -m.ny,
       ty = m.nx;
     const vt = rvx * tx + rvy * ty;
     const rat = rax * ty - ray * tx,
       rbt = rbx * ty - rby * tx;
-    const jt = clamp(-vt / (1 / ma + 1 / mb + (rat * rat) / a.inertia + (rbt * rbt) / b.inertia), -0.3 * j, 0.3 * j);
-    this.impulse(a, -jt * (a.mass / ma), tx, ty, rax, ray);
-    this.impulse(b, jt * (b.mass / mb), tx, ty, rbx, rby);
+    const jt = clamp(-vt / (1 / ka + 1 / kb + (rat * rat) / ia + (rbt * rbt) / ib), -0.3 * j, 0.3 * j);
+    this.impulse(a, -jt * (a.mass / ka), tx, ty, rax, ray);
+    this.impulse(b, jt * (b.mass / kb), tx, ty, rbx, rby);
 
     const impact = -vn;
+    throwAstray(a, b, bvx, bvy, bx, by, impact);
+    throwAstray(b, a, avx, avy, ax, ay, impact);
     const angle = Math.atan2(m.ny, m.nx);
     this.reportHit(a, b, impact, intoA > intoB);
     this.reportHit(b, a, impact, intoB > intoA);
@@ -461,14 +484,15 @@ export class PhysicsSystem {
     const sa = this.mode === 'world' ? g.driverOf(a) : null,
       sb = this.mode === 'world' ? g.driverOf(b) : null;
     if (this.mode === 'world') {
-      // each car's metal is pushed in toward its own middle, the lighter car's more
-      g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
-      g.carDamage.dent(b, cx, cy, m.nx, m.ny, ((impact / M) * 2 * ma) / total);
+      const soft = spares(a, b, g.time);
+      // each car's metal is pushed in toward its own middle, the lighter car's more (a motorbike goes down)
+      if (!soft || a.def.bike) g.carDamage.dent(a, cx, cy, -m.nx, -m.ny, ((impact / M) * 2 * mb) / total);
+      if (!soft || b.def.bike) g.carDamage.dent(b, cx, cy, m.nx, m.ny, ((impact / M) * 2 * ma) / total);
     }
     if (impact > 3.5 * M && this.mode === 'world') {
       const base = (impact / M - 3.5) * 1.3 + 1;
-      g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
-      g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
+      if (!spared(a, g.time)) g.carDamage.damage(a, (base * mb) / total * 2, sb, 'crash');
+      if (!spared(b, g.time)) g.carDamage.damage(b, (base * ma) / total * 2, sa, 'crash');
       const driver = sa ?? sb;
       if (driver) {
         const other = sa ? b : a;
@@ -552,7 +576,7 @@ export class PhysicsSystem {
       }
       for (const s of g.slots) {
         const p = s.player;
-        if (!p.vehicle && !p.dead && !p.indoor) this.pushOut(v, p);
+        if (!p.vehicle && !p.dead && !p.indoor && !aloft(p)) this.pushOut(v, p);
       }
     }
   }

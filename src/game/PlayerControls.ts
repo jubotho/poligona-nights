@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { MAP_ZOOM } from '../data/map';
-import { LOOK_PITCH_LIMIT } from '../data/views';
+import { AIM, LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
 import { noseUp } from '../entities/flight';
 import { aimAt } from '../entities/hose';
@@ -70,7 +70,7 @@ export class PlayerControls {
     if (inp.pressed('pause')) {
       if (s.photo.open) s.photo.close();
       else if (s.mapOpen) s.mapOpen = false;
-      else if (s.page.open) s.page.close();
+      else if (s.page.open) s.page.back();
       else if (s.state === 'paused') {
         s.state = 'playing';
         inp.lockPointer();
@@ -95,6 +95,8 @@ export class PlayerControls {
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
       else if (choice === 'diag') s.ui.diag = !s.ui.diag;
+      else if (choice === 'ice') this.intend({ do: 'icePlay', on: !s.icePlay });
+      else if (choice === 'tag') this.intend({ do: 'tag' });
       else if (choice === 'time' && !s.g.shared) s.g.clock.next();
       if (choice) s.audio.uiSelect();
       this.tellHalted();
@@ -137,6 +139,9 @@ export class PlayerControls {
     if (inp.pressed('interact')) this.intend({ do: 'interact' });
     if (inp.pressed('action') && !p.vehicle) this.intend({ do: 'jump' });
     if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });
+    if (inp.pressed('radio') && s.driving?.def.radio) this.intend({ do: 'radio' });
+    if (inp.pressed('arm') && !p.vehicle && s.arsenal.owned.length > 1) this.intend({ do: 'arm' });
+    if (inp.pressed('warm') && s.arsenal.cups > 0) this.intend({ do: 'warm' });
     if (!inp.pointerLocked && m.pressed) {
       // a click captures the mouse
       inp.lockPointer();
@@ -193,10 +198,18 @@ export class PlayerControls {
       fy = Math.sin(p.lookYaw);
     const c = s.camera.screenToWorld(s.camera.viewW / 2, s.camera.viewH / 2);
     const along = (c.x - f.x) * fx + (c.y - f.y) * fy;
-    // looking at your feet or the sky: aim straight ahead instead
-    const ok = along > 3 * M && along < 90 * M;
-    p.aimX = ok ? c.x : f.x + fx * 30 * M;
-    p.aimY = ok ? c.y : f.y + fy * 30 * M;
+    const { near, far } = AIM;
+    if (along > near * M && along < far * M) {
+      p.aimX = c.x;
+      p.aimY = c.y;
+    } else {
+      // at your feet or at the sky: straight ahead, under the middle of the screen (the camera stands over a shoulder)
+      const d = (p.lookPitch < 0 && along <= near * M ? near : far) * M;
+      const view = s.views.current;
+      const side = v || view.rig !== 'shoulder' ? 0 : view.foot.side * M;
+      p.aimX = f.x + fx * d - fy * side;
+      p.aimY = f.y + fy * d + fx * side;
+    }
   }
 
   /** Inside the fixed step: held direction keys move the player or drive the car. */
@@ -211,6 +224,7 @@ export class PlayerControls {
     const x = locked ? 0 : stick || wheel ? inp.stick.x : (inp.isDown('right') ? 1 : 0) - (inp.isDown('left') ? 1 : 0);
     const y = locked ? 0 : stick ? inp.stick.y : (inp.isDown('down') ? 1 : 0) - (inp.isDown('up') ? 1 : 0);
     const v = s.driving;
+    p.wantFire = !locked && !p.vehicle && inp.isDown('fire');
     if (p.vehicle && !v) {
       // riding with someone: they drive
       p.moveX = p.moveY = 0;

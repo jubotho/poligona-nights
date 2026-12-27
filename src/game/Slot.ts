@@ -1,3 +1,4 @@
+import { DailyPaper } from './DailyPaper';
 import { DistrictNotice } from './DistrictNotice';
 import type { AudioSynth } from '../core/AudioSynth';
 import { Camera, viewCone } from '../core/Camera';
@@ -9,6 +10,7 @@ import type { SaveStats } from '../core/SaveSystem';
 import type { Vec2 } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { IntelMarker } from '../entities/Entity';
+import { letGo, letGoPerson, ownedBy } from '../entities/ownership';
 import { Player } from '../entities/Player';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
@@ -16,6 +18,8 @@ import { DialogSystem } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import { allDialogs } from '../systems/shopDialog';
 import { WantedSystem } from '../systems/WantedSystem';
+import { PoliceRadio } from './PoliceRadio';
+import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
 import { Gps } from './Gps';
@@ -33,6 +37,7 @@ import { Session } from './Session';
 import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
+import { Arsenal } from './Arsenal';
 import { PausePage } from './PausePage';
 import { Profile } from './Profile';
 import { Whereabouts } from './Whereabouts';
@@ -80,6 +85,8 @@ export class Slot {
   readonly wanted: WantedSystem;
   /** People on the street who have a small job for this player (made up from src/data/jobs.ts). */
   readonly encounters: Encounters;
+  /** The daily paper: its five missions, which of them they did, their stamps. */
+  readonly daily: DailyPaper;
   /** Naming the neighbourhood they come into. */
   readonly districtNotice: DistrictNotice;
   readonly controls: PlayerControls;
@@ -99,6 +106,10 @@ export class Slot {
   /** The view the player picked (V): first or third person; the views offered depend on the device. */
   readonly views: Views;
   readonly presentation: Presentation;
+  /** The radio of the car they are in. */
+  readonly radio: CarRadio;
+  /** The police radio, heard in the car while they are chased. */
+  readonly policeRadio: PoliceRadio;
   /** Photo mode: the camera round the hero, the shutter (the view and the commands only). */
   readonly photo: PhotoMode;
   /** The monuments in their pictures: found, and told of (`game/Sightseeing.ts`). */
@@ -115,6 +126,21 @@ export class Slot {
   readonly profile: Profile;
   /** Where they are, for the save, and back there from one. */
   readonly whereabouts: Whereabouts;
+  /** Their throwers of frost: snowballs, later blasters (`game/Arsenal.ts`). */
+  readonly arsenal: Arsenal;
+  /** They play with ice with other players: another who does may freeze them, and they them (pause → ЛЕД; kept in the save's flags). */
+  get icePlay(): boolean {
+    return this.flags['icePlay'] === true;
+  }
+  set icePlay(on: boolean) {
+    if (on) this.flags['icePlay'] = true;
+    else delete this.flags['icePlay'];
+  }
+  /** Their team in a round of freeze tag (0: in none; `systems/FreezeTag.ts`), and the round's score as told (a browser). */
+  tagTeam = 0;
+  tagScore: [number, number, number, number, number, number] | null = null;
+  /** How much of a hit's cold gets through to them (a warm jacket: less). */
+  coldTaken = 1;
 
   state: GameState = 'menu';
   mapOpen = false;
@@ -164,20 +190,24 @@ export class Slot {
     this.touchControls = new TouchControls(this);
     this.session = new Session(this);
     this.presentation = new Presentation(this);
+    this.radio = new CarRadio(this);
+    this.policeRadio = new PoliceRadio(this);
     this.photo = new PhotoMode(this);
     this.sightseeing = new Sightseeing(this);
     this.sightHint = new SightHint(this);
     this.story = new StoryHost(this);
     this.wanted = new WantedSystem(this);
-    this.quests = new QuestSystem(this.story);
+    this.quests = new QuestSystem(this.story, g.story);
     this.dialog = new DialogSystem(this.story, allDialogs());
     this.encounters = new Encounters(this);
+    this.daily = new DailyPaper(this);
     this.districtNotice = new DistrictNotice(this);
     this.tally = new Tally(this);
     this.achievements = new Achievements(this);
     this.page = new PausePage(this);
     this.profile = new Profile(this);
     this.whereabouts = new Whereabouts(this);
+    this.arsenal = new Arsenal(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -192,6 +222,7 @@ export class Slot {
     if (this.quests.active) this.quests.fail('');
     this.release();
     this.encounters.reset();
+    this.daily.reset();
     this.districtNotice.reset();
     this.wanted.clear();
     this.messages.clear();
@@ -200,6 +231,7 @@ export class Slot {
     this.income.reset();
     this.garage.reset();
     this.whereabouts.reset();
+    this.arsenal.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));
@@ -215,6 +247,8 @@ export class Slot {
     this.ui.mapCy = p.y;
     this.vehicleUse.parkHomeCar();
     if (WORLD_CONFIG.starterVehicle.startInside && this.vehicleUse.homeCar) this.vehicleUse.enter(this.vehicleUse.homeCar);
+    this.vehicleUse.besideCar = null;
+    this.vehicleUse.parkBesideCar();
   }
 
   /**
@@ -231,24 +265,20 @@ export class Slot {
       this.player.vehicle = null;
     }
     for (const o of g.vehicles) {
-      if (o.owner !== this.id) continue;
-      o.owner = 0;
+      if (!ownedBy(o, this)) continue;
+      letGo(o);
       if (o.brain?.kind === 'pursuit') o.brain.state = o.brain.state === 'deployed' ? 'deployed' : 'leaving';
       else if (o.driver !== 'player') o.alive = false;
       o.persistent = false;
-      o.tag = '';
     }
     for (const n of g.npcs) {
       if (n.hails === this.id) n.hails = 0;
-      if (n.owner !== this.id) continue;
-      n.owner = 0;
-      n.tag = '';
+      if (!ownedBy(n, this)) continue;
+      letGoPerson(n);
       n.talk = '';
-      n.brain = 'civilian';
       n.state = 'walk';
-      n.fading = true;
     }
-    g.pickups = g.pickups.filter((pk) => pk.owner !== this.id);
+    g.pickups = g.pickups.filter((pk) => !ownedBy(pk, this));
   }
 
   // =================================================================== step
@@ -262,6 +292,7 @@ export class Slot {
     } else {
       // out of the action (the menu; paused, on the map or taking a picture in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
+      p.wantFire = false;
       const v = this.driving;
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;
@@ -302,7 +333,9 @@ export class Slot {
     this.wanted.update(dt);
     this.quests.update(dt);
     this.encounters.update(dt);
+    this.daily.update(dt);
     this.districtNotice.update(dt);
+    this.arsenal.update(dt);
     this.interaction.collectPickups();
     this.interaction.updatePrompt();
     this.interaction.updatePhones();

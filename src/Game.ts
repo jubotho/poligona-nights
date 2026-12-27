@@ -1,3 +1,5 @@
+import { DAILY_ISSUES } from './data/daily';
+import type { DailyIssue } from './data/daily';
 import type { AudioSynth } from './core/AudioSynth';
 import { EventBus } from './core/EventBus';
 import type { GameEvents } from './core/EventBus';
@@ -5,6 +7,8 @@ import { M, Rng, dist } from './core/math';
 import type { Vec2 } from './core/math';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
+import type { StoryQuestDef } from './data/quests';
+import { storyOn } from './systems/QuestSystem';
 import { getVehicle } from './data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from './data/world';
 import type { Payphone, Pickup } from './entities/Entity';
@@ -21,6 +25,9 @@ import { Hoses } from './systems/Hoses';
 import { PedestrianSystem } from './systems/PedestrianSystem';
 import { PhysicsSystem } from './systems/PhysicsSystem';
 import { Routes } from './systems/Routes';
+import { FreezeTag } from './systems/FreezeTag';
+import { Ice } from './systems/Ice';
+import { Shots } from './systems/Shots';
 import { DayClock } from './systems/DayClock';
 import { Airfield } from './systems/Airfield';
 import { TrafficSystem } from './systems/TrafficSystem';
@@ -29,6 +36,7 @@ import { Rooms } from './world/Rooms';
 import type { RoomTold } from './world/Rooms';
 import { Sights } from './world/Sights';
 import { AchievementBook } from './game/AchievementBook';
+import { CityGoal } from './game/CityGoal';
 import type { SightsTold } from './world/Sights';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
@@ -80,6 +88,11 @@ export class Game {
   npcs: Npc[] = [];
   pickups: Pickup[] = [];
   payphones: Payphone[] = [];
+  /**
+   * The story missions this world plays, in their order: those whose `needs` its map holds
+   * (`storyOn`). A browser is told them by their payphones, as it holds only part of the map.
+   */
+  story: StoryQuestDef[] = [];
 
   // ---- world systems
   readonly physics: PhysicsSystem;
@@ -93,6 +106,12 @@ export class Game {
   /** The fire brigade's calls and engines, and the water of every roof cannon. */
   readonly brigade: FireBrigade;
   readonly hoses: Hoses;
+  /** Every snowball and bolt of frost in the air (`systems/Shots.ts`). */
+  readonly shots: Shots;
+  /** Ice on the road, and cars whose engine is frozen. */
+  readonly ice: Ice;
+  /** A round of freeze tag between players who play with ice. */
+  readonly freezeTag: FreezeTag;
   /** The rooms behind real doors, placed in their buildings. */
   readonly rooms: Rooms;
   /** The hour: day and night, five minutes each (`src/data/timeOfDay.ts`). */
@@ -109,6 +128,10 @@ export class Game {
   readonly sights: Sights;
   /** Every achievement, the written and those made from the map (`game/AchievementBook.ts`); each player's are `slot.achievements`. */
   readonly achievements: AchievementBook;
+  /** The issue of the daily paper on the street, the same for everyone (`game/DailyPaper.ts`). */
+  issue: DailyIssue = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
+  /** What the whole city does together today (`game/CityGoal.ts`). */
+  readonly city = new CityGoal(this);
 
   /** Simulation time in seconds. */
   time = 0;
@@ -144,15 +167,20 @@ export class Game {
     this.carDamage = new CarDamage(this);
     this.brigade = new FireBrigade(this);
     this.hoses = new Hoses(this);
+    this.shots = new Shots(this);
+    this.ice = new Ice(this);
+    this.freezeTag = new FreezeTag(this);
     this.traffic = new TrafficSystem(this);
     this.airfield = new Airfield(this);
     this.peds = new PedestrianSystem(this);
 
     if (told) {
       this.payphones = told.payphones;
+      this.story = QUESTS.filter((q) => told.payphones.some((p) => p.questId === q.id));
       return;
     }
-    for (const q of QUESTS) {
+    this.story = storyOn((spec) => world.locate(spec));
+    for (const q of this.story) {
       const a = world.resolveAnchor(q.payphone);
       this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label });
     }
@@ -248,6 +276,9 @@ export class Game {
     this.vehicles = [];
     this.npcs = [];
     this.pickups = [];
+    this.shots.list.length = 0;
+    this.ice.reset();
+    this.freezeTag.reset();
     this.fx.clear();
     for (const s of this.world.parkingSpots) s.used = false;
 
@@ -261,6 +292,13 @@ export class Game {
     this.traffic.prefill(start);
     this.rebuildGrids();
     this.peds.prefill(start);
+  }
+
+  /** A new issue of the daily paper comes out, for everyone at once. */
+  publish(issue: DailyIssue): void {
+    this.issue = issue;
+    this.city.turn();
+    for (const s of this.slots) s.daily.turn();
   }
 
   // ============================================================== simulation
@@ -282,6 +320,9 @@ export class Game {
     this.traffic.update(dt);
     this.airfield.update(dt);
     this.hoses.update(dt);
+    this.shots.update(dt);
+    this.ice.update(dt);
+    this.freezeTag.update();
     this.physics.step(dt);
     for (const s of this.slots) s.follow();
     this.carDamage.update(dt);

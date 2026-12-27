@@ -3,6 +3,8 @@ import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
 import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
+import { openTo } from '../entities/ownership';
+import { aloft } from '../entities/parachute';
 import type { Slot } from './Slot';
 
 /** Reach for each kind of thing the player can use with the interact key. */
@@ -37,6 +39,22 @@ export class Interaction {
     return best;
   }
 
+  /**
+   * The payphone at hand, unless someone to talk to stands nearer, or stands by a phone that
+   * cannot be answered (its line busy during a job, or dead): a phone beside a job's person must
+   * not hide them.
+   */
+  private phoneFirst(street: boolean): Payphone | null {
+    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    if (!ph) return null;
+    const t = this.nearestTalker(TALK_REACH);
+    if (!t) return ph;
+    const p = this.s.player;
+    const q = this.s.quests.story(ph.questId);
+    const answers = !!q && this.s.quests.isAvailable(q.id);
+    return !answers || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
+  }
+
   private nearestTalker(maxDist: number): Npc | null {
     const p = this.s.player;
     for (const n of this.s.g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
@@ -47,7 +65,7 @@ export class Interaction {
 
   /** What talking to them starts: their own conversation (a seller's shop), or the quest's; nothing with another player's people. */
   private dialogOf(n: Npc): string | null {
-    if (n.owner && n.owner !== this.s.id) return null;
+    if (!openTo(n, this.s)) return null;
     return n.talk || (n.tag ? this.s.quests.dialogFor(n.tag) : null);
   }
 
@@ -64,10 +82,10 @@ export class Interaction {
     this.prompt = '';
     if (p.dead || s.dialog.active || p.vehicle) return;
     const street = !p.indoor;
-    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    const ph = this.phoneFirst(street);
     if (ph) {
       const q = s.quests.byId(ph.questId);
-      const text = s.quests.active
+      const text = s.quests.active && !s.quests.active.def.yields
         ? TEXT.prompt.lineBusy
         : q && s.quests.isAvailable(q.id)
           ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
@@ -101,8 +119,10 @@ export class Interaction {
       s.vehicleUse.leave();
       return;
     }
+    // under a parachute: nothing on the street is in reach yet
+    if (aloft(p)) return;
     const street = !p.indoor;
-    const ph = street ? this.nearestPhone(PHONE_REACH) : null;
+    const ph = this.phoneFirst(street);
     if (ph) {
       const q = s.quests.story(ph.questId);
       if (q && s.quests.isAvailable(q.id)) {
@@ -136,7 +156,7 @@ export class Interaction {
     const s = this.s;
     const next = s.quests.nextStoryQuest();
     this.rings.clear();
-    if (s.quests.active || !next) return;
+    if (!next || !s.quests.isAvailable(next.id)) return;
     for (const ph of s.g.payphones) if (next.id === ph.questId) this.rings.add(ph.id);
   }
 
@@ -147,7 +167,7 @@ export class Interaction {
     const p = s.player;
     const body = s.focus();
     for (const pk of g.pickups) {
-      if (!pk.active || (pk.owner && pk.owner !== s.id)) continue;
+      if (!pk.active || !openTo(pk, s)) continue;
       const reach = p.vehicle ? p.vehicle.halfW + 1.2 * M : 1.5 * M;
       if (p.dead || p.indoor || dist(pk.x, pk.y, body.x, body.y) > reach) continue;
       const e = pk.def.effect;

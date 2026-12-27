@@ -10,7 +10,7 @@ import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { Action } from '../src/data/actions';
 import type { DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
-import { QUESTS } from '../src/data/quests';
+import { QUESTS, QUEST_MEMORY, QUEST_TUNING } from '../src/data/quests';
 import type { QuestDef, StoryQuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
@@ -18,7 +18,14 @@ import type { Vehicle } from '../src/entities/Vehicle';
 import { ACTIONS } from '../src/game/Actions';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
-import { QuestSystem, STEP_HANDLERS } from '../src/systems/QuestSystem';
+import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
+import { questProblems } from '../src/systems/quest/check';
+import { recallSets, remembering, remembers } from '../src/systems/quest/memory';
+import { questWays } from '../src/systems/quest/ways';
+import { EXAMPLES } from '../scripts/writers/daily/examples';
+import { AIRPORTS } from '../src/data/airports';
+import mapArea from '../src/data/mapArea.json';
+import { project, projectBBox } from '../src/world/GeoProjection';
 import type { QuestHost, TaggedState } from '../src/systems/QuestSystem';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -32,7 +39,7 @@ const fakeVehicle = (tag: string, type: string): Vehicle => ({ tag, def: { id: t
 /** Minimal world: anchors map `rel` (u, v) to (u, v) × 1000 px. */
 class FakeHost implements QuestHost {
   bus = new EventBus<GameEvents>();
-  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0 };
+  player = { x: 0, y: 0, speed: 0, vehicleTag: '', vehicleType: '', look: 0, height: 0 };
   wanted = 0;
   actions: Action[] = [];
   entities = new Map<string, TaggedState>();
@@ -51,6 +58,7 @@ class FakeHost implements QuestHost {
   }
   runAction(action: Action): void {
     this.actions.push(action);
+    if (action.do === 'note') this.quests?.note(action.fact);
   }
   questPlayer(): typeof this.player {
     return this.player;
@@ -61,15 +69,38 @@ class FakeHost implements QuestHost {
   tagged(tag: string): TaggedState {
     return this.entities.get(tag) ?? { exists: false, alive: false, x: 0, y: 0 };
   }
+  /** What the save remembers (`recalls`). */
+  memory = '';
+  remembers(key: string): boolean {
+    return remembers(this.memory, key);
+  }
+  remember(id: string, ending: string): void {
+    this.memory = remembering(this.memory, id, ending);
+  }
+  /** Things lying about, by tag (`COLLECT`). */
+  things = new Map<string, { x: number; y: number }[]>();
+  everyTagged(tag: string): TaggedState[] {
+    return (this.things.get(tag) ?? []).map((t) => ({ exists: true, alive: true, ...t }));
+  }
   passengerTags(): string[] {
     return this.passengers;
   }
   claimPlayerVehicle(tag: string): void {
     this.player.vehicleTag = tag;
   }
-  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
-    this.ended.push({ id: quest.id, result, reward, reason });
+  /** The pictures taken see whatever stands within `seen` px of the camera. */
+  seen = 0;
+  inPicture(camera: { x: number; y: number }, x: number, y: number): boolean {
+    return Math.hypot(camera.x - x, camera.y - y) <= this.seen;
   }
+  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string, said: string): void {
+    this.ended.push({ id: quest.id, result, reward, reason });
+    this.said = said;
+  }
+  /** The giver's last words of the quest that ended last. */
+  said = '';
+  /** Runs a `note` as the game does (the other verbs are only kept in `actions`). */
+  quests: QuestSystem | null = null;
   moveTo(u: number, v: number): void {
     this.player.x = u * 1000;
     this.player.y = v * 1000;
@@ -461,11 +492,630 @@ describe('QuestSystem state machine', () => {
     expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.broken });
   });
 
+  it('counts the knocks of a fragile load only from the step it is taken in', () => {
+    const go = { type: 'GO_TO_LOCATION', at: at(0, 0), radius: 5, text: '' } as const;
+    const qs = new QuestSystem(host, [quest('q', [go, { ...go, at: at(1, 0) }], { fragile: { knocks: 0, speed: 5, from: 1 } })]);
+    const knock = (): void => host.bus.emit('VEHICLE_HIT', { vehicle: { driver: 'player' } as unknown as Vehicle, speed: 9 });
+    host.moveTo(0.5, 0);
+    qs.start('q');
+    knock();
+    expect(qs.active!.knocks).toBe(0);
+    host.moveTo(0, 0);
+    tick(qs);
+    expect(qs.active!.index).toBe(1);
+    knock();
+    expect(host.ended[0]!.reason).toBe(TEXT.mission.broken);
+  });
+
+  it('hides a riddle\'s place: no marker, how warm you are, the clues one by one, then the marker', () => {
+    const qs = new QuestSystem(host, [quest('riddle', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, hidden: true, clues: ['първа', 'втора'], text: 'Намери го' }])]);
+    qs.start('riddle');
+    const every = QUEST_TUNING.hidden.clueEvery;
+    host.moveTo(0, 0); // 1000 px = 71 m away
+    qs.update(1 / 60);
+    expect(qs.marker()).toBeNull();
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.heat[1]);
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.active!.hint).toBe(`${TEXT.mission.hints.heat[1]} · първа`);
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.active!.hint).toContain('втора');
+    expect(qs.marker()).toBeNull();
+    for (let t = 0; t < every; t += 1) qs.update(1);
+    expect(qs.marker()).not.toBeNull();
+    host.moveTo(1, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('counts an arrival only on foot, or only in the kind of vehicle asked for', () => {
+    const qs = new QuestSystem(host, [
+      quest('walk', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, onFoot: true, text: '' }]),
+      quest('van', [{ type: 'GO_TO_LOCATION', at: at(1, 0), radius: 5, by: ['van', 'truck'], text: '' }]),
+    ]);
+    const p = host.player as typeof host.player & { inVehicle?: boolean; vehicleClass?: string };
+    host.moveTo(1, 0);
+    p.inVehicle = true;
+    p.vehicleClass = 'car';
+    qs.start('walk');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.onFoot);
+    p.inVehicle = false;
+    p.vehicleClass = '';
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+    qs.start('van');
+    p.inVehicle = true;
+    p.vehicleClass = 'car';
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.by(['бус', 'камион']));
+    p.vehicleClass = 'van';
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('warns over a speed limit, then fails the strike after the ones it forgives', () => {
+    const qs = new QuestSystem(host, [quest('slow', [{ type: 'GO_TO_LOCATION', at: at(9, 9), maxKmh: 40, text: '' }])]);
+    qs.start('slow');
+    host.player.speed = (50 / 3.6) * M; // 50 km/h
+    const T = QUEST_TUNING.speeding;
+    for (let k = 0; k < T.strikes; k++) {
+      for (let t = 0; t < T.strike + 0.1; t += 0.1) qs.update(0.1);
+      expect(qs.active, `strike ${k + 1} only warns`).not.toBeNull();
+      expect(qs.active!.hint).toContain('40 км/ч');
+    }
+    host.player.speed = (30 / 3.6) * M;
+    for (let t = 0; t < 10; t += 0.1) qs.update(0.1); // slow again: nothing more
+    expect(qs.active).not.toBeNull();
+    host.player.speed = (50 / 3.6) * M;
+    for (let t = 0; t < T.strike + 0.2; t += 0.1) qs.update(0.1);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.tooFast });
+  });
+
+  it('PHOTO_OF is done by a picture with the place in it, and says so when it is not', () => {
+    const qs = new QuestSystem(host, [quest('pic', [{ type: 'PHOTO_OF', at: at(1, 0), radius: 50, text: '' }])]);
+    qs.start('pic');
+    host.seen = 300;
+    const camera = (x: number): { camera: { x: number; y: number; up: number; yaw: number; pitch: number; eye: { x: number; y: number } } } => ({ camera: { x, y: 0, up: 1.6, yaw: 0, pitch: 0, eye: { x, y: 0 } } });
+    host.bus.emit('PHOTO_TAKEN', camera(0)); // 1000 px off
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.notInPicture);
+    host.bus.emit('PHOTO_TAKEN', camera(800));
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('VISIT_ALL takes its stops in any order, pointing at the nearest left', () => {
+    const qs = new QuestSystem(host, [quest('round', [{ type: 'VISIT_ALL', stops: [at(1, 0), at(2, 0), at(3, 0)], radius: 5, text: '' }])]);
+    qs.start('round');
+    host.moveTo(3, 0);
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.marker()).toMatchObject({ x: 2000, y: 0 });
+    host.moveTo(1, 0);
+    qs.update(1 / 60);
+    expect(qs.marker()).toMatchObject({ x: 2000, y: 0 });
+    host.moveTo(2, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+  });
+
+  it('FOLLOW puts a driver in the car, sends it off once you are near in a car, and loses you when you fall behind', () => {
+    const p = host.player as typeof host.player & { vehicleClass?: string };
+    const follow = quest('tail', [{ type: 'FOLLOW', tag: 'taxi', at: at(5, 0), radius: 70, text: '' }]);
+    const qs = new QuestSystem(host, [follow]);
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0 });
+    qs.start('tail');
+    qs.update(1 / 60);
+    // its driver gets in and waits at the wheel
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'taxi', wait: true });
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    const n = host.actions.length;
+    qs.update(1 / 60);
+    expect(host.actions).toHaveLength(n); // on foot: it waits
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.reachCar);
+    p.vehicleClass = 'car';
+    qs.update(1 / 60);
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'taxi' });
+    expect(host.actions.at(-1)).not.toHaveProperty('wait');
+    // it drives on, the player stays behind
+    host.entities.set('taxi', { exists: true, alive: true, x: 2000, y: 0, errand: true });
+    for (let t = 0; t < QUEST_TUNING.follow.lose + 1; t += 0.5) qs.update(0.5);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.lostCar });
+    // the player takes the taxi itself: it was someone else's
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    qs.start('tail');
+    qs.update(1 / 60);
+    host.entities.set('taxi', { exists: true, alive: true, x: 0, y: 0, byPlayer: true });
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.tookCar });
+    // again, keeping up all the way to where it stops
+    host.entities.set('taxi', { exists: true, alive: true, x: 300, y: 0, errand: true });
+    qs.start('tail');
+    qs.update(1 / 60);
+    host.entities.set('taxi', { exists: true, alive: true, x: 5000, y: 0, errand: true });
+    host.moveTo(4.5, 0);
+    qs.update(1 / 60);
+    expect(qs.active).toBeNull();
+    expect(host.ended.at(-1)!.result).toBe('completed');
+  });
+
+  it('RACE counts down beside the rival, and the first to the finish wins', () => {
+    const race = quest('race', [{ type: 'RACE', tag: 'rival', at: at(5, 0), radius: 10, text: '' }]);
+    const qs = new QuestSystem(host, [race]);
+    host.entities.set('rival', { exists: true, alive: true, x: 100, y: 0, errand: true });
+    qs.start('race');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.count(QUEST_TUNING.race.count));
+    for (let t = 0; t < QUEST_TUNING.race.count + 0.2; t += 0.1) qs.update(0.1);
+    expect(host.actions.at(-1)).toMatchObject({ do: 'drive', tag: 'rival' });
+    expect(qs.marker()).toMatchObject({ x: 5000, kind: 'place' });
+    // the rival gets there first
+    host.entities.set('rival', { exists: true, alive: true, x: 5000, y: 0, errand: true });
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)).toMatchObject({ result: 'failed', reason: TEXT.mission.lostRace });
+    // the player does
+    host.entities.set('rival', { exists: true, alive: true, x: 100, y: 0, errand: true });
+    host.moveTo(0, 0);
+    qs.start('race');
+    for (let t = 0; t < QUEST_TUNING.race.count + 0.2; t += 0.1) qs.update(0.1);
+    host.moveTo(5, 0);
+    qs.update(1 / 60);
+    expect(host.ended.at(-1)!.result).toBe('completed');
+  });
+
+  it('counts a step only high enough, or low enough, above the ground', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('fly', [
+        { type: 'GO_TO_LOCATION', text: 'take off', above: 60 },
+        { type: 'VISIT_ALL', text: 'low pass', stops: [at(1, 0)], radius: 50, below: 200 },
+      ]),
+    ]);
+    qs.start('fly');
+    host.player.height = 20;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(0);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.above(60));
+    host.player.height = 75;
+    qs.update(1 / 60);
+    expect(qs.active!.index).toBe(1);
+    // over the stop, but too high
+    host.moveTo(1, 0);
+    host.player.height = 400;
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.below(200));
+    host.player.height = 150;
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'fly', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE is done once the car burns out, telling whoever is still in it to get out', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('burn', [{ type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('burn');
+    qs.update(1 / 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.getOut);
+    expect(qs.marker()).toMatchObject({ x: 500, kind: 'vehicle' });
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    host.entities.set('jet', { exists: true, alive: false, x: 500, y: 0 });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'burn', result: 'completed' });
+  });
+
+  it('LEAVE_VEHICLE is done once the player is out of the vehicle, on the ground or under a parachute', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [quest('jump', [{ type: 'LEAVE_VEHICLE', text: 'jump', tag: 'jet' }])]);
+    host.entities.set('jet', { exists: true, alive: true, x: 500, y: 0 });
+    host.player.vehicleTag = 'jet';
+    qs.start('jump');
+    qs.update(1 / 60);
+    expect(qs.active).not.toBeNull();
+    expect(qs.marker()).toBeNull();
+    host.player.vehicleTag = '';
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'jump', result: 'completed' });
+  });
+
+  it('WRECK_VEHICLE also ends when water put the fire out, and a burning car in the spot is delivered', () => {
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, [
+      quest('land', [
+        { type: 'DELIVER_VEHICLE', text: 'land', tag: 'jet', at: at(1, 0), radius: 100 },
+        { type: 'WRECK_VEHICLE', text: 'run', tag: 'jet' },
+      ]),
+    ]);
+    host.player.vehicleTag = 'jet';
+    host.moveTo(1, 0);
+    host.player.speed = 30 * M;
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: true, spent: true });
+    qs.start('land');
+    qs.update(1 / 60);
+    // still rolling, but on fire in the spot: there
+    expect(qs.active!.index).toBe(1);
+    host.entities.set('jet', { exists: true, alive: true, x: 1000, y: 0, burning: false, spent: true });
+    qs.update(1 / 60);
+    expect(host.ended[0]).toMatchObject({ id: 'land', result: 'completed' });
+  });
+
+  it('plays a story mission only on a map that holds what it needs', () => {
+    const needs: AnchorSpec[] = [{ kind: 'airport', airport: 'sofia', spot: 'apron' }];
+    const list = [quest('here', []), quest('airport', [], { needs }), quest('after', [])];
+    expect(storyOn(() => ({}), list).map((q) => q.id)).toEqual(['here', 'airport', 'after']);
+    expect(storyOn((spec) => (spec.kind === 'airport' ? null : {}), list).map((q) => q.id)).toEqual(['here', 'after']);
+    // the next one is the first of those this map plays
+    const host = new FakeHost();
+    const qs = new QuestSystem(host, storyOn((spec) => (spec.kind === 'airport' ? null : {}), list));
+    expect(qs.nextStoryQuest()!.id).toBe('here');
+    expect(qs.isAvailable('airport')).toBe(false);
+  });
+
   it('STEAL_VEHICLE with search rings where the car may be, not the car itself', () => {
     const qs = new QuestSystem(host, [quest('q', [{ type: 'STEAL_VEHICLE', at: at(1, 1), radius: 40, search: true, tag: 'car', text: 'find it' }])]);
     qs.start('q');
     host.entities.set('car', { exists: true, alive: true, x: 1010, y: 990 });
     expect(qs.marker()).toEqual({ x: 1000, y: 1000, radius: 40 * M, kind: 'place' });
+  });
+});
+
+describe('a quest that branches', () => {
+  let host: FakeHost;
+  beforeEach(() => {
+    host = new FakeHost();
+  });
+  const tick = (qs: QuestSystem, n = 1, dt = 1 / 60): void => {
+    for (let i = 0; i < n; i++) qs.update(dt);
+  };
+  const made = (def: StoryQuestDef): QuestSystem => {
+    const qs = new QuestSystem(host, [def]);
+    host.quests = qs;
+    qs.start(def.id);
+    return qs;
+  };
+  const go = (u: number, extra: Partial<QuestDef['steps'][number]> = {}): QuestDef['steps'][number] => ({ type: 'GO_TO_LOCATION', at: at(u, 0), radius: 5, text: `to ${u}`, ...extra }) as QuestDef['steps'][number];
+  /** Asks, then goes one of two ways, and both meet again at the end. */
+  const secret = quest('secret', [
+    { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'ask', text: 'talk' },
+    go(1, { if: 'told', onDone: [{ do: 'message', from: 'andy', text: 'home' }] }),
+    go(2, { unless: 'told' }),
+    go(3, { onStart: [{ do: 'message', from: 'andy', text: 'thanks', if: 'told' }, { do: 'message', from: 'andy', text: 'phew', unless: 'told' }] }),
+  ], { endings: [{ if: 'told', completeText: 'you told her', reward: 400 }] });
+  const ask: DialogTree = {
+    id: 'ask', start: 'a',
+    nodes: {
+      a: { speaker: 'andy', text: 'Where is he?', choices: [{ label: 'At the garages', tone: 'accept', effects: [{ do: 'note', fact: 'told' }], next: 'b' }, { label: 'No idea', tone: 'decline' }] },
+      b: { speaker: 'andy', text: 'I knew it.' },
+    },
+  };
+
+  it('plays only the steps of the answer given, runs only its actions, and ends as that answer ends', () => {
+    const qs = made(secret);
+    host.entities.set('maria', { exists: true, alive: true, x: 0, y: 0 });
+    qs.note('told'); // the answer's effect, as the talk runs it
+    host.bus.emit('DIALOG_ENDED', { dialog: 'ask', outcome: '' });
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 3'); // the other branch's step is passed over
+    expect(host.actions.filter((a) => a.do === 'message').map((a) => (a as { text: string }).text)).toEqual(['home', 'thanks']);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.ended).toEqual([{ id: 'secret', result: 'completed', reward: 400, reason: '' }]);
+    expect(host.said).toBe('you told her');
+  });
+
+  it('keeps to the plain steps and the plain end when nothing was noted', () => {
+    const qs = made(secret);
+    const ended: string[] = [];
+    host.bus.on('QUEST_COMPLETED', (e) => ended.push(e.ending));
+    host.entities.set('maria', { exists: true, alive: true, x: 0, y: 0 });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'ask', outcome: '' });
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 2');
+    host.moveTo(2, 0);
+    tick(qs);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.ended[0]).toMatchObject({ result: 'completed', reward: 1000 });
+    expect(host.said).toBe('done');
+    expect(ended).toEqual(['']);
+    expect(host.actions.map((a) => (a as { text?: string }).text)).toEqual(['phew']);
+  });
+
+  it('a step whose time runs out goes on with no clock when it says what happens instead', () => {
+    const qs = made(quest('late', [go(1, { within: 10, orElse: [{ do: 'note', fact: 'late' }, { do: 'message', from: 'andy', text: 'come anyway' }], text: 'go, {time}' })], { endings: [{ if: 'late', completeText: 'cold soup' }] }));
+    tick(qs, 60 * 11);
+    expect(qs.active).not.toBeNull();
+    expect(host.actions).toEqual([{ do: 'note', fact: 'late' }, { do: 'message', from: 'andy', text: 'come anyway' }]);
+    tick(qs, 60 * 30);
+    expect(qs.active, 'no clock any more').not.toBeNull();
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.said).toBe('cold soup');
+    expect(host.ended[0]).toMatchObject({ result: 'completed', reward: 1000 });
+  });
+
+  it('a speed limit broken once too often is forgiven the same way, once', () => {
+    const qs = made(quest('tray', [go(9, { maxKmh: 7, orElse: [{ do: 'note', fact: 'spilt' }] }), go(1, { maxKmh: 7 })]));
+    host.player.speed = (20 / 3.6) * M;
+    tick(qs, 60 * 20);
+    expect(qs.active!.facts).toEqual(['spilt']);
+    expect(qs.active!.hint).toBe(''); // no more warnings: the limit is off
+    host.moveTo(9, 0);
+    tick(qs);
+    expect(qs.active!.index).toBe(1);
+    tick(qs, 60 * 20); // the next step has a limit of its own and nothing instead
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.tooFast });
+  });
+
+  it('a fragile load that breaks is forgiven when it says what happens instead', () => {
+    const qs = made(quest('cake', [go(5)], { fragile: { knocks: 0, speed: 4, orElse: [{ do: 'note', fact: 'flat' }] }, endings: [{ if: 'flat', completeText: 'a pancake', reward: 100 }] }));
+    const knock = (): void => host.bus.emit('VEHICLE_HIT', { vehicle: { driver: 'player' } as unknown as Vehicle, speed: 9 });
+    knock();
+    knock();
+    expect(qs.active!.facts).toEqual(['flat']);
+    host.moveTo(5, 0);
+    tick(qs);
+    expect(host.said).toBe('a pancake');
+    expect(host.ended[0]!.reward).toBe(100);
+  });
+
+  it('ASK_ALL hears everyone in any order, pointing at the nearest left; who is gone has nothing more to say', () => {
+    const people = [{ tag: 'pena', dialog: 'd.pena' }, { tag: 'bobi', dialog: 'd.bobi', note: 'heard_bobi' }, { tag: 'sasho', dialog: 'd.sasho' }];
+    const qs = made(quest('ask', [{ type: 'ASK_ALL', people, text: 'ask them' }, go(1)]));
+    host.entities.set('pena', { exists: true, alive: true, x: 900, y: 0 });
+    host.entities.set('bobi', { exists: true, alive: true, x: 50, y: 0 });
+    host.entities.set('sasho', { exists: true, alive: true, x: 300, y: 0 });
+    expect(qs.marker()).toEqual({ x: 50, y: 0, radius: 0, kind: 'person' });
+    expect([qs.dialogFor('pena'), qs.dialogFor('bobi'), qs.dialogFor('nobody')]).toEqual(['d.pena', 'd.bobi', null]);
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.bobi', outcome: '' });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.bobi', outcome: '' }); // heard twice is heard once
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.active!.facts).toEqual(['heard_bobi']);
+    expect(qs.marker()).toEqual({ x: 300, y: 0, radius: 0, kind: 'person' });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.pena', outcome: '' });
+    tick(qs);
+    expect(qs.active!.index).toBe(0);
+    host.entities.delete('sasho');
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+  });
+
+  it('CHOOSE_ONE ends with the one the player talks to, and notes what that one stands for', () => {
+    const pick = quest('pick', [{ type: 'CHOOSE_ONE', people: [{ tag: 'bobi', dialog: 'it.bobi', note: 'right' }, { tag: 'sasho', dialog: 'it.sasho', note: 'wrong' }], text: 'who was it' }], {
+      endings: [{ if: 'right', completeText: 'it was him' }, { if: 'wrong', completeText: 'it was not him' }],
+    });
+    const qs = made(pick);
+    host.entities.set('bobi', { exists: true, alive: true, x: 500, y: 0 });
+    host.entities.set('sasho', { exists: true, alive: true, x: 100, y: 0 });
+    expect(qs.marker()).toEqual({ x: 100, y: 0, radius: 0, kind: 'person' });
+    expect(qs.dialogFor('sasho')).toBe('it.sasho');
+    tick(qs, 60);
+    expect(qs.active, 'it waits for the choice').not.toBeNull();
+    host.bus.emit('DIALOG_ENDED', { dialog: 'it.sasho', outcome: '' });
+    tick(qs);
+    expect(host.said).toBe('it was not him');
+    // each of them is a way through it, and both must be people put in the world, each with a talk of their own
+    const talks = Object.fromEntries(['it.bobi', 'it.sasho'].map((id) => [id, { id, start: 'a', nodes: { a: { speaker: 'andy', text: 'me?' } } }]));
+    expect(questWays(pick, talks).ways.map((w) => [w.who, w.ending])).toEqual([[{ 0: 0 }, 'right'], [{ 0: 1 }, 'wrong']]);
+    expect(questProblems(pick, talks, [['bobi', 'person']])).toEqual(["quests: 'pick' step 0 CHOOSE_ONE: people 'sasho' is nothing put in the world before it"]);
+    const alone = quest('alone', [{ type: 'CHOOSE_ONE', people: [{ tag: 'bobi', dialog: 'it.bobi' }], text: '' }]);
+    expect(questProblems(alone, talks, [['bobi', 'person']])).toEqual(["quests: 'alone' step 0 CHOOSE_ONE: nobody to choose between: two people or more"]);
+  });
+
+  it('COLLECT counts the things gathered, marks the nearest left, and is done when none lies about', () => {
+    const qs = made(quest('letters', [{ type: 'COLLECT', tag: 'letter', text: 'gather them' }, go(1)]));
+    host.things.set('letter', [{ x: 900, y: 0 }, { x: 40, y: 0 }, { x: 300, y: 0 }]);
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(0, 3));
+    expect(qs.marker()).toEqual({ x: 40, y: 0, radius: 2 * M, kind: 'place' });
+    const take = (i: number): void => {
+      host.things.get('letter')!.splice(i, 1);
+      host.bus.emit('PICKUP_COLLECTED', { kind: 'letter', id: '1', tag: 'letter' });
+    };
+    host.bus.emit('PICKUP_COLLECTED', { kind: 'cash', id: '9', tag: '' }); // something else found on the way
+    take(1);
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.marker()).toMatchObject({ x: 300 });
+    take(1);
+    take(0);
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    // with a ring to search, no thing is pointed at
+    const ring = made(quest('ring', [{ type: 'COLLECT', tag: 'letter', at: at(2, 0), radius: 30, search: true, text: '' }]));
+    host.things.set('letter', [{ x: 2010, y: 0 }]);
+    expect(ring.marker()).toEqual({ x: 2000, y: 0, radius: 30 * M, kind: 'place' });
+  });
+
+  it('CATCH sends them running, counts only on foot and within reach, and then they stand', () => {
+    const qs = made(quest('tag', [{ type: 'CATCH', tag: 'kolyo', text: 'catch him' }, go(1)]));
+    const p = host.player as typeof host.player & { inVehicle?: boolean };
+    host.entities.set('kolyo', { exists: true, alive: true, x: 20 * M, y: 0 });
+    tick(qs);
+    expect(host.actions).toEqual([{ do: 'runAway', tag: 'kolyo' }]);
+    expect(qs.marker()).toEqual({ x: 20 * M, y: 0, radius: 0, kind: 'person' });
+    p.inVehicle = true;
+    p.x = 19 * M;
+    tick(qs);
+    expect(qs.active!.index, 'a car never catches anyone').toBe(0);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.onFoot);
+    p.inVehicle = false;
+    p.x = 17 * M;
+    tick(qs);
+    expect(qs.active!.index).toBe(0);
+    p.x = 18.5 * M;
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    expect(host.actions.at(-1)).toEqual({ do: 'stay', tag: 'kolyo' });
+  });
+
+  it('SHADOW sends them walking once the player is near; too near for long they notice, too far for long they are lost', () => {
+    const T = QUEST_TUNING.shadow;
+    const shadow = (extra: object = {}): QuestSystem => {
+      host = new FakeHost();
+      host.entities.set('gosho', { exists: true, alive: true, x: 0, y: 0 });
+      host.player.x = 60 * M;
+      return made(quest('shadow', [{ type: 'SHADOW', tag: 'gosho', at: at(1, 0), text: 'follow him', ...extra }, go(2)], { endings: [{ if: 'seen', completeText: 'he saw you' }] }));
+    };
+    let qs = shadow();
+    tick(qs, 30);
+    expect(host.actions).toEqual([]);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.comeNear);
+    host.player.x = 20 * M;
+    tick(qs);
+    expect(host.actions).toEqual([{ do: 'walk', tag: 'gosho', to: at(1, 0), pace: T.pace }]);
+    // a few steps behind: fine for as long as it takes
+    tick(qs, 60 * 20);
+    expect(qs.active!.index).toBe(0);
+    // on their heels: a warning, then they notice
+    host.player.x = 3 * M;
+    tick(qs, 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.tooClose);
+    tick(qs, 60 * T.seen);
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.noticed });
+    expect(host.actions.at(-1)).toEqual({ do: 'stay', tag: 'gosho' });
+
+    // far behind for longer than it forgives: lost
+    qs = shadow();
+    host.player.x = 20 * M;
+    tick(qs);
+    host.player.x = 90 * M;
+    tick(qs, 60 * (T.lose + 1));
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.lostPerson });
+
+    // with an orElse, being noticed only ends the step and is noted
+    qs = shadow({ orElse: [{ do: 'note', fact: 'seen' }] });
+    host.player.x = 20 * M;
+    tick(qs);
+    host.player.x = 2 * M;
+    tick(qs, 60 * (T.seen + 1));
+    expect(qs.objectiveText()).toBe('to 2');
+    host.moveTo(2, 0);
+    tick(qs);
+    expect(host.said).toBe('he saw you');
+
+    // kept behind them all the way: done when they arrive
+    qs = shadow();
+    host.player.x = 20 * M;
+    tick(qs);
+    host.entities.set('gosho', { exists: true, alive: true, x: 1000 - M, y: 0 });
+    host.player.x = 1000 - 20 * M;
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 2');
+    expect(host.said).toBe('');
+  });
+
+  it('a race lost or a car lost from sight is forgiven too, when the step says what happens instead', () => {
+    const qs = made(quest('race', [{ type: 'RACE', tag: 'rival', at: at(1, 0), text: 'race', orElse: [{ do: 'note', fact: 'second' }] }, go(2)], { endings: [{ if: 'second', completeText: 'silver' }] }));
+    host.entities.set('rival', { exists: true, alive: true, x: 0, y: 0, errand: true });
+    const p = host.player as typeof host.player & { vehicleClass?: string };
+    p.vehicleClass = 'car';
+    tick(qs, 60 * (QUEST_TUNING.race.count + 1));
+    expect(qs.active!.started).toBe(true);
+    host.entities.set('rival', { exists: true, alive: true, x: 1000, y: 0, errand: true });
+    tick(qs, 2);
+    expect(qs.active!.facts).toEqual(['second']);
+    expect(qs.objectiveText()).toBe('to 2');
+    expect(questWays(quest('r', [{ type: 'RACE', tag: 'rival', at: at(1, 0), text: '', orElse: [{ do: 'note', fact: 'second' }] }]), {}).ways.map((w) => w.slips)).toEqual([[], [0]]);
+  });
+
+  it('someone who hides: no marker on them, how warm, the clues, and found by talking to them', () => {
+    const qs = made(quest('hide', [{ type: 'TALK_TO_NPC', tag: 'niki', dialog: 'found', at: at(1, 0), hidden: true, clues: ['behind the garages'], text: 'find Niki' }]));
+    host.entities.set('niki', { exists: true, alive: true, x: 1000, y: 0 });
+    tick(qs);
+    expect(qs.marker()).toBeNull();
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.heat[1]);
+    expect(qs.dialogFor('niki')).toBe('found');
+    host.bus.emit('DIALOG_ENDED', { dialog: 'found', outcome: '' });
+    tick(qs);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
+  it('remembers how a quest ended, and a later quest recalls it as a fact from its start', () => {
+    const first = () => quest('first', [{ type: 'GO_TO_LOCATION', at: at(1, 0), within: 5, text: 'go', orElse: [{ do: 'note', fact: 'late' }] }], { remembered: true, endings: [{ if: 'late', completeText: 'late' }] });
+    const second = quest('second', [
+      { type: 'GO_TO_LOCATION', at: at(1, 0), text: 'again', if: 'met' },
+      { type: 'GO_TO_LOCATION', at: at(2, 0), text: 'new here', unless: 'met' },
+      { type: 'GO_TO_LOCATION', at: at(3, 0), text: 'end' },
+    ], { recalls: { met: 'first', slow: 'first:late' }, endings: [{ if: 'slow', completeText: 'on time this once?' }, { if: 'met', completeText: 'you again' }] });
+    // someone new: nothing is recalled
+    let qs = made(second);
+    expect(qs.active!.facts).toEqual([]);
+    expect(qs.objectiveText()).toBe('new here');
+    // they did the first one, the plain way
+    host = new FakeHost();
+    qs = made(first());
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.memory).toBe('first:');
+    host.ended = [];
+    qs.offer(second);
+    qs.start('second');
+    expect(qs.active!.facts).toEqual(['met']);
+    expect(qs.objectiveText()).toBe('again');
+    host.moveTo(1, 0);
+    tick(qs);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.said).toBe('you again');
+    expect(host.memory, 'only a quest that asks is remembered').toBe('first:');
+    // they did it late: that ending is recalled too
+    host = new FakeHost();
+    qs = made(first());
+    tick(qs, 60 * 6);
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.memory).toBe('first:late');
+    qs.offer(second);
+    qs.start('second');
+    expect(qs.active!.facts).toEqual(['met', 'slow']);
+
+    // every set of them that can be true is a way of its own, none first; an ending without its quest is not one
+    expect(questWays(second, {}).ways.map((w) => [w.recalled, w.ending])).toEqual([[[], ''], [['met'], 'met'], [['met', 'slow'], 'slow']]);
+    expect(recallSets({ a: 'x:', b: 'x:late', c: 'y' })).toEqual([[], ['a'], ['b'], ['c'], ['a', 'c'], ['b', 'c']]);
+    expect(questProblems(quest('idle', [go(1)], { recalls: { met: 'first' } }), {})).toEqual(["quests: 'idle' recalls 'met', which nothing reads"]);
+    // the save never grows
+    let kept = '';
+    for (let i = 0; i < 100; i++) kept = remembering(kept, `q${i}`, i % 2 ? 'x' : '');
+    expect(kept.split(',')).toHaveLength(QUEST_MEMORY.most);
+    expect(remembers(kept, 'q99:x') && remembers(kept, 'q98') && remembers(kept, 'q98:') && !remembers(kept, 'q98:x') && !remembers(kept, 'q9')).toBe(true);
+    expect(remembering(remembering('', 'a', 'x'), 'a', '')).toBe('a:');
+  });
+
+  it('lists every way through it: the steps played, the answers given, how it ends', () => {
+    const { ways, more } = questWays(secret, { ask });
+    expect(more).toBe(false);
+    expect(ways.map((w) => [w.steps.map((p) => p.index), w.picks, w.ending])).toEqual([
+      [[0, 1, 3], { 0: [0] }, 'told'],
+      [[0, 2, 3], { 0: [1] }, ''],
+    ]);
+    // a rule that may be broken and a load that may break double the ways
+    const both = quest('both', [go(1, { within: 9, orElse: [{ do: 'note', fact: 'late' }] })], { fragile: { knocks: 1, speed: 4, orElse: [{ do: 'note', fact: 'flat' }] } });
+    expect(questWays(both, {}).ways.map((w) => [w.slips, w.broke, w.facts])).toEqual([[[], false, []], [[0], false, ['late']], [[], true, ['flat']], [[0], true, ['flat', 'late']]]);
+    expect(questWays(both, {}, 3).more).toBe(true);
+  });
+
+  it('is checked on every way: what only another branch put in the world, a fact nothing notes, an ending never reached', () => {
+    expect(questProblems(secret, { ask }, [['maria', 'person']])).toEqual([]);
+    const lean = quest('lean', [
+      { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'ask', text: 'talk', onStart: [{ do: 'spawnNpc', tag: 'maria', npc: 'civilian', at: at(0, 0) }] },
+      go(1, { if: 'told', onDone: [{ do: 'spawnNpc', tag: 'niki', npc: 'civilian', at: at(1, 0) }] }),
+      { type: 'TALK_TO_NPC', tag: 'niki', dialog: 'ask', text: 'talk' },
+    ]);
+    expect(questProblems(lean, { ask })).toEqual(["quests: 'lean' step 2 TALK_TO_NPC: tag 'niki' is nothing put in the world before it"]);
+    const typo = quest('typo', [go(1, { if: 'tould' }), go(2)], { endings: [{ if: 'told', completeText: '' }] });
+    expect(questProblems(typo, {})).toEqual([
+      "quests: 'typo' reads 'tould', which nothing notes",
+      "quests: 'typo' reads 'told', which nothing notes",
+      "quests: 'typo' never comes to its ending 'told' (an ending before it takes its place)",
+      "quests: 'typo' step 0 GO_TO_LOCATION: is never played",
+    ]);
   });
 });
 
@@ -565,11 +1215,15 @@ describe('DialogSystem', () => {
 });
 
 describe('Mission content', () => {
-  it('ships four chained Poligona missions built only from known step types', () => {
-    expect(QUESTS.map((q) => q.title)).toEqual(['Купето от Мола', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
+  it('ships chained Poligona missions built only from known step types', () => {
+    // the first five, in their order: a new mission goes after them
+    expect(QUESTS.slice(0, 5).map((q) => q.title)).toEqual(['Купето от Мола', 'Самолетът на Бетона', 'Жълтото такси', 'Касата на блока', 'Среднощно бягство']);
     const used = new Set<string>();
     QUESTS.forEach((q, i) => {
-      expect(q.requires).toEqual(i === 0 ? [] : [QUESTS[i - 1]!.id]);
+      // each needs the one before it that every map plays: one played only on the city's map
+      // (`needs`) is never what the next waits for, or the district would stop there
+      const before = QUESTS.slice(0, i).filter((o) => !o.needs).at(-1);
+      expect(q.requires).toEqual(before ? [before.id] : []);
       expect(q.steps.length).toBeGreaterThanOrEqual(3);
       expect(CHARACTER_BY_ID[q.giver]).toBeDefined();
       expect(DIALOG_BY_ID[q.offer]).toBeDefined();
@@ -579,8 +1233,9 @@ describe('Mission content', () => {
         if (s.dialog) expect(DIALOG_BY_ID[s.dialog]).toBeDefined();
       }
     });
-    // between them the missions and the jobs exercise every objective type
+    // between them the missions, the jobs and the small missions the paper's writer is shown exercise every objective type
     for (const t of JOB_TEMPLATES) for (const v of t.variants) for (const s of v.steps) used.add(s.type);
+    for (const e of Object.values(EXAMPLES)) for (const s of e.steps) used.add(s.type);
     expect([...used].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 
@@ -656,13 +1311,35 @@ describe('Mission content', () => {
       { name: 'police', spec: WORLD_CONFIG.policeStation },
     ];
     for (const p of WORLD_CONFIG.pickups) anchors.push({ name: 'pickup ' + p.pickup, spec: p.at });
+    // a place at the airport or past it is on the city's map only: checked against its data below
+    const airport = (spec: AnchorSpec): boolean => spec.kind === 'airport' || (spec.kind === 'near' && airport(spec.of));
+    const far: { name: string; spec: AnchorSpec }[] = [];
     for (const q of QUESTS) {
       anchors.push({ name: q.id + ' payphone', spec: q.payphone });
       q.steps.forEach((s, i) => {
-        if (s.at) anchors.push({ name: `${q.id} step ${i}`, spec: s.at });
-        for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) anchors.push({ name: `${q.id} step ${i} ${a.do}`, spec: a.at });
+        const specs: { name: string; spec: AnchorSpec }[] = [];
+        if (s.at) specs.push({ name: `${q.id} step ${i}`, spec: s.at });
+        s.stops?.forEach((spec, k) => specs.push({ name: `${q.id} step ${i} stop ${k}`, spec }));
+        for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if ('at' in a) specs.push({ name: `${q.id} step ${i} ${a.do}`, spec: a.at });
+        for (const a of specs) (airport(a.spec) ? far : anchors).push(a);
       });
     }
+    // those are only where the mission needs them, nowhere on the district's map, and inside the city's
+    const city = projectBBox(mapArea.city.bbox);
+    for (const { name, spec } of far) {
+      let base = spec;
+      while (base.kind === 'near') base = base.of;
+      expect(base.kind, name).toBe('airport');
+      if (base.kind !== 'airport') continue;
+      const spot = AIRPORTS.find((a) => a.id === base.airport)?.spots[base.spot];
+      expect(spot, `${name}: ${base.airport}.${base.spot}`).toBeDefined();
+      const p = project(spot!.at[0], spot!.at[1]);
+      expect(p.x > city.minX && p.x < city.maxX && p.y > city.minY && p.y < city.maxY, `${name} in the city`).toBe(true);
+      expect(world.locate(base), `${name} not on the district's map`).toBeNull();
+      const q = QUESTS.find((o) => name.startsWith(o.id + ' '))!;
+      expect(q.needs?.some((n) => JSON.stringify(n) === JSON.stringify({ ...base, snap: n.snap })), `${q.id} needs ${base.spot}`).toBe(true);
+    }
+    expect(storyOn((spec) => world.locate(spec)).map((q) => q.id)).toEqual(QUESTS.filter((q) => !q.needs).map((q) => q.id));
     const start = world.resolveAnchor(WORLD_CONFIG.playerStart);
     const from = world.nav.nearestCore(start.x, start.y)!;
     for (const { name, spec } of anchors) {
@@ -683,11 +1360,11 @@ describe('Mission content', () => {
     for (const street of ['Иван Абаджиев', 'Петър Протич', 'Проф. Петър Мутафчиев', 'Посланик Джеймс Пардю', 'Цариградско шосе']) {
       expect(world.roads.some((r) => r.drivable && r.name.includes(street)), street).toBe(true);
     }
-    // the four payphones are spread across the district
+    // the payphones are apart: two may ring by one landmark (missions 2 and 3 by the Zora hospital), never side by side
     const phones = QUESTS.map((q) => world.resolveAnchor(q.payphone));
     for (let i = 0; i < phones.length; i++) {
       for (let j = i + 1; j < phones.length; j++) {
-        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(60);
+        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(25);
       }
     }
   });

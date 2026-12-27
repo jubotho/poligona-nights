@@ -52,34 +52,62 @@ export const TEXT = {
   /** The shared world: the name to play under, joining, the line to the server. */
   net: {
     title: 'ОБЩ СВЯТ',
-    /** The form's two sides: coming in under your name, and a new player. */
-    login: 'ВХОД',
-    make: 'НОВ ИГРАЧ',
-    askLogin: 'Влез с името и паролата си.',
-    askMake: 'Избери си име, с което да те виждат другите, и парола.',
+    /** Who plays (`render/join/JoinForm.ts`): the title of a device that knows nobody yet, and of one that does. */
+    welcome: 'ВЛЕЗ В ГРАДА',
+    whoPlays: 'КОЙ ИГРАЕ?',
+    play: '▶ ИГРАЙ',
+    /** On the big button: a new guest (no account), this device's guest, or its account. */
+    newGuest: 'Играй веднага',
+    newGuestAbout: 'Като гост, без акаунт. Напредъкът ти се пази на това устройство.',
+    guestAbout: 'Продължаваш оттам, докъдето стигна. Пази се само на това устройство.',
+    accountAbout: 'Продължаваш оттам, докъдето стигна.',
+    /** The rows beside it: another account of the device, its guest, a guest to be, and the two forms. */
+    otherAbout: 'Влиза без парола оттук',
+    guestRow: 'Гостът на това устройство',
+    asGuest: 'Като гост',
+    asGuestAbout: 'Без акаунт, само на това устройство',
+    login: 'Имам акаунт',
+    loginOther: 'Друг акаунт',
+    loginAbout: 'Влез с име и парола',
+    make: 'Нов акаунт',
+    makeAbout: 'Твое име, играеш от всяко устройство',
+    /** The form: a name and a password. */
+    loginTitle: 'Влез в акаунта си',
+    name: 'Име',
+    nameNew: 'Име, с което те виждат другите',
+    password: 'Парола',
+    passwordNew: 'Парола (запомни я)',
     placeholder: 'Твоето име',
+    passwordExample: 'Измисли парола',
+    showPassword: 'Покажи паролата',
+    hidePassword: 'Скрий паролата',
+    /** What a new password needs, each ticked when it is so. */
+    rules: { length: (min: number, max: number): string => `${min}–${max} знака`, letters: 'има букви', hard: 'не е лесна' },
+    next: 'НАПРЕД',
     join: 'ВЛЕЗ',
-    create: 'СЪЗДАЙ',
-    back: 'НАЗАД',
+    create: 'СЪЗДАЙ И ИГРАЙ',
+    back: 'Назад',
+    noAccount: 'Нямаш акаунт? Създай си',
+    haveAccount: 'Вече имаш акаунт? Влез',
+    /** The name a guest is given: this, a space and digits. */
+    guestPrefix: 'Гост',
+    guestTitle: 'ИГРАЕШ КАТО ГОСТ',
+    guestFresh: (name: string, days: number): string => `Ти си „${name}“. Това устройство те помни, докато играеш поне веднъж на ${days} дни.`,
     connecting: 'Свързване с общия свят…',
     unreachable: 'Общият свят не отговаря. Опитай пак след малко.',
     full: 'Общият свят е пълен. Опитай пак след малко.',
     badName: 'Напиши име, с което да те виждат.',
     /** The player's own password (`PLAYERS` in `net.ts`). */
-    passwordPlaceholder: 'Парола',
-    repeatPlaceholder: 'Пак паролата',
     /** The password field of a name this device is let in with, unasked. */
-    rememberedPlaceholder: 'запомнена тук',
-    hintMake: 'Парола от 6 до 12 малки латински букви (a–z). Запомни я: с нея влизаш от всяко устройство.',
-    hintLogin: 'Нов си? Натисни НОВ ИГРАЧ горе.',
-    hintRemembered: (name: string): string => `Това устройство помни „${name}“: натисни ВЛЕЗ.`,
-    badPassword: 'Паролата е от 6 до 12 малки латински букви (a–z).',
-    latinOnly: 'В паролата има само латински букви (a–z): смени езика на клавиатурата.',
-    mismatch: 'Двете пароли не са еднакви. Напиши ги пак.',
-    taken: (name: string): string => `Името „${name}“ е заето. Избери си друго или влез с него от ВХОД, ако е твое.`,
-    unknown: (name: string): string => `Няма играч „${name}“. Провери името или натисни НОВ ИГРАЧ.`,
+    rememberedPlaceholder: 'не е нужна тук',
+    hintRemembered: 'Това устройство те помни: влез без парола.',
+    badPassword: 'Паролата е от 6 до 12 малки латински букви и цифри (a–z, 0–9).',
+    latinOnly: 'В паролата има само латински букви и цифри (a–z, 0–9): смени езика на клавиатурата.',
+    taken: (name: string): string => `Името „${name}“ е заето. Избери си друго, а ако е твое, влез с паролата си.`,
+    unknown: (name: string): string => `Няма играч „${name}“. Провери името или си създай акаунт.`,
     wrongPassword: (name: string): string => `Грешна парола за „${name}“.`,
-    weakPassword: 'Тази парола се познава лесно (като qwerty, abcdef или името ти): измисли си друга.',
+    weakPassword: 'Тази парола се познава лесно (като qwerty, abc123 или името ти): измисли си друга.',
+    digitsOnly: 'Само цифри се познават лесно (като дата или телефон): добави и букви.',
     forgotten: (name: string): string => `Това устройство вече не помни „${name}“: напиши паролата си.`,
     slow: (seconds: number): string => `Много грешни пароли оттук. Опитай пак след ${seconds} с.`,
     here: (name: string): string => `„${name}“ вече играе. Ако е твой друг прозорец, затвори го или опитай пак след половин минута.`,
@@ -97,9 +125,15 @@ export const TEXT = {
     controls: 'УПРАВЛЕНИЕ',
     record: 'ДОСИЕ',
     resume: 'ПРОДЪЛЖИ',
+    /** Playing with ice with other players on or off, and freeze tag (`docs/tasks/frost.md`, stage 5). */
+    iceOn: 'ЛЕД: ДА',
+    iceOff: 'ЛЕД: НЕ',
+    tag: 'ГОНЕНИЦА',
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
+    /** The daily paper, with how many of its missions are done. */
+    paperPage: (done: number, all: number): string => `ВЕСТНИК ${done}/${all}`,
     /** The shared world: everyone in the city now, and each one's profile. */
     playersPage: 'ИГРАЧИТЕ',
     audioOn: 'ЗВУК: ДА',
@@ -125,6 +159,47 @@ export const TEXT = {
     min: 'мин',
   },
 
+  /** The daily paper (pause → ВЕСТНИК, `src/data/daily.ts`). */
+  daily: {
+    title: 'ВЧЕРА В СОФИЯ',
+    date: (iso: string): string => iso.split('-').reverse().join('.'),
+    note: 'Заглавията са истински. Историите и героите са измислени.',
+    kinds: { quick: 'БЪРЗА', drive: 'С КОЛА', person: 'С ЧОВЕК', riddle: 'ЗАГАДКА', big: 'ГОЛЯМАТА' },
+    /** What the player can do with a mission: play it, give it up, or why not now. */
+    play: 'ИГРАЙ',
+    drop: 'ОТКАЖИ СЕ',
+    /** A new issue came out while they play. */
+    out: 'Излезе новият брой на „Вчера в София“ — виж го от паузата',
+    done: 'ГОТОВО ✓',
+    busy: 'ПО-КЪСНО',
+    missing: 'НЕ Е НА КАРТАТА',
+    /** How far the issue's stamp is. */
+    toStamp: (left: number): string => (left === 1 ? 'Още 1 мисия до печата' : `Още ${left} мисии до печата`),
+    toGold: (left: number): string => (left === 1 ? 'Имаш печата! Още 1 до златния' : `Имаш печата! Още ${left} до златния`),
+    gold: 'Златен печат! Целият брой е твой',
+    album: (stamps: number, gold: number): string => `Моята София: ${stamps} ${stamps === 1 ? 'печат' : 'печата'}${gold ? `, златни: ${gold}` : ''}`,
+    stamped: 'Нов печат в албума „Моята София“!',
+    goldStamped: 'Златен печат в албума „Моята София“!',
+    dropped: 'Отказа се от мисията',
+    refused: 'Мисията не може да започне точно сега',
+    /** Closes the paper that lies open as a player comes in. */
+    toGame: 'КЪМ ИГРАТА',
+    /** The city's goal of the day (`game/CityGoal.ts`); `title`, `text` and `doneText` are those of an issue that names none. */
+    city: {
+      kicker: 'ЦЯЛА СОФИЯ ЗАЕДНО',
+      title: 'Да напълним вестника',
+      text: 'Всяка завършена мисия от броя е точка за града. Събираме заедно.',
+      doneText: 'Градът го направи! Утре има нова цел.',
+      of: (count: number, goal: number): string => `${count} / ${goal}`,
+      mine: (n: number): string => (n === 0 ? 'още нямаш точки' : n === 1 ? 'твоя: 1 точка' : `твои: ${n} точки`),
+      prize: (reward: number): string => `за всеки помогнал: $${reward.toLocaleString('en-US')}`,
+      done: 'ИЗПЪЛНЕНО ✓',
+      chip: (count: number, goal: number): string => `Точка за София! ${count} от ${goal}`,
+      reached: 'СОФИЯ УСПЯ!',
+      made: (title: string): string => `София успя: „${title}“`,
+    },
+  },
+
   /** Achievements (`src/data/achievements.ts`): the banner when one is earned, the page. */
   achievements: {
     earned: 'ПОСТИЖЕНИЕ',
@@ -133,8 +208,6 @@ export const TEXT = {
     /** The page (pause → ПОСТИЖЕНИЯ). */
     title: 'ПОСТИЖЕНИЯ',
     of: (have: number, all: number): string => `${have} / ${all}`,
-    secret: '???',
-    secretText: 'Тайно постижение: ще разбереш какво е, като го спечелиш',
     done: 'СПЕЧЕЛЕНО',
     prize: (what: string): string => `+ ${what}`,
     page: (at: number, all: number): string => `${at} / ${all}`,
@@ -186,6 +259,7 @@ export const TEXT = {
     ['Tab', 'Карта (влачи, скролвай, клик = точка)'],
     ['T / V', 'Напред до изгрев / ден / залез / нощ · първо / трето лице'],
     ['H / C', 'Клаксон · фото режим: снимай'],
+    ['Q', 'Радиото в колата: следваща станция, накрая изключено'],
     ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
     ['M / Esc', 'Без звук · пауза'],
     ['F3', 'Данни на живо: кадри, процесор, памет, заявки'],
@@ -215,6 +289,12 @@ export const TEXT = {
       `мрежа   ${[type ?? '', mbps !== null ? `~${mbps} Mbps` : '', serverMs !== null ? `сървър ${Math.round(serverMs)} ms` : ''].filter(Boolean).join(' · ') || '— (браузърът не казва)'}`,
     hideKeys: 'F3 скрива',
     hideTouch: 'Пауза → ДАННИ скрива',
+  },
+
+  /** The car radio (its stations' names: `src/data/radio.ts`). */
+  radio: {
+    off: 'Радиото е изключено',
+    track: (title: string, artist: string): string => `${title} · ${artist}`,
   },
 
   hud: {
@@ -253,6 +333,8 @@ export const TEXT = {
     drift: 'ДРИФТ',
     wanted: 'ГОНЯТ ТЕ ',
     heatLost: 'ИЗПЛЪЗНА ИМ',
+    /** Over the bar of an arrest under way: on foot run, in a car drive off. */
+    arrest: (inCar: boolean): string => (inCar ? 'АРЕСТУВАТ ТЕ — ПОТЕГЛЯЙ!' : 'АРЕСТУВАТ ТЕ — БЯГАЙ!'),
     /** Where the player stands, on a computer under the street plate. */
     gps: (lat: number, lon: number): string => `GPS  ${lat.toFixed(5)}, ${lon.toFixed(5)}`,
   },
@@ -308,22 +390,21 @@ export const TEXT = {
     helpTouch: '◀ ▶ волан · ГАЗ / СПРИ · оранжевият бутон: слез · докосни малката карта: карта',
     helpKeys: 'WASD кара · мишката оглежда · F влиза / слиза · H клаксон · Tab карта · V изглед · C снимка',
     restored: 'Играта е заредена',
-    tiltOn: 'Волан с накланяне: върти телефона като волан',
-    tiltOff: 'Волан с бутоните ◀ ▶',
-    noTilt: 'Телефонът не дава накланяне: воланът остава с бутоните',
     audioOn: 'Звукът е пуснат',
     audioOff: 'Без звук',
     diagOn: 'Данните на живо са показани',
     diagOff: 'Данните на живо са скрити',
     view: (label: string): string => `${label} · V сменя`,
     tooFast: 'Караш твърде бързо, за да слезеш',
-    /** Out of a plane only on the ground. */
-    inAir: 'Във въздуха си — първо кацни',
+    /** Out of a plane in the air only with room for the canopy to open. */
+    inAir: 'Твърде ниско за скок — кацни или се качи по-високо',
+    /** Jumped out of a plane. */
+    parachute: (touch: boolean): string => `Парашутът се отваря сам · ${touch ? 'джойстикът' : 'WASD'} те насочва`,
     /** A plane caught fire in the air: its engines are gone, it glides. */
-    fireAloft: 'САМОЛЕТЪТ ГОРИ — КАЦНИ!',
+    fireAloft: 'САМОЛЕТЪТ ГОРИ — КАЦНИ ИЛИ СКАЧАЙ!',
     /** On getting into a plane: how it flies. */
     planeKeys: (touch: boolean): string =>
-      touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа' : 'W / S газ · A / D завой · Space нагоре · Shift надолу',
+      touch ? 'ГАЗ дава мощност · ◀ ▶ завиват · НАГОРЕ и НАДОЛУ движат носа · СЛЕЗ във въздуха: парашут' : 'W / S газ · A / D завой · Space нагоре · Shift надолу · F във въздуха: парашут',
     hoseKeys: (touch: boolean): string =>
       touch ? 'ВОДА пръска натам, накъдето гледаш · БИБИТКА пуска сирената' : 'Ляв бутон или R: вода натам, накъдето гледаш · H: сирена',
     /** A passenger: off only once the car has (almost) stopped. */
@@ -398,6 +479,9 @@ export const TEXT = {
     failed: 'Снимката не стана — опитай пак',
   },
 
+  /** Which way a place is from another (`{to.dir}` in a job), north first, clockwise. */
+  directions: ['на север', 'на североизток', 'на изток', 'на югоизток', 'на юг', 'на югозапад', 'на запад', 'на северозапад'],
+
   mission: {
     passed: 'МИСИЯТА Е ИЗПЪЛНЕНА',
     failed: 'МИСИЯТА СЕ ПРОВАЛИ',
@@ -407,8 +491,19 @@ export const TEXT = {
     hospital: 'Озова се в болницата',
     arrested: 'Арестуваха те',
     carLost: 'Колата изгоря',
+    planeLost: 'Самолетът изгоря',
     tooLate: 'Не успя навреме',
     broken: 'Счупи се',
+    tooFast: 'Караше твърде бързо',
+    /** The answer to someone a job sends you to ask (`say`). */
+    heard: 'Благодаря!',
+    lostCar: 'Изгуби колата от поглед',
+    lostRace: 'Съперникът стигна пръв',
+    lostPerson: 'Изгуби го от поглед',
+    noticed: 'Усети те',
+    tookCar: 'Взе чуждата кола',
+    /** What a step may ask the player to drive (`by`), in the words of „Трябва да си с …“. */
+    vehicles: { car: 'кола', van: 'бус', truck: 'камион', bike: 'мотор', plane: 'самолет' },
     hints: {
       rightCar: 'Докарай точната кола',
       loseCops: 'Първо се отърви от полицията',
@@ -418,7 +513,54 @@ export const TEXT = {
       stay: 'Остани тук',
       look: 'Погледни към мястото',
       careful: (left: number): string => (left ? `Внимателно! Още ${left + 1} удара и се чупи` : 'Внимателно! Още един удар и се чупи'),
+      onFoot: 'Слез от колата — това е пеша',
+      by: (what: string[]): string => `Трябва да си с ${what.join(' или ')}`,
+      /** How warm the player is getting to a hidden place: nearest first (`QUEST_TUNING.hidden.heat`). */
+      heat: ['Горещо!', 'Топло', 'Хладно', 'Студено'],
+      visited: (done: number, all: number): string => `${done} от ${all}`,
+      notInPicture: 'Не се вижда на снимката — приближи се и го хвани в средата',
+      reachCar: 'Качи се в кола и се приближи — още не е тръгнала',
+      keepUp: 'Не го изпускай!',
+      tooClose: 'Твърде близо — ще те усети!',
+      comeNear: 'Приближи се — още не е тръгнал',
+      toStart: 'Застани до съперника и спри',
+      count: (n: number): string => `${n}…`,
+      go: 'ТРЪГВАЙ!',
+      above: (m: number): string => `Издигни се над ${m} м`,
+      below: (m: number): string => `По-ниско! Под ${m} м`,
+      getOut: 'Излез и бягай — ще избухне!',
+      /** `left`: how many more times over it, the last of them the end. */
+      slowDown: (kmh: number, left: number): string => (left > 1 ? `По-бавно! До ${kmh} км/ч — още ${left} пъти и край` : `По-бавно! До ${kmh} км/ч — следващия път е край`),
     },
+  },
+  /** The writers' room's review page (joblab.html, on the dev server). */
+  jobLab: {
+    title: 'Сценаристите: задачи за преглед',
+    run: (when: string, kinds: string, jobs: number, clean: number, decided: number): string => `${when} · ${kinds} · ${jobs} задачи, ${clean} без забележки, ${decided} решени`,
+    stage: { writing: 'Сценаристите още пишат: npm run write-jobs -- resume <рън>', editing: 'Редакторът още чете: npm run write-jobs -- resume <рън>', review: '' },
+    filters: { open: 'Нерешените', in: 'В играта', all: 'Всички' },
+    none: 'Още няма писани задачи. Пусни: npm run write-jobs -- write <вид място>',
+    devOnly: 'Страницата работи само на npm run dev',
+    where: 'стои при',
+    yes: 'Да',
+    no: 'Не',
+    steps: 'Стъпки',
+    metres: (m: number): string => `~${m} м`,
+    reward: (n: number): string => `$${n}`,
+    limit: 'време',
+    editor: (score: number): string => `Редакторът: ${score}/5.`,
+    pitch: 'Защо е забавна',
+    made: (variant: number, made: number, tries: number): string => `вариант ${variant + 1}: направена ${made} от ${tries} пъти на картата`,
+    issues: 'Какво намери програмата',
+    variant: (n: number): string => `Вариант ${n + 1}, както го среща играчът`,
+    accept: '👍 В играта',
+    reject: '👎 Не',
+    inGame: 'В играта е',
+    rejected: 'Отхвърлена',
+    refused: (why: string): string => `Не може: ${why}`,
+    dropped: 'Отпаднали при редакцията',
+    lines: (n: number): string => `Всичко, което играчът може да прочете (${n} реда)`,
+    people: 'Новите хора',
   },
   /** The people lab (peoplelab.html), where the owner looks at the real people and writes notes. */
   peopleLab: {
@@ -436,5 +578,45 @@ export const TEXT = {
     all: 'Общо',
     copied: 'Копирано.',
     notCopied: 'Не можах да копирам: текстът е в полето „Общо“.',
+  },
+  /** Snowballs and frost (`src/data/frost.ts`): what people say, what the player is told. */
+  frost: {
+    /** A person hit, not frozen yet. */
+    hit: ['Ей!', 'Ей, бе!', 'Студено!', 'Ау, сняг!', 'Хей!', 'Ееей!'],
+    /** A person frozen. */
+    froze: ['Замръзнах!', '…', 'Брр…'],
+    /** A person thawed out. */
+    thawed: ['Бррр!', 'Бррррр!', 'Ухх, студ!', 'Ще ти дам аз!', 'Леле!'],
+    /** The player is frozen: how to get out. */
+    breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
+    /** A thing for sale: its name and what it does. */
+    forSale: (name: string, blurb: string): string => `${name} — ${blurb}`,
+    /** Playing with ice with other players: switched on and off (pause → ЛЕД). */
+    iceOn: 'Играеш с лед: другите играчи с лед могат да те замразят',
+    iceOff: 'Вече не играеш с лед с другите',
+    /** Гоненица на замръзване. */
+    tag: {
+      title: 'ГОНЕНИЦА',
+      teams: ['СИНИТЕ', 'ЧЕРВЕНИТЕ'] as const,
+      start: (team: string): string => `Ти си от ${team}. Замрази другия отбор, спасявай своите с докосване!`,
+      few: 'За гоненица трябват поне двама наблизо, които играят с лед',
+      busy: 'Вече тече гоненица',
+      freed: (name: string): string => `Размрази ${name}!`,
+      won: 'Твоят отбор спечели!',
+      lost: 'Другият отбор спечели. Следващия път!',
+      draw: 'Времето свърши: равен резултат',
+      held: 'Замръзнал си! Чакай съотборник да те докосне',
+    },
+    /** Over a car whose engine a shot froze. */
+    engine: 'Моторът замръзна!',
+    /** Something warm bought, and a cup of cocoa drunk (how many are left). */
+    wearing: (name: string): string => `Твое е: ${name}`,
+    cocoa: (left: number): string => `Горещ шоколад! Остават ти ${left}`,
+    /** How to drink a cup while frozen. */
+    drink: (touch: boolean, cups: number): string => (touch ? `ШОКОЛАД (${cups}) те размразява` : `[G] горещ шоколад (${cups})`),
+    /** A thrower taken in hand (bought, or switched to: Q, СМЕНИ). */
+    inHand: (name: string): string => `В ръката: ${name}`,
+    /** The load of the thrower in hand, by the trigger's button. */
+    load: (name: string, n: number, of: number): string => `${name} ${n}/${of}`,
   },
 };

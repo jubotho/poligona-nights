@@ -1,3 +1,5 @@
+import { ownedBy } from '../entities/ownership';
+import { aloft } from '../entities/parachute';
 import { TEXT } from '../data/text';
 import type { Slot } from '../game/Slot';
 import { M, clamp, clamp01, dist } from '../core/math';
@@ -26,6 +28,9 @@ export class WantedSystem {
   lastKnownY = 0;
   /** 0..1 progress of an arrest. */
   bustProgress = 0;
+  /** Seconds the bar still stands still after stepping out of a car (`ARREST.outOfCar`). */
+  outOfCar = 0;
+  private wasInCar = false;
   private cooldowns = new Map<string, number>();
   private spawnTimer = 0;
   /** Seconds since anyone last saw the suspect, before the search clock starts. */
@@ -139,7 +144,7 @@ export class WantedSystem {
 
   /** This player's active response vehicles (driving or with the crew on foot). */
   private units(): Vehicle[] {
-    return this.s.g.vehicles.filter((v) => v.alive && !v.wreck && v.owner === this.s.id && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
+    return this.s.g.vehicles.filter((v) => v.alive && !v.wreck && ownedBy(v, this.s) && v.brain?.kind === 'pursuit' && v.brain.faction === 'police');
   }
 
   update(dt: number): void {
@@ -155,7 +160,7 @@ export class WantedSystem {
       this.seen = false;
       if (this.level > 0) {
         for (const n of g.npcs) {
-          if (n.active && n.type.faction === 'police' && n.owner === s.id && n.sees) {
+          if (n.active && n.type.faction === 'police' && ownedBy(n, s) && n.sees) {
             this.seen = true;
             break;
           }
@@ -215,17 +220,25 @@ export class WantedSystem {
     }
 
     // ---- arrest: an officer at arm's length while the suspect is on foot or stopped
+    const inCar = s.player.inVehicle;
+    if (this.wasInCar && !inCar) this.outOfCar = ARREST.outOfCar;
+    this.wasInCar = inCar;
+    this.outOfCar = Math.max(0, this.outOfCar - dt);
     let cuffing = false;
-    if (this.level > 0 && !s.player.dead && s.player.invuln <= 0) {
+    // nobody is cuffed under a parachute
+    if (this.level > 0 && !s.player.dead && s.player.invuln <= 0 && !aloft(s.player)) {
       const slow = Math.hypot(p.vx, p.vy) < ARREST.slow * M;
       const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
-        if (!n.active || n.type.faction !== 'police' || n.owner !== s.id) continue;
+        // a frozen officer cannot put the cuffs on
+        if (!n.active || n.type.faction !== 'police' || !ownedBy(n, s) || n.frost.frozen > 0) continue;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
-    const takes = s.player.inVehicle ? ARREST.inCar : ARREST.onFoot;
-    this.bustProgress = clamp01(this.bustProgress + (cuffing ? dt / takes : -dt * ARREST.letGo));
+    const takes = inCar ? ARREST.inCar : ARREST.onFoot;
+    // just out of a car, an officer still at you holds the bar where it was
+    const fill = this.outOfCar > 0 ? 0 : dt / takes;
+    this.bustProgress = clamp01(this.bustProgress + (cuffing ? fill : -dt * ARREST.letGo));
     if (this.bustProgress >= 1) {
       this.bustProgress = 0;
       s.life.busted();

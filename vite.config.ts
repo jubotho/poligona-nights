@@ -9,6 +9,7 @@ import { MapFiles } from './server/mapFiles';
 import { PlaceStore } from './server/places';
 import { TileCache } from './server/tiles';
 import { readVersions } from './scripts/whatsnew/log';
+import { handleJobLab } from './scripts/writers/lab';
 
 /**
  * In development (and `vite preview`) Vite's own server answers `/v1/3dtiles/…`,
@@ -42,9 +43,13 @@ function tilesFromOurServer(env: Record<string, string>): Plugin {
       .handle(req, res)
       .then(async (done) => done || (await places.handle(req, res)) || (await map.handle(req, res)) || (await diag.handle(req, res)) || next(), next);
   };
+  // the writers' room's review page (joblab.html) is the dev server's alone
+  const dev: Connect.NextHandleFunction = (req, res, next) => {
+    handleJobLab(req, res).then((done) => done || use(req, res, next), next);
+  };
   return {
     name: 'poligona-tiles',
-    configureServer: (server) => void server.middlewares.use(use),
+    configureServer: (server) => void server.middlewares.use(dev),
     configurePreviewServer: (server) => void server.middlewares.use(use),
   };
 }

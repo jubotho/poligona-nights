@@ -6,7 +6,7 @@ kilometre around it on every side
 (about 3.2 × 3 km, including parts of Mladost, Druzhba and Slatina; the area is
 `src/data/mapArea.json`). The 3D world streams in 200 m cells around the camera.
 Drive Tsarigradsko Shose, answer ringing payphones, outrun the police through the
-panel-block yards and work your way through four missions. Cars may knock into cars,
+panel-block yards and work your way through the missions. Cars may knock into cars,
 but no person is ever hurt: there are no weapons and no blood, the police only arrest,
 and cars pass through people.
 
@@ -195,6 +195,8 @@ for the others; `/health` says `"files":"own process"`.
 - **The aerial photos** are not in git: `AWS_PROFILE=poligona npm run push-imagery` puts the
   baked `public/imagery/` in the server's S3 bucket, and the machine brings them down
   within the hour.
+- **The car radio's music** is not in git either: `AWS_PROFILE=poligona npm run push-radio`
+  puts `public/radio/` in the bucket, and the machine brings it down within the hour.
 - **A wide map** is not in git either: `npm run push-map` puts a bake in the bucket
   (`map/<name>/<its id>/`), and the machine brings it down whole before it switches the
   sites that play on it over (*The map* above).
@@ -268,6 +270,13 @@ What the store holds: `docs/places-store.md`.
   again what is older than `refreshMonths`; `--offline` rebuilds the store from `raw/`.
   Overpass refuses AWS addresses at times: then fetch OSM's answer elsewhere
   (`npm run fetch-places -- --no-google`) and copy `places/raw/osm/overpass.json` over.
+- The daily paper (`poligona-daily.timer`, set by `deploy.sh` from `daily` in `sites.json`): every
+  hour it keeps the newspapers' headlines, from 23:00 in Sofia it has Claude write tomorrow's issue
+  into `/var/lib/poligona/daily`, and the world takes it at midnight without a restart. Its key is
+  Parameter Store's `/poligona/anthropic-api-key`, in a file only root reads. What it did and what
+  it cost: `journalctl -u poligona-daily`, `/var/lib/poligona/daily-state/ledger.json`. To take an
+  issue back: rename `<date>.json` to `<date>.off` (so it is not written again) and restart the
+  site, which goes back to the issue before it; to stop it all: remove `daily` from `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
   run with `--offline`.
 
@@ -326,12 +335,14 @@ browser does not close the page; the cache itself is the same 30 days.
   minimap). Each call is a branching conversation: accept, negotiate a 25% bonus,
   ask for a tip (marks a place on your map) or decline.
   1. *Tsarigradsko Boost* — take a coupe from The Mall, shake two stars, deliver it.
-  2. *Yellow Cab Hustle* — borrow a yellow taxi, collect a courier at the Gabco
+  2. *Beton's Jet* (only on the city's map) — take a private plane from Sofia airport, fly low
+     over Poligona, land it in a field and get clear before it burns out.
+  3. *Yellow Cab Hustle* — borrow a yellow taxi, collect a courier at the Gabco
      post office, keep ahead of the two saloons tailing you, drop him at Liguria.
-  3. *The Block Fund* — talk Kiro “Kyufteto” off Petar Protich into giving the
+  4. *The Block Fund* — talk Kiro “Kyufteto” off Petar Protich into giving the
      block’s money back (kindly, or with a little shame for a bonus), then bring it
      to Bai Stoyan.
-  4. *Midnight Escape* — trip the alarm at the BNB print works, grab the getaway
+  5. *Midnight Escape* — trip the alarm at the BNB print works, grab the getaway
      van, stay out of handcuffs for 45 seconds, vanish to the safehouse.
 - **Wanted level** (1–5 stars): taking cars needs witnesses; police hunt your *last
   known position*, so breaking line of sight and moving on is how you escape. The
@@ -346,119 +357,74 @@ browser does not close the page; the cache itself is the same 30 days.
 
 ## Project layout
 
-`CLAUDE.md` is the map of the code: which module does what, the rules it keeps and
-where each kind of change goes (its extension-point table). `docs/decisions.md` says
-why. In short:
+`AGENTS.md` is the way into the code: the workflow, the rules and where each kind of
+change starts. `docs/decisions.md` says why. In short:
 
 ```text
-scripts/         fetch-map, fetch-imagery, map/ (bake the real district), smoke, showroom
+AGENTS.md        the entry for every coding agent, with links to the rest
+docs/            architecture/ (rules, conventions, extension points), guides/ (how to add things), decisions.md
+scripts/         fetch-map, fetch-imagery, map/ (bake the real district), writers/, smoke, verify, showroom
 data/map/        the district's street data, photographed cars and tree crowns (what the bake reads)
-public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked)
+public/          map/ (the baked cells, build output), imagery/ (aerial photos, baked), people/, sounds/, voices/, radio/ (music, not in git)
+server/          the game server: the shared world, tiles, places, players, deploy/ (sites, CDN, Caddy)
 src/main.ts      bootstrap + fixed 60 Hz loop, interpolated render
-src/Game.ts      simulation root: entities, systems, step order, spawning
+src/Game.ts      the shared world: entities, systems, step order, spawning
 src/data/        all content and tunables (vehicles, people, story, text, phone, views)
 src/core/        EventBus, InputManager, Camera, AudioSynth, SaveSystem, math (Rng)
 src/world/       OSM → world: parser, nav graph, anchors, parking, map loading
-src/entities/    Player, Vehicle, Npc (AI brains)
-src/systems/     Physics, VehicleAI, Traffic, Pedestrian, Wanted, Fx, Quest, Dialog
-src/game/        the player's side, one concern per file; Actions (the story's verbs)
+src/entities/    Player, Vehicle (with bikeRide, flight), Npc (AI brains)
+src/systems/     the world's behaviour: physics, traffic, police, quests, dialogs
+src/game/        one player (Slot), one concern per file, and Actions (the story's verbs)
+src/net/         the line between browser and server: snapshots, mirror, prediction
 src/render/      three/ (Google's city, our actors, cameras), hud/ (2D HUD widgets)
-tests/           architecture rules, file sizes, data, world, quests
+tests/           architecture rules, file sizes, data, world, quests, netcode
 ```
 
 ## Adding content
 
-Everything below is a data change only. Run `npm run typecheck && npm run test`
-afterwards — the content test suite checks that every id you reference exists and
-that every mission location resolves on the real map.
+Most content is a new entry in `src/data/`. The guides go step by step, with real examples,
+the tests that check them and how to see the result:
 
-### Add a vehicle
+- [Story missions, street jobs and new objectives](docs/guides/story-and-jobs.md)
+- [Vehicles: a new model or a new type](docs/guides/vehicles.md)
+- [Checklist: AI, shops, achievements, HUD, multiplayer](docs/guides/gameplay-checklist.md)
 
-Append an entry to `VEHICLES` in `src/data/vehicles.ts`:
+Everything else that can be added is in
+[docs/architecture/extensions.md](docs/architecture/extensions.md). Run `npm run verify` when done.
 
-```ts
-{
-  id: 'minibus', name: 'Marshrutka',
-  length: 5.9, width: 2.1, mass: 2600, maxSpeed: 26, reverseSpeed: 7, accel: 5.2, brake: 13,
-  grip: 19, driftGrip: 6, steer: 0.48, health: 220,
-  colors: ['#e9e6dc', '#f2c21a'],
-  trafficWeight: 1.5, parkedWeight: 0.5, driver: 'civilian', crew: [], siren: false,
-  engine: { idle: 44, range: 100, rough: 0.75 },
-  style: { cabinStart: 0.12, cabinEnd: 0.9, corner: 0.18, taper: 0.04, roof: 'body', glass: '#1b242e', trim: '#2a2a2a' },
-  features: ['roofRibs'],
-},
+### The writers' room: jobs written by Claude
+
+The small jobs people on the street ask for (`JOB_TEMPLATES`, `src/data/jobs.ts`) can be
+written by Claude ahead of time, never during play. The key is read from `.env.local`
+(`ANTHROPIC_API_KEY=…`; in a worktree, the main checkout's) and goes nowhere but Anthropic.
+
+```bash
+npm run write-jobs -- plan                         # the kinds of places, how many, their jobs so far
+npm run write-jobs -- write pharmacy,bakery,playground --per 4
 ```
 
-`trafficWeight` / `parkedWeight` decide how often it appears on the streets and in
-parking bays. Handling, collision size, engine sound and the 3D body are
-generated from the numbers. `features` are optional parts
-(`taxiSign`, `checker`, `lightbar`, `policeLivery`, `spoiler`, `stripe`, `cargo`,
-`bullbar`, …) — see `VEHICLE_FEATURES_3D` in `src/render/three/vehicleModel.ts`. A unit
-with `crew` and `siren: true` can be listed in `POLICE_RESPONSE` in
-`src/data/wanted.ts` to join the police response.
+A run asks a writer for `--per` jobs a kind of place, in one Message Batch (half price), then
+an editor, who is told what the program found in each draft (`scripts/writers/check.ts`: the
+game's names only, Bulgarian, nothing for under 13, made often enough on the district's map)
+and fixes or drops it (a writer's answer that is not valid JSON goes to the editor as it
+came, to repair). Written jobs never send anyone where drink is the point (`WRITERS.noKinds`).
+A run may cost at most `--budget` dollars (5) and a month `--month` (25), counted in the
+main checkout's `scripts/.cache/writers/ledger.json` for every worktree together (a batch
+still running counts as the most it may cost); every answer is kept in its
+`scripts/.cache/writers/raw` and never asked again, and the runs are kept beside them, so
+the review page of any checkout sees them all. A batch that is not done within `--wait`
+minutes (60) is picked up later with `npm run write-jobs -- resume <run>`; `retry <run>`
+asks again what failed in it; `recheck <run>` checks a run's jobs again after the game
+changed.
 
-### Add a kind of person
-
-Append to `NPC_TYPES` in `src/data/npcs.ts`: pick a `brain`
-(`civilian`, `police`, `follower`, `contact`), speeds, sight range and a
-`look` palette. `ambientWeight > 0` puts them on the pavements.
-
-### Add a character and a dialog
-
-1. `src/data/characters.ts` — a `CharacterDef` with a `portrait` spec (skin, hair
-   style, beard, glasses, hat, extras…). The portrait is drawn from it.
-2. `src/data/dialogs.ts` — a `DialogTree`: nodes with `speaker`, `text`, `next` or
-   `choices`. Choices carry a `tone` (`accept` / `push` / `ask` / `decline`) and
-   `effects`: actions from `src/data/actions.ts`, the same verbs a mission uses
-   (`startQuest`, `bonus`, `intel`, `giveCash`, `setFlag` with `hideIfFlag` on a
-   choice, `outcome` for `DIALOG_ENDED`, and every world verb such as `spawnNpc`).
-
-### Add a mission
-
-Append a `QuestDef` to `QUESTS` in `src/data/quests.ts`. A mission is a payphone
-anchor, an offer dialog and a chain of steps:
-
-```ts
-{
-  id: 'mall_run', title: 'Mall Run', tagline: 'In and out before the coffee gets cold.',
-  giver: 'vasko',
-  payphone: { kind: 'landmark', name: 'McDonald', snap: 'curb', fallback: { kind: 'rel', u: 0.3, v: 0.7, snap: 'curb' } },
-  requires: ['midnight_escape'],
-  reward: 4000,
-  offer: 'offer_mall_run',
-  steps: [
-    { type: 'GO_TO_LOCATION', at: { kind: 'landmark', name: 'The Mall', snap: 'curb' }, radius: 8, text: 'Get to {place}' },
-    { type: 'SURVIVE_TIMER', seconds: 30, text: 'Hold out — {time}', onStart: [{ do: 'setWanted', level: 2, mode: 'atLeast', hold: 30 }] },
-    { type: 'LOSE_WANTED_LEVEL', text: 'Lose the heat' },
-  ],
-  completeText: 'Smooth.', failText: 'Sloppy.',
-},
-```
-
-**Step types**: `GO_TO_LOCATION`, `TALK_TO_NPC`, `STEAL_VEHICLE`,
-`LOSE_WANTED_LEVEL`, `DELIVER_VEHICLE`, `SURVIVE_TIMER`.
-Options per step: `at` + `radius`, `tag` (the vehicle / NPC / pickup it is
-about), `vehicleType`, `dialog`, `seconds`, `orWantedCleared`, `maxWanted`,
-`inVehicle`, `withNpc`, `protect` (cars that must not be wrecked), and `onStart` /
-`onDone` action lists.
-
-**Actions**: `spawnVehicle`, `spawnNpc`, `spawnPickup`, `chase`, `setWanted`,
-`dismiss`, `follow`, `despawn`, `message`, `setTime`, `giveCash`.
-
-**Anchors** describe places by what they are, never by coordinates:
-
-| Anchor | Meaning |
-| --- | --- |
-| `{ kind: 'landmark', name }` | Named OSM place or building (substring; `A\|B` lists alternatives) |
-| `{ kind: 'road', name, t }` | A point `t` (0–1) along a named street |
-| `{ kind: 'junction', a, b }` | Where two named streets meet |
-| `{ kind: 'near', of, dist, bearing }` | Offset in metres from another anchor |
-| `{ kind: 'rel', u, v }` | Fraction of the map (used as `fallback`) |
-
-`snap` chooses where the point lands: `road` (carriageway), `curb` (pavement),
-`park` (parked beside the carriageway, parallel to it), `yard` (hidden service road /
-courtyard) or `none`. Always give named anchors a
-`fallback` so the mission still works on the procedural map.
+Then `npm run dev` and open http://localhost:5173/joblab.html: each job as a player meets it
+(who asks and where, the ask, every step with its real place and how far, the lines said),
+every line the player may read of it (the samples show one of each list), with the editor's
+score and the program's findings. 👍 puts it and the people it brings in
+`src/data/writtenJobs.json`, which the game reads (`src/data/written.ts`), with the run it
+came from (a job of another run with the same id is refused, never replaced); commit that
+file. `tests/writtenJobs.test.ts` holds every kept job to the same checks, and
+`tests/jobs.test.ts` to every job's.
 
 ### Where the game starts, and the family car
 
@@ -470,19 +436,21 @@ wreck the same car is parked in the same place once nobody is looking. The 3D ca
 north, so keep the start beside a tall block, not straight north of it, or the game
 opens on a see-through building.
 
-### Engine extension points
-
-New *behaviours* (an objective kind, a story verb, an AI brain, a vehicle part, a
-camera…) are engine work, each with a small registry: see the table in `CLAUDE.md`.
-
 ## Debugging
 
-The running game is exposed as `window.__game` (and the renderer as
-`window.__renderer`). Handy in the console:
+Open `http://localhost:5173/?solo=1&google=off` under `npm run dev`: the game alone, with no
+server and no Google tiles. In the shared world the server decides, so what you change in the
+console there does not last. The console has `__game` (the world), `__me` (your player),
+`__renderer` and, in the shared world, `__client`:
 
 ```js
-__game.wanted.setLevel(3)            // instant heat
-__game.quests.start('midnight_escape')
-__game.world.stats                   // what was loaded from the map
-__renderer.stats                     // vehicles / people drawn this frame
+__me.wanted.setLevel(3)                 // instant heat
+__me.quests.start('tsarigradsko_boost') // false if it is not unlocked or another quest runs
+__game.world.stats                      // what was loaded from the map
+__renderer.stats                        // vehicles and people drawn this frame
+for (let i = 0; i < 600; i++) __game.step(1 / 60) // ten seconds on
 ```
+
+Useful in the address: `?seed=123` (the same randomness again), `?touch=1` (a phone's controls),
+`?quality=2` (hold a quality step), `?people=0` (boxes for people), `?imagery=off` (no aerial photos).
+Each guide says how to see what it adds.

@@ -2,8 +2,11 @@ import type { RoadClass } from '../world/OsmParser';
 import type { BikeStyle } from './bikes';
 import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
+import { BUMPER_CARS } from './bumperCars';
+import type { BumperDef } from './bumperCars';
 import type { PlaneStyle } from './planes';
 import { SOFIA_PLANES } from './planes';
+import type { VehicleClass } from './quests';
 import { SOFIA_CARS } from './sofiaCars';
 import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
 
@@ -12,9 +15,45 @@ import { PANEL_VAN, PANEL_VAN_FACE, SOFIA_TRUCKS } from './sofiaTrucks';
  * 3D model are all generated from this data. `features` name optional parts
  * understood by the renderer (`VEHICLE_FEATURES_3D` in render/three/vehicleModel.ts).
  */
+/**
+ * How a car built to drift moves (`entities/driftModel.ts`): a single-track car with its own yaw
+ * rate, tyres that let go past a slip angle, power that eats the rear's grip. SI units, radians.
+ */
+export interface DriftDef {
+  /** Where the centre of gravity is along the wheelbase, from the front axle (0.5 = middle). */
+  cg: number;
+  /** Yaw inertia as a share of mass × wheelbase² (less is quicker to rotate). */
+  inertia: number;
+  /** Height of the centre of gravity (m): how much weight moves under power and brakes. */
+  height: number;
+  /** Peak grip of the front and rear tyres (× load). */
+  gripFront: number;
+  gripRear: number;
+  /** The share of the rear's side grip left with the handbrake held. */
+  slide: number;
+  /** The slip angle at which a tyre holds most (rad); past it, grip falls. */
+  peak: number;
+  /** The share of the engine's pull that loads the rear tyres, and of the braking the rear takes. */
+  drive: number;
+  brakeRear: number;
+  /** Lateral grip the rear keeps with the engine asking for all of it (0..1, squared). */
+  spun: number;
+  /** Yaw damping (1/s). */
+  yawDamp: number;
+  maxYaw: number;
+  /** Steering lock at a crawl (rad) and how fast the wheels turn (rad/s). */
+  lock: number;
+  rate: number;
+  /** The wheels' own counter-steer: its gain, and the body angle (rad) it starts from. */
+  assist: number;
+  assistFrom: number;
+}
+
 export interface VehicleDef {
   id: string;
   name: string;
+  /** What missions and stats take it for, when its body says otherwise (`src/data/vehicleProfile.ts`). It changes neither looks nor physics. */
+  category?: VehicleClass;
   /** People it seats, the driver too (`WORLD_CONFIG.ride.seats` when left out). */
   seats?: number;
   /** Metres. */
@@ -30,6 +69,8 @@ export interface VehicleDef {
   /** Lateral grip (m/s²): normal and with the handbrake pulled. */
   grip: number;
   driftGrip: number;
+  /** Built to drift (`DriftDef`): it slides on the throttle, not only on the handbrake. */
+  drift?: DriftDef;
   /** Maximum steering lock in radians. */
   steer: number;
   health: number;
@@ -53,6 +94,8 @@ export interface VehicleDef {
   engine: EngineVoice;
   /** Its horn: one in `HORN_SOUNDS` (`src/data/sounds.ts`); a synthesised one without. */
   horn?: string;
+  /** It has a radio, and these are the stations its driver would have on (`STATIONS`, `src/data/radio.ts`): each car one of them. None: no radio (a motorbike, a plane). */
+  radio?: string[];
   /** Road classes it is sent onto in traffic (any when omitted): lorries keep to the big roads. */
   roads?: RoadClass[];
   /** A tractor unit: the trailer (a vehicle id) it pulls, coupled `at` metres behind its centre. */
@@ -70,6 +113,11 @@ export interface VehicleDef {
    * Its `width` is its fuselage's, `maxSpeed` its top speed level, `accel` its engines' pull.
    */
   plane?: PlaneStyle;
+  /**
+   * A bumper car (`src/data/bumperCars.ts`): it throws off what it runs into and hardly feels it
+   * (`systems/Bumpers.ts`), and is drawn as one, its driver in the open (`render/three/bumperModel.ts`).
+   */
+  bumper?: BumperDef;
   /**
    * How it is driven in traffic, where it differs from a car's: its share of the road's
    * speed (`cruise`, and `busy` on a busy road: `WORLD_CONFIG.ambient.busyRoads`), how
@@ -222,7 +270,7 @@ const BASE: VehicleDef[] = [
     colors: ['#f2c21a', '#f5c800', '#eab308'],
     trafficWeight: 3, parkedWeight: 0.6, driver: 'cabbie', crew: [], siren: false,
     engine: { idle: 62, range: 150, rough: 0.35, recorded: 'octavia' },
-    horn: 'car-1',
+    horn: 'car-1', radio: ['horizont', 'veselinaretro', 'avto'],
     style: { cabinStart: 0.2, cabinEnd: 0.68, corner: 0.34, taper: 0.1, roof: 'body', glass: '#1c2733', trim: '#2a2a2a' },
     features: ['taxiSign', 'checker'],
   },
@@ -233,7 +281,7 @@ const BASE: VehicleDef[] = [
     colors: ['#8a2f2a', '#2f4f7a', '#d8d4c8', '#3c5a45', '#6d6f76', '#b98b4a', '#1f2a3a', '#7a8fa3', '#5e3a2c'],
     trafficWeight: 1.5, parkedWeight: 1.5, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 55, range: 135, rough: 0.5, recorded: 'polonez' },
-    horn: 'car-5',
+    horn: 'car-5', radio: ['bgradio', 'radio1', 'tram'],
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.26, taper: 0.06, roof: 'body', glass: '#1a232d', trim: '#c9c9c9' },
     features: ['chromeBumpers'],
   },
@@ -244,7 +292,7 @@ const BASE: VehicleDef[] = [
     colors: ['#d92b3a', '#0e8fd6', '#18a374', '#16171c', '#e8e8ee', '#7a2bd6'],
     trafficWeight: 0.4, parkedWeight: 0.5, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 78, range: 240, rough: 0.2, recorded: 'rx7' },
-    horn: 'car-2',
+    horn: 'car-2', radio: ['nrj', 'broken', 'maze'],
     style: { cabinStart: 0.24, cabinEnd: 0.6, corner: 0.44, taper: 0.2, roof: '#15161a', glass: '#10161d', trim: '#111111' },
     features: ['spoiler', 'stripe', 'hoodVents'],
   },
@@ -257,7 +305,7 @@ const BASE: VehicleDef[] = [
     colors: ['#d8601c'],
     trafficWeight: 0, parkedWeight: 0, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 58, range: 150, rough: 0.3, recorded: 'cruze' },
-    horn: 'car-4',
+    horn: 'car-4', radio: ['city', 'avto'],
     // T32 facelift, Tekna: 4690 × 1820 × 1710 mm (roof rails on top), wheelbase 2705 mm
     style: {
       cabinStart: 0.04, cabinEnd: 0.7, corner: 0.3, taper: 0.08, roof: 'body', glass: '#131b24', trim: '#17181b', height: 1.7,
@@ -277,7 +325,7 @@ const BASE: VehicleDef[] = [
     colors: ['#e9e6dc', '#c7ccd1', '#3d5f8a', '#8e2f2f', '#4a4f55'],
     trafficWeight: 0.6, parkedWeight: 0.6, driver: 'civilian', crew: [], siren: false,
     engine: { idle: 46, range: 105, rough: 0.7, gears: 6, recorded: 'vwvan' },
-    horn: 'van',
+    horn: 'van', radio: ['avto', 'radio1rock', 'longroad'],
     style: { cabinStart: 0.72, cabinEnd: 0.9, corner: 0.2, taper: 0.05, roof: 'body', glass: '#1b242e', trim: '#2a2a2a', height: 2.5, wheelbase: 3.3, shape: PANEL_VAN, face: PANEL_VAN_FACE },
     features: ['mirrors'],
   },
@@ -288,7 +336,7 @@ const BASE: VehicleDef[] = [
     colors: ['#f1f3f6'],
     trafficWeight: 0, parkedWeight: 0, driver: 'cop', crew: ['cop', 'cop'], siren: true,
     engine: { idle: 68, range: 190, rough: 0.3, recorded: 'crownvic' },
-    horn: 'car-3',
+    horn: 'car-3', radio: ['radio1', 'avto'],
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.08, roof: '#f1f3f6', glass: '#16202b', trim: '#1c3f8f' },
     features: ['policeLivery', 'lightbar', 'bullbar'],
   },
@@ -299,14 +347,14 @@ const BASE: VehicleDef[] = [
     colors: ['#121317', '#1a1420', '#231a14'],
     trafficWeight: 0, parkedWeight: 0, driver: 'tracksuit', crew: [], siren: false,
     engine: { idle: 60, range: 170, rough: 0.45, recorded: 'srt8' },
-    horn: 'car-2',
+    horn: 'car-2', radio: ['maze'],
     style: { cabinStart: 0.22, cabinEnd: 0.66, corner: 0.3, taper: 0.1, roof: 'body', glass: '#05070a', trim: '#b8962e' },
     features: ['chromeBumpers'],
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES];
+/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes and bumper cars. */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

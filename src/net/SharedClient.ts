@@ -38,6 +38,8 @@ export class SharedClient {
   readonly mirror: Mirror;
   /** The first snapshot has come: there is a world to draw. */
   ready = false;
+  /** Called once, when it has. */
+  onReady: (() => void) | null = null;
   private seq = 1;
   private pending: StepCmd[] = [];
   private intents: [number, Intent][] = [];
@@ -130,6 +132,7 @@ export class SharedClient {
     g.time += dt;
     g.carDamage.updateLooks(dt);
     g.hoses.update(dt, false);
+    g.shots.update(dt, false);
     g.fx.update(dt);
     s.present(dt);
     this.sinceSave += dt;
@@ -142,6 +145,8 @@ export class SharedClient {
   /** Each rendered frame: the others to where they were a moment ago, and what this player did to the server. */
   frame(dtReal: number): void {
     this.mirror.place(this.clock(), dtReal);
+    // who and what stands near a point is asked here too (the crosshair, steam on a fire): the grids as things are drawn
+    this.g.rebuildGrids();
     if (!this.pending.length && !this.intents.length) return;
     this.net.send({ t: 'cmd', seq: this.seq - this.pending.length, steps: this.pending, intents: this.intents });
     this.pending = [];
@@ -203,5 +208,7 @@ export class SharedClient {
     for (const [text, x, y, color, size] of snap.pops) g.fx.popup(text, x, y, color, size);
     this.ready = true;
     s.session.hold = false;
+    this.onReady?.();
+    this.onReady = null;
   }
 }

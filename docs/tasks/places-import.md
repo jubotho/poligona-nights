@@ -127,8 +127,8 @@ matches go to a review list, not into the store.
 3. `server/places.ts` at `/api/places/...`, photos at `/photos/...` (see *Server*).
 4. A summary like `docs/places-inventory.md` for the full store, for the owner to
    design quests from.
-5. CLAUDE.md: a row in the extension-point table; rule 7 extended to these sources
-   and to "everything comes from our server".
+5. Add a row in `docs/architecture/extensions.md` and extend rule 7 in
+   `docs/architecture/engine.md` to cover these sources and serving them from our server.
 
 Done: the store holds every place of the inventory and more, most with a Bulgarian
 name, hours where any source has them, a photo for the places Google or Commons has
@@ -141,7 +141,7 @@ one (Google's first photo for most); a second run calls nothing; a rebuild from
 - **Wait for the `server` branch to merge into `main`** and build on it. Until then do
   not touch `server/` (`main.ts`, `tiles.ts`, `deploy/`), `vite.config.ts`, the
   `package.json` scripts `build:server` / `server` / `check`, the Google tiles code, or
-  the server sections of README, CLAUDE.md and decisions.md. `scripts/fetch-map.mjs`
+  the server sections of README, `docs/architecture/` and decisions.md. `scripts/fetch-map.mjs`
   is ours.
 - **Store:** SQLite through Node's built-in `node:sqlite` (no new dependency) at
   `/var/lib/poligona/places.sqlite` on the EC2 disk; raw responses beside it.

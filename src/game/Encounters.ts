@@ -2,6 +2,7 @@ import { M, dist } from '../core/math';
 import { ENCOUNTERS, JOB_TEMPLATES } from '../data/jobs';
 import type { JobTemplate } from '../data/jobs';
 import type { Npc } from '../entities/Npc';
+import { letGoPerson, ownedBy } from '../entities/ownership';
 import type { Slot } from './Slot';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../systems/JobGenerator';
 import type { Job } from '../systems/JobGenerator';
@@ -66,7 +67,7 @@ export class Encounters {
 
   private giver(): Npc | null {
     const tag = this.meeting?.job.giver.tag;
-    return tag ? (this.s.g.npcs.find((n) => n.alive && n.tag === tag && n.owner === this.s.id) ?? null) : null;
+    return tag ? (this.s.g.npcs.find((n) => n.alive && n.tag === tag && ownedBy(n, this.s)) ?? null) : null;
   }
 
   update(dt: number): void {
@@ -92,7 +93,8 @@ export class Encounters {
       return;
     }
     const p = s.player;
-    if (s.quests.active || s.dialog.active || p.dead || p.indoor) return;
+    // the paper is about to start its next mission: nobody new until it is over or given up
+    if (s.quests.active || s.daily.next || s.dialog.active || p.dead || p.indoor) return;
     this.wait -= dt;
     if (this.wait > 0) return;
     this.wait = s.g.rng.range(...ENCOUNTERS.every);
@@ -139,6 +141,7 @@ export class Encounters {
     n.talk = job.offer.id;
     s.quests.offer(job.quest);
     s.dialog.add(job.offer);
+    for (const d of job.dialogs) s.dialog.add(d);
     this.meeting = { job, since: s.g.time, taken: false };
   }
 
@@ -150,14 +153,12 @@ export class Encounters {
     if (n) {
       n.hails = 0;
       n.talk = '';
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
+      letGoPerson(n);
       n.state = 'walk';
-      n.fading = true;
     }
     this.s.quests.withdraw(m.job.quest.id);
     this.s.dialog.remove(m.job.offer.id);
+    for (const d of m.job.dialogs) this.s.dialog.remove(d.id);
     this.meeting = null;
     this.wait = this.s.g.rng.range(...ENCOUNTERS.every);
   }

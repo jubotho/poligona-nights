@@ -1,3 +1,4 @@
+import { FROST } from '../../data/frost';
 import { PLANES } from '../../data/planes';
 import * as THREE from 'three';
 import { carEnvironment } from './carLook';
@@ -18,6 +19,7 @@ import { CAMERA_RIGS } from './CameraRigs';
 import type { RigFrame } from './CameraRigs';
 import { Fx3D } from './Fx3D';
 import { Water3D } from './Water3D';
+import { Frost3D } from './Frost3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
 import { HeadLights3D } from './HeadLights3D';
 import { drawShot } from './photoShot';
@@ -34,7 +36,7 @@ import { Decks } from './Decks';
 import type { TileDiag } from '../Diagnostics';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
-const AIM_HEIGHT = 1.1;
+const AIM_HEIGHT = FROST.chest;
 
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
@@ -70,6 +72,7 @@ export class Scene3D {
   private readonly tags = new NameTags3D();
   private fx = new Fx3D();
   private water = new Water3D();
+  private frost = new Frost3D(this.actors);
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
   private viewW = 1280;
@@ -119,7 +122,7 @@ export class Scene3D {
       e.preventDefault();
       this.onContextLost?.();
     });
-    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
+    this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.frost.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
     const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
@@ -143,7 +146,7 @@ export class Scene3D {
     this.scene.add(this.hemi, this.sun, this.sun.target);
 
     this.projector = {
-      toScreen: (wx, wy) => this.toScreen(wx, wy, AIM_HEIGHT),
+      toScreen: (wx, wy, above = AIM_HEIGHT) => this.toScreen(wx, wy, above),
       toWorld: (sx, sy) => this.toWorld(sx, sy, AIM_HEIGHT),
       bounds: (margin) => {
         // everything within the draw distance, all round (you can turn)
@@ -257,16 +260,22 @@ export class Scene3D {
     const d = (this.viewDef?.drawDistance ?? 420) * this.quality.distance * reach;
     c.far = d * 1.6;
     // a lens that sees kilometres starts a little further from the eye, or far things flicker
-    c.near = 0.12 * Math.min(reach, 8);
+    c.near = 0.12 * Math.min(reach, 12);
     c.updateProjectionMatrix();
-    this.fog.near = d * 0.3;
+    // up high the haze starts further out, or the near city is lost in it too
+    const V = PLANES.view;
+    const up = (reach - 1) / Math.max(1, this.most - 1);
+    this.fog.near = d * (0.3 + (V.clear - 0.3) * Math.min(1, up));
     this.fog.far = d;
   }
+
+  /** How many times further the view may reach up high on this device. */
+  private readonly most = TOUCH_FIRST ? PLANES.view.phone : PLANES.view.most;
 
   /** The camera `h` m over the ground: the view reaches as far as that height lets it see. */
   private rise(h: number): void {
     const V = PLANES.view;
-    const reach = Math.min(V.most, 1 + Math.max(0, h - V.from) / V.per);
+    const reach = Math.min(this.most, 1 + Math.max(0, h - V.from) / V.per);
     if (Math.abs(reach - this.reach) > this.reach * 0.04 || (reach === 1 && this.reach !== 1)) this.lens(reach);
   }
 
@@ -320,6 +329,7 @@ export class Scene3D {
     else this.sky.sync(this.skyState, sunDirection(me.g.clock.hour), me.g.time, c, this.night);
     this.lamps.group.visible = !here;
     this.actors.showBody = this.rig.body;
+    this.actors.eyes = view.rig === 'eye' ? c : null;
 
     const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
@@ -330,6 +340,7 @@ export class Scene3D {
     this.tags.sync(me, alpha, this.actors.space, this.stand);
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
+    this.frost.sync(me, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);

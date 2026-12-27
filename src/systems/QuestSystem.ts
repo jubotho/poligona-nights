@@ -1,307 +1,65 @@
 import { TEXT } from '../data/text';
-import type { EventBus, GameEvents } from '../core/EventBus';
-import { QUESTS } from '../data/quests';
-import type { Action } from '../data/actions';
-import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef } from '../data/quests';
-import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
-
-const PX_PER_M = 14;
-
-export interface TaggedState {
-  exists: boolean;
-  alive: boolean;
-  x: number;
-  y: number;
-}
+import { QUESTS, QUEST_TUNING } from '../data/quests';
+import type { GameEvents } from '../core/EventBus';
+import type { QuestDef, QuestStepDef, QuestStepType, StepAction, StoryQuestDef } from '../data/quests';
+import type { AnchorSpec } from '../world/WorldMap';
+import { PX_PER_M, holdFor, unmet, heat, revealed } from './quest/context';
+import type { QuestHost, QuestMarker, ActiveQuest, StepCtx, StepPolled, StepHandlers } from './quest/context';
+import { locations } from './quest/locations';
+import { vehicles } from './quest/vehicles';
+import { encounters } from './quest/encounters';
+import { driving } from './quest/driving';
+import { pursuits } from './quest/pursuits';
+export type { ActiveQuest, QuestHost, QuestMarker, TaggedState } from './quest/context';
 
 /**
- * Everything the quest machine needs from the world, for the player whose quests these
- * are (`StoryHost`, one per `Slot`); unit tests use a fake. `bus` is that player's: their
- * own events and the world's. Quests never reach into other systems directly.
+ * The story missions this map can play: those whose `needs` are all on it (a mission at the
+ * airport is played only on the city's map). `locate` is the map's (`WorldMap.locate`).
  */
-export interface QuestHost {
-  bus: EventBus<GameEvents>;
-  resolveAnchor(spec: AnchorSpec): ResolvedAnchor;
-  runAction(action: Action): void;
-  /** Player body: on foot or the vehicle being driven. Speed in px/s; `look`: the way the player looks (radians). */
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look?: number };
-  wantedLevel(): number;
-  /** State of the first entity of this player's carrying `tag` (vehicle, NPC or pickup). */
-  tagged(tag: string): TaggedState;
-  /** Tags of NPCs riding in the vehicle the player is driving. */
-  passengerTags(): string[];
-  /** Mark the vehicle the player is driving as the mission vehicle `tag`. */
-  claimPlayerVehicle(tag: string): void;
-  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void;
+export function storyOn(locate: (spec: AnchorSpec) => unknown, quests: StoryQuestDef[] = QUESTS): StoryQuestDef[] {
+  return quests.filter((q) => (q.needs ?? []).every((spec) => locate(spec) !== null));
 }
-
-export interface QuestMarker {
-  x: number;
-  y: number;
-  /** Arrival radius in px (0 for moving targets). */
-  radius: number;
-  kind: 'place' | 'vehicle' | 'person';
-}
-
-export interface ActiveQuest {
-  def: QuestDef;
-  index: number;
-  /** Countdown for SURVIVE_TIMER, WAIT_AT and LOOK_AT. */
-  timer: number;
-  /** Seconds left of the quest's `limit` (Infinity without one). */
-  left: number;
-  /** Seconds left of the current step's `within` (Infinity without one). */
-  legLeft: number;
-  /** Knocks taken while carrying something fragile. */
-  knocks: number;
-  /** A warning shown under the objective for `warn` more seconds. */
-  warn: number;
-  warnText: string;
-  /** Seconds spent in the current step. */
-  stepTime: number;
-  /** Set by event hooks; the next update advances the chain. */
-  done: boolean;
-  /** Extra hint shown under the objective (e.g. "Lose the cops first"). */
-  hint: string;
-  /**
-   * In a browser of the shared world: where the game server says this step's marker is and
-   * what its place is called. The browser holds only the map round its player, so it never
-   * works out a place by its name itself.
-   */
-  told?: { marker: QuestMarker | null; place: string };
-}
-
-interface StepCtx {
-  host: QuestHost;
-  q: ActiveQuest;
-  step: QuestStepDef;
-}
-
-type EventHook = { [K in keyof GameEvents]?: (ctx: StepCtx, e: GameEvents[K]) => void };
-
-interface StepHandler {
-  /** Polled every fixed step; true = objective met. */
-  check(ctx: StepCtx, dt: number): boolean;
-  marker(ctx: StepCtx): QuestMarker | null;
-  events?: EventHook;
-}
-
-const near = (ctx: StepCtx, x: number, y: number, radiusM: number): boolean => {
-  const p = ctx.host.questPlayer();
-  return Math.hypot(p.x - x, p.y - y) <= radiusM * PX_PER_M;
-};
-/** Seconds a step that holds the player still lasts when its data gives none. */
-const HOLD: Partial<Record<QuestStepType, number>> = { WAIT_AT: 5, LOOK_AT: 1.5 };
-const holdFor = (step: QuestStepDef): number => step.seconds ?? HOLD[step.type] ?? 0;
-/** How far off the way to a place the player may look and still be looking at it (radians). */
-const LOOK_CONE = 0.45;
-const tooHot = (ctx: StepCtx): boolean => ctx.step.maxWanted !== undefined && ctx.host.wantedLevel() > ctx.step.maxWanted;
-const placeMarker = (ctx: StepCtx): QuestMarker | null => {
-  if (!ctx.step.at) return null;
-  const a = ctx.host.resolveAnchor(ctx.step.at);
-  return { x: a.x, y: a.y, radius: (ctx.step.radius ?? 6) * PX_PER_M, kind: 'place' };
-};
-/** The ring to search: round `at`, as wide as the step's radius (25 m without one). */
-const searchMarker = (ctx: StepCtx): QuestMarker | null => {
-  const m = placeMarker(ctx);
-  return m && { ...m, radius: (ctx.step.radius ?? 25) * PX_PER_M };
-};
 
 /**
  * STEP TYPE REGISTRY — the behaviour of each objective kind. Quests in
- * `data/quests.ts` only reference these by name.
+ * `data/quests.ts` only reference these by name. Each sees steps of its own kind. The checks
+ * for a target the types require stay: written jobs are JSON, which the compiler never sees.
+ * The handlers live in `quest/`, by theme. A new kind goes at the end of this list.
  */
-export const STEP_HANDLERS: Record<QuestStepType, StepHandler> = {
-  GO_TO_LOCATION: {
-    check(ctx) {
-      const { step, host } = ctx;
-      if (!step.at) return true;
-      const a = host.resolveAnchor(step.at);
-      if (!near(ctx, a.x, a.y, step.radius ?? 6)) return false;
-      if (step.inVehicle && host.questPlayer().vehicleTag !== step.inVehicle) {
-        ctx.q.hint = TEXT.mission.hints.rightCar;
-        return false;
-      }
-      if (tooHot(ctx)) {
-        ctx.q.hint = TEXT.mission.hints.loseCops;
-        return false;
-      }
-      return true;
-    },
-    marker: placeMarker,
-    events: {
-      PICKUP_COLLECTED(ctx, e) {
-        if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
-      },
-    },
-  },
-  TALK_TO_NPC: {
-    check(ctx) {
-      // nothing to talk about once the contact is gone
-      const s = ctx.host.tagged(ctx.step.tag ?? '');
-      return !s.exists || !s.alive;
-    },
-    marker(ctx) {
-      const s = ctx.host.tagged(ctx.step.tag ?? '');
-      return s.exists ? { x: s.x, y: s.y, radius: 0, kind: 'person' } : null;
-    },
-    events: {
-      DIALOG_ENDED(ctx, e) {
-        if (e.dialog === ctx.step.dialog) ctx.q.done = true;
-      },
-    },
-  },
-  STEAL_VEHICLE: {
-    check(ctx) {
-      const { step, host } = ctx;
-      const p = host.questPlayer();
-      if (step.tag && p.vehicleTag === step.tag) return true;
-      if (step.vehicleType && p.vehicleType === step.vehicleType) {
-        // already behind the wheel of the right kind of car
-        if (step.tag) host.claimPlayerVehicle(step.tag);
-        return true;
-      }
-      return false;
-    },
-    marker(ctx) {
-      if (ctx.step.search) return searchMarker(ctx);
-      const s = ctx.host.tagged(ctx.step.tag ?? '');
-      if (s.exists && s.alive) return { x: s.x, y: s.y, radius: 0, kind: 'vehicle' };
-      return placeMarker(ctx);
-    },
-    events: {
-      VEHICLE_ENTERED(ctx, e) {
-        const { step } = ctx;
-        const v = e.vehicle;
-        if (step.tag && v.tag === step.tag) ctx.q.done = true;
-        else if (step.vehicleType && v.def.id === step.vehicleType) {
-          // any vehicle of the right kind will do: it becomes "the" mission vehicle (this player's)
-          v.persistent = true;
-          if (step.tag) {
-            v.tag = step.tag;
-            ctx.host.claimPlayerVehicle(step.tag);
-          }
-          ctx.q.done = true;
-        }
-      },
-    },
-  },
-  LOSE_WANTED_LEVEL: {
-    check(ctx) {
-      return ctx.host.wantedLevel() === 0;
-    },
-    marker: () => null,
-    events: {
-      WANTED_CHANGED(ctx, e) {
-        if (e.level === 0) ctx.q.done = true;
-      },
-    },
-  },
-  DELIVER_VEHICLE: {
-    check(ctx) {
-      const { step, host } = ctx;
-      if (!step.at) return true;
-      const p = host.questPlayer();
-      const a = host.resolveAnchor(step.at);
-      const inSpot = (o: TaggedState): boolean => o.exists && o.alive && Math.hypot(o.x - a.x, o.y - a.y) <= (step.radius ?? 7) * PX_PER_M;
-      // Out of the car, it still counts once the car stands in the spot: getting out there is
-      // what "drop him off" means to a player (the passenger climbs out with you).
-      const out = !!step.tag && p.vehicleTag !== step.tag;
-      if (!inSpot(out ? host.tagged(step.tag!) : { exists: true, alive: true, x: p.x, y: p.y })) {
-        if (out) ctx.q.hint = TEXT.mission.hints.bringCar;
-        return false;
-      }
-      // on board, or walked there: standing in the spot too (a riding passenger is where the car is)
-      if (step.withNpc && !(host.passengerTags().includes(step.withNpc) || inSpot(host.tagged(step.withNpc)))) {
-        ctx.q.hint = TEXT.mission.hints.passenger;
-        return false;
-      }
-      if (tooHot(ctx)) {
-        ctx.q.hint = TEXT.mission.hints.loseCops;
-        return false;
-      }
-      if (!out && p.speed > 4 * PX_PER_M) {
-        ctx.q.hint = TEXT.mission.hints.stop;
-        return false;
-      }
-      return true;
-    },
-    marker(ctx) {
-      // out of the car? point back at it
-      const { step, host } = ctx;
-      if (step.tag && host.questPlayer().vehicleTag !== step.tag) {
-        const s = host.tagged(step.tag);
-        if (s.exists && s.alive) return { x: s.x, y: s.y, radius: 0, kind: 'vehicle' };
-      }
-      return placeMarker(ctx);
-    },
-  },
-  FIND_ITEM: {
-    // somewhere round `at`: the ring shows where to look, not where it lies
-    check: () => false,
-    marker: searchMarker,
-    events: {
-      PICKUP_COLLECTED(ctx, e) {
-        if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
-      },
-    },
-  },
-  WAIT_AT: {
-    check(ctx, dt) {
-      const { step, host, q } = ctx;
-      if (!step.at) return true;
-      const a = host.resolveAnchor(step.at);
-      if (!near(ctx, a.x, a.y, step.radius ?? 8)) {
-        q.timer = holdFor(step);
-        return false;
-      }
-      if (host.questPlayer().speed > 4 * PX_PER_M) {
-        q.hint = TEXT.mission.hints.stop;
-        q.timer = holdFor(step);
-        return false;
-      }
-      q.hint = TEXT.mission.hints.stay;
-      q.timer -= dt;
-      return q.timer <= 0;
-    },
-    marker: placeMarker,
-  },
-  LOOK_AT: {
-    check(ctx, dt) {
-      const { step, host, q } = ctx;
-      if (!step.at) return true;
-      const a = host.resolveAnchor(step.at);
-      const p = host.questPlayer();
-      if (!near(ctx, a.x, a.y, step.radius ?? 30)) {
-        q.timer = holdFor(step);
-        return false;
-      }
-      const off = Math.atan2(a.y - p.y, a.x - p.x) - (p.look ?? Math.atan2(a.y - p.y, a.x - p.x));
-      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > LOOK_CONE) {
-        q.hint = TEXT.mission.hints.look;
-        q.timer = holdFor(step);
-        return false;
-      }
-      q.timer -= dt;
-      return q.timer <= 0;
-    },
-    marker: placeMarker,
-  },
-  SURVIVE_TIMER: {
-    check(ctx, dt) {
-      ctx.q.timer -= dt;
-      if (ctx.q.timer <= 0) return true;
-      return !!ctx.step.orWantedCleared && ctx.q.stepTime > 3 && ctx.host.wantedLevel() === 0;
-    },
-    marker: () => null,
-  },
+export const STEP_HANDLERS: StepHandlers = {
+  GO_TO_LOCATION: locations.GO_TO_LOCATION,
+  TALK_TO_NPC: encounters.TALK_TO_NPC,
+  STEAL_VEHICLE: vehicles.STEAL_VEHICLE,
+  LOSE_WANTED_LEVEL: encounters.LOSE_WANTED_LEVEL,
+  DELIVER_VEHICLE: vehicles.DELIVER_VEHICLE,
+  FIND_ITEM: encounters.FIND_ITEM,
+  WAIT_AT: locations.WAIT_AT,
+  LOOK_AT: locations.LOOK_AT,
+  SURVIVE_TIMER: locations.SURVIVE_TIMER,
+  PHOTO_OF: encounters.PHOTO_OF,
+  VISIT_ALL: locations.VISIT_ALL,
+  FOLLOW: driving.FOLLOW,
+  RACE: driving.RACE,
+  WRECK_VEHICLE: vehicles.WRECK_VEHICLE,
+  LEAVE_VEHICLE: vehicles.LEAVE_VEHICLE,
+  ASK_ALL: encounters.ASK_ALL,
+  CHOOSE_ONE: encounters.CHOOSE_ONE,
+  COLLECT: encounters.COLLECT,
+  CATCH: pursuits.CATCH,
+  SHADOW: pursuits.SHADOW,
 };
+
+/** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */
+const polled = (type: QuestStepType): StepPolled => STEP_HANDLERS[type];
 
 /**
  * EventBus-driven state machine that chains mission steps. It runs the story missions
  * it is given and jobs offered to it while the game runs (`offer`): any `QuestDef`.
  */
 export class QuestSystem {
+  /** A step's own ways to fail the quest and to be lost (`StepCtx.fail`, `lose`), made once. */
+  private readonly failed = (reason: string): void => this.fail(reason);
+  private readonly lost = (reason: string): boolean => this.lose(reason);
   active: ActiveQuest | null = null;
   /** Story missions done (jobs are not kept: each one is made up once). */
   completed = new Set<string>();
@@ -334,7 +92,7 @@ export class QuestSystem {
     this.unsub.push(
       bus.on('VEHICLE_DESTROYED', (e) => {
         // the world's event: only this player's own car of that tag counts (another's may share the tag)
-        if (e.vehicle.tag && this.protects(e.vehicle.tag) && !this.host.tagged(e.vehicle.tag).alive) this.fail(TEXT.mission.carLost);
+        if (e.vehicle.tag && this.protects(e.vehicle.tag) && !this.host.tagged(e.vehicle.tag).alive) this.fail(e.vehicle.def.plane ? TEXT.mission.planeLost : TEXT.mission.carLost);
       }),
     );
     this.unsub.push(bus.on('VEHICLE_HIT', (e) => this.knocked(e.vehicle.driver === 'player', e.speed)));
@@ -349,10 +107,10 @@ export class QuestSystem {
   private knocked(player: boolean, speed: number): void {
     const q = this.active;
     const f = q?.def.fragile;
-    if (!q || !f || !player || speed < f.speed) return;
+    if (!q || !f || !player || speed < f.speed || q.index < (f.from ?? 0) || q.knocks > f.knocks) return;
     q.knocks++;
     if (q.knocks > f.knocks) {
-      this.fail(TEXT.mission.broken);
+      this.slip('broken');
       return;
     }
     q.warn = 2.5;
@@ -367,7 +125,66 @@ export class QuestSystem {
   }
   private ctx(): StepCtx | null {
     const step = this.step();
-    return this.active && step ? { host: this.host, q: this.active, step } : null;
+    return this.active && step ? { host: this.host, q: this.active, step, fail: this.failed, lose: this.lost } : null;
+  }
+
+  /** Notes something in the quest being played (`{ do: 'note' }`). */
+  note(fact: string): void {
+    const q = this.active;
+    if (q && !q.facts.includes(fact)) q.facts.push(fact);
+  }
+  /** Whether a step or an action is for this quest as it went: its `if` noted, its `unless` not. */
+  private holds(c: { if?: string; unless?: string }): boolean {
+    const facts = this.active?.facts ?? [];
+    return (c.if === undefined || facts.includes(c.if)) && (c.unless === undefined || !facts.includes(c.unless));
+  }
+  private run(list: StepAction[] = []): void {
+    const q = this.active;
+    for (const a of list) {
+      // an action may have ended the quest
+      if (this.active !== q) return;
+      if (!this.holds(a)) continue;
+      const { if: _if, unless: _unless, ...action } = a;
+      this.host.runAction(action as StepAction);
+    }
+  }
+  /**
+   * A rule is broken: the step's time is up (`late`), its speed limit was broken once too often
+   * (`fast`), the fragile load broke (`broken`). The quest fails, unless the step (the load) says
+   * what happens instead (`orElse`): then that is done, and the rule is off.
+   */
+  slip(what: 'late' | 'fast' | 'broken'): void {
+    const q = this.active;
+    if (!q) return;
+    const orElse = what === 'broken' ? q.def.fragile?.orElse : this.step()?.orElse;
+    if (!orElse) {
+      this.fail(what === 'late' ? TEXT.mission.tooLate : what === 'fast' ? TEXT.mission.tooFast : TEXT.mission.broken);
+      return;
+    }
+    if (what !== 'broken') {
+      q.eased = true;
+      q.legLeft = Infinity;
+      q.over = 0;
+    }
+    this.run(orElse);
+  }
+
+  /**
+   * The current step is lost (`LOSABLE`: the car got away, the race was lost, the one shadowed
+   * noticed). With an `orElse` that is done and the step is over (true); else the quest fails.
+   */
+  lose(reason: string): boolean {
+    const q = this.active;
+    const orElse = this.step()?.orElse;
+    if (!q) return false;
+    if (!orElse) {
+      this.fail(reason);
+      return false;
+    }
+    this.run(orElse);
+    if (this.active !== q) return false;
+    q.lost = true;
+    return true;
   }
 
   byId(id: string): QuestDef | undefined {
@@ -383,9 +200,13 @@ export class QuestSystem {
   withdraw(id: string): void {
     if (this.active?.def.id !== id) this.jobs.delete(id);
   }
-  /** Unlocked (prerequisites done) and not running. Completed quests can be replayed. */
+  /** The story missions this player can play, in their order (on this map: `storyOn`). */
+  get stories(): readonly StoryQuestDef[] {
+    return this.quests;
+  }
+  /** Unlocked (prerequisites done) and nothing running that would not give way. Completed quests can be replayed. */
   isAvailable(id: string): boolean {
-    if (this.active) return false;
+    if (this.active && (!this.active.def.yields || this.active.def.id === id)) return false;
     const story = this.story(id);
     return story ? story.requires.every((r) => this.completed.has(r)) : this.jobs.has(id);
   }
@@ -408,9 +229,13 @@ export class QuestSystem {
   start(id: string): boolean {
     const def = this.byId(id);
     if (!def || !this.isAvailable(id)) return false;
+    // what gives way is put aside, silently
+    if (this.active) this.fail('');
     this.active = {
       def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
-      stepTime: 0, done: false, hint: '',
+      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, eased: false, lost: false,
+      // what they did before is noted from the start
+      facts: Object.entries(def.recalls ?? {}).flatMap(([fact, key]) => (this.host.remembers(key) ? [fact] : [])),
     };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
@@ -419,17 +244,27 @@ export class QuestSystem {
 
   private enterStep(): void {
     const q = this.active!;
+    // a step of another branch is passed over
+    while (q.def.steps[q.index] && !this.holds(q.def.steps[q.index]!)) q.index++;
     const step = q.def.steps[q.index];
     if (!step) {
       this.complete();
       return;
     }
     q.done = false;
+    q.eased = false;
+    q.lost = false;
     q.hint = '';
     q.stepTime = 0;
+    q.visited = [];
+    q.started = false;
+    q.over = 0;
+    q.strikes = 0;
+    // a warning of the step before (not in the picture, too fast) is not this one's
+    q.warn = 0;
     q.timer = holdFor(step);
     q.legLeft = step.within ?? Infinity;
-    for (const a of step.onStart ?? []) this.host.runAction(a);
+    this.run(step.onStart);
   }
 
   update(dt: number): void {
@@ -441,22 +276,63 @@ export class QuestSystem {
     q.hint = '';
     q.left -= dt;
     q.legLeft -= dt;
-    if (q.left <= 0 || q.legLeft <= 0) {
+    if (q.left <= 0) {
       this.fail(TEXT.mission.tooLate);
       return;
     }
-    if (q.warn > 0) {
-      q.warn -= dt;
-      q.hint = q.warnText;
+    if (q.legLeft <= 0) {
+      this.slip('late');
+      if (this.active !== q) return;
     }
-    if (q.done || STEP_HANDLERS[ctx.step.type].check(ctx, dt)) this.advance();
+    if (q.warn > 0) q.warn -= dt;
+    if (ctx.step.maxKmh !== undefined && !q.eased && this.speeding(ctx, dt)) return;
+    const met = q.lost || q.done || polled(ctx.step.type).check(ctx, dt);
+    if (this.active !== q) return; // the step failed it
+    if (met || q.lost) {
+      // there, but not as asked (on foot, in a van…): it counts once they are; a step lost is over as it is
+      const why = q.lost ? '' : unmet(ctx);
+      if (!why) {
+        this.advance();
+        return;
+      }
+      q.hint = why;
+    } else if (ctx.step.hidden && !q.hint) {
+      // in a car on a riddle for walkers: only that, wherever they are (it must not say it is here)
+      q.hint = unmet(ctx) || heat(ctx);
+    }
+    // a warning (too fast, a knock, not in the picture, go!) is told over what the step says
+    if (q.warn > 0) q.hint = q.warnText;
+  }
+
+  /** `maxKmh`: a strike for each stretch over the limit, a warning, and one too many fails it. True when it failed. */
+  private speeding(ctx: StepCtx, dt: number): boolean {
+    const q = ctx.q;
+    const T = QUEST_TUNING.speeding;
+    const kmh = (this.host.questPlayer().speed / PX_PER_M) * 3.6;
+    // with someone to carry, it counts once they are aboard
+    const aboard = !ctx.step.withNpc || this.host.passengerTags().includes(ctx.step.withNpc);
+    if (kmh <= ctx.step.maxKmh! || !aboard) {
+      q.over = 0;
+      return false;
+    }
+    q.over += dt;
+    if (q.over < T.strike) return false;
+    q.over = 0;
+    q.strikes++;
+    if (q.strikes > T.strikes) {
+      this.slip('fast');
+      return this.active !== q;
+    }
+    q.warn = 2.5;
+    q.warnText = TEXT.mission.hints.slowDown(ctx.step.maxKmh!, T.strikes - q.strikes + 1);
+    return false;
   }
 
   private advance(): void {
     const q = this.active;
     if (!q) return;
     const step = q.def.steps[q.index]!;
-    for (const a of step.onDone ?? []) this.host.runAction(a);
+    this.run(step.onDone);
     // an action may have failed / ended the quest
     if (this.active !== q) return;
     this.host.bus.emit('QUEST_STEP_DONE', { quest: q.def.id, step: q.index });
@@ -467,13 +343,16 @@ export class QuestSystem {
   private complete(): void {
     const q = this.active;
     if (!q) return;
-    const reward = Math.round(q.def.reward * this.getBonus(q.def.id));
+    // as it went: the first ending whose fact was noted, else the plain one
+    const ending = q.def.endings?.find((e) => q.facts.includes(e.if));
+    const reward = Math.round((ending?.reward ?? q.def.reward) * this.getBonus(q.def.id));
     this.active = null;
     if (this.story(q.def.id)) this.completed.add(q.def.id);
     this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
-    this.host.questEnded(q.def, 'completed', reward, '');
-    this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward });
+    if (q.def.remembered) this.host.remember(q.def.id, ending?.if ?? '');
+    this.host.questEnded(q.def, 'completed', reward, '', ending?.completeText ?? q.def.completeText);
+    this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward, ending: ending?.if ?? '' });
   }
 
   fail(reason: string): void {
@@ -482,20 +361,20 @@ export class QuestSystem {
     this.active = null;
     this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
-    this.host.questEnded(q.def, 'failed', 0, reason);
+    this.host.questEnded(q.def, 'failed', 0, reason, q.def.failText);
     this.host.bus.emit('QUEST_FAILED', { quest: q.def.id, reason });
   }
 
   /** Dialog to run when the player talks to the NPC carrying `tag`, if that is the objective. */
   dialogFor(tag: string): string | null {
-    const step = this.step();
-    return step && step.type === 'TALK_TO_NPC' && step.tag === tag && step.dialog ? step.dialog : null;
+    const ctx = this.ctx();
+    return (ctx && polled(ctx.step.type).talk?.(ctx, tag)) || null;
   }
 
   marker(): QuestMarker | null {
     const ctx = this.ctx();
     if (!ctx) return null;
-    const own = (): QuestMarker | null => STEP_HANDLERS[ctx.step.type].marker(ctx);
+    const own = (): QuestMarker | null => (ctx.step.hidden && !revealed(ctx) ? null : polled(ctx.step.type).marker(ctx));
     const told = ctx.q.told;
     if (!told) return own();
     if (!told.marker || told.marker.kind === 'place') return told.marker;
@@ -533,8 +412,10 @@ export class QuestSystem {
     for (const step of def.steps) {
       if (step.tag) for (const t of step.tag.split(',')) tags.add(t);
       if (step.withNpc) tags.add(step.withNpc);
-      for (const a of [...(step.onStart ?? []), ...(step.onDone ?? [])]) if ('tag' in a) tags.add(a.tag);
+      for (const p of step.people ?? []) tags.add(p.tag);
+      for (const a of [...(step.onStart ?? []), ...(step.onDone ?? []), ...(step.orElse ?? [])]) if ('tag' in a) tags.add(a.tag);
     }
+    for (const a of def.fragile?.orElse ?? []) if ('tag' in a) tags.add(a.tag);
     return [...tags];
   }
 }

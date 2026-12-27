@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FREEZE_TAG } from '../../data/frost';
 import type { Slot } from '../../game/Slot';
 import { UI } from '../hud/kit';
 import { S } from './util';
@@ -24,7 +25,7 @@ interface Tag {
 }
 
 /** The name, and under it in gold the title the player goes by. */
-function paint(name: string, title: string): { tex: THREE.CanvasTexture; aspect: number; tall: number } {
+function paint(name: string, title: string, color = '#ffffff'): { tex: THREE.CanvasTexture; aspect: number; tall: number } {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
   const font = `700 44px ${UI}`,
@@ -46,7 +47,7 @@ function paint(name: string, title: string): { tex: THREE.CanvasTexture; aspect:
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = font;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = color;
   ctx.fillText(name, w / 2, 34);
   if (title) {
     ctx.font = small;
@@ -81,11 +82,13 @@ export class NameTags3D {
       const seat = v && v.driverSlot !== s.id ? 1 + me.g.inCar(v).filter((o) => o.id !== v.driverSlot && o.id < s.id).length : 0;
       const title = seat ? '' : s.title;
       let tag = this.tags.get(s);
-      if (!tag || tag.name !== s.name || tag.title !== title) {
+      // one who plays with ice: a snowflake before the name; in freeze tag, the team's colour
+      const shown = (s.icePlay ? '❄ ' : '') + s.name + (s.tagTeam ? `#${s.tagTeam}` : '');
+      if (!tag || tag.name !== shown || tag.title !== title) {
         if (tag) this.drop(tag);
-        const { tex, aspect, tall } = paint(s.name, title ? (me.g.achievements.get(title)?.name ?? '') : '');
+        const { tex, aspect, tall } = paint((s.icePlay ? '❄ ' : '') + s.name, title ? (me.g.achievements.get(title)?.name ?? '') : '', s.tagTeam ? FREEZE_TAG.colors[s.tagTeam - 1] : '#ffffff');
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true });
-        tag = { sprite: new THREE.Sprite(mat), name: s.name, title, tall };
+        tag = { sprite: new THREE.Sprite(mat), name: shown, title, tall };
         tag.sprite.renderOrder = 10;
         tag.sprite.scale.set(SCREEN_HEIGHT * tall * aspect, SCREEN_HEIGHT * tall, 1);
         // the name stays where it was: a title hangs under it

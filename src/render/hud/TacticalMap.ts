@@ -1,9 +1,9 @@
+import { openTo } from '../../entities/ownership';
 import { PLACE_MARK } from '../../data/interiors';
 import { TEXT } from '../../data/text';
 import { M, TAU, dist, polylineLength } from '../../core/math';
 import type { AABB, Vec2 } from '../../core/math';
 import { getCharacter } from '../../data/characters';
-import { QUESTS } from '../../data/quests';
 import { PLAYER_MARKS } from '../../data/net';
 import { unproject } from '../../world/GeoProjection';
 import type { Rect } from '../../game/types';
@@ -225,7 +225,7 @@ export class TacticalMap {
       this.label(c, m.label.toUpperCase(), x, y - 13, `800 ${11 * u}px ${UI}`, AMBER, true);
     }
     for (const pk of me.g.pickups) {
-      if (!pk.active || pk.expiresAt !== Infinity || (pk.owner && pk.owner !== me.id)) continue;
+      if (!pk.active || pk.expiresAt !== Infinity || !openTo(pk, me)) continue;
       const x = sx(pk.x),
         y = sy(pk.y);
       if (!on(x, y)) continue;
@@ -352,12 +352,12 @@ export class TacticalMap {
 
     // mission list
     const lw = 280 * u;
-    const lh = 34 * u + QUESTS.length * 40 * u;
+    const lh = 34 * u + me.quests.stories.length * 40 * u;
     const lx = 20 + this.k.inset.l,
       ly = h - lh - 20 - this.k.inset.b;
     this.k.panel(c, lx, ly, lw, lh, 'rgba(255,255,255,0.14)');
     this.k.text(c, TEXT.map.jobs, lx + 14, ly + 21 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
-    QUESTS.forEach((q, i) => {
+    me.quests.stories.forEach((q, i) => {
       const y = ly + 34 * u + i * 40 * u;
       const done = me.quests.completed.has(q.id);
       const active = me.quests.active?.def.id === q.id;

@@ -79,7 +79,7 @@ export class HudKit {
   }
 
   /** A menu's button, lit under the mouse; a click or a tap on it is `id` (`me.ui.buttons`). */
-  button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean): void {
+  button(c: CanvasRenderingContext2D, me: Slot, id: string, label: string, x: number, y: number, w: number, h: number, primary: boolean, size = 16): void {
     // a finger needs a bigger target than a mouse
     if (this.touch && h < 44) h = 44;
     const m = me.input.mouse;
@@ -90,7 +90,7 @@ export class HudKit {
     c.strokeStyle = primary ? '#ffd0e4' : 'rgba(255,255,255,0.3)';
     c.lineWidth = 1.5;
     c.stroke();
-    this.text(c, label, x + w / 2, y + h / 2 + 6 * this.u, `700 ${16 * this.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
+    this.text(c, label, x + w / 2, y + h / 2 + (size * 3) / 8 * this.u, `700 ${size * this.u}px ${UI}`, primary ? '#12061a' : '#ffffff', 'center', false);
     me.ui.buttons.push({ id, rect: { x, y, w, h } });
   }
 
@@ -184,6 +184,29 @@ export class HudKit {
     c.beginPath();
     c.arc(x, y + s * 0.05, s * 0.11, 0, TAU);
     c.fillStyle = ink;
+    c.fill();
+  }
+
+  /** A pair of notes (the radio), `s` across. */
+  note(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
+    c.fillStyle = ink;
+    c.strokeStyle = ink;
+    c.lineWidth = Math.max(1.4, s * 0.1);
+    c.lineCap = 'butt';
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(x + side * s * 0.24 - s * 0.09, y + s * (0.32 - side * 0.05), s * 0.15, s * 0.11, -0.35, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x + side * s * 0.24 + s * 0.03, y + s * (0.3 - side * 0.05));
+      c.lineTo(x + side * s * 0.24 + s * 0.03, y - s * (0.32 + side * 0.05));
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(x - s * 0.26, y - s * 0.38);
+    c.lineTo(x + s * 0.32, y - s * 0.48);
+    c.lineTo(x + s * 0.32, y - s * 0.28);
+    c.lineTo(x - s * 0.26, y - s * 0.18);
     c.fill();
   }
 

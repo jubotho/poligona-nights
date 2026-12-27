@@ -18,7 +18,7 @@ const q = (parts, ...fields) => {
 
 const playing = q`filter ${'state'} = 'playing'`;
 /** Each kind of request a browser counts apart (DIAG.kinds in src/data/diagnostics.ts, and the rest: the test holds them equal). */
-const KINDS = ['tiles', 'map', 'places', 'photos', 'imagery', 'people', 'sounds', 'other'];
+const KINDS = ['tiles', 'map', 'places', 'photos', 'imagery', 'people', 'sounds', 'radio', 'voices', 'other'];
 const kindRates = KINDS.map((k) => q`coalesce(${`requests.kinds.${k}`}, 0)` + ` as r_${k}`).join(', ');
 
 /**

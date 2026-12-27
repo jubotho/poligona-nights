@@ -201,7 +201,7 @@ function show(page: number): void {
     body: id,
     dist: 6,
     real: true,
-    m: { x: i * GAP, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null },
+    m: { x: i * GAP, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null },
   }));
   boxViews = ids.map((_, i) => {
     const v = buildPerson({ shirt: ['#3b5b8c', '#b8452c', '#2d2d2d', '#d98bb0'][i % 4]!, pants: '#33373d', skin: '#d9a882', hair: '#3a2a20', hat: 'none', hatColor: '#000', build: 1 });

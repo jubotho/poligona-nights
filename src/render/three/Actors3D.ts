@@ -1,3 +1,4 @@
+import { openTo } from '../../entities/ownership';
 import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
@@ -11,17 +12,26 @@ import { MOTORBIKES } from '../../data/bikes';
 import { bikeLean, wheelieOf } from '../../entities/bikeRide';
 import type { FlingPhase } from '../../entities/Fling';
 import type { BikeView } from './bikeModel';
+import { poseBumper } from './bumperModel';
+import type { BumperView } from './bumperModel';
 import { PLANE_GROUND } from './planeModel';
 import type { PlaneView } from './planeModel';
 import { PLANES } from '../../data/planes';
 import { airborne, noseUp, shownBank, shownHeight } from '../../entities/flight';
 import { TOUCH_FIRST } from '../../core/Device';
 import { ON_FOOT } from '../../data/onFoot';
-import { REAL_PEOPLE, bodiesFor } from '../../data/people';
+import { BEACON } from '../../data/quests';
+import { GOOGLE_3D } from '../../data/google3d';
+import { aloft, canopyOpen } from '../../entities/parachute';
+import { buildCanopy } from './canopy';
+import { CITY_CUT } from './cityCut';
+import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
 import type { PersonView } from './personModel';
+import { Throwers3D } from './Throwers3D';
+import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { S } from './util';
@@ -37,8 +47,6 @@ import { poseHose } from './fireParts';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
-/** People are drawn a little larger than life so they read from the camera's height. */
-export const PERSON_SCALE_3D = 1.28;
 /** In a room people are drawn nearly life size: there is a ceiling to measure them against. */
 const INDOOR_SCALE = 0.82;
 /** Metres round a person's feet that hold all of them, lying down included. */
@@ -65,6 +73,13 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
   }
 }
 
+/** The real body at the wheel of an open vehicle: the hero's for a player, one of its driver's kind otherwise. */
+function driverBody(v: Vehicle): Candidate['body'] {
+  if (v.driver === 'player') return REAL_PEOPLE.hero;
+  const list = bodiesFor(v.driverType || v.def.driver);
+  return list[v.id % list.length]!;
+}
+
 /**
  * Everything that moves: vehicles, people, the players, pickups, payphones and
  * the mission beacon. Views are created when an entity
@@ -84,6 +99,8 @@ export class Actors3D {
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
   private beaconMats: THREE.MeshBasicMaterial[];
+  /** The parachutes open over players coming down from a plane. */
+  private canopies = new Map<Slot, THREE.Mesh>();
   /** The mark over someone who has a job for you (game/Encounters.ts): one for each of them. */
   private marks = new Map<Npc, THREE.Mesh>();
   private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
@@ -115,6 +132,10 @@ export class Actors3D {
 
   /** Draw the viewer's own hero (not when the camera is in the hero's eyes). */
   showBody = true;
+  /** The camera, while it is in the eyes of the viewer's own hero: their arms are drawn on it. */
+  eyes: THREE.Camera | null = null;
+  /** What the players hold and how they throw it. */
+  readonly throwers = new Throwers3D();
   /** The room the camera is in ('' = the street): only what is there is drawn. */
   space = '';
 
@@ -181,6 +202,7 @@ export class Actors3D {
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under);
       for (const p of view3.steer) p.rotation.y = -v.steerAngle;
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
+      if (view3.bumper) this.sitIn(view3, view3.bumper, v, me, dt, cx, cy, x, y);
       if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, under);
       if (view3.hose) poseHose(view3.hose, v, alpha);
       if (v.dentRev !== view3.dentRev && !pressed) {
@@ -240,6 +262,7 @@ export class Actors3D {
       disposeMerged(view3.group);
     });
 
+    this.throwers.begin(me, dt);
     // ---- people
     let nn = 0;
     for (const n of me.g.npcs) {
@@ -264,15 +287,20 @@ export class Actors3D {
       // thrown off a motorbike: flying, then down on the road, then up again
       const fl = this.flung(n, n.fling?.phase, time);
       const down = fl?.phase === 'slide' || fl?.phase === 'lie';
-      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 });
+      // frozen: an ice statue, the pose held as it was
+      const iced = n.frost.frozen > 0;
+      const feet = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
+      // an officer's frost in their hand
+      const held = !fl && this.throwers.busy(n) ? this.arms(n, me, x, y, feet, n.rangle(alpha), REAL_PEOPLE.scale, null) : null;
+      posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && !iced && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 || iced, ...(held ? { arms: held.motion.pose } : {}) });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
+      pv.group.position.y = feet;
       if (this.real) {
-        const list = bodiesFor(n.type.id);
         const d = Math.hypot(x - me.player.x, y - me.player.y) / M;
         const talking = me.dialog.active && !!(n.talk || n.character) && d < 4;
-        const c = this.candidate(n, list[n.id % list.length]!, pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air');
+        const c = this.candidate(n, bodyOf(n.type.id, n.id, n.character), pv.group, x, y, pv.group.position.y, n.rangle(alpha), fl || iced ? 0 : Math.hypot(n.vx, n.vy) / M, cx, cy, talking, fl?.phase === 'air' || iced);
         c.m.fling = fl;
+        c.m.held = held;
       }
       if (n.hails === me.id) {
         let mark = this.marks.get(n);
@@ -315,17 +343,42 @@ export class Actors3D {
         y = p.ry(alpha);
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
       pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
-      if (!pv.group.visible) continue;
+      // coming down from a plane: the canopy over them
+      let chute = this.canopies.get(s);
+      const open = pv.group.visible && canopyOpen(p);
+      if (open && !chute) {
+        this.canopies.set(s, (chute = buildCanopy()));
+        this.group.add(chute);
+      }
+      if (chute) chute.visible = open;
+      const armed = !p.vehicle && !p.dead && !p.fling && !open;
+      if (!pv.group.visible) {
+        // through their own eyes: the arms alone, and what is in the hand even while the real body is not there to have any
+        if (s !== me || !this.eyes || !armed) continue;
+        const held = this.arms(s, me, x, y, 0, p.rangle(alpha), REAL_PEOPLE.scale, this.eyes);
+        const speed = Math.hypot(p.vx, p.vy) / M;
+        this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, 0, p.rangle(alpha), speed, cx, cy, false, p.airborne || p.frost.frozen > 0).m.held = held;
+        continue;
+      }
       const fl = this.flung(s, p.fling?.phase, time);
-      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne });
+      const feet = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      const held = armed ? this.arms(s, me, x, y, feet, p.rangle(alpha), REAL_PEOPLE.scale, null) : null;
+      posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne, ...(held ? { arms: held.motion.pose } : {}) });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);
-      pv.group.position.y = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      pv.group.position.y = feet;
+      if (chute && open) {
+        // it sways a little, each one in its own time
+        chute.position.set(x * S, pv.group.position.y, y * S);
+        chute.rotation.set(Math.sin(time * 1.3 + s.id) * 0.06, p.rangle(alpha) * -1, Math.cos(time * 1.1 + s.id) * 0.06);
+      }
       // knocked out: the boxes lie down, the real body has no such pose yet
       if (this.real && !p.dead) {
         // another player's hero in the shared world carries only whether it walks or runs (net/Mirror.ts)
         const speed = Math.hypot(p.vx, p.vy) / M || (p.moving ? (p.wantRun ? ON_FOOT.run : ON_FOOT.walk) : 0);
-        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl ? 0 : speed, cx, cy, false, p.airborne);
+        const iced = p.frost.frozen > 0;
+        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl || iced ? 0 : speed, cx, cy, false, p.airborne || iced);
         c.m.fling = fl;
+        c.m.held = held;
       }
     }
     // the nearest people drawn real, in place of their boxes
@@ -346,6 +399,7 @@ export class Actors3D {
       this.group.remove(pv.group);
       this.batches.release(pv.group);
     });
+    sweep(this.canopies, this.listed, (chute) => this.group.remove(chute));
     const playing = me.state === 'playing';
 
     // ---- pickups
@@ -356,7 +410,7 @@ export class Actors3D {
         this.group.add(pg);
       }
       // another player's quest pickups are theirs to see
-      pg.visible = !this.space && pk.active && (!pk.owner || pk.owner === me.id) && vis(pk.x, pk.y);
+      pg.visible = !this.space && pk.active && openTo(pk, me) && vis(pk.x, pk.y);
       if (!pg.visible) continue;
       pg.position.set(pk.x * S, ground(pk.x * S, pk.y * S), pk.y * S);
       const spin = pg.children[0]!;
@@ -391,6 +445,8 @@ export class Actors3D {
     // ---- mission beacon
     const marker = playing && !this.space ? me.gps.target() : null;
     this.beaconColumn.visible = this.beaconRing.visible = this.beaconCone.visible = false;
+    const clear = CITY_CUT.uniforms.uClear.value;
+    clear.w = 0;
     if (marker) {
       const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
@@ -401,9 +457,12 @@ export class Actors3D {
       if (marker.kind === 'place') {
         const r = Math.max(marker.radius * S, 1.6);
         this.beaconColumn.visible = this.beaconRing.visible = true;
-        const cr = Math.min(r, 2.6) * (0.55 + 0.08 * Math.sin(time * 4));
+        // seen from a plane or under a parachute it is a tower, or it would be a speck
+        const air = !!me.player.vehicle?.def.plane || aloft(me.player);
+        const size = air ? BEACON.air : BEACON;
+        const cr = (air ? size.wide : Math.min(r, size.wide)) * (0.55 + 0.08 * Math.sin(time * 4));
         this.beaconColumn.position.set(mx, my, mz);
-        this.beaconColumn.scale.set(cr, 34, cr);
+        this.beaconColumn.scale.set(cr, size.tall, cr);
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar(r * (0.55 + pulse * 0.45));
       } else {
@@ -413,6 +472,15 @@ export class Actors3D {
         this.beaconCone.rotation.y = time * 3;
         this.beaconRing.position.set(mx, my + 0.14, mz);
         this.beaconRing.scale.setScalar((marker.kind === 'vehicle' ? 3 : 1.1) * (0.8 + pulse * 0.3));
+        // a vehicle waiting empty: the photographed city's own cars and planes there step aside (cityCut.ts)
+        if (marker.kind === 'vehicle') {
+          const T = GOOGLE_3D.targetPocket;
+          for (const v of me.g.vehicles) {
+            if (!v.alive || v.occupied || Math.hypot(v.x - marker.x, v.y - marker.y) > M || Math.hypot(v.vx, v.vy) > M) continue;
+            clear.set(mx, my, mz, v.radius * S * T.grow + T.margin);
+            break;
+          }
+        }
       }
     }
   }
@@ -441,12 +509,21 @@ export class Actors3D {
     bv.boxes.visible = bv.helmet.visible = shown;
     if (!shown || !this.real) return;
     view3.group.updateMatrixWorld(true);
-    const body = v.driver === 'player' ? REAL_PEOPLE.hero : bodiesFor(v.driverType || d.driver)[v.id % bodiesFor(v.driverType || d.driver).length]!;
-    const c = this.candidate(v, body, bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
+    const c = this.candidate(v, driverBody(v), bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
     c.m.ride = bv.ride ??= { frame: bv.body, seat: bv.seat, pegs: bv.pegs, grips: bv.grips, tuck: bv.style.tuck, scale: RIDER_SCALE, head: new THREE.Vector3() };
     const r = (this.riders[this.nriders++] ??= { bike: bv, at: 0 });
     r.bike = bv;
     r.at = this.ncand - 1;
+  }
+
+  /** A bumper car's wheels rolling, and its driver in the open: a real body near the camera, boxes further off. */
+  private sitIn(view3: VehicleView, b: BumperView, v: Vehicle, me: Slot, dt: number, cx: number, cy: number, x: number, y: number): void {
+    poseBumper(b, v, dt);
+    const shown = v.occupied && !v.wreck && (v !== me.player.vehicle || this.showBody);
+    b.boxes.visible = shown;
+    if (!shown || !this.real) return;
+    view3.group.updateMatrixWorld(true);
+    this.candidate(v, driverBody(v), b.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false).m.ride = b.ride;
   }
 
   /**
@@ -478,6 +555,14 @@ export class Actors3D {
       if (pv.disc) pv.disc.visible = v.rpm > 0.3;
     }
   }
+
+  private readonly feet = new THREE.Vector3();
+  private arms(s: Holder, me: Slot, x: number, y: number, feet: number, yaw: number, size: number, eyes: THREE.Camera | null): Held {
+    return this.throwers.arms(s, me, this.feet.set(x * S, feet, y * S), yaw, size, eyes);
+  }
+
+  /** The middle of a ball `r` m in radius in the hand of someone who holds something (into `out`): the real body's palm, else about there. */
+  readonly palm = (h: Held, s: Holder, r: number, out: THREE.Vector3): THREE.Vector3 => this.real?.hand(s, r, out) ?? Throwers3D.hand(h, out);
 
   /** How long a thrown person has been in their throw's phase (the view's own clock), or null. */
   private flung(key: object, phase: FlingPhase | undefined, time: number): { phase: FlingPhase; t: number } | null {
@@ -513,7 +598,7 @@ export class Actors3D {
   ): Candidate {
     let c = this.cands[this.ncand];
     if (!c) {
-      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null } };
+      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null } };
       this.cands.push(c);
     }
     c.key = key;
@@ -531,6 +616,7 @@ export class Actors3D {
     m.indoor = !!this.space;
     m.ride = null;
     m.fling = null;
+    m.held = null;
     this.candViews[this.ncand] = hide;
     this.ncand++;
     return c;

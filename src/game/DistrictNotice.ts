@@ -1,5 +1,11 @@
+import type { Vec2 } from '../core/math';
 import { districts } from '../world/Districts';
-import type { Slot } from './Slot';
+
+/** What it needs of its player: where they are, and a line to tell them. */
+interface DistrictHost {
+  focus(): Vec2;
+  readonly messages: { notify(text: string, color: string): void };
+}
 
 /** Seconds a player must stay in a new neighbourhood before it is named (no flicker along a border). */
 const HOLD = 1.5;
@@ -17,7 +23,7 @@ export class DistrictNotice {
   private next = '';
   private held = 0;
 
-  constructor(private readonly s: Slot) {}
+  constructor(private readonly s: DistrictHost) {}
 
   reset(): void {
     this.here = this.next = '';

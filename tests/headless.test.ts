@@ -8,6 +8,9 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
 import { QUESTS } from '../src/data/quests';
+import { TEXT } from '../src/data/text';
+import { getCharacter } from '../src/data/characters';
+import { ARREST } from '../src/data/wanted';
 import { WORLD_CONFIG } from '../src/data/world';
 import type { StoryQuestDef } from '../src/data/quests';
 import { Game } from '../src/Game';
@@ -165,7 +168,7 @@ describe('the simulation without a browser', () => {
     expect(Math.hypot(end.x - x0, end.y - y0)).toBeGreaterThan(50);
   });
 
-  it('a stick steers the car as far as it is pushed (a phone turned like a wheel), the keys all the way', () => {
+  it('a stick steers the car as far as it is pushed (as on a pad), the keys all the way', () => {
     const { g, me } = headlessGame(7);
     me.state = 'playing';
     const car = me.player.vehicle!;
@@ -313,6 +316,34 @@ describe('the simulation without a browser', () => {
     expect(t).toBeLessThan(8);
   });
 
+  it('stepping out of a car the officers nearly had still leaves a moment to run', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    const p = me.player;
+    me.wanted.setLevel(2);
+    const cop = g.spawnNpc('cop', p.x + 1.2 * M, p.y, { owner: me.id });
+    // boxed in, an officer at the door, till the car's bar is four fifths full
+    for (let i = 0; i < 10 * 60 && me.wanted.bustProgress < 0.8; i++) {
+      p.vehicle!.input.throttle = 0;
+      p.vehicle!.input.brake = 1;
+      cop.x = p.x + 1.2 * M;
+      cop.y = p.y;
+      g.step(1 / 60);
+    }
+    const full = me.wanted.bustProgress;
+    expect(full).toBeGreaterThanOrEqual(0.8);
+    expect(me.vehicleUse.leave()).toBe(true);
+    // the officer stays at arm's length: the bar holds for a moment, then fills on foot
+    let t = 0;
+    for (; me.life.downKind !== 'busted' && t < 5; t += 1 / 60) {
+      g.step(1 / 60);
+      if (t < ARREST.outOfCar - 0.05) expect(me.wanted.bustProgress).toBeCloseTo(full, 5);
+    }
+    expect(me.life.downKind).toBe('busted');
+    // more than a second to run, not the third of one it was: on foot the bar fills three times faster
+    expect(t).toBeGreaterThan(1);
+  });
+
   it('counts the impulses of a single sideways slide into a wall as one knock', () => {
     const { g, a, ca } = fragileLoads();
     const wall = ca.x + ca.halfW + 0.05 * M;
@@ -399,3 +430,27 @@ describe('the simulation without a browser', () => {
   });
 });
 
+
+describe('the interact key', () => {
+  it('a phone that cannot be answered gives way to the job\'s person standing by it', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    me.vehicleUse.leave(true);
+    g.clock.set(12, true);
+    const job = me.encounters.meet(8, 60, false, 'lost_cat');
+    expect(!!job && me.quests.start(job.quest.id)).toBe(true);
+    g.step(1 / 60);
+    const tag = me.quests.active!.def.steps[0].tag;
+    const n = g.npcs.find((o) => o.alive && o.tag === tag && o.owner === me.id)!;
+    expect(n).toBeTruthy();
+    // the player beside her, a payphone nearer still (its line busy: the player is on a job)
+    const ph = g.payphones[0];
+    Object.assign(ph, { x: n.x - 1.7 * M, y: n.y });
+    me.player.place(n.x - 1.2 * M, n.y, 0);
+    me.interaction.updatePrompt();
+    expect(me.interaction.prompt).toBe(TEXT.prompt.talk(getCharacter(n.character!).name));
+    me.interaction.interact();
+    expect(me.dialog.active).toBe(true);
+    expect(me.dialog.tree?.id).toContain('.say');
+  });
+});

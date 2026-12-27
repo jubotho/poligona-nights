@@ -3,6 +3,9 @@ import type { SavedPlace } from '../game/Whereabouts';
 
 const KEY = 'poligona-nights-save-v1';
 
+/** The version every save is written in. How to raise it: *The save's version* in `docs/architecture/conventions.md`. */
+export const SAVE_VERSION = 1;
+
 /**
  * What a player has done, counted where the world is stepped (`game/Tally.ts`, which says
  * what each key means). Generic, so a new count is a new key and never a new field: an
@@ -18,7 +21,7 @@ export interface SaveStats {
 }
 
 export interface SaveData {
-  version: 1;
+  version: typeof SAVE_VERSION;
   cash: number;
   completedQuests: string[];
   flags: Record<string, string | number | boolean>;
@@ -97,32 +100,44 @@ function cleanCounts(raw: unknown, most: number): Record<string, number> {
   return out;
 }
 
-/** The counters, each a finite number; a save from before them has its old fields moved over. */
-export function cleanStats(raw: unknown): SaveStats {
-  const out = emptyStats();
+/** Lists of names by kind, each name once, all of them within `SEEN_BYTES`. */
+function cleanSeen(raw: unknown): SaveStats['seen'] {
+  const out: SaveStats['seen'] = {};
   if (!plain(raw)) return out;
-  out.n = cleanCounts(raw.n, MOST_KEYS);
-  out.best = cleanCounts(raw.best, MOST_BESTS);
-  if (plain(raw.seen)) {
-    let bytes = 0;
-    // the streets last: if anything is cut it is they, never the achievements (paid again) or the sights
-    const kinds = Object.entries(raw.seen).slice(0, 20).sort(([a], [b]) => Number(a === 'street') - Number(b === 'street'));
-    for (const [k, list] of kinds) {
-      if (k.length > KEY_LENGTH || !Array.isArray(list)) continue;
-      const names = new Set<string>();
-      for (const x of list) {
-        if (typeof x !== 'string' || x.length === 0 || x.length > NAME_LENGTH || names.has(x)) continue;
-        bytes += bytesOf(x);
-        if (bytes > SEEN_BYTES) break;
-        names.add(x);
-      }
-      out.seen[k] = [...names];
+  let bytes = 0;
+  // the streets last: if anything is cut it is they, never the achievements (paid again) or the sights
+  const kinds = Object.entries(raw).slice(0, 20).sort(([a], [b]) => Number(a === 'street') - Number(b === 'street'));
+  for (const [k, list] of kinds) {
+    if (k.length > KEY_LENGTH || !Array.isArray(list)) continue;
+    const names = new Set<string>();
+    for (const x of list) {
+      if (typeof x !== 'string' || x.length === 0 || x.length > NAME_LENGTH || names.has(x)) continue;
+      bytes += bytesOf(x);
+      if (bytes > SEEN_BYTES) break;
+      names.add(x);
     }
+    out[k] = [...names];
   }
+  return out;
+}
+
+/**
+ * The old counters of `raw` (`OLD_STATS`) added to the clean counts `n`. They came within
+ * version 1, so no version tells them apart. After the cleaning, never before it: they are
+ * then not cut by `MOST_KEYS`, nor added to a count that is not a number.
+ */
+function migrateOldStats(raw: Record<string, unknown>, n: SaveStats['n']): void {
   for (const [old, key] of Object.entries(OLD_STATS)) {
     const v = raw[old];
-    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out.n[key] = (out.n[key] ?? 0) + v;
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) n[key] = (n[key] ?? 0) + v;
   }
+}
+
+/** The counters, each a finite number, with those of a save from before them moved over. */
+export function cleanStats(raw: unknown): SaveStats {
+  if (!plain(raw)) return emptyStats();
+  const out: SaveStats = { n: cleanCounts(raw.n, MOST_KEYS), best: cleanCounts(raw.best, MOST_BESTS), seen: cleanSeen(raw.seen) };
+  migrateOldStats(raw, out.n);
   return out;
 }
 
@@ -137,25 +152,63 @@ function placeIn(raw: unknown): { place?: SavedPlace } {
   return { place };
 }
 
+/** A save as it was read, of a version we know, nothing in it checked yet. */
+type RawSave = Record<string, unknown>;
+
+/**
+ * What makes a save of one version into one of the next, by the version it starts from.
+ * None yet: 1 is the first. It runs before the cleaning, so it trusts nothing it reads.
+ */
+const MIGRATIONS: Readonly<Partial<Record<number, (save: RawSave) => RawSave>>> = {};
+
+/** The version `raw` says it is, null when it is no save or of a version this build does not know. */
+function versionOf(raw: unknown): number | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { version } = raw as RawSave;
+  if (typeof version !== 'number') return null;
+  return version === SAVE_VERSION || Object.hasOwn(MIGRATIONS, version) ? version : null;
+}
+
+/** A save of version `from` brought to `SAVE_VERSION`, one version at a time. */
+function migrate(raw: RawSave, from: number): RawSave | null {
+  let save = raw;
+  for (let v = from; v < SAVE_VERSION; v++) {
+    const next = MIGRATIONS[v];
+    if (!next) return null;
+    save = next(save);
+  }
+  return save;
+}
+
+/**
+ * Only what a save may hold, or null without its cash. The order of the keys is part of it:
+ * the game server tells by the JSON whether progress changed (`digest` in `server/players.ts`).
+ */
+function cleanSave(data: RawSave): SaveData | null {
+  if (typeof data.cash !== 'number' || !Number.isFinite(data.cash)) return null;
+  return {
+    version: SAVE_VERSION,
+    cash: data.cash,
+    completedQuests: Array.isArray(data.completedQuests) ? data.completedQuests : [],
+    flags: cleanFlags(data.flags),
+    stats: cleanStats(data.stats),
+    ...(typeof data.hour === 'number' && Number.isFinite(data.hour) ? { hour: data.hour } : {}),
+    ...(typeof data.day === 'number' && Number.isFinite(data.day) ? { day: data.day } : {}),
+    muted: !!data.muted,
+    garage: Array.isArray(data.garage) ? data.garage : [],
+    ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
+    ...(typeof data.title === 'string' && data.title && data.title.length <= KEY_LENGTH ? { title: data.title } : {}),
+    ...placeIn(data.place),
+    savedAt: typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) ? data.savedAt : 0,
+  };
+}
+
 /** A save read back (from this browser, or sent to the game server): null when it is not one. */
 export function parseSave(raw: unknown): SaveData | null {
-  const data = raw as Partial<SaveData> | null;
-  if (!data || typeof data !== 'object' || data.version !== 1 || typeof data.cash !== 'number' || !Number.isFinite(data.cash)) return null;
-  return {
-        version: 1,
-        cash: data.cash,
-        completedQuests: Array.isArray(data.completedQuests) ? data.completedQuests : [],
-        flags: cleanFlags(data.flags),
-        stats: cleanStats(data.stats),
-        ...(typeof data.hour === 'number' && Number.isFinite(data.hour) ? { hour: data.hour } : {}),
-        ...(typeof data.day === 'number' && Number.isFinite(data.day) ? { day: data.day } : {}),
-        muted: !!data.muted,
-        garage: Array.isArray(data.garage) ? data.garage : [],
-        ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
-        ...(typeof data.title === 'string' && data.title && data.title.length <= KEY_LENGTH ? { title: data.title } : {}),
-        ...placeIn(data.place),
-        savedAt: typeof data.savedAt === 'number' && Number.isFinite(data.savedAt) ? data.savedAt : 0,
-  };
+  const version = versionOf(raw);
+  if (version === null) return null;
+  const migrated = migrate(raw as RawSave, version);
+  return migrated && cleanSave(migrated);
 }
 
 /** localStorage persistence of progress: cash, completed quests, stats. */
@@ -170,7 +223,7 @@ export const SaveSystem = {
   },
   save(data: Omit<SaveData, 'version' | 'savedAt'>): boolean {
     try {
-      storage()?.setItem(KEY, JSON.stringify({ ...data, version: 1, savedAt: Date.now() } satisfies SaveData));
+      storage()?.setItem(KEY, JSON.stringify({ ...data, version: SAVE_VERSION, savedAt: Date.now() } satisfies SaveData));
       return true;
     } catch {
       return false;

@@ -1,6 +1,8 @@
+import { openTo } from '../entities/ownership';
 import { TEXT } from '../data/text';
-import { M } from '../core/math';
+import { M, dist } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
+import { PARACHUTE } from '../data/onFoot';
 import type { Vehicle } from '../entities/Vehicle';
 import { airborne } from '../entities/flight';
 import { freeSpotNear } from './Garage';
@@ -17,6 +19,8 @@ export class VehicleUse {
   homeCar: Vehicle | null = null;
   /** Which of `starterVehicle.vehicles` this player's car is. */
   private homeId = '';
+  /** Their second car (`starterVehicle.beside`), parked beside them as they come in. */
+  besideCar: Vehicle | null = null;
   /** The car the player last got into. */
   lastCar: Vehicle | null = null;
 
@@ -31,7 +35,7 @@ export class VehicleUse {
       if (!v.alive || v.wreck || v.onFire || v.towedById || airborne(v)) continue; // a trailer has no seat, a plane up there no door
       // another player at the wheel: in beside them, if a seat is free and the car stands;
       // another player's own or quest car with nobody at the wheel: not yours to take
-      if (v.driver === 'player' ? !this.canRide(v) : v.owner && v.owner !== this.s.id && v.persistent) continue;
+      if (v.driver === 'player' ? !this.canRide(v) : !openTo(v, this.s) && v.persistent) continue;
       const c = Math.cos(v.angle),
         s = Math.sin(v.angle);
       const lx = (p.x - v.x) * c + (p.y - v.y) * s,
@@ -94,6 +98,7 @@ export class VehicleUse {
     v.input.throttle = v.input.brake = v.input.steer = v.input.pitch = 0;
     v.input.handbrake = false;
     p.vehicle = v;
+    s.radio.enter(v);
     this.lastCar = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);
@@ -114,10 +119,7 @@ export class VehicleUse {
     const p = s.player;
     const v = p.vehicle;
     if (!v) return false;
-    if (!force && airborne(v)) {
-      s.messages.notify(TEXT.notice.inAir, '#ffc233');
-      return false;
-    }
+    if (!force && airborne(v)) return this.bailOut(v);
     if (v.driverSlot !== s.id) return this.getOff(v, force);
     if (!force && Math.abs(v.speed) > 9 * M) {
       s.messages.notify(TEXT.notice.tooFast, '#ffc233');
@@ -137,13 +139,7 @@ export class VehicleUse {
     p.place(pos.x, pos.y, v.angle);
     p.vx = v.vx * 0.4;
     p.vy = v.vy * 0.4;
-    v.driver = 'none';
-    v.driverSlot = 0;
-    v.sirenOn = false;
-    if (v.hose) v.hose.on = false;
-    v.lastUsed = g.time;
-    v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
-    v.input.handbrake = false;
+    this.letGo(v);
     // passengers climb out too
     v.passengers.forEach((n, i) => {
       if (!n.alive) return;
@@ -155,6 +151,46 @@ export class VehicleUse {
     v.passengers = [];
     g.audio.door(v.x, v.y);
     s.bus.emit('VEHICLE_EXITED', { vehicle: v });
+    return true;
+  }
+
+  /** The driver's hands off the controls: the car is nobody's to drive. */
+  private letGo(v: Vehicle): void {
+    v.driver = 'none';
+    v.driverSlot = 0;
+    v.sirenOn = false;
+    if (v.hose) v.hose.on = false;
+    v.lastUsed = this.s.g.time;
+    v.input.throttle = v.input.steer = v.input.brake = v.input.pitch = 0;
+    v.input.handbrake = false;
+  }
+
+  /**
+   * Out of a plane in the air, under a parachute (`PARACHUTE`): the hero falls from where the
+   * plane is, with part of its speed, and lands unhurt. The pilot's plane is nobody's then and
+   * comes down by itself; one riding along only jumps.
+   */
+  private bailOut(v: Vehicle): boolean {
+    const s = this.s;
+    const p = s.player;
+    const f = v.flight!;
+    if (f.z < PARACHUTE.jump * M) {
+      s.messages.notify(TEXT.notice.inAir, '#ffc233');
+      return false;
+    }
+    const pilot = v.driverSlot === s.id;
+    p.vehicle = null;
+    p.place(v.x, v.y, v.angle);
+    p.z = p.pz = f.z;
+    p.vz = Math.min(0, f.vz);
+    p.vx = v.vx * PARACHUTE.keep;
+    p.vy = v.vy * PARACHUTE.keep;
+    s.g.audio.door(v.x, v.y);
+    s.messages.notify(TEXT.notice.parachute(s.input.touch), '#28e0ff');
+    if (pilot) {
+      this.letGo(v);
+      s.bus.emit('VEHICLE_EXITED', { vehicle: v });
+    }
     return true;
   }
 
@@ -222,6 +258,11 @@ export class VehicleUse {
    * where a save says they left it, in place of the one at the start: null for another model.
    */
   moveHomeCar(model: string, color: string, at: Spot): Vehicle | null {
+    if (model === WORLD_CONFIG.starterVehicle.beside) {
+      const v = this.parkBesideCar(color);
+      v?.place(at.x, at.y, at.angle);
+      return v;
+    }
     if (!WORLD_CONFIG.starterVehicle.vehicles.includes(model)) return null;
     const old = this.homeCar;
     if (old) {
@@ -231,6 +272,35 @@ export class VehicleUse {
     this.homeId = model;
     this.parkHomeCar(at, color);
     return this.homeCar;
+  }
+
+  /**
+   * Their second car (`starterVehicle.beside`) brought beside where they are now, out of the
+   * traffic (`besideSpot`); in `color` when given. Left where it is while they (or anyone) sit in it.
+   */
+  parkBesideCar(color?: string): Vehicle | null {
+    const s = this.s;
+    const g = s.g;
+    const id = WORLD_CONFIG.starterVehicle.beside;
+    if (!id) return null;
+    let v = this.besideCar;
+    if (v && (!v.alive || v.wreck)) v = this.besideCar = null;
+    if (v && (v.driver === 'player' || g.inCar(v).length)) return v;
+    const p = s.player;
+    const by = p.vehicle ?? p;
+    const at = besideSpot(s, { x: by.x, y: by.y, angle: by.angle }, v);
+    if (v) {
+      v.place(at.x, at.y, at.angle);
+      v.vx = v.vy = v.speed = v.spin = v.omega = 0;
+      if (color) v.color = color;
+      return v;
+    }
+    g.clearSpot(at.x, at.y);
+    v = g.spawnVehicle(id, at.x, at.y, at.angle, { owner: s.id, ...(color ? { color } : {}) });
+    v.parked = true;
+    v.persistent = true;
+    v.playerOwned = true;
+    return (this.besideCar = v);
   }
 
   // -------------------------------------------------------------------- step
@@ -253,3 +323,35 @@ export class VehicleUse {
     }
   }
 }
+
+/**
+ * Room for a car beside `by` (a car or a person), out of the traffic: the nearest free
+ * parking place within `BESIDE.near` metres, else pulled off the tarmac of the nearest
+ * street (within `BESIDE.kerb`), else the nearest free parking place further off.
+ */
+function besideSpot(s: Slot, by: Spot, self: Vehicle | null): Spot {
+  const g = s.g;
+  const taken = (x: number, y: number): boolean =>
+    dist(x, y, by.x, by.y) < 3 * M ||
+    g.vehicles.some((o) => o !== self && o.alive && (o.persistent || o.driver === 'player') && dist(o.x, o.y, x, y) < 4.2 * M);
+  const parking = (r: number): Spot | null => {
+    let best: Spot | null = null,
+      bestD = r * M;
+    for (const p of g.traffic.spotsNear(by.x, by.y, bestD)) {
+      const d = dist(p.x, p.y, by.x, by.y);
+      if (d < bestD && !taken(p.x, p.y)) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  };
+  const near = parking(BESIDE.near);
+  if (near) return near;
+  const kerb = g.world.parkNear(by.x, by.y);
+  if (dist(kerb.x, kerb.y, by.x, by.y) < BESIDE.kerb * M && !taken(kerb.x, kerb.y)) return kerb;
+  return parking(BESIDE.far) ?? freeSpotNear(g, by);
+}
+
+/** How far a parking place may be to count as beside (m), how far the kerb, how far a place at all. */
+const BESIDE = { near: 45, kerb: 90, far: 160 };

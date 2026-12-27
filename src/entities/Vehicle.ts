@@ -1,15 +1,19 @@
-import { M, approach, clamp, clamp01, damp, hash32 } from '../core/math';
+import { M, clamp01, hash32 } from '../core/math';
 import type { Vec2 } from '../core/math';
-import { MOTORBIKES } from '../data/bikes';
+import { usualStation } from '../core/radioDial';
+import { vehicleProfile } from '../data/vehicleProfile';
+import type { VehicleProfile } from '../data/vehicleProfile';
 import type { VehicleDef } from '../data/vehicles';
 import type { NavEdge, NavNode } from '../world/NavGraph';
-import { bikeSteer, bikeWheelbase, wheelieOf, wheeliePull } from './bikeRide';
 import { Entity } from './Entity';
 import { fly, newFlight } from './flight';
 import type { Flight } from './flight';
+import { driveRoad, rideBike } from './groundRide';
 import { newHose, slewHose } from './hose';
 import type { Hose } from './hose';
 import type { Npc } from './Npc';
+
+export { engineRevs, steerLock, turnSpeed } from './groundRide';
 
 export interface DriveInput {
   /** -1 (reverse / brake when rolling forward) … 1 (accelerate). */
@@ -25,8 +29,11 @@ export interface DriveInput {
 
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
 export interface VehicleBrain {
-  /** Traffic, a pursuit unit, or a fire engine sent to a fire (`systems/FireBrigade.ts`). */
-  kind: 'traffic' | 'pursuit' | 'brigade';
+  /**
+   * Traffic, a pursuit unit, a fire engine sent to a fire (`systems/FireBrigade.ts`), or a car
+   * a quest sends somewhere (`drive`: `systems/Errands.ts`).
+   */
+  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand';
   /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following
@@ -38,13 +45,20 @@ export interface VehicleBrain {
   path: NavNode[];
   pathI: number;
   repath: number;
-  state: 'drive' | 'deployed' | 'leaving';
+  /** 'turning': an errand's car turning round, backing out with the wheel the other way (`systems/Errands.ts`). */
+  state: 'drive' | 'deployed' | 'leaving' | 'turning';
   crewOut: Npc[];
   crewLeft: number;
   deployTimer: number;
   // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
   call: number;
   target: number;
+  // a car sent somewhere: where (world px), how hard it drives (1: its usual); `lineUp`: waiting at
+  // a start, it turns round to face its way meanwhile (a race's rival)
+  goalX: number;
+  goalY: number;
+  pace: number;
+  lineUp: boolean;
   // shared
   stuck: number;
   reversing: number;
@@ -73,25 +87,20 @@ export interface Dent {
   depth: number;
 }
 
-/** The engine's revs (0.18 idle .. about 1) and gear at a speed (px/s) and throttle: a pretend gearbox, for the sound. */
-export function engineRevs(d: VehicleDef, speed: number, throttle: number): { rpm: number; gear: number } {
-  const r = clamp01(Math.abs(speed) / (d.maxSpeed * M));
-  const gears = d.engine.gears ?? 4;
-  const gear = Math.min(gears - 1, Math.floor(r * gears));
-  return { rpm: 0.18 + (r * gears - gear) * 0.5 + r * 0.32 + Math.abs(throttle) * 0.08, gear };
-}
-
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
   };
 }
 
+/** One fixed step of a way of moving. It changes the vehicle's transform and motion, nothing else in the world. */
+type Move = (v: Vehicle, dt: number) => void;
+const MOVES: Record<VehicleProfile['movement'], Move> = { road: driveRoad, bike: rideBike, flight: fly };
+
 /**
- * Arcade 2D car: throttle / brake along the heading, limited lateral grip (so it
- * slides and drifts when asked for more than the tyres give), bicycle-model
- * steering, plus a free "spin" term fed by collision impulses.
+ * Anything that is driven, ridden or flown: its state, and the timers every kind has.
+ * How it moves is in `groundRide.ts` (cars, lorries, bikes) and `flight.ts` (planes).
  */
 export class Vehicle extends Entity {
   readonly kind = 'vehicle' as const;
@@ -133,6 +142,8 @@ export class Vehicle extends Entity {
   /** Set when an explosion should set this vehicle off shortly (chain reactions). */
   chainTimer = -1;
   lastHitByPlayer = false;
+  /** Crashes do it no harm until this time (`g.time`): a bumper car threw it off (`systems/Bumpers.ts`). */
+  unharmedUntil = -1;
   /** The player (`Slot.id`) who last hit it, 0: nobody. */
   lastHitBy = 0;
   /** Where its body was hit (looks only), changed by `systems/Dents.ts` alone. */
@@ -153,6 +164,8 @@ export class Vehicle extends Entity {
   readonly flight: Flight | null;
   /** A water cannon on its roof (`entities/hose.ts`); null for everything else. */
   readonly hose: Hose | null;
+  /** The physics it moves by, chosen once from its profile. */
+  private readonly move: Move;
 
   /** 'player' (a player drives it: `driverSlot`), 'ai' (see brain) or empty. */
   driver: 'none' | 'player' | 'ai' = 'none';
@@ -164,6 +177,8 @@ export class Vehicle extends Entity {
   /** Quest followers riding along. */
   passengers: Npc[] = [];
   sirenOn = false;
+  /** The radio station it has on (`STATIONS`, `src/data/radio.ts`), '' : off, or no radio. Its driver turns the dial (`game/CarRadio.ts`). */
+  radio: string;
   hornTimer = 0;
   /** Player has driven it at least once (no longer "stolen" on entry). */
   playerOwned = false;
@@ -179,6 +194,10 @@ export class Vehicle extends Entity {
   lastUsed = -999;
   /** Surface modifier set by the physics system: 1 = tarmac. */
   surface = 1;
+  /** How icy the ground under it is (0 dry, 1 a patch of ice), set by the physics system (`g.ice`). */
+  ice = 0;
+  /** Seconds its engine stays frozen (an Айсберг's hit): no pull (`systems/Ice.ts`). */
+  engineFrozen = 0;
   /** Previous rear-wheel positions for skid mark segments. */
   skidPrev: (Vec2 | null)[] = [null, null];
   smokeTimer = 0;
@@ -194,8 +213,10 @@ export class Vehicle extends Entity {
     this.mass = def.mass;
     this.inertia = (def.mass * (def.length * def.length + def.width * def.width) * M * M) / 12 * 1.3;
     this.health = def.health;
+    this.radio = usualStation(def.radio, id);
     this.flight = def.plane ? newFlight() : null;
     this.hose = def.hose ? newHose(def.hose) : null;
+    this.move = MOVES[vehicleProfile(def).movement];
   }
 
   override beginStep(): void {
@@ -260,95 +281,6 @@ export class Vehicle extends Entity {
     if (this.hornTimer > 0) this.hornTimer -= dt;
     if (this.impactCooldown > 0) this.impactCooldown -= dt;
     if (this.hose) slewHose(this, dt);
-    // a plane flies by its own physics
-    if (this.flight) return fly(this, dt);
-    const d = this.def;
-    const cos = Math.cos(this.angle),
-      sin = Math.sin(this.angle);
-    let vf = this.vx * cos + this.vy * sin;
-    let vl = -this.vx * sin + this.vy * cos;
-    const inp = this.input;
-    const dead = this.wreck || this.onFire;
-    const engineHealth = this.healthFrac < 0.3 ? 0.78 : 1;
-    const maxV = d.maxSpeed * M * engineHealth * (this.surface < 1 ? 0.72 : 1);
-    const throttle = dead ? 0 : clamp(inp.throttle, -1, 1);
-    // a bike's front wheel up in the air: it pulls a little less at the balance point
-    const accel = d.accel * M * engineHealth * (d.bike ? wheeliePull(wheelieOf(d, throttle, vf, false)) : 1);
-    const parkedBrake = this.driver === 'none';
-
-    this.braking = false;
-    this.reversing = false;
-    if (throttle > 0) {
-      if (vf < -0.4 * M) {
-        vf = approach(vf, 0, d.brake * M * dt);
-        this.braking = true;
-      } else if (vf < maxV) {
-        const r = clamp01(vf / maxV);
-        vf += accel * throttle * (1 - r * r * r) * dt;
-      }
-    } else if (throttle < 0) {
-      if (vf > 0.5 * M) {
-        vf = approach(vf, 0, d.brake * M * -throttle * dt);
-        this.braking = true;
-      } else {
-        this.reversing = true;
-        // reverse pulls nearly as hard as first gear, easing off near its top speed
-        const r = clamp01(-vf / (d.reverseSpeed * M));
-        if (r < 1) vf += accel * 0.9 * throttle * (1 - r * r) * dt;
-      }
-    }
-    if (inp.brake > 0 && !dead) {
-      vf = approach(vf, 0, d.brake * M * inp.brake * dt);
-      this.braking = Math.abs(vf) > 0.3 * M || inp.brake > 0.5;
-    }
-    // rolling resistance, engine braking and rough ground
-    // a bike down on its side scrapes to a stop
-    const coast = this.fallen ? MOTORBIKES.throw.bikeSlide : (throttle === 0 ? 1.9 : 0.35) + (this.surface < 1 ? 1.6 : 0) + (parkedBrake || dead ? 7 : 0);
-    vf = approach(vf, 0, coast * M * dt);
-    vf -= vf * 0.05 * dt;
-    if (vf > maxV) vf = approach(vf, maxV, 6 * M * dt);
-
-    const handbrake = inp.handbrake && !parkedBrake;
-    if (handbrake) vf = approach(vf, 0, 5.5 * M * dt);
-
-    // lateral grip is finite: ask for more and the tyres let go
-    this.slip = vl;
-    const grip = (handbrake ? d.driftGrip : d.grip) * M * (this.surface < 1 ? 0.7 : 1);
-    vl = approach(vl, 0, grip * dt);
-
-    const absVf = Math.abs(vf);
-    const slideMs = Math.abs(this.slip) / M;
-    let skid = clamp01((slideMs - 1.7) / 4.5);
-    if (handbrake && absVf > 3.5 * M) skid = Math.max(skid, 0.75);
-    if (this.braking && absVf > 13 * M && (inp.brake > 0.9 || throttle < -0.9)) skid = Math.max(skid, 0.35);
-    this.skid = this.surface < 1 ? skid * 0.5 : skid;
-
-    let wheelbase: number;
-    if (d.bike) {
-      // a bike leans into the turn, and the lean makes it (entities/bikeRide.ts)
-      this.steerAngle = bikeSteer(d, vf, this.steerAngle, dead ? 0 : inp.steer, dt);
-      wheelbase = bikeWheelbase(d) * M;
-    } else {
-      // steering: lock shrinks with speed
-      const lock = d.steer / (1 + Math.pow(absVf / (9 * M), 1.5));
-      this.steerAngle = approach(this.steerAngle, clamp(inp.steer, -1, 1) * lock, 3.6 * dt);
-      wheelbase = d.length * M * 0.6;
-    }
-    let steerOmega = (vf * Math.tan(this.steerAngle)) / wheelbase;
-    if (handbrake) steerOmega *= 1.3;
-    this.spin = clamp(damp(this.spin, 0, 3.2, dt), -7, 7);
-    this.omega = steerOmega + this.spin;
-
-    this.vx = cos * vf - sin * vl;
-    this.vy = sin * vf + cos * vl;
-    this.angle += this.omega * dt;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.speed = vf;
-
-    // pseudo gearbox for the engine note
-    const revs = engineRevs(d, absVf, throttle);
-    this.gear = revs.gear;
-    this.rpm = damp(this.rpm, dead ? 0 : revs.rpm, 9, dt);
+    this.move(this, dt);
   }
 }

@@ -1,48 +1,27 @@
 import { M } from '../core/math';
 import { NET } from '../data/net';
 import type { Npc } from '../entities/Npc';
+import { openTo } from '../entities/ownership';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
-import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
-import type { DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
+import { r1, r3 } from './round';
+import { vehicleRow } from './vehicleRow';
+import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT } from './protocol';
+import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
+import { iceCoarse, iceCode } from '../entities/frost';
 import type { Cue } from './SoundCues';
 
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const r3 = (x: number): number => Math.round(x * 1000) / 1000;
-/** A motorbike's front wheel turns a few thousandths of a radian at speed, and its lean is worked out from it. */
-const r5 = (x: number): number => Math.round(x * 100000) / 100000;
+export { vehicleFlags, vehicleRow } from './vehicleRow';
 
 /** What happened in the world since the last snapshot, the same for everyone. */
 export interface WorldNews {
   cues: Cue[];
   booms: [number, number, number][];
   pops: [string, number, number, string, number][];
-}
-
-export function vehicleFlags(v: Vehicle): number {
-  const f = v.brain?.faction;
-  return (
-    (v.wreck ? VF.wreck : 0) | (v.onFire ? VF.onFire : 0) | (v.sirenOn ? VF.siren : 0) | (v.braking ? VF.braking : 0) |
-    (v.input.handbrake ? VF.handbrake : 0) | (v.hornTimer > 0 ? VF.horn : 0) | (v.parked ? VF.parked : 0) |
-    (v.playerOwned ? VF.playerOwned : 0) | (f === 'police' ? VF.police : 0) | (f === 'gang' ? VF.crew : 0) |
-    (v.driver === 'ai' ? VF.ai : 0) | (v.persistent ? VF.persistent : 0) | (v.input.throttle > 0.05 ? VF.throttle : 0) |
-    (v.input.throttle < -0.05 ? VF.reverse : 0) | (v.fallen ? VF.fallen : 0) | (v.hose?.on ? VF.spray : 0) | (v.wreck && v.fire > 0 ? VF.burning : 0)
-  );
-}
-
-export function vehicleRow(v: Vehicle): VehicleRow {
-  const row: VehicleRow = [
-    v.id, r1(v.x), r1(v.y), r3(v.angle), r1(v.vx), r1(v.vy), v.def.bike ? r5(v.steerAngle) : r3(v.steerAngle), vehicleFlags(v), Math.round(v.health), r3(v.skid), v.driverSlot,
-    r3(v.spin), r3(v.input.throttle), r3(v.input.steer), r3(v.input.brake),
-  ];
-  const f = v.flight;
-  if (f) row.push(r1(f.z), r1(f.vz), r3(f.bank), r3(f.lever), r3(v.input.pitch));
-  else if (v.hose) row.push(r3(v.hose.yaw), r1(v.hose.reach));
-  return row;
 }
 
 /**
@@ -68,6 +47,11 @@ export class Snapshots {
   private earnedTold = 0;
   /** What each other player was last told to be: their title, and the `WhoRow`'s JSON, by slot. */
   private whoTold = new Map<number, { title: string; json: string }>();
+  /** Shots this player was told of, and bursts (by the shot's id). */
+  private shotsTold = new Set<number>();
+  private burstsTold = new Set<number>();
+  /** The ice's `rev` this player was last told. */
+  private iceTold = -1;
 
   build(g: Game, s: Slot, ack: number, lead: number | null, news: WorldNews, own: Cue[]): Snapshot {
     const f = s.focus();
@@ -81,7 +65,7 @@ export class Snapshots {
       const json = JSON.stringify(row);
       seenV.set(o.id, json);
       const was = this.knownV.get(o.id);
-      const desc: VehicleNew = [o.id, o.def.id, o.color, o.tag, o.owner, o.trailerId ?? 0, o.towedById ?? 0];
+      const desc: VehicleNew = [o.id, o.def.id, o.color, o.tag, o.owner, o.trailerId ?? 0, o.towedById ?? 0, o.radio];
       if (this.redescribe(o.id, desc)) vNew.push(desc);
       if (was !== json) v.push(row);
       if (o.dentRev !== (this.dentsTold.get(o.id) ?? 0)) {
@@ -122,7 +106,7 @@ export class Snapshots {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
       const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
-      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor]);
+      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
       if (told && !due && told.title === o.title) continue;
@@ -139,10 +123,12 @@ export class Snapshots {
     const k: PickupRow[] = [];
     const reach = NET.reach.pickups * M;
     for (const pk of g.pickups) {
-      if (pk.owner && pk.owner !== s.id) continue;
+      if (!openTo(pk, s)) continue;
       if (Math.abs(pk.x - f.x) > reach || Math.abs(pk.y - f.y) > reach) continue;
       k.push([pk.id, pk.def.id, r1(pk.x), r1(pk.y), pk.active ? 1 : 0, pk.tag]);
     }
+
+    const { shots, bursts } = this.shots(g, f.x, f.y);
 
     const snap: Snapshot = {
       t: 'snap', time: r3(g.time), hour: r3(g.clock.hour), day: g.clock.day, ack,
@@ -152,7 +138,39 @@ export class Snapshots {
     if (lead !== null) snap.lead = lead;
     if (dents.length) snap.dents = dents;
     if (who.length) snap.who = who;
+    if (shots.length) snap.shots = shots;
+    if (bursts.length) snap.bursts = bursts;
+    if (this.iceTold !== g.ice.rev) {
+      this.iceTold = g.ice.rev;
+      snap.ice = g.ice.list.map((o): IceRow => [o.id, r1(o.x), r1(o.y), r1(o.r), r3(o.born)]);
+    }
     return snap;
+  }
+
+  /** The shots near the player not told yet, and where shots near them burst. */
+  private shots(g: Game, x: number, y: number): { shots: ShotRow[]; bursts: BurstRow[] } {
+    const reach = NET.reach.people * M;
+    const shots: ShotRow[] = [];
+    const bursts: BurstRow[] = [];
+    if (!g.shots.list.length && !g.shots.ended.length && !this.shotsTold.size && !this.burstsTold.size) return { shots, bursts };
+    const live = new Set<number>();
+    for (const o of g.shots.list) {
+      live.add(o.id);
+      if (this.shotsTold.has(o.id) || Math.abs(o.x - x) > reach || Math.abs(o.y - y) > reach) continue;
+      this.shotsTold.add(o.id);
+      // where it is now, so its time is now (a browser flies it on from there by how late it heard)
+      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(g.time), o.byNpc ? -o.byNpc : o.by]);
+    }
+    const ended = new Set<number>();
+    for (const e of g.shots.ended) {
+      ended.add(e.id);
+      if (this.burstsTold.has(e.id) || Math.abs(e.x - x) > reach || Math.abs(e.y - y) > reach) continue;
+      this.burstsTold.add(e.id);
+      bursts.push([e.id, r1(e.x), r1(e.y), r1(e.z), e.froze ? 1 : 0]);
+    }
+    for (const id of this.shotsTold) if (!live.has(id) && !ended.has(id)) this.shotsTold.delete(id);
+    for (const id of this.burstsTold) if (!ended.has(id)) this.burstsTold.delete(id);
+    return { shots, bursts };
   }
 
   /** True when `desc` differs from what this player was told (and remembers it). */
@@ -166,8 +184,8 @@ export class Snapshots {
   private npcRow(o: Npc, s: Slot): NpcRow {
     const flags =
       (Math.hypot(o.vx, o.vy) > 0.3 * M ? NF.moving : 0) | (o.fading ? NF.fading : 0) | (o.hails === s.id ? NF.hailsYou : 0) |
-      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
-    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z)];
+      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (o.armed > 0 ? NF.armed : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
+    return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z), iceCoarse(o.frost)];
   }
 
   /** The same object as last time (by reference): no need to send it. */
@@ -195,6 +213,9 @@ export class Snapshots {
     const me: Me = {
       body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0)],
       life: [Math.round(h.health), h.dead ? 1 : 0, r3(h.deadTime), r3(h.hurtFlash), r3(h.invuln), h.cash],
+      frost: [iceCode(h.frost), r3(h.frost.immune)],
+      arms: [s.arsenal.held, s.arsenal.load],
+      ...(s.tagTeam ? { tag: g.freezeTag.score(s.id)! } : {}),
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],
       wanted: [w.level, r3(w.heat), r3(w.unseen), w.seen ? 1 : 0, r3(w.hold), r3(w.bustProgress)],
@@ -208,7 +229,7 @@ export class Snapshots {
       street: s.gps.streetName,
       toasts: m.toasts.map((t) => [t.text, t.color, r3(now - t.born)]),
       pager: m.pager ? [m.pager.from, m.pager.text, r3(now - m.pager.born), m.pager.life] : null,
-      banner: m.banner ? [m.banner.title, m.banner.subtitle, m.banner.color, r3(now - m.banner.born), m.banner.life] : null,
+      banner: m.banner ? [m.banner.title, m.banner.subtitle, m.banner.color, r3(now - m.banner.born), m.banner.life, m.banner.detail] : null,
       homeCar: s.vehicleUse.homeCar?.alive ? s.vehicleUse.homeCar.id : 0,
     };
     if (q && !this.same('questDef', q.def)) me.questDef = q.def;
@@ -217,6 +238,9 @@ export class Snapshots {
     if (!d.node) this.sent.delete('node');
     if (!this.same('path', s.gps.path)) me.path = s.gps.path.map((pt) => [r1(pt.x), r1(pt.y)]);
     if (!this.same('intel', s.intel)) me.intel = s.intel;
+    if (!this.same('issue', g.issue)) me.issue = g.issue;
+    // the same for everyone, and it changes a few times an hour: told by its two numbers
+    if (!this.same('city', `${g.city.state.date}:${g.city.state.count}:${g.city.state.reached}`)) me.city = g.city.state;
     const completed = [...s.quests.completed];
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;

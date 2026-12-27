@@ -1,11 +1,10 @@
 import { LOOK_SENSITIVITY } from '../data/views';
 import { TOUCH_FIRST, enterFullscreen, screenOn } from './Device';
-import { Tilt } from './Tilt';
 import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'diag';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -28,6 +27,14 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   shutter: ['Space', 'Enter', 'NumpadEnter'],
   /** A fire engine's water cannon, held (`Mouse0`: the left button, while the mouse is captured). */
   spray: ['Mouse0', 'KeyR'],
+  /** On foot: throw a snowball, fire the frost blaster in hand (held; the same buttons as the cannon). */
+  fire: ['Mouse0', 'KeyR'],
+  /** On foot: the next thrower of frost in hand. */
+  arm: ['KeyQ'],
+  /** At the wheel: the radio's next station (on foot the same key is `arm`). */
+  radio: ['KeyQ'],
+  /** A cup of hot cocoa: thaws you at once. */
+  warm: ['KeyG'],
   /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */
   diag: ['F3'],
 };
@@ -48,8 +55,6 @@ export class InputManager {
   readonly touch: boolean;
   /** The fingers on the screen (made into commands by game/TouchControls.ts); null on a computer. */
   readonly touches: TouchInput | null;
-  /** Steering by tilting the phone (core/Tilt.ts); null where no finger is the main pointer. */
-  readonly tilt: Tilt | null;
   /** A stick, -1..1 (x to the right, y towards the player): walking, and x steers a car; zero when unused. */
   readonly stick = { x: 0, y: 0 };
   /** How far the view was turned this frame, radians (the captured mouse, a finger's drag). */
@@ -85,14 +90,11 @@ export class InputManager {
     this.touch = target ? TOUCH_FIRST : touch;
     if (!target) {
       this.touches = null;
-      this.tilt = null;
       return;
     }
-    this.tilt = this.touch ? new Tilt() : null;
     this.touches = this.touch
       ? new TouchInput(target, () => {
           this.gesture();
-          this.tilt?.gesture();
           if (this.awake) screenOn(true);
           if (this.fullscreenWanted) enterFullscreen();
         })

@@ -1,5 +1,9 @@
 import { M } from '../core/math';
 import { hornOf } from '../data/sounds';
+import { DAILY_KINDS } from '../data/daily';
+import type { DailyKind } from '../data/daily';
+import { TEXT } from '../data/text';
+import { breakOut } from '../entities/frost';
 import type { Slot } from './Slot';
 
 /** A title may change at most once in so many seconds: each change is painted again on every other player's page. */
@@ -22,6 +26,19 @@ export type Intent =
   | { do: 'halt'; on: boolean }
   /** Go by this achievement's name (one earned; `''`: by none). */
   | { do: 'title'; id: string }
+  /** The next station on the radio of the car they drive (`game/CarRadio.ts`). */
+  | { do: 'radio' }
+  /** The next thrower of frost they have, in hand (`game/Arsenal.ts`). */
+  | { do: 'arm' }
+  /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
+  | { do: 'warm' }
+  /** Play with ice with other players, or not (pause → ЛЕД). */
+  | { do: 'icePlay'; on: boolean }
+  /** Start that mission of the daily paper, or give up the one being played (`game/DailyPaper.ts`). */
+  | { do: 'playDaily'; kind: DailyKind }
+  | { do: 'dropDaily' }
+  /** Start a round of freeze tag with the players near who play with ice. */
+  | { do: 'tag' }
   /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
   | { do: 'snap'; yaw: number; pitch: number; dist: number };
 
@@ -35,8 +52,17 @@ export function isIntent(it: unknown): it is Intent {
     case 'interact':
     case 'jump':
     case 'horn':
+    case 'radio':
     case 'advance':
+    case 'arm':
+    case 'warm':
+    case 'tag':
+    case 'dropDaily':
       return true;
+    case 'playDaily':
+      return (DAILY_KINDS as readonly unknown[]).includes(o.kind);
+    case 'icePlay':
+      return typeof o.on === 'boolean';
     case 'choose':
       return Number.isInteger(o.i) && (o.i as number) >= 0 && (o.i as number) < 12;
     case 'waypoint':
@@ -57,10 +83,13 @@ export function playIntent(s: Slot, it: Intent): boolean {
   const p = s.player;
   switch (it.do) {
     case 'interact':
-      s.interaction.interact();
+      // frozen: every press is a push against the ice (held in freeze tag: only a teammate frees them)
+      if (s.g.freezeTag.held(s.id) && p.frost.frozen > 0) return true;
+      if (!breakOut(p.frost)) s.interaction.interact();
       return true;
     case 'jump':
-      if (!p.vehicle) p.wantJump = true;
+      if (s.g.freezeTag.held(s.id) && p.frost.frozen > 0) return true;
+      if (!breakOut(p.frost) && !p.vehicle) p.wantJump = true;
       return true;
     case 'horn': {
       // the driver's: one riding along has no horn
@@ -76,6 +105,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       s.g.peds.panic(v.x, v.y, 7 * M);
       return true;
     }
+    case 'radio':
+      return s.radio.next();
     case 'choose':
       return s.dialog.choose(it.i);
     case 'advance':
@@ -91,6 +122,22 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return true;
     case 'snap':
       return s.sightseeing.snap(it.yaw, it.pitch, it.dist);
+    case 'arm':
+      return s.arsenal.next();
+    case 'warm':
+      return s.arsenal.warm();
+    case 'icePlay':
+      // off in the middle of a round of freeze tag: out of it
+      if (s.icePlay === it.on) return false;
+      s.icePlay = it.on;
+      s.messages.notify(it.on ? TEXT.frost.iceOn : TEXT.frost.iceOff, '#9fdcff');
+      return true;
+    case 'tag':
+      return s.g.freezeTag.start(s);
+    case 'playDaily':
+      return s.daily.start(it.kind);
+    case 'dropDaily':
+      return s.daily.drop();
     case 'title':
       if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;

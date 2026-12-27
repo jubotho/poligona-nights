@@ -2,12 +2,17 @@ import type { Slot } from '../game/Slot';
 import { clamp } from '../core/math';
 import type { WorldMap } from '../world/WorldMap';
 import type { DiagReading } from './Diagnostics';
+import { ArrestBar } from './hud/ArrestBar';
+import { Crosshair } from './hud/Crosshair';
+import { FrostHud } from './hud/FrostHud';
 import { DiagPanel } from './hud/DiagPanel';
 import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
+import { PaperPage } from './hud/PaperPage';
 import { PhotoHud } from './hud/PhotoHud';
+import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
 import { StatsPage } from './hud/StatsPage';
 import { AchievementsPage } from './hud/AchievementsPage';
@@ -41,27 +46,37 @@ export class HudRenderer {
   private readonly k = new HudKit();
   private readonly minimap: Minimap;
   private readonly status: StatusHud;
+  private readonly arrest: ArrestBar;
+  private readonly frost: FrostHud;
+  readonly crosshair: Crosshair;
   private readonly dialog: DialogBox;
   private readonly menus: Menus;
   private readonly statsPage: StatsPage;
+  private readonly paperPage: PaperPage;
   private readonly achievementsPage: AchievementsPage;
   private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
+  private readonly radio: RadioPlate;
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
 
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
     this.status = new StatusHud(this.k);
+    this.arrest = new ArrestBar(this.k);
+    this.frost = new FrostHud(this.k);
+    this.crosshair = new Crosshair(this.k);
     this.dialog = new DialogBox(this.k);
     this.menus = new Menus(this.k, map, world);
     this.statsPage = new StatsPage(this.k);
+    this.paperPage = new PaperPage(this.k);
     this.achievementsPage = new AchievementsPage(this.k);
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
+    this.radio = new RadioPlate(this.k);
     this.sight = new SightPrompt(this.k);
     this.photo = new PhotoHud(this.k, photos, this.sight);
     this.diag = new DiagPanel(this.k);
@@ -106,7 +121,8 @@ export class HudRenderer {
     }
     if (me.state === 'paused') {
       // the pause screen and its pages alone: the HUD showing through them made them hard to read
-      if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
+      if (me.page.open === 'paper') this.paperPage.draw(c, me, w, h);
+      else if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
       else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
       else this.menus.pause(c, me, w, h);
@@ -118,20 +134,25 @@ export class HudRenderer {
     }
     const s = this.status;
     s.vignettes(c, me, w, h);
+    this.frost.draw(c, me, w, h);
+    this.crosshair.draw(c, me);
     s.gpsArrow(c, me, w, h);
     s.prompt(c, me, w);
     if (!me.dialog.active) this.sight.draw(c, me, w, h);
     this.minimap.minimap(c, me);
     s.status(c, me, w);
-    s.objective(c, me, w);
+    const top = s.objective(c, me, w);
     s.toasts(c, me, w);
     if (me.dialog.active) this.dialog.dialog(c, me, w, h);
     else {
       s.pager(c, me, h);
       s.vehiclePanel(c, me, w, h);
+      this.radio.draw(c, me, w, top);
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);
+    // over the toasts and the banners, which used to hide it
+    this.arrest.draw(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);
     this.fps(c, me, w, h, perf);
     if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);

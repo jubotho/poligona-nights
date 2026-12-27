@@ -1,5 +1,6 @@
 import { AudioSynth } from '../core/AudioSynth';
 import { flingOf } from '../entities/Fling';
+import { readIce } from '../entities/frost';
 import { InputManager } from '../core/InputManager';
 import { M, Rng, angleDiff, angleLerp, lerp } from '../core/math';
 import type { DialogNode, DialogTree } from '../data/dialogs';
@@ -18,6 +19,7 @@ import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
+import { VR } from './vehicleRow';
 
 /** Where a thing was at a moment of the server's time. */
 interface Sample {
@@ -113,10 +115,11 @@ export class Mirror {
     }
     this.heardAt = now;
     g.time = s.time;
-    g.clock.set(s.hour, false);
+    // quietly: the server tells the part of the day that begins, as one of its lines
+    g.clock.set(s.hour, true);
     g.clock.day = s.day;
 
-    for (const [id, def, color, tag, owner, trailerId, towedById] of s.vNew) {
+    for (const [id, def, color, tag, owner, trailerId, towedById, radio] of s.vNew) {
       let v = this.vehicles.get(id);
       if (!v) {
         v = new Vehicle(id, getVehicle(def), color);
@@ -127,6 +130,7 @@ export class Mirror {
       v.owner = owner;
       v.trailerId = trailerId || 0;
       v.towedById = towedById || 0;
+      v.radio = radio ?? '';
     }
     // which car this player is in, before the rows: a car they leave or lose is one of the others again
     const mine = s.me.body[8];
@@ -160,6 +164,10 @@ export class Mirror {
     if (s.who) this.whoRows(s.who);
     this.pickups(s);
     this.mine(s.me);
+    // snowballs and frost: flown here from where they were fired, burst where the server says
+    for (const [id, def, x, y, z, vx, vy, vz, born, by] of s.shots ?? []) g.shots.told(def, id, x, y, z, vx, vy, vz, born, by);
+    for (const [id, x, y, z, froze] of s.bursts ?? []) g.shots.toldEnd(id, x, y, z, !!froze);
+    if (s.ice) g.ice.told(s.ice);
   }
 
   private forget<T extends Vehicle | Npc>(map: Map<number, T>, id: number): void {
@@ -190,10 +198,14 @@ export class Mirror {
   }
 
   private vehicleRow(row: VehicleRow, t: number): void {
-    const [id, x, y, angle, vx, vy, steer, f, health, skid, driverSlot] = row;
-    const v = this.vehicles.get(id);
+    const v = this.vehicles.get(row[VR.id]);
     if (!v) return;
     this.rows.set(v, row);
+    const x = row[VR.x],
+      y = row[VR.y],
+      angle = row[VR.angle],
+      f = row[VR.flags],
+      driverSlot = row[VR.driverSlot];
     v.wreck = !!(f & VF.wreck);
     v.fallen = !!(f & VF.fallen);
     v.onFire = !!(f & VF.onFire);
@@ -209,18 +221,18 @@ export class Mirror {
     const unit = f & VF.police ? 'police' : f & VF.crew ? 'gang' : null;
     if (!unit) v.brain = null;
     else if (v.brain?.faction !== unit) v.brain = makeBrain('pursuit', unit);
-    v.health = health;
+    v.health = row[VR.health];
     v.fire = f & VF.burning ? 1 : 0;
     const h = v.hose;
     if (h && !v.flight && driverSlot !== this.me.id) {
       // another's cannon, as told (the one this player drives is aimed here and put right by `Prediction`)
       h.on = !!(f & VF.spray);
-      h.yaw = h.pyaw = h.wantYaw = row[15] ?? h.yaw;
-      h.reach = h.wantReach = row[16] ?? h.reach;
+      h.yaw = h.pyaw = h.wantYaw = row[VR.hoseYaw] ?? h.yaw;
+      h.reach = h.wantReach = row[VR.hoseReach] ?? h.reach;
     }
     // a plane's height and bank (a fire engine's tail is its cannon)
-    const z = v.flight ? (row[15] ?? 0) : 0,
-      bank = v.flight ? (row[17] ?? 0) : 0;
+    const z = v.flight ? (row[VR.flightZ] ?? 0) : 0,
+      bank = v.flight ? (row[VR.bank] ?? 0) : 0;
     // the car this player drives is theirs to move (SharedClient): the rest follow the server
     if (v === this.me.player.vehicle) {
       this.track.delete(v);
@@ -232,26 +244,28 @@ export class Mirror {
       return;
     }
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
-    v.steerAngle = steer;
-    v.skid = skid;
-    v.vx = vx;
-    v.vy = vy;
-    v.speed = vx * Math.cos(angle) + vy * Math.sin(angle);
+    v.steerAngle = row[VR.steerAngle];
+    v.skid = row[VR.skid];
+    v.vx = row[VR.vx];
+    v.vy = row[VR.vy];
+    v.speed = v.vx * Math.cos(angle) + v.vy * Math.sin(angle);
     const fl = v.flight;
     if (fl) {
-      fl.vz = row[16] ?? 0;
-      fl.lever = row[18] ?? 0;
-      v.input.pitch = row[19] ?? 0;
+      fl.vz = row[VR.flightVz] ?? 0;
+      fl.lever = row[VR.lever] ?? 0;
+      v.input.pitch = row[VR.pitch] ?? 0;
     }
     this.sample(v, t, x, y, angle, true, z, bank);
   }
 
-  private npcRow([id, x, y, angle, f, vehicleId, indoor, z]: NpcRow, t: number): void {
+  private npcRow([id, x, y, angle, f, vehicleId, indoor, z, ice]: NpcRow, t: number): void {
     const n = this.npcs.get(id);
     if (!n) return;
+    readIce(n.frost, ice ?? 0);
     n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
     n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
+    n.armed = f & NF.armed ? 1 : 0;
     n.hails = f & NF.hailsYou ? this.me.id : 0;
     n.indoor = indoor;
     n.vehicle = this.vehicle(vehicleId);
@@ -264,7 +278,7 @@ export class Mirror {
   /** Every other player: a slot of their own here too, so they are drawn (and named) like this one. */
   private playerRows(rows: PlayerRow[], t: number): void {
     const seen = new Set<number>();
-    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor] of rows) {
+    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay, held, team] of rows) {
       seen.add(slot);
       let o = this.players.get(slot);
       if (!o || o.player.id !== heroId) {
@@ -284,6 +298,10 @@ export class Mirror {
       h.fling = flingOf(f >> PF_FLING_SHIFT, 0);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);
+      readIce(h.frost, ice ?? 0);
+      o.icePlay = !!icePlay;
+      o.tagTeam = team ?? 0;
+      o.arsenal.held = held ?? o.arsenal.held;
       this.sample(h, t, x, y, angle);
     }
     for (const [slot, o] of this.players) {
@@ -357,6 +375,12 @@ export class Mirror {
     [p.health, , p.deadTime, p.hurtFlash, p.invuln, p.cash] = m.life;
     p.dead = !!m.life[1];
     p.indoor = m.indoor;
+    readIce(p.frost, m.frost[0]);
+    p.frost.immune = m.frost[1];
+    s.arsenal.held = m.arms[0];
+    s.tagScore = m.tag ?? null;
+    s.tagTeam = m.tag?.[0] ?? 0;
+    s.arsenal.loads[m.arms[0]] = m.arms[1];
     s.life.downKind = m.down[0] as typeof s.life.downKind;
     s.life.respawnTimer = m.down[1];
     const w = s.wanted;
@@ -366,7 +390,7 @@ export class Mirror {
     if (m.questDef) this.quest = m.questDef;
     const q = m.quest;
     if (q && this.quest?.id === q[0]) {
-      s.quests.active = { def: this.quest, index: q[1], timer: q[2], left: q[3] < 0 ? Infinity : q[3], stepTime: q[4], done: false, hint: q[5], legLeft: q[6] < 0 ? Infinity : q[6], knocks: q[7], warn: q[8], warnText: q[9], told: { marker: q[10] && { x: q[10][0], y: q[10][1], radius: q[10][2], kind: q[10][3] }, place: q[11] } };
+      s.quests.active = { def: this.quest, index: q[1], timer: q[2], left: q[3] < 0 ? Infinity : q[3], stepTime: q[4], done: false, hint: q[5], visited: [], started: false, over: 0, strikes: 0, facts: [], eased: false, lost: false, legLeft: q[6] < 0 ? Infinity : q[6], knocks: q[7], warn: q[8], warnText: q[9], told: { marker: q[10] && { x: q[10][0], y: q[10][1], radius: q[10][2], kind: q[10][3] }, place: q[11] } };
     } else s.quests.active = null;
 
     if (m.node) this.node = m.node;
@@ -405,11 +429,15 @@ export class Mirror {
     const pagerNew = !!m.pager && (!msg.pager || msg.pager.text !== m.pager[1]);
     msg.pager = m.pager ? { from: m.pager[0], text: m.pager[1], born: now - m.pager[2], life: m.pager[3] } : null;
     if (pagerNew) s.audio.pager();
-    msg.banner = m.banner ? { title: m.banner[0], subtitle: m.banner[1], color: m.banner[2], born: now - m.banner[3], life: m.banner[4] } : null;
+    msg.banner = m.banner ? { title: m.banner[0], subtitle: m.banner[1], detail: m.banner[5], color: m.banner[2], born: now - m.banner[3], life: m.banner[4] } : null;
 
     s.vehicleUse.homeCar = this.vehicle(m.homeCar);
     if (m.completed) s.quests.completed = new Set(m.completed);
     if (m.flags) s.flags = m.flags;
+    if (m.issue) g.issue = m.issue;
+    if (m.city) g.city.state = m.city;
+    // what they wear thaws them here as it does on the server (`Prediction` runs their hero on ahead)
+    s.arsenal.wear();
     if (m.title !== undefined) s.title = m.title;
     if (m.stats) s.stats = applyStatsTold(s.stats, m.stats);
     if (m.garage) s.garage.told = m.garage;

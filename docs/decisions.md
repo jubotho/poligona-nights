@@ -1,6 +1,6 @@
 # The owner's decisions
 
-What the owner decided, when, and why; newest first. `CLAUDE.md` holds the rules
+What the owner decided, when, and why; newest first. `AGENTS.md` and `docs/architecture/` hold the rules
 these became; this file holds the reasons, so a later change can tell a firm
 decision from an accident. This is the project's memory: it lives in git, so every
 agent on every machine reads the same one.
@@ -12,7 +12,346 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-27
+
+**The quest engine grows so that the paper's missions are more fun.** Asked whether the engine
+could do more for them, Claude proposed six things; the owner: "направи и 6те идеи, трябват ни
+яки куестове". In this order: choices with other endings, an investigation (people asked in any
+order, one pointed at), someone who runs or hides, things gathered and carried, people who
+remember what the player did, and one goal the whole city works at together. Each comes as an
+engine change first, then into what the nightly writer may use. A mission that branches has no
+wrong answer: both ways are fun and pay about the same, and a slip may end it another way in
+place of failing (Claude's choice). At least two of an issue's five missions branch.
+
+**The paper's news come from the four newspapers that answer our server.** stolica.bg and
+24chasa.bg refuse the server with a check against programs, though they answer a home line. The
+owner first asked for a browser's user agent, then, told that it is the server's address they
+refuse: "значи без stolica.bg, другите са ок". Both are out of `FEEDS`; a check against programs
+is never got round. They come back only if those sites let our server in.
+
+**What is clear is told at once.** The owner: "нещо като е ясно ми казвай веднага". In a long task
+an answer or a finding goes into the very next message, never kept for the end.
+
+**The daily paper is written and comes out by itself; nobody approves an issue.** The owner: "не
+искам да одобрявам, всичко е 100% автоматично". This replaces "with the owner's yes to each issue"
+of 2026-12-26. Claude writes on our server before midnight, in a program of its own, never while
+the game asks for it: the game still has no language model in it. In place of the owner's yes stand
+the program's checks (only peaceful steps and verbs, the words, the lengths), a play-through of
+every mission on the whole city's map, and a second Claude as a strict editor who holds the rules
+of 2026-12-26 (no deaths, no victims, no politics, no real people). An issue that fails any of
+these does not come out and the last one stays. An issue may cost $6, all its tries together, and a month $70 at most (Claude's
+choice; the first trial issue cost $1.03).
+
+## 2026-12-26
+
+**The paper comes first.** The owner: "тези мисии са доста по-яки от side quest-овете, трябва да
+ги промотираме". The paper opens every time a player comes in, and they close it themselves
+("ПОКАЗВАМЕ вестника ЗАДЪЛЖИТЕЛНО и играча трябва да го затвори"). The first mission is theirs
+already, marked ОТКАЖИ СЕ, and the blue arrow leads to it, then to the second and on ("синята
+стрелка вече сочи към първа мисия, после втора и т.н."). They may swap missions as they like.
+People with small jobs come up only while no mission of the paper is on: "ако не е взел нито една
+мисия, а останалите седят отворени за взимане - това означава, че не е на daily мисия и може да
+се показват side quest-овете". The story stays in sight ("main quest-а си се показва"): its phone
+rings and the red arrow points to it during a mission of the paper, which gives way to it and
+starts over afterwards. A page that only lost its line and came back does not open the paper again
+(Claude's choice).
+
+**A daily paper: five missions a day from yesterday's true news.** The owner: "искам идеи за
+daily quest-ове, ще е яко да са базирани на истински събития от предишния ден", then of one a day:
+"можем да имаме повече от една мисия на ден", "например да имаме 5 дневни мисии, вдъхновени от
+вчерашно събитие", and of the plan: "да, това е супер, давай". An issue has one mission of each
+kind (quick, by car, with someone, a riddle, a big one). Each pays; three of five earn the day's
+stamp, all five a gold one, so a quarter of an hour is enough; a missed day is never punished.
+The headline is true, the story and its people are invented; no deaths, no crimes with victims,
+no politics. The first issue is written by hand to see whether it is fun; only then does Claude
+write one each night, with the owner's yes to each issue (replaced on 2026-12-27: no yes is asked).
+
+**Real Bulgarian stations play in the cars, beside our own.** The owner: "не можем ли да пускаме
+ИСТИНСКО българско радио?", and of the mix proposed: "Да, сложи ги". Eleven real stations come
+first on the dial, live, each car with those its driver would have on (a BMW Вероника, a Dacia
+БГ Радио or our sad love songs, a lorry rock, old pop-folk or the news); the fast cars keep our
+techno and drum and bass, which no real station plays all day. A station that cannot be had is
+stood in for by one of ours, so a car is never silent for it. This replaces "never by a live
+service" of 2026-12-24.
+
+**The police radio stays as it is, voices too, and is only heard.** The owner: "радиостанцията
+е супер", "правим я"; then, of its words on the screen: "диспечър текста пречи, не го слагай
+изобщо". Nothing of what the police say is written.
+
+**The radio's station shows at the top, and briefly.** The owner: "станцията я покажи по-нагоре
+за кратко, за да не пречи и тя". One low line under the objective, 3 s, never over a banner.
+
+**No achievement is secret.** The owner: "постиженията - да няма такива с ?????, всички да са
+видими". The page shows every one with its name, what to do, how far the player is and what it
+pays, earned or not. This replaces the "about 15% are secret" of the first plan. The few small
+ones that everyone heard of because they were secret keep that by a mark of their own (`told`).
+
+## 2026-12-24
+
+**The cars have radio, and each car its own music.** The owner: "когато влезеш в кола,
+различните коли да имат пуснато различно радио с различна музика", "повече техно, но не
+само", "Дачия може да има някаква относително романтична музика". So the stations are invented
+for the game, a model names the ones its driver would like, and the Dacia has only the sad
+love songs. The station belongs to the car, so two in one car hear the same. The music is
+made or found ahead of time and served by us (since 2026-12-26 real stations play live beside it).
+
+**The police radio crackles only at its ends.** The owner, of a first sample: "Пращене <-
+махни го, много е странно", "останалото, след 7мата секунда е супер". The narrow, squashed
+voice, the click as it opens and the burst of static as it closes stay; no hiss and no
+crackle under the words. It is about this very chase ("да е ясно как си приказва, че нас ни
+гонят"): the car, its colour and the neighbourhood are the player's own, and nothing is said
+that is not so. It is a set of its own, not one of the car's stations: heard at the wheel
+of anything while chased, with the music switched off too (Claude's choice, the owner may
+say otherwise).
+
+**A bumper car on big tyres, beside the player for now.** The owner: "кола, която изглежда
+като блъскаща се количка отстрани с големи гуми", "отблъсква другите коли и като блъсне друга
+кола, колата се измества в някаква посока доста бързо, докато нашата … почти не усеща удара,
+но малко го усеща", "чупи много малко и бавно". A new model with a data field of its own
+(`bumper`): only the knock between two cars is different, every car without it meets others as
+before. It costs $5000 in Пламен's shop (once Миро's, as the owner still calls it). "За целите
+на теста" it stands beside every player in place of the drift car (`starterVehicle.beside`),
+each time they come in or come round. The drift car stays in the registry, met nowhere, so
+putting it back is that one word.
+
+**The bumper car harms no other car, it only throws them off.** The owner, after trying it:
+"прави прекалено много щети на останалите коли", "не трябва да и прави щети, просто да ги
+отблъсква силно на рандом посоки". The car it hits is thrown harder, up to 60° to either side
+of the push and spinning, with no damage, dents or lost parts; nor from what it runs into for
+the next 4 s, nor does whatever it runs into then. The bumper car itself still wears a little.
+
+**The way in is a page of its own: who plays, then as little typing as can be.** The owner, of
+the form of 2026-12-21 (*Joining starts with one button*): "this is terrible ui and ux … do
+something very nice for the people", login, a new account and the guest above all. The keys
+covered a phone, a field said "запомнена тук" in place of a password, a button's words ran out
+of it. Claude chose: the page asks who plays and offers whom the device knows, each let in with
+one press and no password (several share a phone at home), the last account on the big ▶ ИГРАЙ,
+else the guest; the other accounts, the guest and the two forms beside it. On a phone the
+fields stand on the left and the game's keyboard on the right, both whole. A new password is
+typed once and shown while it is typed, an eye hides it: this replaces typing it twice (*A
+password in place of the PIN*), which guarded against the same mistyping with more work. The form
+stays up while the server answers, and a name that is taken is changed without typing the
+password again.
+
+**There is always a crosshair, and what is thrown is seen in the hand first.** The owner:
+"Трябва винаги да има мерник, за да се вижда, когато се хвърлят снежни топки или нещо от сорта
+на къде отиват", "да се вижда какво държиш в ръцете си, а не да идват от въздуха тези неща",
+and a throw with a "хубава, реалистична анимация". Claude chose: the crosshair stands where the
+shot would really land, worked out by the code that fires it, and closes in icy blue on someone
+it would hit; it is there whenever there is something to throw or a fire engine's cannon to
+aim. A ball leaves a moment after the press (`windup`), the time the arm takes to go back:
+the throw is worth that much, and held down it is no slower than before. A blaster fires at once.
+Asked whether an officer's frost should be in their hand too, the owner said "Да, направи го":
+an officer holds it out from two stars, while they see the player on foot, so it is seen coming.
+
+## 2026-12-21
+
+**Mission 2 ends with a parachute jump, not a landing in a far field.** The owner, after
+playing it: "да скоча от самолета е по-добре отколкото да отида на 6км, за да го взривя",
+"просто след като мина покрай Points -> ми позволи да скоча и да падна някъде". This
+replaces the ending of 2026-12-20 below (land in the field past Vrazhdebna, run before it
+goes up). After the fly-over the player jumps (F, СЛЕЗ) and comes down under a parachute
+wherever they are; the plane, set alight by the mission as they leave it, dives and goes up
+where it falls. Nobody is hurt by it, as by any blast in the game: a machine is destroyed
+(**For 13 and up**). The parachute is the game's, not the mission's: any plane high enough
+(`PARACHUTE.jump`) can be jumped out of, by its pilot and by one riding along.
+
+**From a plane the mission's columns of light are towers.** The owner: "направи по-високи
+стълбовете, покрай които трябва да мина, защото от самолета са джуджета, направи ги
+например високи 500 метра" (`BEACON.air`).
+
+**Mission 2 rings by the Zora eye hospital.** The owner: "телефона, от който взимам този
+куест не е на много добро място, сложи го също до болница Зора". It stands 30 m from the
+phone of mission 3, so payphones need only be 25 m apart now, not 60.
+
+**The mission's plane stood inside a plane of Google's city.** The owner: "самолета, в
+който трябва да вляза на летището е точно ВЪВ друг самолет и не се вижда". In the
+simulation it stands alone (the nearest plane is 80 m off): what hid it is a real plane
+parked there in the photographed city. Round the vehicle a mission points at, while it
+waits empty, the photographed city is cleared over the ground (`GOOGLE_3D.targetPocket`):
+it helps a car to take in a car park the same way.
+
+## 2026-12-20
+
+**A drift car always beside the player** (since 2026-12-24 the bumper car stands there, above). The owner: "може ли да сложиш някаква нова кола
+като се родя, която винаги е до мен и с нея да правя супер якия дрифт", "да е модел
+СПЕЦИАЛНО за дрифт и да се дрифти много по-яко с нея". Every player gets a second car of
+their own, a Nissan Silvia S15 built for drifting (`starterVehicle.beside`), parked in the
+next lane at the start and brought beside them each time they come back into the game or
+come round in hospital or at the station. Drifting is a data field (`drift` on a vehicle),
+so any later car can be made loose the same way.
+
+**The drift car moves by real tyre physics, and only it does** (2026-12-21, replaces the
+tail-kick of the entry above). The owner: the Nissan "не е достатъчно реалистичен, ОСОБЕНО
+при обратното завиване", "специалната физика да е САМО за нисс-на за дрифт, за останалите
+коли НИЩО да не се променя". A car with `drift` runs a single-track dynamic model
+(`entities/driftModel.ts`, used by `groundRide.ts`): yaw rate as a state in `Vehicle.spin`,
+Pacejka tyres, the engine eating the rear's grip, weight moving with power and brakes, a
+locked rear on the handbrake, a counter-steer helper on the wheels. Below ~3 m/s the plain
+model takes over. Every other car keeps the old physics.
+
+**The rules are one short entry and documents read when needed.** The owner had the
+project reworked so that it can grow, with agents doing the work: "проектът да може да
+расте многократно, без всяка следваща функционалност да става все по-трудна за
+разработване, особено когато се разработва от AI агенти". `CLAUDE.md` had grown to 77 KB,
+loaded into every session. Now every agent (Claude, Codex, another) starts from
+`AGENTS.md`, which `CLAUDE.md` only imports: the workflow, the key invariants and where to
+find a task. The rest is opened when the task calls for it: `docs/architecture/` (product,
+engine rules, extension points, conventions, commands, debt, roadmap) and
+`docs/guides/` (story and jobs, vehicles, a checklist for other gameplay). The same rework
+made the rules hold by test rather than by reading (`tests/imports.test.ts`: which layer
+may load which; `tests/registries.test.ts`: every id and reference in the content; a quest
+step's fields by its kind, in the types) and split what had grown too big by purpose (the
+quest handlers, the job templates, the smoke test's scenarios, the ground physics out of
+`Vehicle`). It changed nothing a player sees: the same 59 vehicles, 45 job templates and 5
+missions, the same line format and saves. The plan and the progress log of that work are
+not kept in the repository, by the owner's word ("премахни двата .мд файла"): notes about
+one task belong to its commits. Tag `main-before-extensibility` is `main` before it.
+
+**It went straight into `main`, this once.** It touches `src/net/` and the physics a browser
+runs ahead with, which by the rule goes through `multiplayer` and mp.poligona.net first. The
+owner: "направо слей в main, за да видим как е, и без друго никой не играе играта освен
+мен". The rule stands for the changes to the shared world that come after.
+
+**The main story shows the game early: mission 2 is a plane at the airport.** The owner:
+"Искам много рано главният квест да те води до летището, където трябва да караш самолет.
+За да се види, че може и колко е яко това нещо", "Една от, ако не първата, то втората мисия
+да е буквално отиди и вземи този самолет и го карай", "някой трябва да се вози в този
+самолет, супер важен човек. Ние искаме да вземем самолета преди този супер важен човек да
+се качи на самолета", "Някъде да го взриви играча или да го пусне на земята този самолет",
+"Главната квестова линия трябва да е готина, трябва да е яка, трябва да е интересна и трябва
+бързо да може да покаже играта ни колко е добра и колко много неща има". Of the endings
+proposed (a crash-landing and a blast, a parachute, hiding it on Tsarigradsko shose) the
+owner chose: "Краят с взрива, почвай с двигателя и мисия 2". The important person is a
+villain of our own, Бетона, a builder who wants to pull down the playground between the
+blocks; the plane is empty, he never boards it, and it burns in an empty field north of
+Vrazhdebna, never over the city, so a machine is destroyed and nobody is hurt (**For 13 and
+up**; the ending was replaced on 2026-12-21 by a parachute jump, above). Mission 2, „Самолетът на Бетона“ (Andy, his payphone by his yard): reach his Pilatus
+PC-12 on the general aviation apron in 5:30, take off, fly low over the Mall, Poligona and
+Andy's yard, land in the field, run before it goes up, lose the police. The rest of the
+proposed line (a fire engine, a photo of Бетона, a 747 for the finale) waits for the owner.
+The airport is on the city's map only, so the mission is played only there (`needs`); the
+district's map, the tests and smoke play the four others as before.
+
+**Play as a guest.** The owner: "Искам да имаме режим да гледаш като гост… да има играй като
+гост", "да разцъкаш малко, ако прецениш си правиш истински акаунт", "Но да има achievement и
+другите неща, за да се зареби човека", "За сега няма нужда да може от гест да може да си
+направиш истински акаунт". Asked, the owner chose: a name the server gives („Гост 4821“), the
+progress kept 30 days after the guest last played, a guest counts like any player (seen,
+its big achievements told to all, the leaderboards to come), and ИГРАЙ КАТО ГОСТ first and
+big on the form, over ВХОД and НОВ ИГРАЧ. So a guest is a row of the players' store like a
+player's, with no password, let in only by the key of the device it was made on: its
+achievements, stats, cash and cars are kept and shown as anyone's, and the button says
+ПРОДЪЛЖИ КАТО „Гост 4821“ once the browser has one. Forgotten after 30 days unplayed (let in
+no more; the row taken away by DynamoDB's own expiry); a browser whose data is cleared
+loses its guest. Since a guest needs nothing typed, one address makes only so many a while.
+A guest's progress does not yet become a real name's (planned: the row only needs a name
+and a password).
+
+
+
+**Frost, not weapons.** The owner: "Като вкараме оръжия, които не могат да убиват, а само
+могат да, например, да те замразяват … пистолет, който обаче стреля не с куршуми, а просто
+замразява", "хем да е подходяща за тинейджери и нагоре, и да няма убийства и кръв, хем все
+пак да е интересно, защото е факт, че е доста по-интересно, когато можеш да се стреляш".
+Claude proposed the lines below and the owner took them all ("Напълно съм съгласен … Съгласен
+съм и с правилата и границите, които поставяш"). This moves the line of **For 13 and up,
+fun, and never violent to people** (2026-12-18): it was "no shooting at a person, so no
+weapons"; it is now "a person is never hurt". What may come in: snowballs and frost
+blasters that chill and freeze a person for a few seconds. What still never does: a
+firearm or anything that looks like one, bullets, blood, falling, pain, death. So:
+blasters look like toys of ice and glass, a shot is a visible ball or bolt of ice with
+an icy sound (no gunshot), a frozen person is a comic ice statue that shivers and shakes
+it off; a passer-by may be frozen, but it brings a star and no reward (the fun is in the
+chase with the police, who may freeze you too, more briefly); players freeze each other
+only when both chose to play with ice, and after a thaw nobody can be frozen again for a
+moment. Also by the owner the same day, on how: "Предпочитам да го направим бързо всичкото
+и да го качим и да давам допълнителен фидбек, докато го тествам, отколкото да изгубим много
+време в pull request-и", "Просто имай план и следвай целият план": the plan is
+`docs/tasks/frost.md`, five stages, each verified and merged into `main` on its own, the
+shared-world parts too (not tried on `multiplayer` first).
+
+**Smoke only when it matters.** The owner: "Smoke теста няма нужда да се ръмва за
+най-малкото нещо", "Хубав, пълен, голям smoke тест", "няма смисъл, примерно, началната
+страница, да кажем, да има еди какъв си някаква кутийка да се пипне", "трябва да можем да
+итерираме по-бързо по проекта за дребни неща". The smoke test stays as big as it is; what
+changes is when it runs. `check` (typecheck, tests, build) still runs on every commit;
+`npm run verify` now runs smoke only when the change touches the core loop (the
+simulation, the shared world and its server, the page's frame loop, the 3D scene and
+camera, the smoke test, the packages) by more than a small fix: over 40 lines there, or a
+file of it new or gone. A word, a box on the start screen, a HUD widget, data, looks,
+docs, tests and scripts are done with `check` alone. The script (`scripts/verify.mjs`)
+says why it ran smoke or not, and an agent's judgement goes over it both ways
+(`--smoke`, `--fast`). It replaces "run smoke before committing anything that touches
+gameplay, rendering or `src/data/`" and "push as soon as `npm run verify` passes" meaning
+smoke every time (2026-12-14). A smoke step is still added for a new feature the player
+does. Because several sessions run at once and two smoke runs fail each other, a smoke run
+now waits by itself for another to end.
+
 ## 2026-12-19
+
+**Out of a car the police give you a moment, and the arrest bar is seen.** The owner:
+"понякога като сляза от колата и ме гони полиция ме хваща за 200мс, прекалено е бързо,
+ИЗНЕВИДЕЛИЦА, синия бар не се вижда изобщо дори". Two causes: the bar a stopped car had
+filled (5 s in a car) went on at the pace on foot (1.6 s), so a car's four fifths ended a third
+of a second after stepping out, before anyone can run; and the bar was drawn under the notices
+and the banners (the first star brings one), in English. Now, stepping out of a car the bar
+stands still for a second (`ARREST.outOfCar`), the officers' moment to grab you, and it is a
+plate of its own over the hero, above everything in play, in Bulgarian, saying to run or to
+drive off (`render/hud/ArrestBar.ts`). A pause rather than a bar started again: one started
+again could be emptied by stepping out and in again.
+
+**An achievement's banner says what was done.** The owner, of the banner of „Изпарих се“:
+"добави да се вижда и КРАТКО описание какво е всеки един achievement, сега не е много ясно
+какво се случва". Under its name and its cash the banner now shows the achievement's own
+`text` (the line its page shows: „Измъкни се от полицията“), smaller; no new words were
+written for it. Many earned at once keep their one banner. Straight into `main`, as the
+achievements go.
+
+**A phone steers by its buttons alone.** The owner: "махни при контролите накланяето на
+телефона да завива, изобщо не е яко", "т.е. за телефон си остават само бутоните на екрана".
+Steering by turning the phone like a wheel (the НАКЛОН button, chosen on 2026-12-17 with the
+phone things of another browser game) is gone, with the phone's orientation sensor and the
+button's toggled setting that only it used; ◀ ▶ steer, and a pad's stick still steers as far
+as it is pushed. Do not bring tilting back unless asked.
+
+**The writers' room: Claude writes jobs ahead of time, the owner says yes to each.** Stage 2
+of the owner's "Етап 1 и 2" (below). Claude chose, until the owner says otherwise: a run
+writes a few jobs for each kind of place named (`npm run write-jobs`), as a Message Batch of
+Claude Opus 5.5 at half price with the game's brief cached, then an editor reads each draft
+with what the program found in it, and the program checks the result on the real map; the
+answers are kept on this machine and never asked again; a run may spend $5 and a month $25,
+for all worktrees together. Nothing enters the game but by the owner's yes on the review page
+(`joblab.html`), which shows every line a job may say, and a kept job is held to every test
+of the game's own jobs. Written jobs never send anyone to a bar, a pub or a drinks shop (the
+game's own may: the players are 13 and up). Why ahead of time and not live: see stage 1 below;
+also a job read and approved once is safe for every player, and costs nothing while they play. The
+first run's 20 jobs (hairdressers, recycling, opticians, car repairs, dentists) went in at
+once at the owner's word, "вкарай всички, merge-вай всичко, ще тествам": the owner tests them
+in play rather than one by one on the page.
+
+**The jobs get new things to do before a model writes more of them.** The owner: "генератора
+на куестове - трябва да го подобрим / искам да използваме ЛЛМ", "искам да генерираме супер яки
+случайни куестове на база типа на точката", "най-вече помисли в посока РАЗНООБРАЗИЕ и да са все
+пак яки и интересни". The key the owner gave is kept only where secrets are (`.env.local`, the
+parameter store), never in git nor the page. Claude proposed stages and the owner chose "Етап 1 и 2".
+Why the mechanics come first (stage 1): a model writing only words over the same steps (go
+there, wait, come back) makes the same game in more words; diversity is in what the player
+does. So the quest engine learned a riddle (no marker, only how warm, then clues), a picture
+of a place, stops in any order, a car to follow and a rival to race that drive themselves,
+and conditions any step may carry (on foot, in a kind of vehicle, under a speed), each with a
+job written by hand. Stage 2 is the writers' room: a script asks Claude, ahead of time, to
+write job templates by kind of place in the format the generator already reads, an editor
+pass checks them, and they go into git after review. A model never runs during play: a step
+may not wait on the network, the game must replay from its seed, and the shared world steps
+everyone at once.
+
+**Digits in a password too.** The owner, the same evening: "за парола позволи и цифри". A
+password is now 6 to 12 small Latin letters and digits, in any order; the phone's keyboard for
+it got the row of digits. Claude chose: digits alone stay refused, with words of their own
+("добави и букви"): a date, a phone number or a PIN is the first thing anyone tries, and it was
+the PIN the password replaced; so are easy letters with digits before or after them (qwerty123,
+the name and a year, abc123), while letters of one's own with digits (kotka7, zelen42) are fine.
 
 **A password in place of the PIN, ВХОД apart from НОВ ИГРАЧ, and every player from nothing.**
 The owner: "пин-а го преправи на парола, само малки букви / до 12 символа, минимум 6 символа /
@@ -23,7 +362,7 @@ Asked four questions, the owner took every recommendation: the form has two side
 НОВ ИГРАЧ, so each refusal has its own words (a name taken, no player of that name, a wrong
 password, a password too easy, the two not the same); the letters are Latin a–z only (a
 Cyrillic а and a Latin a look the same, and a password would be wrong for no reason one can
-see), capitals typed made small; a new player types the password twice (there is no e-mail:
+see), capitals typed made small; a new player types the password twice (once and shown since 2026-12-24; there is no e-mail:
 a password mistyped then is a name lost); a player who forgot theirs gets a new one from
 Claude at the owner's word (`npm run player-password`), their progress kept. Claude chose:
 no name is ever shut, a wrong password at ВХОД slows down only the address it came from (1 s,
@@ -160,7 +499,7 @@ missed day; about five achievements in the first ten minutes and goals for month
 map); funny names, which Claude proposes and the owner strikes out; every mischief with
 machines counts (cars blown up, police cars taken, stars, escapes, hospital), nothing done
 to a person; "my neighbourhood, my block" is chosen by the player and kept only in their
-browser; about 15% are secret. The stages: `docs/tasks/achievements.md`.
+browser; about 15% are secret (replaced on 2026-12-26: none is). The stages: `docs/tasks/achievements.md`.
 
 **For 13 and up, fun, and never violent to people.** The owner, so that every agent
 keeps it in mind: when we say the game is for children, it is for children from 13 up
@@ -482,7 +821,8 @@ owner's call. Done for phones: sound past an iPhone's silent switch, the screen 
 awake after the page comes back, nothing left held when the page is covered, a page
 that loads again when the phone takes its graphics away, a buzz under the thumbs, the
 quality step remembered, a `[gone]` line in the server's log when a phone killed the
-tab, and steering by turning the phone like a wheel (НАКЛОН). Left out on judgement,
+tab, and steering by turning the phone like a wheel (НАКЛОН; taken out again on
+2026-12-19). Left out on judgement,
 not forgotten: measuring the screen's refresh rate (our steps do not follow it) and a
 service worker for the page itself (a page that loses its server already loads again).
 A gamepad and a wheel stay unbuilt until asked. Decided while building the
@@ -1071,3 +1411,23 @@ made the whole view shake; each spot is now measured once and kept.
 **Real-world imagery is allowed.** The old "no image files" rule was lifted for aerial
 photos baked into `public/imagery/`.
 Google's 3D tiles are cached by the player's browser for 30 days.
+
+**Every task has a branch of its own, merged into `main`.** (owner, 2026-12-21) Two tasks
+in one working tree made a motorbike change impossible to commit, because the pre-commit
+`check` ran on the whole tree and the other task's unfinished edits failed it. "Всяка нова
+работа да се прави в отделен бранч, за да няма такива проблеми. Не е нужно да е отделно
+worktree, само отделен бранч + мърдж в мейн."
+
+**Joining starts with one button.** (owner, 2026-12-21; its looks replaced on 2026-12-24) The join form on a phone was three
+equal buttons, two of them lit, over a keyboard that covered the screen: "това е много грозно
+като дизайн и UX". Of three designs the owner chose the one with a single ▶ ИГРАЙ first (as
+the guest, or as the account this device knows), "но вместо име използвай account", and the
+other ways in as buttons that plainly look pressable: ИМАМ АКАУНТ and НОВ АКАУНТ. The name and
+password, and the game's keyboard, come only after one of them.
+
+**Never wait for someone else's smoke run.** (owner, 2026-12-24) Smoke takes minutes and
+only one runs on the machine at a time, so a session that waited its turn behind another
+session's run lost a great deal of time. "ако някой друг вече върти тест - да не го пускаш и
+ти, а просто слей в main и ще го тестваме, просто този тест губи страшно много време". So
+`npm run verify` skips smoke while another run is going on, and the change is merged into
+`main` on `check` alone; the owner tests it there.

@@ -6,7 +6,7 @@ export interface PickupDef {
   id: string;
   label: string;
   color: string;
-  glyph: 'cross' | 'cash' | 'bag';
+  glyph: 'cross' | 'cash' | 'bag' | 'envelope' | 'box';
   effect:
     | { type: 'health'; amount: number }
     | { type: 'cash'; min: number; max: number }
@@ -24,6 +24,9 @@ export const PICKUPS: PickupDef[] = [
   { id: 'stash', label: 'Касата на блока', color: '#ff2e88', glyph: 'bag', effect: { type: 'quest' }, respawn: 0 },
   // whatever a neighbour lost in the yard (src/data/jobs.ts)
   { id: 'lost_item', label: 'Намерено!', color: '#ffd23a', glyph: 'bag', effect: { type: 'quest' }, respawn: 0, hidden: true },
+  // things a mission scatters to be gathered (`COLLECT`)
+  { id: 'letter', label: 'Взето!', color: '#f4f1ea', glyph: 'envelope', effect: { type: 'quest' }, respawn: 0, hidden: true },
+  { id: 'parcel', label: 'Взето!', color: '#c98a4b', glyph: 'box', effect: { type: 'quest' }, respawn: 0, hidden: true },
 ];
 /** A road that is never empty (`WORLD_CONFIG.ambient.busyRoads`). */
 export interface BusyRoad {
@@ -32,6 +35,11 @@ export interface BusyRoad {
   /** Moving cars per km of lane on it within `reach` metres of the player (instead of its class's `perKm`). */
   perKm: number;
   reach: number;
+  /**
+   * Some of the superbikes that come out on it ride at one set speed, far past the road's:
+   * this `share` of them, at `kmh` (they need a top speed above it).
+   */
+  racers?: { share: number; kmh: number };
 }
 
 export const PICKUP_BY_ID: Record<string, PickupDef> = Object.fromEntries(PICKUPS.map((p) => [p.id, p]));
@@ -90,9 +98,10 @@ export const WORLD_CONFIG = {
    * Your car: one of the top cars, picked at random (`g.rng`) each time a player comes into
    * the game. A new game starts behind its wheel (`startInside`). It is yours (driving off
    * in it is no theft), it is never cleared away, and the same one is waiting at `at` after
-   * a wreck.
+   * a wreck. `beside` is a second car of theirs (now the bumper car): parked beside them each time
+   * they come into the game or come round (hospital, the station), unless they are in it.
    */
-  starterVehicle: { vehicles: ['m5', 'm4', 'mustang', 'rs6', 'gtr', 'amggt', 'p911', 'huracan'], at: START, startInside: true },
+  starterVehicle: { vehicles: ['m5', 'm4', 'mustang', 'rs6', 'gtr', 'amggt', 'p911', 'huracan'], at: START, startInside: true, beside: 'dodgem' },
   playerLook: { shirt: '#c8473b', pants: '#27303d', skin: '#e2b48c', hair: '#2a2018', hat: 'none', hatColor: '#000000', build: 1.08 },
   pickups: [
     { pickup: 'medkit', at: { kind: 'landmark', name: 'Галантус', snap: 'curb', fallback: rel(0.06, 0.6) } },
@@ -151,8 +160,18 @@ export const WORLD_CONFIG = {
      * `timeOfDay.ts`). Dead ends never get any.
      */
     traffic: {
-      perKm: { trunk: 7, primary: 11, secondary: 10, tertiary: 10, residential: 9, link: 5 } as Partial<Record<RoadClass, number>>,
+      perKm: { trunk: 14, primary: 22, secondary: 20, tertiary: 18, residential: 12, link: 8 } as Partial<Record<RoadClass, number>>,
       reach: 150,
+      /**
+       * The circle sits ahead of a moving player, `seconds` of their speed and at most `max`
+       * metres, so the street ahead of them fills, not the one behind.
+       */
+      lead: { seconds: 5, max: 70 },
+      /**
+       * On these classes a new car may also appear in sight, far ahead (`popInBeyond` metres
+       * or more, in the haze), as on a busy road: a straight boulevard ahead is always seen.
+       */
+      popIn: ['trunk', 'primary', 'secondary'] as RoadClass[],
     },
     /** Parked cars (only without aerial photos: bays over OSM car parks) / pedestrians kept alive around the player. */
     parked: 10,
@@ -175,10 +194,11 @@ export const WORLD_CONFIG = {
      * Roads that are never empty, like the real boulevard: while the player is near one,
      * its lanes within `reach` carry `perKm` cars per km of lane (in place of the class's).
      */
-    busyRoads: [{ name: 'Цариградско шосе', perKm: 6, reach: 220 }] as BusyRoad[],
+    busyRoads: [{ name: 'Цариградско шосе', perKm: 12, reach: 220, racers: { share: 0.3, kmh: 320 } }] as BusyRoad[],
     /**
-     * New cars appear out of sight; on a busy road also in sight, but only this many
-     * metres away or more (small, in the haze), so the oncoming lanes fill up too.
+     * New cars appear out of sight; on a busy road (and a class of `traffic.popIn`) also in
+     * sight, but only this many metres away or more (small, in the haze), so the oncoming
+     * lanes fill up too.
      */
     popInBeyond: 170,
     /**

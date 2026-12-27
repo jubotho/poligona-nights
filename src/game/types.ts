@@ -48,8 +48,6 @@ export interface TouchButton {
   label: string;
   /** A finger is on it. */
   down: boolean;
-  /** The setting it toggles is on. */
-  on: boolean;
 }
 
 export interface TouchLayout {
@@ -81,6 +79,8 @@ export interface PagerMessage {
 export interface Banner {
   title: string;
   subtitle: string;
+  /** A smaller line under the subtitle saying what was done (an achievement's `text`); '' for none. */
+  detail: string;
   color: string;
   born: number;
   life: number;

@@ -1,7 +1,6 @@
 import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
-import { QUESTS } from '../../data/quests';
 import { latestVersions } from '../../data/whatsNew';
 import type { Version } from '../../data/whatsNew';
 import type { Slot } from '../../game/Slot';
@@ -71,6 +70,41 @@ export class Menus {
     return rows.length * 25 * u;
   }
 
+  /**
+   * The controls on the start screen, in a panel as tall and wide as its rows, made
+   * smaller until it fits between the buttons and the credits and left of `right` (the
+   * column of what's new), in the middle where it can be; left out where it would be
+   * too small to read.
+   */
+  private controlsPanel(c: CanvasRenderingContext2D, top: number, w: number, h: number, right: number): void {
+    const k = this.k;
+    const was = k.u;
+    const rows = k.touch ? TOUCH_HELP : TEXT.keys;
+    // in units of u: the first row's line, then a row each, and room under the last
+    const tall = 26 + rows.length * 25;
+    // the widest row, as controlsList lays it out, with the panel's margins
+    let wide = 0;
+    for (const [key, what] of rows) {
+      c.font = `700 ${11.5 * was}px ${MONO}`;
+      const at = Math.max(170 * was, c.measureText(key).width + 24);
+      c.font = `${13 * was}px ${UI}`;
+      wide = Math.max(wide, 20 + at + c.measureText(what).width + 20);
+    }
+    // the credits' line is under it
+    const room = right - 20;
+    const s = Math.min(1, (h - 30 - top) / (tall * was), room / wide);
+    if (s < 0.6) return;
+    k.u = was * s;
+    try {
+      const cw = Math.min(Math.max(620 * k.u, wide * s), room);
+      const cx = Math.max(20, Math.min(w / 2 - cw / 2, right - cw));
+      k.panel(c, cx, top, cw, tall * k.u, 'rgba(255,255,255,0.12)');
+      this.controlsList(c, cx + 20, top + 30 * k.u, 170 * k.u);
+    } finally {
+      k.u = was;
+    }
+  }
+
   menu(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const u = this.k.u;
     const grad = c.createLinearGradient(0, 0, 0, h);
@@ -118,16 +152,11 @@ export class Menus {
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
     else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
-    const cw = Math.min(620 * u, w - 40);
-    const cx = w / 2 - cw / 2,
-      cy = by + 30 * u;
-    if (cy + 240 * u < h) {
-      this.k.panel(c, cx, cy, cw, 226 * u, 'rgba(255,255,255,0.12)');
-      this.controlsList(c, cx + 20, cy + 30 * u, 170 * u);
-    }
     // what's new: a column right of the buttons, where there is room for one
     const pw = Math.min(360 * u, w / 2 - bw / 2 - 48);
-    if (pw > 200 && this.versions.length) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+    const news = pw > 200 && this.versions.length > 0;
+    if (news) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+    this.controlsPanel(c, by + 30 * u, w, h, news ? w - pw - 24 - 16 : w - 20);
 
     const st = this.world.stats;
     this.k.text(
@@ -137,30 +166,88 @@ export class Menus {
   }
 
   /**
-   * The pause screen, drawn alone (no HUD under it) over a dark veil, and made smaller
-   * until it fits: on a phone lying sideways it was taller than the screen.
+   * The pause screen, drawn alone (no HUD under it) over a dark veil: the title, then the
+   * buttons in a column on the left (in two where one is too tall: a phone lying sideways),
+   * the controls and the record beside them; made smaller until it fits the screen.
    */
   pause(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const k = this.k;
     const was = k.u;
-    // the title, the longer column, the buttons and the note under them, in units of u
-    const tall = 136 + Math.max((k.touch ? TOUCH_HELP : TEXT.keys).length, 8) * 25 + 22 + 48 + 34;
+    const groups = this.pauseButtons(me);
     // room kept above, and below for the map data's credits
     const top = 12 + k.inset.t,
       bottom = 30 + k.inset.b;
-    k.u = Math.min(was, (h - top - bottom) / tall);
+    const roomW = w - 40 - k.inset.l - k.inset.r,
+      roomH = h - top - bottom;
+    const rows = Math.max((k.touch ? TOUCH_HELP : TEXT.keys).length, 8);
+    // the largest u at which it fits, with one column of buttons or two
+    const fit = (cols: number): { u: number; cols: number } => {
+      let u = Math.min(was, roomW / (PAUSE_WIDE + (cols - 1) * PAUSE_COL));
+      while (u > 0.3 && this.pauseTall(groups, cols, rows, u) > roomH) u *= 0.97;
+      return { u, cols };
+    };
+    const one = fit(1),
+      two = fit(2);
+    const pick = two.u > one.u * 1.05 ? two : one;
+    k.u = pick.u;
     try {
-      this.pauseScreen(c, me, w, h, Math.max(top, top + (h - top - bottom - tall * k.u) / 2));
+      const tall = this.pauseTall(groups, pick.cols, rows, pick.u);
+      this.pauseScreen(c, me, w, h, top + Math.max(0, (roomH - tall) / 2), groups, pick.cols);
     } finally {
       k.u = was;
     }
   }
 
-  private pauseScreen(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, y: number): void {
+  /** The pause screen's buttons: the pages and what goes on, the switches, the way out. */
+  private pauseButtons(me: Slot): PauseButton[][] {
+    const pages: PauseButton[] = [
+      ['resume', TEXT.pause.resume],
+      ['paper', TEXT.pause.paperPage(me.daily.count, me.daily.issue.missions.length)],
+      ['stats', TEXT.pause.statsPage],
+      ['achievements', TEXT.pause.achievementsPage],
+      // alone there is no one else; the hour is everyone's in the shared world
+      me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
+    ];
+    // freeze tag, for one who plays with ice in the shared world
+    if (me.g.shared && me.icePlay && !me.tagTeam) pages.push(['tag', TEXT.pause.tag]);
+    return [
+      pages,
+      [
+        ['ice', me.icePlay ? TEXT.pause.iceOn : TEXT.pause.iceOff],
+        ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
+        ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
+      ],
+      // a new game in the shared world is leaving it
+      [me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame]],
+    ];
+  }
+
+  /** A button's height in pixels: the pages' bigger than the rest, and a finger's at least 44. */
+  private pauseButtonH(group: number, u: number): number {
+    return Math.max((group === 0 ? 44 : 34) * u, this.k.touch ? 44 : 0);
+  }
+
+  /** The column of buttons' height in pixels. */
+  private pauseColumnH(groups: PauseButton[][], cols: number, u: number): number {
+    let y = 0;
+    groups.forEach((g, i) => {
+      if (i) y += PAUSE_GROUP_GAP * u;
+      const rows = Math.ceil(g.length / cols);
+      y += rows * this.pauseButtonH(i, u) + (rows - 1) * PAUSE_GAP * u;
+    });
+    return y;
+  }
+
+  /** The whole screen's height in pixels: the title, the taller of the column and the lists, the note. */
+  private pauseTall(groups: PauseButton[][], cols: number, rows: number, u: number): number {
+    return 94 * u + Math.max(this.pauseColumnH(groups, cols, u), (42 + rows * 25) * u) + 34 * u;
+  }
+
+  private pauseScreen(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, y: number, groups: PauseButton[][], cols: number): void {
     const u = this.k.u;
     c.fillStyle = 'rgba(6,5,16,0.94)';
     c.fillRect(0, 0, w, h);
-    const pw = Math.min(900 * u, w - 40 - this.k.inset.l - this.k.inset.r);
+    const pw = (PAUSE_WIDE + (cols - 1) * PAUSE_COL) * u;
     const x = w / 2 - pw / 2;
     c.font = `${72 * u}px ${DISPLAY}`;
     c.textAlign = 'left';
@@ -170,15 +257,34 @@ export class Menus {
     c.fillText(TEXT.pause.title, x + 3, y + 62 * u - 2);
     c.fillStyle = '#ffffff';
     c.fillText(TEXT.pause.title, x, y + 62 * u);
-    this.k.text(c, TEXT.pause.controls, x, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
-    const listed = this.controlsList(c, x, y + 136 * u, 170 * u);
+
+    // the buttons, a column on the left, a group under another
+    const colW = (PAUSE_COL * cols + PAUSE_GAP * (cols - 1)) * u,
+      bw = PAUSE_COL * u;
+    let by = y + 94 * u;
+    groups.forEach((g, gi) => {
+      if (gi) by += PAUSE_GROUP_GAP * u;
+      const bh = this.pauseButtonH(gi, u);
+      g.forEach(([id, label], i) => {
+        const bx = x + (i % cols) * (bw + PAUSE_GAP * u),
+          ry = by + Math.floor(i / cols) * (bh + PAUSE_GAP * u);
+        this.k.button(c, me, id, label, bx, ry, bw, bh, gi === 0 && i === 0, gi === 0 ? 16 : 14);
+      });
+      const rows = Math.ceil(g.length / cols);
+      by += rows * bh + (rows - 1) * PAUSE_GAP * u;
+    });
+
+    // beside them: the controls, and the record on the right
+    const lx = x + colW + 40 * u;
+    this.k.text(c, TEXT.pause.controls, lx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
+    const listed = this.controlsList(c, lx, y + 136 * u, 170 * u);
 
     const sx = x + pw - 250 * u;
     this.k.text(c, TEXT.pause.record, sx, y + 108 * u, `700 ${12 * u}px ${UI}`, AMBER, 'left', false);
     const n = me.stats.n;
     const count = (key: string): string => String(Math.round(n[key] ?? 0));
     const rows: [string, string][] = [
-      [TEXT.pause.stats.missions, `${me.quests.completed.size} / ${QUESTS.length}`],
+      [TEXT.pause.stats.missions, `${me.quests.stories.filter((q) => me.quests.completed.has(q.id)).length} / ${me.quests.stories.length}`],
       [TEXT.pause.stats.jobs, count('jobs')],
       [TEXT.pause.stats.cash, '$' + Math.round(n.cash ?? 0).toLocaleString('en-US')],
       [TEXT.pause.stats.cars, count('taken')],
@@ -193,26 +299,21 @@ export class Menus {
       this.k.text(c, v, x + pw, ry, `700 ${13 * u}px ${MONO}`, '#ffffff', 'right', false);
     });
 
-    // under the longer of the two columns: the keys, the record
-    const by = y + 136 * u + Math.max(listed, 8 * 25 * u) + 22 * u;
-    // the hour is everyone's in the shared world, and a new game there is leaving it
-    const buttons: [string, string][] = [
-      ['resume', TEXT.pause.resume],
-      ['stats', TEXT.pause.statsPage],
-      ['achievements', TEXT.pause.achievementsPage],
-      // alone there is no one else; the hour is everyone's in the shared world
-      me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
-      ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
-      ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
-      me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame],
-    ];
-    const gap = 12 * u;
-    const bw = (pw - gap * (buttons.length - 1)) / buttons.length,
-      bh = 48 * u;
-    buttons.forEach(([id, label], i) => this.k.button(c, me, id, label, x + (bw + gap) * i, by, bw, bh, i === 0));
-    this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, by + bh + 26 * u, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    // under the taller of the column and the lists
+    const ny = Math.max(by, y + 136 * u + Math.max(listed, 8 * 25 * u) - 14 * u) + 26 * u;
+    this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, ny, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
   }
 }
+
+/** A pause screen's button: what it does (`PlayerControls`) and its word. */
+type PauseButton = [string, string];
+
+/** A column of the pause screen's buttons wide, in units of u, and the gaps between them and their groups. */
+const PAUSE_COL = 200,
+  PAUSE_GAP = 8,
+  PAUSE_GROUP_GAP = 18;
+/** The pause screen's width with one column of buttons, in units of u: the column, the controls, the record. */
+const PAUSE_WIDE = PAUSE_COL + 40 + 620 + 40 + 250;
 
 /** `text` broken into lines no wider than `w` in the canvas's current font. */
 function wrap(c: CanvasRenderingContext2D, text: string, w: number): string[] {

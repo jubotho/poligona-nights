@@ -1,4 +1,6 @@
 import { CITY_SOUND } from '../data/citySounds';
+import { RADIO } from '../data/radio';
+import { PoliceSet, type PoliceCall } from './PoliceSet';
 import { CLIP_SOUNDS, HORN_IDS, HORN_SOUNDS, SOUND_MIX } from '../data/sounds';
 import type { EngineVoice } from '../data/vehicles';
 import { CitySound, RecordedLoop, type CityScene } from './CitySound';
@@ -6,6 +8,7 @@ import { TOUCH_FIRST, soundPastSilentSwitch } from './Device';
 import { EngineSound } from './EngineSound';
 import { LoopEngine } from './LoopEngine';
 import { M, clamp, clamp01 } from './math';
+import { RadioPlayer } from './RadioPlayer';
 import { SoundBank } from './SoundBank';
 
 /** A car heard around the player: its recorded engine (`EngineVoice.recorded`), where it is, its revs. */
@@ -47,6 +50,8 @@ export class AudioSynth {
   // continuous voices
   private engine!: EngineSound;
   private loops!: LoopEngine;
+  private radio!: RadioPlayer;
+  private police!: PoliceSet;
   /** The recorded engine `?engine=` puts in every car ('' = the synthesised one), undefined: each car's own. */
   private readonly forcedEngine = AudioSynth.engineParam();
   /** `?siren=<id>`: this siren in every police car (to try one). */
@@ -117,6 +122,8 @@ export class AudioSynth {
     // the player's engine (EngineSound.ts)
     this.engine = new EngineSound(ctx, this.master, this.noiseBuf);
     this.loops = new LoopEngine(ctx, this.master, this.bank);
+    this.radio = new RadioPlayer(ctx, this.master, AudioSynth.realRadio());
+    this.police = new PoliceSet(ctx, this.bank, this.master);
 
     // tyre screech: band-passed noise loop
     const skidSrc = ctx.createBufferSource();
@@ -266,6 +273,38 @@ export class AudioSynth {
     this.noise(0.07, 700, sp.vol * 0.5, dest);
     this.tone('sine', 120, 60, 0.09, sp.vol * 0.4, dest);
   }
+  /** A snowball thrown (`kind` 0) or a frost blaster's bolt (1): synthesised until it has a recording. */
+  whoosh(x?: number, y?: number, kind = 0): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 600);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    if (kind === 0) this.noise(0.16, 1500, sp.vol * 0.32, dest, 'bandpass', 1.1);
+    else {
+      // an icy "пшшт": a glassy chirp over hiss
+      this.tone('triangle', 1900, 620, 0.13, sp.vol * 0.16, dest);
+      this.noise(0.12, 6000, sp.vol * 0.2, dest, 'highpass');
+    }
+  }
+  /** A snowball or a bolt bursting on something (`big`: it froze someone). */
+  splat(x?: number, y?: number, big = 0): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 600);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    this.noise(0.09, 900, sp.vol * 0.45, dest, 'lowpass', 0.7);
+    this.noise(0.05, 3200, sp.vol * (big ? 0.3 : 0.18), dest, 'bandpass', 1.4, 0.01);
+  }
+  /** Someone frozen: ice cracking and a glassy shimmer. */
+  freeze(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 700);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    for (let i = 0; i < 4; i++) this.noise(0.04, 4800 - i * 600, sp.vol * 0.22, dest, 'bandpass', 3, i * 0.045);
+    this.tone('sine', 2600, 3400, 0.35, sp.vol * 0.07, dest, 0.03, 0.02);
+    this.tone('sine', 1750, 2300, 0.4, sp.vol * 0.05, dest, 0.06, 0.02);
+  }
   /**
    * A car horn for `dur` seconds: the recorded horn number `kind` (`HORN_IDS`), its pitch
    * moved by `pitch` (a car of its own); without one, or while it loads, a synthesised horn.
@@ -409,6 +448,41 @@ export class AudioSynth {
     this.engine.set(on, rpm, load, gear, voice, recorded ? 0 : 1);
   }
 
+  /** The radio of the car the player is in: the station it has on ('' : none), the world's clock (what is on now), how loud against its usual. Answers which one it is on (`RadioPlayer.set`). */
+  setRadio(station: string, time: number, level = 1): string {
+    if (!this.ctx) return '';
+    const on = this.radio.set(station, time, RADIO.level * level);
+    if (this.radio.heard) this.city.heard.add(`radio:${on}`);
+    return on;
+  }
+
+  /** The song the live station playing says it plays, '' when it does not say. */
+  get radioTitle(): string {
+    return this.ctx ? this.radio.title : '';
+  }
+
+  /** `?live=off`: no real station is asked for, ours play in their place (the smoke run: no outside requests). */
+  private static realRadio(): boolean {
+    return typeof location === 'undefined' || new URLSearchParams(location.search).get('live') !== 'off';
+  }
+
+  /** A call on the police radio in the player's car: its length in seconds, 0 while it still loads. */
+  policeCall(call: PoliceCall, rnd: () => number): number {
+    const long = this.ctx ? this.police.say(call, rnd) : 0;
+    if (long) this.city.heard.add('police radio');
+    return long;
+  }
+
+  /** Whether someone is speaking on it now. */
+  get policeSpeaking(): boolean {
+    return this.ctx !== null && this.police.speaking;
+  }
+
+  /** Whoever is speaking on it is cut off. */
+  policeHush(): void {
+    if (this.ctx) this.police.hush();
+  }
+
   private static sirenParam(): string | undefined {
     if (typeof location === 'undefined') return undefined;
     const q = new URLSearchParams(location.search).get('siren');
@@ -543,6 +617,8 @@ export class AudioSynth {
     this.sirenGain.gain.setTargetAtTime(0, t, 0.05);
     this.skidGain.gain.setTargetAtTime(0, t, 0.05);
     this.waterGain.gain.setTargetAtTime(0, t, 0.05);
+    this.radio.stop();
+    this.police.hush();
     this.siren.mute();
     this.tyres.mute();
     this.city.mute();

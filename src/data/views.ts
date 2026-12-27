@@ -58,3 +58,8 @@ export const VIEWS: ViewDef[] = [
 export const LOOK_SENSITIVITY = 0.0024;
 /** How far up / down you can look, radians. */
 export const LOOK_PITCH_LIMIT = 1.25;
+/**
+ * The point aimed at is what the middle of the screen covers, taken only this far off (metres):
+ * nearer (looking at your feet) it is `near` ahead, further or at the sky `far` ahead.
+ */
+export const AIM = { near: 3, far: 90 };

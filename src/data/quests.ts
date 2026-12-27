@@ -12,43 +12,224 @@ export type QuestStepType =
   /** Stay at `at` (within `radius`, standing still) for `seconds`. */
   | 'WAIT_AT'
   /** Come within `radius` of `at` and look at it for `seconds` (check a lamp, a bin, a shop window). */
-  | 'LOOK_AT';
+  | 'LOOK_AT'
+  /** Photograph `at` in photo mode, from within `radius` metres (a shop window, a fountain, a church). */
+  | 'PHOTO_OF'
+  /** Come within `radius` of each of `stops`, in any order. */
+  | 'VISIT_ALL'
+  /**
+   * Keep up with the car `tag`: it waits until the player comes near, then drives itself to
+   * `at`; falling more than `radius` metres behind for `seconds` loses it.
+   */
+  | 'FOLLOW'
+  /**
+   * Race the car `tag` to `at`: stand beside it, a count of `seconds` and it drives off; the
+   * first there wins (`pace`: how hard it drives, 1 its usual).
+   */
+  | 'RACE'
+  /**
+   * Burn out the vehicle `tag` (a wreck, or gone): set it on fire (`ignite`) or let a crash do it,
+   * and get out in time. Whoever stays in it ends up in hospital, which fails it.
+   */
+  | 'WRECK_VEHICLE'
+  /** Get out of the vehicle `tag`: on the ground, or out of a plane in the air under a parachute. */
+  | 'LEAVE_VEHICLE'
+  /**
+   * Catch up, on foot, with the person `tag`, who runs from the player as a game (`RUNAWAY` in
+   * npcs.ts) until touched; then they stand.
+   */
+  | 'CATCH'
+  /**
+   * Follow the person `tag` on their walk to `at` without being noticed: never nearer than a
+   * few steps for long, never more than `radius` metres behind for `seconds`. Noticed or lost
+   * is the step lost (`orElse`, or the quest fails).
+   */
+  | 'SHADOW'
+  /**
+   * Gather every pickup tagged `tag` (several share it: `spawnPickup` with `count`, or one each).
+   * The nearest left is marked; with `at` and `search`, only a ring to look in.
+   */
+  | 'COLLECT'
+  /** Talk to every one of `people`, in any order: each has a talk of their own. */
+  | 'ASK_ALL'
+  /** Talk to one of `people`, whichever the player picks: that ends it, and what that one stands for is noted. */
+  | 'CHOOSE_ONE';
 
+/** Someone a step sends the player to talk to. */
+export interface StepPerson {
+  tag: string;
+  dialog: string;
+  /** Noted in the quest when the talk with them ends (CHOOSE_ONE: who was picked). */
+  note?: string;
+}
 
-export interface QuestStepDef {
-  type: QuestStepType;
+/** Vehicles a step may ask the player to arrive in (`by`): what kind of thing they drive. */
+export type VehicleClass = 'car' | 'van' | 'truck' | 'bike' | 'plane';
+
+/** How the quest machine plays the steps that need numbers of their own. */
+export const QUEST_TUNING = {
+  /** A hidden target: a new clue every so many seconds, and once they are all told, its marker after as long again. */
+  hidden: { clueEvery: 30, heat: [40, 120, 300] as const },
+  /** PHOTO_OF: how far off the middle of the picture the place may stand (radians). */
+  /** How far off the middle of a picture a place may be (radians), from how far it counts, the ring on it (metres). */
+  photo: { aside: 0.5, reach: 60, mark: 8 },
+  /** `maxKmh`: seconds over the limit that make a strike, and the strikes it takes (the next fails). */
+  speeding: { strike: 1.5, strikes: 2 },
+  /** FOLLOW: how near the car the player must come before it drives off (m), and the seconds lost from sight it forgives. */
+  follow: { start: 40, lose: 10, radius: 70 },
+  /** RACE: how near the rival the start is (m), the count, and how near its goal it has arrived (m). */
+  race: { start: 18, count: 3, arrived: 10 },
+  /** CATCH: how near counts as caught (m), and from how near a player in a car is told to get out. */
+  catch: { reach: 1.8, hint: 25 },
+  /**
+   * SHADOW: how near the player comes before they set off (m), how near is too near and for how
+   * long before they notice (s), how far behind is lost (m) after how long (s), how near
+   * their goal they have arrived (m), and how briskly they walk when the step gives no `pace`.
+   */
+  shadow: { start: 25, near: 7, seen: 2.5, radius: 40, lose: 8, arrived: 3, pace: 1.3 },
+};
+
+/** How many quests' endings a player's save remembers (`QuestDef.remembered`). */
+export const QUEST_MEMORY = { most: 30 };
+
+/**
+ * Kinds of step that can be lost while they are played: the car followed gets away, the race
+ * is lost, the one shadowed notices. With `orElse` that is done in place of failing and the step
+ * is over.
+ */
+export const LOSABLE: QuestStepType[] = ['FOLLOW', 'RACE', 'SHADOW'];
+
+/**
+ * The beacon over the place the player is sent to, in the 3D view: how tall its column of
+ * light is and how wide at most (m). From a plane or under a parachute (`air`) a column
+ * that size is a speck, so it stands much taller and wider.
+ */
+export const BEACON = { tall: 34, wide: 2.6, air: { tall: 500, wide: 12 } };
+
+/** What every step may have, whatever its kind: its line, its conditions and its actions. */
+interface StepBase {
   /** Objective line. `{place}` → resolved street / landmark, `{time}` → timer. */
   text: string;
-  at?: AnchorSpec;
-  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
-  radius?: number;
-  /**
-   * The ring round `at` shows where to look, not where the thing is (FIND_ITEM always;
-   * STEAL_VEHICLE: a car parked somewhere in the ring, found by walking round).
-   */
-  search?: boolean;
-  /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
-  tag?: string;
-  /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
-  vehicleType?: string;
-  /** TALK_TO_NPC: dialog tree to run. */
-  dialog?: string;
-  /** SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look. */
-  seconds?: number;
   /** Seconds for this step alone (`{time}` shows them): it fails when they run out. */
   within?: number;
-  orWantedCleared?: boolean;
-  /** Arrival only counts while the wanted level is at most this. */
-  maxWanted?: number;
-  /** GO_TO_LOCATION: must be driving this tagged vehicle. */
-  inVehicle?: string;
-  /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
-  withNpc?: string;
   /** Tagged vehicles that must not be wrecked during this step, or the mission fails. */
   protect?: string[];
-  onStart?: Action[];
-  onDone?: Action[];
+  /** It counts only on foot. */
+  onFoot?: boolean;
+  /** It counts only driving one of these. */
+  by?: VehicleClass[];
+  /** No faster than this while the step lasts (km/h): a strike for each stretch over it, too many fail it. */
+  maxKmh?: number;
+  /** It counts only this many metres above the ground or higher (flying), or this low or lower. */
+  above?: number;
+  below?: number;
+  /**
+   * How a quest branches: the step is played only when this was noted in the quest being played
+   * (`{ do: 'note' }`: an answer given in a talk, a rule broken), or only when it was not.
+   */
+  if?: string;
+  unless?: string;
+  onStart?: StepAction[];
+  onDone?: StepAction[];
+  /**
+   * What breaking this step's own rule does in place of failing the quest: its time (`within`)
+   * runs out, or its speed limit is broken once too often. The step then goes on with no clock
+   * and no limit. On a step that can be lost (`LOSABLE`), what losing it does: the step is then
+   * over. A `note` here leads to other steps or another ending.
+   */
+  orElse?: StepAction[];
 }
+
+/** An action of a step: it may be run only when something was noted in the quest, or was not. */
+export type StepAction = Action & { if?: string; unless?: string };
+
+/** Fields only some kinds of step read. Which kind takes which: `StepTakes`. */
+interface KindFields {
+  at: AnchorSpec;
+  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
+  radius: number;
+  /**
+   * The ring round `at` shows where to look, not where the thing is (STEAL_VEHICLE: a car
+   * parked somewhere in the ring, found by walking round). FIND_ITEM always does, without it.
+   */
+  search: boolean;
+  /** Vehicle / NPC / pickup this step is about (FIND_ITEM: the pickup to find). */
+  tag: string;
+  /** STEAL_VEHICLE: any vehicle of this type counts (it is then tagged with `tag`). */
+  vehicleType: string;
+  /** TALK_TO_NPC: dialog tree to run. */
+  dialog: string;
+  /**
+   * SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look; FOLLOW: how
+   * long it may be lost from sight; RACE: the count.
+   */
+  seconds: number;
+  /** SURVIVE_TIMER: losing the police ends it too. */
+  orWantedCleared: boolean;
+  /** Arrival only counts while the wanted level is at most this. */
+  maxWanted: number;
+  /** GO_TO_LOCATION: must be driving this tagged vehicle. */
+  inVehicle: string;
+  /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
+  withNpc: string;
+  /**
+   * The place is not shown: no marker, no arrow, only how warm the player is getting, and
+   * `clues` one after another (`QUEST_TUNING.hidden`); after the last the marker appears.
+   */
+  hidden: boolean;
+  clues: string[];
+  /** VISIT_ALL: the places to come to, in any order. */
+  stops: AnchorSpec[];
+  /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
+  pace: number;
+  /** ASK_ALL / CHOOSE_ONE: the people to talk to. */
+  people: StepPerson[];
+}
+
+/**
+ * The kind fields a step must have and may have. The rest are `never`, so typed definitions cannot give a
+ * field its step ignores, while code may still read any field of a step of any kind.
+ */
+type Takes<Must extends keyof KindFields = never, May extends keyof KindFields = never> =
+  Pick<KindFields, Must> & Partial<Pick<KindFields, May>> & { [F in Exclude<keyof KindFields, Must | May>]?: never };
+
+/** What each kind of step takes beside `StepBase`. A new kind in `QuestStepType` does not compile without its line here. */
+interface StepTakes {
+  /** Somewhere, or only so high or so low (a take-off), which has no place to arrive at. */
+  GO_TO_LOCATION: Takes<'at', 'radius' | 'tag' | 'inVehicle' | 'maxWanted' | 'hidden' | 'clues'> | (Takes & ({ above: number } | { below: number }));
+  /** `at` only names the place in its line: the marker is the person. With `hidden` they hide near `at`: no marker, how warm, the clues. */
+  TALK_TO_NPC: Takes<'tag' | 'dialog', 'at' | 'hidden' | 'clues'>;
+  /** One car, or any of a type. */
+  STEAL_VEHICLE: Takes<'tag', 'vehicleType' | 'at' | 'radius' | 'search'> | Takes<'vehicleType', 'tag' | 'at' | 'radius' | 'search'>;
+  LOSE_WANTED_LEVEL: Takes;
+  /** A car brought, someone carried, or both. */
+  DELIVER_VEHICLE: Takes<'at' | 'tag', 'withNpc' | 'radius' | 'maxWanted'> | Takes<'at' | 'withNpc', 'tag' | 'radius' | 'maxWanted'>;
+  SURVIVE_TIMER: Takes<'seconds', 'orWantedCleared'>;
+  FIND_ITEM: Takes<'at' | 'tag', 'radius'>;
+  WAIT_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
+  LOOK_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
+  PHOTO_OF: Takes<'at', 'radius' | 'hidden' | 'clues'>;
+  VISIT_ALL: Takes<'stops', 'radius'>;
+  FOLLOW: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
+  RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
+  WRECK_VEHICLE: Takes<'tag'>;
+  LEAVE_VEHICLE: Takes<'tag'>;
+  COLLECT: Takes<'tag', 'at' | 'radius' | 'search'>;
+  /** `at` only names the place in its line. */
+  CATCH: Takes<'tag', 'at'>;
+  SHADOW: Takes<'tag' | 'at', 'radius' | 'seconds' | 'pace'>;
+  /** `at` only names the place in its line: the markers are the people. */
+  ASK_ALL: Takes<'people', 'at'>;
+  CHOOSE_ONE: Takes<'people', 'at'>;
+}
+
+/** One plain object type for each member of a union, so that errors name fields, not helpers. */
+type Flat<T> = T extends unknown ? { [F in keyof T]: T[F] } : never;
+
+/** A step of a quest: its `type` says which fields it must have and which it may. */
+export type QuestStepDef = { [K in QuestStepType]: Flat<{ type: K } & StepBase & StepTakes[K]> }[QuestStepType];
+/** The steps of one kind (or of a few). */
+export type StepOf<K extends QuestStepType> = Extract<QuestStepDef, { type: K }>;
 
 /**
  * What the quest machine runs: a story mission below, or a job made up on the street
@@ -70,8 +251,38 @@ export interface QuestDef {
   /**
    * The player carries something that breaks (jars, a cake): each knock of the car they
    * drive at `speed` metres a second or more counts, and the `knocks + 1`th fails it.
+   * `from`: only from that step on (its index), when they take it later than at the start.
    */
-  fragile?: { knocks: number; speed: number };
+  fragile?: { knocks: number; speed: number; from?: number; /** In place of failing when it breaks (as a step's `orElse`). */ orElse?: StepAction[] };
+  /**
+   * How else it may end: the first whose `if` was noted in the quest is told in place of
+   * `completeText`, and paid in place of `reward` when it names one.
+   */
+  endings?: QuestEnding[];
+  /**
+   * How it ended is remembered by the player's save (the last `QUEST_MEMORY.most` such quests),
+   * for a later quest to recall.
+   */
+  remembered?: boolean;
+  /**
+   * What the player did before, noted as the quest begins: a fact, and what must be remembered
+   * for it (`<quest id>`: they completed that quest; `<quest id>:<ending>`: with that ending,
+   * `<quest id>:` the plain one). It changes how the quest goes like any other fact, so the
+   * quest is whole with and without it.
+   */
+  recalls?: Record<string, string>;
+  /**
+   * It gives way: another quest can be started while it runs, and puts it aside with nothing
+   * said (a mission of the daily paper, which is always there to go back to).
+   */
+  yields?: boolean;
+}
+
+/** Another end of a quest, for whoever chose or did what `if` names. */
+export interface QuestEnding {
+  if: string;
+  completeText: string;
+  reward?: number;
 }
 
 /** A story mission: offered on a payphone, unlocked by the missions before it. */
@@ -82,6 +293,11 @@ export interface StoryQuestDef extends QuestDef {
   requires: string[];
   /** Dialog tree played when the phone is answered. */
   offer: string;
+  /**
+   * Places that must be on the map for it to be played at all (an airport's spots, which only
+   * the city's map holds): elsewhere it is not offered, and its payphone is not there.
+   */
+  needs?: AnchorSpec[];
 }
 
 const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'road'): AnchorSpec => ({ kind: 'rel', u, v, snap });
@@ -105,6 +321,16 @@ const STASH_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 12, bearing:
 const STOYAN_GARAGE: AnchorSpec = { kind: 'road', name: 'Проф. Петър Мутафчиев', t: 0.6, snap: 'curb', fallback: rel(0.35, 0.42, 'curb') };
 const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница на БНБ', snap: 'curb', fallback: rel(0.84, 0.86, 'curb') };
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
+// mission 2 starts at Sofia airport: a place only the city's map holds (`needs`)
+const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
+const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
+// by the eye hospital „Зора“: on the kerb a few steps from its door, 30 m from the phone of mission 3
+const ZORA_PHONE: AnchorSpec = {
+  kind: 'near', of: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'none' }, dist: 12, bearing: 45, snap: 'curb',
+  fallback: rel(0.33, 0.57, 'curb'),
+};
+const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
+const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
 export const QUESTS: StoryQuestDef[] = [
@@ -140,6 +366,62 @@ export const QUESTS: StoryQuestDef[] = [
     ],
     completeText: 'Драскотините ще ги излъскам. Ето ти дела — и портата ми винаги е отворена за теб.',
     failText: 'Купето е за скрап. Анди не си вдига телефона.',
+  },
+  {
+    id: 'vip_jet',
+    title: 'Самолетът на Бетона',
+    tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
+    giver: 'andy',
+    payphone: ZORA_PHONE,
+    requires: ['tsarigradsko_boost'],
+    needs: [JET_STAND],
+    reward: 2500,
+    offer: 'offer_jet',
+    steps: [
+      {
+        type: 'STEAL_VEHICLE', tag: 'vip_jet', at: JET_STAND, within: 330,
+        text: 'Стигни до частния самолет на Бетона на летището и се качи, преди той да дойде — {time}',
+        onStart: [
+          { do: 'spawnVehicle', tag: 'vip_jet', vehicle: 'pc12', at: JET_STAND, color: '#23262c' },
+          { do: 'spawnVehicle', tag: 'escort', vehicle: 'gangcar', at: ESCORT_SPOT },
+        ],
+        onDone: [
+          { do: 'setWanted', level: 2, mode: 'atLeast', hold: 15 },
+          { do: 'chase', tag: 'guards', vehicle: 'gangcar', count: 2 },
+          { do: 'message', from: 'andy', text: 'Вътре си! Охраната те видя и летищната полиция идва. Не мисли — засили го и излитай!' },
+        ],
+      },
+      {
+        type: 'GO_TO_LOCATION', by: ['plane'], above: 60, protect: ['vip_jet'],
+        text: 'Излети! Засили самолета и дръпни нагоре',
+        onDone: [{ do: 'message', from: 'andy', text: 'Летиш, бе! Сега мини ниско над квартала — нека целият квартал те види.' }],
+      },
+      {
+        type: 'VISIT_ALL', stops: [MALL, POLIGONA, ANDY_YARD], radius: 90, by: ['plane'], below: 200, protect: ['vip_jet'],
+        text: 'Прелети ниско над Полигона: над Мола, над блоковете и над двора на Анди',
+        onDone: [{ do: 'message', from: 'andy', text: 'Видяхме те! Целият блок излезе по балконите. Под седалката има парашут: вдигни се малко и скачай. Самолетът да пада, където ще.' }],
+      },
+      {
+        // out of it in the air under the parachute, or landed and out: either way it burns next
+        type: 'LEAVE_VEHICLE', tag: 'vip_jet', protect: ['vip_jet'],
+        text: 'Скочи от самолета с парашута',
+        onDone: [
+          { do: 'ignite', tag: 'vip_jet', seconds: 2 },
+          { do: 'message', from: 'andy', text: 'Скочи! Моторът му пламна и пада сам. Гледай само къде ще стъпиш.' },
+        ],
+      },
+      {
+        type: 'WRECK_VEHICLE', tag: 'vip_jet',
+        text: 'Самолетът на Бетона пада — изчакай го да гръмне',
+        onDone: [
+          { do: 'setWanted', level: 1, mode: 'atLeast', hold: 5 },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: паднал частен самолет, празен. Пострадали няма. Търсим пилота, скочил е с парашут.' },
+        ],
+      },
+      { type: 'LOSE_WANTED_LEVEL', text: 'Изчезни и ти — изгуби полицията' },
+    ],
+    completeText: 'Самолетът на Бетона е пепел, а той си стои на летището с куфарите. Видя ли квартала отгоре? Това е само началото: Бетона още иска площадката ни.',
+    failText: 'Бетона излетя за Дубай. Анди мълчи в слушалката.',
   },
   {
     id: 'yellow_cab_hustle',

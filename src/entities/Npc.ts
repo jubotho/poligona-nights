@@ -1,11 +1,16 @@
 import type { Game } from '../Game';
 import { M, angleLerp, damp, dist } from '../core/math';
 import type { Rng } from '../core/math';
+import { RUNAWAY, WALKER } from '../data/npcs';
 import type { NpcTypeDef } from '../data/npcs';
+import { POLICE_FROST, getThrower } from '../data/frost';
+import { TEXT } from '../data/text';
 import type { PlayerTarget } from '../game/types';
 import type { NavEdge, NavNode } from '../world/NavGraph';
 import { Entity } from './Entity';
 import { stepFling } from './Fling';
+import { newFrost, pace, stepFrost } from './frost';
+import type { Frost } from './frost';
 import type { Fling } from './Fling';
 import type { Vehicle } from './Vehicle';
 
@@ -35,6 +40,12 @@ export class Npc extends Entity {
   fleeY = 0;
   fleeTimer = 0;
   fleeTurn = 0;
+  /** A runaway: where they began (their leash is measured from there). A walker: where they are going, and how hard (1: their walk). */
+  homeX = 0;
+  homeY = 0;
+  goalX = 0;
+  goalY = 0;
+  goalPace = 1;
   /** Delay before a nearby panic reaches this pedestrian. */
   alertDelay = -1;
   // police: where they last saw the player
@@ -64,6 +75,15 @@ export class Npc extends Entity {
   fling: Fling | null = null;
   z = 0;
   vz = 0;
+  /** How cold they are (entities/frost.ts): frost slows them, a freeze holds them still. */
+  frost: Frost = newFrost();
+  /** An officer: seconds till their next shot of frost at the player they chase. */
+  fireIn = 0;
+  /** An officer: seconds more they hold their frost out (over 0: it is in their hand; a browser is told only whether). */
+  armed = 0;
+  /** Where the last frost that hit them came from (they run from there once thawed). */
+  chilledFromX = 0;
+  chilledFromY = 0;
 
   constructor(id: number, type: NpcTypeDef, rng: Rng) {
     super(id);
@@ -115,6 +135,16 @@ export class Npc extends Entity {
       this.vx = this.vy = 0;
       return;
     }
+    if (stepFrost(this.frost, dt)) {
+      // thawed: a shiver, a word, and off they go from whoever threw it
+      g.fx.popup(g.rng.pick(TEXT.frost.thawed), this.x, this.y - 22, '#bfe8ff', 13);
+      this.startFlee(this.chilledFromX, this.chilledFromY, g.rng.range(4, 7));
+    }
+    if (this.frost.frozen > 0) {
+      // an ice statue: their pose holds (the view), their brain waits
+      this.vx = this.vy = 0;
+      return;
+    }
     BRAINS[this.brain](this, g, dt);
   }
 }
@@ -129,6 +159,8 @@ function face(n: Npc, x: number, y: number, dt: number, rate = 10): void {
 }
 /** Walk toward a point; true once within `arrive`. */
 function steer(n: Npc, tx: number, ty: number, speed: number, dt: number, arrive = 0.5 * M, faceMove = true): boolean {
+  // cold slows them
+  speed *= pace(n.frost);
   const dx = tx - n.x,
     dy = ty - n.y;
   const d = Math.hypot(dx, dy);
@@ -271,6 +303,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
   },
 
   police(n, g, dt) {
+    n.armed = Math.max(0, n.armed - dt);
     // an officer is after the player whose heat brought them (their `owner`)
     const chased = g.slot(n.owner);
     const w = chased?.wanted;
@@ -294,6 +327,16 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
       n.state = 'chase';
       steer(n, t.x, t.y, n.type.run * M, dt, 1.0 * M);
       face(n, t.x, t.y, dt);
+      // from two stars, frost at a suspect on foot they see: frozen, they are easier to cuff
+      n.fireIn -= dt;
+      const out = n.sees && !t.inVehicle && w.level >= POLICE_FROST.stars;
+      if (out) n.armed = POLICE_FROST.keepOut;
+      if (n.fireIn <= 0 && out && d < POLICE_FROST.range * M && d > POLICE_FROST.near * M) {
+        n.fireIn = g.rng.range(POLICE_FROST.every[0], POLICE_FROST.every[1]);
+        const def = getThrower(POLICE_FROST.thrower);
+        const lead = d / (def.speed * M);
+        g.shots.fire(def, n.x, n.y, t.x + t.vx * lead, t.y + t.vy * lead, 0, n.id);
+      }
     } else {
       n.state = 'walk';
       pathTo(n, g, w.lastKnownX, w.lastKnownY, n.type.run * 0.9 * M, dt);
@@ -333,5 +376,34 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     n.state = 'idle';
     const p = g.nearestPlayer(n.x, n.y);
     if (p && dist(n.x, n.y, p.x, p.y) < 12 * M) face(n, p.x, p.y, dt, 5);
+  },
+
+  runaway(n, g, dt) {
+    // from the player whose story they are in, wherever that player is (on foot or in a car)
+    const t = g.slot(n.owner)?.playerTarget();
+    const d = t ? dist(n.x, n.y, t.x, t.y) : Infinity;
+    const spent = dist(n.x, n.y, n.homeX, n.homeY) > RUNAWAY.leash * M;
+    if (t && !spent && d < (n.state === 'flee' ? RUNAWAY.calm : RUNAWAY.scare) * M) {
+      n.fleeX = t.x;
+      n.fleeY = t.y;
+      // `flee` ends by its timer: this one ends by how far the player is
+      n.fleeTimer = 1;
+      flee(n, g, dt);
+      n.state = 'flee';
+      return;
+    }
+    halt(n, dt);
+    n.state = 'idle';
+    if (t && d < 30 * M) face(n, t.x, t.y, dt, 5);
+  },
+
+  walker(n, g, dt) {
+    if (dist(n.x, n.y, n.goalX, n.goalY) < 2 * M) {
+      halt(n, dt);
+      n.state = 'idle';
+      return;
+    }
+    pathTo(n, g, n.goalX, n.goalY, Math.max(n.type.walk, WALKER.least) * n.goalPace * M, dt);
+    n.state = 'walk';
   },
 };

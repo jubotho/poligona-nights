@@ -56,13 +56,17 @@ export class Gps {
     if (this.path.length) this.path = [];
   }
 
-  /** What the route and the beacon lead to: the main line first, else the job being done. */
+  /** What the route and the beacon lead to: the story or the waypoint, else the job being done, else the ringing phone. */
   target(): GpsTarget | null {
-    return this.main() ?? this.job();
+    return this.led() ?? this.job() ?? this.ringing();
   }
 
   /** The main line (the red arrow): story objective → custom waypoint → ringing phone. */
   main(): GpsTarget | null {
+    return this.led() ?? this.ringing();
+  }
+
+  private led(): GpsTarget | null {
     const s = this.s;
     const q = s.quests.active;
     if (q && s.quests.story(q.def.id)) {
@@ -70,11 +74,14 @@ export class Gps {
       if (m) return { ...m, label: TEXT.gps.objective, side: false };
     }
     if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint, side: false };
-    if (!q) {
-      const ph = s.g.payphones.find((p) => s.interaction.rings.has(p.id));
-      if (ph) return { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone, side: false };
-    }
     return null;
+  }
+
+  /** The phone that rings for them: also during a mission that gives way to the story. */
+  private ringing(): GpsTarget | null {
+    const { g, interaction } = this.s;
+    const ph = g.payphones.find((p) => interaction.rings.has(p.id));
+    return ph ? { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone, side: false } : null;
   }
 
   /** The side line (the blue arrow): the job being done, else the nearest person with one for this player. */

@@ -10,6 +10,8 @@ const LOOK_EVERY = 0.5;
 /** More earned at once than this are told in one banner. */
 const AT_ONCE = 3;
 const COLOR = '#ffd34d';
+/** How long one earned stays on the banner (s): long enough to read its name and what was done. */
+const LIFE = 4.6;
 
 /**
  * One player's achievements (`g.achievements` is the book of them all): earned where the
@@ -104,7 +106,7 @@ export class Achievements {
       this.toTell = [];
     } else {
       const def = this.toTell.shift()!;
-      s.messages.showBanner(a.earned, def.cash ? `${def.name}   ${a.cash(def.cash)}` : def.name, COLOR, 3.6);
+      s.messages.showBanner(a.earned, def.cash ? `${def.name}   ${a.cash(def.cash)}` : def.name, COLOR, LIFE, def.text);
     }
     s.audio.achievement();
   }

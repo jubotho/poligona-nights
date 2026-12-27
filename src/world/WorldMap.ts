@@ -34,6 +34,8 @@ export type AnchorSpec = (
   | { kind: 'junction'; a: string; b: string }
   | { kind: 'rel'; u: number; v: number }
   | { kind: 'near'; of: AnchorSpec; dist: number; bearing?: number }
+  /** A named place of an airport or round it (`spots` in `src/data/airports.ts`): nowhere on a map that does not hold it. */
+  | { kind: 'airport'; airport: string; spot: string }
 ) & {
   /**
    * road = on the carriageway, curb = on the pavement, park = parked beside the carriageway
@@ -681,6 +683,12 @@ export class WorldMap {
       y += c.ny * (c.depth + 0.5);
     }
     return { x, y };
+  }
+
+  /** A car's place near (x, y): pulled off the tarmac of the nearest street, parallel to it. */
+  parkNear(x: number, y: number): ResolvedAnchor {
+    if (this.partial) this.asks++;
+    return this.anchors.snap(this.clampToBounds({ x, y }, 10 * M), 'park', '');
   }
 
   /** A walkable spot near (x, y): on a pavement, clear of walls. */

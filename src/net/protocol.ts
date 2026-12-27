@@ -1,3 +1,4 @@
+import type { DailyIssue } from '../data/daily';
 import type { Action } from '../core/InputManager';
 import type { StatsTold } from './statsTold';
 import type { DialogNode } from '../data/dialogs';
@@ -5,6 +6,7 @@ import type { QuestDef } from '../data/quests';
 import type { QuestMarker } from '../systems/QuestSystem';
 import type { IntelMarker } from '../entities/Entity';
 import type { WorldTold } from '../Game';
+import type { CityState } from '../game/CityGoal';
 import type { GarageCar } from '../game/Garage';
 import type { Intent } from '../game/Intents';
 import type { Cue } from './SoundCues';
@@ -16,7 +18,7 @@ import type { Cue } from './SoundCues';
  */
 
 /** The commands held down that a step carries (the rest are presses: `Intent`s). */
-export const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run', 'spray'];
+export const HELD: readonly Action[] = ['up', 'down', 'left', 'right', 'action', 'run', 'spray', 'fire'];
 
 /** The held commands of one fixed step (60 a second), in step order. */
 export interface StepCmd {
@@ -34,10 +36,12 @@ export type ClientMsg =
    * (НОВ ИГРАЧ, `PLAYERS`), who starts from nothing; else in under the name (ВХОД) with its
    * password, or with `device` alone: what the server gave this browser for the name when it
    * last let it in (with it, it may also take the name over from a line that went quiet).
+   * `guest` (ИГРАЙ КАТО ГОСТ): no password; back in as the guest `name` the server gave this
+   * browser, with its `device`, or in as a new guest (`name` empty).
    * A page of a build before passwords sends `pin` (and before PINs, neither): it is told
    * only the build, so that it loads the newest page.
    */
-  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; touch: boolean; pin?: string }
+  | { t: 'join'; name: string; password?: string; make?: boolean; device?: string; guest?: boolean; touch: boolean; pin?: string; back?: boolean }
   /** Steps `seq` .. `seq + steps.length - 1`, and what the player did since the last message. */
   /** `steps` are for steps `seq`, `seq + 1`…; each intent names the step it happened before. */
   | { t: 'cmd'; seq: number; steps: StepCmd[]; intents: [step: number, it: Intent][] }
@@ -50,10 +54,11 @@ export type ServerMsg =
   /** You are in, as `name`; the map the server plays on (its bake's id) and what it placed on it. */
   /**
    * `fresh`: a new player, the name theirs from now on with their password; `device`: this
-   * browser's key for the name, to come in with next time. A page of a build before
+   * browser's key for the name, to come in with next time; `guest`: the name is a guest's,
+   * which only this browser comes in under. A page of a build before
    * passwords is answered with `you: 0`, only so that it loads the newest page.
    */
-  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold; fresh?: boolean; device?: string }
+  | { t: 'welcome'; you: number; name: string; map: string; build: string; told: WorldTold; fresh?: boolean; device?: string; guest?: boolean }
   /**
    * Not in: the world is full, the name is no name, someone else's (НОВ ИГРАЧ), no player's
    * (ВХОД), the password is wrong, too easy for a new name, this device is no longer the
@@ -70,10 +75,15 @@ export type ServerMsg =
  * controls it is driven with, so a browser can move it on ahead of the server. A plane
  * goes on with [height, climb (px, px/s), bank, throttle lever, pitch control] (`Flight`),
  * a fire engine with its roof cannon: [where it points (off the heading), how far it throws (px)] (`Hose`).
+ * Written, and its fields' places named (`VR`), in `net/vehicleRow.ts`: read a field by its name there.
  */
-export type VehicleRow = [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
-/** A vehicle the first time a player hears of it: [id, def, colour, tag, owner, trailerId, towedById]. */
-export type VehicleNew = [number, string, string, string, number, number, number];
+export type VehicleRow = [
+  id: number, x: number, y: number, angle: number, vx: number, vy: number, steerAngle: number, flags: number, health: number, skid: number, driverSlot: number,
+  spin: number, throttle: number, steer: number, brake: number,
+  flightZOrHoseYaw?: number, flightVzOrHoseReach?: number, bank?: number, lever?: number, pitch?: number,
+];
+/** A vehicle the first time a player hears of it, and when one of these changes: [id, def, colour, tag, owner, trailerId, towedById, the radio station it has on]. */
+export type VehicleNew = [number, string, string, string, number, number, number, string];
 /**
  * A car's dents and lost parts, sent only when they change (and when a player first hears
  * of such a car): [id, rev, parts (`Vehicle.parts`), then for each dent x, y, z (cm, the
@@ -81,12 +91,24 @@ export type VehicleNew = [number, string, string, string, number, number, number
  * (mm)]. See `net/dentRow.ts`.
  */
 export type DentRow = number[];
-/** A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a motorbike: the feet's height)]. */
-export type NpcRow = [number, number, number, number, number, number, string, number];
+/**
+ * A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a
+ * motorbike: the feet's height), ice (their frost: `iceCode`, entities/frost.ts)].
+ */
+export type NpcRow = [number, number, number, number, number, number, string, number, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
-/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor]. */
-export type PlayerRow = [number, number, string, number, number, number, number, number, number, string];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand, their team in freeze tag (0: none)]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number];
+/**
+ * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
+ * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it (an officer: minus their id)].
+ */
+/** A patch of ice on the road: [id, x, y, r, born]. */
+export type IceRow = [number, number, number, number, number];
+export type ShotRow = [number, string, number, number, number, number, number, number, number, number];
+/** Where one burst: [id, x, y, z, froze someone (1)]. */
+export type BurstRow = [number, number, number, number, number];
 /**
  * What another player is, as others see it, sent when it changes (and the first time a
  * player is heard of): [slot, title (the id of the achievement they go by, '' none), how
@@ -100,8 +122,8 @@ export type PickupRow = [number, string, number, number, number, string];
 /** Bits of `VehicleRow` flags. */
 export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384, spray: 32768, burning: 65536 } as const;
 /** Bits of `NpcRow` flags; from bit `NF_FLING_SHIFT` up, the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
-export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16 } as const;
-export const NF_FLING_SHIFT = 5;
+export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
+export const NF_FLING_SHIFT = 6;
 /** Bits of `PlayerRow` flags; from bit `PF_FLING_SHIFT` up, the phase of a throw (as `NF`). */
 export const PF = { dead: 1, moving: 2, running: 4 } as const;
 export const PF_FLING_SHIFT = 3;
@@ -112,6 +134,11 @@ export interface Me {
   body: [number, number, number, number, number, number, number, number, number, number, number];
   /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
   life: [number, number, number, number, number, number];
+  /** Their frost: [ice (`iceCode`), seconds no freeze can take them], and the thrower in hand: [id, its load]. */
+  frost: [number, number];
+  arms: [string, number];
+  /** In a round of freeze tag: [team, seconds left, team 1 free, team 1 all, team 2 free, team 2 all]. */
+  tag?: [number, number, number, number, number, number];
   indoor: string;
   down: [string, number];
   wanted: [number, number, number, number, number, number];
@@ -130,10 +157,10 @@ export interface Me {
   rings: string[];
   gps: [number, number, number] | null;
   street: string;
-  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life]. */
+  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life, detail]. */
   toasts: [string, string, number][];
   pager: [string, string, number, number] | null;
-  banner: [string, string, string, number, number] | null;
+  banner: [string, string, string, number, number, string] | null;
   homeCar: number;
   /** Sent when they change: */
   path?: [number, number][];
@@ -145,6 +172,10 @@ export interface Me {
   title?: string;
   garage?: GarageCar[];
   intel?: IntelMarker[];
+  /** The daily paper's issue: with the first snapshot, and when a new one comes out. */
+  issue?: DailyIssue;
+  /** How far the city is with its goal of the day, when it changes. */
+  city?: CityState;
 }
 
 export interface Snapshot {
@@ -175,6 +206,11 @@ export interface Snapshot {
   /** What the other players are, for those of `p` whose changed (absent: none). */
   who?: WhoRow[];
   k: PickupRow[];
+  /** Shots fired near this player since they were last told, and where shots burst (absent: none). */
+  shots?: ShotRow[];
+  /** The ice on the roads, whole, when it changed since the last told (`[]`: none left). */
+  ice?: IceRow[];
+  bursts?: BurstRow[];
   me: Me;
   /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */
   cues: Cue[];

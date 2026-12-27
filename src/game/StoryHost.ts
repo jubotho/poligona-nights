@@ -1,16 +1,29 @@
 import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
-import { hashStr } from '../core/math';
+import { M, hashStr } from '../core/math';
+import { heightOf } from '../entities/flight';
 import { getCharacter } from '../data/characters';
 import type { Action } from '../data/actions';
-import { QUESTS } from '../data/quests';
-import type { QuestDef } from '../data/quests';
+import { QUESTS, QUEST_TUNING } from '../data/quests';
+import type { QuestDef, VehicleClass } from '../data/quests';
+import { vehicleProfile } from '../data/vehicleProfile';
+import type { VehicleDef } from '../data/vehicles';
+import type { PhotoCamera } from '../core/EventBus';
+import { letGoPerson, ownedBy } from '../entities/ownership';
+import { makeBrain } from '../entities/Vehicle';
 import type { Slot } from './Slot';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
+import { remembering, remembers } from '../systems/quest/memory';
 import { runAction, stepOut } from './Actions';
+
+/** The save's flag that holds what the player did before (`systems/quest/memory.ts`). */
+const MEMORY = 'questMemory';
+
+/** What kind of thing a vehicle is, for a step that asks to be driven in one (`by`). */
+export const vehicleClass = (def: VehicleDef): VehicleClass => vehicleProfile(def).questClass;
 
 /** What a browser that must not look for a place says of it: the game server's answer is the one shown. */
 const NOWHERE: ResolvedAnchor = { x: 0, y: 0, angle: 0, label: '' };
@@ -42,22 +55,46 @@ export class StoryHost implements QuestHost, DialogHost {
   wantedLevel(): number {
     return this.s.wanted.level;
   }
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; look: number } {
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number; height: number } {
     // where they are is where the car is, whoever drives it; what car they have is the one they drive
     const b = this.s.player.vehicle ?? this.s.player;
     const v = this.s.driving;
-    return { x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '', look: this.s.player.lookYaw };
+    return {
+      x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '',
+      vehicleClass: v ? vehicleClass(v.def) : '', inVehicle: !!this.s.player.vehicle, look: this.s.player.lookYaw,
+      height: this.s.player.vehicle ? heightOf(this.s.player.vehicle) / M : 0,
+    };
+  }
+  inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean {
+    return this.s.sightseeing.inPicture(camera, x, y, { reach, aside: QUEST_TUNING.photo.aside });
   }
   tagged(tag: string): TaggedState {
     const s = this.s;
-    const me = s.id;
     if (tag) {
       // only this player's: another player on the same quest has things of the same tags
-      for (const v of s.g.vehicles) if (v.tag === tag && v.owner === me && v.alive && !v.brain) return { exists: true, alive: !v.wreck, x: v.x, y: v.y };
-      for (const n of s.g.npcs) if (n.tag === tag && n.owner === me && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
-      for (const pk of s.g.pickups) if (pk.tag === tag && pk.owner === me && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
+      // a car the quest sent driving (`drive`) is still its own; a crew's tailing cars are not
+      for (const v of s.g.vehicles) {
+        if (v.tag !== tag || !ownedBy(v, s) || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
+        return {
+          exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai',
+          burning: v.onFire, spent: v.health <= 0,
+        };
+      }
+      for (const n of s.g.npcs) if (n.tag === tag && ownedBy(n, s) && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
+      for (const pk of s.g.pickups) if (pk.tag === tag && ownedBy(pk, s) && pk.active) return { exists: true, alive: true, x: pk.x, y: pk.y };
     }
     return { exists: false, alive: false, x: 0, y: 0 };
+  }
+  everyTagged(tag: string): TaggedState[] {
+    const s = this.s;
+    if (!tag) return [];
+    return s.g.pickups.flatMap((pk) => (pk.tag === tag && ownedBy(pk, s) && pk.active ? [{ exists: true, alive: true, x: pk.x, y: pk.y }] : []));
+  }
+  remembers(key: string): boolean {
+    return remembers(this.s.flags[MEMORY], key);
+  }
+  remember(id: string, ending: string): void {
+    this.s.flags[MEMORY] = remembering(this.s.flags[MEMORY], id, ending);
   }
   passengerTags(): string[] {
     return (this.s.driving?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
@@ -74,7 +111,7 @@ export class StoryHost implements QuestHost, DialogHost {
     runAction(this.s, action);
   }
 
-  questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
+  questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string, said: string): void {
     const s = this.s;
     this.releaseTagged(QuestSystem.tagsOf(def));
     if (!reason && result === 'failed') return; // silent reset (new game)
@@ -85,36 +122,38 @@ export class StoryHost implements QuestHost, DialogHost {
       s.addCash(reward);
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       s.audio.chime();
-      msg.page(def.giver, def.completeText);
-      if (s.quests.completed.size >= QUESTS.length && !s.flags.finished) {
+      msg.page(def.giver, said);
+      if (s.quests.stories.every((q) => s.quests.completed.has(q.id)) && !s.flags.finished) {
         s.flags.finished = true;
         msg.page('player', TEXT.mission.allDone);
       }
     } else {
       msg.showBanner(story ? TEXT.mission.failed : TEXT.mission.jobFailed, reason, '#ff4d5e', 4.5);
-      msg.page(getCharacter(def.giver).id, def.failText);
+      msg.page(getCharacter(def.giver).id, said);
     }
     s.session.save();
   }
 
-  /** A finished quest lets go of its cars, people and pickups (this player's: another's may share the tags). */
+  /**
+   * A finished quest lets go of its cars, people and pickups (this player's: another's may share
+   * the tags). A car only loses its tag: its `owner` stays until they leave or start anew.
+   */
   private releaseTagged(tags: string[]): void {
     const s = this.s;
     for (const v of s.g.vehicles) {
-      if (v.owner !== s.id || !tags.includes(v.tag)) continue;
+      if (!ownedBy(v, s) || !tags.includes(v.tag)) continue;
       v.persistent = false;
       if (v.brain?.kind === 'pursuit') v.brain.state = v.brain.state === 'deployed' ? 'deployed' : 'leaving';
+      // a car the quest sent somewhere joins the traffic
+      if (v.brain?.kind === 'errand') v.brain = makeBrain('traffic');
       v.tag = '';
     }
     for (const n of s.g.npcs) {
-      if (n.owner !== s.id || !tags.includes(n.tag)) continue;
+      if (!ownedBy(n, s) || !tags.includes(n.tag)) continue;
       stepOut(s.g, n);
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
-      n.fading = true;
+      letGoPerson(n);
     }
-    s.g.pickups = s.g.pickups.filter((pk) => pk.owner !== s.id || !pk.tag || !tags.includes(pk.tag));
+    s.g.pickups = s.g.pickups.filter((pk) => !ownedBy(pk, s) || !pk.tag || !tags.includes(pk.tag));
     s.intel = [];
   }
 
@@ -156,12 +195,18 @@ export class StoryHost implements QuestHost, DialogHost {
     if (!this.pendingQuest) return;
     const q = this.pendingQuest;
     this.pendingQuest = '';
-    if (s.quests.start(q)) {
-      const def = s.quests.byId(q)!;
-      s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
-      s.audio.missionStart();
-      s.gps.waypoint = null;
-      s.gps.reroute();
-    }
+    this.begin(q);
+  }
+
+  /** Start a quest that can be started (`QuestSystem.start`), with its banner, its sound and the GPS on it. `led`: it starts by itself, so the point the player marked on the map stays. */
+  begin(id: string, led = false): boolean {
+    const s = this.s;
+    if (!s.quests.start(id)) return false;
+    const def = s.quests.byId(id)!;
+    s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
+    s.audio.missionStart();
+    if (!led) s.gps.waypoint = null;
+    s.gps.reroute();
+    return true;
   }
 }

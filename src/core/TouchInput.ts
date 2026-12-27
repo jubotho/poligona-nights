@@ -21,11 +21,6 @@ export interface Finger {
   up: boolean;
   /** What the game made of it (set by TouchControls). */
   owner: string;
-  /**
-   * Run as it lifts, while the browser still counts the lift as the player's gesture (what
-   * may only be asked for from one: a sensor, the full screen).
-   */
-  lifted?: () => void;
 }
 
 export class TouchInput {
@@ -75,7 +70,6 @@ export class TouchInput {
       const f = this.fingers.get(t.identifier);
       if (!f) continue;
       f.up = true;
-      if (e.type === 'touchend') f.lifted?.();
     }
     this.onLift();
   };

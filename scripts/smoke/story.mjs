@@ -1,0 +1,202 @@
+export async function story(ctx) {
+  const { game, steps, page, until, check, shot } = ctx;
+  // ---- payphone → dialog → mission
+  await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.active);
+  check('payphone opens a dialog', await game(() => window.__me.dialog.active));
+  await shot('3-dialog');
+  for (let i = 0; i < 40 && (await game(() => window.__me.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('1');
+    await page.waitForTimeout(150);
+  }
+  const quest = await game(() => ({ id: window.__me.quests.active?.def.id ?? '', gps: window.__me.gps.target()?.label ?? '' }));
+  check('mission starts', quest.id !== '', quest.id);
+  check('GPS points at the objective', quest.gps === 'ЦЕЛ');
+
+  // ---- the projection: screen ↔ world
+  const aim = await game(() => {
+    const g = window.__game, me = window.__me, p = me.player;
+    // a spot 10 m ahead, where the hero looks
+    const tx = p.x + Math.cos(p.lookYaw) * 140, ty = p.y + Math.sin(p.lookYaw) * 140;
+    const s = me.camera.worldToScreen(tx, ty);
+    const w = me.camera.screenToWorld(s.x, s.y);
+    return Math.hypot(w.x - tx, w.y - ty) / 14;
+  });
+  check('screen ↔ world round trip', aim < 0.2, `${aim.toFixed(3)} m`);
+
+  // ---- a trip to hospital fails the mission, then you come round
+  const death = await game(() => {
+    const g = window.__game, me = window.__me;
+    me.player.invuln = 0;
+    me.life.damage(999, 'smoke');
+    const down = me.life.downKind;
+    for (let i = 0; i < 300; i++) g.step(1 / 60);
+    return { down, after: me.life.downKind, hp: me.player.health, quest: me.quests.active?.def.id ?? '', banner: me.messages.banner?.title ?? '' };
+  });
+  check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
+  check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
+
+  // ---- the taxi job on the real map: steal the cab, pick Doncho up at Gabco, then park at
+  // „Лигурия“ and get out (F): Doncho climbs out with you and that is the drop-off
+  const back = await game(() => ({ x: window.__me.player.x, y: window.__me.player.y }));
+  const cabRun = await game(() => {
+    const g = window.__game, me = window.__me, qs = me.quests;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const park = (x, y, angle) => Object.assign(me.player.vehicle, { x, y, px: x, py: y, angle, pangle: angle, vx: 0, vy: 0, speed: 0 });
+    qs.completed.add('tsarigradsko_boost');
+    if (!qs.start('yellow_cab_hustle')) return { stage: 'start' };
+    run(5);
+    const cab = g.vehicles.find((v) => v.tag === 'cab_spare');
+    me.player.place(cab.x + 3 * 14, cab.y, 0);
+    me.vehicleUse.enter(cab);
+    run(30);
+    if (qs.active?.index !== 1) return { stage: 'steal' };
+    const gabco = g.world.resolveAnchor(qs.active.def.steps[1].at);
+    park(gabco.x, gabco.y, gabco.angle);
+    for (let i = 0; i < 1200 && !me.player.vehicle.passengers.length; i++) run(1);
+    if (qs.active?.index !== 2 || !me.player.vehicle.passengers.length) return { stage: 'pick up' };
+    const drop = g.world.resolveAnchor(qs.active.def.steps[3].at);
+    park(drop.x, drop.y, drop.angle);
+    run(3);
+    return { stage: 'parked', drop: drop.label };
+  });
+  check('taxi job: cab stolen, Doncho on board, parked at the drop-off', cabRun.stage === 'parked', JSON.stringify(cabRun));
+  await page.keyboard.press('f');
+  await until(() => !window.__me.player.vehicle);
+  const dropOff = await game(() => {
+    const g = window.__game, me = window.__me;
+    me.quests.active.timer = 0.05; // the gang cars' 40 s chase, skipped
+    for (let i = 0; i < 10; i++) g.step(1 / 60);
+    return { done: me.quests.completed.has('yellow_cab_hustle'), banner: me.messages.banner?.title ?? '', quest: me.quests.active?.def.id ?? '' };
+  });
+  check('taxi job: getting out at „Лигурия“ drops Doncho off', dropOff.done && dropOff.banner === 'МИСИЯТА Е ИЗПЪЛНЕНА', JSON.stringify(dropOff));
+  // back where the hospital left you, nobody after you (the stolen cab put the police on you)
+  await game((p) => { window.__me.wanted.clear(); window.__me.player.place(p.x, p.y, 0); }, back);
+
+  // ---- into Пламен's shop through its real door, buy a medkit, back out to the street
+  await game(() => {
+    const g = window.__game, me = window.__me, r = g.rooms.list[0];
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    me.player.health = 30;
+    me.player.cash = Math.max(me.player.cash, 1000);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.player.indoor !== '');
+  const inShop = await game(() => ({ room: window.__me.player.indoor, seller: window.__game.npcs.some((n) => n.alive && n.indoor && n.talk) }));
+  check('a door leads into the shop, the seller behind the counter', inShop.room !== '' && inShop.seller, JSON.stringify(inShop));
+  await game(() => {
+    const g = window.__game, me = window.__me, s = g.npcs.find((n) => n.alive && n.indoor && n.talk);
+    // up to the counter, in front of the seller
+    me.player.place(s.x + (me.indoors.here.ix * -1.6 * 14), s.y + (me.indoors.here.iy * -1.6 * 14), s.angle + Math.PI);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.active);
+  await shot('3b-shop');
+  const cash0 = await game(() => window.__me.player.cash);
+  const earned0 = await game(() => [...(window.__me.stats.seen.achievement ?? [])]);
+  // each key waits for the game to take it (headless frames can be slow)
+  const ready = () => until(() => window.__me.dialog.awaitingChoice);
+  // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
+  const pick = async (label) => {
+    const find = () => game((label) => (window.__me.dialog.awaitingChoice ? window.__me.dialog.choices.findIndex((c) => c.label.startsWith(label)) + 1 : 0), label);
+    let n = await find();
+    for (let i = 0; i < 12 && n < 1; i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      n = await find();
+    }
+    if (n < 1) throw new Error(`no answer «${label}»`);
+    await page.keyboard.press(String(n));
+  };
+  await page.keyboard.press('Space');
+  await ready();
+  await pick('Животи');
+  await until(() => window.__me.dialog.nodeId === 'g_lives');
+  await page.keyboard.press('Space');
+  await ready();
+  await pick('Аптечка');
+  await until(() => window.__me.player.health === 100);
+  // an achievement earned meanwhile (a street, a neighbourhood) pays its cash too
+  const bought = await game((before) => ({
+    hp: window.__me.player.health, cash: window.__me.player.cash,
+    paid: (window.__me.stats.seen.achievement ?? []).filter((id) => !before.includes(id)).reduce((sum, id) => sum + (window.__game.achievements.get(id)?.cash ?? 0), 0),
+  }), earned0);
+  check('the seller sells a medkit: money for health', bought.hp === 100 && bought.cash === cash0 - 100 + bought.paid, JSON.stringify({ cash0, ...bought }));
+  // a sports car: back to the counters, the sports cars, the cheapest one
+  await game(() => { window.__me.player.cash = 20000; });
+  await pick('Спортни коли');
+  await until(() => window.__me.dialog.nodeId === 'g_sport');
+  await page.keyboard.press('Space');
+  await ready();
+  const sports = await game(() => window.__me.dialog.choices.filter((c) => c.price).map((c) => c.label));
+  await pick(sports[0]);
+  await until(() => window.__me.player.cash < 20000);
+  const sold = await game(() => ({ cash: window.__me.player.cash, cars: window.__game.vehicles.filter((v) => v.alive).map((v) => v.def.name) }));
+  check('the seller sells a sports car, parked outside', sports.length >= 5 && sold.cars.includes(sports[0]), JSON.stringify({ sports: sports.length, first: sports[0], cash: sold.cash }));
+  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    if (await game(() => window.__me.dialog.awaitingChoice)) {
+      // «Довиждане» is the last answer at the counter
+      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
+      await page.waitForTimeout(150);
+    }
+  }
+  await until(() => !window.__me.dialog.active);
+  await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.player.indoor === '');
+  check('back out on the street', (await game(() => window.__me.player.indoor)) === '' && !(await game(() => window.__me.dialog.active)));
+
+  // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
+  await game(() => {
+    const g = window.__game, me = window.__me, r = g.rooms.room('shose_south');
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    me.player.health = 50;
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.player.indoor === 'shose_south');
+  const inDiner = await game(() => ({ people: window.__game.npcs.filter((n) => n.alive && n.indoor === 'shose_south').length }));
+  check('a burger restaurant: in through its door, its crew and guests inside', inDiner.people >= 5, JSON.stringify(inDiner));
+  await game(() => {
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.active);
+  await shot('3c-diner');
+  const cash1 = await game(() => window.__me.player.cash);
+  await page.keyboard.press('Space');
+  await until(() => window.__me.dialog.awaitingChoice);
+  await page.keyboard.press('5');
+  await until(() => window.__me.dialog.nodeId === 'g_desserts');
+  await page.keyboard.press('Space');
+  await until(() => window.__me.dialog.awaitingChoice);
+  await page.keyboard.press('1');
+  await until(() => window.__me.player.health > 50);
+  const ate = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
+  check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2, JSON.stringify({ cash1, ...ate }));
+  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    if (await game(() => window.__me.dialog.awaitingChoice)) {
+      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
+      await page.waitForTimeout(150);
+    }
+  }
+  await until(() => !window.__me.dialog.active);
+  await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.player.indoor === '');
+  check('out of the restaurant onto Цариградско', (await game(() => window.__me.player.indoor)) === '');
+}

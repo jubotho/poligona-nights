@@ -24,7 +24,7 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
   `driver`: `drive.of.cop` is km in a taken police car; a taken car has no faction left),
   so an achievement is a line of data naming a key, never code that names a car.
 - **Achievements are data** (`src/data/achievements.ts`, to come): what is counted, how
-  far, the tiers, the reward, secret or not. Goal kinds are engine work (a count, a visit
+  far, the tiers, the reward. Goal kinds are engine work (a count, a visit
   of a set, a share of a set covered, an event under conditions); the per-neighbourhood,
   per-park and per-monument ones are made from the map, never written one by one.
 - **Rewards are `Action`s** (`src/data/actions.ts`), so an achievement can give anything
@@ -54,12 +54,12 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    a neighbourhood, hashed short), so stage 3 can shade a neighbourhood by its streets
    known; what a save may hold is held under `PLAYERS.saveBytes` (one row of the players' store).
 2. **Achievements.** The registry, the goal kinds, the ones made from the map, about 60 to
-   start; a notice and a sound when one is earned, a "Постижения" page (secret ones as
-   "???"), rewards through actions. Done: the sights each player comes to, found by
+   start; a notice and a sound when one is earned, a "Постижения" page (every one shown,
+   earned or not), rewards through actions. Done: the sights each player comes to, found by
    the server on a grid (`world/Sights.ts`, `seen.<kind>`; a page holds none of them, it
    is told their counts and the parks' and monuments' names), the streets and sights of
    each neighbourhood counted (`street.in.<id>`, `sight.in.<id>`); 66 written
-   (`src/data/achievements.ts`, 10 secret) and about 750 made from the map
+   (`src/data/achievements.ts`) and about 750 made from the map
    (`game/AchievementBook.ts`), earned by `game/Achievements.ts`: a banner, a sound, the
    cash and the reward (a car waits where a new game starts); the page, pause → ПОСТИЖЕНИЯ
    (`render/hud/AchievementsPage.ts`: a tab a group, the earned first, how far, what it
@@ -78,8 +78,8 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    the shared world (everyone in the city now, where they are, their title and how many
    earned), a row opening that player's profile (`PROFILE`: a few counts, the newest earned;
    `game/Profile.ts`, told as `who`); a line to everyone else when a player earns a big one
-   (`TOLD_TO_ALL`: the secret ones, those that give something besides cash, those paying
-   $1500 or more; never what a save brought along); achievements for two, a tab ЗАЕДНО (the
+   (`TOLD_TO_ALL`: those that give something besides cash, those paying
+   $1500 or more, those marked `told`; never what a save brought along); achievements for two, a tab ЗАЕДНО (the
    players met, `seen.player`; km carrying others, `carry`, and how many at once, `aboard`;
    km riding with them, `ride`; their cars bumped, `bump`), counted by `Tally` on the server.
    Still to come: the paints and horns only an achievement gives.
@@ -92,5 +92,6 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    (`server/playerStores.ts`, `npm run players-table`), written every minute, on leaving
    and when the server stops; the form on a phone's own keyboard too.
    Still to come: the leaderboards and "first on the server".
-6. **Challenges.** A daily and a weekly one, the same for everyone (from the date), a streak
-   that never punishes a missed day.
+6. **Challenges.** The daily one is the paper „Вчера в София“ (`src/data/daily.ts`): five
+   missions an issue, a stamp for three, a gold one for all, a missed day never punished.
+   Still to come: a weekly one, achievements for the stamps (`stats.seen.stamp`, `goldStamp`).

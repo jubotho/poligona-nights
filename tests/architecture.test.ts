@@ -15,9 +15,9 @@ import { PICKUPS } from '../src/data/world';
 import { HASHED } from '../server/deploy/hashed.mjs';
 
 /**
- * The architecture rules of CLAUDE.md, checked on every commit. When one fails, fix
+ * The architecture rules in docs/architecture/engine.md, checked on every commit. When one fails, fix
  * the code, not the test. Each exception below says why it is one; the lists may only
- * shrink. Architecture debt that is not yet fixed is listed in CLAUDE.md.
+ * shrink. Architecture debt that is not yet fixed is listed in docs/architecture/debt.md.
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -55,10 +55,10 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/InputManager.ts': 'keyboard, mouse and touch become commands here',
   'src/core/AudioSynth.ts': 'Web Audio',
   'src/core/Device.ts': 'phone or computer, decided once',
-  'src/core/Tilt.ts': "the phone's orientation sensor, as steering",
   'src/core/Breadcrumb.ts': 'notes in the browser that the page is alive; tells our server when the last one ended without a word',
   'src/core/Reload.ts': 'loads the page again once it is on screen and our server answers',
   'src/core/SoundBank.ts': 'fetches the recorded sounds from our own site',
+  'src/core/LiveRadio.ts': "reads a real radio station's live stream, while its player is in a car with it on",
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
@@ -115,9 +115,13 @@ describe('Architecture', () => {
     }
   });
 
+  // every form of import is read from the syntax tree in tests/imports.test.ts
   it('keeps the story systems free of Game and DOM imports', () => {
-    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts']) {
-      expect(code(f), f).not.toMatch(/from '\.\.\/Game'|from '\.\.\/render|from '\.\.\/game\//);
+    const handlers = sources('src/systems/quest');
+    expect(handlers.length).toBeGreaterThan(0);
+    for (const f of ['src/systems/QuestSystem.ts', 'src/systems/DialogSystem.ts', 'src/systems/JobGenerator.ts', ...handlers]) {
+      expect(code(f), f).not.toMatch(/from '(\.\.\/)+(Game'|render\/|game\/)/);
+      expect(code(f), `${f} touches the browser`).not.toMatch(BROWSER);
     }
   });
 
@@ -189,6 +193,12 @@ describe('Architecture', () => {
     }
   });
 
+  it('keeps a language model out of the game: only the writers\' programs ask one, ahead of time', () => {
+    for (const f of [...ALL, ...sources('server')]) {
+      expect(code(f), `${f}: Claude writes jobs ahead of time (scripts/writers/), never while anyone plays`).not.toMatch(/@anthropic-ai|ANTHROPIC_API_KEY|scripts\/writers/);
+    }
+  });
+
   it('takes places and their photos only from our server: the page never asks a source', () => {
     for (const f of ALL) {
       const text = code(f);
@@ -216,10 +226,10 @@ describe('Architecture', () => {
     }
   });
 
-  it('names a file our server says to keep for good by its content: the people and the sounds carry their SHA-1', () => {
+  it('names a file our server says to keep for good by its content: the people, the sounds and the voices carry their SHA-1', () => {
     const files = (dir: string): string[] =>
       readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? files(`${dir}/${n}`) : [`${dir}/${n}`]));
-    for (const f of [...files('public/people'), ...files('public/sounds')]) {
+    for (const f of [...files('public/people'), ...files('public/sounds'), ...files('public/voices')]) {
       expect(HASHED.test(f), `${f}: no hash in its name, so no browser keeps it`).toBe(true);
       const sha = createHash('sha1').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
       expect(f, `${f} changed under its old name: browsers keep that one for good`).toContain(`.${sha}.`);

@@ -11,7 +11,7 @@ head -n1 "$msg" | grep -qE '^(fixup!|squash!|amend!)' && exit 0
 lines=$(grep -E '^Ново:' "$msg")
 if [ -z "$lines" ]; then
   echo "commit-msg: tell the player what is new: a line 'Ново: <short Bulgarian sentence>'" >&2
-  echo "            (or 'Ново: -' when nobody playing sees the change). See CLAUDE.md, Every task." >&2
+  echo "            (or 'Ново: -' when nobody playing sees the change). See AGENTS.md, Every task." >&2
   exit 1
 fi
 long=$(printf '%s\n' "$lines" | while IFS= read -r l; do

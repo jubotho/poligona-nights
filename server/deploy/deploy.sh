@@ -4,6 +4,7 @@
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
 # Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
+# The nightly paper (`daily` in sites.json) is a timer of its own, kept here: see below.
 # A site with a `map` plays on that wide map (npm run push-map put it in S3) in place of
 # the district its own build bakes: a new bake is brought down whole, then switched to.
 #
@@ -26,7 +27,7 @@ git -C "$BASE/control" reset --quiet --hard FETCH_HEAD
 SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
-install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players"
+install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players" "$DATA/daily" "$DATA/daily-state"
 install -d "$DATA/imagery" "$DATA/map"
 BUCKET=$(jq -r .imageryBucket "$SITES")
 install -d -o poligona-build -g poligona-build "$BASE/sites"
@@ -77,7 +78,7 @@ deploy_site() { # branch port [map]
     return 1
   fi
   local env=/etc/poligona/$branch.env restart=0
-  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\n' "$port" "$DATA/places/places.sqlite" "$DATA" > "$env.new"
+  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\nDAILY_DIR=%s/daily\n' "$port" "$DATA/places/places.sqlite" "$DATA" "$DATA" > "$env.new"
   # how node is started (the unit's $NODE_FLAGS): when memory is collected in full, server/collector.ts
   printf 'NODE_FLAGS=--no-memory-reducer --heap-growing-percent=100\n' >> "$env.new"
   # a process of its own for the tiles, the places and the map (server/files.ts), where the site has a port for it
@@ -153,6 +154,70 @@ while read -r branch port map; do
   deploy_site "$branch" "$port" "$map" </dev/null || echo "site $branch not deployed" >&2
 done < <(jq -r '.sites[] | "\(.branch) \(.port) \(.map // "")"' "$SITES")
 
+# The daily paper, written by itself (scripts/writers/daily/main.ts): every hour it keeps the
+# news, and before midnight writes tomorrow's issue into $DATA/daily, where the servers find it.
+# A process of its own, behind the world for the processor and with a ceiling for its memory.
+# Its key goes from Parameter Store into a file only root reads, for this unit alone.
+daily_paper() {
+  local site map key unit=/etc/systemd/system/poligona-daily changed=0
+  site=$(jq -r '.daily.site // empty' "$SITES")
+  if [ -z "$site" ]; then
+    if [ -f "$unit.timer" ]; then systemctl disable --now --quiet poligona-daily.timer; rm -f "$unit.timer" "$unit.service"; systemctl daemon-reload; fi
+    return 0
+  fi
+  map=$(jq -r --arg b "$site" '.sites[] | select(.branch == $b) | .map // empty' "$SITES")
+  [[ $site =~ ^[A-Za-z0-9._-]+$ ]] && [[ $map =~ ^[a-z0-9-]+$ ]] || return 1
+  # asked for once an hour: it hardly ever changes
+  if [ ! -f /etc/poligona/daily.env ] || [ -n "$(find /etc/poligona/daily.env -mmin +60)" ]; then
+    if key=$(aws ssm get-parameter --name "$(jq -r .daily.keyParameter "$SITES")" --with-decryption --query Parameter.Value --output text 2>/dev/null) && [ -n "$key" ] && [ "$key" != None ]; then
+      (umask 077 && printf 'ANTHROPIC_API_KEY=%s\n' "$key" > /etc/poligona/daily.env.new)
+      mv /etc/poligona/daily.env.new /etc/poligona/daily.env
+    elif [ ! -f /etc/poligona/daily.env ]; then
+      return 1
+    fi
+  fi
+  cat > "$unit.service.new" <<EOF
+[Unit]
+Description=Poligona Nights: the daily paper, written by itself
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=poligona
+Group=poligona
+WorkingDirectory=/tmp
+Environment=DAILY_DIR=$DATA/daily DAILY_STATE=$DATA/daily-state MAP_DIR=$DATA/map/$map/current
+EnvironmentFile=/etc/poligona/daily.env
+ExecStart=/usr/bin/node --no-warnings --max-old-space-size=2200 $BASE/sites/$site/current/server/daily/main.js
+Nice=15
+CPUWeight=20
+MemoryMax=3G
+TimeoutStartSec=50min
+EOF
+  cat > "$unit.timer.new" <<EOF
+[Unit]
+Description=Poligona Nights: the news every hour, tomorrow's paper before midnight
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  local f
+  for f in service timer; do
+    if cmp -s "$unit.$f.new" "$unit.$f"; then rm "$unit.$f.new"; else mv "$unit.$f.new" "$unit.$f"; changed=1; fi
+  done
+  if [ "$changed" = 1 ] || ! systemctl is-active --quiet poligona-daily.timer; then
+    systemctl daemon-reload
+    systemctl enable --quiet poligona-daily.timer
+    systemctl restart poligona-daily.timer
+    echo "the daily paper's timer is set"
+  fi
+}
+daily_paper || echo "the daily paper is not set up" >&2
+
 # a site taken off the list stops
 for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do
   branch=${unit#poligona@}
@@ -176,6 +241,8 @@ fi
 stamp=$DATA/imagery/.synced
 if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mmin +60)" ]; then
   aws s3 sync --quiet --delete --exclude .synced "s3://$BUCKET/imagery" "$DATA/imagery" && touch "$stamp" || echo "imagery not synced" >&2
+  # the car radio's music (npm run push-radio): nothing is deleted, the sites may play different cuts
+  aws s3 sync --quiet "s3://$BUCKET/radio" "$DATA/radio" || echo "radio not synced" >&2
   # the place photos (the places import puts them on this disk and in S3): S3 fills in
   # what a new disk lacks, never deletes what the import has just made
   runuser -u poligona -- aws s3 sync --quiet "s3://$BUCKET/photos" "$DATA/photos" || echo "place photos not synced" >&2

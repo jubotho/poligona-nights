@@ -3,8 +3,8 @@ import type { AABB, Vec2 } from './math';
 
 /** How the 3D view maps between the screen and the world. */
 export interface CameraProjector {
-  /** World px → CSS px on screen (off screen when behind the camera). */
-  toScreen(wx: number, wy: number): Vec2;
+  /** World px, `above` metres over the ground (a chest's height when left out) → CSS px on screen (off screen when behind the camera). */
+  toScreen(wx: number, wy: number, above?: number): Vec2;
   /** CSS px on screen → world px. */
   toWorld(sx: number, sy: number): Vec2;
   /** World rectangle that contains everything the camera can draw, grown by `margin` world px. */
@@ -107,8 +107,8 @@ export class Camera {
     this.shakePitch = (Math.sin(t * 1.7 + 4.1) + Math.sin(t * 3.3 + 0.3)) * 0.5 * s;
   }
 
-  worldToScreen(wx: number, wy: number): Vec2 {
-    return this.projector.toScreen(wx, wy);
+  worldToScreen(wx: number, wy: number, above?: number): Vec2 {
+    return this.projector.toScreen(wx, wy, above);
   }
   screenToWorld(sx: number, sy: number): Vec2 {
     return this.projector.toWorld(sx, sy);

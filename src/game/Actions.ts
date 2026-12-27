@@ -2,12 +2,19 @@ import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
 import type { Action, ActionOf, ActionVerb } from '../data/actions';
 import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
+import { letGoPerson, ownedBy } from '../entities/ownership';
 import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
 import { clearParts } from '../systems/CarParts';
+import { sendCar } from '../systems/Errands';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
+
+/** Things scattered by `spawnPickup` with `count`: how far round the spot when it gives no `spread`, and how far from each other at least (m). */
+const SCATTER = { spread: 25, apart: 4 };
+/** People a story puts in the world stand at least this far from each other (m), unless they come as one group (`count`). */
+const PEOPLE_APART = 5;
 
 /**
  * ACTION REGISTRY — what each verb of `src/data/actions.ts` does to the game. Quests,
@@ -23,10 +30,32 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     s.g.clearSpot(at.x, at.y);
     const v = s.g.spawnVehicle(a.vehicle, at.x, at.y, at.angle, { color: a.color, tag: a.tag, owner: s.id });
     v.persistent = true;
+    // another player's car of the same quest may stand there already: beside it, not in it
+    const side = { x: -Math.sin(at.angle), y: Math.cos(at.angle) };
+    for (let k = 1; k <= 6 && s.g.vehicles.some((o) => o !== v && o.alive && o.persistent && dist(o.x, o.y, v.x, v.y) < o.radius + v.radius); k++) {
+      const off = Math.ceil(k / 2) * 2.2 * v.radius * (k % 2 ? 1 : -1);
+      v.place(at.x + side.x * off, at.y + side.y * off, at.angle);
+    }
     if (a.keys) v.playerOwned = true;
+  },
+  drive(s, a) {
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && ownedBy(o, s) && o.driverSlot === 0);
+    if (!v) return;
+    const to = s.g.world.resolveAnchor(a.to);
+    sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait, !!a.lineUp);
   },
   spawnNpc(s, a) {
     const at = s.g.world.resolveAnchor(a.at);
+    // spots asked for round one place often come to the same stretch of pavement: someone of
+    // this player's story stands there already, so this one stands a few steps along it
+    // (a group that comes together keeps to its spot)
+    const taken = (x: number, y: number): boolean => s.g.npcs.some((o) => o.alive && o.tag !== a.tag && ownedBy(o, s) && dist(o.x, o.y, x, y) < PEOPLE_APART * M);
+    for (let k = 1; k <= 8 && (a.count ?? 1) === 1 && taken(at.x, at.y); k++) {
+      const off = Math.ceil(k / 2) * PEOPLE_APART * M * (k % 2 ? 1 : -1);
+      const x = at.x - Math.sin(at.angle) * off,
+        y = at.y + Math.cos(at.angle) * off;
+      if (!s.g.world.isInsideBuilding(x, y) && !taken(x, y)) Object.assign(at, { x, y });
+    }
     const count = a.count ?? 1;
     for (let i = 0; i < count; i++) {
       // loose huddle around the anchor
@@ -39,7 +68,23 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   spawnPickup(s, a) {
     const at = s.g.world.resolveAnchor(a.at);
-    s.g.spawnPickup(a.pickup, at.x, at.y, { tag: a.tag, owner: s.id });
+    const w = s.g.world;
+    const count = a.count ?? 1;
+    const lie: { x: number; y: number }[] = [];
+    for (let i = 0; i < count; i++) {
+      let p = { x: at.x, y: at.y };
+      // several: scattered round the spot, each out of walls and a few steps from the others
+      for (let tries = 0; count > 1 && tries < 16; tries++) {
+        const ang = s.g.rng.range(0, Math.PI * 2),
+          r = Math.sqrt(s.g.rng.next()) * (a.spread ?? SCATTER.spread) * M;
+        const c = { x: at.x + Math.cos(ang) * r, y: at.y + Math.sin(ang) * r };
+        if (!w.inBounds(c.x, c.y) || w.isInsideBuilding(c.x, c.y) || lie.some((o) => dist(o.x, o.y, c.x, c.y) < SCATTER.apart * M)) continue;
+        p = c;
+        break;
+      }
+      lie.push(p);
+      s.g.spawnPickup(a.pickup, p.x, p.y, { tag: a.tag, owner: s.id });
+    }
   },
   chase(s, a) {
     // a crew's cars pull out of side streets around the player and tail them
@@ -66,22 +111,61 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   dismiss(s, a) {
     for (const n of s.g.npcs) {
-      if (n.tag !== a.tag || n.owner !== s.id) continue;
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
       stepOut(s.g, n);
-      n.tag = '';
-      n.owner = 0;
-      n.brain = 'civilian';
+      letGoPerson(n);
       n.state = 'walk';
-      n.fading = true;
     }
   },
   follow(s, a) {
-    for (const n of s.g.npcs) if (n.tag === a.tag && n.owner === s.id) n.brain = 'follower';
+    for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.brain = 'follower';
+  },
+  chipIn(s, a) {
+    s.g.city.promise(s, a.n ?? 1);
+  },
+  runAway(s, a) {
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n);
+      n.brain = 'runaway';
+      n.homeX = n.x;
+      n.homeY = n.y;
+    }
+  },
+  walk(s, a) {
+    const to = s.g.world.resolveAnchor(a.to);
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n);
+      n.brain = 'walker';
+      n.goalX = to.x;
+      n.goalY = to.y;
+      n.goalPace = a.pace ?? 1;
+      n.pathTimer = 0;
+    }
+  },
+  stay(s, a) {
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      n.brain = 'contact';
+      n.state = 'idle';
+    }
   },
   despawn(s, a) {
-    for (const n of s.g.npcs) if (n.tag === a.tag && n.owner === s.id) n.alive = false;
-    for (const v of s.g.vehicles) if (v.tag === a.tag && v.owner === s.id && v.driver !== 'player') v.alive = false;
-    s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || pk.owner !== s.id);
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n); // leaves no one in a car's seat
+      n.alive = false;
+    }
+    for (const v of s.g.vehicles) if (v.tag === a.tag && ownedBy(v, s) && v.driver !== 'player') v.alive = false;
+    s.g.pickups = s.g.pickups.filter((pk) => pk.tag !== a.tag || !ownedBy(pk, s));
+  },
+  ignite(s, a) {
+    const v = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && ownedBy(o, s));
+    if (!v) return;
+    if (!v.onFire) v.damage(v.health + 1, false);
+    if (a.seconds !== undefined) v.fireTimer = a.seconds;
+    for (const o of s.g.inCar(v)) o.messages.notify(TEXT.notice.fire(o.input.touch), '#ff4d5e');
   },
   message(s, a) {
     s.messages.page(a.from, a.text);
@@ -107,6 +191,9 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   setFlag(s, a) {
     s.story.setTalkFlag(a.flag, a.value);
   },
+  note(s, a) {
+    s.quests.note(a.fact);
+  },
   outcome() {
     // read by DialogSystem when the conversation ends; nothing changes in the world
   },
@@ -130,6 +217,12 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   heal(s, a) {
     s.player.heal(a.amount);
     s.messages.notify(TEXT.notice.healed(a.amount), '#7ee081');
+  },
+  giveThrower(s, a) {
+    s.arsenal.give(a.id);
+  },
+  giveGear(s, a) {
+    s.arsenal.giveGear(a.id);
   },
   insure(s, a) {
     const times = insuranceLeft(s.flags) + a.times;

@@ -1,4 +1,6 @@
+import { ownedBy } from '../entities/ownership';
 import { TEXT } from '../data/text';
+import { newFrost } from '../entities/frost';
 import { clamp } from '../core/math';
 import { WORLD_CONFIG } from '../data/world';
 import type { Slot } from './Slot';
@@ -76,14 +78,18 @@ export class PlayerLife {
     p.health = p.maxHealth;
     p.invuln = 3;
     p.knockX = p.knockY = p.vx = p.vy = 0;
+    // out of hospital or the station warm again
+    p.frost = newFrost();
     p.place(spot.x, spot.y, spot.angle);
     this.downKind = '';
     s.wanted.clear();
     // the heat goes home, the crews chasing this player lose interest
-    for (const v of s.g.vehicles) if (v.brain?.kind === 'pursuit' && v.owner === s.id) v.alive = false;
-    for (const n of s.g.npcs) if (n.type.faction === 'police' && n.owner === s.id) n.alive = false;
+    for (const v of s.g.vehicles) if (v.brain?.kind === 'pursuit' && ownedBy(v, s)) v.alive = false;
+    for (const n of s.g.npcs) if (n.type.faction === 'police' && ownedBy(n, s)) n.alive = false;
     p.lookYaw = spot.angle;
     p.lookPitch = 0;
+    // their second car is waiting beside them
+    s.vehicleUse.parkBesideCar();
     if (loss > 0) s.addCash(-loss);
     s.messages.notify(
       kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : insured ? TEXT.notice.insurancePaid(spot.label) : TEXT.notice.patched(spot.label, loss),

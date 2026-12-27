@@ -56,6 +56,8 @@ export class DynamoStore implements PlayerStore {
       made: num(it.made),
       seen: num(it.seen),
       devices: (it.devices?.L ?? []).map((d) => d.S ?? '').filter(Boolean),
+      ...(it.guest?.BOOL ? { guest: true } : {}),
+      ...(it.expires?.N ? { expires: Number(it.expires.N) } : {}),
     };
   }
 
@@ -95,6 +97,9 @@ export class DynamoStore implements PlayerStore {
     if (fields.save) out.save = { B: await zip(JSON.stringify(fields.save)) };
     for (const k of NUMBERS) if (fields[k] !== undefined) out[k] = { N: String(fields[k]) };
     if (fields.devices) out.devices = { L: fields.devices.map((d) => ({ S: d })) };
+    if (fields.guest !== undefined) out.guest = { BOOL: fields.guest };
+    // the table's expiry (`npm run players-table`) takes a guest's row away once this is past
+    if (fields.expires !== undefined) out.expires = { N: String(fields.expires) };
     return out;
   }
 }

@@ -1,0 +1,150 @@
+/* Who plays (JoinForm.ts): the whole page, in the title screen's night and neon. */
+.join {
+  --cyan: #28e0ff;
+  --pink: #ff2e88;
+  --ink: #04101a;
+  --soft: rgba(244, 241, 234, 0.68);
+  --line: rgba(255, 255, 255, 0.16);
+  --face: rgba(255, 255, 255, 0.07);
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  color: #f4f1ea;
+  font: 500 15px/1.35 'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  background:
+    radial-gradient(60% 70% at 8% 100%, rgba(255, 46, 136, 0.26), transparent 70%),
+    radial-gradient(55% 65% at 95% 0%, rgba(40, 224, 255, 0.2), transparent 70%),
+    #090714;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.join * { box-sizing: border-box; }
+.join button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.join button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.join[data-busy] button, .join[data-busy] input { pointer-events: none; }
+
+.join-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; }
+.join-title { margin: 0; font: 30px/1.1 Impact, 'Arial Narrow Bold', 'Roboto Condensed', sans-serif; letter-spacing: 0.04em; text-align: center; text-transform: uppercase; color: #fff6e8; text-shadow: 2px -1px 0 var(--pink), -2px 1px 0 var(--cyan); }
+.join .join-back { justify-self: start; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: var(--face); font-weight: 600; }
+.join-back::before { content: '‹'; margin-right: 8px; font-size: 22px; line-height: 0; vertical-align: -2px; }
+
+/* who plays: the big button, and the other ways in beside it */
+.join-pick { flex: 0 1 auto; min-height: 0; width: min(860px, 100%); margin: auto; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 14px; }
+.join:not([data-stage='pick']) .join-pick, .join[data-stage='pick'] .join-form { display: none; }
+.join .join-play { min-height: 230px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 22px; text-align: left; border: 1px solid rgba(40, 224, 255, 0.5); border-radius: 22px; background: linear-gradient(150deg, rgba(40, 224, 255, 0.2), rgba(255, 46, 136, 0.14)); transition: transform 0.1s; }
+.join-me { flex: 1; display: flex; align-items: center; gap: 16px; min-width: 0; }
+.join-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.join-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 700; }
+.join-text small { font-size: 13px; line-height: 1.3; color: var(--soft); }
+.join-text .join-who { font-size: 27px; line-height: 1.2; }
+.join-me small { font-size: 15px; }
+.join-go { display: block; padding: 15px; border-radius: 14px; background: var(--cyan); color: var(--ink); font-size: 20px; font-weight: 800; letter-spacing: 0.08em; text-align: center; }
+.join-badge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, hsl(var(--hue) 80% 62%), hsl(calc(var(--hue) + 45) 75% 45%)); color: #fff; font-size: 18px; font-weight: 800; }
+.join-badge.plain { background: rgba(255, 255, 255, 0.1); color: var(--cyan); }
+.join-me .join-badge { width: 68px; height: 68px; font-size: 32px; }
+.join-side { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; }
+.join-rows { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+/* a device that knows its players: the two forms are a line under them, always in sight */
+.join-more { flex: none; display: flex; gap: 10px; }
+.join .join-more .join-row { flex: 1 1 0; min-width: 0; }
+.join-more .join-row::after, .join-more small { display: none; }
+.join-more .join-text b { font-size: 15px; }
+.join .join-row { flex: none; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 14px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: var(--face); }
+.join-row::after { content: '›'; margin-left: auto; font-size: 24px; color: var(--soft); }
+@media (hover: hover) {
+  .join .join-row:hover, .join .join-back:hover { background: rgba(255, 255, 255, 0.13); }
+  .join .join-play:hover { border-color: var(--cyan); }
+}
+.join .join-play:active, .join .join-row:active, .join .join-submit:active { transform: scale(0.985); }
+
+.join-note { margin: 0; font-size: 14px; line-height: 1.3; color: var(--soft); }
+.join-note:empty { display: none; }
+.join-note[data-wrong='true'] { padding: 8px 12px; border-radius: 10px; background: rgba(255, 194, 51, 0.13); color: #ffcf5c; }
+/* its room is kept while it says nothing, so the buttons never move under a finger */
+.join-pick .join-note { display: block; grid-column: 1 / -1; min-height: 35px; padding: 8px 12px; text-align: center; }
+
+/* a name and a password */
+.join-form { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 24px; }
+.join-fields { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.join-field { position: relative; display: block; }
+.join-label { display: block; margin: 0 0 5px 2px; font-size: 13px; color: var(--soft); }
+.join-input { display: block; width: 100%; height: 50px; padding: 0 14px; border: 2px solid var(--line); border-radius: 13px; outline: none; background: rgba(4, 5, 14, 0.7); color: #fff; font: 600 18px 'Avenir Next', 'Segoe UI', Arial, sans-serif; user-select: text; -webkit-user-select: text; }
+.join-input.aimed { border-color: var(--cyan); }
+.join-input::placeholder { color: rgba(255, 255, 255, 0.34); font-weight: 500; }
+.join-field.secret .join-input { padding-right: 52px; }
+.join .join-eye { position: absolute; right: 3px; bottom: 3px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--soft); }
+.join-eye[aria-pressed='true'] { color: var(--cyan); }
+.join-eye[aria-pressed='true'] .join-lash { display: none; }
+.join-rules { display: none; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.join[data-stage='make'] .join-rules { display: flex; }
+.join-note[data-wrong='true'] + .join-rules { display: none !important; }
+.join-rules li { padding: 3px 9px; border-radius: 20px; background: var(--face); font-size: 12px; color: var(--soft); }
+.join-rules li.met { background: rgba(70, 230, 150, 0.16); color: #6ff0ae; }
+.join-rules li.met::before { content: '✓ '; }
+.join .join-submit { height: 52px; border: 0; border-radius: 14px; background: var(--cyan); color: var(--ink); font-size: 17px; font-weight: 800; letter-spacing: 0.06em; }
+.join .join-other { min-height: 36px; padding: 0; border: 0; background: none; color: var(--cyan); font-size: 14px; font-weight: 600; }
+
+/* asked, and waiting for the server */
+.waiting.join-row::after, .waiting .join-go::after, .waiting.join-submit::after { content: ''; display: inline-block; flex: none; width: 16px; height: 16px; margin-left: 10px; vertical-align: -2px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: join-turn 0.7s linear infinite; }
+.waiting.join-row::after { margin-left: auto; }
+@keyframes join-turn { to { transform: rotate(1turn); } }
+.join[data-busy] .join-play:not(.waiting), .join[data-busy] .join-row:not(.waiting), .join[data-busy] .join-back { opacity: 0.45; }
+
+/* the game's own keyboard, beside the fields */
+.join[data-pad] .join-form { align-items: stretch; }
+.join[data-pad] .join-fields { flex: 0 1 36%; min-width: 230px; justify-content: center; gap: 9px; }
+.join-pad { flex: 1 1 0; min-width: 0; max-width: 700px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.join-keys { flex: 0 1 var(--key-height); min-height: 28px; display: flex; justify-content: center; gap: 5px; touch-action: none; }
+.join .join-key { flex: 0 0 calc((100% - (var(--columns) - 1) * 5px) / var(--columns)); min-width: 0; padding: 0; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.16); font-size: 20px; font-weight: 600; touch-action: none; }
+.join .join-key:active { background: var(--cyan); color: var(--ink); }
+.join .join-key.side { flex: 1 1 0; background: rgba(255, 255, 255, 0.08); }
+.join .join-key.side.on { background: rgba(40, 224, 255, 0.34); }
+.join .join-key.none { visibility: hidden; }
+.join .join-key.word { flex: 0 0 18%; background: rgba(255, 255, 255, 0.08); font-size: 16px; }
+.join .join-key.space { flex: 1; font-size: 14px; color: var(--soft); }
+
+/* a phone lying sideways */
+@media (max-height: 460px) {
+  .join { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .join-title { font-size: 25px; }
+  .join .join-back, .join-top { height: 40px; min-height: 40px; }
+  .join .join-play { min-height: 0; padding: 16px; }
+  .join .join-row { min-height: 56px; padding: 7px 14px; }
+  .join-side, .join-rows, .join-more { gap: 8px; }
+  .join-label { margin-bottom: 3px; font-size: 12px; }
+  .join-input { height: 46px; }
+  .join .join-eye { width: 40px; height: 40px; }
+  .join .join-submit { height: 46px; font-size: 16px; }
+  .join .join-other { min-height: 30px; }
+}
+.join[data-room='short'] .join-label { display: none; }
+.join[data-room='short'] .join-me .join-badge { width: 52px; height: 52px; font-size: 25px; }
+
+/* a phone held upright: one under the other */
+@media (max-width: 700px) { .join-more .join-badge { display: none; } .join-more .join-row { justify-content: center; } }
+.join[data-room='tall'] .join-pick { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, auto) auto; }
+.join[data-room='tall'] .join-form { flex-direction: column; }
+.join[data-room='tall'][data-pad] .join-fields { flex: none; width: 100%; }
+.join[data-room='tall'] .join-pad { flex: 1 1 0; justify-content: flex-end; max-width: none; }
+.join[data-room='tall'] .join-title { font-size: 22px; }
+.join[data-room='tall'] .join-keys, .join[data-room='tall'] .join-key { gap: 4px; font-size: 18px; }
+
+/* a strip over a phone's own keyboard: one row */
+.join[data-room='row'] { padding-block: 6px; }
+.join[data-room='row']:not([data-stage='pick']) .join-top, .join[data-room='row'] .join-label, .join[data-room='row'] .join-rules, .join[data-room='row'] .join-other { display: none !important; }
+.join[data-room='row'] .join-form { align-items: flex-start; }
+.join[data-room='row'] .join-fields { width: min(700px, 100%); flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.join[data-room='row'] .join-field { flex: 1 1 0; min-width: 0; }
+.join[data-room='row'] .join-note { order: 1; flex-basis: 100%; }
+.join[data-room='row'] .join-submit { height: 46px; padding: 0 16px; font-size: 14px; }
+.join[data-room='row'] .join-input { height: 46px; }
+.join[data-room='row'] .join-pick { overflow-y: auto; margin: 0 auto; }
+
+@media (prefers-reduced-motion: reduce) { .join .join-play { transition: none; } }

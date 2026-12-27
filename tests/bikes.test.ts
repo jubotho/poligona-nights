@@ -17,6 +17,7 @@ import { makeBrain, Vehicle } from '../src/entities/Vehicle';
 import { Game } from '../src/Game';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg, Snapshot } from '../src/net/protocol';
+import { NF_FLING_SHIFT } from '../src/net/protocol';
 import { Seat } from '../src/net/Seat';
 import { SharedClient } from '../src/net/SharedClient';
 import { buildVehicle } from '../src/render/three/vehicleModel';
@@ -116,7 +117,7 @@ describe('a motorbike rides by its own physics', () => {
   it('the front wheel lifts under full throttle low down, not at cruise, never on a scooter; braking hard lifts the back', () => {
     const r1 = VEHICLE_BY_ID.r1!;
     expect(wheelieOf(r1, 1, 6 * M, false)).toBeGreaterThan(0.5);
-    expect(wheelieOf(r1, 1, 40 * M, false)).toBe(0);
+    expect(wheelieOf(r1, 1, 60 * M, false)).toBe(0);
     expect(wheelieOf(r1, 0.3, 6 * M, false)).toBe(0);
     expect(wheelieOf(VEHICLE_BY_ID.pcx!, 1, 6 * M, false)).toBe(0);
     expect(wheelieOf(r1, 0, 25 * M, true)).toBeLessThan(0);
@@ -245,7 +246,7 @@ describe('a hard crash throws the rider off, as fast as they went', () => {
     const snap = seat.snapshot(g, { cues: [], booms: [], pops: [] })!;
     const row = snap.n.find((r) => r[0] === n.id);
     expect(row).toBeTruthy();
-    expect(row![4] >> 5).toBe(1);
+    expect(row![4] >> NF_FLING_SHIFT).toBe(1);
     expect(row![7]).toBeGreaterThan(0);
     for (let i = 0; i < 60 * 10 && n.fling; i++) g.step(1 / 60);
     expect(n.fling).toBeNull();

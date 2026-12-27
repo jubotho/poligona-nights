@@ -11,6 +11,8 @@
  *   npm run showroom -- octavia 5 paint gone high   seen from above
  *   npm run showroom -- r1,mt09 5 paint ridden      motorbikes with their riders ("lean": leaning into a turn at speed, "wheelie", "fallen": down on its side)
  *
+ *   npm run showroom -- dodgem 4 paint ridden      an open car with its driver
+ *
  * Without "paint" every car is silver so shapes are easy to compare.
  */
 import { chromium } from 'playwright-core';
@@ -38,6 +40,8 @@ await page.reload();
 await page.waitForFunction(() => window.__game);
 await page.evaluate(() => window.__me.views.next('eye'));
 await page.keyboard.press('n'); await page.waitForTimeout(1200);
+// the daily paper lies open: closed, with its first mission given up
+await page.evaluate(() => { window.__me.daily.drop(); window.__me.page.back(); });
 const distance = Number(zoomArg ?? 9);
 const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, dent, parts, high, bikes }) => {
   const g = window.__game, me = window.__me;
@@ -68,6 +72,7 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
       hit(-v.halfL, -v.halfW * 0.3, 1, 0, 12); // the back
     }
     v.tag = 'showroom';
+    if (v.def.bumper && bikes.ridden) v.driver = 'player';
     if (v.def.bike) {
       if (bikes.ridden || bikes.lean || bikes.wheelie) {
         v.driver = 'ai';
