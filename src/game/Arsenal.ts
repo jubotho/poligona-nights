@@ -1,4 +1,4 @@
-import { FIRST_THROWER, FROST, GEAR_BY_ID, getThrower, isThrower } from '../data/frost';
+import { FIRST_THROWER, FROST, GEAR, getThrower, isThrower } from '../data/frost';
 import { pace } from '../entities/frost';
 import { TEXT } from '../data/text';
 import type { ThrowerDef } from '../data/frost';
@@ -9,8 +9,9 @@ import type { Slot } from './Slot';
 export const PRESS_KEPT = 0.35;
 
 /**
- * A player's throwers of frost (`src/data/frost.ts`): the ones they have, the one in hand
- * and each one's load. The trigger (`fire`, held: `Player.wantFire`) is pulled in the
+ * A player's throwers of frost (`src/data/frost.ts`): the one in hand and each one's load,
+ * and what the warm things they wear do for them; which they have is `game/Inventory.ts`.
+ * The trigger (`fire`, held: `Player.wantFire`) is pulled in the
  * world's step, where the world is stepped (the game server, a game alone): a shot goes
  * into the world's `Shots`, at the point the player aims at (`game/aiming.ts`); a throw
  * leaves the hand only once the arm has gone back (`windup`). A browser of the shared world
@@ -31,52 +32,26 @@ export class Arsenal {
 
   constructor(private readonly s: Slot) {}
 
-  /** The flag of the save that lists the throwers bought (snowballs are everyone's). */
-  static readonly FLAG = 'arms';
-
-  /** The throwers they have: snowballs, then the ones bought, in the order bought (kept in the save's flags: told to a browser too). */
+  /** The throwers they have (`game/Inventory.ts`): snowballs, then the ones got, in the order got. */
   get owned(): string[] {
-    const bought = this.s.flags[Arsenal.FLAG];
-    const list = typeof bought === 'string' && bought ? bought.split(',').filter(isThrower) : [];
-    return [FIRST_THROWER, ...list.filter((id) => id !== FIRST_THROWER)];
+    return this.s.inventory.of('thrower').map((d) => d.id);
   }
 
-  /** The flags of the save that list what keeps them warm, worn for good, and the cups of cocoa they carry. */
-  static readonly GEAR = 'gear';
-  static readonly CUPS = 'cocoa';
-
-  /** They wear this (`GEAR`: a jacket, a heater, gloves). */
-  wears(id: string): boolean {
-    const w = this.s.flags[Arsenal.GEAR];
-    return typeof w === 'string' && w.split(',').includes(id);
-  }
-
-  /** Cups of cocoa they carry. */
+  /** Cups they carry: each thaws them once (`GearDef.cup`). */
   get cups(): number {
-    const n = this.s.flags[Arsenal.CUPS];
-    return typeof n === 'number' && n > 0 ? Math.floor(n) : 0;
-  }
-
-  /** Something warm is theirs (a shop sold it): worn from now on, or one more cup. */
-  giveGear(id: string): void {
-    const d = GEAR_BY_ID.get(id);
-    if (!d) return;
-    const f = this.s.flags;
-    if (d.cup) f[Arsenal.CUPS] = this.cups + 1;
-    else if (!this.wears(id)) {
-      const w = f[Arsenal.GEAR];
-      f[Arsenal.GEAR] = typeof w === 'string' && w ? `${w},${id}` : id;
-    }
-    this.wear();
-    this.s.messages.notify(TEXT.frost.wearing(d.name), '#ffb37a');
+    let n = 0;
+    for (const d of GEAR) if (d.cup) n += this.s.inventory.count(d.id);
+    return n;
   }
 
   /** A cup of cocoa (the `warm` intent): thawed at once, and a moment nobody can freeze them. */
   warm(): boolean {
     const f = this.s.player.frost;
+    const inv = this.s.inventory;
+    const cup = GEAR.find((d) => d.cup && inv.has(d.id));
     // held in freeze tag only a teammate frees them
-    if (this.cups < 1 || (f.frozen <= 0 && f.cold < 0.15) || this.s.g.freezeTag.held(this.s.id)) return false;
-    this.s.flags[Arsenal.CUPS] = this.cups - 1;
+    if (!cup || (f.frozen <= 0 && f.cold < 0.15) || this.s.g.freezeTag.held(this.s.id)) return false;
+    inv.take(cup.id);
     f.frozen = 0;
     f.cold = 0;
     f.immune = FROST.immune;
@@ -84,39 +59,51 @@ export class Arsenal {
     return true;
   }
 
+  /** Cold does not slow their throwing (gloves). */
+  private steady = false;
+
   /** What they wear works on them: how much cold gets through, how fast they thaw (each step, and in a browser on being told). */
   wear(): void {
     let taken = 1,
-      warmth = 1;
-    for (const d of GEAR_BY_ID.values()) {
-      if (!this.wears(d.id)) continue;
+      warmth = 1,
+      steady = false;
+    const inv = this.s.inventory;
+    for (const d of GEAR) {
+      if (d.cup || !inv.has(d.id)) continue;
       taken *= d.coldTaken ?? 1;
       warmth *= d.warmth ?? 1;
+      steady ||= !!d.steady;
     }
     this.s.coldTaken = taken;
     this.s.player.warmth = warmth;
+    this.steady = steady;
   }
 
-  /** A thrower is theirs (a shop sold it): in hand, its load full. */
+  /** A thrower is theirs (the verb `giveItem`): in hand, its load full. */
   give(id: string): void {
     if (!isThrower(id)) return;
-    const owned = this.owned;
-    if (!owned.includes(id)) this.s.flags[Arsenal.FLAG] = [...owned.slice(1), id].join(',');
+    this.s.inventory.add(id);
+    if (!this.s.inventory.has(id)) return;
     this.held = id;
     this.winding = 0;
     this.loads[id] = getThrower(id).load;
     this.s.messages.notify(TEXT.frost.inHand(getThrower(id).name), '#9fdcff');
   }
 
-  /** The next one they have, in hand. */
-  next(): boolean {
-    const owned = this.owned;
-    if (owned.length < 2) return false;
-    this.held = owned[(owned.indexOf(this.held) + 1) % owned.length]!;
+  /** One they have, in hand (chosen in the inventory). */
+  hold(id: string): boolean {
+    if (id === this.held || !this.owned.includes(id)) return false;
+    this.held = id;
     this.cooldown = Math.max(this.cooldown, 0.25);
     this.winding = 0;
     this.s.messages.notify(TEXT.frost.inHand(this.def.name), '#9fdcff');
     return true;
+  }
+
+  /** The next one they have, in hand. */
+  next(): boolean {
+    const owned = this.owned;
+    return owned.length > 1 && this.hold(owned[(owned.indexOf(this.held) + 1) % owned.length]!);
   }
 
   reset(): void {
@@ -186,7 +173,7 @@ export class Arsenal {
     const from = handOf(s, at);
     s.g.shots.fire(d, from.x, from.y, at.x, at.y, s.id, 0, at.z);
     // cold hands throw slower (gloves keep them steady)
-    this.cooldown = 1 / d.rate / (this.wears('gloves') ? 1 : Math.max(0.45, pace(s.player.frost)));
+    this.cooldown = 1 / d.rate / (this.steady ? 1 : Math.max(0.45, pace(s.player.frost)));
     s.tally.add('frost.thrown');
     return load - 1;
   }

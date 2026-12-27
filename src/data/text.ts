@@ -405,6 +405,12 @@ export const TEXT = {
     bye: 'Довиждане',
   },
 
+  /** What a player has and keeps (`ITEMS` in src/data/items.ts, `game/Inventory.ts`). */
+  inventory: {
+    /** Something is theirs: bought, or given by a mission. */
+    got: (name: string): string => `Твое е: ${name}`,
+  },
+
   notice: {
     welcome: 'Нов си в Полигона. Някъде звъни телефон — следвай розовата стрелка и вдигни.',
     helpTouch: '◀ ▶ волан · ГАЗ / ДРИФТ · оранжевият бутон: слез · докосни малката карта: карта',
@@ -629,8 +635,7 @@ export const TEXT = {
     },
     /** Over a car whose engine a shot froze. */
     engine: 'Моторът замръзна!',
-    /** Something warm bought, and a cup of cocoa drunk (how many are left). */
-    wearing: (name: string): string => `Твое е: ${name}`,
+    /** A cup of cocoa drunk (how many are left). */
     cocoa: (left: number): string => `Горещ шоколад! Остават ти ${left}`,
     /** How to drink a cup while frozen. */
     drink: (touch: boolean, cups: number): string => (touch ? `ШОКОЛАД (${cups}) те размразява` : `[G] горещ шоколад (${cups})`),

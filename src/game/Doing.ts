@@ -3,7 +3,7 @@ import { airborne } from '../entities/flight';
 import { aloft } from '../entities/parachute';
 import type { Slot } from './Slot';
 
-/** Colder than this (0..1), a cup of cocoa is worth offering. */
+/** Colder than this (0..1), a warm cup is worth offering. */
 const COLD = 0.15;
 
 /**
@@ -39,7 +39,7 @@ export function has(s: Slot, what: Has): boolean {
       return !s.player.vehicle && aloft(s.player);
     case 'arms':
       return s.arsenal.owned.length > 1;
-    case 'cocoa':
+    case 'cup':
       return s.arsenal.cups > 0 && (s.player.frost.frozen > 0 || s.player.frost.cold >= COLD);
     case 'sight':
       return s.sightHint.now() !== null;

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../src/data/characters';
 import { DIALOGS } from '../src/data/dialogs';
+import { ITEMS, ITEM_KINDS } from '../src/data/items';
 import { JOB_TEMPLATES } from '../src/data/jobs';
 import { NPC_TYPES } from '../src/data/npcs';
 import { PEOPLE_MODELS } from '../src/data/people';
@@ -217,13 +218,22 @@ describe('Architecture', () => {
 
   it('never names a piece of content in engine code', () => {
     const ids = new Set<string>();
-    for (const list of [QUESTS, DIALOGS, CHARACTERS, VEHICLES, NPC_TYPES, PICKUPS, JOB_TEMPLATES]) for (const it of list) ids.add(it.id);
+    for (const list of [QUESTS, DIALOGS, CHARACTERS, VEHICLES, NPC_TYPES, PICKUPS, JOB_TEMPLATES, ITEMS]) for (const it of list) ids.add(it.id);
     for (const f of ENGINE) {
       const text = code(f);
       for (const id of ids) {
         if (ENGINE_WORDS.has(id)) continue;
         expect(text.includes(`'${id}'`), `${f} names content '${id}': read it from src/data instead`).toBe(false);
       }
+    }
+  });
+
+  it('asks only the inventory what a player has: nothing else reads the flags it is kept in', () => {
+    const flags = Object.values(ITEM_KINDS).map((k) => k.flag).join('|');
+    const kept = new RegExp(`flags\\[['"](${flags})['"]\\]|flags\\.(${flags})\\b|\\bITEM_KINDS\\b`);
+    for (const f of ENGINE) {
+      if (f === 'src/game/Inventory.ts') continue;
+      expect(code(f), `${f}: what a player has is asked of slot.inventory (game/Inventory.ts)`).not.toMatch(kept);
     }
   });
 

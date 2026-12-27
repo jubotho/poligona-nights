@@ -333,7 +333,7 @@ export async function vehicles(ctx) {
   // frozen with a cup of hot cocoa: G drinks it and thaws them at once
   const cupFrozen = await game(() => {
     const me = window.__me;
-    me.arsenal.giveGear('cocoa');
+    me.inventory.add('cocoa');
     const f = me.player.frost;
     f.immune = 0;
     f.cold = 1;

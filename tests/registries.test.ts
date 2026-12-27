@@ -11,6 +11,7 @@ import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { DialogTree } from '../src/data/dialogs';
 import { GEAR, THROWERS } from '../src/data/frost';
 import { INTERIORS } from '../src/data/interiors';
+import { ITEMS } from '../src/data/items';
 import { JOB_TEMPLATES } from '../src/data/jobs';
 import type { JobTemplate } from '../src/data/jobs';
 import { NPC_TYPES } from '../src/data/npcs';
@@ -65,6 +66,7 @@ const REGISTRIES: [name: string, list: readonly { id: string }[]][] = [
   ['interiors', INTERIORS],
   ['throwers', THROWERS],
   ['gear', GEAR],
+  ['items', ITEMS],
   ['achievements', ACHIEVEMENTS],
   ['parts of the day', PHASES],
   ['views', VIEWS],

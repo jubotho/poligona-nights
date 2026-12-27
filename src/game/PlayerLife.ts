@@ -2,17 +2,11 @@ import { ownedBy } from '../entities/ownership';
 import { TEXT } from '../data/text';
 import { newFrost } from '../entities/frost';
 import { clamp } from '../core/math';
+import { INSURANCE } from '../data/items';
 import { WORLD_CONFIG } from '../data/world';
 import type { Slot } from './Slot';
 
 export type DownKind = '' | 'dead' | 'busted';
-
-/** The saved flag that counts the hospital stays already paid for (a shop's `insure`). */
-export const INSURANCE_FLAG = 'insurance';
-export const insuranceLeft = (flags: Record<string, unknown>): number => {
-  const n = flags[INSURANCE_FLAG];
-  return typeof n === 'number' && n > 0 ? n : 0;
-};
 
 /** The player getting hurt (a car blowing up), knocked out or arrested, and coming round again. */
 export class PlayerLife {
@@ -70,8 +64,8 @@ export class PlayerLife {
     const p = s.player;
     const kind = this.downKind;
     const spot = s.g.world.resolveAnchor(kind === 'busted' ? WORLD_CONFIG.policeStation : WORLD_CONFIG.hospital);
-    const insured = kind === 'dead' && insuranceLeft(s.flags) > 0;
-    if (insured) s.flags[INSURANCE_FLAG] = insuranceLeft(s.flags) - 1;
+    // a hospital stay paid ahead (the verb `insure`) is used up
+    const insured = kind === 'dead' && s.inventory.take(INSURANCE);
     const loss = insured ? 0 : Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
     if (p.indoor) s.indoors.exit();
     p.dead = false;

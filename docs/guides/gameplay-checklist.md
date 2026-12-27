@@ -28,6 +28,8 @@ extension points is [extensions.md](../architecture/extensions.md).
 - One item in `SHOPS` (`src/data/shops.ts`), such as `medkit`. Buying runs its `action`, so a new effect
   is a new verb in `ACTIONS` (`src/game/Actions.ts`), never code in the shop.
 - What is bought must outlive the visit: check that the verb keeps it in the save, as `insure` does.
+- A thing to keep (a blaster, something worn, a supply) is an item: an entry of `ITEMS`
+  (`src/data/items.ts`), sold as `{ do: 'giveItem', id }`. Ask `slot.inventory` what a player has.
 - A room is an entry in `INTERIORS` (`src/data/interiors.ts`).
 - Tests: `tests/interiors.test.ts`. See it by walking in through the blue column.
 

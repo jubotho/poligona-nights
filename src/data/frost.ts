@@ -1,3 +1,5 @@
+import type { ItemIcon } from './items';
+
 /**
  * FROST — snowballs and frost blasters: they chill and freeze people for a few seconds and
  * never hurt them (the owner, 2026-12-20: `docs/decisions.md`, **Frost, not weapons**; the
@@ -68,12 +70,14 @@ export interface ThrowerDef {
   engine?: number;
   /** How it is drawn in the hand: none (a snowball), or a blaster's body, barrel and glow. */
   blaster?: { body: string; glow: string; long: number };
+  /** Only officers carry it: no player can have one (`ITEMS` in items.ts leaves it out). */
+  service?: boolean;
 }
 
 export const THROWERS: ThrowerDef[] = [
   {
     id: 'snowball', name: 'Снежна топка', kind: 'throw', windup: 0.24, rate: 2.6, auto: true, speed: 19, range: 32,
-    cold: 0.5, freeze: 4, pellets: 1, spread: 0, load: 6, reload: 0.55, size: 0.22, color: '#f4fbff', zone: 0, price: 0, blurb: '',
+    cold: 0.5, freeze: 4, pellets: 1, spread: 0, load: 6, reload: 0.55, size: 0.22, color: '#f4fbff', zone: 0, price: 0, blurb: 'винаги са с теб и не свършват',
   },
   // ---- frost blasters: toys of ice and glass, sold at Пламен's (src/data/shops.ts)
   {
@@ -99,7 +103,7 @@ export const THROWERS: ThrowerDef[] = [
   // ---- what officers carry (never sold): a shorter freeze, enough to put the cuffs on
   {
     id: 'police_frost', name: 'Полицейски лед', kind: 'blast', windup: 0, rate: 1, auto: false, speed: 30, range: 20,
-    cold: 0.5, freeze: 2.4, pellets: 1, spread: 0, load: 99, reload: 1, size: 0.12, color: '#6fa8ff', zone: 0, price: 0, blurb: '',
+    cold: 0.5, freeze: 2.4, pellets: 1, spread: 0, load: 99, reload: 1, size: 0.12, color: '#6fa8ff', zone: 0, price: 0, blurb: '', service: true,
     blaster: { body: '#e3ecff', glow: '#4d8dff', long: 0.4 },
   },
   {
@@ -125,14 +129,16 @@ export const ICE = { lasts: 30, melt: 4, most: 24, edge: 0.6, grip: 0.12, pull: 
 export const POLICE_FROST = { thrower: 'police_frost', stars: 2, range: 18, near: 2.5, every: [1.1, 2] as const, keepOut: 1.5 };
 
 /**
- * What keeps a player warm, sold at Пламен's: worn for good (kept in the save's flags,
- * `gear`), or a cup at a time (`cocoa`: the `warm` intent drinks one).
+ * What keeps a player warm, sold at Пламен's: worn for good, or a cup at a time (the `warm`
+ * intent drinks one). Each is an item (`ITEMS` in items.ts), kept by `game/Inventory.ts`.
  */
 export interface GearDef {
   id: string;
   name: string;
   blurb: string;
   price: number;
+  /** How its card in the inventory is drawn. */
+  icon: ItemIcon;
   /** Of a hit's cold, how much gets through (a jacket). */
   coldTaken?: number;
   /** How much faster they thaw (a heater). */
@@ -144,12 +150,11 @@ export interface GearDef {
 }
 
 export const GEAR: GearDef[] = [
-  { id: 'jacket', name: 'Термо яке', blurb: 'студът минава наполовина', price: 600, coldTaken: 0.55 },
-  { id: 'heater', name: 'Грейка', blurb: 'размразяваш се двойно по-бързо', price: 500, warmth: 2 },
-  { id: 'gloves', name: 'Ръкавици', blurb: 'студът не ти пречи да стреляш', price: 400, steady: true },
-  { id: 'cocoa', name: 'Горещ шоколад', blurb: 'една чаша: размразява на мига', price: 40, cup: true },
+  { id: 'jacket', name: 'Термо яке', blurb: 'студът минава наполовина', price: 600, coldTaken: 0.55, icon: { shape: 'jacket', color: '#ff7a3d' } },
+  { id: 'heater', name: 'Грейка', blurb: 'размразяваш се двойно по-бързо', price: 500, warmth: 2, icon: { shape: 'vest', color: '#ffc233' } },
+  { id: 'gloves', name: 'Ръкавици', blurb: 'студът не ти пречи да стреляш', price: 400, steady: true, icon: { shape: 'gloves', color: '#ff5d8f' } },
+  { id: 'cocoa', name: 'Горещ шоколад', blurb: 'една чаша: размразява на мига', price: 40, cup: true, icon: { shape: 'cup', color: '#c98a5a' } },
 ];
-export const GEAR_BY_ID = new Map(GEAR.map((g) => [g.id, g]));
 
 /**
  * Гоненица на замръзване (`systems/FreezeTag.ts`): started by a player who plays with ice,

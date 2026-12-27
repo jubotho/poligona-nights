@@ -141,7 +141,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'frost.cop1', group: 'frost', name: 'Студена глава', text: 'Замрази полицай', goal: times('frost.cops', 1), cash: 300 },
   {
     id: 'frost.cop100', group: 'frost', name: 'Ледникова епоха', text: 'Замрази 100 полицаи', goal: times('frost.cops', 100), cash: 5000,
-    reward: [{ do: 'giveThrower', id: 'iceberg' }], prize: 'Бластер „Айсберг“',
+    reward: [{ do: 'giveItem', id: 'iceberg' }], prize: 'Бластер „Айсберг“',
   },
   { id: 'frost.engine1', group: 'frost', name: 'Студен старт', text: 'Замрази мотора на кола с Айсберг', goal: times('frost.engines', 1), cash: 300 },
   { id: 'frost.engine25', group: 'frost', name: 'Зимна гума? Не, благодаря', text: 'Замрази 25 мотора', goal: times('frost.engines', 25), cash: 2000 },
