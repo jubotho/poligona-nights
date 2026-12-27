@@ -58,6 +58,8 @@ export class Renderer {
   /** The quality ladder of this device, and the step the view is drawn at. */
   readonly levels: QualityLevel[] = TOUCH_FIRST ? QUALITY.phone : QUALITY.computer;
   private readonly governor = new QualityGovernor(QUALITY_STEPS, this.levels.length);
+  /** The most frames a second the page's loop lets through (its frame cap on a quick screen); Infinity: every tick of the screen. */
+  most = Infinity;
   /** `?quality=N` holds a step (testing); null: the governor picks. */
   private readonly held: number | null;
   private lastFrame = -1;
@@ -130,7 +132,7 @@ export class Renderer {
       return;
     }
     const judge = this.held === null && me.state === 'playing' && !this.photo && !document.hidden;
-    if (!this.governor.frame(dt, judge)) return;
+    if (!this.governor.frame(dt, judge, this.most)) return;
     remember(this.governor.level);
     this.scene.setQuality(this.quality);
     this.resize();

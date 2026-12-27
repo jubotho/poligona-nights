@@ -98,6 +98,7 @@ export class PlayerControls {
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
       else if (choice === 'diag') s.ui.diag = !s.ui.diag;
+      else if (choice === 'cap') s.ui.cap = !s.ui.cap;
       else if (choice === 'hints') s.hints.step();
       else if (choice === 'ice') this.intend({ do: 'icePlay', on: !s.icePlay });
       else if (choice === 'tag') this.intend({ do: 'tag' });

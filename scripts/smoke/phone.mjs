@@ -27,11 +27,16 @@ export async function phoneChecks(run) {
   };
   const pg = (fn, arg) => phone.evaluate(fn, arg);
   const wait = (fn, ms = 10000) => phone.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
-  const button = (id) =>
-    pg((id) => {
+  // The pad is laid out at the start of a frame: for a frame after a step changes what the
+  // player is doing (seated, on foot) it still holds the buttons of before. So a button is
+  // waited for, up to `ms` (0: the pad as it is now, to tell that a button is not there).
+  const button = async (id, ms = 3000) => {
+    if (ms) await phone.waitForFunction((id) => window.__me.ui.touch?.buttons.some((b) => b.def.id === id), id, { timeout: ms, polling: 50 }).catch(() => {});
+    return pg((id) => {
       const b = window.__me.ui.touch?.buttons.find((b) => b.def.id === id);
       return b ? { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2, label: b.label } : null;
     }, id);
+  };
   const speed = () => pg(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
 
   // the step this phone settled on last time: the view starts there
@@ -68,7 +73,7 @@ export async function phoneChecks(run) {
   check('phone: photo mode is not offered while the car drives, a notice says to stop', !refused.open && /Спри/.test(refused.toast ?? ''), `${moving.toFixed(0)} km/h: ${refused.toast}`);
   // no brake in a car: the drift pulls the handbrake, and held on once it stands the car backs
   const drift = await button('drift');
-  const noBrake = (await button('brake')) === null;
+  const noBrake = (await button('brake', 0)) === null;
   await finger('touchStart', [{ ...drift, id: 4 }]);
   await wait(() => window.__me.player.vehicle?.input.handbrake, 3000);
   const pulled = await pg(() => window.__me.player.vehicle?.input.handbrake);
@@ -188,12 +193,12 @@ export async function phoneChecks(run) {
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
   // the pause screen fits the sideways screen, its buttons above the map data's credits
   const pauseFits = await pg(() => {
-    const ids = ['resume', 'stats', 'achievements', 'mute', 'diag'];
+    const ids = ['resume', 'stats', 'achievements', 'mute', 'diag', 'cap'];
     const bs = window.__me.ui.buttons.filter((b) => ids.includes(b.id));
     return { n: bs.length, bottom: Math.max(...bs.map((b) => b.rect.y + b.rect.h)), h: window.innerHeight };
   });
   await phone.screenshot({ path: `${outDir}/11a-phone-pause.jpg`, type: 'jpeg', quality: 80 });
-  check('phone: the pause screen fits the screen', pauseFits.n === 5 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
+  check('phone: the pause screen fits the screen', pauseFits.n === 6 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
   const menuButton = (id) =>
     pg((id) => {
       const b = window.__me.ui.buttons.find((b) => b.id === id);
@@ -220,6 +225,21 @@ export async function phoneChecks(run) {
   if (achBack) await tap(achBack, 17);
   await wait(() => !window.__me.page.open);
   check('phone: the pause screen opens the achievements page, a tab, and НАЗАД closes it', phoneAch.open === 'achievements' && phoneAch.tab === 1 && !(await pg(() => window.__me.page.open)), JSON.stringify(phoneAch));
+  // the frame cap by touch: a phone begins with it on, КАДРИ on the pause screen lifts it and puts it back, and the browser keeps what was said
+  const capOf = () => pg(() => ({ on: window.__me.ui.cap, kept: localStorage.getItem('poligona.cap') }));
+  const capBegan = await capOf();
+  const capAt = await menuButton('cap');
+  if (capAt) await tap(capAt, 71);
+  await wait(() => localStorage.getItem('poligona.cap') === '0', 5000);
+  const capLifted = await capOf();
+  if (capAt) await tap(capAt, 72);
+  await wait(() => localStorage.getItem('poligona.cap') === '1', 5000);
+  const capBack = await capOf();
+  check(
+    'phone: frames are capped from the start, and КАДРИ on the pause screen lifts the cap and puts it back',
+    !!capAt && capBegan.on === true && capLifted.on === false && capLifted.kept === '0' && capBack.on === true && capBack.kept === '1',
+    JSON.stringify({ capBegan, capLifted, capBack }),
+  );
   // the diagnostics panel by touch: ДАННИ on the pause screen, then back to play with it on screen
   const diagAt = await menuButton('diag');
   if (diagAt) await tap(diagAt, 18);
@@ -348,8 +368,8 @@ async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, butto
 /** A monument on a phone: told to photograph it by the camera button (no key named), the shutter, the card, its ОК tapped. */
 async function phoneMonument({ check, outDir }, phone, tap, pg, wait, button) {
   const near = await pg(beforeMonument, 6);
-  await wait(() => window.__me.sightHint.now()?.name === 'Димитър Списаревски', 5000);
-  // the plate names it, the camera button glows (it is on screen to glow)
+  // the plate names it, the camera button glows (it is on screen to glow: the pad of the frame after the map closed)
+  await wait(() => window.__me.sightHint.now()?.name === 'Димитър Списаревски' && window.__me.ui.touch?.buttons.some((b) => b.def.glows === 'sight'), 5000);
   const urged = await pg(() => (window.__me.sightHint.now()?.name === 'Димитър Списаревски' && window.__me.ui.touch?.buttons.some((b) => b.def.glows === 'sight') ? 'glows' : ''));
   await phone.waitForTimeout(400);
   await phone.screenshot({ path: `${outDir}/14-phone-monument.jpg`, type: 'jpeg', quality: 80 });

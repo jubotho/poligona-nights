@@ -1,6 +1,7 @@
 import { TEXT } from '../../data/text';
 import { IOS_TAB } from '../../core/Device';
 import { IOS_HOME_SCREEN_HINT, TOUCH_HELP } from '../../data/phone';
+import { FRAME_CAP } from '../../data/quality';
 import { latestVersions } from '../../data/whatsNew';
 import type { Version } from '../../data/whatsNew';
 import type { Slot } from '../../game/Slot';
@@ -255,6 +256,7 @@ export class Menus {
         ...tag,
         ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
         ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
+        ['cap', me.ui.cap ? TEXT.pause.capOn(FRAME_CAP.fps) : TEXT.pause.capOff],
         ['hints', this.k.touch && me.hints.level !== 'off' ? TEXT.pause.hintsOn : TEXT.pause.hints[me.hints.level]],
       ],
       // a new game in the shared world is leaving it
