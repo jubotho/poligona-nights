@@ -250,7 +250,7 @@ describe('Architecture', () => {
     }
     // the people are loaded by the names build-people listed, and nothing it no longer names is left
     const named = [
-      ...Object.values(PEOPLE_MODELS.bodies).flatMap((b) => [b.files.glb, ...Object.values(b.files.atlas)]),
+      ...Object.values(PEOPLE_MODELS.bodies).flatMap((b) => [b.files.glb, b.light.file, ...Object.values(b.files.atlas)]),
       ...Object.values(PEOPLE_MODELS.clips).map((c) => c.file),
     ];
     expect(readdirSync(join(root, 'public/people')).sort()).toEqual([...new Set(named)].sort());

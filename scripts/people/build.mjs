@@ -2,6 +2,7 @@
  * Real people: turns the rigged bodies and animations listed in
  * scripts/people/people.json into what the game loads from our own site:
  *   public/people/<body>.<hash>.glb          the skinned mesh and its skeleton, one material
+ *   public/people/<body>.light.<hash>.glb    the same with half its triangles, for a phone's crowd (light.mjs)
  *   public/people/<body>.<size>.<hash>.webp  its textures packed into one atlas (computer, phone)
  *   public/people/<clip>.<hash>.glb          an animation, bones only
  *   src/data/peopleModels.json               what was measured: triangles, bones, sizes, speeds,
@@ -24,6 +25,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { lightBody } from './light.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const CONF = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/people/people.json'), 'utf8'));
@@ -528,6 +530,7 @@ for (const [id, def] of Object.entries(CONF.bodies)) {
     bytes: { glb: glb.bytes, atlas: sizes },
     files: { glb: glb.file, atlas: atlases },
     ...(armed.length ? { weaponsLeftOut: armed } : {}),
+    light: await lightBody(id, glb.file, CONF.light),
   };
   console.log(id, report.bodies[id]);
 }
@@ -552,7 +555,7 @@ if (only) {
 }
 // what an earlier build wrote that no body or clip names now goes (a body no longer listed, an old hash)
 const named = new Set([
-  ...Object.values(report.bodies).flatMap((b) => [b.files.glb, ...Object.values(b.files.atlas)]),
+  ...Object.values(report.bodies).flatMap((b) => [b.files.glb, b.light.file, ...Object.values(b.files.atlas)]),
   ...Object.values(report.clips).map((c) => c.file),
 ]);
 for (const f of fs.readdirSync(OUT)) if (!named.has(f)) fs.rmSync(path.join(OUT, f));
