@@ -127,8 +127,8 @@
   The server could tell the place while the player is still down.
 - **Past the district a place is only what OSM knows**: the places import asks Google
   (photos, hours, phones) only over the district, whose free calls a month it about fills.
-- **Clothes are drawn on `clotheslab.html` only.** To wear them in the game: `Actors3D` gives a
-  hero's `Candidate` what they wear, `PlayerRow` or `WhoRow` tells it to the others, through the
-  hero's own eyes the sleeves are drawn with the arms (`RealPerson.show` hides them now), and the
-  boxes far off take the garment's colour. A garment is worked out when first put on (about 0.1 s
-  on a computer, one frame held up): it should be made ahead of time, or in a worker, as dents are.
+- **Clothes come in one colour in the game.** `CLOTHES` has several for each and the view draws any
+  (`Wear.color`, tried on `clotheslab.html`), but a player's choice of one is kept and told nowhere:
+  the flags and the `who` row hold ids alone (see *What a player has is kept in the save's flags*).
+- **Clothes are cut for bodies like the hero's**: whatever stands wide of the body or hangs (a long
+  coat, a dress, a hood) needs a model of its own, and a hat has no place in `placeOf` yet.

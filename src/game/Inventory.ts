@@ -18,8 +18,8 @@ export class Inventory {
 
   constructor(private readonly s: InventoryHost) {}
 
-  /** The ones of a kind had once that they got, in the order got. */
-  private listed(kind: ItemKind): string[] {
+  /** The ones of a kind had once that they got, in the order got: the same list for as long as nothing is added or gone. */
+  listed(kind: ItemKind): readonly string[] {
     const raw = this.s.flags[ITEM_KINDS[kind].flag];
     const was = this.read.get(kind);
     if (was && was.raw === raw) return was.ids;

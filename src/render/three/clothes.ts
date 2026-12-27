@@ -15,11 +15,58 @@ import type { GarmentDef } from '../../data/clothes';
 const CM = 100;
 const FAR = 1e3;
 
-export interface Garment {
-  def: GarmentDef;
-  geometry: THREE.BufferGeometry;
+/** A body as a garment is cut from it: plain numbers, so a worker can be sent them. */
+export interface BodyPlan {
+  position: Float32Array;
+  skinIndex: Uint16Array;
+  skinWeight: Float32Array;
+  index: Uint32Array;
+  bones: { name: string; inverse: number[] }[];
+}
+
+/** A garment cut to a body: its mesh's numbers. */
+export interface GarmentCut {
+  position: Float32Array;
+  normal: Float32Array;
+  lay: Float32Array;
+  part: Float32Array;
+  skinIndex: Uint16Array;
+  skinWeight: Float32Array;
+  index: Uint32Array;
   /** By a point of the body: covered by it, further in than its edge. */
   hides: Uint8Array;
+}
+
+/** A garment ready to be worn. */
+export interface Garment {
+  geometry: THREE.BufferGeometry;
+  hides: Uint8Array;
+}
+
+export function planOf(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry): BodyPlan {
+  const all = (name: string, each: number): number[] => {
+    const a = body.getAttribute(name);
+    return Array.from({ length: a.count * each }, (_, i) => a.getComponent(Math.floor(i / each), i % each));
+  };
+  return {
+    position: new Float32Array(all('position', 3)),
+    skinIndex: new Uint16Array(all('skinIndex', 4)),
+    skinWeight: new Float32Array(all('skinWeight', 4)),
+    index: new Uint32Array(body.getIndex()!.array),
+    bones: skin.skeleton.bones.map((b, i) => ({ name: b.name, inverse: skin.skeleton.boneInverses[i]!.toArray() })),
+  };
+}
+
+export function sewn(cut: GarmentCut): Garment {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(cut.position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(cut.normal, 3));
+  geometry.setAttribute('lay', new THREE.BufferAttribute(cut.lay, 3));
+  geometry.setAttribute('part', new THREE.BufferAttribute(cut.part, 4));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(cut.skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(cut.skinWeight, 4));
+  geometry.setIndex(new THREE.BufferAttribute(cut.index, 1));
+  return { geometry, hides: cut.hides };
 }
 
 interface Arm {
@@ -40,10 +87,10 @@ interface Joints {
   arms: Arm[];
 }
 
-function jointsOf(skin: THREE.SkinnedMesh): Joints {
+function jointsOf(plan: BodyPlan): Joints {
   const at = (name: string): THREE.Vector3 => {
-    const i = skin.skeleton.bones.findIndex((b) => b.name === `Bip01_${name}`);
-    return new THREE.Vector3().setFromMatrixPosition(skin.skeleton.boneInverses[i]!.clone().invert());
+    const bone = plan.bones.find((b) => b.name === `Bip01_${name}`)!;
+    return new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(bone.inverse).invert());
   };
   const arms = ['L', 'R'].map((s): Arm => {
     const shoulder = at(`${s}_UpperArm`),
@@ -88,30 +135,28 @@ function pastArmhole(arm: Arm, p: THREE.Vector3, carried: number): number {
   return Math.min(tmp.copy(p).sub(arm.shoulder).dot(tmp2) - 1.5, (carried - 0.3) * 30);
 }
 
-export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry, def: GarmentDef): Garment {
-  const J = jointsOf(skin);
-  const names = skin.skeleton.bones.map((b) => b.name);
+export function makeGarment(plan: BodyPlan, def: GarmentDef): GarmentCut {
+  const J = jointsOf(plan);
+  const names = plan.bones.map((b) => b.name);
   const ofArm = names.map((n) => /_(UpperArm|Forearm|Hand)$/.test(n));
-  const pos = body.getAttribute('position'),
-    joints = body.getAttribute('skinIndex'),
-    weights = body.getAttribute('skinWeight'),
-    index = body.getIndex()!;
+  const count = plan.position.length / 3;
+  const index = plan.index;
   const armOf = (p: THREE.Vector3): Arm => J.arms.find((a) => a.side === (p.x < 0 ? -1 : 1))!;
 
   // ---- the body's points, those at the same place as one
   const points: Point[] = [];
   const known = new Map<string, number>();
-  const welded = new Int32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) {
-    const p = new THREE.Vector3().fromBufferAttribute(pos, i);
+  const welded = new Int32Array(count);
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Vector3().fromArray(plan.position, i * 3);
     const key = `${Math.round(p.x * 20)},${Math.round(p.y * 20)},${Math.round(p.z * 20)}`;
     let n = known.get(key);
     if (n === undefined) {
       const w = new Map<number, number>();
       let arm = 0;
       for (let k = 0; k < 4; k++) {
-        const v = weights.getComponent(i, k),
-          j = joints.getComponent(i, k);
+        const v = plan.skinWeight[i * 4 + k]!,
+          j = plan.skinIndex[i * 4 + k]!;
         if (v <= 0) continue;
         w.set(j, (w.get(j) ?? 0) + v);
         if (ofArm[j]) arm += v;
@@ -131,7 +176,7 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
   const waist = Math.max(hem + 4, J.hips.z + 14);
   const depth = (q: Point, low = hem): number => {
     const arm = armOf(q.p);
-    if (def.covers === 'hands') return q.arm > 0.5 ? along(arm, q.p) - (arm.a + arm.b - 4) : -FAR;
+    if (def.covers === 'hands') return q.arm > 0.5 ? along(arm, q.p) - (arm.a + arm.b - 6) : -FAR;
     let d = FAR;
     if (q.arm > 0.5) {
       if (def.covers === 'torso+arms') d = Math.min(d, arm.a + arm.b + 0.5 - along(arm, q.p));
@@ -142,8 +187,8 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
     if (def.covers === 'torso') d = Math.min(d, Math.max(1 - pastArmhole(arm, q.p, 1), (0.3 - q.arm) * 30));
     return d;
   };
-  const hides = new Uint8Array(pos.count);
-  for (let i = 0; i < pos.count; i++) hides[i] = depth(points[welded[i]!]!) > 1.5 ? 1 : 0;
+  const hides = new Uint8Array(count);
+  for (let i = 0; i < count; i++) hides[i] = depth(points[welded[i]!]!) > 1.5 ? 1 : 0;
   for (const q of points) q.in = depth(q, waist);
 
   // ---- its triangles, cut along the edges
@@ -168,8 +213,8 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
     }
     return n;
   };
-  for (let i = 0; i < index.count; i += 3) {
-    const t = [0, 1, 2].map((k) => welded[index.getX(i + k)]!);
+  for (let i = 0; i < index.length; i += 3) {
+    const t = [0, 1, 2].map((k) => welded[index[i + k]!]!);
     if (t[0] === t[1] || t[1] === t[2] || t[2] === t[0]) continue;
     const poly: number[] = [];
     for (let k = 0; k < 3; k++) {
@@ -190,7 +235,7 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
   if (!hands) {
     smooth(points, neighbours(tris, points.length), 14);
     const low = loopsOf(tris).find((l) => Math.abs(points[l[0]!]!.p.z - waist) < 0.5 && points[l[0]!]!.arm < 0.5);
-    if (low) skirt(points, tris, low, hem, body, welded);
+    if (low) skirt(points, tris, low, hem, index, welded);
   }
   const near = neighbours(tris, points.length);
   if (!hands) {
@@ -203,7 +248,7 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
       for (const i of open) mid.addScaledVector(points[i]!.p, 1 / open.length);
       const wide = Math.max(...open.map((i) => Math.abs(points[i]!.p.x - mid.x))),
         deep = Math.max(...open.map((i) => Math.hypot(points[i]!.p.y - mid.y, points[i]!.p.z - mid.z)));
-      for (let i = 0; i < pos.count; i++) {
+      for (let i = 0; i < count; i++) {
         const d = tmp.copy(points[welded[i]!]!.p).sub(mid);
         const up = d.dot(neckUp);
         d.addScaledVector(neckUp, -up);
@@ -297,11 +342,11 @@ export function makeGarment(skin: THREE.SkinnedMesh, body: THREE.BufferGeometry,
     }
   }
 
-  return { def, geometry: build(points, lying, kind, tris, armOf, hem), hides };
+  return { ...build(points, lying, kind, tris, armOf, hem), hides };
 }
 
 /** The part of the body left to draw under these garments. */
-export function under(body: THREE.BufferGeometry, garments: Garment[]): THREE.BufferGeometry {
+export function under(body: THREE.BufferGeometry, garments: readonly Garment[]): THREE.BufferGeometry {
   const index = body.getIndex()!;
   const kept: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
@@ -424,7 +469,7 @@ function smooth(points: Point[], near: Near, times: number, still?: Set<number>)
  * From the waist down: rings of points hung from the edge `from`, as far out as the outermost
  * thing the body wears there, moving mostly with the hips and a little with the legs.
  */
-function skirt(points: Point[], tris: number[], from: number[], hem: number, body: THREE.BufferGeometry, welded: Int32Array): void {
+function skirt(points: Point[], tris: number[], from: number[], hem: number, index: Uint32Array, welded: Int32Array): void {
   const ROUND = 40;
   const mid = new THREE.Vector3();
   for (const i of from) mid.add(points[i]!.p);
@@ -433,11 +478,10 @@ function skirt(points: Point[], tris: number[], from: number[], hem: number, bod
   const rows = Math.max(2, Math.round((top - hem) / 2.2));
   const far = Array.from({ length: rows + 1 }, () => new Float32Array(ROUND));
   const who = Array.from({ length: rows + 1 }, () => new Array<Map<number, number> | undefined>(ROUND));
-  const index = body.getIndex()!;
   const N = 6;
   const p = new THREE.Vector3();
-  for (let i = 0; i < index.count; i += 3) {
-    const t = [0, 1, 2].map((k) => points[welded[index.getX(i + k)]!]!) as [Point, Point, Point];
+  for (let i = 0; i < index.length; i += 3) {
+    const t = [0, 1, 2].map((k) => points[welded[index[i + k]!]!]!) as [Point, Point, Point];
     if (t.some((q) => q.arm > 0.3) || t.every((q) => q.p.z > top + 3) || t.every((q) => q.p.z < hem - 3)) continue;
     for (let a = 0; a <= N; a++)
       for (let b = 0; a + b <= N; b++) {
@@ -605,7 +649,7 @@ function normalsOf(points: Point[], tris: number[]): THREE.Vector3[] {
 }
 
 /** The mesh: only the points used, their four heaviest bones, and what the look is worked out from. */
-function build(points: Point[], lying: THREE.Vector3[], kind: number[], tris: number[], armOf: (p: THREE.Vector3) => Arm, hem: number): THREE.BufferGeometry {
+function build(points: Point[], lying: THREE.Vector3[], kind: number[], tris: number[], armOf: (p: THREE.Vector3) => Arm, hem: number): Omit<GarmentCut, 'hides'> {
   const normals = normalsOf(points, tris);
   const at = new Map<number, number>();
   const used: number[] = [];
@@ -640,15 +684,7 @@ function build(points: Point[], lying: THREE.Vector3[], kind: number[], tris: nu
       sw[k * 4 + m] = v / sum;
     });
   });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  geo.setAttribute('lay', new THREE.BufferAttribute(lay, 3));
-  geo.setAttribute('part', new THREE.BufferAttribute(part, 4));
-  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
-  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-  geo.setIndex(idx);
-  return geo;
+  return { position, normal, lay, part, skinIndex: si, skinWeight: sw, index: new Uint32Array(idx) };
 }
 
 /**
@@ -663,7 +699,7 @@ export function clothOf(def: GarmentDef, color = def.color): THREE.MeshPhongMate
     row: { value: (def.quilt?.row ?? 0) * CM },
     bulge: { value: def.quilt?.bulge ?? 0 },
     zip: { value: def.covers === 'hands' ? 0 : 1 },
-    cuff: { value: def.covers === 'hands' ? 2 : 3.2 },
+    cuff: { value: def.covers === 'hands' ? 4.6 : 3.2 },
   };
   mat.onBeforeCompile = (s): void => {
     Object.assign(s.uniforms, uniforms);
@@ -735,6 +771,19 @@ vec2 clothLook(inout vec3 c) {
     // the armhole's seam
     c *= 1.0 - 0.35 * line(vPart.y, 0.25);
     h -= 0.003 * line(vPart.y, 0.5);
+  }
+  if (zip < 0.5) {
+    // knitted wool: little stitches in rows, a light double stripe over the back of the hand
+    vec2 k = vec2(vLay.y * 2.6, vPart.x * 2.2);
+    k.x += 0.5 * step(0.5, fract(k.y * 0.5));
+    float far = 1.0 - smoothstep(0.25, 0.7, max(fwidth(k.x), fwidth(k.y)));
+    float stitch = abs(sin(k.y * 3.14159)) * (0.6 + 0.4 * abs(sin(k.x * 3.14159)));
+    h += 0.0011 * stitch * far;
+    if (!band) {
+      float stripes = step(8.0, edge) * step(edge, 9.0) + step(9.8, edge) * step(edge, 10.8);
+      c = mix(c, vec3(0.78, 0.76, 0.72), min(1.0, stripes));
+    }
+    c *= mix(0.88, 0.72 + 0.32 * stitch, far);
   }
   // the weave
   c *= 0.96 + 0.08 * noise(vec2(vLay.x + vLay.y, vLay.z) * 9.0);

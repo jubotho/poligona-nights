@@ -329,6 +329,7 @@ export class Mirror {
     o.title = row?.[1] ?? '';
     // their stats are not here: their profile is what was told
     o.profile.told = { earned: row?.[2] ?? 0, counts: row?.[3] ?? [], newest: row?.[4] ?? [] };
+    o.wardrobe.told = row?.[5] ?? [];
   }
 
   private drop(o: Slot): void {

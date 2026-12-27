@@ -59,7 +59,7 @@ export type Action =
   | { do: 'insure'; times: number }
   /**
    * A thing of `ITEMS` (src/data/items.ts) is the player's from now on, kept in the save
-   * (`game/Inventory.ts`): a thrower of frost in hand and loaded, something warm worn for good,
+   * (`game/Inventory.ts`): a thrower of frost in hand and loaded, something warm on at once and warm for good,
    * `n` more of what is counted (a cup of cocoa). One had already, of which one is all there
    * is to have, is not given again.
    */

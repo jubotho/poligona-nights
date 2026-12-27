@@ -42,6 +42,7 @@ import { Achievements } from './Achievements';
 import { Arsenal } from './Arsenal';
 import { PausePage } from './PausePage';
 import { Profile } from './Profile';
+import { Wardrobe } from './Wardrobe';
 import { Whereabouts } from './Whereabouts';
 import { TouchControls } from './TouchControls';
 import type { GameState, PlayerTarget, UiState } from './types';
@@ -132,6 +133,8 @@ export class Slot {
   readonly whereabouts: Whereabouts;
   /** What they have and keep: throwers of frost, what they wear, supplies (`game/Inventory.ts`). */
   readonly inventory: Inventory;
+  /** What they are seen wearing, of the clothes they have (`game/Wardrobe.ts`). */
+  readonly wardrobe: Wardrobe;
   /** The thrower of frost in hand, and what the warm things they wear do (`game/Arsenal.ts`). */
   readonly arsenal: Arsenal;
   /** They play with ice with other players: another who does may freeze them, and they them (pause → ЛЕД; kept in the save's flags). */
@@ -215,6 +218,7 @@ export class Slot {
     this.profile = new Profile(this);
     this.whereabouts = new Whereabouts(this);
     this.inventory = new Inventory(this);
+    this.wardrobe = new Wardrobe(this, this.inventory);
     this.arsenal = new Arsenal(this);
   }
 

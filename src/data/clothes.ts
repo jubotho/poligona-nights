@@ -3,8 +3,14 @@
  * model of its own: it is cut from the body that wears it, smoothed and puffed out
  * (`render/three/clothes.ts`), so it fits every body and moves with it. The id is the
  * item's (`ITEMS`), whose name, price and effect stay there. Lengths are metres.
- * On trial: seen on clotheslab.html only, nobody in the game wears one yet.
+ * What a player has on is `game/Wardrobe.ts`; all of them are looked at on clotheslab.html.
  */
+/** A piece of clothing someone wears, in its own colour or another. */
+export interface Wear {
+  id: string;
+  color?: string;
+}
+
 export interface GarmentDef {
   id: string;
   /** What it covers: the torso, the torso with the arms, or the hands. */
@@ -32,6 +38,12 @@ export const CLOTHES: GarmentDef[] = [
     id: 'heater', covers: 'torso', puff: 0.02, hem: 0.05, collar: 0.045, quilt: { row: 0.06, bulge: 0.007 },
     color: '#e0a526', trim: '#2a2622', colors: ['#e0a526', '#33404f', '#5a3b2a', '#4a6b3a'],
   },
-  { id: 'gloves', covers: 'hands', puff: 0.0035, color: '#c23f6b', trim: '#2a2230', colors: ['#c23f6b', '#22262c', '#3b5b8c'] },
+  { id: 'gloves', covers: 'hands', puff: 0.0055, color: '#c23f6b', trim: '#2a2230', colors: ['#c23f6b', '#22262c', '#3b5b8c'] },
 ];
 export const GARMENT_BY_ID = new Map(CLOTHES.map((d) => [d.id, d]));
+
+/** Where on the body it goes: one thing at each place at a time. */
+export function placeOf(id: string): 'torso' | 'hands' | undefined {
+  const covers = GARMENT_BY_ID.get(id)?.covers;
+  return covers === 'hands' ? 'hands' : covers && 'torso';
+}

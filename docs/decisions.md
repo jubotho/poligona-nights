@@ -19,8 +19,12 @@ player buys can change how they look, and, offered whole other bodies, said: "в
 текущя човек можем ли да сложим дреха?", then "супер, провай и покажи картинки, даже може и
 отделна страница да ми направиш, за да тествам и гледам". So the face and body stay, and a
 garment is cut from the body that wears it, puffed out and moved by the same bones: no model to
-find or download. It is a trial on `clotheslab.html`: the game shows no clothes until the owner
-has looked and said so. Wide or hanging things (a long coat, a dress) need models of their own.
+find or download. It began as a trial on `clotheslab.html`; shown the pictures, the owner said:
+"super sa, слагай ги, топ са", and they are in the game. The rest is Claude's choice: what a player
+has is on them at once, old saves too; a card of the inventory takes it off and puts it on; a jacket
+or a body warmer, not both; what is warm keeps its owner warm on or off, so nobody has to choose
+between looks and frost; the others see it. Wide or hanging things (a long coat, a dress) need
+models of their own.
 
 **The game is made lighter, by what was measured, in the order of what it gives.** The owner:
 "профилирай играта колко е тежка и къде, предложи как да я направим по-лека за телефони, но и

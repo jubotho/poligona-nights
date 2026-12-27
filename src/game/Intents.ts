@@ -30,6 +30,8 @@ export type Intent =
   | { do: 'radio' }
   /** The next thrower of frost they have, in hand, or the one named (chosen in the inventory): `game/Arsenal.ts`. */
   | { do: 'arm'; id?: string }
+  /** Put this piece of clothing on, or take it off (chosen in the inventory): `game/Wardrobe.ts`. */
+  | { do: 'dress'; id: string }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
   | { do: 'warm' }
   /** Play with ice with other players, or not (pause → ЛЕД). */
@@ -60,6 +62,8 @@ export function isIntent(it: unknown): it is Intent {
       return true;
     case 'arm':
       return o.id === undefined || (typeof o.id === 'string' && o.id.length <= 40);
+    case 'dress':
+      return typeof o.id === 'string' && o.id.length <= 40;
     case 'playDaily':
       return (DAILY_KINDS as readonly unknown[]).includes(o.kind);
     case 'icePlay':
@@ -125,6 +129,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return s.sightseeing.snap(it.yaw, it.pitch, it.dist);
     case 'arm':
       return it.id === undefined ? s.arsenal.next() : s.arsenal.hold(it.id);
+    case 'dress':
+      return s.wardrobe.toggle(it.id);
     case 'warm':
       return s.arsenal.warm();
     case 'icePlay':
