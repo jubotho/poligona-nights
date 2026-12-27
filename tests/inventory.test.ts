@@ -6,14 +6,19 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
+import { M } from '../src/core/math';
 import { parseSave } from '../src/core/SaveSystem';
 import { THROWERS, getThrower } from '../src/data/frost';
-import { INSURANCE, ITEMS, ITEM_KINDS, MOST_OF_ONE } from '../src/data/items';
+import { INSURANCE, INVENTORY_TABS, ITEMS, ITEM_KINDS, MOST_OF_ONE } from '../src/data/items';
+import { TOUCH, TOUCH_BUTTONS } from '../src/data/phone';
 import { SHOP_BY_ID } from '../src/data/shops';
 import { WORLD_CONFIG } from '../src/data/world';
 import { Game } from '../src/Game';
 import { runAction } from '../src/game/Actions';
+import { WAYPOINT_REACH } from '../src/game/Gps';
+import { isIntent, playIntent } from '../src/game/Intents';
 import { Inventory } from '../src/game/Inventory';
+import { CAR_CHOICE, ITEM_CHOICE } from '../src/game/PausePage';
 import type { Slot } from '../src/game/Slot';
 import { shopDialogId } from '../src/systems/shopDialog';
 import { parseOsm } from '../src/world/OsmParser';
@@ -178,7 +183,7 @@ describe('the inventory in the game', () => {
     expect(WORLD_CONFIG.deathCashLoss).toBeGreaterThan(0);
   });
 
-  it("at Пламен's a blaster and a jacket are sold once, a cup of cocoa as often as asked", () => {
+  it("at Пламен's a blaster and a jacket are sold once, a cup of cocoa until no more can be carried", () => {
     const { s } = alone();
     const shop = SHOP_BY_ID['plamen']!;
     const d = s.dialog;
@@ -212,6 +217,15 @@ describe('the inventory in the game', () => {
     const before = s.player.cash;
     expect(ask('frost_iceberg')).toBe('owned');
     expect(s.player.cash).toBe(before);
+    // a thing that is counted is sold until they carry all they can: then no more of it, and no money taken
+    expect(ask('insurance')).toBe('got_insurance');
+    expect(s.inventory.count(INSURANCE)).toBe(1);
+    s.inventory.add(INSURANCE, MOST_OF_ONE);
+    s.inventory.add('cocoa', MOST_OF_ONE);
+    const full = s.player.cash;
+    expect(ask('insurance')).toBe('full');
+    expect(ask('gear_cocoa')).toBe('full');
+    expect([s.player.cash, s.inventory.count(INSURANCE), s.arsenal.cups]).toEqual([full, MOST_OF_ONE, MOST_OF_ONE]);
   });
 
   it('a player who starts anew (their flags empty, as a new game leaves them) has nothing but snowballs', () => {
@@ -223,5 +237,148 @@ describe('the inventory in the game', () => {
     expect(s.arsenal.owned).toEqual(['snowball']);
     expect(s.inventory.of('wear')).toEqual([]);
     expect(s.arsenal.held).toBe('snowball');
+  });
+});
+
+describe("the inventory's page", () => {
+  const file = fileURLToPath(new URL('../data/map/osm.json', import.meta.url));
+  const world = new WorldMap(parseOsm(JSON.parse(readFileSync(file, 'utf8')) as OsmData), 'baked');
+  const playing = (): { g: Game; s: Slot } => {
+    const g = new Game(world, new AudioSynth(), 5);
+    const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    s.state = 'playing';
+    return { g, s };
+  };
+
+  it('opened from play it goes back to play; from the pause screen, back to the pause screen', () => {
+    const { s } = playing();
+    s.page.show('inventory');
+    expect([s.state, s.page.open, s.halted]).toEqual(['paused', 'inventory', true]);
+    s.page.back();
+    expect([s.state, s.page.open]).toEqual(['playing', '']);
+    s.state = 'paused';
+    expect(s.page.choose('inventory')).toBe(true);
+    expect(s.page.choose('page_back')).toBe(true);
+    expect([s.state, s.page.open]).toEqual(['paused', '']);
+  });
+
+  it('a card of a thrower they have takes it in hand; one they have not does nothing', () => {
+    const { s } = playing();
+    runAction(s, { do: 'giveItem', id: 'blizzard' });
+    runAction(s, { do: 'giveItem', id: 'iceberg' });
+    s.page.show('inventory');
+    expect(s.page.choose(`${ITEM_CHOICE}blizzard`)).toBe(true);
+    expect(s.arsenal.held).toBe('blizzard');
+    s.page.choose(`${ITEM_CHOICE}flake`);
+    s.page.choose(`${ITEM_CHOICE}police_frost`);
+    s.page.choose(`${ITEM_CHOICE}jacket`);
+    expect(s.arsenal.held).toBe('blizzard');
+    expect(playIntent(s, { do: 'arm', id: 'snowball' })).toBe(true);
+    expect(playIntent(s, { do: 'arm', id: 'snowball' })).toBe(false);
+    // as the line carries it: a name, short, or none (the next one)
+    expect(isIntent({ do: 'arm' })).toBe(true);
+    expect(isIntent({ do: 'arm', id: 'iceberg' })).toBe(true);
+    expect(isIntent({ do: 'arm', id: 7 })).toBe(false);
+    expect(isIntent({ do: 'arm', id: 'x'.repeat(41) })).toBe(false);
+  });
+
+  it('has a tab for each kind and the cars, and turns the pages of a tab that holds many', () => {
+    const { s } = playing();
+    s.page.show('inventory');
+    s.page.choose('bag_tab_99');
+    expect(INVENTORY_TABS[s.page.bag]!.id).toBe('cars');
+    const p = s.player;
+    for (let i = 0; i < 8; i++) s.garage.give('golf', { x: p.x + (i + 1) * 300, y: p.y, angle: 0 });
+    s.page.rows = 6;
+    s.page.choose('page_next');
+    expect(s.page.first).toBe(6);
+    s.page.choose('page_next');
+    expect(s.page.first).toBe(6);
+    s.page.choose('bag_tab_0');
+    expect([s.page.bag, s.page.first]).toEqual([0, 0]);
+    // every thing of the kind is a card: theirs first
+    runAction(s, { do: 'giveItem', id: 'iceberg' });
+    expect(s.inventory.all('thrower').map((d) => d.id).slice(0, 2)).toEqual(['snowball', 'iceberg']);
+    expect(s.inventory.all('thrower').length).toBe(ITEMS.filter((d) => d.kind === 'thrower').length);
+  });
+
+  it("a card of a car puts the GPS's point on it, and pressed again takes it off", () => {
+    const { s } = playing();
+    const p = s.player;
+    const car = s.garage.give('golf', { x: p.x + 4000, y: p.y + 1500, angle: 0 });
+    s.page.show('inventory');
+    expect(s.page.leadsTo(car.x, car.y)).toBe(false);
+    expect(s.page.choose(`${CAR_CHOICE}0`)).toBe(true);
+    expect(s.page.leadsTo(car.x, car.y)).toBe(true);
+    s.page.choose(`${CAR_CHOICE}0`);
+    expect(s.gps.waypoint).toBeNull();
+    s.page.choose(`${CAR_CHOICE}7`);
+    expect(s.gps.waypoint).toBeNull();
+  });
+
+  it('two cars parked side by side are two points for the GPS; one they stand by gets none', () => {
+    const { s } = playing();
+    const p = s.player;
+    const one = s.garage.give('golf', { x: p.x + 4000, y: p.y + 1500, angle: 0 });
+    const two = s.garage.give('golf', { x: p.x + 4000 + 6 * M, y: p.y + 1500, angle: 0 });
+    expect(Math.hypot(one.x - two.x, one.y - two.y)).toBeLessThan(WAYPOINT_REACH * M);
+    s.page.show('inventory');
+    s.page.choose(`${CAR_CHOICE}0`);
+    expect([s.page.leadsTo(one.x, one.y), s.page.leadsTo(two.x, two.y)]).toEqual([true, false]);
+    // the other one's card moves the point to it: it does not take the first one's off
+    s.page.choose(`${CAR_CHOICE}1`);
+    expect([s.page.leadsTo(one.x, one.y), s.page.leadsTo(two.x, two.y)]).toEqual([false, true]);
+    s.page.choose(`${CAR_CHOICE}1`);
+    expect(s.gps.waypoint).toBeNull();
+    // a point on a car they stand by would be reached, and gone, the step it was put
+    expect(s.page.beside(one.x, one.y)).toBe(false);
+    const body = s.focus();
+    body.x = one.x + 5 * M;
+    body.y = one.y;
+    expect(s.page.beside(one.x, one.y)).toBe(true);
+    s.page.choose(`${CAR_CHOICE}0`);
+    expect(s.gps.waypoint).toBeNull();
+  });
+
+  it('turns back from a page that is no longer there to the last one that is', () => {
+    const { s } = playing();
+    const p = s.player;
+    s.page.show('inventory');
+    s.page.choose('bag_tab_99');
+    for (let i = 0; i < 8; i++) s.garage.give('golf', { x: p.x + (i + 1) * 300, y: p.y, angle: 0 });
+    s.page.rows = 3;
+    s.page.choose('page_next');
+    s.page.choose('page_next');
+    expect(s.page.first).toBe(6);
+    // five of them burn out under the page shown: what is left is one page
+    for (const v of s.garage.cars.slice(0, 5)) v.alive = false;
+    s.garage.update();
+    s.page.choose('page_prev');
+    expect(s.page.first).toBe(0);
+  });
+
+  it('on a phone its bag, and the way out of a car beside it, cover no other button', () => {
+    for (const mode of ['car', 'plane', 'ride', 'foot'] as const) {
+      const shown = TOUCH_BUTTONS.filter((b) => b.modes.includes(mode));
+      expect(shown.some((b) => b.action === 'inventory'), mode).toBe(true);
+      for (const [w, h] of [[640, 360], [667, 375], [844, 390], [915, 412], [1180, 820], [1024, 768], [1366, 1024]] as const) {
+        const short = Math.min(w, h);
+        const rect = (b: (typeof shown)[number]) => {
+          const cx = b.from.endsWith('l') ? b.x * short : w - b.x * short,
+            cy = b.from.startsWith('t') ? b.y * short : h - b.y * short;
+          return { l: cx - (b.w * short) / 2, r: cx + (b.w * short) / 2, t: cy - (b.h * short) / 2, b: cy + (b.h * short) / 2 };
+        };
+        for (const a of shown.filter((b) => b.id === 'bag' || b.id === 'get_out' || b.id === 'warm')) {
+          const ra = rect(a);
+          // on a phone the two wide ones stay in the band the status at the top keeps (`StatusHud.objective`): never under the objective
+          if (a.id !== 'bag' && short < TOUCH.hud.refHeight) expect(w - ra.l, `${mode} ${w}x${h}: ${a.id} in the middle`).toBeLessThanOrEqual((220 * short) / TOUCH.hud.refHeight + 30);
+          for (const o of shown) {
+            if (o === a) continue;
+            const ro = rect(o);
+            expect(ra.l >= ro.r || ra.r <= ro.l || ra.t >= ro.b || ra.b <= ro.t, `${mode} ${w}x${h}: ${a.id} over ${o.id}`).toBe(true);
+          }
+        }
+      }
+    }
   });
 });

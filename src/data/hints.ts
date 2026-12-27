@@ -68,6 +68,7 @@ export const KEY_HINTS: KeyHintDef[] = [
   { id: 'photo', keys: ['C'], text: 'Фото режим', modes: PLAYING, unless: ['sight'] },
   { id: 'map', keys: ['Tab'], text: 'Карта и GPS', modes: PLAYING },
   { id: 'view', keys: ['V'], text: 'Смени изгледа', modes: PLAYING },
+  { id: 'bag', keys: ['I'], text: 'Инвентар: какво имаш', modes: PLAYING },
   { id: 'pause', keys: ['Esc'], text: 'Пауза: вестник, постижения', modes: PLAYING },
 ];
 
@@ -216,6 +217,11 @@ export const TIPS: TipDef[] = [
   {
     id: 'shop', kind: 'fact',
     text: 'В магазина „При Пламен“ (оранжев знак с торбичка на картата) има коли, поправки, застраховка и ледени бластери.',
+  },
+  {
+    id: 'bag', kind: 'fact',
+    text: 'Купеното е в инвентара ([I]): бластери, дрехи, запаси, коли. Картата на бластер го взима в ръка, на кола: пуска GPS.',
+    touch: 'Купеното е в чантата под фотоапарата: бластери, дрехи, запаси, коли. Картата на кола пуска GPS до нея.',
   },
   {
     id: 'garage', kind: 'fact',

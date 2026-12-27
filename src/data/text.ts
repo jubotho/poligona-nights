@@ -132,6 +132,8 @@ export const TEXT = {
     /** Opens the stats page (`STAT_PAGE`). */
     statsPage: 'СТАТИСТИКА',
     achievementsPage: 'ПОСТИЖЕНИЯ',
+    /** What the player has: blasters, clothes, supplies, cars (`render/hud/InventoryPage.ts`). */
+    inventoryPage: 'ИНВЕНТАР',
     /** The daily paper, with how many of its missions are done. */
     paperPage: (done: number, all: number): string => `ВЕСТНИК ${done}/${all}`,
     /** The shared world: everyone in the city now, and each one's profile. */
@@ -265,6 +267,7 @@ export const TEXT = {
     ['H / C', 'Клаксон · фото режим: снимай'],
     ['Q', 'Радиото в колата: следваща станция, накрая изключено'],
     ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
+    ['I', 'Инвентар: бластери, дрехи, запаси, коли'],
     ['M / Esc', 'Без звук · пауза'],
     ['K', 'Подсказки: всички клавиши, само най-важните, скрити'],
     ['F3', 'Данни на живо: кадри, процесор, памет, заявки'],
@@ -406,12 +409,40 @@ export const TEXT = {
     /** On a thing to keep that the player has already, in place of its price; and what a seller with no line of their own says. */
     have: 'ИМАШ ГО',
     owned: 'Това вече го имаш.',
+    /** The same for a thing that is counted, when they carry all they can of it. */
+    most: 'ПЪЛНО',
+    full: 'Повече не можеш да носиш — имаш предостатъчно. Ела, като ги похарчиш.',
   },
 
   /** What a player has and keeps (`ITEMS` in src/data/items.ts, `game/Inventory.ts`). */
   inventory: {
     /** Something is theirs: bought, or given by a mission. */
     got: (name: string): string => `Твое е: ${name}`,
+    /** The page (pause → ИНВЕНТАР; its tabs' names: `INVENTORY_TABS`). */
+    title: 'ИНВЕНТАР',
+    /** A tab: how many of its things are theirs, of all there are (the cars: how many). */
+    tab: (label: string, have: number, all: number): string => (all ? `${label} ${have}/${all}` : `${label} ${have}`),
+    /** On a card of theirs: the thrower in hand, one to take in hand, something worn, how many of what is counted. */
+    held: 'В РЪКАТА',
+    take: 'ВЗЕМИ ▸',
+    worn: 'НОСИШ ГО',
+    count: (n: number): string => `×${n}`,
+    /** On a card not theirs yet: what it costs and who sells it; one nobody sells. */
+    sold: (price: string, seller: string): string => (seller ? `${price} · при ${seller}` : price),
+    prize: 'НАГРАДА',
+    /** Under the cards, what the tab's cards do; a phone is told of no key. */
+    hint: {
+      thrower: (touch: boolean): string => (touch ? 'Докосни бластер и е в ръката ти' : 'Кликни бластер и е в ръката ти · Q ги сменя, докато играеш'),
+      wear: (): string => 'Купеното го носиш винаги — не се сваля и не се губи',
+      supply: (): string => 'Запасите се харчат: всяко ползване взима по едно',
+      cars: (touch: boolean): string => (touch ? 'Докосни кола и GPS-ът те води до нея' : 'Кликни кола и GPS-ът те води до нея'),
+    },
+    noCars: 'Още нямаш своя кола. Купи си от магазина — ще те чака отвън.',
+    /** A car of theirs: how far it stands; the GPS leads to it, or would. */
+    away: (m: number): string => (m < 30 ? 'до теб' : m < 1000 ? `на ${Math.round(m / 10) * 10} м оттук` : `на ${(m / 1000).toFixed(1).replace('.', ',')} км оттук`),
+    gpsOn: 'GPS ВОДИ',
+    gps: 'GPS ▸',
+    here: 'ТУК Е',
   },
 
   notice: {

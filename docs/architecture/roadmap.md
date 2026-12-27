@@ -20,7 +20,6 @@
 - **The daily paper's album.** The player's stamps, day by day, with the headlines of the days
   they played; a very thin day filled from the same date in the past.
 - Many more quests and missions (more job templates too), and more scripted conversations.
-- Items and inventory (no weapons; the frost throwers and warm things are flags of the save today).
 - A guest's progress taken over by a name and password of its own (a guest is a row like a
   player's already: it would only get a name and a password).
 - More rooms behind real doors: the first, a shop, is in (see **Rooms** in [conventions](conventions.md)).

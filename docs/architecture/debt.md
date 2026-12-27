@@ -97,6 +97,12 @@
   whose only way in is fenced off, or a car that cannot be driven to the pavement it must stop at.
 - **Nobody is told when a night's issue was not written.** The last one stays, and only the
   server's journal says why (`journalctl -u poligona-daily`).
+- **What a player has is kept in the save's flags** (`game/Inventory.ts`): the things of a kind
+  had once are one string of at most 200 characters (about twenty of a kind;
+  `tests/inventory.test.ts` fails before a registry outgrows it), and a counted one is a number
+  under its bare id, which no quest's flag may share. A wardrobe of many clothes, or a thing with
+  a state of its own (a colour, wear), needs a field of the save of its own and a new version
+  of the save; only `Inventory` would change.
 - **The fallback map's street names** are in `world/ProceduralMap.ts`, not `src/data/`.
 - **The game server holds the whole map in memory** and reads every cell when it starts
   (all of Sofia: 7 s and about 1 GB): fine for a city, not for a country. Its simulation already only looks near players, so

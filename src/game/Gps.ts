@@ -10,6 +10,9 @@ import type { PathSearch } from '../world/NavGraph';
 /** Where an arrow points; `side`: a job's (the blue arrow), not the main line's (the red one). */
 export type GpsTarget = QuestMarker & { label: string; side: boolean };
 
+/** A waypoint is reached, and gone, within so many metres of it. */
+export const WAYPOINT_REACH = 12;
+
 /** How far along a kept route the player is looked for: this many junctions ahead, or this far (m). */
 const AHEAD = { nodes: 40, metres: 700 };
 
@@ -147,7 +150,7 @@ export class Gps {
       this.streetTimer = 0.4;
       this.streetName = s.g.world.streetNameAt(f.x, f.y);
     }
-    if (this.waypoint && dist(f.x, f.y, this.waypoint.x, this.waypoint.y) < 12 * M) {
+    if (this.waypoint && dist(f.x, f.y, this.waypoint.x, this.waypoint.y) < WAYPOINT_REACH * M) {
       this.waypoint = null;
       s.messages.notify(TEXT.gps.reached, '#28e0ff');
     }

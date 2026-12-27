@@ -1,5 +1,6 @@
 import { DIALOG_BY_ID } from '../data/dialogs';
 import type { DialogChoice, DialogNode, DialogTree } from '../data/dialogs';
+import { ITEM_BY_ID } from '../data/items';
 import { SHOPS } from '../data/shops';
 import type { ShopDef } from '../data/shops';
 import { TEXT } from '../data/text';
@@ -25,6 +26,7 @@ export function shopDialog(shop: ShopDef): DialogTree {
     again: { speaker: s, text: shop.again, choices: counters() },
     poor: { speaker: s, text: shop.poor, next: 'again' },
     owned: { speaker: s, text: shop.owned ?? TEXT.shop.owned, next: 'again' },
+    full: { speaker: s, text: TEXT.shop.full, next: 'again' },
     bye: { speaker: s, text: shop.bye },
   };
   for (const gr of shop.groups) {
@@ -33,11 +35,15 @@ export function shopDialog(shop: ShopDef): DialogTree {
       speaker: s,
       text: gr.line,
       choices: [
-        ...items.map((it): DialogChoice => ({
-          label: it.label, tone: 'accept', price: it.price, tooPoor: 'poor', next: 'got_' + it.id,
-          effects: [it.action],
-          ...(it.action.do === 'giveItem' ? { item: it.action.id, owned: 'owned' } : {}),
-        })),
+        ...items.map((it): DialogChoice => {
+          // the thing it gives to keep: one had already is not sold again, nor more of a counted one than can be carried
+          const kept = it.item ?? (it.action.do === 'giveItem' ? it.action.id : undefined);
+          return {
+            label: it.label, tone: 'accept', price: it.price, tooPoor: 'poor', next: 'got_' + it.id,
+            effects: [it.action],
+            ...(kept ? { item: kept, owned: ITEM_BY_ID.get(kept)?.many ? 'full' : 'owned' } : {}),
+          };
+        }),
         { label: TEXT.shop.back, tone: 'decline', next: 'again' },
       ],
     };

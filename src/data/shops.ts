@@ -21,6 +21,8 @@ export interface ShopItem {
   action: Action;
   /** What the seller says when you buy it. */
   line: string;
+  /** The thing of `ITEMS` it gives, when its action is not `giveItem` (insurance): one who has all there is to have of it is not sold more. */
+  item?: string;
 }
 
 /** Food drawn on a menu board or an order kiosk (render/three/diningProps.ts). */
@@ -139,7 +141,7 @@ export const SHOPS: ShopDef[] = [
       },
       {
         id: 'insurance', group: 'lives', label: 'Застраховка — болницата е безплатна', price: ITEM_BY_ID.get(INSURANCE)!.price,
-        action: { do: 'insure', times: 1 },
+        action: { do: 'insure', times: 1 }, item: INSURANCE,
         line: 'Подпиши тук. Следващия път в болницата не плащаш нищо.',
       },
     ],

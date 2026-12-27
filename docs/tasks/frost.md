@@ -55,7 +55,8 @@ goes on with the first stage not marked done.
    the action `giveItem`), the player's arsenal (the one in hand, each one's load) on the
    `Slot` (`game/Arsenal.ts`), the ones they have in their inventory (`game/Inventory.ts`),
    kept in the save; switch with Q (the
-   phone: a button) as an intent `arm`. The HUD shows the one in hand and its load.
+   phone: a button) as an intent `arm`, or by a thrower's card in the inventory. The HUD
+   shows the one in hand and its load.
 3. **Police with frost, protections, achievements** — DONE (`POLICE_FROST`, `GEAR`, the group ЛЕД). officers on foot throw at a
    wanted player they see, from two stars (`FROST.police`: shorter freezes); frozen, the
    arrest bar fills as on foot. Protections, sold: термо яке (less cold a hit), грейка

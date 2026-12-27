@@ -187,6 +187,24 @@ export class HudKit {
     c.fill();
   }
 
+  /** A backpack (the inventory's button), `s` across. */
+  bag(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
+    c.fillStyle = ink;
+    c.strokeStyle = ink;
+    c.lineWidth = Math.max(1.6, s * 0.1);
+    c.lineCap = 'round';
+    // the handle on top, the body, its pocket cut out
+    c.beginPath();
+    c.arc(x, y - s * 0.3, s * 0.15, Math.PI, 0);
+    c.stroke();
+    rr(c, x - s * 0.36, y - s * 0.3, s * 0.72, s * 0.78, s * 0.2);
+    c.fill();
+    rr(c, x - s * 0.22, y + s * 0.06, s * 0.44, s * 0.26, s * 0.06);
+    c.fillStyle = 'rgba(8,8,18,0.9)';
+    c.fill();
+    c.fillRect(x - s * 0.22, y - s * 0.1, s * 0.44, s * 0.06);
+  }
+
   /** A pair of notes (the radio), `s` across. */
   note(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
     c.fillStyle = ink;

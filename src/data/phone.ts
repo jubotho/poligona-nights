@@ -12,7 +12,7 @@ import type { Doing, Has } from './doing';
 
 /** Which controls are on screen: by what the player is doing (`Doing`, `doing.ts`); none in the menus and while talking. */
 export type TouchMode = Doing;
-export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter' | 'note';
+export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter' | 'note' | 'bag';
 
 export interface TouchButtonDef {
   id: string;
@@ -60,8 +60,9 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   // a plane: the nose up and down, over the brake and beside it
   { id: 'climb', action: 'action', hold: true, modes: ['plane'], label: 'НАГОРЕ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#28e0ff' },
   { id: 'dive', action: 'run', hold: true, modes: ['plane'], label: 'НАДОЛУ', from: 'br', x: 0.64, y: 0.14, w: 0.2, h: 0.16, color: '#ffc233' },
-  // getting out has to be obvious: big, filled, with a door, away from the pedals
-  { id: 'get_out', action: 'interact', modes: ['car', 'plane', 'ride'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.24, y: 0.36, w: 0.4, h: 0.17, color: '#ff9a2e', solid: true },
+  // getting out has to be obvious: big, filled, with a door, away from the pedals; left of the bag, and no further
+  // left than the status at the top is (the objective and the lines under it keep the middle)
+  { id: 'get_out', action: 'interact', modes: ['car', 'plane', 'ride'], label: 'СЛЕЗ', icon: 'door', from: 'tr', x: 0.335, y: 0.36, w: 0.36, h: 0.17, color: '#ff9a2e', solid: true },
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
@@ -69,12 +70,14 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   // frost: snowballs (later the blaster in hand) go where the view looks, held to keep throwing
   { id: 'fire', action: 'fire', hold: true, modes: ['foot'], label: 'ЛЕД', from: 'br', x: 0.39, y: 0.17, w: 0.2, h: 0.2, color: '#bfe8ff', solid: true },
   // a cup of cocoa, while cold or frozen and there is one
-  { id: 'warm', action: 'warm', modes: ['foot'], needs: 'cup', label: 'ШОКОЛАД', from: 'tr', x: 0.24, y: 0.36, w: 0.34, h: 0.15, color: '#ffb37a', solid: true },
+  { id: 'warm', action: 'warm', modes: ['foot'], needs: 'cup', label: 'ШОКОЛАД', from: 'tr', x: 0.33, y: 0.36, w: 0.34, h: 0.15, color: '#ffb37a', solid: true },
   { id: 'arm', action: 'arm', modes: ['foot'], needs: 'arms', label: 'СМЕНИ', from: 'br', x: 0.6, y: 0.12, w: 0.17, h: 0.13, color: '#bfe8ff' },
 
   // ---- everywhere in play; the minimap opens the map, the small camera under ❚❚ photo mode
   { id: 'pause', action: 'pause', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'pause', from: 'tr', x: 0.075, y: 0.075, w: 0.12, h: 0.12, color: '#ffffff' },
   { id: 'photo', action: 'photo', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'camera', from: 'tr', x: 0.075, y: 0.2, w: 0.1, h: 0.1, color: '#ffffff', glows: 'sight' },
+  // the inventory: a bag, the third of the column under ❚❚ and the camera
+  { id: 'bag', action: 'inventory', modes: ['car', 'plane', 'ride', 'foot'], label: '', icon: 'bag', from: 'tr', x: 0.075, y: 0.315, w: 0.1, h: 0.1, color: '#ffffff' },
   { id: 'close_map', action: 'map', modes: ['map'], label: '', icon: 'close', from: 'tr', x: 0.08, y: 0.08, w: 0.13, h: 0.13, color: '#ffffff' },
 
   // ---- photo mode: a drag turns the camera, two fingers pinch it nearer; the shutter by the right thumb, ✕ leaves
@@ -142,6 +145,7 @@ export const TOUCH_HELP: [string, string][] = [
   ['Влачене', 'Оглеждане'],
   ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
   ['❚❚ · 📷', 'Пауза · фото режим: снимай'],
+  ['Чантата', 'Инвентар: бластери, дрехи, запаси, коли'],
 ];
 
 /**

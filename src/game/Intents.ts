@@ -28,8 +28,8 @@ export type Intent =
   | { do: 'title'; id: string }
   /** The next station on the radio of the car they drive (`game/CarRadio.ts`). */
   | { do: 'radio' }
-  /** The next thrower of frost they have, in hand (`game/Arsenal.ts`). */
-  | { do: 'arm' }
+  /** The next thrower of frost they have, in hand, or the one named (chosen in the inventory): `game/Arsenal.ts`. */
+  | { do: 'arm'; id?: string }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
   | { do: 'warm' }
   /** Play with ice with other players, or not (pause → ЛЕД). */
@@ -54,11 +54,12 @@ export function isIntent(it: unknown): it is Intent {
     case 'horn':
     case 'radio':
     case 'advance':
-    case 'arm':
     case 'warm':
     case 'tag':
     case 'dropDaily':
       return true;
+    case 'arm':
+      return o.id === undefined || (typeof o.id === 'string' && o.id.length <= 40);
     case 'playDaily':
       return (DAILY_KINDS as readonly unknown[]).includes(o.kind);
     case 'icePlay':
@@ -123,7 +124,7 @@ export function playIntent(s: Slot, it: Intent): boolean {
     case 'snap':
       return s.sightseeing.snap(it.yaw, it.pitch, it.dist);
     case 'arm':
-      return s.arsenal.next();
+      return it.id === undefined ? s.arsenal.next() : s.arsenal.hold(it.id);
     case 'warm':
       return s.arsenal.warm();
     case 'icePlay':

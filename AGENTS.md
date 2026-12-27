@@ -109,7 +109,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | a new objective or verb, for story and jobs alike | `QuestStepType`, `StepTakes` and `KindFields` in `src/data/quests.ts`, its handler in `src/systems/quest/`, listed in `STEP_HANDLERS` (`src/systems/QuestSystem.ts`), `Action` in `src/data/actions.ts` with `src/game/Actions.ts` |
 | people and AI | `NPC_TYPES` in `src/data/npcs.ts`, `src/data/people.ts`, `BRAINS` in `src/entities/Npc.ts` |
 | frost and freeze tag | `src/data/frost.ts`, `docs/tasks/frost.md` |
-| shops and rooms | `src/data/shops.ts`, `src/data/interiors.ts` |
+| shops and rooms; what a player has, the inventory | `src/data/shops.ts`, `src/data/interiors.ts`; `src/data/items.ts`, `src/game/Inventory.ts` |
 | stats, achievements, sights | `src/data/stats.ts`, `src/data/achievements.ts`, `src/data/sights.ts` |
 | words, HUD, phone controls, keys and tips | `src/data/text.ts`, `src/render/hud/`, `src/data/phone.ts`, `src/data/hints.ts` |
 | city sound | `src/data/citySounds.ts`, `scripts/sounds/sounds.json` |

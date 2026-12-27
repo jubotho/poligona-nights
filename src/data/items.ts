@@ -20,6 +20,8 @@ export interface ItemIcon {
   /** A blaster's glow, and how long its barrel is (m). */
   glow?: string;
   long?: number;
+  /** A ball's size (m): a bigger one is drawn bigger. */
+  size?: number;
 }
 
 export interface ItemDef {
@@ -51,6 +53,17 @@ export const ITEM_KINDS: Record<ItemKind, { flag: string }> = {
   supply: { flag: 'supplies' },
 };
 
+/**
+ * The inventory's tabs (pause → ИНВЕНТАР): a kind of item each, then the cars bought
+ * (`game/Garage.ts`), which are no items.
+ */
+export const INVENTORY_TABS: { id: ItemKind | 'cars'; label: string }[] = [
+  { id: 'thrower', label: 'ЛЕД' },
+  { id: 'wear', label: 'ДРЕХИ' },
+  { id: 'supply', label: 'ЗАПАСИ' },
+  { id: 'cars', label: 'КОЛИ' },
+];
+
 /** The most of one thing a player can have (`many`). */
 export const MOST_OF_ONE = 99;
 
@@ -66,7 +79,7 @@ export const ITEMS: ItemDef[] = [
   // what officers carry is no player's
   ...THROWERS.filter((t) => !t.service).map((t): ItemDef => ({
     id: t.id, kind: 'thrower', name: t.name, blurb: t.blurb, price: t.price,
-    icon: t.blaster ? { shape: 'blaster', color: t.blaster.body, glow: t.blaster.glow, long: t.blaster.long } : { shape: 'ball', color: t.color },
+    icon: t.blaster ? { shape: 'blaster', color: t.blaster.body, glow: t.blaster.glow, long: t.blaster.long } : { shape: 'ball', color: t.color, size: t.size },
     ...(t.id === FIRST_THROWER ? { given: true } : {}),
   })),
   ...GEAR.map((d): ItemDef => ({

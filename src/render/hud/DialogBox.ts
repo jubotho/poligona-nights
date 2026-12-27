@@ -1,5 +1,6 @@
 import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
+import { ITEM_BY_ID } from '../../data/items';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
 import { CYAN, DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
@@ -98,7 +99,9 @@ export class DialogBox {
         const ry = cy0 + i * choiceH;
         const rect = { x: x + tx - 6, y: ry, w: textW + 12, h: choiceH - 5 * u };
         if (ready) me.ui.choiceRects.push(rect);
-        const tone = TONE[ch2.tone] ?? '#ffffff';
+        // a thing to keep that is theirs already is not sold again: it says so in place of its price
+        const have = !!ch2.item && me.inventory.full(ch2.item);
+        const tone = have ? TONE.decline! : (TONE[ch2.tone] ?? '#ffffff');
         const hover = ready && d.hover === i;
         c.globalAlpha = ready ? 1 : 0.28;
         rr(c, rect.x, rect.y, rect.w, rect.h, 6);
@@ -112,10 +115,8 @@ export class DialogBox {
         c.fillStyle = tone;
         c.fill();
         this.k.text(c, String(i + 1), rect.x + 7 + 11 * u, rect.y + rect.h / 2 + 4.5 * u, `800 ${12 * u}px ${MONO}`, '#0a0916', 'center', false);
-        // a thing to keep that is theirs already is not sold again: it says so in place of its price
-        const have = !!ch2.item && me.inventory.full(ch2.item);
         this.k.text(c, ch2.label, rect.x + 38 * u, rect.y + rect.h / 2 + 5 * u, `600 ${14.5 * u}px ${UI}`, have ? 'rgba(220,220,230,0.5)' : hover ? '#ffffff' : '#dcdce6', 'left', false);
-        if (have) this.k.text(c, TEXT.shop.have, rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${12.5 * u}px ${MONO}`, CYAN, 'right', false);
+        if (have) this.k.text(c, ITEM_BY_ID.get(ch2.item!)?.many ? TEXT.shop.most : TEXT.shop.have, rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${12.5 * u}px ${MONO}`, CYAN, 'right', false);
         else if (ch2.price) {
           // what it costs, red when the money is short
           const afford = me.player.cash >= ch2.price;

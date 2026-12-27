@@ -17,6 +17,7 @@ import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
 import { StatsPage } from './hud/StatsPage';
 import { AchievementsPage } from './hud/AchievementsPage';
+import { InventoryPage } from './hud/InventoryPage';
 import { PlayersPage } from './hud/PlayersPage';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
@@ -55,6 +56,7 @@ export class HudRenderer {
   private readonly statsPage: StatsPage;
   private readonly paperPage: PaperPage;
   private readonly achievementsPage: AchievementsPage;
+  private readonly inventoryPage: InventoryPage;
   private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
@@ -75,6 +77,7 @@ export class HudRenderer {
     this.statsPage = new StatsPage(this.k);
     this.paperPage = new PaperPage(this.k);
     this.achievementsPage = new AchievementsPage(this.k);
+    this.inventoryPage = new InventoryPage(this.k);
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
@@ -127,6 +130,7 @@ export class HudRenderer {
       if (me.page.open === 'paper') this.paperPage.draw(c, me, w, h);
       else if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
+      else if (me.page.open === 'inventory') this.inventoryPage.draw(c, me, w, h);
       else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
       else this.menus.pause(c, me, w, h);
       this.fps(c, me, w, h, perf);

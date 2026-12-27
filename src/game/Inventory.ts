@@ -80,6 +80,12 @@ export class Inventory {
     return true;
   }
 
+  /** Every thing of a kind: theirs first (as `of`), then what they have not got yet (the inventory's page shows both). */
+  all(kind: ItemKind): ItemDef[] {
+    const mine = this.of(kind);
+    return [...mine, ...ITEMS.filter((d) => d.kind === kind && !mine.includes(d))];
+  }
+
   /** The things of a kind they have: what everyone has first, then theirs in the order got, then what is counted. */
   of(kind: ItemKind): ItemDef[] {
     const got = this.listed(kind).map((id) => ITEM_BY_ID.get(id)!);

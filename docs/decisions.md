@@ -43,8 +43,8 @@ stopped backs it (`standing` in `TOUCH_BUTTONS`), unless the gas is held too. A 
 frost blasters: **Frost, not weapons** (2026-12-20) stands, and the page never calls them
 weapons. So what a player has is one registry (`ITEMS`) and one module (`slot.inventory`), and a
 shop sells a blaster or a piece of clothing once: asked again it takes no money and says so.
-The rest is Claude's choice: what is used up (a cup of cocoa, insurance) is still sold as often
-as asked; a car may be bought twice (one burns out, and two of a kind are two cars); the
+The rest is Claude's choice: what is used up (a cup of cocoa, insurance) is still sold again and
+again, until they carry 99 of it; a car may be bought twice (one burns out, and two of a kind are two cars); the
 inventory is a page of large cards a finger can press, opened from the pause screen, by I and by
 a button of its own on a phone; a card of a blaster takes it in hand; what is not theirs yet is
 shown too, dimmed, with its price; and it is kept where the save kept it (the flags), so no
