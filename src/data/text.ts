@@ -639,6 +639,20 @@ export const TEXT = {
     copied: 'Копирано.',
     notCopied: 'Не можах да копирам: текстът е в полето „Общо“.',
   },
+  /** The clothes lab (clotheslab.html). */
+  clothesLab: {
+    poses: { idle: 'Стои', walk: 'Върви', run: 'Тича', talk: 'Говори', arms: 'Вдига ръце', bike: 'На мотор' },
+    views: { all: 'Целият', front: 'Отпред', back: 'Отзад', side: 'Отстрани', collar: 'Яката', nape: 'Яката отзад', cuff: 'Ръкавът' },
+    before: 'Покажи го и без дрехи отгоре',
+    after: 'Само с дрехите',
+    turn: 'Върти се сам',
+    stop: 'Спри въртенето',
+    color: (n: number): string => `Цвят ${n}`,
+    notesTitle: 'Бележки за дрехите (clotheslab):',
+    copied: 'Копирано.',
+    notCopied: 'Не можах да копирам: маркирай текста и го копирай сам.',
+    numbers: (tris: number, ms: number): string => `дрехите: ${tris} триъгълника, направени за ${ms} мс`,
+  },
   /** Snowballs and frost (`src/data/frost.ts`): what people say, what the player is told. */
   frost: {
     /** A person hit, not frozen yet. */

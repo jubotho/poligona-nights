@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-27
 
+**Clothes go on the hero we have, as a layer over his body.** The owner asked whether what a
+player buys can change how they look, and, offered whole other bodies, said: "въпроса ми е на
+текущя човек можем ли да сложим дреха?", then "супер, провай и покажи картинки, даже може и
+отделна страница да ми направиш, за да тествам и гледам". So the face and body stay, and a
+garment is cut from the body that wears it, puffed out and moved by the same bones: no model to
+find or download. It is a trial on `clotheslab.html`: the game shows no clothes until the owner
+has looked and said so. Wide or hanging things (a long coat, a dress) need models of their own.
+
 **The game is made lighter, by what was measured, in the order of what it gives.** The owner:
 "профилирай играта колко е тежка и къде, предложи как да я направим по-лека за телефони, но и
 за десктоп", and to the nine proposals: "Започни по реда". Measured on the players' own
