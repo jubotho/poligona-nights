@@ -1,5 +1,6 @@
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
+import { HINTS } from '../data/hints';
 import { MAP_ZOOM } from '../data/map';
 import { AIM, LOOK_PITCH_LIMIT } from '../data/views';
 import { ON_FOOT } from '../data/onFoot';
@@ -41,6 +42,7 @@ export class PlayerControls {
     // the device's clock: the first player's frames drive it (the only one in the browser)
     if (s.g.slots[0] === s) s.g.uiTime += dtReal;
     s.touchControls.frame();
+    s.hints.frame(dtReal);
 
     if (inp.pressed('mute')) {
       s.audio.setMuted(!s.audio.muted);
@@ -95,6 +97,7 @@ export class PlayerControls {
       if (choice === 'resume' || choice === 'new') inp.lockPointer();
       else if (choice === 'mute') s.audio.setMuted(!s.audio.muted);
       else if (choice === 'diag') s.ui.diag = !s.ui.diag;
+      else if (choice === 'hints') s.hints.step();
       else if (choice === 'ice') this.intend({ do: 'icePlay', on: !s.icePlay });
       else if (choice === 'tag') this.intend({ do: 'tag' });
       else if (choice === 'time' && !s.g.shared) s.g.clock.next();
@@ -136,6 +139,7 @@ export class PlayerControls {
       this.tellHalted();
       return;
     }
+    if (inp.pressed('help')) s.messages.notify(TEXT.hints.level(s.hints.step(), HINTS.key), '#28e0ff');
     if (inp.pressed('interact')) this.intend({ do: 'interact' });
     if (inp.pressed('action') && !p.vehicle) this.intend({ do: 'jump' });
     if (inp.pressed('horn') && p.vehicle) this.intend({ do: 'horn' });

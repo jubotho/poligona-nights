@@ -23,6 +23,7 @@ import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
 import { Gps } from './Gps';
+import { Hints } from './Hints';
 import { Income } from './Income';
 import { Indoors } from './Indoors';
 import { Interaction } from './Interaction';
@@ -116,6 +117,8 @@ export class Slot {
   readonly sightseeing: Sightseeing;
   /** The sight the HUD urges this player to photograph (view only). */
   readonly sightHint: SightHint;
+  /** What they are shown of what the game can do: the keys for now, a tip at a time (view only). */
+  readonly hints: Hints;
   /** Counting what they do into `stats`: km, cars, stars, neighbourhoods… */
   readonly tally: Tally;
   /** Their achievements: earned from `stats` as they change, paid and told (`game/Achievements.ts`). */
@@ -195,6 +198,7 @@ export class Slot {
     this.photo = new PhotoMode(this);
     this.sightseeing = new Sightseeing(this);
     this.sightHint = new SightHint(this);
+    this.hints = new Hints(this);
     this.story = new StoryHost(this);
     this.wanted = new WantedSystem(this);
     this.quests = new QuestSystem(this.story, g.story);

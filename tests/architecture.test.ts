@@ -61,6 +61,7 @@ const BROWSER_EDGE: Record<string, string> = {
   'src/core/LiveRadio.ts': "reads a real radio station's live stream, while its player is in a car with it on",
   'src/core/SaveSystem.ts': 'localStorage',
   'src/game/Views.ts': 'remembers the chosen view in localStorage',
+  'src/game/Hints.ts': 'remembers in localStorage how much of the hints the player chose and which tips were told',
   'src/world/MapLoader.ts': 'loads the baked map files, reads ?imagery=off',
   'src/net/NetClient.ts': "the line to the game server: a WebSocket to /ws on the page's own site",
 };

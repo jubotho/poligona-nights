@@ -4,7 +4,7 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag' | 'help';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -37,9 +37,11 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   warm: ['KeyG'],
   /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */
   diag: ['F3'],
+  /** The hints: every key, the main ones, none (`HINT_LEVELS`; a phone: pause → ПОДСКАЗКИ). */
+  help: ['KeyK', 'F1'],
 };
 
-const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'F3']);
+const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'F1', 'F3']);
 
 /**
  * The player's commands, from whatever device gives them. The keyboard and the mouse

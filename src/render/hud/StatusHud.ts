@@ -219,9 +219,10 @@ export class StatusHud {
     if (f.z > 0 && airspeed(v) < stallSpeed(v) * 1.08 && Math.floor(this.k.t * 4) % 2) this.k.text(c, TEXT.hud.stall, x + w / 2, y, font, '#ff3b4e', 'center', false);
   }
 
-  pager(c: CanvasRenderingContext2D, me: Slot, h: number): void {
+  /** A character's message. Answers how far up the screen it reaches from the bottom-left corner (`h`: it is not there). */
+  pager(c: CanvasRenderingContext2D, me: Slot, h: number): number {
     const m = me.messages.pager;
-    if (!m) return;
+    if (!m) return h;
     const u = this.k.u;
     const ch = getCharacter(m.from);
     const age = this.k.t - m.born;
@@ -245,6 +246,7 @@ export class StatusHud {
       this.k.text(c, l.slice(0, left), x + 86 * u, y + 42 * u + i * 18 * u, `${13.5 * u}px ${UI}`, '#f1f1f6', 'left', false);
       left -= l.length + 1;
     });
+    return mm ? h : y;
   }
 
   prompt(c: CanvasRenderingContext2D, me: Slot, w: number): void {

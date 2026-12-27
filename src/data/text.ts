@@ -141,6 +141,10 @@ export const TEXT = {
     /** The diagnostics panel (`DIAG`) on or off. */
     diagOn: 'ДАННИ: ДА',
     diagOff: 'ДАННИ: НЕ',
+    /** How much of the hints is shown (`HINT_LEVELS`). */
+    hints: { all: 'ПОДСКАЗКИ: ВСИЧКИ', main: 'ПОДСКАЗКИ: КРАТКИ', off: 'ПОДСКАЗКИ: НЕ' },
+    /** On a phone, which has no list of keys: its tips, on or off. */
+    hintsOn: 'ПОДСКАЗКИ: ДА',
     newGame: 'НОВА ИГРА',
     /** The shared world: back to the title screen. */
     leave: 'ИЗЛЕЗ',
@@ -262,6 +266,7 @@ export const TEXT = {
     ['Q', 'Радиото в колата: следваща станция, накрая изключено'],
     ['Ляв бутон / R', 'Пожарната пръска вода натам, накъдето гледаш'],
     ['M / Esc', 'Без звук · пауза'],
+    ['K', 'Подсказки: всички клавиши, само най-важните, скрити'],
     ['F3', 'Данни на живо: кадри, процесор, памет, заявки'],
   ] as [string, string][],
 
@@ -289,6 +294,21 @@ export const TEXT = {
       `мрежа   ${[type ?? '', mbps !== null ? `~${mbps} Mbps` : '', serverMs !== null ? `сървър ${Math.round(serverMs)} ms` : ''].filter(Boolean).join(' · ') || '— (браузърът не казва)'}`,
     hideKeys: 'F3 скрива',
     hideTouch: 'Пауза → ДАННИ скрива',
+  },
+
+  /**
+   * The hints (`src/data/hints.ts`, where the keys' and the tips' own words are): the list
+   * of keys' title and last row, a tip's heading by its kind, and what the key that steps
+   * through the levels says.
+   */
+  hints: {
+    keys: 'КЛАВИШИ',
+    how: 'ПОДСКАЗКА',
+    fact: 'ЗНАЕШ ЛИ, ЧЕ…',
+    /** The list's last row: what the key does next. */
+    next: { all: 'Само най-важните', main: 'Скрий подсказките', off: '' },
+    level: (level: 'all' | 'main' | 'off', key: string): string =>
+      level === 'all' ? 'Подсказки: всички клавиши и съвети' : level === 'main' ? 'Подсказки: само най-важните клавиши' : `Подсказките са скрити · ${key} ги връща`,
   },
 
   /** The car radio (its stations' names: `src/data/radio.ts`). */

@@ -8,6 +8,7 @@ import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
 import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, rr } from './kit';
 import type { HudKit } from './kit';
+import { drawKeyLines, keyLines } from './keyText';
 
 /** Title screen and pause screen. */
 export class Menus {
@@ -49,6 +50,34 @@ export class Menus {
       if (r.head) this.k.text(c, r.text, x + 16 * u, ry, `700 ${11.5 * u}px ${MONO}`, CYAN, 'left', false);
       else this.k.text(c, r.text, x + 20 * u, ry, font, '#e6e6f0', 'left', false);
     }
+  }
+
+  /**
+   * A "did you know" (`game/Hints.ts`: a new one every few seconds), in lines no wider than
+   * `wide`: its heading, then its words. From `x` to the right, or about it (`centre`).
+   * Answers how tall it is.
+   */
+  private fact(c: CanvasRenderingContext2D, me: Slot, x: number, y: number, wide: number, centre: boolean): number {
+    const f = me.hints.fact(this.k.t);
+    if (!f || wide < 180) return 0;
+    const u = this.k.u;
+    const l = keyLines(c, me.hints.words(f), wide, 13, u);
+    this.k.text(c, TEXT.hints.fact, x, y + 10 * u, `800 ${10.5 * u}px ${MONO}`, AMBER, centre ? 'center' : 'left', false);
+    drawKeyLines(c, this.k, l, x, y + 28 * u, 18 * u, 13, 'rgba(255,255,255,0.86)', centre);
+    return (20 + l.lines.length * 18) * u;
+  }
+
+  /** The title screen's "did you know", in a panel like the one of what's new; left out where it would reach below `bottom`. */
+  private factPanel(c: CanvasRenderingContext2D, me: Slot, x: number, y: number, w: number, bottom: number): void {
+    const f = me.hints.fact(this.k.t);
+    if (!f) return;
+    const u = this.k.u;
+    const l = keyLines(c, me.hints.words(f), w - 32 * u, 13, u);
+    const h = (40 + l.lines.length * 18) * u;
+    if (y + h > bottom) return;
+    this.k.panel(c, x, y, w, h, 'rgba(255,255,255,0.12)');
+    this.k.text(c, TEXT.hints.fact, x + 16 * u, y + 26 * u, `800 ${13 * u}px ${MONO}`, AMBER, 'left', false);
+    drawKeyLines(c, this.k, l, x + 16 * u, y + 44 * u, 18 * u, 13, '#e6e6f0');
   }
 
   private controlsList(c: CanvasRenderingContext2D, x: number, y: number, colW: number): number {
@@ -156,6 +185,8 @@ export class Menus {
     const pw = Math.min(360 * u, w / 2 - bw / 2 - 48);
     const news = pw > 200 && this.versions.length > 0;
     if (news) this.whatsNew(c, w - pw - 24, ty + 80 * u, pw, h - 30 - (ty + 80 * u));
+    // and left of them, where there is room too: something the game can do
+    if (pw > 200) this.factPanel(c, me, 24, ty + 80 * u, pw, by + 22 * u);
     this.controlsPanel(c, by + 30 * u, w, h, news ? w - pw - 24 - 16 : w - 20);
 
     const st = this.world.stats;
@@ -191,8 +222,11 @@ export class Menus {
     const pick = two.u > one.u * 1.05 ? two : one;
     k.u = pick.u;
     try {
-      const tall = this.pauseTall(groups, pick.cols, rows, pick.u);
-      this.pauseScreen(c, me, w, h, top + Math.max(0, (roomH - tall) / 2), groups, pick.cols);
+      // a "did you know" under it all, where there is room for it as it is: the screen is never made smaller for one
+      const bare = this.pauseTall(groups, pick.cols, rows, pick.u);
+      const fact = bare + PAUSE_FACT * pick.u <= roomH;
+      const tall = bare + (fact ? PAUSE_FACT * pick.u : 0);
+      this.pauseScreen(c, me, w, h, top + Math.max(0, (roomH - tall) / 2), groups, pick.cols, fact);
     } finally {
       k.u = was;
     }
@@ -216,6 +250,7 @@ export class Menus {
         ['ice', me.icePlay ? TEXT.pause.iceOn : TEXT.pause.iceOff],
         ['mute', me.audio.muted ? TEXT.pause.audioOff : TEXT.pause.audioOn],
         ['diag', me.ui.diag ? TEXT.pause.diagOn : TEXT.pause.diagOff],
+        ['hints', this.k.touch && me.hints.level !== 'off' ? TEXT.pause.hintsOn : TEXT.pause.hints[me.hints.level]],
       ],
       // a new game in the shared world is leaving it
       [me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame]],
@@ -243,7 +278,7 @@ export class Menus {
     return 94 * u + Math.max(this.pauseColumnH(groups, cols, u), (42 + rows * 25) * u) + 34 * u;
   }
 
-  private pauseScreen(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, y: number, groups: PauseButton[][], cols: number): void {
+  private pauseScreen(c: CanvasRenderingContext2D, me: Slot, w: number, h: number, y: number, groups: PauseButton[][], cols: number, fact: boolean): void {
     const u = this.k.u;
     c.fillStyle = 'rgba(6,5,16,0.94)';
     c.fillRect(0, 0, w, h);
@@ -302,6 +337,8 @@ export class Menus {
     // under the taller of the column and the lists
     const ny = Math.max(by, y + 136 * u + Math.max(listed, 8 * 25 * u) - 14 * u) + 26 * u;
     this.k.text(c, me.g.shared ? TEXT.net.pausedNote : TEXT.pause.saved, x, ny, `${12 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
+    // under it: something else the game can do
+    if (fact) this.fact(c, me, x, ny + 14 * u, pw, false);
   }
 }
 
@@ -312,6 +349,8 @@ type PauseButton = [string, string];
 const PAUSE_COL = 200,
   PAUSE_GAP = 8,
   PAUSE_GROUP_GAP = 18;
+/** Room under the pause screen's note for its "did you know": the heading and two lines, in units of u. */
+const PAUSE_FACT = 64;
 /** The pause screen's width with one column of buttons, in units of u: the column, the controls, the record. */
 const PAUSE_WIDE = PAUSE_COL + 40 + 620 + 40 + 250;
 

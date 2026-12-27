@@ -66,6 +66,11 @@ export class Gps {
     return this.led() ?? this.ringing();
   }
 
+  /** The main line leads to a phone that rings for them (no story objective, no waypoint before it). */
+  get toPhone(): boolean {
+    return !this.led() && !!this.ringing();
+  }
+
   private led(): GpsTarget | null {
     const s = this.s;
     const q = s.quests.active;

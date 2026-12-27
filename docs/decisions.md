@@ -14,6 +14,20 @@ the repository is public.
 
 ## 2026-12-27
 
+**A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
+качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
+помогнем на хората да се ориентират по-добре какво може играта с някакви типс, хинтс… вкл някакви
+знаете ли че… които показват че можеш да караш самолет, или пожарна, или полицейски автомобил,
+че има ачийвмънти, рангове, че можеш да снимаш паметници". How is Claude's choice: a list of the
+keys for what the player is doing now, low on the left of a computer's screen (the twin of the
+phone's buttons, picked by the same words: `src/data/doing.ts`), with what F would do here
+standing out; tips, on a phone too: how something is done, told in its moment until the player
+has done it, and now and then a "Знаеш ли, че…", also on the title and pause screens. A new
+player sees every key, after a quarter of an hour of play only the main ones; K (pause →
+ПОДСКАЗКИ) steps through all, the main ones, none. It is the view's alone (nothing of the shared
+world changes, what was told is kept in the browser), so on the owner's word it went straight to
+`main`: "направо комит в main".
+
 **On a phone a car has gas and drift, no brake.** The owner: "от мобилен телефон премахни
 СПИРАЧКА/СТОП и ДРИФТ. Остави само ДРИФТ, бутон голям колкото газта", "направи всички бутони
 малко по-трансперантни, да не са толкова ясно видими". СПРИ is gone from the car and ДРИФТ
