@@ -2,7 +2,7 @@ import { buzz, safeArea } from '../core/Device';
 import { M } from '../core/math';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
-import type { TouchMode } from '../data/phone';
+import { doing, has } from './Doing';
 import type { Slot } from './Slot';
 import { hitRect } from './types';
 import type { TouchButton, TouchLayout } from './types';
@@ -44,7 +44,7 @@ export class TouchControls {
       s.audio.quiet();
       s.session.save();
     }
-    L.mode = this.mode();
+    L.mode = doing(s);
     // a knock is felt as well as seen
     const jolt = s.camera.jolt;
     if (jolt - this.jolt > TOUCH.buzz.jolt) buzz(TOUCH.buzz.knock + TOUCH.buzz.knockMore * jolt);
@@ -70,15 +70,6 @@ export class TouchControls {
     }
   }
 
-  private mode(): TouchMode {
-    const s = this.s;
-    if (s.state !== 'playing' || s.dialog.active || s.player.dead) return 'none';
-    if (s.photo.open) return 'photo';
-    if (s.mapOpen) return 'map';
-    // riding with someone: no wheel, no pedals, only the way out
-    return s.driving ? (s.driving.def.plane ? 'plane' : 'car') : s.player.vehicle ? 'ride' : 'foot';
-  }
-
   /** The buttons of this mode, where they are on this screen. */
   private place(w: number, h: number): void {
     const s = Math.min(w, h),
@@ -88,10 +79,7 @@ export class TouchControls {
     L.buttons.length = 0;
     for (const def of TOUCH_BUTTONS) {
       if (!def.modes.includes(L.mode) || (def.context && !prompt)) continue;
-      if (def.needs === 'hose' && !this.s.driving?.hose) continue;
-      if (def.needs === 'radio' && !this.s.driving?.def.radio) continue;
-      if (def.needs === 'arms' && this.s.arsenal.owned.length < 2) continue;
-      if (def.needs === 'cocoa' && (this.s.arsenal.cups < 1 || (this.s.player.frost.frozen <= 0 && this.s.player.frost.cold < 0.15))) continue;
+      if (def.needs && !has(this.s, def.needs)) continue;
       // bottom corners: under the thumbs, clear of the notch anyway
       const side = def.from[0] === 'b' ? TOUCH.thumbInset : 1;
       const cx = def.from[1] === 'l' ? ins.l * side + def.x * s : w - ins.r * side - def.x * s;

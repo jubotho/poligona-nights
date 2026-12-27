@@ -1,4 +1,5 @@
 import type { Action } from '../core/InputManager';
+import type { Doing, Has } from './doing';
 
 /**
  * The phone and tablet version (src/core/Device.ts): the on-screen controls, how big
@@ -9,17 +10,16 @@ import type { Action } from '../core/InputManager';
  * a drag anywhere else turns the view.
  */
 
-/** Which controls are on screen: driving, on foot, the map, photo mode, or none (menus, talking). */
-/** What the player is doing: driving, flying a plane, riding along, on foot, on the map, taking a photo. */
-export type TouchMode = 'car' | 'plane' | 'ride' | 'foot' | 'map' | 'photo' | 'none';
+/** Which controls are on screen: by what the player is doing (`Doing`, `doing.ts`); none in the menus and while talking. */
+export type TouchMode = Doing;
 export type TouchIcon = 'left' | 'right' | 'door' | 'pause' | 'close' | 'camera' | 'shutter' | 'note';
 
 export interface TouchButtonDef {
   id: string;
   /** The command it gives. */
   action: Action;
-  /** Shown only while driving a vehicle that has this (a fire engine's water cannon). */
-  needs?: 'hose' | 'arms' | 'cocoa' | 'radio';
+  /** Shown only while this is there (`Has`: a fire engine's water cannon, a cup of cocoa while cold). */
+  needs?: Has;
   /** The command it gives instead once the vehicle has all but stopped with it held (`TOUCH.standing`), unless the gas is held too. */
   standing?: Action;
   /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
