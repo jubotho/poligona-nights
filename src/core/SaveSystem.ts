@@ -1,3 +1,4 @@
+import { DECKS } from '../data/decks';
 import type { GarageCar } from '../game/Garage';
 import type { SavedPlace } from '../game/Whereabouts';
 
@@ -146,6 +147,7 @@ function placeIn(raw: unknown): { place?: SavedPlace } {
   const p = raw as Partial<SavedPlace> | null;
   if (!p || typeof p !== 'object' || ![p.x, p.y, p.angle].every((n) => typeof n === 'number' && Number.isFinite(n))) return {};
   const place: SavedPlace = { x: p.x!, y: p.y!, angle: p.angle! };
+  if (typeof p.level === 'number' && Number.isInteger(p.level) && p.level > 0 && p.level <= DECKS.top) place.level = p.level;
   const c = p.car as Partial<NonNullable<SavedPlace['car']>> | undefined;
   if (c && typeof c === 'object' && typeof c.vehicle === 'string' && c.vehicle.length <= KEY_LENGTH && typeof c.color === 'string' && c.color.length <= 32)
     place.car = { vehicle: c.vehicle, color: c.color };

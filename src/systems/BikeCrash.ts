@@ -31,12 +31,14 @@ export function knockBike(g: Game, v: Vehicle, knock: number): void {
     const s = g.slot(v.driverSlot);
     if (!s || !s.vehicleUse.leave(true)) return;
     s.player.place(v.x, v.y, v.angle);
+    s.player.level = v.level;
     throwBody(s.player, vx, vy, up, seat);
     s.camera.addTrauma(0.7);
   } else {
     const n = g.traffic.ejectDriver(v);
     if (!n) return;
     n.place(v.x, v.y, v.angle);
+    n.level = v.level;
     throwBody(n, vx, vy, up, seat);
   }
 }

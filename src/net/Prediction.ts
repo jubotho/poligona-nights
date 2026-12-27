@@ -9,6 +9,7 @@ import type { Slot } from '../game/Slot';
 import { Hitches } from '../systems/Hitches';
 import type { Box, Manifold } from '../systems/PhysicsSystem';
 import type { Mirror } from './Mirror';
+import { levelIn, VF_LEVEL_SHIFT } from './protocol';
 import type { Snapshot, VehicleRow } from './protocol';
 import { VR } from './vehicleRow';
 
@@ -150,6 +151,7 @@ export class Prediction {
       p.z = z;
       p.vz = vz;
       p.pz = pz;
+      p.level = snap.me.body[11] ?? 0;
       // thrown off a motorbike: the throw goes on from the server's word too
       p.fling = flingOf(snap.me.body[9], snap.me.body[10]);
     }
@@ -214,6 +216,7 @@ export class Prediction {
       p.x = v.x;
       p.y = v.y;
       p.angle = v.angle;
+      p.level = v.level;
     }
   }
 
@@ -231,7 +234,7 @@ export class Prediction {
       for (let k = i + 1; k < cars.length; k++) {
         const b = cars[k]!;
         if (a.ox === 0 && a.oy === 0 && a.oa === 0 && b.ox === 0 && b.oy === 0 && b.oa === 0) continue;
-        if (Hitches.coupled(a, b) || !sameLevel(a, b)) continue;
+        if (Hitches.coupled(a, b) || !sameLevel(a, b, this.g.world.decks)) continue;
         const reach = a.radius + b.radius;
         const really = this.closeGap(a, b, dt);
         if (Math.abs(a.x + a.ox - b.x - b.ox) > reach || Math.abs(a.y + a.oy - b.y - b.oy) > reach) continue;
@@ -349,6 +352,8 @@ function shown(v: Vehicle, out: Box): Box {
 function setCar(v: Vehicle, row: VehicleRow): void {
   const angle = row[VR.angle];
   v.place(row[VR.x], row[VR.y], angle);
+  // where the server had it; the steps played again from here take it onto a bridge or off it
+  v.level = levelIn(row[VR.flags], VF_LEVEL_SHIFT);
   v.vx = row[VR.vx];
   v.vy = row[VR.vy];
   v.steerAngle = row[VR.steerAngle];

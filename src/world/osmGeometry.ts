@@ -94,9 +94,11 @@ export const isClosed = (g: { lat: number; lon: number }[]): boolean =>
   g.length >= 4 && Math.abs(g[0]!.lat - g[g.length - 1]!.lat) < 1e-7 && Math.abs(g[0]!.lon - g[g.length - 1]!.lon) < 1e-7;
 
 /**
- * OSM models overpasses and underpasses as ways that cross without sharing a node.
- * The game world is a single level, so every such crossing becomes a real junction:
- * a shared node is inserted into both roads. Returns the number of junctions added.
+ * OSM models overpasses and underpasses as ways that cross without sharing a node. A
+ * bridge's deck is a level of its own (`Road.level`), and streets of two levels pass over
+ * each other. The rest of the world is one level (a tunnel too), so there every such
+ * crossing becomes a real junction: a shared node is inserted into both roads. Returns
+ * the number of junctions added.
  */
 export function linkCrossings(roads: Road[]): number {
   interface Insert { i: number; t: number; id: number; p: Vec2 }
@@ -122,6 +124,7 @@ export function linkCrossings(roads: Road[]): number {
     for (const b of near) {
       if (b <= a) continue;
       const rb = drivable[b]!;
+      if (ra.level !== rb.level) continue;
       if (ra.bbox.minX > rb.bbox.maxX || ra.bbox.maxX < rb.bbox.minX || ra.bbox.minY > rb.bbox.maxY || ra.bbox.maxY < rb.bbox.minY) continue;
       for (let i = 0; i + 1 < ra.pts.length; i++) {
         const p0 = ra.pts[i]!,

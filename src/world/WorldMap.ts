@@ -6,6 +6,7 @@ import type { AABB, Vec2 } from '../core/math';
 import { Anchors } from './Anchors';
 import type { ImageryManifest } from './Imagery';
 import type { CellData, MapData, MapIndex, Overview } from './MapData';
+import { Decks } from './Decks';
 import { NavGraph } from './NavGraph';
 import type { NavEdge } from './NavGraph';
 import type { AreaKind, Building, LandArea, Landmark, ParsedMap, Road } from './OsmParser';
@@ -182,6 +183,7 @@ export class WorldMap {
   asks = 0;
   private lampGrid: SpatialHashGrid<StreetLamp> | null = null;
   private navs: { nav: NavGraph; ped: NavGraph; rev: number } | null = null;
+  private deckMap: { decks: Decks; rev: number } | null = null;
   /** A streamed map's cells, and how many of them hold each street, building and area. */
   private cells = new Map<string, CellData>();
   private held = { roads: new Map<number, Held<Road>>(), buildings: new Map<number, Held<Building>>(), areas: new Map<number, Held<LandArea>>() };
@@ -209,6 +211,12 @@ export class WorldMap {
       for (const l of this.streetLamps) this.lampGrid.insert(l, l.x, l.y, l.x, l.y);
     }
     return this.lampGrid.queryRadius(x, y, r, out);
+  }
+
+  /** The bridges' decks: who is on one, and what holds them there. Of a streamed map: of the roads it holds now. */
+  get decks(): Decks {
+    if (!this.deckMap || this.deckMap.rev !== this.rev) this.deckMap = { decks: new Decks(this.roads), rev: this.rev };
+    return this.deckMap.decks;
   }
 
   /** Drivable graph (traffic, police, GPS). Of a streamed map: of what it holds now, built again after its cells change. */
@@ -617,6 +625,7 @@ export class WorldMap {
   warm(): void {
     this.nav.warm();
     this.pedNav.warm();
+    void this.decks;
     this.byId ??= new Map(this.landmarks.map((l) => [l.id, l]));
     this.districts ??= this.landmarks.filter((l) => DISTRICT_PLACES.has(l.kind));
   }

@@ -3,7 +3,7 @@ import { M, hash32 } from '../../core/math';
 import type { Game } from '../../Game';
 import { shownYaw } from './fireParts';
 import { S } from './util';
-import type { Ground } from './util';
+import type { LevelGround } from './util';
 
 /** Drops along one jet, drops of its splash, and how many jets are drawn at once. */
 const DROPS = 220;
@@ -40,7 +40,7 @@ export class Water3D {
     this.group.add(this.drops);
   }
 
-  sync(g: Game, alpha: number, time: number, ground: Ground, space: string): void {
+  sync(g: Game, alpha: number, time: number, on: LevelGround, space: string): void {
     let n = 0,
       jets = 0;
     if (space === '') {
@@ -58,6 +58,8 @@ export class Water3D {
         let reach = h.reach;
         const wall = g.world.raycast(nx, ny, nx + dx * reach, ny + dy * reach);
         if (wall) reach *= wall.t;
+        // from the level the engine stands on, onto the same
+        const ground = on(v.level);
         const x0 = nx * S,
           z0 = ny * S,
           y0 = ground(x0, z0) + d.height + 0.1;

@@ -98,4 +98,6 @@ export interface PlayerTarget {
   vx: number;
   vy: number;
   inVehicle: boolean;
+  /** The level they are on (a bridge's deck: `Entity.level`). */
+  level: number;
 }

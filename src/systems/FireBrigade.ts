@@ -119,7 +119,7 @@ export class FireBrigade {
       const away = (c.x - hit.x) * e.dirX + (c.y - hit.y) * e.dirY < 0;
       if (away && e.road.oneway && tries < 20) continue;
       const toward = away && !e.road.oneway ? Math.PI : 0;
-      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward);
+      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { level: e.road.level });
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.sirenOn = true;
@@ -154,7 +154,8 @@ export class FireBrigade {
     b.target = target.id;
     b.deployTimer += dt;
     const reach = v.def.hose.reach * M;
-    const sees = g.world.lineOfSight(v.x, v.y, target.x, target.y);
+    // a fire on a bridge overhead, or under the bridge it is on, is not reached from here: round by the roads
+    const sees = target.level === v.level && g.world.lineOfSight(v.x, v.y, target.x, target.y);
     if (b.state === 'deployed') {
       // standing, the cannon on the fire; too far or round a corner, on again
       holdSpeed(v, 0);
@@ -192,7 +193,7 @@ export class FireBrigade {
       const err = steerTo(v, target.x, target.y);
       want = v.def.maxSpeed * M * 0.45 * Math.max(0.3, 1 - Math.abs(err) * 0.6);
       b.path.length = 0;
-    } else want = followRoute(v, g, dt, target.x, target.y);
+    } else want = followRoute(v, g, dt, target.x, target.y, target.x, target.y, target.level);
     // slow down to stop short of it
     want = Math.min(want, Math.sqrt(2 * 5 * M * Math.max(0, best - stop)) + 2 * M);
     want = weave(v, g, want);

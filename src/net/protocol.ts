@@ -92,7 +92,7 @@ export type VehicleNew = [number, string, string, string, number, number, number
  */
 export type DentRow = number[];
 /**
- * A person as they move: [id, x, y, angle, flags, vehicleId, indoor, z (thrown off a
+ * A person as they move: [id, x, y, angle, flags (their level in them: `NF_LEVEL_SHIFT`), vehicleId, indoor, z (thrown off a
  * motorbike: the feet's height), ice (their frost: `iceCode`, entities/frost.ts)].
  */
 export type NpcRow = [number, number, number, number, number, number, string, number, number];
@@ -102,11 +102,12 @@ export type NpcNew = [number, string, { shirt: string; pants: string; skin: stri
 export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number, string];
 /**
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
- * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it (an officer: minus their id)].
+ * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it (an officer: minus their id),
+ * the level it flies on (`Entity.level`)].
  */
 /** A patch of ice on the road: [id, x, y, r, born, a banana's peel (1)]. */
 export type IceRow = [number, number, number, number, number, number];
-export type ShotRow = [number, string, number, number, number, number, number, number, number, number];
+export type ShotRow = [number, string, number, number, number, number, number, number, number, number, number];
 /** Where one burst: [id, x, y, z, froze someone (1)]. */
 export type BurstRow = [number, number, number, number, number];
 /**
@@ -119,19 +120,33 @@ export type WhoRow = [number, string, number, number[], string[], string[]];
 /** A pickup: [id, def, x, y, active, tag]. */
 export type PickupRow = [number, string, number, number, number, string];
 
-/** Bits of `VehicleRow` flags. */
+/**
+ * The level a thing is on (`Entity.level`: 0 the ground, up to `DECKS.top` on a bridge's
+ * deck) rides in its row's flags, two bits from the row's `…_LEVEL_SHIFT`: read it with `levelIn`.
+ */
+export const levelIn = (flags: number, shift: number): number => (flags >> shift) & 3;
+
+/** Bits of `VehicleRow` flags; its level from bit `VF_LEVEL_SHIFT`. */
 export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384, spray: 32768, burning: 65536 } as const;
-/** Bits of `NpcRow` flags; from bit `NF_FLING_SHIFT` up, the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
+export const VF_LEVEL_SHIFT = 17;
+/**
+ * Bits of `NpcRow` flags; then, in four bits from `NF_FLING_SHIFT`, the phase of a throw off a
+ * motorbike (`flingCode`, entities/Fling.ts: read it with `flingIn`), and over them their level.
+ */
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
 export const NF_FLING_SHIFT = 6;
-/** Bits of `PlayerRow` flags; from bit `PF_FLING_SHIFT` up, the phase of a throw (as `NF`). */
+export const NF_LEVEL_SHIFT = 10;
+/** Bits of `PlayerRow` flags; then the phase of a throw and their level (as `NF`). */
 export const PF = { dead: 1, moving: 2, running: 4, bubble: 8 } as const;
 export const PF_FLING_SHIFT = 4;
+export const PF_LEVEL_SHIFT = 8;
+/** The phase of a throw in a row's flags, from the row's `…_FLING_SHIFT`. */
+export const flingIn = (flags: number, shift: number): number => (flags >> shift) & 15;
 
 /** What only this player is told: their hero, their story, their screen. */
 export interface Me {
-  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId, thrown off a motorbike (`flingCode`), the seconds left of its phase]. */
-  body: [number, number, number, number, number, number, number, number, number, number, number];
+  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId, thrown off a motorbike (`flingCode`), the seconds left of its phase, the level they are on]. */
+  body: [number, number, number, number, number, number, number, number, number, number, number, number];
   /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
   life: [number, number, number, number, number, number];
   /** Their frost: [ice (`iceCode`), seconds no freeze can take them], and the thrower in hand: [id, its load]. */
@@ -216,6 +231,7 @@ export interface Snapshot {
   me: Me;
   /** Sounds to play, and things that happened: explosions [x, y, radius], floating text [text, x, y, colour, size]. */
   cues: Cue[];
-  booms: [number, number, number][];
+  /** Blasts: [x, y, radius, the level it went off on]. */
+  booms: [number, number, number, number][];
   pops: [string, number, number, string, number][];
 }

@@ -189,8 +189,11 @@ export class Gps {
       this.path = [];
     }
     const nav = s.g.world.nav;
-    const a = nav.nearestCore(f.x, f.y, 150 * M),
-      b = nav.nearestCore(t.x, t.y, 150 * M);
+    // from the level they are on (a bridge's deck is not the street under it; a deck that only
+    // leads on, as a flyover does, is still where they are), to the ground the arrow points at
+    const on = (s.player.vehicle ?? s.player).level;
+    const a = nav.nearestOn(on, f.x, f.y, 150 * M) ?? nav.nearestCore(f.x, f.y, 150 * M),
+      b = nav.nearestOn(0, t.x, t.y, 150 * M) ?? nav.nearestCore(t.x, t.y, 150 * M);
     if (!a || !b) {
       this.planned = { tx: t.x, ty: t.y, fx: f.x, fy: f.y, found: false };
       this.route = [];

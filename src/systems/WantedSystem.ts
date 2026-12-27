@@ -169,7 +169,7 @@ export class WantedSystem {
         }
         if (!this.seen) {
           for (const v of this.units()) {
-            if (v.driver === 'ai' && dist(v.x, v.y, p.x, p.y) < SIGHT && g.world.lineOfSight(v.x, v.y, p.x, p.y)) {
+            if (v.driver === 'ai' && dist(v.x, v.y, p.x, p.y) < SIGHT && (v.level === p.level || g.world.decks.joined(v, p)) && g.world.lineOfSight(v.x, v.y, p.x, p.y)) {
               this.seen = true;
               break;
             }
@@ -233,7 +233,7 @@ export class WantedSystem {
       const reach = (p.inVehicle ? ARREST.reach.inCar : ARREST.reach.onFoot) * M;
       for (const n of g.npcGrid.queryRadius(p.x, p.y, 4 * M)) {
         // a frozen officer cannot put the cuffs on
-        if (!n.active || n.type.faction !== 'police' || !ownedBy(n, s) || n.frost.frozen > 0) continue;
+        if (!n.active || n.type.faction !== 'police' || !ownedBy(n, s) || n.frost.frozen > 0 || n.level !== p.level) continue;
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
@@ -274,7 +274,7 @@ export class WantedSystem {
       // face along the road toward the suspect
       const e = hit.edge;
       const toward = (p.x - hit.x) * e.dirX + (p.y - hit.y) * e.dirY >= 0 || e.road.oneway ? 0 : Math.PI;
-      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { owner: s.id });
+      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { owner: s.id, level: e.road.level });
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.sirenOn = true;

@@ -204,7 +204,7 @@ export class SharedClient {
       return true;
     });
     playCues(s.audio, cues);
-    for (const [x, y, r] of snap.booms) g.fx.explosionFx(x, y, r);
+    for (const [x, y, r, level] of snap.booms) g.fx.on(level ?? 0).explosionFx(x, y, r);
     for (const [text, x, y, color, size] of snap.pops) g.fx.popup(text, x, y, color, size);
     this.ready = true;
     s.session.hold = false;

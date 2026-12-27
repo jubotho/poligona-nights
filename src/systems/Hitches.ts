@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M } from '../core/math';
+import { DECKS } from '../data/decks';
 import type { VehicleDef } from '../data/vehicles';
 import { getVehicle } from '../data/vehicles';
 import type { Vehicle } from '../entities/Vehicle';
@@ -41,7 +42,7 @@ export class Hitches {
     const tows = tractor.def.tows;
     if (!tows) return null;
     const p = Hitches.trailerSpot(tractor.def, tractor.x, tractor.y, tractor.angle)!;
-    const trailer = this.g.spawnVehicle(tows.trailer, p.x, p.y, tractor.angle);
+    const trailer = this.g.spawnVehicle(tows.trailer, p.x, p.y, tractor.angle, { level: tractor.level });
     tractor.trailerId = trailer.id;
     trailer.towedById = tractor.id;
     return trailer;
@@ -126,5 +127,20 @@ export class Hitches {
     t.x = x;
     t.y = y;
     t.angle = t.angle + da;
+    // put back behind its tractor it is on the tractor's level; hauled, it comes onto a deck
+    // and off it where it crosses the deck's end itself, a lorry's length after its tractor
+    const decks = this.g.world.decks;
+    if (recouple) {
+      t.level = tractor.level;
+      t.lx = x;
+      t.ly = y;
+    } else {
+      const near = decks.count ? decks.near(x, y) : undefined;
+      if (near || t.level) decks.keep(t, near, DECKS.kerb * M);
+      else {
+        t.lx = x;
+        t.ly = y;
+      }
+    }
   }
 }

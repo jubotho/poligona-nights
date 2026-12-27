@@ -3,7 +3,7 @@ import { clamp01 } from '../../core/math';
 import { SKID_LIFE } from '../../systems/FxSystem';
 import type { FxSystem } from '../../systems/FxSystem';
 import { S, parseColor } from './util';
-import type { Ground } from './util';
+import type { LevelGround } from './util';
 
 const MAX_SPRITES = 1100;
 const MAX_SKIDS = 1500;
@@ -150,8 +150,8 @@ export class Fx3D {
     }
   }
 
-  /** Effects stand on the real ground: their heights are above `ground`. */
-  sync(fx: FxSystem, ground: Ground): void {
+  /** Effects stand on the real ground of the level they were made on (`on`): their heights are above it. */
+  sync(fx: FxSystem, on: LevelGround): void {
     this.frame++;
     const now = fx.time;
     const soft = this.soft,
@@ -165,7 +165,7 @@ export class Fx3D {
       if (fade <= 0) continue;
       const c = d.kind === 'scorch' ? SOOT : OIL;
       const a = (d.kind === 'scorch' ? 0.85 : 0.6) * fade;
-      soft.add(d.x * S, ground(d.x * S, d.y * S) + 0.1, d.y * S, d.r * S * (d.kind === 'scorch' ? 1.15 : 0.95), c, a, 2, d.rot);
+      soft.add(d.x * S, on(d.level)(d.x * S, d.y * S) + 0.1, d.y * S, d.r * S * (d.kind === 'scorch' ? 1.15 : 0.95), c, a, 2, d.rot);
     }
 
     // ---- particles: the simulation is flat, so height comes from each particle's age
@@ -174,7 +174,7 @@ export class Fx3D {
       const age = p.max - p.life;
       const x = p.x * S,
         z = p.y * S;
-      const gy = ground(x, z);
+      const gy = on(p.level)(x, z);
       const size = p.size * S;
       switch (p.kind) {
         case 'smoke':
@@ -215,6 +215,7 @@ export class Fx3D {
           dy = s.y2 - s.y1;
         const l = Math.hypot(dx, dy);
         if (l < 1e-3) continue;
+        const ground = on(s.level);
         const nx = (-dy / l) * 1.7,
           ny = (dx / l) * 1.7; // half width in world px (≈ 12 cm)
         const o = n * 18;
@@ -248,7 +249,7 @@ export class Fx3D {
         continue;
       }
       const k = clamp01(f.life / f.max);
-      l.position.set(f.x * S, ground(f.x * S, f.y * S) + 2.4, f.y * S);
+      l.position.set(f.x * S, on(f.level)(f.x * S, f.y * S) + 2.4, f.y * S);
       l.color.copy(parseColor(f.color));
       l.distance = Math.max(8, f.r * S * 1.5);
       l.intensity = k * Math.min(900, 30 + f.r * S * 34);

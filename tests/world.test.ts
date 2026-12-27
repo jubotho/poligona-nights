@@ -173,7 +173,7 @@ describe('SpatialHashGrid', () => {
 function road(id: number, ids: number[], coords: [number, number][], extra: Partial<NavRoad> = {}): NavRoad {
   return {
     id, name: `r${id}`, nodeIds: ids, pts: coords.map(([x, y]) => ({ x, y })), oneway: false, lanes: 2,
-    laneWidth: 40, width: 90, speed: 100, traffic: true, cls: 'residential', ...extra,
+    laneWidth: 40, width: 90, speed: 100, traffic: true, cls: 'residential', level: 0, ...extra,
   };
 }
 

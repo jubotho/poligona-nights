@@ -32,7 +32,7 @@ export class VehicleUse {
     let best: Vehicle | null = null,
       bestD = maxDist;
     for (const v of this.s.g.vehicleGrid.queryRadius(p.x, p.y, maxDist + 6 * M)) {
-      if (!v.alive || v.wreck || v.onFire || v.towedById || airborne(v)) continue; // a trailer has no seat, a plane up there no door
+      if (!v.alive || v.wreck || v.onFire || v.towedById || v.level !== p.level || airborne(v)) continue; // a trailer has no seat, a plane up there no door, a car on a bridge overhead none either
       // another player at the wheel: in beside them, if a seat is free and the car stands;
       // another player's own or quest car with nobody at the wheel: not yours to take
       if (v.driver === 'player' ? !this.canRide(v) : !openTo(v, this.s) && v.persistent) continue;
@@ -65,6 +65,7 @@ export class VehicleUse {
     p.vehicle = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);
+    p.level = v.level;
     s.g.audio.door(v.x, v.y);
   }
 
@@ -102,6 +103,7 @@ export class VehicleUse {
     this.lastCar = v;
     p.vx = p.vy = 0;
     p.place(v.x, v.y, v.angle);
+    p.level = v.level;
     g.audio.door(v.x, v.y);
     if (v.def.plane) s.messages.notify(TEXT.notice.planeKeys(s.input.touch), '#28e0ff');
     if (v.def.hose) s.messages.notify(TEXT.notice.hoseKeys(s.input.touch), '#28e0ff');
@@ -137,6 +139,7 @@ export class VehicleUse {
     }
     p.vehicle = null;
     p.place(pos.x, pos.y, v.angle);
+    p.level = g.world.decks.beside(v.level, pos.x, pos.y);
     p.vx = v.vx * 0.4;
     p.vy = v.vy * 0.4;
     this.letGo(v);
@@ -147,6 +150,7 @@ export class VehicleUse {
       const safe = g.world.pushOutOfBuildings(q.x, q.y, n.radius + 2);
       n.vehicle = null;
       n.place(safe.x, safe.y, v.angle);
+      n.level = g.world.decks.beside(v.level, safe.x, safe.y);
     });
     v.passengers = [];
     g.audio.door(v.x, v.y);
@@ -181,6 +185,7 @@ export class VehicleUse {
     const pilot = v.driverSlot === s.id;
     p.vehicle = null;
     p.place(v.x, v.y, v.angle);
+    p.level = 0;
     p.z = p.pz = f.z;
     p.vz = Math.min(0, f.vz);
     p.vx = v.vx * PARACHUTE.keep;
@@ -217,6 +222,7 @@ export class VehicleUse {
     }
     p.vehicle = null;
     p.place(pos.x, pos.y, v.angle);
+    p.level = g.world.decks.beside(v.level, pos.x, pos.y);
     p.vx = v.vx * 0.4;
     p.vy = v.vy * 0.4;
     g.audio.door(v.x, v.y);
@@ -260,7 +266,10 @@ export class VehicleUse {
   moveHomeCar(model: string, color: string, at: Spot): Vehicle | null {
     if (model === WORLD_CONFIG.starterVehicle.beside) {
       const v = this.parkBesideCar(color);
-      v?.place(at.x, at.y, at.angle);
+      if (v) {
+        v.place(at.x, at.y, at.angle);
+        v.level = this.s.g.world.decks.beside(this.s.player.level, at.x, at.y);
+      }
       return v;
     }
     if (!WORLD_CONFIG.starterVehicle.vehicles.includes(model)) return null;
@@ -289,14 +298,17 @@ export class VehicleUse {
     const p = s.player;
     const by = p.vehicle ?? p;
     const at = besideSpot(s, { x: by.x, y: by.y, angle: by.angle }, v);
+    // beside them up on a bridge's deck, it is on the deck where the deck reaches
+    const level = g.world.decks.beside(by.level, at.x, at.y);
     if (v) {
       v.place(at.x, at.y, at.angle);
+      v.level = level;
       v.vx = v.vy = v.speed = v.spin = v.omega = 0;
       if (color) v.color = color;
       return v;
     }
-    g.clearSpot(at.x, at.y);
-    v = g.spawnVehicle(id, at.x, at.y, at.angle, { owner: s.id, ...(color ? { color } : {}) });
+    g.clearSpot(at.x, at.y, level);
+    v = g.spawnVehicle(id, at.x, at.y, at.angle, { owner: s.id, level, ...(color ? { color } : {}) });
     v.parked = true;
     v.persistent = true;
     v.playerOwned = true;

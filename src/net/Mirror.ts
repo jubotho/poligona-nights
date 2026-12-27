@@ -17,7 +17,7 @@ import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
-import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT, VF } from './protocol';
+import { flingIn, levelIn, NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT, VF, VF_LEVEL_SHIFT } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
 import { VR } from './vehicleRow';
 
@@ -165,7 +165,7 @@ export class Mirror {
     this.pickups(s);
     this.mine(s.me);
     // snowballs and frost: flown here from where they were fired, burst where the server says
-    for (const [id, def, x, y, z, vx, vy, vz, born, by] of s.shots ?? []) g.shots.told(def, id, x, y, z, vx, vy, vz, born, by);
+    for (const [id, def, x, y, z, vx, vy, vz, born, by, level] of s.shots ?? []) g.shots.told(def, id, x, y, z, vx, vy, vz, born, by, level ?? 0);
     for (const [id, x, y, z, froze] of s.bursts ?? []) g.shots.toldEnd(id, x, y, z, !!froze);
     if (s.ice) g.ice.told(s.ice);
   }
@@ -243,6 +243,8 @@ export class Mirror {
       this.sample(v, t, x, y, angle, false, z, bank);
       return;
     }
+    // on a bridge's deck or under it, as the server says (a car moved on ahead here finds out itself: `Prediction`)
+    v.level = levelIn(f, VF_LEVEL_SHIFT);
     v.input.throttle = f & VF.throttle ? 1 : f & VF.reverse ? -1 : 0;
     v.steerAngle = row[VR.steerAngle];
     v.skid = row[VR.skid];
@@ -262,7 +264,8 @@ export class Mirror {
     const n = this.npcs.get(id);
     if (!n) return;
     readIce(n.frost, ice ?? 0);
-    n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
+    n.fling = flingOf(flingIn(f, NF_FLING_SHIFT), 0);
+    n.level = levelIn(f, NF_LEVEL_SHIFT);
     n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
     n.armed = f & NF.armed ? 1 : 0;
@@ -295,7 +298,8 @@ export class Mirror {
       h.dead = !!(f & PF.dead);
       h.moving = !!(f & PF.moving);
       h.wantRun = !!(f & PF.running);
-      h.fling = flingOf(f >> PF_FLING_SHIFT, 0);
+      h.fling = flingOf(flingIn(f, PF_FLING_SHIFT), 0);
+      h.level = levelIn(f, PF_LEVEL_SHIFT);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);
       readIce(h.frost, ice ?? 0);
@@ -485,12 +489,18 @@ export class Mirror {
     // legs swing for those who walk; the riders sit where their car is
     for (const n of this.npcs.values()) {
       if (n.vx !== 0 || n.vy !== 0) n.walkPhase += dt * (Math.hypot(n.vx, n.vy) > 30 ? 11 : 7.5);
-      if (n.vehicle) n.place(n.vehicle.x, n.vehicle.y, n.vehicle.angle);
+      if (n.vehicle) {
+        n.place(n.vehicle.x, n.vehicle.y, n.vehicle.angle);
+        n.level = n.vehicle.level;
+      }
     }
     for (const o of this.players.values()) {
       const h = o.player;
       if (h.moving) h.walkPhase += dt * (h.wantRun ? 11 : 7.5);
-      if (h.vehicle) h.place(h.vehicle.x, h.vehicle.y, h.vehicle.angle);
+      if (h.vehicle) {
+        h.place(h.vehicle.x, h.vehicle.y, h.vehicle.angle);
+        h.level = h.vehicle.level;
+      }
     }
   }
 }

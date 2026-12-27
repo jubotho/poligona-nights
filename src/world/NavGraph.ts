@@ -15,6 +15,8 @@ export interface NavRoad {
   speed: number;
   traffic: boolean;
   cls: string;
+  /** 0 on the ground, 1 and up on the deck of a bridge (`Road.level`). */
+  level: number;
 }
 
 export interface NavNode {
@@ -310,6 +312,26 @@ export class NavGraph {
   /** Nearest node you can both drive to and drive away from. */
   nearestCore(x: number, y: number, maxDist = 900): NavNode | null {
     return this.nearestNode(x, y, maxDist, (node) => node.core);
+  }
+
+  /**
+   * The nearest node of a road on `level` (a bridge's deck, or the ground: also under a
+   * bridge) that you can both drive to and away from (`core`). A route to or from a thing
+   * starts on the level the thing is on. On a deck with no such node (one that only leads
+   * out of the map, or in) the nearest node of the deck will do: it is where the thing is.
+   */
+  nearestOn(level: number, x: number, y: number, maxDist = 900): NavNode | null {
+    return this.nodeOn(level, x, y, maxDist, true) ?? (level > 0 ? this.nodeOn(level, x, y, maxDist, false) : null);
+  }
+
+  private nodeOn(level: number, x: number, y: number, maxDist: number, core: boolean): NavNode | null {
+    const ok = (n: NavNode): boolean => !core || n.core;
+    const hit = this.nearestEdge(x, y, maxDist, (e) => e.road.level === level && (ok(e.from) || ok(e.to)));
+    if (!hit) return null;
+    const a = hit.edge.from,
+      b = hit.edge.to;
+    const first = dist(x, y, a.x, a.y) <= dist(x, y, b.x, b.y) ? a : b;
+    return ok(first) ? first : first === a ? b : a;
   }
 
   /**

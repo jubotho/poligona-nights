@@ -18,6 +18,8 @@ export interface Shot {
   by: number;
   /** The person who fired it (an officer's id), or 0. */
   byNpc: number;
+  /** The level it was fired on (a bridge's deck: `Entity.level`): it flies there and meets only what is there. */
+  level: number;
   x: number;
   y: number;
   z: number;
@@ -64,7 +66,7 @@ interface Meeting {
 }
 
 /** Whose shot it is: a player's (`by`) or an officer's (`byNpc`). */
-type Whose = Pick<Shot, 'by' | 'byNpc'>;
+type Whose = Pick<Shot, 'by' | 'byNpc' | 'level'>;
 
 /** A step of `trace` (s: the world's own, or it would land elsewhere), and the longest flight it follows. */
 const TRACE_STEP = 1 / 60;
@@ -89,21 +91,22 @@ export class Shots {
   /** Bursts of the last moment (the snapshots tell them). */
   ended: ShotEnd[] = [];
   /** A browser: ids of shots that burst here on their own (a wall, the ground), not to burst twice when told. */
-  private burstHere = new Set<number>();
+  private burstHere = new Map<number, number>();
 
   constructor(private readonly g: Game) {}
 
   /**
    * Fire `def` from (x, y) at the point (tx, ty), `tz` above the ground: a throw is lobbed
    * to come down there (as far as it reaches), a blast flies straight at it. Without `tz`
-   * a ball is thrown at a chest, a bomb at the ground, and a blast flies level.
+   * a ball is thrown at a chest, a bomb at the ground, and a blast flies level. `level`:
+   * the level the one who fires is on.
    */
-  fire(def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, tz?: number): void {
+  fire(def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, level: number, tz?: number): void {
     const g = this.g;
     for (let i = 0; i < def.pellets; i++) {
       const off = def.pellets > 1 ? (i / (def.pellets - 1) - 0.5) * def.spread + g.rng.range(-0.03, 0.03) : 0;
       if (this.list.length >= MAX_SHOTS) this.burst(this.list[0]!, false);
-      this.list.push(launch(g.newId(), def, x, y, tx, ty, by, byNpc, tz, off, g.time));
+      this.list.push(launch(g.newId(), def, x, y, tx, ty, by, byNpc, level, tz, off, g.time));
     }
     g.audio.whoosh(x, y, def.kind === 'throw' ? 0 : 1);
   }
@@ -112,8 +115,8 @@ export class Shots {
    * Where a shot fired just so would end, as things stand now (into `out`): flown by the
    * very steps a real one flies by, and nothing in the world changes. The crosshair asks it.
    */
-  trace(def: ThrowerDef, x: number, y: number, tx: number, ty: number, tz: number, by: number, out: Landing): Landing {
-    const s = launch(0, def, x, y, tx, ty, by, 0, tz, 0, 0);
+  trace(def: ThrowerDef, x: number, y: number, tx: number, ty: number, tz: number, by: number, level: number, out: Landing): Landing {
+    const s = launch(0, def, x, y, tx, ty, by, 0, level, tz, 0, 0);
     out.body = false;
     for (let t = 0; t < TRACE_MOST; t += TRACE_STEP) {
       const ax = s.x,
@@ -136,9 +139,9 @@ export class Shots {
   }
 
   /** A shot told by the server (a browser): flown here from where it was fired. `by`: the player, or minus the officer's id. */
-  told(def: string, id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, born: number, by: number): void {
+  told(def: string, id: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, born: number, by: number, level: number): void {
     if (this.list.some((s) => s.id === id)) return;
-    const shot: Shot = { id, def: getThrower(def), by: Math.max(0, by), byNpc: Math.max(0, -by), x, y, z, vx, vy, vz, px: x, py: y, pz: z, ox: x, oy: y, left: getThrower(def).range * M * 1.3, born };
+    const shot: Shot = { id, def: getThrower(def), by: Math.max(0, by), byNpc: Math.max(0, -by), level, x, y, z, vx, vy, vz, px: x, py: y, pz: z, ox: x, oy: y, left: getThrower(def).range * M * 1.3, born };
     // it flew a while already when this browser heard of it
     const late = Math.min(1, Math.max(0, this.g.time - born));
     for (let t = 0; t < late; t += 1 / 60) if (this.fly(shot, 1 / 60, false)) return;
@@ -150,13 +153,17 @@ export class Shots {
 
   /** The server says where a shot burst (a browser): burst it there, if it did not burst here already. */
   toldEnd(id: number, x: number, y: number, z: number, froze: boolean): void {
-    if (this.burstHere.delete(id)) {
-      if (froze) this.g.fx.snow(x, y, true);
+    const here = this.burstHere.get(id);
+    if (here !== undefined) {
+      this.burstHere.delete(id);
+      if (froze) this.g.fx.on(here).snow(x, y, true);
       return;
     }
     const i = this.list.findIndex((s) => s.id === id);
+    // one never seen here burst out of sight: on the ground will do
+    const level = this.list[i]?.level ?? 0;
     if (i >= 0) this.list.splice(i, 1);
-    this.puff(x, y, z, froze, false);
+    this.puff(x, y, z, level, froze, false);
   }
 
   update(dt: number, live = true): void {
@@ -219,8 +226,8 @@ export class Shots {
     if (!stop) return false;
     if (live) this.burst(s, false);
     else {
-      this.burstHere.add(s.id);
-      this.puff(s.x, s.y, s.z, false, false);
+      this.burstHere.set(s.id, s.level);
+      this.puff(s.x, s.y, s.z, s.level, false, false);
     }
     return true;
   }
@@ -233,12 +240,12 @@ export class Shots {
     // a patch of ice on the ground under where it burst (on a person or a car too), not up on a wall
     if ((s.def.ice ?? 0) > 0 && s.z < 2.5 * M && !this.g.world.isInsideBuilding(s.x, s.y)) this.g.ice.add(s.x, s.y, (s.def.ice ?? 0) * M);
     this.ended.push({ id: s.id, x: s.x, y: s.y, z: s.z, froze, at: this.g.time });
-    this.puff(s.x, s.y, s.z, froze, true);
+    this.puff(s.x, s.y, s.z, s.level, froze, true);
   }
 
   /** The snow of a burst; its sound only where the world is stepped (a browser hears it from the server's cues). */
-  private puff(x: number, y: number, _z: number, froze: boolean, heard: boolean): void {
-    this.g.fx.snow(x, y, froze);
+  private puff(x: number, y: number, _z: number, level: number, froze: boolean, heard: boolean): void {
+    this.g.fx.on(level).snow(x, y, froze);
     if (heard) this.g.audio.splat(x, y, froze ? 1 : 0);
   }
 
@@ -295,7 +302,7 @@ export class Shots {
     tmpV.length = 0;
     g.vehicleGrid.queryRadius(mx, my, len / 2 + 2 * M, tmpV);
     for (const v of tmpV) {
-      if (!v.alive || v.flight?.z) continue;
+      if (!v.alive || v.flight?.z || v.level !== s.level) continue;
       const t = intoBox(ax, ay, bx, by, v);
       if (t < 0 || t >= best) continue;
       if (lerpZ(az, bz, t) > 2.2 * M * (v.def.length > 7 ? 1.6 : 1)) continue;
@@ -313,16 +320,17 @@ export class Shots {
     tmpN.length = 0;
     g.npcGrid.queryRadius(s.x, s.y, r, tmpN);
     for (const n of tmpN) {
-      if (!n.active || n.indoor !== '' || n.fling || dist(n.x, n.y, s.x, s.y) > r || !g.world.lineOfSight(s.x, s.y, n.x, n.y)) continue;
+      if (!n.active || n.indoor !== '' || n.level !== s.level || n.fling || dist(n.x, n.y, s.x, s.y) > r || !g.world.lineOfSight(s.x, s.y, n.x, n.y)) continue;
       if (this.onPerson(s, n) === 'froze') froze = true;
     }
     for (const o of g.slots) {
       const p = o.player;
-      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || o.state === 'menu' || o.halted || dist(p.x, p.y, s.x, s.y) > r) continue;
+      if (o.id === s.by || p.vehicle || p.dead || p.indoor !== '' || p.level !== s.level || o.state === 'menu' || o.halted || dist(p.x, p.y, s.x, s.y) > r) continue;
       if (this.onPlayer(s, o) === 'froze') froze = true;
     }
-    for (let k = 0; k < 3; k++) g.fx.snow(s.x + g.fx.rng.range(-r, r) * 0.5, s.y + g.fx.rng.range(-r, r) * 0.5, true);
-    g.fx.ring(s.x, s.y, r, '220,244,255', 0.5);
+    const fx = g.fx.on(s.level);
+    for (let k = 0; k < 3; k++) fx.snow(s.x + fx.rng.range(-r, r) * 0.5, s.y + fx.rng.range(-r, r) * 0.5, true);
+    fx.ring(s.x, s.y, r, '220,244,255', 0.5);
     return froze;
   }
 
@@ -370,9 +378,9 @@ export class Shots {
   /** Whether a shot of `s`'s can hit this person or player at all, else it flies on past them (the help aiming asks the same). */
   mayHit(s: Whose, o: Npc | Slot): boolean {
     // an officer's frost is for the one they chase: it passes everyone else on the street
-    if (!('player' in o)) return o.active && o.indoor === '' && !s.byNpc && !o.fling;
+    if (!('player' in o)) return o.active && o.indoor === '' && o.level === s.level && !s.byNpc && !o.fling;
     const p = o.player;
-    return o.id !== s.by && !p.vehicle && !p.dead && p.indoor === '' && o.state !== 'menu' && !o.halted && this.mayChill(s, o);
+    return o.id !== s.by && !p.vehicle && !p.dead && p.indoor === '' && p.level === s.level && o.state !== 'menu' && !o.halted && this.mayChill(s, o);
   }
 
   /** Whether this shot may chill this player (else it flies on past them): an officer's, the one they chase; another player's, when both play with ice and are not teammates in freeze tag. */
@@ -408,7 +416,7 @@ export class Shots {
 }
 
 /** A shot of `def` as it leaves the hand at (x, y) for (tx, ty, tz), turned `off` radians aside (a pellet's spread). */
-function launch(id: number, def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, tz: number | undefined, off: number, born: number): Shot {
+function launch(id: number, def: ThrowerDef, x: number, y: number, tx: number, ty: number, by: number, byNpc: number, level: number, tz: number | undefined, off: number, born: number): Shot {
   const speed = def.speed * M,
     hand = FROST.hand * M;
   const d = Math.min(Math.max(dist(x, y, tx, ty), 2 * M), def.range * M);
@@ -417,7 +425,7 @@ function launch(id: number, def: ThrowerDef, x: number, y: number, tx: number, t
   const a = Math.atan2(ty - y, tx - x) + off,
     up = thrown ? lob(d, dz, speed) : Math.atan2(dz, d);
   return {
-    id, def, by, byNpc, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
+    id, def, by, byNpc, level, x, y, z: hand, vx: Math.cos(a) * Math.cos(up) * speed, vy: Math.sin(a) * Math.cos(up) * speed, vz: Math.sin(up) * speed,
     px: x, py: y, pz: hand, ox: x, oy: y, left: def.range * M * 1.3, born,
   };
 }

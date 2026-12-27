@@ -126,7 +126,8 @@ export class Anchors {
       const q = this.w.pushOutOfBuildings(p.x, p.y, 1.2 * M);
       return { x: q.x, y: q.y, angle: 0, label: name(q.x, q.y) };
     }
-    const inPlay = (e: NavEdge): boolean => this.w.inBounds((e.from.x + e.to.x) / 2, (e.from.y + e.to.y) / 2, 6 * M);
+    // on the ground: nothing is put on a bridge's deck, which lies over the street a place is on
+    const inPlay = (e: NavEdge): boolean => e.road.level === 0 && this.w.inBounds((e.from.x + e.to.x) / 2, (e.from.y + e.to.y) / 2, 6 * M);
     let hit =
       mode === 'yard'
         ? this.w.nav.nearestEdge(p.x, p.y, 260 * M, (e) => inPlay(e) && e.road.cls === 'service' && e.from.core && e.to.core)
@@ -136,7 +137,7 @@ export class Anchors {
       hit = this.w.nav.nearestEdge(p.x, p.y, 2000 * M, (e) =>
         inPlay(e) && e.from.core && e.to.core && (mode === 'yard' || (e.road.cls !== 'trunk' && e.road.cls !== 'link' && e.road.cls !== 'track')));
     }
-    if (!hit) hit = this.w.nav.nearestEdge(p.x, p.y, 4000 * M);
+    if (!hit) hit = this.w.nav.nearestEdge(p.x, p.y, 4000 * M, (e) => e.road.level === 0);
     if (!hit) return { x: p.x, y: p.y, angle: 0, label: name(p.x, p.y) };
     const e = hit.edge;
     const angle = Math.atan2(e.dirY, e.dirX);

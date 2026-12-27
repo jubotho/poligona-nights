@@ -17,10 +17,14 @@ export function stitchRoadIslands(w: WorldMap): void {
   let synthetic = -5_000_000;
   for (let round = 0; round < 6; round++) {
     const g = NavGraph.fromRoads(w.roads, (r) => (r as Road).drivable);
+    // only the ground is joined: a road end on a bridge's deck is not near the street under it
+    const onDeck = new Set<number>();
+    for (const r of w.roads) if (r.drivable && r.level > 0) for (const id of r.nodeIds) onDeck.add(id);
+    for (const r of w.roads) if (r.drivable && r.level === 0) for (const id of r.nodeIds) onDeck.delete(id);
     const cands: { id: number; x: number; y: number; comp: number; hit: NonNullable<ReturnType<NavGraph['nearestEdge']>> }[] = [];
     for (const n of g.nodes) {
-      if (n.comp === g.mainComp || !inExtent(w, n.x, n.y)) continue;
-      const hit = g.nearestEdge(n.x, n.y, 45 * M, (e) => e.from.comp === g.mainComp);
+      if (n.comp === g.mainComp || onDeck.has(n.id) || !inExtent(w, n.x, n.y)) continue;
+      const hit = g.nearestEdge(n.x, n.y, 45 * M, (e) => e.from.comp === g.mainComp && e.road.level === 0);
       if (hit && !w.segmentBlocked(n.x, n.y, hit.x, hit.y)) cands.push({ id: n.id, x: n.x, y: n.y, comp: n.comp, hit });
     }
     if (cands.length === 0) return;
@@ -59,7 +63,7 @@ export function stitchRoadIslands(w: WorldMap): void {
       w.roads.push({
         id: w.roads.length, osmId: synthetic--, highway: 'service', cls: 'service', name: '', pts,
         nodeIds: [c.id, targetId], oneway: false, lanes: 2, laneWidth: 2.6 * M, width: 5.6 * M, drivable: true,
-        traffic: false, foot: false, construction: false, unpaved: false, bridge: false, service: 'connector', speed: 6 * M, rank: 3,
+        traffic: false, foot: false, construction: false, unpaved: false, bridge: false, level: 0, service: 'connector', speed: 6 * M, rank: 3,
         length: dist(c.x, c.y, target.x, target.y), bbox: bboxOf(pts),
       });
     }

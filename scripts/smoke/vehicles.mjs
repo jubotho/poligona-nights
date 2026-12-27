@@ -436,7 +436,7 @@ export async function vehicles(ctx) {
     me.arsenal.give('snowbomb');
     // along the way found clear above, a few metres off
     const a = p.lookYaw;
-    g.shots.fire(me.arsenal.def, p.x, p.y, p.x + Math.cos(a) * 7 * M, p.y + Math.sin(a) * 7 * M, me.id, 0);
+    g.shots.fire(me.arsenal.def, p.x, p.y, p.x + Math.cos(a) * 7 * M, p.y + Math.sin(a) * 7 * M, me.id, 0, p.level);
     for (let i = 0; i < 60 * 3 && !g.ice.list.length; i++) g.step(1 / 60);
     return { patches: g.ice.list.length, thrown: window.__me.stats.n['frost.thrown'] ?? 0 };
   });
@@ -445,4 +445,44 @@ export async function vehicles(ctx) {
   await shot('2h-ice');
   check('frost: a snow bomb on the ground leaves a patch of ice, drawn there', iced2.patches > 0 && drawnIce > 0, JSON.stringify({ iced2, drawnIce }));
   await game(() => { window.__game.ice.reset(); window.__me.arsenal.held = 'snowball'; });
+
+  // ---- a bridge is a level of its own: a car driven onto it at its end is up on its deck, and passes over a car on the street under it
+  const bridge = await game(() => {
+    const g = window.__game, M = 14;
+    const deck = g.world.roads.filter((r) => r.level > 0 && r.ends[0].to === 0 && r.length > 80 * M).sort((a, b) => b.length - a.length)[0];
+    if (!deck) return null;
+    const [a, b] = deck.pts, len = Math.hypot(b.x - a.x, b.y - a.y), dx = (b.x - a.x) / len, dy = (b.y - a.y) / len;
+    const quiet = (x, y) => { for (const o of g.vehicles) if (o !== car && o !== under && Math.hypot(o.x - x, o.y - y) < 30 * M) o.alive = false; };
+    let under = null;
+    // from 12 m before its end, along it
+    const car = g.spawnVehicle('golf', a.x - dx * 12 * M, a.y - dy * 12 * M, Math.atan2(dy, dx));
+    // the bridge may be far from the player: the traffic does not take these two off the streets
+    car.persistent = true;
+    const before = car.level;
+    let i = 1, driven = 0;
+    for (let k = 0; k < 60 * 12 && driven < 60 * M && i < deck.pts.length; k++) {
+      const t = deck.pts[i], d = Math.hypot(t.x - car.x, t.y - car.y);
+      if (d < 4 * M) { i++; continue; }
+      car.vx = ((t.x - car.x) / d) * 14 * M;
+      car.vy = ((t.y - car.y) / d) * 14 * M;
+      quiet(car.x, car.y);
+      g.step(1 / 60);
+      driven += 14 * M / 60;
+    }
+    const on = car.level;
+    // a car on the street right under it, and the one on the deck driven back and forth over it
+    car.vx = car.vy = 0;
+    under = g.spawnVehicle('golf', car.x, car.y, car.angle + 1.2);
+    under.persistent = true;
+    const at = { x: under.x, y: under.y };
+    for (let k = 0; k < 120; k++) { quiet(car.x, car.y); g.step(1 / 60); }
+    const out = { before, on, far: Math.round(Math.hypot(car.x - window.__me.player.x, car.y - window.__me.player.y) / M), alive: car.alive, still: Math.hypot(under.x - at.x, under.y - at.y) / M, dents: car.dents.length + under.dents.length, under: under.level };
+    car.alive = under.alive = false;
+    return out;
+  });
+  check(
+    'a car driven onto a bridge at its end is up on its deck, and a car on the street under it is not in its way',
+    !!bridge && bridge.before === 0 && bridge.on > 0 && bridge.under === 0 && bridge.still < 0.05 && bridge.dents === 0,
+    JSON.stringify(bridge),
+  );
 }

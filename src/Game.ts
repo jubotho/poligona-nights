@@ -369,11 +369,12 @@ export class Game {
     for (const n of this.npcs) if (n.active) this.npcGrid.insert(n, n.x - n.radius, n.y - n.radius, n.x + n.radius, n.y + n.radius);
   }
 
-  /** `owner`: the player it is there for (`Entity.owner`). */
-  spawnVehicle(defId: string, x: number, y: number, angle: number, opts: { color?: string; tag?: string; owner?: number } = {}): Vehicle {
+  /** `owner`: the player it is there for (`Entity.owner`). `level`: the deck of a bridge it is put on (`Entity.level`), else the ground. */
+  spawnVehicle(defId: string, x: number, y: number, angle: number, opts: { color?: string; tag?: string; owner?: number; level?: number } = {}): Vehicle {
     const def = getVehicle(defId);
     const v = new Vehicle(this.newId(), def, opts.color ?? this.rng.pick(def.colors));
     v.place(x, y, angle);
+    v.level = opts.level ?? 0;
     v.tag = opts.tag ?? '';
     v.owner = opts.owner ?? 0;
     this.vehicles.push(v);
@@ -383,19 +384,23 @@ export class Game {
   }
 
   /** Make room for a scripted car: ambient cars on the spot are removed. */
-  clearSpot(x: number, y: number): void {
+  clearSpot(x: number, y: number, level = 0): void {
     for (const o of this.vehicleGrid.queryRadius(x, y, 12 * M)) {
-      if (dist(o.x, o.y, x, y) > Math.max(5.5 * M, o.halfL)) continue;
+      if (o.level !== level || dist(o.x, o.y, x, y) > Math.max(5.5 * M, o.halfL)) continue;
       // a lorry goes as one: clearing its trailer takes its tractor (and the trailer follows it)
       const v = o.towedById ? (this.vehicles.find((t) => t.id === o.towedById) ?? o) : o;
       if (v.driver !== 'player' && !v.persistent) v.alive = false;
     }
   }
 
-  spawnNpc(typeId: string, x: number, y: number, opts: { angle?: number; tag?: string; character?: string; owner?: number } = {}): Npc {
+  /** `beside`: the car they get out of, or whoever they are put next to: they are on its level (a bridge's deck) while they stand on its deck. */
+  spawnNpc(typeId: string, x: number, y: number, opts: { angle?: number; tag?: string; character?: string; owner?: number; beside?: { level: number } } = {}): Npc {
     const n = new Npc(this.newId(), getNpcType(typeId), this.rng);
-    const p = this.world.pushOutOfBuildings(x, y, n.radius + 2);
+    const level = opts.beside?.level ? this.world.decks.beside(opts.beside.level, x, y) : 0;
+    // what is mapped under a deck is no wall to someone on it
+    const p = level ? { x, y } : this.world.pushOutOfBuildings(x, y, n.radius + 2);
     n.place(p.x, p.y, opts.angle ?? this.rng.range(0, Math.PI * 2));
+    n.level = level;
     n.tag = opts.tag ?? '';
     n.character = opts.character ?? '';
     n.owner = opts.owner ?? 0;

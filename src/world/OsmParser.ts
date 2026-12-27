@@ -4,6 +4,8 @@ import { ROAD_WIDTHS } from '../data/roadWidths';
 import { MAP_BBOX, project, projectBBox } from './GeoProjection';
 import { cleanRing, CLIP_MARGIN, clipPolyline, isClosed, linkCrossings, newNodeId } from './osmGeometry';
 import { classifyArea, classifyBuilding, defaultLevels, levelHeight, ROAD_SPECS, skipWay, UNPAVED_SURFACES } from './osmTags';
+import { deckLevel, setDeckEnds } from './roadLevels';
+import type { DeckEnd } from './roadLevels';
 
 // ------------------------------------------------------------------ raw OSM
 export interface OsmElement {
@@ -46,6 +48,14 @@ export interface Road {
   /** Bare ground rather than tarmac (from the street data, or spotted in the aerial photos). */
   unpaved: boolean;
   bridge: boolean;
+  /**
+   * 0: on the ground. 1 and up: the deck of a bridge cars drive on, a higher one over a
+   * lower (`world/roadLevels.ts`). A level is a world of its own: what is on one never
+   * meets what is on another, and streets of two levels that cross do not join.
+   */
+  level: number;
+  /** A deck's first and last end (absent on the ground): where it is come onto and left. */
+  ends?: [DeckEnd, DeckEnd];
   service: string;
   /** Speed limit in px/s used by AI drivers. */
   speed: number;
@@ -163,6 +173,7 @@ function buildRoads(el: OsmElement, extent: AABB, roads: Road[]): void {
       construction,
       unpaved: UNPAVED_SURFACES.has(tags.surface ?? ''),
       bridge: tags.bridge === 'yes' || tags.bridge === 'viaduct',
+      level: deckLevel(tags, spec.drivable),
       service: tags.service ?? '',
       speed: spec.speed * M,
       rank: spec.rank,
@@ -245,6 +256,7 @@ export function parseOsm(data: OsmData): ParsedMap {
     }
   }
   linkCrossings(map.roads);
+  setDeckEnds(map.roads);
   // big zones first, details last
   map.areas.sort((a, b) => a.rank - b.rank || b.area - a.area);
   return map;

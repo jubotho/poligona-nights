@@ -48,7 +48,8 @@ and if that fails too it generates a procedural district.
 ### The map
 
 The world is built once, by the bake (`npm run bake-map`: streets joined into one
-network, parking, street lamps), and cut into cells 400 m a side: `index.json` and one
+network, each bridge's deck a level of its own with the ends it is come onto, parking,
+street lamps), and cut into cells 400 m a side: `index.json` and one
 file a cell. The game server reads them all; a player's browser asks our server
 (`/api/map/...`) only for the cells round its player and lets go of the ones left
 behind, so the map can grow to a city without the page growing with it.
@@ -62,6 +63,10 @@ npm run fetch-map -- --area city   # its streets, in pieces, a pause between; ev
 NODE_OPTIONS=--max-old-space-size=12000 npm run bake-map -- --area city
 AWS_PROFILE=poligona npm run push-map   # to S3; the machine switches to it within a minute
 ```
+
+What the bake works out lives only in the bake: after a change to it (as when bridges
+became levels) bake the wide map again and push it, or the sites that play on it keep the
+old world. A newer bake can be read by the game before the change, so push it first.
 
 All of Sofia inside the ring road (327 km², 82 000 streets, 102 000 buildings) is 2134
 cells, 58 MB (20 MB compressed); the bake takes 10 s and wants 3 GB of memory, the game
