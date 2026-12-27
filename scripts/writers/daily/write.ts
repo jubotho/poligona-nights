@@ -19,16 +19,35 @@ import type { Ledger } from './ledger';
 import { playThrough } from './play';
 import { cityLines, linesOf, wordProblems } from './words';
 
-export const MODEL = 'claude-opus-5-6';
-/** Dollars a million tokens. */
-const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
+/** The models the paper may be written or read by, each with its price: dollars a million tokens. */
+const MODELS = {
+  'claude-opus-5-6': { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+};
+type Price = (typeof MODELS)[keyof typeof MODELS];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+/** Who does one of the paper's jobs: the model, and how hard it tries. */
+export interface Hand {
+  model: keyof typeof MODELS;
+  effort: (typeof EFFORTS)[number];
+}
+/** Who an answer is paid for: the writer's conversation, or the editor's reading of a hand-in. */
+type Who = 'writer' | 'editor';
+/** The paper's own hands. Nearly all the money is the writer's; the editor reads only the finished text. */
+export const HANDS: Record<Who, Hand> = { writer: { model: 'claude-opus-5-6', effort: 'high' }, editor: { model: 'claude-opus-5-6', effort: 'high' } };
+/** A hand as a trial names it, `<model>:<effort>` (`DAILY_WRITER`, `DAILY_EDITOR`); the paper's own when none is named. */
+export function handOf(who: Who, named?: string): Hand {
+  if (!named) return HANDS[who];
+  const [model, effort] = named.split(':');
+  const hand = { model, effort } as Hand;
+  if (!(hand.model in MODELS) || !EFFORTS.includes(hand.effort)) throw new Error(`the ${who} "${named}": one of ${Object.keys(MODELS).join(', ')}, then ":" and one of ${EFFORTS.join(', ')}`);
+  return hand;
+}
 /** Turns of the conversation, issues handed in, and problems told at once. */
 const MOST = { turns: 60, handed: 10, told: 40 };
 // a request the model's safeguards decline is answered by another model instead of ending the night
 const FALLBACK = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } satisfies Partial<Anthropic.Beta.Messages.MessageCreateParams>;
 
-/** Who an answer is paid for: the writer's conversation, or the editor's reading of a hand-in. */
-type Who = 'writer' | 'editor';
 /** What an issue cost, by who was asked: dollars, and how many answers. */
 export type Bill = Record<Who, { cost: number; answers: number }>;
 export interface Written {
@@ -48,13 +67,15 @@ export interface Desk {
   yesterday?: DailyIssue;
   /** The points the city needs for its goal of this issue (`cityGoalFor`). */
   goal: number;
+  /** Other hands than the paper's own, for a trial. */
+  hands?: Partial<Record<Who, Hand>>;
   money: Pick<Ledger, 'reserve'>;
   log(line: string): void;
 }
 
 type Tokens = Pick<Anthropic.Beta.Messages.BetaUsage, 'input_tokens' | 'output_tokens' | 'cache_creation_input_tokens' | 'cache_read_input_tokens'>;
-const priced = (u: Tokens): number =>
-  (u.input_tokens * PRICE.input + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead + u.output_tokens * PRICE.output) / 1e6;
+const priced = (u: Tokens, p: Price): number =>
+  (u.input_tokens * p.input + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite + (u.cache_read_input_tokens ?? 0) * p.cacheRead + u.output_tokens * p.output) / 1e6;
 
 const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
@@ -112,20 +133,25 @@ function lookUp(input: unknown, city: City): string {
 
 const told = (problems: string[]): string => `Not accepted. Mend this and hand in all five again:\n${problems.slice(0, MOST.told).map((p) => `- ${p}`).join('\n')}`;
 
-/** An answer's cost: of every model that ran for it, one that declined it too. */
-const cost = (u: Anthropic.Beta.Messages.BetaUsage): number => {
+/** An answer's cost: of every model that ran for it, one that declined it too (counted at the asked model's price). */
+const cost = (u: Anthropic.Beta.Messages.BetaUsage, p: Price): number => {
   const runs = (u.iterations ?? []) as Tokens[];
-  return Math.max(priced(u), runs.reduce((sum, r) => sum + priced(r), 0));
+  return Math.max(priced(u, p), runs.reduce((sum, r) => sum + priced(r, p), 0));
 };
 /** The most a request may cost: all of its text written to the cache anew, and every token it may answer. */
-const worst = (params: { max_tokens: number }): number => ((JSON.stringify(params).length / 2) * PRICE.cacheWrite + params.max_tokens * PRICE.output) / 1e6;
+const worst = (params: { max_tokens: number }, p: Price): number => ((JSON.stringify(params).length / 2) * p.cacheWrite + params.max_tokens * p.output) / 1e6;
 
-/** One answer of the API, whole; its cost is counted before anything is made of it, and told in the log. */
+/** The hand that does a job at this desk. */
+export const handAt = (desk: Pick<Desk, 'hands'>, who: Who): Hand => desk.hands?.[who] ?? HANDS[who];
+
+/** One answer of the API, whole, from the hand whose job it is; its cost is counted before anything is made of it, and told in the log. */
 async function ask(desk: Desk, bill: Bill, who: Who, params: Omit<Anthropic.Beta.Messages.MessageCreateParamsStreaming, 'model' | 'stream' | 'betas' | 'fallbacks'>): Promise<Anthropic.Beta.Messages.BetaMessage> {
-  const settle = desk.money.reserve(worst(params));
-  const m = await desk.client.beta.messages.stream({ model: MODEL, ...FALLBACK, ...params }).finalMessage();
+  const { model, effort } = handAt(desk, who),
+    price = MODELS[model];
+  const settle = desk.money.reserve(worst(params, price));
+  const m = await desk.client.beta.messages.stream({ model, ...FALLBACK, ...params, output_config: { ...params.output_config, effort } }).finalMessage();
   const u = m.usage,
-    paid = cost(u);
+    paid = cost(u, price);
   settle(paid);
   bill[who].cost += paid;
   bill[who].answers++;
@@ -146,7 +172,6 @@ async function edit(desk: Desk, bill: Bill, issue: DailyIssue): Promise<string[]
     max_tokens: 24_000,
     system: EDITOR,
     output_config: {
-      effort: 'high',
       format: {
         type: 'json_schema',
         schema: {
@@ -237,7 +262,6 @@ export async function writeIssue(desk: Desk): Promise<Written> {
       max_tokens: 40_000,
       cache_control: { type: 'ephemeral' },
       system: WRITER,
-      output_config: { effort: 'high' },
       tools: TOOLS,
       messages,
     });
