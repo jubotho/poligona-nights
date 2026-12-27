@@ -2,7 +2,9 @@
  * The program plays a mission of the paper through, alone in the whole city, before anyone
  * else does: it goes where each step sends it, talks, takes the picture, finds the thing,
  * follows the car, and the mission must complete. What a step's time allows is measured
- * against the way there. It jumps from place to place, so a mission takes seconds.
+ * against the way there. It jumps from place to place, so a mission takes seconds. A mission
+ * that branches is played once for every way through it (`questWays`): each answer given,
+ * each rule broken and forgiven.
  */
 import { AudioSynth } from '../../../src/core/AudioSynth';
 import { InputManager } from '../../../src/core/InputManager';
@@ -14,7 +16,10 @@ import type { Vehicle } from '../../../src/entities/Vehicle';
 import { Game } from '../../../src/Game';
 import type { Slot } from '../../../src/game/Slot';
 import { vehicleClass } from '../../../src/game/StoryHost';
+import { questWays } from '../../../src/systems/quest/ways';
+import type { QuestWay } from '../../../src/systems/quest/ways';
 import type { AnchorSpec } from '../../../src/world/WorldMap';
+import { BRANCHING } from './brief';
 import type { City } from './city';
 
 const STEP = 1 / 60;
@@ -24,8 +29,21 @@ const PACE = { foot: 3, car: 8, start: 20 };
 const LONGEST = { quick: 5_000, drive: 25_000, person: 25_000, riddle: 15_000, big: 40_000 };
 const SECONDS = 420;
 
-/** Plays it; what is wrong with it, in English for the writer (nothing: it was completed). */
+/** Plays it, every way through it; what is wrong with it, in English for the writer (nothing: each was completed). */
 export function playThrough(m: DailyMission, city: City): string[] {
+  const out: string[] = [];
+  for (const spec of placesOf(m)) if (!city.reachable(spec)) out.push(`${m.kind}: nobody can come to ${label(city, spec)} (in a wall, or no road near): another place, snap or dist`);
+  if (out.length) return out;
+  const { ways, more } = questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways);
+  if (more) return [`${m.kind}: more than ${BRANCHING.ways} ways through it: fewer answers that note something, fewer orElse`];
+  // a problem of every way is told once; one of some ways, with what was noted on them
+  const found = new Map<string, QuestWay[]>();
+  for (const way of ways) for (const p of playWay(m, city, way)) found.set(p, [...(found.get(p) ?? []), way]);
+  return [...found].map(([p, on]) => (on.length === ways.length ? p : `${p} [on the way where ${on.map((w) => (w.facts.length ? `${w.facts.join(' and ')} was noted` : 'nothing was noted')).join(', and where ')}]`));
+}
+
+/** Plays one way through it. */
+function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
   const g = new Game(city.world, new AudioSynth(), 7);
   const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
   g.resetWorld();
@@ -33,40 +51,46 @@ export function playThrough(m: DailyMission, city: City): string[] {
   const q = m.quest;
   const out: string[] = [];
   let ended = '';
-  s.bus.on('QUEST_COMPLETED', (e) => void (e.quest === q.id && (ended = 'completed')));
+  s.bus.on('QUEST_COMPLETED', (e) => void (e.quest === q.id && (ended = `completed${e.ending ? `, with the ending ${e.ending}` : ''}`)));
   s.bus.on('QUEST_FAILED', (e) => void (e.quest === q.id && (ended = `failed: ${e.reason}`)));
-
-  for (const spec of placesOf(m)) if (!city.reachable(spec)) out.push(`${m.kind}: nobody can come to ${label(city, spec)} (in a wall, or no road near): another place, snap or dist`);
-  if (out.length) return out;
 
   s.quests.offer(q);
   for (const d of m.dialogs ?? []) s.dialog.add(d);
   if (!s.story.begin(q.id)) return [`${m.kind}: the game does not start it`];
 
-  let way = 0,
-    needed = 0;
+  let metres = 0,
+    needed = 0,
+    broke = false;
   // the first place is come to from anywhere: only what follows is measured
   let from: { x: number; y: number } | null = null;
-  for (let i = 0; i < q.steps.length && !ended; i++) {
+  for (const { index: i } of way.steps) {
+    if (ended) break;
     const step = q.steps[i]!;
     const where = `${m.kind} step ${i} ${step.type}`;
     if (s.quests.active?.index !== i) return [...out, `${where}: the step before it did not end where it should`];
+    // what this way breaks, as the step begins
+    if (way.broke && !broke && i >= (q.fragile?.from ?? 0)) {
+      broke = true;
+      s.quests.slip('broken');
+    }
+    if (way.slips.includes(i)) s.quests.slip(step.within !== undefined ? 'late' : 'fast');
     const legs = goals(step, s, city);
     let leg = 0;
     for (const p of legs) {
       if (from) leg += dist(from.x, from.y, p.x, p.y) / M;
       from = p;
     }
-    way += leg;
+    metres += leg;
     const time = PACE.start + leg / (step.onFoot ? PACE.foot : PACE.car) + (step.type === 'WAIT_AT' || step.type === 'LOOK_AT' ? (step.seconds ?? 0) : 0) + (step.type === 'FIND_ITEM' || step.hidden ? 90 : 0);
     needed += time;
     if (step.within !== undefined && step.within < time) out.push(`${where}: within ${step.within} s is too short, its way of ${Math.round(leg)} m needs ${Math.ceil(time)} s or more`);
     if (step.onFoot && leg > 1200) out.push(`${where}: ${Math.round(leg)} m on foot is too far (1200 at most)`);
-    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i);
+    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i, way.picks[i] ?? []);
     if (why) return [...out, `${where}: ${why}`];
   }
-  if (ended !== 'completed') out.push(`${m.kind}: played to its end it was ${ended || 'not over'}`);
-  if (way > LONGEST[m.kind]) out.push(`${m.kind}: ${Math.round(way)} m between its places in all, ${LONGEST[m.kind]} at most for this kind`);
+  const wanted = `completed${way.ending ? `, with the ending ${way.ending}` : ''}`;
+  if (ended !== wanted) out.push(`${m.kind}: played to its end it was ${ended || 'not over'}, not ${wanted}`);
+  if (metres > LONGEST[m.kind]) out.push(`${m.kind}: ${Math.round(metres)} m between its places in all, ${LONGEST[m.kind]} at most for this kind`);
   if (q.limit !== undefined && q.limit < needed + 60) out.push(`${m.kind}: limit ${q.limit} s is too short, it needs ${Math.ceil(needed + 60)} s or more`);
   return out;
 }
@@ -76,7 +100,7 @@ const label = (city: City, spec: AnchorSpec): string => `"${city.world.resolveAn
 function placesOf(m: DailyMission): AnchorSpec[] {
   return m.quest.steps.flatMap((s) => [
     ...(s.at ? [s.at] : []), ...(s.stops ?? []),
-    ...[...(s.onStart ?? []), ...(s.onDone ?? [])].flatMap((a) => ('at' in a && a.do !== 'intel' ? [a.at] : [])),
+    ...[...(s.onStart ?? []), ...(s.onDone ?? []), ...(s.orElse ?? [])].flatMap((a) => ('at' in a && a.do !== 'intel' ? [a.at] : [])),
   ]);
 }
 
@@ -94,8 +118,8 @@ function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number 
   return [...(step.at ? [at(step.at)] : []), ...(step.stops ?? []).map(at)];
 }
 
-/** Does one step; why it cannot be done, else null. */
-function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean): string | null {
+/** Does one step; why it cannot be done, else null. `picks`: the answers to give in its talk, in order (the first, when they run out). */
+function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, picks: number[]): string | null {
   const g = s.g;
   /** The game goes on until `done` (or the step is over), at most so many seconds. */
   const play = (seconds: number, done: () => boolean = () => false): boolean => {
@@ -165,12 +189,13 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean): s
       if (!play(3, () => s.story.tagged(step.tag).exists)) return `nobody tagged '${step.tag}' stands anywhere`;
       const n = s.story.tagged(step.tag);
       walk(n.x + 1.2 * M, n.y);
+      let asked = 0;
       for (let i = 0; i < 60 * 40 && !over(); i++) {
         if (!s.dialog.active) {
           const o = s.story.tagged(step.tag);
           s.player.place(o.x + 1.2 * M, o.y, 0);
           s.interaction.interact();
-        } else if (s.dialog.choices.length && !s.dialog.typing) s.dialog.choose(0);
+        } else if (s.dialog.choices.length && !s.dialog.typing) s.dialog.choose(picks[asked++] ?? 0);
         else s.dialog.advance();
         g.step(STEP);
       }

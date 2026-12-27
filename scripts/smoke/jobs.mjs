@@ -431,4 +431,58 @@ export async function jobs(ctx) {
   check('the lost cat: two neighbours asked, each saying their line, then found and brought back', games.cat?.talks.length === 2 && games.cat.talks.every((t) => t.dialog.includes('.say') && t.text.length > 20) && games.cat.search === 'FIND_ITEM' && games.cat.done, JSON.stringify(games.cat));
   check('a taxi to follow: it waits for a driver, then drives itself to where it was going', games.taxi?.waited && games.taxi.drove > 50 && games.taxi.left < 15 && games.taxi.next === 'GO_TO_LOCATION', JSON.stringify(games.taxi));
   check('a race: the count beside the rival, it drives off, the first at the finish wins', /^\d…$/.test(games.race?.count ?? '') && games.race.off > 20 && games.race.won, JSON.stringify(games.race));
+
+  // ---- a quest that branches: the second answer of a talk leads to its own step and its own ending
+  const fork = await game(() => {
+    const g = window.__game, me = window.__me;
+    if (me.quests.active) me.quests.fail('');
+    const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+    me.player.place(home.x, home.y, 0);
+    const here = { kind: 'near', of: { kind: 'landmark', name: 'кв. Полигона', snap: 'none' }, dist: 4, bearing: 90, snap: 'open' };
+    me.dialog.add({
+      id: 'smoke.fork', start: 'a',
+      nodes: {
+        a: { speaker: 'lelya_maria', text: 'Виждал ли си Ники?', choices: [{ label: 'На игрището е', tone: 'accept', effects: [{ do: 'note', fact: 'told' }] }, { label: 'Не съм', tone: 'ask', next: 'b' }] },
+        b: { speaker: 'lelya_maria', text: 'Добре. Ако го видиш, да се прибира.' },
+      },
+    });
+    me.quests.offer({
+      id: 'smoke.fork', title: 'Къде е Ники?', tagline: '', giver: 'lelya_maria', reward: 100, completeText: 'Спаси ме!', failText: '',
+      endings: [{ if: 'told', completeText: 'Намерих го.', reward: 50 }],
+      steps: [
+        { type: 'TALK_TO_NPC', tag: 'smoke_maria', dialog: 'smoke.fork', text: 'Говори с леля Мария', onStart: [{ do: 'spawnNpc', tag: 'smoke_maria', npc: 'civilian', character: 'lelya_maria', at: here }] },
+        { type: 'WAIT_AT', if: 'told', at: here, radius: 30, seconds: 600, text: 'Чакай' },
+        { type: 'WAIT_AT', unless: 'told', at: here, radius: 30, seconds: 1, text: 'Постой при нея' },
+      ],
+    });
+    window.__fork = { ended: null };
+    me.bus.on('QUEST_COMPLETED', (e) => e.quest === 'smoke.fork' && (window.__fork.ended = { ending: e.ending, reward: e.reward }));
+    const begun = me.story.begin('smoke.fork');
+    for (let i = 0; i < 30; i++) g.step(1 / 60);
+    const n = g.npcs.find((o) => o.alive && o.tag === 'smoke_maria' && o.owner === me.id);
+    if (n) {
+      me.player.place(n.x + 1.3 * 14, n.y, Math.PI);
+      me.player.lookYaw = Math.PI;
+    }
+    return { begun, there: !!n };
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.awaitingChoice).catch(() => {});
+  const asked = await game(() => window.__me.dialog.choices.map((c) => c.label));
+  await page.keyboard.press('2');
+  for (let i = 0; i < 10 && (await game(() => window.__me.dialog.active)); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+  }
+  const forked = await game(() => {
+    const g = window.__game, me = window.__me;
+    const line = me.quests.objectiveText();
+    for (let i = 0; i < 240 && me.quests.active; i++) g.step(1 / 60);
+    const out = { line, facts: me.quests.active?.facts ?? null, ended: window.__fork.ended, said: [me.messages.pager?.text ?? '', ...me.messages.queue.map((m) => m.text)] };
+    if (me.quests.active) me.quests.fail('');
+    me.dialog.remove('smoke.fork');
+    return out;
+  });
+  check('a quest that branches: the second answer in a talk leads to that answer\'s step and its own ending', fork.begun && fork.there && asked.length === 2 && forked.line === 'Постой при нея' && forked.ended?.ending === '' && forked.ended.reward === 100 && forked.said.includes('Спаси ме!') && !forked.said.includes('Намерих го.'), JSON.stringify({ fork, asked, forked }));
 }

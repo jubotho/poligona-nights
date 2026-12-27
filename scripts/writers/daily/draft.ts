@@ -12,10 +12,13 @@ import type { AnchorSpec } from '../../../src/world/WorldMap';
 import type { City } from './city';
 import type { News } from './feeds';
 
+/** A talk: what someone says, line after line, and the player's one reply, or a few to choose from. */
 export interface DraftTalk {
   speaker: string;
   lines: string[];
-  answer: string;
+  answer?: string;
+  /** Replies to choose from: each may note a fact in the mission, and be answered back (`then`). */
+  answers?: { say: string; note?: string; then?: string[] }[];
 }
 export interface DraftMission {
   kind: DailyKind;
@@ -31,7 +34,8 @@ export interface DraftMission {
   completeText: string;
   failText: string;
   limit?: number;
-  fragile?: { knocks: number; speed: number; from?: number };
+  fragile?: { knocks: number; speed: number; from?: number; orElse?: unknown[] };
+  endings?: { if: string; completeText: string; reward?: number }[];
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -85,16 +89,23 @@ function toMission(raw: unknown, date: string, news: News[], city: City): { miss
   };
   const steps = write(d.steps, 'steps') as QuestDef['steps'];
   const dialogs = Object.entries(d.talks ?? {}).flatMap(([name, t]): DialogTree[] => {
-    if (!isObj(t) || !Array.isArray(t.lines) || !t.lines.length || t.lines.length > 4) {
-      say(`talks.${name}: { speaker, lines (1 to 4), answer }`);
+    const lines = isObj(t) && Array.isArray(t.lines) ? t.lines : [];
+    type Answer = NonNullable<DraftTalk['answers']>[number];
+    const answers: Answer[] = isObj(t) && Array.isArray(t.answers) ? t.answers : isObj(t) && t.answers === undefined ? [{ say: t.answer! }] : [];
+    if (!lines.length || lines.length > 4 || !answers.length || answers.length > 3 || !answers.every((a) => isObj(a) && (a.then === undefined || (Array.isArray(a.then) && a.then.length <= 2)))) {
+      say(`talks.${name}: { speaker, lines (1 to 4), answer } or { speaker, lines, answers: 2 or 3 of { say, note?, then?: 1 or 2 lines } }`);
       return [];
     }
-    const { speaker, lines, answer } = t;
-    return [{
-      id: `${id}.${name}`,
-      start: 'n0',
-      nodes: Object.fromEntries(lines.map((text, i) => [`n${i}`, i < lines.length - 1 ? { speaker, text, next: `n${i + 1}` } : { speaker, text, choices: [{ label: answer, tone: 'accept' as const }] }])),
-    }];
+    const speaker = t.speaker;
+    const nodes: Record<string, unknown> = {};
+    lines.forEach((text, i) => (nodes[`n${i}`] = { speaker, text, ...(i < lines.length - 1 ? { next: `n${i + 1}` } : {}) }));
+    // the last line asks; what is said back to an answer is its own run of lines
+    (nodes[`n${lines.length - 1}`] as { choices: unknown[] }).choices = answers.map((a, k) => {
+      const back = a.then ?? [];
+      back.forEach((text, i) => (nodes[`a${k}n${i}`] = { speaker, text, ...(i < back.length - 1 ? { next: `a${k}n${i + 1}` } : {}) }));
+      return { label: a.say, tone: k === 0 ? 'accept' : 'ask', ...(back.length ? { next: `a${k}n0` } : {}), ...(a.note !== undefined ? { effects: [{ do: 'note', fact: a.note }] } : {}) };
+    });
+    return [{ id: `${id}.${name}`, start: 'n0', nodes } as unknown as DialogTree];
   });
   if (problems.length || !from) return { mission: null, problems };
   return {
@@ -108,7 +119,8 @@ function toMission(raw: unknown, date: string, news: News[], city: City): { miss
       quest: {
         id, title: d.title, tagline: d.tagline, giver: d.giver, reward: d.reward, steps, completeText: d.completeText, failText: d.failText,
         ...(d.limit !== undefined ? { limit: d.limit } : {}),
-        ...(d.fragile !== undefined ? { fragile: d.fragile } : {}),
+        ...(d.fragile !== undefined ? { fragile: write(d.fragile, 'fragile') as QuestDef['fragile'] } : {}),
+        ...(d.endings !== undefined ? { endings: d.endings } : {}),
       },
     },
   };

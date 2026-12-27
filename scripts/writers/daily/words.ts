@@ -10,11 +10,13 @@ export function linesOf(m: DailyIssue['missions'][number]): [where: string, text
     ['headline', m.headline, LENGTH.headline], ['title', q.title, LENGTH.title], ['tagline', q.tagline, LENGTH.tagline],
     ['completeText', q.completeText, LENGTH.ending], ['failText', q.failText, LENGTH.ending],
   ];
+  for (const e of q.endings ?? []) out.push([`the ending if ${e.if}`, e.completeText, LENGTH.ending]);
+  for (const a of q.fragile?.orElse ?? []) if (a.do === 'message') out.push(['fragile orElse message', a.text, LENGTH.message]);
   q.steps.forEach((s, i) => {
     out.push([`steps[${i}].text`, s.text, LENGTH.objective]);
     (s.clues ?? []).forEach((c, k) => out.push([`steps[${i}].clues[${k}]`, c, LENGTH.clue]));
     for (const spec of [s.at, ...(s.stops ?? [])]) if (spec?.label) out.push([`steps[${i}] label`, spec.label, LENGTH.label]);
-    for (const a of [...(s.onStart ?? []), ...(s.onDone ?? [])]) if (a.do === 'message') out.push([`steps[${i}] message`, a.text, LENGTH.message]);
+    for (const a of [...(s.onStart ?? []), ...(s.onDone ?? []), ...(s.orElse ?? [])]) if (a.do === 'message') out.push([`steps[${i}] message`, a.text, LENGTH.message]);
   });
   for (const d of m.dialogs ?? []) {
     for (const [id, n] of Object.entries(d.nodes)) {

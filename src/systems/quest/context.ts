@@ -45,7 +45,8 @@ export interface QuestHost {
   passengerTags(): string[];
   /** Mark the vehicle the player is driving as the mission vehicle `tag`. */
   claimPlayerVehicle(tag: string): void;
-  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void;
+  /** `said`: the giver's last words (the quest's `completeText` or `failText`, or those of the ending reached). */
+  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string, said: string): void;
 }
 
 export interface QuestMarker {
@@ -83,6 +84,10 @@ export interface ActiveQuest {
   strikes: number;
   /** Extra hint shown under the objective (e.g. "Lose the cops first"). */
   hint: string;
+  /** What was noted in it so far (`{ do: 'note' }`): what its steps' `if` and its `endings` read. */
+  facts: string[];
+  /** The current step's rule was broken and forgiven (`orElse`): it has no clock and no limit any more. */
+  eased: boolean;
   /**
    * In a browser of the shared world: where the game server says this step's marker is and
    * what its place is called. The browser holds only the map round its player, so it never

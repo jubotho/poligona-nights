@@ -1,8 +1,9 @@
-import type { Action } from '../../data/actions';
 import { CHARACTER_BY_ID } from '../../data/characters';
 import type { DialogTree } from '../../data/dialogs';
-import type { QuestDef, QuestStepDef, QuestStepType } from '../../data/quests';
+import type { QuestDef, QuestStepDef, QuestStepType, StepAction } from '../../data/quests';
 import { VEHICLE_BY_ID } from '../../data/vehicles';
+import { factsRead, questWays } from './ways';
+import type { QuestWay } from './ways';
 
 type Thing = 'vehicle' | 'person' | 'pickup';
 
@@ -33,21 +34,44 @@ export const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[]
 /** Said at all: not left out, not an empty text or list, not zero. */
 const given = (x: unknown): boolean => (Array.isArray(x) ? x.length > 0 : typeof x === 'number' ? x > 0 : !!x);
 
-/** What is wrong with a quest's steps. `onStreet`: what stands in the world before it starts (a job's giver). */
+/**
+ * What is wrong with a quest's steps, on every way through it (`ways.ts`): a step of one branch
+ * may not lean on what only another branch put in the world. `onStreet`: what stands in the
+ * world before it starts (a job's giver).
+ */
 export function questProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet: [tag: string, is: Thing][] = []): string[] {
-  const out: string[] = [];
+  const out = new Set<string>();
+  if (!q.steps.length) out.add(`quests: '${q.id}' has no steps`);
+  const { ways, more } = questWays(q, dialogs);
+  if (more) out.add(`quests: '${q.id}' branches too much: ${ways.length} ways through it at most`);
+  for (const way of ways) wayProblems(q, dialogs, onStreet, way, out);
+  if (!more) {
+    const noted = new Set(ways.flatMap((w) => w.facts));
+    for (const f of factsRead(q)) if (!noted.has(f)) out.add(`quests: '${q.id}' reads '${f}', which nothing notes`);
+    for (const e of q.endings ?? []) if (!ways.some((w) => w.ending === e.if)) out.add(`quests: '${q.id}' never comes to its ending '${e.if}' (an ending before it takes its place)`);
+    q.steps.forEach((s, i) => {
+      if (!ways.some((w) => w.steps.some((p) => p.index === i))) out.add(`quests: '${q.id}' step ${i} ${s.type}: is never played`);
+    });
+  }
+  return [...out];
+}
+
+function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet: [tag: string, is: Thing][], way: QuestWay, out: Set<string>): void {
   const things = new Map(onStreet);
-  if (!q.steps.length) out.push(`quests: '${q.id}' has no steps`);
-  q.steps.forEach((s, i) => {
-    const say = (what: string): number => out.push(`quests: '${q.id}' step ${i} ${s.type}: ${what}`);
+  const holds = (c: { if?: string; unless?: string }, facts: string[]): boolean => (c.if === undefined || facts.includes(c.if)) && (c.unless === undefined || !facts.includes(c.unless));
+  for (const played of way.steps) {
+    const i = played.index,
+      s = q.steps[i]!;
+    const say = (what: string): void => void out.add(`quests: '${q.id}' step ${i} ${s.type}: ${what}`);
     const known = (field: string, tag: string | undefined, is?: Thing): void => {
       if (!tag) return;
       const thing = things.get(tag);
       if (!thing) say(`${field} '${tag}' is nothing put in the world before it`);
       else if (is && thing !== is) say(`${field} '${tag}' is a ${thing}, not a ${is}`);
     };
-    const act = (list: Action[] = []): void => {
+    const act = (list: StepAction[] = [], facts: string[]): void => {
       for (const a of list) {
+        if (!holds(a, facts)) continue;
         switch (a.do) {
           case 'spawnVehicle':
           case 'chase':
@@ -74,7 +98,8 @@ export function questProblems(q: QuestDef, dialogs: Record<string, DialogTree>, 
         }
       }
     };
-    act(s.onStart);
+    act(s.onStart, played.start);
+    if (way.slips.includes(i)) act(s.orElse, played.start);
     const target = STEP_TARGETS[s.type];
     for (const group of target.needs) if (!group.some((f) => given(s[f]))) say(`no ${group.join(' or ')}`);
     if ((s.hidden || s.search) && !given(s.at)) say('no at for its ring or its clues');
@@ -88,7 +113,7 @@ export function questProblems(q: QuestDef, dialogs: Record<string, DialogTree>, 
     known('withNpc', s.withNpc, 'person');
     for (const tag of s.protect ?? []) known('protect', tag, 'vehicle');
     if (s.dialog && !dialogs[s.dialog]) say(`no dialog '${s.dialog}'`);
-    act(s.onDone);
-  });
-  return out;
+    if (s.orElse && s.within === undefined && s.maxKmh === undefined) say('orElse with no rule to break: it needs within or maxKmh');
+    act(s.onDone, played.done);
+  }
 }

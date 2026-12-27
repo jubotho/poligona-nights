@@ -19,6 +19,8 @@ import { ACTIONS } from '../src/game/Actions';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
 import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
+import { questProblems } from '../src/systems/quest/check';
+import { questWays } from '../src/systems/quest/ways';
 import { AIRPORTS } from '../src/data/airports';
 import mapArea from '../src/data/mapArea.json';
 import { project, projectBBox } from '../src/world/GeoProjection';
@@ -54,6 +56,7 @@ class FakeHost implements QuestHost {
   }
   runAction(action: Action): void {
     this.actions.push(action);
+    if (action.do === 'note') this.quests?.note(action.fact);
   }
   questPlayer(): typeof this.player {
     return this.player;
@@ -75,9 +78,14 @@ class FakeHost implements QuestHost {
   inPicture(camera: { x: number; y: number }, x: number, y: number): boolean {
     return Math.hypot(camera.x - x, camera.y - y) <= this.seen;
   }
-  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
+  questEnded(quest: QuestDef, result: 'completed' | 'failed', reward: number, reason: string, said: string): void {
     this.ended.push({ id: quest.id, result, reward, reason });
+    this.said = said;
   }
+  /** The giver's last words of the quest that ended last. */
+  said = '';
+  /** Runs a `note` as the game does (the other verbs are only kept in `actions`). */
+  quests: QuestSystem | null = null;
   moveTo(u: number, v: number): void {
     this.player.x = u * 1000;
     this.player.y = v * 1000;
@@ -735,6 +743,140 @@ describe('QuestSystem state machine', () => {
     qs.start('q');
     host.entities.set('car', { exists: true, alive: true, x: 1010, y: 990 });
     expect(qs.marker()).toEqual({ x: 1000, y: 1000, radius: 40 * M, kind: 'place' });
+  });
+});
+
+describe('a quest that branches', () => {
+  let host: FakeHost;
+  beforeEach(() => {
+    host = new FakeHost();
+  });
+  const tick = (qs: QuestSystem, n = 1, dt = 1 / 60): void => {
+    for (let i = 0; i < n; i++) qs.update(dt);
+  };
+  const made = (def: StoryQuestDef): QuestSystem => {
+    const qs = new QuestSystem(host, [def]);
+    host.quests = qs;
+    qs.start(def.id);
+    return qs;
+  };
+  const go = (u: number, extra: Partial<QuestDef['steps'][number]> = {}): QuestDef['steps'][number] => ({ type: 'GO_TO_LOCATION', at: at(u, 0), radius: 5, text: `to ${u}`, ...extra }) as QuestDef['steps'][number];
+  /** Asks, then goes one of two ways, and both meet again at the end. */
+  const secret = quest('secret', [
+    { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'ask', text: 'talk' },
+    go(1, { if: 'told', onDone: [{ do: 'message', from: 'andy', text: 'home' }] }),
+    go(2, { unless: 'told' }),
+    go(3, { onStart: [{ do: 'message', from: 'andy', text: 'thanks', if: 'told' }, { do: 'message', from: 'andy', text: 'phew', unless: 'told' }] }),
+  ], { endings: [{ if: 'told', completeText: 'you told her', reward: 400 }] });
+  const ask: DialogTree = {
+    id: 'ask', start: 'a',
+    nodes: {
+      a: { speaker: 'andy', text: 'Where is he?', choices: [{ label: 'At the garages', tone: 'accept', effects: [{ do: 'note', fact: 'told' }], next: 'b' }, { label: 'No idea', tone: 'decline' }] },
+      b: { speaker: 'andy', text: 'I knew it.' },
+    },
+  };
+
+  it('plays only the steps of the answer given, runs only its actions, and ends as that answer ends', () => {
+    const qs = made(secret);
+    host.entities.set('maria', { exists: true, alive: true, x: 0, y: 0 });
+    qs.note('told'); // the answer's effect, as the talk runs it
+    host.bus.emit('DIALOG_ENDED', { dialog: 'ask', outcome: '' });
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 3'); // the other branch's step is passed over
+    expect(host.actions.filter((a) => a.do === 'message').map((a) => (a as { text: string }).text)).toEqual(['home', 'thanks']);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.ended).toEqual([{ id: 'secret', result: 'completed', reward: 400, reason: '' }]);
+    expect(host.said).toBe('you told her');
+  });
+
+  it('keeps to the plain steps and the plain end when nothing was noted', () => {
+    const qs = made(secret);
+    const ended: string[] = [];
+    host.bus.on('QUEST_COMPLETED', (e) => ended.push(e.ending));
+    host.entities.set('maria', { exists: true, alive: true, x: 0, y: 0 });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'ask', outcome: '' });
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 2');
+    host.moveTo(2, 0);
+    tick(qs);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.ended[0]).toMatchObject({ result: 'completed', reward: 1000 });
+    expect(host.said).toBe('done');
+    expect(ended).toEqual(['']);
+    expect(host.actions.map((a) => (a as { text?: string }).text)).toEqual(['phew']);
+  });
+
+  it('a step whose time runs out goes on with no clock when it says what happens instead', () => {
+    const qs = made(quest('late', [go(1, { within: 10, orElse: [{ do: 'note', fact: 'late' }, { do: 'message', from: 'andy', text: 'come anyway' }], text: 'go, {time}' })], { endings: [{ if: 'late', completeText: 'cold soup' }] }));
+    tick(qs, 60 * 11);
+    expect(qs.active).not.toBeNull();
+    expect(host.actions).toEqual([{ do: 'note', fact: 'late' }, { do: 'message', from: 'andy', text: 'come anyway' }]);
+    tick(qs, 60 * 30);
+    expect(qs.active, 'no clock any more').not.toBeNull();
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.said).toBe('cold soup');
+    expect(host.ended[0]).toMatchObject({ result: 'completed', reward: 1000 });
+  });
+
+  it('a speed limit broken once too often is forgiven the same way, once', () => {
+    const qs = made(quest('tray', [go(9, { maxKmh: 7, orElse: [{ do: 'note', fact: 'spilt' }] }), go(1, { maxKmh: 7 })]));
+    host.player.speed = (20 / 3.6) * M;
+    tick(qs, 60 * 20);
+    expect(qs.active!.facts).toEqual(['spilt']);
+    expect(qs.active!.hint).toBe(''); // no more warnings: the limit is off
+    host.moveTo(9, 0);
+    tick(qs);
+    expect(qs.active!.index).toBe(1);
+    tick(qs, 60 * 20); // the next step has a limit of its own and nothing instead
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.tooFast });
+  });
+
+  it('a fragile load that breaks is forgiven when it says what happens instead', () => {
+    const qs = made(quest('cake', [go(5)], { fragile: { knocks: 0, speed: 4, orElse: [{ do: 'note', fact: 'flat' }] }, endings: [{ if: 'flat', completeText: 'a pancake', reward: 100 }] }));
+    const knock = (): void => host.bus.emit('VEHICLE_HIT', { vehicle: { driver: 'player' } as unknown as Vehicle, speed: 9 });
+    knock();
+    knock();
+    expect(qs.active!.facts).toEqual(['flat']);
+    host.moveTo(5, 0);
+    tick(qs);
+    expect(host.said).toBe('a pancake');
+    expect(host.ended[0]!.reward).toBe(100);
+  });
+
+  it('lists every way through it: the steps played, the answers given, how it ends', () => {
+    const { ways, more } = questWays(secret, { ask });
+    expect(more).toBe(false);
+    expect(ways.map((w) => [w.steps.map((p) => p.index), w.picks, w.ending])).toEqual([
+      [[0, 1, 3], { 0: [0] }, 'told'],
+      [[0, 2, 3], { 0: [1] }, ''],
+    ]);
+    // a rule that may be broken and a load that may break double the ways
+    const both = quest('both', [go(1, { within: 9, orElse: [{ do: 'note', fact: 'late' }] })], { fragile: { knocks: 1, speed: 4, orElse: [{ do: 'note', fact: 'flat' }] } });
+    expect(questWays(both, {}).ways.map((w) => [w.slips, w.broke, w.facts])).toEqual([[[], false, []], [[0], false, ['late']], [[], true, ['flat']], [[0], true, ['flat', 'late']]]);
+    expect(questWays(both, {}, 3).more).toBe(true);
+  });
+
+  it('is checked on every way: what only another branch put in the world, a fact nothing notes, an ending never reached', () => {
+    expect(questProblems(secret, { ask }, [['maria', 'person']])).toEqual([]);
+    const lean = quest('lean', [
+      { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'ask', text: 'talk', onStart: [{ do: 'spawnNpc', tag: 'maria', npc: 'civilian', at: at(0, 0) }] },
+      go(1, { if: 'told', onDone: [{ do: 'spawnNpc', tag: 'niki', npc: 'civilian', at: at(1, 0) }] }),
+      { type: 'TALK_TO_NPC', tag: 'niki', dialog: 'ask', text: 'talk' },
+    ]);
+    expect(questProblems(lean, { ask })).toEqual(["quests: 'lean' step 2 TALK_TO_NPC: tag 'niki' is nothing put in the world before it"]);
+    const typo = quest('typo', [go(1, { if: 'tould' }), go(2)], { endings: [{ if: 'told', completeText: '' }] });
+    expect(questProblems(typo, {})).toEqual([
+      "quests: 'typo' reads 'tould', which nothing notes",
+      "quests: 'typo' reads 'told', which nothing notes",
+      "quests: 'typo' never comes to its ending 'told' (an ending before it takes its place)",
+      "quests: 'typo' step 0 GO_TO_LOCATION: is never played",
+    ]);
   });
 });
 

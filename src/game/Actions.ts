@@ -129,6 +129,9 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   setFlag(s, a) {
     s.story.setTalkFlag(a.flag, a.value);
   },
+  note(s, a) {
+    s.quests.note(a.fact);
+  },
   outcome() {
     // read by DialogSystem when the conversation ends; nothing changes in the world
   },

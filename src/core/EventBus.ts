@@ -52,7 +52,8 @@ export interface GameEvents {
   DIALOG_ENDED: { dialog: string; outcome: string };
   QUEST_STARTED: { quest: string };
   QUEST_STEP_DONE: { quest: string; step: number };
-  QUEST_COMPLETED: { quest: string; reward: number };
+  /** `ending`: which of the quest's `endings` it came to ('' its plain one). */
+  QUEST_COMPLETED: { quest: string; reward: number; ending: string };
   QUEST_FAILED: { quest: string; reason: string };
   CASH_CHANGED: { cash: number; delta: number };
   TIME_OF_DAY_CHANGED: { phase: string };

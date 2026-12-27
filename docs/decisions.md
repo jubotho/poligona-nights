@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-27
 
+**The quest engine grows so that the paper's missions are more fun.** Asked whether the engine
+could do more for them, Claude proposed six things; the owner: "направи и 6те идеи, трябват ни
+яки куестове". In this order: choices with other endings, an investigation (people asked in any
+order, one pointed at), someone who runs or hides, things gathered and carried, people who
+remember what the player did, and one goal the whole city works at together. Each comes as an
+engine change first, then into what the nightly writer may use. A mission that branches has no
+wrong answer: both ways are fun and pay about the same, and a slip may end it another way in
+place of failing (Claude's choice). At least two of an issue's five missions branch.
+
 **The paper's news come from the four newspapers that answer our server.** stolica.bg and
 24chasa.bg refuse the server with a check against programs, though they answer a home line. The
 owner first asked for a browser's user agent, then, told that it is the server's address they

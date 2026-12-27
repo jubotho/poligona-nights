@@ -56,6 +56,11 @@ export type Action =
   | { do: 'bonus'; quest: string; mult: number }
   /** A flag for the current conversation; pair it with `hideIfFlag` on a choice. */
   | { do: 'setFlag'; flag: string; value: string | number | boolean }
+  /**
+   * Notes something in the quest this player is on: what they chose in a talk, what they did or
+   * failed to do. Its steps (`if`, `unless`) and its `endings` read it; it is gone with the quest.
+   */
+  | { do: 'note'; fact: string }
   /** How a conversation ended, reported in `DIALOG_ENDED` (read by DialogSystem itself). */
   | { do: 'outcome'; value: string };
 
