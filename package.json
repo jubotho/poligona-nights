@@ -22,6 +22,7 @@
     "verify": "node scripts/verify.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "fetch-map": "node scripts/fetch-map.mjs",
+    "fetch-entrances": "vite build --ssr scripts/entrances/main.ts --outDir scripts/.cache/entrances-build --emptyOutDir --logLevel warn && node scripts/.cache/entrances-build/main.js",
     "fetch-imagery": "node scripts/fetch-imagery.mjs",
     "build-sounds": "node scripts/sounds/build.mjs",
     "build-radio": "node scripts/radio/build.mjs",

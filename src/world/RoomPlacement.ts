@@ -89,28 +89,47 @@ interface Doorway {
   score: number;
 }
 
-/** What a doorway may be asked for besides: `free`, no other door stands there; `loose`, the room need not fit in the building. */
+/**
+ * What a doorway may be asked for besides: `free`, no other door stands there; `loose`, the room need
+ * not fit in the building; `entrance`, the real door, which this one must be by; `front`, a point its
+ * wall had better look towards (the big street).
+ */
 export interface DoorWants {
   free?: (x: number, y: number) => boolean;
   loose?: boolean;
+  entrance?: Vec2;
+  front?: Vec2;
+}
+/** A door this far (m) along the walls from the real one is still at it. */
+const AT_ENTRANCE = 10;
+/** Looking straight at the big street is worth this many metres nearer the place. */
+const FRONT = 10;
+/** A place this far (m) from a building may still be in it: the map's points are put by hand. */
+const PLACE_REACH = 40;
+
+/** From a point to the nearest wall of a building (world px). */
+export function wallDistance(b: Building, x: number, y: number): number {
+  let best = Infinity;
+  for (let i = 0, n = b.pts.length; i < n; i++) {
+    const a = b.pts[i]!,
+      c = b.pts[(i + 1) % n]!;
+    const t = closestT(x, y, a.x, a.y, c.x, c.y);
+    best = Math.min(best, Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y));
+  }
+  return best;
 }
 
 /** The building a point is in, or the one whose wall is nearest to it. */
-function buildingAt(world: WorldMap, x: number, y: number, reach: number): Building | null {
+export function buildingAt(world: WorldMap, x: number, y: number, reach = PLACE_REACH * M): Building | null {
   let best: Building | null = null,
     bestD = reach;
   for (const b of world.buildingGrid.query(x - reach, y - reach, x + reach, y + reach)) {
     if (b.canopy) continue;
     if (pointInPolygon(x, y, b.pts)) return b;
-    for (let i = 0, n = b.pts.length; i < n; i++) {
-      const a = b.pts[i]!,
-        c = b.pts[(i + 1) % n]!;
-      const t = closestT(x, y, a.x, a.y, c.x, c.y);
-      const d = Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y);
-      if (d < bestD) {
-        bestD = d;
-        best = b;
-      }
+    const d = wallDistance(b, x, y);
+    if (d < bestD) {
+      bestD = d;
+      best = b;
     }
   }
   return best;
@@ -119,13 +138,7 @@ function buildingAt(world: WorldMap, x: number, y: number, reach: number): Build
 /** Nothing mapped stands within `r` of a point: no building, no canopy (a petrol station's roof). */
 function clearOfBuildings(world: WorldMap, x: number, y: number, r: number): boolean {
   for (const b of world.buildingGrid.query(x - r, y - r, x + r, y + r)) {
-    if (pointInPolygon(x, y, b.pts)) return false;
-    for (let i = 0, n = b.pts.length; i < n; i++) {
-      const a = b.pts[i]!,
-        c = b.pts[(i + 1) % n]!;
-      const t = closestT(x, y, a.x, a.y, c.x, c.y);
-      if (Math.hypot(a.x + (c.x - a.x) * t - x, a.y + (c.y - a.y) * t - y) < r) return false;
-    }
+    if (pointInPolygon(x, y, b.pts) || wallDistance(b, x, y) < r) return false;
   }
   return true;
 }
@@ -135,7 +148,7 @@ function clearOfBuildings(world: WorldMap, x: number, y: number, r: number): boo
  * the room must fit inside the building, the pavement in front of the door must be
  * open (no other building or canopy, where the photographed city's roofs and eaves
  * would hang over you), and the door should face a street or a footpath and be near
- * the mapped place. The best of these wins; deterministic, from the map alone.
+ * the mapped place, or by the real door where that is known (`DoorWants`). The best of these wins; deterministic, from the map alone.
  */
 function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: number, ay: number, wants: DoorWants = {}): Doorway | null {
   const box = roomBox(def);
@@ -160,6 +173,8 @@ function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: numbe
       const x = a.x + ux * s * M,
         y = a.y + uy * s * M;
       if (wants.free && !wants.free(x, y)) continue;
+      const real = wants.entrance ? Math.hypot(x - wants.entrance.x, y - wants.entrance.y) / M : 0;
+      if (real > AT_ENTRANCE) continue;
       const room = { def, x, y, rx: -iy, ry: ix, ix, iy } as Room;
       // the whole room inside the building (its outline sampled every metre or so)
       let fits = true;
@@ -174,8 +189,17 @@ function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: numbe
       if (!fits) continue;
       const out = roomToWorld(room, 0, -OUT);
       const open = clearOfBuildings(world, out.x, out.y, 1.2 * M);
-      const road = world.nearestRoad(out.x, out.y, 40 * M);
-      let score = Math.hypot(x - ax, y - ay) / M + (road ? road.dist / M : 40) * 0.5 + (open ? 0 : 60);
+      let score = open ? 0 : 60;
+      if (wants.entrance) score += real;
+      else {
+        const road = world.nearestRoad(out.x, out.y, 40 * M);
+        score += Math.hypot(x - ax, y - ay) / M + (road ? road.dist / M : 40) * 0.5;
+      }
+      if (wants.front) {
+        const fx = wants.front.x - x,
+          fy = wants.front.y - y;
+        score += (FRONT * (fx * ix + fy * iy)) / Math.max(1, Math.hypot(fx, fy));
+      }
       if (def.faces !== undefined) {
         // the outward way as a compass bearing (world x east, y south)
         const bearing = (Math.atan2(-ix, iy) * 180) / Math.PI;
@@ -214,7 +238,7 @@ export function placeRoom(world: WorldMap, def: InteriorDef): Room {
  * fit there, or its door would open into another building. See `DoorWants`.
  */
 export function placeRoomAt(world: WorldMap, def: InteriorDef, at: Vec2, wants: DoorWants): Room | null {
-  const b = buildingAt(world, at.x, at.y, 40 * M);
+  const b = buildingAt(world, at.x, at.y);
   const door = b && chooseDoorway(world, b, def, at.x, at.y, wants);
   if (!door) return null;
   const room = roomAt(def, door);
