@@ -35,6 +35,16 @@ export const GOOGLE_3D = {
   // How sharp the city is (`errorTarget`) depends on how fast the device draws: QUALITY
   // in src/data/quality.ts.
   /**
+   * How often the tiles are gone through (which are shown, which are asked for;
+   * render/three/tilesPace.ts): a pass is a tenth to a quarter of a frame's work, and from one
+   * frame to the next it mostly finds what it found. At most `passes` a second while the view
+   * stands or goes straight on; at once when the view has turned more than `turn` degrees since
+   * the last pass, or gone more than `aside` metres to a side or back (that brings into sight
+   * tiles that were out of it: late, they would be a gap at the edge of the picture); none
+   * while the view stands and no tile has come in.
+   */
+  pace: { passes: { computer: 30, phone: 20 }, turn: 0.25, aside: 0.3 },
+  /**
    * Tiles kept in memory: past `max` the least recently seen are dropped, and those out of
    * view are kept down to `min`. A `min` near `max` keeps the tiles the player has turned
    * away from (with 0.6 GB, swinging the view a little made the city ask for some 200 tiles

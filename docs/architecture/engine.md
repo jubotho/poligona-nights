@@ -56,7 +56,9 @@
    `cacheDays` (30) days (`public/google-tiles-sw.js`; a 404 from our server, a tile its disk never heard of, drops the kept tilesets; tilesets are asked past the HTTP cache, which keeps them only a day), phones too: a phone may hold
    fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. Always show the
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
-   `src/data/quality.ts`.
+   `src/data/quality.ts`; how often they are gone through (never while nothing changed, a
+   few times a second while the view goes straight on, at once when it turns):
+   `GOOGLE_3D.pace`, `render/three/tilesPace.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
    hook (`.githooks/`, set up by `npm install`); never bypass it.
 10. **Smoke when it matters.** The smoke test is big and slow (minutes, one run on the

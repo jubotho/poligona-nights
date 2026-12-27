@@ -10,6 +10,7 @@ import type { WorldMap } from '../../world/WorldMap';
 import type { TileDiag } from '../Diagnostics';
 import { TerrainMap } from './TerrainMap';
 import { TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
+import { TilesPace } from './tilesPace';
 
 /**
  * Google's Photorealistic 3D Tiles: the city on screen, its real blocks, trees and
@@ -57,6 +58,8 @@ export class GoogleTiles3D {
   private readonly credits = new Map<string, number>();
   /** Coarser than the quality step while the tiles in view would fill the memory. */
   private readonly budget = new TileBudget(GOOGLE_3D.budget);
+  /** How often the tiles are gone through. */
+  readonly pace = new TilesPace({ ...GOOGLE_3D.pace, passes: TOUCH_FIRST ? GOOGLE_3D.pace.passes.phone : GOOGLE_3D.pace.passes.computer });
   /** The quality step's screen-space error (pixels), before the budget's factor. */
   private detail = 0;
   /**
@@ -107,6 +110,8 @@ export class GoogleTiles3D {
     tiles.registerPlugin(new ReorientationPlugin({ lat: MAP_CENTER.lat * DEG, lon: MAP_CENTER.lon * DEG, height: MAP_AREA.groundHeight, recenter: true }));
     tiles.setCamera(camera);
     tiles.setResolutionFromRenderer(camera, renderer);
+    // not every frame goes through the tiles: only one that has something to find (tilesPace.ts)
+    tiles.registerPlugin(this.pace);
     const turn = new THREE.Group();
     turn.rotation.y = Math.PI;
     turn.add(tiles.group);
@@ -170,6 +175,7 @@ export class GoogleTiles3D {
     // before the quality step is told, the library's own default stands
     if (!(target > 0) || target === this.tiles.errorTarget) return;
     this.tiles.errorTarget = target;
+    this.pace.hurry();
     this.detailAt = performance.now();
   }
 
