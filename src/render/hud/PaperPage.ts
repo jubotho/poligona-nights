@@ -13,6 +13,8 @@ const ROW = 74;
 /** The city's goal of the day, between the head and the missions. */
 const CITY = 62;
 const FOOT = 74;
+/** The way into play as the paper lies open before a player who came in, in pixels: never shrunk with the sheet. */
+const GO = { gap: 14, tall: 58, sideTall: 92, sideWide: 136, maxWide: 230 };
 const SERIF = 'Georgia, "Times New Roman", serif';
 const PAPER = '#efe7d3';
 const INK = '#1d1a16';
@@ -28,7 +30,8 @@ const LABEL: Record<DailyState, string> = {
  * The daily paper over the pause screen (pause → ВЕСТНИК): a sheet with the true headline of
  * each mission of the issue, the story made up from it, what it pays, and its button: play it,
  * or give up the one being played. Over them the city's goal of the day and how far everyone
- * is with it; under them how far the issue's stamp is, and the album.
+ * is with it; under them how far the issue's stamp is, and the album. As they come in, the way
+ * into play is one big button off the sheet, so that nobody wonders how to go on.
  * The buttons' choices go to `slot.page`.
  */
 export class PaperPage {
@@ -44,10 +47,17 @@ export class PaperPage {
       top = 8 + k.inset.t,
       bottom = h - 8 - k.inset.b;
     const tall = HEAD + CITY + ROW * issue.missions.length + FOOT;
-    const u = Math.min(k.u, (right - left) / WIDTH, (bottom - top) / tall);
+    // the big button goes under the sheet, or beside it where that leaves the sheet larger (a phone lying sideways)
+    const go = me.page.greeting;
+    const scale = (wide: number, high: number): number => Math.min(k.u, (right - left - wide) / WIDTH, (bottom - top - high) / tall);
+    const under = scale(0, go ? GO.tall + GO.gap : 0);
+    const beside = go ? scale(GO.sideWide + GO.gap, 0) : 0;
+    const side = beside > under;
+    const u = side ? beside : under;
     const pw = WIDTH * u;
-    const x0 = (left + right) / 2 - pw / 2;
-    const y0 = top + Math.max(0, (bottom - top - tall * u) / 2);
+    const goW = side ? Math.min(GO.maxWide, right - left - pw - GO.gap) : Math.min(pw, GO.maxWide * 1.6);
+    const x0 = (left + right - pw - (side ? goW + GO.gap : 0)) / 2;
+    const y0 = top + Math.max(0, (bottom - top - tall * u - (go && !side ? GO.tall + GO.gap : 0)) / 2);
     const pad = 22 * u;
 
     c.fillStyle = PAPER;
@@ -67,7 +77,16 @@ export class PaperPage {
     const fy = y0 + (HEAD + CITY + issue.missions.length * ROW) * u;
     k.text(c, this.stampLine(me), x0 + pad, fy + 30 * u, `700 ${17 * u}px ${SERIF}`, RED, 'left', false);
     k.text(c, TEXT.daily.album(stamps.all, stamps.gold), x0 + pad, fy + 52 * u, `${13 * u}px ${UI}`, FADED, 'left', false);
-    this.button(c, me, 'page_back', me.page.greeting ? TEXT.daily.toGame : TEXT.stats.back, x0 + pw - pad - 150 * u, fy + 34 * u, 150 * u, u, INK, PAPER);
+    if (side) this.toGame(c, me, x0 + pw + GO.gap, y0 + (tall * u - GO.sideTall) / 2, goW, GO.sideTall);
+    else if (go) this.toGame(c, me, x0 + (pw - goW) / 2, y0 + tall * u + GO.gap, goW, GO.tall);
+    else this.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - pad - 150 * u, fy + 34 * u, 150 * u, u, INK, PAPER);
+  }
+
+  /** The big button into play, its word as large as the button lets it be. */
+  private toGame(c: CanvasRenderingContext2D, me: Slot, x: number, y: number, w: number, h: number): void {
+    c.font = `700 10px ${UI}`;
+    const px = Math.min(26, (10 * (w - 24)) / c.measureText(TEXT.daily.toGame).width);
+    this.k.button(c, me, 'page_back', TEXT.daily.toGame, x, y, w, h, true, px / this.k.u);
   }
 
   /** The city's goal: what everyone does together today, how far they are, and what this player gave. */

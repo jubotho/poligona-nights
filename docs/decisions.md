@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-28
 
+**The way from the paper into play is one big button.** The owner, of the paper that opens as a
+player comes in on a phone: "не е много ясно какво да направи човек, за да продължи", "Към играта
+трябва да е много по-голямо и ясно видимо". It had been a small button in the sheet's corner,
+like those of the missions and shrunk with the sheet. Now КЪМ ИГРАТА lies off the sheet in the
+colour of the game's main buttons, never shrunk: beside the sheet on a phone lying sideways,
+under it elsewhere. Where it lies is Claude's choice.
+
 **Clothes come in colours the player picks, free.** With the clothes in the game, the owner: "Добави
 цветове". A press on the picture of a piece of clothing in the inventory puts it in the next of its
 colours (six each), as often as one likes and at no price; it is kept, and the others see it. The
