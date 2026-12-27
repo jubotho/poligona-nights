@@ -1,6 +1,6 @@
 import { CHARACTER_BY_ID } from '../data/characters';
 import { DAILY_KINDS, dailyQuestId } from '../data/daily';
-import type { DailyIssue } from '../data/daily';
+import type { DailyIssue, DailyKind } from '../data/daily';
 import type { DialogTree } from '../data/dialogs';
 import { PEACEFUL } from '../data/peaceful';
 import { questProblems } from '../systems/quest/check';
@@ -34,7 +34,9 @@ const VERBS: Record<string, Record<string, (x: unknown) => boolean>> = {
   note: { fact },
 };
 /** The most nodes of a talk, answers at one of them, and other endings of a mission. */
-const MOST = { nodes: 16, answers: 4, endings: 4 };
+const MOST = { nodes: 16, answers: 4, endings: 4, recalls: 2 };
+/** A mission recalls only missions of the issues so many days before its own. */
+const RECALL_DAYS = 3;
 const SNAPS = ['road', 'curb', 'open', 'park', 'yard', 'lane', 'none'];
 const REWARD = [100, 1500] as const;
 
@@ -149,7 +151,16 @@ export function issueProblems(raw: unknown): string[] {
     if (ends !== undefined && !(Array.isArray(ends) && ends.length > 0 && ends.length <= MOST.endings && ends.every((e) => isObj(e) && only(e, ['if', 'completeText', 'reward']) && fact(e.if) && line(e.completeText) && (e.reward === undefined || within(...REWARD)(e.reward))))) {
       say(`endings: 1 to ${MOST.endings} of { if: a fact, completeText, reward?: ${REWARD.join(' to ')} }`);
     }
-    const extra = Object.keys(q).find((k) => !['id', 'title', 'tagline', 'giver', 'reward', 'steps', 'completeText', 'failText', 'limit', 'fragile', 'endings'].includes(k));
+    const back = q.recalls;
+    const days = (from: string): number => Math.round((Date.parse(date) - Date.parse(from)) / 86_400_000);
+    const recall = (key: unknown): boolean => {
+      const at = typeof key === 'string' ? /^daily\.(\d{4}-\d{2}-\d{2})\.([a-z]+)(:[a-z0-9_]{0,24})?$/.exec(key) : null;
+      return !!at && DAILY_KINDS.includes(at[2] as DailyKind) && days(at[1]!) >= 1 && days(at[1]!) <= RECALL_DAYS;
+    };
+    if (back !== undefined && !(isObj(back) && Object.keys(back).length > 0 && Object.keys(back).length <= MOST.recalls && Object.entries(back).every(([f, key]) => fact(f) && recall(key)))) {
+      say(`recalls: 1 or ${MOST.recalls} of fact: a mission of the ${RECALL_DAYS} issues before it, with its ending or without`);
+    }
+    const extra = Object.keys(q).find((k) => !['id', 'title', 'tagline', 'giver', 'reward', 'steps', 'completeText', 'failText', 'limit', 'fragile', 'endings', 'recalls'].includes(k));
     if (extra) say(`a quest takes no ${extra}`);
 
     const dialogs: DialogTree[] = [];

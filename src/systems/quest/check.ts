@@ -54,6 +54,7 @@ export function questProblems(q: QuestDef, dialogs: Record<string, DialogTree>, 
   if (!more) {
     const noted = new Set(ways.flatMap((w) => w.facts));
     for (const f of factsRead(q)) if (!noted.has(f)) out.add(`quests: '${q.id}' reads '${f}', which nothing notes`);
+    for (const f of Object.keys(q.recalls ?? {})) if (!factsRead(q).includes(f)) out.add(`quests: '${q.id}' recalls '${f}', which nothing reads`);
     for (const e of q.endings ?? []) if (!ways.some((w) => w.ending === e.if)) out.add(`quests: '${q.id}' never comes to its ending '${e.if}' (an ending before it takes its place)`);
     q.steps.forEach((s, i) => {
       if (!ways.some((w) => w.steps.some((p) => p.index === i))) out.add(`quests: '${q.id}' step ${i} ${s.type}: is never played`);

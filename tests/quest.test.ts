@@ -10,7 +10,7 @@ import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { Action } from '../src/data/actions';
 import type { DialogTree } from '../src/data/dialogs';
 import { NPC_BY_ID } from '../src/data/npcs';
-import { QUESTS, QUEST_TUNING } from '../src/data/quests';
+import { QUESTS, QUEST_MEMORY, QUEST_TUNING } from '../src/data/quests';
 import type { QuestDef, StoryQuestDef } from '../src/data/quests';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
@@ -20,6 +20,7 @@ import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
 import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
 import { questProblems } from '../src/systems/quest/check';
+import { recallSets, remembering, remembers } from '../src/systems/quest/memory';
 import { questWays } from '../src/systems/quest/ways';
 import { EXAMPLES } from '../scripts/writers/daily/examples';
 import { AIRPORTS } from '../src/data/airports';
@@ -67,6 +68,14 @@ class FakeHost implements QuestHost {
   }
   tagged(tag: string): TaggedState {
     return this.entities.get(tag) ?? { exists: false, alive: false, x: 0, y: 0 };
+  }
+  /** What the save remembers (`recalls`). */
+  memory = '';
+  remembers(key: string): boolean {
+    return remembers(this.memory, key);
+  }
+  remember(id: string, ending: string): void {
+    this.memory = remembering(this.memory, id, ending);
   }
   /** Things lying about, by tag (`COLLECT`). */
   things = new Map<string, { x: number; y: number }[]>();
@@ -1026,6 +1035,57 @@ describe('a quest that branches', () => {
     host.bus.emit('DIALOG_ENDED', { dialog: 'found', outcome: '' });
     tick(qs);
     expect(host.ended[0]!.result).toBe('completed');
+  });
+
+  it('remembers how a quest ended, and a later quest recalls it as a fact from its start', () => {
+    const first = () => quest('first', [{ type: 'GO_TO_LOCATION', at: at(1, 0), within: 5, text: 'go', orElse: [{ do: 'note', fact: 'late' }] }], { remembered: true, endings: [{ if: 'late', completeText: 'late' }] });
+    const second = quest('second', [
+      { type: 'GO_TO_LOCATION', at: at(1, 0), text: 'again', if: 'met' },
+      { type: 'GO_TO_LOCATION', at: at(2, 0), text: 'new here', unless: 'met' },
+      { type: 'GO_TO_LOCATION', at: at(3, 0), text: 'end' },
+    ], { recalls: { met: 'first', slow: 'first:late' }, endings: [{ if: 'slow', completeText: 'on time this once?' }, { if: 'met', completeText: 'you again' }] });
+    // someone new: nothing is recalled
+    let qs = made(second);
+    expect(qs.active!.facts).toEqual([]);
+    expect(qs.objectiveText()).toBe('new here');
+    // they did the first one, the plain way
+    host = new FakeHost();
+    qs = made(first());
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.memory).toBe('first:');
+    host.ended = [];
+    qs.offer(second);
+    qs.start('second');
+    expect(qs.active!.facts).toEqual(['met']);
+    expect(qs.objectiveText()).toBe('again');
+    host.moveTo(1, 0);
+    tick(qs);
+    host.moveTo(3, 0);
+    tick(qs);
+    expect(host.said).toBe('you again');
+    expect(host.memory, 'only a quest that asks is remembered').toBe('first:');
+    // they did it late: that ending is recalled too
+    host = new FakeHost();
+    qs = made(first());
+    tick(qs, 60 * 6);
+    host.moveTo(1, 0);
+    tick(qs);
+    expect(host.memory).toBe('first:late');
+    qs.offer(second);
+    qs.start('second');
+    expect(qs.active!.facts).toEqual(['met', 'slow']);
+
+    // every set of them that can be true is a way of its own, none first; an ending without its quest is not one
+    expect(questWays(second, {}).ways.map((w) => [w.recalled, w.ending])).toEqual([[[], ''], [['met'], 'met'], [['met', 'slow'], 'slow']]);
+    expect(recallSets({ a: 'x:', b: 'x:late', c: 'y' })).toEqual([[], ['a'], ['b'], ['c'], ['a', 'c'], ['b', 'c']]);
+    expect(questProblems(quest('idle', [go(1)], { recalls: { met: 'first' } }), {})).toEqual(["quests: 'idle' recalls 'met', which nothing reads"]);
+    // the save never grows
+    let kept = '';
+    for (let i = 0; i < 100; i++) kept = remembering(kept, `q${i}`, i % 2 ? 'x' : '');
+    expect(kept.split(',')).toHaveLength(QUEST_MEMORY.most);
+    expect(remembers(kept, 'q99:x') && remembers(kept, 'q98') && remembers(kept, 'q98:') && !remembers(kept, 'q98:x') && !remembers(kept, 'q9')).toBe(true);
+    expect(remembering(remembering('', 'a', 'x'), 'a', '')).toBe('a:');
   });
 
   it('lists every way through it: the steps played, the answers given, how it ends', () => {

@@ -89,6 +89,9 @@ export const QUEST_TUNING = {
   shadow: { start: 25, near: 7, seen: 2.5, radius: 40, lose: 8, arrived: 3, pace: 1.3 },
 };
 
+/** How many quests' endings a player's save remembers (`QuestDef.remembered`). */
+export const QUEST_MEMORY = { most: 30 };
+
 /**
  * Kinds of step that can be lost while they are played: the car followed gets away, the race
  * is lost, the one shadowed notices. With `orElse` that is done in place of failing and the step
@@ -256,6 +259,18 @@ export interface QuestDef {
    * `completeText`, and paid in place of `reward` when it names one.
    */
   endings?: QuestEnding[];
+  /**
+   * How it ended is remembered by the player's save (the last `QUEST_MEMORY.most` such quests),
+   * for a later quest to recall.
+   */
+  remembered?: boolean;
+  /**
+   * What the player did before, noted as the quest begins: a fact, and what must be remembered
+   * for it (`<quest id>`: they completed that quest; `<quest id>:<ending>`: with that ending,
+   * `<quest id>:` the plain one). It changes how the quest goes like any other fact, so the
+   * quest is whole with and without it.
+   */
+  recalls?: Record<string, string>;
   /**
    * It gives way: another quest can be started while it runs, and puts it aside with nothing
    * said (a mission of the daily paper, which is always there to go back to).

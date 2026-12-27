@@ -43,6 +43,10 @@ export interface QuestHost {
   tagged(tag: string): TaggedState;
   /** Every thing of this player's carrying `tag` that is still there (pickups to gather: several share one tag). */
   everyTagged(tag: string): TaggedState[];
+  /** Whether this player's save remembers `key` (`QuestDef.recalls`). */
+  remembers(key: string): boolean;
+  /** This player's save keeps how the quest `id` ended ('': the plain way). */
+  remember(id: string, ending: string): void;
   /** Tags of NPCs riding in the vehicle the player is driving. */
   passengerTags(): string[];
   /** Mark the vehicle the player is driving as the mission vehicle `tag`. */

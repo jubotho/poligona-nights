@@ -635,4 +635,31 @@ export async function jobs(ctx) {
   });
   check('tag: someone runs from the player by the pavements and is caught up with on foot', tag.begun && tag.ran >= 5 && tag.away >= 8 && tag.brain === 'runaway' && !tag.inWall && tag.mark === 'person' && tag.caught === 'SHADOW', JSON.stringify(tag));
   check('someone followed sets off when the player is near; lost from sight, the story only turns and ends its other way', tag.walks === 'walker' && tag.ended === 'lost', JSON.stringify(tag));
+  // ---- what was done before is remembered: a quest that asks leaves how it ended, and a later one begins knowing it
+  const memory = await game(() => {
+    const g = window.__game, me = window.__me;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const here = { kind: 'landmark', name: 'кв. Полигона', snap: 'none' };
+    const stay = (text, extra = {}) => ({ type: 'WAIT_AT', at: here, radius: 5000, seconds: 0.1, text, ...extra });
+    const then = { id: 'smoke.then', title: 'Вчера', tagline: '', giver: 'doncho', reward: 100, completeText: 'Добре.', failText: '', remembered: true, steps: [stay('Стой', { onStart: [{ do: 'note', fact: 'kind' }] })], endings: [{ if: 'kind', completeText: 'Мило.' }] };
+    const now = { id: 'smoke.now', title: 'Днес', tagline: '', giver: 'doncho', reward: 100, completeText: 'Здравей.', failText: '', recalls: { met: 'smoke.then', kind: 'smoke.then:kind', cross: 'smoke.then:' }, steps: [stay('Стой')], endings: [{ if: 'kind', completeText: 'Пак ти!' }] };
+    const out = { ends: [] };
+    me.bus.on('QUEST_COMPLETED', (e) => e.quest.startsWith('smoke.') && out.ends.push(`${e.quest}:${e.ending}`));
+    const play = (def) => {
+      me.quests.offer(def);
+      const begun = me.story.begin(def.id);
+      const facts = [...(me.quests.active?.facts ?? [])];
+      run(60);
+      me.messages.banner = null;
+      me.quests.withdraw(def.id);
+      return begun ? facts : null;
+    };
+    out.fresh = play(now);
+    out.first = play(then);
+    out.kept = me.flags.questMemory;
+    out.after = play(now);
+    delete me.flags.questMemory;
+    return out;
+  });
+  check('what was done before is remembered: a later mission begins knowing it, and ends as for someone known', JSON.stringify(memory.fresh) === '[]' && String(memory.kept).endsWith('smoke.then:kind') && JSON.stringify(memory.after) === '["met","kind"]' && memory.ends.join() === 'smoke.now:,smoke.then:kind,smoke.now:kind', JSON.stringify(memory));
 }

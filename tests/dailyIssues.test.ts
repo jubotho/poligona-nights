@@ -16,11 +16,11 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
 import { DailyIssues } from '../server/dailyIssues';
-import { BRANCH_EXAMPLE, EXAMPLES } from '../scripts/writers/daily/examples';
+import { BRANCH_EXAMPLE, COLLECT_EXAMPLE, EXAMPLES, RECALL_EXAMPLE } from '../scripts/writers/daily/examples';
 import { City } from '../scripts/writers/daily/city';
 import { toIssue } from '../scripts/writers/daily/draft';
 import { playThrough } from '../scripts/writers/daily/play';
-import { branching } from '../scripts/writers/daily/write';
+import { branching, yesterdayList } from '../scripts/writers/daily/write';
 import { questWays } from '../src/systems/quest/ways';
 import { parseFeed } from '../scripts/writers/daily/feeds';
 import { Ledger } from '../scripts/writers/daily/ledger';
@@ -197,13 +197,15 @@ describe('a mission of the paper that branches', () => {
     steps: [{ type: 'GO_TO_LOCATION', at: '$block', radius: 10, text: 'Иди до {place}' }], completeText: 'Браво!', failText: 'Друг път.',
   });
   /** An example as the day's mission with someone: its places stand for the two blocks. */
-  const written = (edit: (d: Record<string, unknown>) => void = () => {}, example: object = BRANCH_EXAMPLE): ReturnType<typeof toIssue> => {
+  const written = (edit: (d: Record<string, unknown>) => void = () => {}, example: object = BRANCH_EXAMPLE, date = '2027-01-05', yesterday?: DailyIssue): ReturnType<typeof toIssue> => {
     const person: Record<string, unknown> = { ...plain('person', 2), title: 'Къде е Ники?', giver: 'niki', ...(JSON.parse(JSON.stringify(example)) as object) };
     // an example's second place is the second block, its others the first
     person.places = Object.fromEntries(Object.entries(person.places as Record<string, { place: number }>).map(([name, p]) => [name, { ...p, place: places[name === 'pitch' || p.place === 2 ? 'pitch' : 'block'].place }]));
     edit(person);
-    return toIssue([plain('quick', 0), plain('drive', 1), person, plain('riddle', 3), plain('big', 4)], '2027-01-05', news, new City(world));
+    return toIssue([plain('quick', 0), plain('drive', 1), person, plain('riddle', 3), plain('big', 4)], date, news, new City(world), yesterday);
   };
+  /** The issue of the day before: its mission with someone is the one that gathers letters, which may end `ran`. */
+  const dayBefore = (): DailyIssue => written(() => {}, COLLECT_EXAMPLE, '2027-01-04').issue!;
 
   it('the one the writer is shown is whole, and is played to its own ending on each of its three ways', () => {
     const { issue, problems } = written();
@@ -218,11 +220,31 @@ describe('a mission of the paper that branches', () => {
   });
 
   it.each(Object.keys(EXAMPLES))('the small mission the writer is shown for "%s" is whole, and every way through it is played to its end', (name) => {
-    const { issue, problems } = written(() => {}, EXAMPLES[name]);
+    const { issue, problems } = written(() => {}, EXAMPLES[name], '2027-01-05', dayBefore());
     expect(problems).toEqual([]);
     expect(issueProblems(issue)).toEqual([]);
     expect(wordProblems(issue!)).toEqual([]);
     expect(playThrough(issue!.missions[2]!, new City(world))).toEqual([]);
+  });
+
+  it('a mission that recalls yesterday: each set of what was done then is a way of its own, played with that in the save', () => {
+    const { issue, problems } = written(() => {}, RECALL_EXAMPLE, '2027-01-05', dayBefore());
+    expect(problems).toEqual([]);
+    const m = issue!.missions[2]!;
+    expect(m.quest.recalls).toEqual({ met: 'daily.2027-01-04.person', ran: 'daily.2027-01-04.person:ran' });
+    expect(questWays(m.quest, {}).ways.map((w) => [w.recalled, w.ending])).toEqual([[[], ''], [['met'], 'met'], [['met', 'ran'], 'met']]);
+    expect(playThrough(m, new City(world))).toEqual([]);
+    expect(branching(issue!), 'what was done yesterday is no choice of today').toBe(0);
+    expect(yesterdayList(dayBefore())).toContain('"ran": „Три от пет.');
+    // what it may recall is what was there to do
+    expect(written(() => {}, RECALL_EXAMPLE).problems.join('\n')).toMatch(/recalls\.met.*no issue yesterday/);
+    expect(written((d) => void (d.recalls = { met: { mission: 'person', ending: 'won' } }), RECALL_EXAMPLE, '2027-01-05', dayBefore()).problems.join('\n')).toMatch(/no ending 'won': one of "", "ran"/);
+    // and an issue on the server is held to it too: only the last days, only missions of the paper
+    const far = JSON.parse(JSON.stringify(issue)) as DailyIssue;
+    far.missions[2]!.quest.recalls = { met: 'daily.2026-12-20.person' };
+    expect(issueProblems(far).join('\n')).toMatch(/person: recalls: 1 or 2 of fact/);
+    far.missions[2]!.quest.recalls = { met: 'm1_first' };
+    expect(issueProblems(far).join('\n')).toMatch(/person: recalls/);
   });
 
   it('people a mission puts at one spot stand apart, so each can be talked to', () => {

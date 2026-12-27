@@ -36,6 +36,8 @@ export interface DraftMission {
   limit?: number;
   fragile?: { knocks: number; speed: number; from?: number; orElse?: unknown[] };
   endings?: { if: string; completeText: string; reward?: number }[];
+  /** What the player did yesterday, noted from the start: a fact, and which of yesterday's missions (with which ending). */
+  recalls?: Record<string, { mission: DailyKind; ending?: string }>;
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -43,7 +45,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const PLACE_KEYS = new Set(['at', 'to', 'stops']);
 
 /** One draft made into a mission, with what stands in the way of it. */
-function toMission(raw: unknown, date: string, news: News[], city: City): { mission: DailyMission | null; problems: string[] } {
+function toMission(raw: unknown, date: string, news: News[], city: City, yesterday?: DailyIssue): { mission: DailyMission | null; problems: string[] } {
   const problems: string[] = [];
   if (!isObj(raw)) return { mission: null, problems: ['a mission is an object'] };
   const d = raw as unknown as DraftMission;
@@ -88,6 +90,14 @@ function toMission(raw: unknown, date: string, news: News[], city: City): { miss
     return x;
   };
   const steps = write(d.steps, 'steps') as QuestDef['steps'];
+  const recalls: Record<string, string> = {};
+  for (const [name, r] of Object.entries(d.recalls === undefined ? {} : isObj(d.recalls) ? d.recalls : { '?': null })) {
+    const was = isObj(r) ? yesterday?.missions.find((m) => m.kind === r.mission) : undefined;
+    const ends = ['', ...(was?.quest.endings ?? []).map((e) => e.if)];
+    if (!was) say(`recalls.${name}: { mission: the kind of one of yesterday's missions, ending? }${yesterday ? '' : '; there was no issue yesterday, so nothing can be recalled'}`);
+    else if (isObj(r) && r.ending !== undefined && !ends.includes(r.ending as string)) say(`recalls.${name}: yesterday's ${was.kind} has no ending '${String(r.ending)}': one of ${ends.map((e) => `"${e}"`).join(', ')}, or leave it out`);
+    else recalls[name] = was.quest.id + (isObj(r) && r.ending !== undefined ? `:${String(r.ending)}` : '');
+  }
   const dialogs = Object.entries(d.talks ?? {}).flatMap(([name, t]): DialogTree[] => {
     const lines = isObj(t) && Array.isArray(t.lines) ? t.lines : [];
     type Answer = NonNullable<DraftTalk['answers']>[number];
@@ -121,15 +131,16 @@ function toMission(raw: unknown, date: string, news: News[], city: City): { miss
         ...(d.limit !== undefined ? { limit: d.limit } : {}),
         ...(d.fragile !== undefined ? { fragile: write(d.fragile, 'fragile') as QuestDef['fragile'] } : {}),
         ...(d.endings !== undefined ? { endings: d.endings } : {}),
+        ...(d.recalls !== undefined ? { recalls } : {}),
       },
     },
   };
 }
 
-/** The issue the drafts make, null while something stands in the way. */
-export function toIssue(raw: unknown, date: string, news: News[], city: City): { issue: DailyIssue | null; problems: string[] } {
+/** The issue the drafts make, null while something stands in the way. `yesterday`: the issue before it, whose missions it may recall. */
+export function toIssue(raw: unknown, date: string, news: News[], city: City, yesterday?: DailyIssue): { issue: DailyIssue | null; problems: string[] } {
   if (!Array.isArray(raw)) return { issue: null, problems: ['missions: a list'] };
-  const made = raw.map((r) => toMission(r, date, news, city));
+  const made = raw.map((r) => toMission(r, date, news, city, yesterday));
   const problems = made.flatMap((m) => m.problems);
   const missions = DAILY_KINDS.flatMap((kind) => made.flatMap((m) => (m.mission?.kind === kind ? [m.mission] : [])));
   if (!problems.length && missions.map((m) => m.kind).join() !== DAILY_KINDS.join()) problems.push(`missions: one of each kind (${DAILY_KINDS.join(', ')})`);

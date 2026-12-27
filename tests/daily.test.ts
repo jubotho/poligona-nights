@@ -155,6 +155,20 @@ describe('a player\'s daily paper', () => {
     });
   });
 
+  it('remembers how each mission ended, for a later issue to recall', () => {
+    const s = player();
+    const id = dailyQuestId(s.daily.issue.date, 'quick');
+    expect(s.story.remembers(id)).toBe(false);
+    expect(s.daily.start('quick')).toBe(true);
+    // played to its end, however its steps went
+    (s.quests as unknown as { complete(): void }).complete();
+    expect(s.daily.stateOf('quick')).toBe('done');
+    expect(s.story.remembers(id)).toBe(true);
+    expect(typeof s.flags.questMemory).toBe('string');
+    // it is part of what is saved, as plain text
+    expect(JSON.parse(JSON.stringify(s.flags)).questMemory).toBe(s.flags.questMemory);
+  });
+
   it('starts afresh with a new issue: what was done of an older one counts for nothing', () => {
     const s = player();
     s.flags[DailyPaper.FLAG] = '2020-01-01:quick,drive';

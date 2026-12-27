@@ -8,6 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DAILY_KINDS } from '../../../src/data/daily';
 import type { DailyIssue } from '../../../src/data/daily';
 import { issueProblems } from '../../../src/game/issueCheck';
+import { recalled } from '../../../src/systems/quest/memory';
 import { questWays } from '../../../src/systems/quest/ways';
 import { BRANCHING, EDITOR, WRITER, newsList } from './brief';
 import type { City, Wanted } from './city';
@@ -37,6 +38,8 @@ export interface Desk {
   news: News[];
   /** The headlines and titles of the last issues, not to be told again. */
   before: string[];
+  /** The issue of the day before, whose missions this one may recall. */
+  yesterday?: DailyIssue;
   money: Pick<Ledger, 'reserve'>;
   log(line: string): void;
 }
@@ -114,7 +117,7 @@ async function ask(desk: Desk, params: Omit<Anthropic.Beta.Messages.MessageCreat
 async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
   const pages = issue.missions.map((m) => {
     const from = desk.news.find((n) => n.url === m.source.url);
-    return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => `${s.type}${s.if ? ` if ${s.if}` : ''}${s.unless ? ` unless ${s.unless}` : ''}`), answers: answersOf(m), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
+    return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, ...(m.quest.recalls ? { recalls: recallsOf(m, desk.yesterday) } : {}), reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => `${s.type}${s.if ? ` if ${s.if}` : ''}${s.unless ? ` unless ${s.unless}` : ''}`), answers: answersOf(m), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
   });
   const m = await ask(desk, {
     max_tokens: 24_000,
@@ -149,13 +152,25 @@ async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
 const answersOf = (m: DailyIssue['missions'][number]): string[] =>
   (m.dialogs ?? []).flatMap((d) => Object.values(d.nodes).flatMap((n) => (n.choices ?? []).flatMap((c) => (c.effects ?? []).flatMap((a) => (a.do === 'note' ? [`"${c.label}" notes ${a.fact}`] : [])))));
 
-/** How many of an issue's missions have more than one way through them. */
+/** What a mission recalls of yesterday, for the editor: the fact, and what the player did for it. */
+const recallsOf = (m: DailyIssue['missions'][number], yesterday?: DailyIssue): string[] =>
+  Object.entries(m.quest.recalls ?? {}).map(([f, key]) => {
+    const { id, ending } = recalled(key);
+    const was = yesterday?.missions.find((o) => o.quest.id === id);
+    return `${f}: they completed yesterday's „${was?.quest.title ?? id}“ (${was?.quest.tagline ?? ''})${ending === undefined ? '' : `, which ended: „${(ending ? was?.quest.endings?.find((e) => e.if === ending)?.completeText : was?.quest.completeText) ?? ending}“`}`;
+  });
+
+/** Yesterday's missions as the writer is told them: what each was, who gave it, how it could end. */
+export const yesterdayList = (y: DailyIssue | undefined): string =>
+  y ? y.missions.map((m) => `- ${m.kind}: „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver}). It ended "" (the plain way): „${m.quest.completeText}“${(m.quest.endings ?? []).map((e) => `; "${e.if}": „${e.completeText}“`).join('')}`).join('\n') : 'there was none: nothing can be recalled';
+
+/** How many of an issue's missions the player's own doing takes more than one way (what they did yesterday is not a choice of today). */
 export const branching = (issue: DailyIssue): number =>
-  issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), 2).ways.length > 1).length;
+  issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways).ways.filter((w) => !w.recalled.length).length > 1).length;
 
 /** Everything wrong with what was handed in, the cheap checks first; the issue once there is nothing. */
 async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
-  const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city);
+  const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city, desk.yesterday);
   if (!made.issue) return made;
   const issue = made.issue;
   let problems = issueProblems(issue);
@@ -175,7 +190,7 @@ async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | 
 export async function writeIssue(desk: Desk): Promise<Written> {
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{
     role: 'user',
-    content: `The issue of ${desk.date}. What happened the day before:\n<items>\n${newsList(desk.news)}\n</items>\n\nAlready told in the last issues (other news, other stories, other people this time):\n${desk.before.join('\n') || 'nothing'}`,
+    content: `The issue of ${desk.date}. What happened the day before:\n<items>\n${newsList(desk.news)}\n</items>\n\nAlready told in the last issues (other news, other stories, other people this time):\n${desk.before.join('\n') || 'nothing'}\n\nYesterday's missions, which a player may have completed (one of today's may recall one of them):\n${yesterdayList(desk.yesterday)}`,
   }];
   let handed = 0;
   for (let turn = 0; turn < MOST.turns; turn++) {
