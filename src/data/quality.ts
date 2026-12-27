@@ -64,3 +64,16 @@ export const QUALITY_STEPS = {
  * switch says otherwise, and the browser keeps what it said.
  */
 export const FRAME_CAP = { fps: 60, on: { computer: false, phone: true } };
+
+/**
+ * What is drawn in full only near the camera, metres: further off it cannot be told from
+ * a plainer thing that costs less.
+ */
+export const DETAIL = {
+  /**
+   * A car's plate with its own number. Further off all plates are one (`plateFar`): half a
+   * metre of plate at 30 m is a few pixels wide, and every number in sight was a draw call
+   * of its own, 38 of the 280 of a boulevard on a phone.
+   */
+  plates: 30,
+};

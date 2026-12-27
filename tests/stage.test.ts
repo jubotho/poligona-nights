@@ -94,3 +94,43 @@ describe('what the camera sees', () => {
     expect(sight.sees(0, 0.5, -30, 3.5)).toBe(false);
   });
 });
+
+describe('what the fog has taken', () => {
+  // the lens reaches 500 m; the fog has everything from 266 m on (a phone's coarsest step)
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 500);
+  camera.position.set(0, 2, 0);
+  camera.lookAt(0, 2, -10);
+  camera.updateMatrixWorld();
+  const sight = new Sight().from(camera, 266);
+
+  it('is out of sight once all of it lies past the fog, though the lens reaches further', () => {
+    expect(sight.sees(0, 0.5, -200, 3.5)).toBe(true);
+    // half in: its nose still shows
+    expect(sight.sees(0, 0.5, -268, 3.5)).toBe(true);
+    expect(sight.sees(0, 0.5, -275, 3.5)).toBe(false);
+    // with no fog told, as far as the lens
+    expect(new Sight().from(camera).sees(0, 0.5, -275, 3.5)).toBe(true);
+  });
+
+  it('is measured as the fog is, along the way the camera looks: to the side of the picture things stay in sight further off', () => {
+    // 300 m from the camera, 37° to the side: 240 m deep, in the fog but not taken by it
+    const x = Math.sin(THREE.MathUtils.degToRad(37)) * 300,
+      z = -Math.cos(THREE.MathUtils.degToRad(37)) * 300;
+    expect(sight.sees(x, 0.5, z, 3.5)).toBe(true);
+    // the camera turns to it: now 300 m deep, and gone
+    camera.lookAt(x, 2, z);
+    camera.updateMatrixWorld();
+    sight.from(camera, 266);
+    expect(sight.sees(x, 0.5, z, 3.5)).toBe(false);
+    camera.lookAt(0, 2, -10);
+    camera.updateMatrixWorld();
+    sight.from(camera, 266);
+  });
+
+  it('leaves in sight what stands against the sky: the fog is the horizon\'s colour, not the sky\'s', () => {
+    expect(sight.sees(0, 60, -400, 40)).toBe(false);
+    expect(sight.sees(0, 60, -400, 40, true)).toBe(true);
+    // out of the picture it is out of sight all the same
+    expect(sight.sees(900, 60, -400, 40, true)).toBe(false);
+  });
+});
