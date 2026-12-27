@@ -5,6 +5,7 @@ import { TEXT } from '../data/text';
 import type { Landmark } from './OsmParser';
 import { landmarkRef, openAt } from './placeFacts';
 import type { PlaceFact, PlaceFacts, WeekTime } from './placeFacts';
+import { isLost } from './OpenSpots';
 import type { AnchorSpec, WorldMap } from './WorldMap';
 
 /** A spot a job names: an anchor, where it resolves on this map and how the player reads it. */
@@ -76,7 +77,7 @@ export class Places {
   private reach(spec: AnchorSpec): Place | null {
     const w = this.w;
     const a = w.resolveAnchor(spec, false);
-    if (!w.inBounds(a.x, a.y) || w.isInsideBuilding(a.x, a.y) || !w.nav.nearestCore(a.x, a.y, 60 * M)) return null;
+    if (!w.inBounds(a.x, a.y) || w.isInsideBuilding(a.x, a.y) || !w.nav.nearestCore(a.x, a.y, 60 * M) || isLost(w, spec, a)) return null;
     return { spec, label: a.label, x: a.x, y: a.y };
   }
 

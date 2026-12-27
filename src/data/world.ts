@@ -55,16 +55,22 @@ const START: AnchorSpec = {
   of: { kind: 'landmark', name: 'Shell', snap: 'none', fallback: rel(0.22, 0.7, 'none') },
 };
 
-/** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 /**
- * Where someone with a job (and what they send you to) stands, the anchor snap `open`:
- * on the pavement, out in the open where they are seen, never in a tree's crown (`crown`:
- * metres kept from one, seen in the aerial photos) nor on land of the `avoid` kinds
- * (bushes, lawns). Tried along the street up to `along` metres either way, `steps` apart,
- * `out` metres off the kerb.
+ * Where a player is sent on foot (`world/OpenSpots.ts`): everyone who asks for something and
+ * everything to be found stands in the open, easily come to, never in a tree or a wood. Kept
+ * `crown` metres from a tree's crown (seen in the aerial photos), never on `wild` land (bushes,
+ * woods, water) nor on a `lawn` but for a path across it; a thing also `clear` metres from a
+ * crown (Google's trees are wider than the photos'), `wall` from a wall and at most `way` from a
+ * pavement or a path. The anchor snaps `curb` and `open` try along
+ * the street up to `along` metres either way, `steps` apart, `out` metres off the kerb, then
+ * anything within `near` metres, on a grid of `grid`.
  */
-export const OPEN_SPOT = { avoid: ['scrub', 'grass'] as string[], crown: 1.5, along: 16, steps: 4, out: [1.2, 2.4] };
+export const OPEN_SPOT = {
+  wild: ['scrub', 'water'] as string[], lawn: ['grass'] as string[], crown: 1.5, clear: 3, wall: 0.8, way: 3,
+  along: 16, steps: 4, out: [1.5, 2.4, 1.2], near: 60, grid: 2,
+};
 
+/** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
 export const WORLD_CONFIG = {
   /** The home district's name; elsewhere the HUD names the nearest mapped neighbourhood. */
   district: 'кв. Полигона',

@@ -38,7 +38,8 @@ export type AnchorSpec = (
   | { kind: 'airport'; airport: string; spot: string }
 ) & {
   /**
-   * road = on the carriageway, curb = on the pavement, park = parked beside the carriageway
+   * road = on the carriageway, curb (and open, the same) = on the pavement, in the open: clear
+   * of trees, bushes and lawns (`world/OpenSpots.ts`), park = parked beside the carriageway
    * and parallel to it, yard = hidden service road, lane = in the lane of the nearest
    * carriageway whatever its class (a boulevard too), facing the way it drives, none = as is.
    */

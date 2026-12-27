@@ -19,6 +19,7 @@ import { vehicleClass } from '../../../src/game/StoryHost';
 import { questWays } from '../../../src/systems/quest/ways';
 import { recalled } from '../../../src/systems/quest/memory';
 import type { QuestWay } from '../../../src/systems/quest/ways';
+import { isHidden } from '../../../src/world/OpenSpots';
 import type { AnchorSpec } from '../../../src/world/WorldMap';
 import { BRANCHING } from './brief';
 import type { City } from './city';
@@ -33,7 +34,15 @@ const SECONDS = 420;
 /** Plays it, every way through it; what is wrong with it, in English for the writer (nothing: each was completed). */
 export function playThrough(m: DailyMission, city: City): string[] {
   const out: string[] = [];
-  for (const spec of placesOf(m)) if (!city.reachable(spec)) out.push(`${m.kind}: nobody can come to ${label(city, spec)} (in a wall, or no road near): another place, snap or dist`);
+  for (const spec of placesOf(m)) if (!city.reachable(spec)) out.push(`${m.kind}: nobody can come to ${label(city, spec)} (in a wall or a wood, or no road near): another place, snap or dist`);
+  // a place to stand at is never the middle of a grove: the ring of a search may be
+  for (const step of m.quest.steps) {
+    if (!['GO_TO_LOCATION', 'WAIT_AT', 'VISIT_ALL'].includes(step.type)) continue;
+    for (const spec of [...(step.at ? [step.at] : []), ...(step.stops ?? [])]) {
+      const a = city.world.resolveAnchor(spec, false);
+      if (spec.snap === 'none' && isHidden(city.world, a.x, a.y)) out.push(`${m.kind}: ${label(city, spec)} is in trees or bushes: snap curb`);
+    }
+  }
   if (out.length) return out;
   const { ways, more } = questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways);
   if (more) return [`${m.kind}: more than ${BRANCHING.ways} ways through it: fewer answers that note something, fewer orElse`];
