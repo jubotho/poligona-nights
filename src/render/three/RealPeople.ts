@@ -8,6 +8,9 @@ import type { Ride, RiderBones } from './riderPose';
 import { inPalm, poseThrow, putBack, throwBones } from './throwBody';
 import type { ThrowBones } from './throwBody';
 import type { Held } from './Throwers3D';
+import { clothOf, makeGarment, under } from './clothes';
+import type { Garment } from './clothes';
+import { GARMENT_BY_ID } from '../../data/clothes';
 import { MOTORBIKES } from '../../data/bikes';
 import type { FlingPhase } from '../../entities/Fling';
 
@@ -37,6 +40,14 @@ interface Body {
   facing: number;
   /** Its arms alone, for the hero's own eyes (made the first time they look through them). */
   arms?: THREE.BufferGeometry;
+  /** The clothes made to fit it so far, by id. */
+  garments: Map<string, Garment>;
+}
+
+/** A piece of clothing someone wears (`CLOTHES`), in its own colour or another. */
+export interface Wear {
+  id: string;
+  color?: string;
 }
 
 /** Where a person is and how they move, this frame. */
@@ -86,6 +97,11 @@ export class RealPerson {
   throws: ThrowBones | null | undefined;
   private readonly skin: THREE.SkinnedMesh;
   private readonly whole: THREE.BufferGeometry;
+  /** What is drawn of the body: all of it, or what its clothes leave. */
+  private seen: THREE.BufferGeometry;
+  /** The clothes on it: a mesh each, on the same bones. */
+  private clothes: THREE.SkinnedMesh[] = [];
+  private worn = '';
   /** Its mixer has posed it at least once (a body first seen in the air or frozen would stand in its bind pose). */
   posed = false;
   /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
@@ -102,7 +118,7 @@ export class RealPerson {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh;
     });
     this.skin = skin!;
-    this.whole = this.skin.geometry;
+    this.whole = this.seen = this.skin.geometry;
     this.mixer = new THREE.AnimationMixer(this.root);
     const a = {} as Record<Gait, THREE.AnimationAction>;
     for (const g of GAITS) {
@@ -118,8 +134,37 @@ export class RealPerson {
 
   /** Draw all of it, or its arms alone (the hero through their own eyes). */
   show(b: Body, armsOnly: boolean): void {
-    const geo = armsOnly ? (b.arms ??= armsOf(this.skin, this.whole)) : this.whole;
+    const geo = armsOnly ? (b.arms ??= armsOf(this.skin, this.whole)) : this.seen;
     if (this.skin.geometry !== geo) this.skin.geometry = geo;
+    for (const c of this.clothes) c.visible = !armsOnly;
+  }
+
+  /** Put these clothes on it, and take off any others. */
+  dress(b: Body, wears: Wear[]): void {
+    const key = wears.map((w) => `${w.id} ${w.color ?? ''}`).join();
+    if (key === this.worn) return;
+    this.worn = key;
+    for (const c of this.clothes) {
+      c.removeFromParent();
+      (c.material as THREE.Material).dispose();
+    }
+    if (this.seen !== this.whole) this.seen.dispose();
+    const on = wears.map((w) => {
+      let g = b.garments.get(w.id);
+      if (!g) b.garments.set(w.id, (g = makeGarment(this.skin, this.whole, GARMENT_BY_ID.get(w.id)!)));
+      return g;
+    });
+    this.seen = on.length ? under(this.whole, on) : this.whole;
+    this.clothes = on.map((g, i) => {
+      const mesh = new THREE.SkinnedMesh(g.geometry, clothOf(g.def, wears[i]!.color));
+      mesh.position.copy(this.skin.position);
+      mesh.quaternion.copy(this.skin.quaternion);
+      mesh.scale.copy(this.skin.scale);
+      mesh.frustumCulled = this.skin.frustumCulled;
+      mesh.bind(this.skin.skeleton, this.skin.bindMatrix);
+      this.skin.parent!.add(mesh);
+      return mesh;
+    });
   }
 }
 
@@ -267,6 +312,7 @@ export class RealPeople {
         if (!s.isSkinnedMesh) return;
         s.geometry.dispose();
         b.arms?.dispose();
+        for (const g of b.garments.values()) g.geometry.dispose();
         const mat = s.material as THREE.MeshLambertMaterial;
         mat.map?.dispose();
         mat.dispose();
@@ -414,6 +460,11 @@ export class RealPeople {
     return this.want(body) ? this.take(body) : null;
   }
 
+  /** Dress a person of the lab. */
+  dress(p: RealPerson, wears: Wear[]): void {
+    p.dress(this.bodies.get(p.body)!, wears);
+  }
+
   /** The lab is done with this person. */
   release(p: RealPerson): void {
     this.giveBack(p);
@@ -538,6 +589,7 @@ async function loadBody(
     walkSpeed: PEOPLE_MODELS.clips[set.walk].speed * k,
     runSpeed: PEOPLE_MODELS.clips[set.run].speed * k,
     facing: m.facing,
+    garments: new Map(),
   };
 }
 

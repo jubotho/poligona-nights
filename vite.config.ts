@@ -86,12 +86,12 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
   // (other agents' worktrees live in .claude/ inside this folder: a file saved in one, or a worktree made, must not
   // reload this folder's page; a dev server started inside a worktree still watches that worktree's own files)
   server: { port: 5173, strictPort: false, watch: { ignored: [fileURLToPath(new URL('./.claude', import.meta.url)) + '/**'] }, proxy: { '/ws': { target: `ws://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}`, ws: true }, '/api/gone': { target: `http://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}` }, '/health': { target: `http://127.0.0.1:${process.env.GAME_SERVER_PORT || 8080}` } } },
-  // the game, the sound lab where its recorded horns and engines are listened to (soundlab.html), and the people lab (peoplelab.html)
+  // the game, the sound lab where its recorded horns and engines are listened to (soundlab.html), the people lab (peoplelab.html) and the clothes lab (clotheslab.html)
   build: {
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 900,
-    rollupOptions: isSsrBuild ? undefined : { input: { main: 'index.html', soundlab: 'soundlab.html', peoplelab: 'peoplelab.html' } },
+    rollupOptions: isSsrBuild ? undefined : { input: { main: 'index.html', soundlab: 'soundlab.html', peoplelab: 'peoplelab.html', clotheslab: 'clotheslab.html' } },
   },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 }));
