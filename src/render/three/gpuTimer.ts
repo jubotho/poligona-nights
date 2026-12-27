@@ -38,11 +38,15 @@ export class GpuTimer {
 
   end(): void {
     const { gl, ext } = this;
-    if (!ext || !this.open) return;
-    gl.endQuery(ext.TIME_ELAPSED_EXT);
-    this.waiting.push(this.open);
-    this.open = null;
-    // the answers that have come, oldest first; a disjoint GPU (a clock change) spoils them all
+    if (!ext) return;
+    if (this.open) {
+      gl.endQuery(ext.TIME_ELAPSED_EXT);
+      this.waiting.push(this.open);
+      this.open = null;
+    }
+    // the answers that have come, oldest first; a disjoint GPU (a clock change) spoils them all.
+    // Looked for in every frame, timed or not: with all of them waiting no frame is timed, and
+    // looking only after a timed one would leave them waiting for good
     const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT) as boolean;
     while (this.waiting.length) {
       const q = this.waiting[0]!;
