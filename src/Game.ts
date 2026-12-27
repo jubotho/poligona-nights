@@ -36,6 +36,7 @@ import { Rooms } from './world/Rooms';
 import type { RoomTold } from './world/Rooms';
 import { Sights } from './world/Sights';
 import { AchievementBook } from './game/AchievementBook';
+import { CityGoal } from './game/CityGoal';
 import type { SightsTold } from './world/Sights';
 import { SpatialHashGrid } from './world/SpatialHashGrid';
 import type { WorldMap } from './world/WorldMap';
@@ -129,6 +130,8 @@ export class Game {
   readonly achievements: AchievementBook;
   /** The issue of the daily paper on the street, the same for everyone (`game/DailyPaper.ts`). */
   issue: DailyIssue = DAILY_ISSUES[DAILY_ISSUES.length - 1]!;
+  /** What the whole city does together today (`game/CityGoal.ts`). */
+  readonly city = new CityGoal(this);
 
   /** Simulation time in seconds. */
   time = 0;
@@ -294,6 +297,7 @@ export class Game {
   /** A new issue of the daily paper comes out, for everyone at once. */
   publish(issue: DailyIssue): void {
     this.issue = issue;
+    this.city.turn();
     for (const s of this.slots) s.daily.turn();
   }
 

@@ -184,6 +184,20 @@ export const TEXT = {
     refused: 'Мисията не може да започне точно сега',
     /** Closes the paper that lies open as a player comes in. */
     toGame: 'КЪМ ИГРАТА',
+    /** The city's goal of the day (`game/CityGoal.ts`); `title`, `text` and `doneText` are those of an issue that names none. */
+    city: {
+      kicker: 'ЦЯЛА СОФИЯ ЗАЕДНО',
+      title: 'Да напълним вестника',
+      text: 'Всяка завършена мисия от броя е точка за града. Всички играчи събират заедно.',
+      doneText: 'Градът го направи! Утре има нова цел.',
+      of: (count: number, goal: number): string => `${count} / ${goal}`,
+      mine: (n: number): string => (n === 0 ? 'още нямаш точки' : n === 1 ? 'твоя: 1 точка' : `твои: ${n} точки`),
+      prize: (reward: number): string => `за всеки помогнал: $${reward.toLocaleString('en-US')}`,
+      done: 'ИЗПЪЛНЕНО ✓',
+      chip: (count: number, goal: number): string => `Точка за София! ${count} от ${goal}`,
+      reached: 'СОФИЯ УСПЯ!',
+      made: (title: string): string => `София успя: „${title}“`,
+    },
   },
 
   /** Achievements (`src/data/achievements.ts`): the banner when one is earned, the page. */

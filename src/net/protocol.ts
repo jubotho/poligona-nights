@@ -6,6 +6,7 @@ import type { QuestDef } from '../data/quests';
 import type { QuestMarker } from '../systems/QuestSystem';
 import type { IntelMarker } from '../entities/Entity';
 import type { WorldTold } from '../Game';
+import type { CityState } from '../game/CityGoal';
 import type { GarageCar } from '../game/Garage';
 import type { Intent } from '../game/Intents';
 import type { Cue } from './SoundCues';
@@ -173,6 +174,8 @@ export interface Me {
   intel?: IntelMarker[];
   /** The daily paper's issue: with the first snapshot, and when a new one comes out. */
   issue?: DailyIssue;
+  /** How far the city is with its goal of the day, when it changes. */
+  city?: CityState;
 }
 
 export interface Snapshot {

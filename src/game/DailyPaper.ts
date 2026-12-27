@@ -1,5 +1,6 @@
-import { DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../data/daily';
-import type { DailyIssue, DailyKind, DailyMission } from '../data/daily';
+import { DAILY_CITY, DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from '../data/daily';
+import type { DailyCity, DailyIssue, DailyKind, DailyMission } from '../data/daily';
+import { CityGoal } from './CityGoal';
 import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
 import type { Slot } from './Slot';
@@ -15,7 +16,8 @@ const GOLD = '#ffd34d';
  * as it starts, forgotten when it ends. What they did of this issue is one flag of the save
  * (`<date>:<kind>,<kind>`), so it does not grow with the issues; the stamps earned are kept
  * by date in `stats.seen` (`stamp`, `goldStamp`). How each mission ended is remembered
- * (`QuestDef.remembered`), so a later issue may recall it. A browser of the shared world only reads
+ * (`QuestDef.remembered`), so a later issue may recall it. Each mission done is a point for the
+ * city's goal of the day (`CityGoal`). A browser of the shared world only reads
  * both: its choices go to the server as intents (`playDaily`, `dropDaily`).
  *
  * The paper leads: as the player comes in it starts the first mission left, after each one
@@ -31,6 +33,8 @@ export class DailyPaper {
   /** Where they failed one: it starts over once they have gone from there, not for someone who is away. */
   private failedAt: { x: number; y: number } | null = null;
 
+  /** The city made its goal and they were paid for it: told once no other banner is up (`CityGoal`). */
+  cityMade: DailyCity | null = null;
   /** The mission being played: of the last issue still, when a new one came out meanwhile. */
   private playing: { date: string; mission: DailyMission } | null = null;
   /** Whether the whole map holds each mission's places, looked for once. */
@@ -42,10 +46,15 @@ export class DailyPaper {
       if (!m) return;
       const old = !!this.playing && this.playing.date !== this.issue.date;
       this.putAway(m);
+      if (old) s.g.city.missionOver(s, false);
       // one of the last issue is paid like any other, but counts for no stamp of the new one
       if (!old) this.finish(m.kind);
       this.next = this.after(old ? null : m.kind);
     });
+    // what a mission promised the city is given only by one of this issue, completed
+    s.bus.on('QUEST_STARTED', () => s.g.city.missionOver(s, false));
+    s.bus.on('QUEST_COMPLETED', (e) => void (this.missionOf(e.quest) || s.g.city.missionOver(s, false)));
+    s.bus.on('QUEST_FAILED', () => s.g.city.missionOver(s, false));
     s.bus.on('QUEST_FAILED', (e) => {
       const m = this.missionOf(e.quest);
       if (m) this.putAway(m);
@@ -80,6 +89,7 @@ export class DailyPaper {
   /** They come in: the first mission left is next. `back`: only their line was lost, so what they chose stays. */
   enter(back = false): void {
     this.reset();
+    this.s.g.city.enter(this.s);
     if (!back) this.next = this.after(null);
   }
 
@@ -209,8 +219,10 @@ export class DailyPaper {
   private finish(kind: DailyKind): void {
     const s = this.s;
     const done = this.done();
-    if (done.includes(kind)) return;
+    if (done.includes(kind)) return s.g.city.missionOver(s, false);
     s.flags[DailyPaper.FLAG] = `${this.issue.date}:${[...done, kind].join(',')}`;
+    // a point for the city, and what the mission promised it
+    s.g.city.missionOver(s, true, DAILY_CITY.mission);
     const n = done.length + 1;
     if (n >= DAILY_STAMP.stamp && s.tally.saw('stamp', this.issue.date)) s.messages.notify(TEXT.daily.stamped, GOLD);
     if (n >= DAILY_STAMP.gold && s.tally.saw('goldStamp', this.issue.date)) s.messages.notify(TEXT.daily.goldStamped, GOLD);
@@ -219,6 +231,10 @@ export class DailyPaper {
   /** The next mission starts by itself, once they have closed the paper and read how the last one ended. */
   update(dt: number): void {
     const s = this.s;
+    if (this.cityMade && !s.messages.banner && !s.halted) {
+      CityGoal.tell(s, this.cityMade);
+      this.cityMade = null;
+    }
     const next = this.next;
     if (!next || s.quests.active || s.halted || s.messages.banner || !this.free) return;
     const f = s.focus();
