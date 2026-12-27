@@ -111,7 +111,7 @@ export class Actors3D {
   private readonly markGeo = new THREE.OctahedronGeometry(0.24, 0).scale(1, 1.5, 1);
   private readonly markMat = new THREE.MeshBasicMaterial({ color: JOB_MARK.color, transparent: true, opacity: 0.95, depthWrite: false });
   stats = { vehicles: 0, npcs: 0 };
-  /** The cars in sight with their headlights on this frame (the first `beamCount` of the list; `HeadLights3D` lights the city with the nearest). */
+  /** The cars in sight with their headlights on this frame (the first `beamCount` of the list; `HeadLights3D` lights the city with them). */
   readonly beams: Beam[] = [];
   beamCount = 0;
   /** The parts knocked off cars, lying on the road. */
@@ -243,14 +243,14 @@ export class Actors3D {
       const at = view3.group.position;
       if (lit && !v.def.towed && !airborne(v)) {
         const a = v.rangle(alpha);
-        const b = (this.beams[this.beamCount++] ??= { x: 0, y: 0, z: 0, dx: 1, dz: 0, halfWidth: 1, d: 0 });
+        const b = (this.beams[this.beamCount++] ??= { x: 0, y: 0, z: 0, dx: 1, dz: 0, halfWidth: 1, over: 0 });
         b.dx = Math.cos(a);
         b.dz = Math.sin(a);
         b.x = at.x + b.dx * v.def.length * 0.5;
         b.z = at.z + b.dz * v.def.length * 0.5;
         b.y = at.y;
         b.halfWidth = v.def.width * 0.5;
-        b.d = Math.hypot(x - cx, y - cy) * S;
+        b.over = at.y - ground(at.x, at.z);
       }
       // ---- what only the camera needs: out of its sight the car is hidden, and left as it is
       const seen = sight.sees(at.x, at.y, at.z, reachOf(v));

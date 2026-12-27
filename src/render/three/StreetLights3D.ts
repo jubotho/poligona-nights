@@ -4,38 +4,68 @@ import { M } from '../../core/math';
 import { WORLD_CONFIG } from '../../data/world';
 import type { StreetLamp } from '../../world/StreetLamps';
 import type { WorldMap } from '../../world/WorldMap';
+import { LIGHT_MAP_FRAGMENT, LIGHT_MAP_VERTEX, LightMap } from './LightMap';
 import { S } from './util';
 import type { Ground } from './util';
 
 const CFG = WORLD_CONFIG.streetLights;
-/** The most lamps a shader lights the city with (the computer's count; a phone uses fewer of them). */
-export const LAMP_SLOTS = Math.max(CFG.nearest.computer, CFG.nearest.phone);
 /** Poles drawn at most. */
 const POLES = 700;
 /** How far the arm reaches over the road (metres). */
 const ARM = 1.6;
 
-/** GLSL: `lampLight(p)`, the light of the nearest street lamps at a point of the scene (metres). */
+/**
+ * GLSL: `lampLight(p)`, the light of the street lamps at a point of the scene (metres), read
+ * from their light map. A lamp's light is a ball round its head: `(1 - d² / r²)²` at `d`
+ * metres from it. The map keeps, of the lamps over a texel, the sums of `a²` and of `a`
+ * (`a = 1 - d² / r²` along the ground) and of `a²` times each head's height; from those the
+ * one lamp that stands for them is made (how strong, how many, how high) and the height of
+ * the point over or under it taken off. Exact for one lamp and for lamps alike; where a
+ * strong and a weak one meet it is within a few hundredths of their sum, and lamps of one
+ * height never light where none of them reaches.
+ */
 export const LAMP_GLSL = /* glsl */ `
-#define LAMP_SLOTS ${LAMP_SLOTS}
-uniform vec3 uLamps[LAMP_SLOTS];
-uniform int uLampCount;
+uniform sampler2D uLampMap;
+uniform vec4 uLampMapBox;
+uniform vec3 uLampMapScale;
 uniform float uLampOn;
 uniform vec3 uLampColor;
 uniform float uLampRadius;
 vec3 lampLight(vec3 p) {
-  vec3 sum = vec3(0.0);
-  if (uLampOn <= 0.0) return sum;
-  float r2 = uLampRadius * uLampRadius;
-  for (int i = 0; i < LAMP_SLOTS; i++) {
-    if (i >= uLampCount) break;
-    vec3 l = uLamps[i] - p;
-    float d2 = dot(l, l);
-    if (d2 > r2) continue;
-    float f = 1.0 - d2 / r2;
-    sum += vec3(f * f);
-  }
-  return sum * uLampColor * uLampOn;
+  if (uLampOn <= 0.0) return vec3(0.0);
+  vec2 uv = lightMapUv(uLampMapBox, p);
+  float edge = lightMapEdge(uv);
+  if (edge <= 0.0) return vec3(0.0);
+  vec3 t = texture2D(uLampMap, uv).rgb * uLampMapScale;
+  if (t.r < 1e-4) return vec3(0.0);
+  float dy = (p.y - uLampMapBox.w - t.b / t.r) / uLampRadius;
+  float f = max(0.0, t.r / t.g - dy * dy);
+  return uLampColor * (uLampOn * edge * f * f * t.g * t.g / t.r);
+}
+`;
+
+/** One lamp into the map: a round pool of one radius round its head. */
+const POOL_VERTEX = /* glsl */ `
+attribute vec3 lamp;
+uniform float uRadius;
+varying vec2 vOff;
+varying float vUp;
+${LIGHT_MAP_VERTEX}
+void main() {
+  vOff = position.xy;
+  vUp = lamp.y - uBox.w;
+  gl_Position = toLightMap(lamp.xz + position.xy * uRadius);
+}
+`;
+
+const POOL_FRAGMENT = /* glsl */ `
+varying vec2 vOff;
+varying float vUp;
+${LIGHT_MAP_FRAGMENT}
+void main() {
+  float a = 1.0 - dot(vOff, vOff);
+  if (a <= 0.0) discard;
+  gl_FragColor = lightMapSums(vec3(a * a, a, a * a * vUp));
 }
 `;
 
@@ -58,14 +88,23 @@ function glowTexture(): THREE.Texture {
 /**
  * The street lamps (`WorldMap.streetLamps`): thin poles with an arm over the road
  * and a lamp at its end that glows once the street lights are on. They light
- * Google's city round them through `lampLight` in its shader (see `Sky3D.tint`): the
- * `nearest` lamps to the camera, found again as it moves.
+ * Google's city round them through `lampLight` in its shader (see `Sky3D.tint`), which
+ * reads their light from a map of it round the camera (`LightMap`): every lamp that is
+ * drawn lights the city, and the map is drawn again as the camera moves.
  */
 export class StreetLights3D {
   readonly group = new THREE.Group();
+  /** The lamps' light round the camera, as the city's shader reads it. */
+  private readonly map = new LightMap({
+    reach: CFG.drawn, cell: CFG.cell, most: POLES, attributes: { lamp: 3 },
+    vertexShader: POOL_VERTEX, fragmentShader: POOL_FRAGMENT, uniforms: { uRadius: { value: CFG.radius } },
+    // bytes hold sums up to four, and no heights: the lamps then light as if all stood as high as the nearest
+    bytes: [0.25, 0.25, 0],
+  });
   readonly uniforms = {
-    uLamps: { value: Array.from({ length: LAMP_SLOTS }, () => new THREE.Vector3()) },
-    uLampCount: { value: 0 },
+    uLampMap: this.map.map,
+    uLampMapBox: this.map.box,
+    uLampMapScale: this.map.scale,
     uLampOn: { value: 0 },
     uLampColor: { value: new THREE.Vector3() },
     uLampRadius: { value: CFG.radius },
@@ -93,10 +132,7 @@ export class StreetLights3D {
   private off = new THREE.Color('#3a3a3a');
   private on = new THREE.Color(CFG.color);
 
-  constructor(
-    private readonly world: WorldMap,
-    private readonly slots: number,
-  ) {
+  constructor(private readonly world: WorldMap) {
     // sRGB, like every colour the city's shader mixes
     const c = new THREE.Color(CFG.color).convertLinearToSRGB();
     this.uniforms.uLampColor.value.set(c.r, c.g, c.b).multiplyScalar(CFG.strength);
@@ -126,9 +162,9 @@ export class StreetLights3D {
   /**
    * Per frame: `x`, `z` the camera (metres), `lights` 0–1 how far the street lights are on;
    * `ground` the street, `deck` a bridge's deck at a point (NaN where there is none), which
-   * a bridge's lamps stand on.
+   * a bridge's lamps stand on. The map of their light is drawn with `renderer` when they changed.
    */
-  update(x: number, z: number, lights: number, ground: Ground, deck: Ground): void {
+  update(x: number, z: number, lights: number, ground: Ground, deck: Ground, renderer: THREE.WebGLRenderer): void {
     const u = this.uniforms;
     u.uLampOn.value = lights;
     this.glowMat.opacity = lights * 0.9;
@@ -136,16 +172,25 @@ export class StreetLights3D {
     this.headMat.color.copy(this.off).lerp(this.on, lights);
     // again once the camera has moved, and every second (the ground under far lamps gets measured late)
     const now = performance.now();
-    if (Math.hypot(x - this.lastX, z - this.lastZ) < 4 && now - this.lastAt < 1000) return;
-    this.lastX = x;
-    this.lastZ = z;
-    this.lastAt = now;
-    this.place(x, z, ground, deck);
+    if (Math.hypot(x - this.lastX, z - this.lastZ) >= 4 || now - this.lastAt >= 1000) {
+      this.lastX = x;
+      this.lastZ = z;
+      this.lastAt = now;
+      this.place(x, z, ground, deck);
+    }
+    // by day nothing reads the map: it is drawn when the lights come on
+    if (lights > 0) this.map.draw(renderer);
+  }
+
+  /** Lamps that light the city now: those in the map of their light, once it has been drawn. */
+  get lit(): number {
+    return this.map.draws > 0 ? this.map.count : 0;
   }
 
   private place(x: number, z: number, ground: Ground, deck: Ground): void {
     const r = CFG.drawn;
     const near = this.near;
+    const lit = this.map.array('lamp');
     near.length = 0;
     for (const l of this.world.lampsNear(x * M, z * M, r * M, (this.found.length = 0, this.found))) {
       const d = Math.hypot(l.x * S - x, l.y * S - z);
@@ -169,14 +214,16 @@ export class StreetLights3D {
         hz = lz + Math.sin(n.l.angle) * (ARM - 0.2),
         hy = n.y + CFG.height - 0.2;
       this.glowPos.set([hx, hy, hz], i * 3);
-      if (i < this.slots) this.uniforms.uLamps.value[i]!.set(hx, hy, hz);
+      lit.set([hx, hy, hz], i * 3);
     }
+    this.map.centre(x, z);
+    // heights are told from the nearest lamp's
+    this.map.show(near.length, near.length ? lit[1]! : 0);
     this.poles.count = this.heads.count = near.length;
     this.poles.instanceMatrix.needsUpdate = this.heads.instanceMatrix.needsUpdate = true;
     const pos = this.glow.geometry.getAttribute('position') as THREE.BufferAttribute;
     pos.needsUpdate = true;
     this.glow.geometry.setDrawRange(0, near.length);
-    this.uniforms.uLampCount.value = Math.min(this.slots, near.length);
   }
 
   /** The deck a lamp of a bridge's road stands by (the nearest point of its road), once a lamp. */

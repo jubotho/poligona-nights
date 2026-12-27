@@ -29,7 +29,10 @@ less often than every frame; no edge smoothing on the coarse steps and the lamps
 from one picture (by night, on a boulevard, the graphics worked six times harder than by day);
 lighter bodies for people on a phone; the minimap drawn less often; a cap on frames against
 heat; a quality step that spares the processor too; car models built without a hitch. Each is
-a branch and a pull request of its own, measured before and after.
+a branch and a pull request of its own, measured before and after. What a step's own
+measuring said against it is left out: with the lamps' and the headlights' light read from
+maps, edge smoothing costs 0.1 to 0.2 ms a frame on the coarse steps (all it cost by night
+was those two loops, run again for every triangle's edge), so it stays on every step.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да

@@ -227,8 +227,8 @@ export async function views(ctx) {
   });
   await page.waitForTimeout(1500);
   const lamps = await game(() => {
-    const u = window.__renderer.scene.lamps.uniforms;
-    return { lit: u.uLampCount.value, on: u.uLampOn.value };
+    const lamps = window.__renderer.scene.lamps;
+    return { lit: lamps.lit, on: lamps.uniforms.uLampOn.value };
   });
   await shot('4-night');
   check('street lamps light the night', lamps.lit > 4 && lamps.on > 0.9, JSON.stringify(lamps));
@@ -242,7 +242,11 @@ export async function views(ctx) {
     me.vehicleUse.enter(g.spawnVehicle(g.vehicles.find((v) => v.alive && !v.def.towed && !v.def.tows).def.id, f.x, f.y, 0));
   });
   await page.waitForFunction(() => window.__renderer.scene.beams.count > 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
-  const beamsNight = await game(() => window.__renderer.scene.beams.count);
+  // the cars that light the city, once their light has been drawn into its map
+  const beamsNight = await game(() => {
+    const b = window.__renderer.scene.beams;
+    return b.draws > 0 ? b.count : 0;
+  });
   await game(() => window.__game.clock.set(12));
   await page.waitForFunction(() => window.__renderer.scene.beams.count === 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
   const beamsDay = await game(() => window.__renderer.scene.beams.count);

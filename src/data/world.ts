@@ -116,8 +116,10 @@ export const WORLD_CONFIG = {
    * has none of the real ones, so they stand along drivable roads (world/StreetLamps.ts):
    * one every `spacing` metres by road class (a class left out gets none), on the right
    * kerb, on both where the road is wider than `bothSidesFrom` metres. Each lights
-   * `radius` metres of Google's city round it; the `nearest` of them (fewer on a phone)
-   * light it at once, and the poles are drawn out to `drawn` metres.
+   * `radius` metres of Google's city round it. The poles are drawn out to `drawn` metres
+   * from the camera, and every lamp drawn lights the city: their light is drawn into a map
+   * of the ground round the camera, in texels of `cell` metres, which the city reads
+   * (render/three/LightMap.ts).
    */
   streetLights: {
     spacing: { trunk: 34, primary: 30, secondary: 30, tertiary: 28, residential: 26, link: 30, service: 34 } as Partial<Record<RoadClass, number>>,
@@ -130,7 +132,7 @@ export const WORLD_CONFIG = {
     color: '#ffa850',
     radius: 22,
     strength: 2.3,
-    nearest: { computer: 32, phone: 16 },
+    cell: 2,
     drawn: 220,
   },
   /**
@@ -148,9 +150,16 @@ export const WORLD_CONFIG = {
     rise: 0.05,
     color: '#fff0d2',
     strength: 1.05,
-    /** How many cars light the city at once, and none further than `within` from the camera. */
-    nearest: { computer: 8, phone: 4 },
+    /**
+     * The lit cars round the camera light the city, all of them at once: their pools are
+     * drawn into a map of the ground `within` metres each way from the camera, in texels of
+     * `cell` metres, which the city reads (render/three/LightMap.ts). The light fades out
+     * towards the map's edge.
+     */
     within: 90,
+    cell: 0.5,
+    /** A car standing more than this over the street under it (on a bridge) has its pool kept apart from those of the street's cars: the two would put each other out. */
+    raised: 1,
   },
   ambient: {
     /**
