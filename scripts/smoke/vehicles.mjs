@@ -456,6 +456,8 @@ export async function vehicles(ctx) {
     let under = null;
     // from 12 m before its end, along it
     const car = g.spawnVehicle('golf', a.x - dx * 12 * M, a.y - dy * 12 * M, Math.atan2(dy, dx));
+    // the bridge may be far from the player: the traffic does not take these two off the streets
+    car.persistent = true;
     const before = car.level;
     let i = 1, driven = 0;
     for (let k = 0; k < 60 * 12 && driven < 60 * M && i < deck.pts.length; k++) {
@@ -471,9 +473,10 @@ export async function vehicles(ctx) {
     // a car on the street right under it, and the one on the deck driven back and forth over it
     car.vx = car.vy = 0;
     under = g.spawnVehicle('golf', car.x, car.y, car.angle + 1.2);
+    under.persistent = true;
     const at = { x: under.x, y: under.y };
     for (let k = 0; k < 120; k++) { quiet(car.x, car.y); g.step(1 / 60); }
-    const out = { before, on, still: Math.hypot(under.x - at.x, under.y - at.y) / M, dents: car.dents.length + under.dents.length, under: under.level };
+    const out = { before, on, far: Math.round(Math.hypot(car.x - window.__me.player.x, car.y - window.__me.player.y) / M), alive: car.alive, still: Math.hypot(under.x - at.x, under.y - at.y) / M, dents: car.dents.length + under.dents.length, under: under.level };
     car.alive = under.alive = false;
     return out;
   });
