@@ -4,7 +4,8 @@
 // aliases, or, with a CDN in front of it (`origin`: cdnConfig.mjs), on that name in place of
 // its host: the host is then the CDN's, and what the CDN may keep is said here, in
 // Cache-Control (`s-maxage` is for the CDN alone); a file named by its content's hash
-// (hashed.mjs) is kept for good by both. Each redirect
+// (hashed.mjs) is kept for good by both; a kind of file that shrinks well but that Caddy
+// does not know for text (squeezed.mjs) is sent compressed like the text is. Each redirect
 // sends a host for good to another, keeping the path. A site with a `filesPort` has a process
 // of its own for the tiles, the places and the map (server/files.ts): those go there, and to
 // the world's process while that one is down or not started yet. Run by deploy.sh:
@@ -18,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { Resolver } from 'node:dns/promises';
 import { addressesOf, maxSeconds } from './cdnConfig.mjs';
 import { FOR_GOOD, HASHED } from './hashed.mjs';
+import { SQUEEZED } from './squeezed.mjs';
 
 const cfg = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const dns = new Resolver({ timeout: 2000, tries: 2 });
@@ -58,9 +60,17 @@ const files = (s) =>
 `
     : `	@node path /v1/3dtiles/* /health /api/* /ws /ws/*
 `;
+// a kind of file Caddy would send as it is (squeezed.mjs): compressed whenever the whole file is the answer
+const squeezed = SQUEEZED.map((ext) => `*.${ext}`).join(' ');
 const blocks = sites.map(
   (s) => `${s.names.join(', ')} {
 	encode zstd gzip
+	@squeezed path ${squeezed}
+	encode @squeezed zstd gzip {
+		match {
+			status 200
+		}
+	}
 ${files(s)}	handle @node {
 		reverse_proxy 127.0.0.1:${s.port}
 	}

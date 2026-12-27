@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../src/data/characters';
 import { DIALOGS } from '../src/data/dialogs';
@@ -14,6 +15,8 @@ import { VEHICLES } from '../src/data/vehicles';
 import { PICKUPS } from '../src/data/world';
 // @ts-expect-error a plain script of the deploy, shared with caddyfile.mjs
 import { HASHED } from '../server/deploy/hashed.mjs';
+// @ts-expect-error a plain script of the deploy, shared with caddyfile.mjs
+import { SQUEEZED, SQUEEZED_ANYWAY } from '../server/deploy/squeezed.mjs';
 
 /**
  * The architecture rules in docs/architecture/engine.md, checked on every commit. When one fails, fix
@@ -252,6 +255,30 @@ describe('Architecture', () => {
     ];
     expect(readdirSync(join(root, 'public/people')).sort()).toEqual([...new Set(named)].sort());
     expect(code('src/render/three/RealPeople.ts'), 'a person file is named by peopleModels.json, never made from an id').not.toMatch(/\.(glb|webp)`/);
+  });
+
+  it('sends compressed every kind of file of the page that would shrink by a fifth or more (a megabyte of it or more)', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? files(`${dir}/${n}`) : [`${dir}/${n}`]));
+    const kinds = new Map<string, { file: string; bytes: number }[]>();
+    for (const file of files('public')) {
+      const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase();
+      let list = kinds.get(ext);
+      if (!list) kinds.set(ext, (list = []));
+      list.push({ file, bytes: statSync(join(root, file)).size });
+    }
+    const sent = [...(SQUEEZED as string[]), ...(SQUEEZED_ANYWAY as string[])];
+    for (const [ext, list] of kinds) {
+      if (list.reduce((sum, f) => sum + f.bytes, 0) < 1e6) continue;
+      // its three biggest files stand for the kind
+      const biggest = list.sort((a, b) => b.bytes - a.bytes).slice(0, 3);
+      const raw = biggest.reduce((sum, f) => sum + f.bytes, 0);
+      const packed = biggest.reduce((sum, f) => sum + gzipSync(readFileSync(join(root, f.file)), { level: 6 }).length, 0);
+      if (packed / raw < 0.8) expect(sent, `.${ext} files shrink to ${Math.round((packed / raw) * 100)}% and Caddy sends them as they are: name the kind in server/deploy/squeezed.mjs`).toContain(ext);
+    }
+    // and what is named is what the machine is told
+    expect(readFileSync(join(root, 'server/deploy/caddyfile.mjs'), 'utf8')).toContain('encode @squeezed zstd gzip');
+    for (const ext of SQUEEZED as string[]) expect(kinds.has(ext), `no .${ext} file is served any more: take it out of squeezed.mjs`).toBe(true);
   });
 
   it('lists only exceptions that are still needed', () => {

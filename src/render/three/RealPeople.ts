@@ -5,6 +5,7 @@ import { PEOPLE_MODELS, REAL_PEOPLE } from '../../data/people';
 import type { BodyId, ClipId, Gait } from '../../data/people';
 import { riderBones, seatRider } from './riderPose';
 import type { Ride, RiderBones } from './riderPose';
+import { rest, Stage } from './Stage';
 import { inPalm, poseThrow, putBack, throwBones } from './throwBody';
 import type { ThrowBones } from './throwBody';
 import type { Held } from './Throwers3D';
@@ -76,6 +77,8 @@ export interface Candidate {
   /** Metres from the player. */
   dist: number;
   m: Motion;
+  /** In the camera's sight this frame, all of them or a part (set by whoever offers them). */
+  seen: boolean;
   /** Set by `draw`: drawn real this frame (so not as boxes). */
   real: boolean;
 }
@@ -93,7 +96,11 @@ export class RealPerson {
   /** The bones holding and throwing turn, found the first time something is held (null: not this skeleton). */
   throws: ThrowBones | null | undefined;
   readonly worn: Worn;
-  /** Its mixer has posed it at least once (a body first seen in the air or frozen would stand in its bind pose). */
+  /**
+   * Its mixer has posed it for whoever wears it now. One that has not been (new, back from
+   * the pool or from out of sight) is posed in its first frame whatever its turn, in the
+   * air and frozen too: it would stand in its bind pose, or as someone else stood.
+   */
   posed = false;
   /** The bones a rider's pose turns, found the first time they ride (null: not this skeleton). */
   bones: RiderBones | null | undefined;
@@ -124,7 +131,8 @@ export class RealPerson {
 }
 
 export class RealPeople {
-  readonly group = new THREE.Group();
+  /** The bodies hang here. A `Stage`: one that is not drawn (out of sight, waiting for its turn) costs the frame nothing. */
+  readonly group: THREE.Group = new Stage();
   private bodies = new Map<BodyId, Body>();
   private views = new Map<object, RealPerson>();
   private free = new Map<BodyId, RealPerson[]>();
@@ -286,7 +294,9 @@ export class RealPeople {
   /**
    * The people of this frame: the nearest `max` within `near` are drawn real (and marked
    * `real`), everyone else is left to the boxes, as is anyone whose body is still loading.
-   * `dt` is the view's time since last frame.
+   * One of the nearest whom the camera does not see keeps their place among them, and their
+   * body loaded, but is neither posed nor drawn: turning round costs nothing, and the people
+   * behind one's back cost nothing either. `dt` is the view's time since last frame.
    */
   draw(cands: Candidate[], count: number, dt: number): void {
     this.frame++;
@@ -295,25 +305,31 @@ export class RealPeople {
     this.loadClips();
     if (!this.ready) return;
     const list = cands.slice(0, count).sort((a, b) => a.dist - b.dist);
-    let n = 0;
+    let n = 0,
+      shown = 0;
     for (const c of list) {
-      c.real = n < this.max && c.dist < this.near && this.want(c.body) !== null;
-      if (!c.real) continue;
+      c.real = false;
+      if (n >= this.max || c.dist >= this.near || this.want(c.body) === null) continue;
       n++;
+      if (!c.seen) continue;
+      c.real = true;
+      shown++;
       let p = this.views.get(c.key);
       if (p && p.body !== c.body) {
         this.giveBack(p);
         p = undefined;
       }
       if (!p) this.views.set(c.key, (p = this.take(c.body)));
+      // not drawn last frame (new, back in sight, worn by someone else before): posed now, whatever its turn
+      if (p.used !== this.frame - 1) p.posed = false;
       p.used = this.frame;
       this.pose(p, c, dt);
     }
-    this.stats.shown = n;
+    this.stats.shown = shown;
     // those not drawn this frame wait hidden for a while, then go back to the pool
     for (const [key, p] of this.views) {
       if (p.used === this.frame) continue;
-      p.root.visible = false;
+      hide(p.root);
       if (this.frame - p.used > 120) {
         this.views.delete(key);
         this.giveBack(p);
@@ -347,11 +363,13 @@ export class RealPeople {
     const m = c.m;
     const r = p.root;
     r.visible = true;
+    rest(r, false);
     if (m.ride) {
       // on a motorbike: standing still underneath, sat on it every frame (it leans and steers)
       for (const g of GAITS) p.actions[g].setEffectiveWeight((p.weights[g] = g === 'idle' ? 1 : 0));
       p.mixer.update(dt);
       p.acc = 0;
+      p.posed = true;
       if (p.bones === undefined) p.bones = riderBones(r);
       if (p.bones) seatRider(r, p.bones, b.facing, m.ride);
       this.stats.animated++;
@@ -373,9 +391,9 @@ export class RealPeople {
       return;
     }
     p.acc += dt;
-    // further away, the pose is worked out less often
+    // further away, the pose is worked out less often (but at once for a body that has none of its own yet)
     const every = Math.max(this.minEvery, c.dist < REAL_PEOPLE.fullRate ? 1 : c.dist < REAL_PEOPLE.fullRate * 2 ? 2 : 3);
-    if (++p.ticks % every !== 0) return;
+    if (++p.ticks % every !== 0 && p.posed) return;
     const step = p.acc;
     p.acc = 0;
     this.stats.animated++;
@@ -438,7 +456,7 @@ export class RealPeople {
   }
 
   private giveBack(p: RealPerson): void {
-    p.root.visible = false;
+    hide(p.root);
     this.live.set(p.body, (this.live.get(p.body) ?? 1) - 1);
     let list = this.free.get(p.body);
     if (!list) this.free.set(p.body, (list = []));
@@ -450,6 +468,12 @@ export class RealPeople {
     p.mixer.stopAllAction();
     p.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
   }
+}
+
+/** Not drawn, and its bones left as they are until it is posed again. */
+function hide(root: THREE.Object3D): void {
+  root.visible = false;
+  rest(root, true);
 }
 
 const basis = new THREE.Matrix4();
