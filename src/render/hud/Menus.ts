@@ -199,7 +199,7 @@ export class Menus {
 
   /**
    * The pause screen, drawn alone (no HUD under it) over a dark veil: the title, then the
-   * buttons in a column on the left (in two or three where one is too tall: a phone lying sideways),
+   * buttons in a column on the left (in two to four where one is too tall: a phone lying sideways),
    * the controls and the record beside them; made smaller until it fits the screen.
    */
   pause(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
@@ -218,9 +218,9 @@ export class Menus {
       while (u > 0.3 && this.pauseTall(groups, cols, rows, u) > roomH) u *= 0.97;
       return { u, cols };
     };
-    // more columns only where that makes it clearly bigger (a phone lying sideways: up to three)
+    // more columns only where that makes it clearly bigger (a phone lying sideways: up to four)
     let pick = fit(1);
-    for (const cols of [2, 3]) {
+    for (const cols of [2, 3, 4]) {
       const more = fit(cols);
       if (more.u > pick.u * 1.05) pick = more;
     }
@@ -244,6 +244,7 @@ export class Menus {
       ['stats', TEXT.pause.statsPage],
       ['achievements', TEXT.pause.achievementsPage],
       ['inventory', TEXT.pause.inventoryPage],
+      ['album', TEXT.pause.albumPage],
       // alone there is no one else; the hour is everyone's in the shared world
       me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
     ];

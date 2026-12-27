@@ -28,7 +28,7 @@ export async function startRun({ root, outDir, headed }) {
   /** The game server, started again on the same port and with the same players' store (`restartServer`). */
   const startServer = () => {
     if (!existsSync(`${root}dist-server/main.js`)) return null;
-    const s = spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles`, PLAYERS_DIR: `${outDir}/players` }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const s = spawn(process.execPath, [`${root}dist-server/main.js`], { env: { ...process.env, PORT: String(gamePort), FILES_PORT: String(gamePort + 2000), SITE_DIR: `${root}public`, TILES_CACHE_DIR: `${outDir}/tiles`, PLAYERS_DIR: `${outDir}/players`, ALBUM_DIR: `${outDir}/album` }, stdio: ['ignore', 'pipe', 'pipe'] });
     s.stdout.on('data', (d) => (gameLog += d));
     s.stderr.on('data', (d) => (gameLog += d));
     return s;

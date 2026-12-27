@@ -3,7 +3,7 @@ import type { ViewDef } from './views';
 /**
  * Photo mode (C on a computer, the camera button on a phone): the HUD gives way, the
  * camera orbits the hero or their car, and the shutter takes a picture sharper than the
- * live view, downloaded on a computer and handed to the share sheet on a phone. The mode
+ * live view, which is seen flying into the player's album (`ALBUM`), and play goes on. The mode
  * itself is `game/PhotoMode.ts` (the view and the commands only: while it is open the
  * player is out of the action, as on the map), the camera the `orbit` rig
  * (`render/three/CameraRigs.ts`), the picture `render/Photos.ts`.
@@ -57,10 +57,41 @@ export const PHOTO = {
   },
   /** Written small in the picture's bottom-left corner; the attribution of Google's city goes bottom-right. */
   mark: 'poligona.net',
-  /** The file a picture is saved as (local time). */
+  /** The file a picture of the album is saved as (local time, when it was taken). */
   fileName: (d: Date): string =>
     `poligona-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.jpg`,
-  /** Seconds the white flash lasts, and the little picture stays in the corner after a shot. */
-  flash: 0.35,
-  preview: 3,
+  /**
+   * After a shot, in seconds: the white flash; the picture drawing in from the whole screen to a
+   * print in the middle (`print`), held there (`hold`), then off to the album in the top-right
+   * corner (`fly`), where its mark stays a moment (`land`). Photo mode leaves by itself then.
+   */
+  kept: { flash: 0.35, print: 0.4, hold: 0.55, fly: 0.45, land: 0.25 },
+  /** The copy of a picture that is seen flying, and the one the album's grid shows: this wide or tall (px). */
+  copy: { print: 1000, small: 480 },
+};
+
+/**
+ * The player's own album (pause → АЛБУМ): every picture they take goes in, kept by the game
+ * server for them alone (`server/album.ts`), looked through and saved from
+ * `render/hud/AlbumPage.ts`. A full one takes no more until a picture is taken away.
+ */
+export const ALBUM = {
+  /** The most pictures an album holds; a guest's, who is forgotten after a while, fewer. */
+  max: 60,
+  guestMax: 20,
+  /** The largest picture the server takes, and its small copy (bytes). */
+  maxBytes: 10 * 1024 * 1024,
+  smallBytes: 300 * 1024,
+  /** The server takes no picture in when its disk has less than this free (bytes): the city's tiles live there too. */
+  keepFree: 5 * 1024 ** 3,
+  /** From a guest already at less than this: anyone may be a guest, as often as they like. */
+  guestKeepFree: 8 * 1024 ** 3,
+  /** A picture's id: when it was taken (ms since 1970), then letters that make it its own. */
+  id: /^\d{13}-[a-z0-9]{8}$/,
+  /** Waits before a picture the server did not take is sent again (s), the last of them over and over. */
+  retry: [2, 8, 30, 60],
+  /** The JPEG quality of a small copy. */
+  jpeg: 0.8,
+  /** Small copies the page holds at once. */
+  hold: 60,
 };

@@ -138,6 +138,8 @@ export const TEXT = {
     paperPage: (done: number, all: number): string => `ВЕСТНИК ${done}/${all}`,
     /** The shared world: everyone in the city now, and each one's profile. */
     playersPage: 'ИГРАЧИТЕ',
+    /** Their pictures (`render/hud/AlbumPage.ts`). */
+    albumPage: 'АЛБУМ',
     audioOn: 'ЗВУК: ДА',
     audioOff: 'ЗВУК: НЕ',
     /** The diagnostics panel (`DIAG`) on or off. */
@@ -548,15 +550,40 @@ export const TEXT = {
         : ({ bust: 'Бюст', statue: 'Статуя', stele: 'Стела', obelisk: 'Обелиск', sculpture: 'Скулптура', memorial: 'Мемориал', war_memorial: 'Военен паметник', stone: 'Паметен камък', relief: 'Релеф', head: 'Глава' } as Record<string, string>)[type] ?? 'Паметник',
   },
 
-  /** Photo mode (src/data/photo.ts): its help line, and what became of a picture. */
+  /** The player's album of pictures (`ALBUM`): its page over the pause screen, and what became of a picture. */
+  album: {
+    title: 'АЛБУМ',
+    count: (n: number, max: number): string => `${n} / ${max}`,
+    loading: 'Отварям албума…',
+    down: 'Албумът не се отваря сега — опитай пак след малко',
+    empty: (touch: boolean): string => (touch ? 'Още няма снимки. Докосни фотоапарата и снимай!' : 'Още няма снимки. Натисни C и снимай!'),
+    hint: (touch: boolean): string => (touch ? 'Докосни снимка, за да я видиш' : 'Кликни снимка, за да я видиш'),
+    /** On a picture the server has not taken in yet, and one it could not. */
+    sending: 'качва се…',
+    waiting: 'не е качена',
+    when: (d: Date): string => {
+      const two = (n: number): string => String(n).padStart(2, '0');
+      return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} · ${two(d.getHours())}:${two(d.getMinutes())}`;
+    },
+    save: 'СВАЛИ',
+    remove: 'ИЗТРИЙ',
+    sure: 'СИГУРНО ЛИ?',
+    saved: (file: string): string => `Свалена: ${file}`,
+    pressAgain: 'Снимката е готова — докосни СВАЛИ още веднъж',
+    removed: 'Снимката е изтрита',
+    notRemoved: 'Не успях да изтрия снимката — опитай пак',
+    notLoaded: 'Снимката не се зареди — опитай пак',
+    /** Under a picture just taken, while it flies to the album. */
+    into: 'В албума',
+    full: (max: number): string => `Албумът е пълен (${max}). Изтрий някоя снимка и тази ще влезе`,
+    later: 'Снимката още не е качена в албума — ще опитам пак',
+  },
+
+  /** Photo mode (src/data/photo.ts): its help line, and what it says when it cannot. */
   photo: {
     helpKeys: 'ФОТО · влачи с мишката: завърти · колелцето: по-близо / по-далеч · Интервал: снимай · C или Esc: излез',
     helpTouch: 'ФОТО · влачи: завърти · с два пръста: по-близо / по-далеч',
     tooFast: 'Спри, за да снимаш',
-    saved: (file: string): string => `Снимката е запазена: ${file}`,
-    shared: 'Снимката е готова',
-    cancelled: 'Снимката не е запазена',
-    tapToSave: 'Докосни екрана, за да запазиш снимката',
     failed: 'Снимката не стана — опитай пак',
   },
 

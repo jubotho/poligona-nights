@@ -133,8 +133,18 @@ function newDevice(): string {
   return randomBytes(18).toString('base64url');
 }
 
-function deviceHash(device: string): string {
+export function deviceHash(device: string): string {
   return createHash('sha256').update(device).digest('base64');
+}
+
+/** The key a browser brings is one the server gave a device of `row`'s player. */
+export function knowsDevice(row: Pick<PlayerRow, 'devices'>, device: string): boolean {
+  return !!device && row.devices.includes(deviceHash(device));
+}
+
+/** A guest's row that has not played for `PLAYERS.guest.days`: no player any more. */
+export function forgottenGuest(row: Pick<PlayerRow, 'guest' | 'seen'>, now: number): boolean {
+  return !!row.guest && now - row.seen > PLAYERS.guest.days * DAY_MS;
 }
 
 export class Players {
@@ -191,7 +201,7 @@ export class Players {
       if (!row) return { ok: false, reason: 'unknown' };
       // a guest's name has no password: only its device's key lets it in
       if (row.guest && password !== undefined) return { ok: false, reason: 'password' };
-      if (password === undefined) return device && row.devices.includes(deviceHash(device)) ? this.letIn(row, device) : { ok: false, reason: 'device' };
+      if (password === undefined) return knowsDevice(row, device) ? this.letIn(row, device) : { ok: false, reason: 'device' };
       if (!isPassword(password) || !(await passwordMatches(password, row.password))) return { ok: false, reason: 'password' };
       return this.letIn(row, device);
     });
@@ -200,7 +210,7 @@ export class Players {
   /** `row`'s player is in, with what is kept of them; a device it did not know gets a key of its own. */
   private async letIn(row: PlayerRow, device: string): Promise<Opened> {
     const { key } = row;
-    const known = !!device && row.devices.includes(deviceHash(device));
+    const known = knowsDevice(row, device);
     const kept = this.unwritten.get(key) ?? (row.save ? parseSave(row.save) : null);
     if (row.save && !kept) throw new Error(`the progress kept for "${key}" cannot be read`);
     const mine = known ? device : newDevice();
@@ -224,7 +234,7 @@ export class Players {
       const key = nameKey(name);
       const back = await this.serial(key, async () => {
         const row = await this.store.get(key);
-        return row?.guest && !this.forgotten(row) && row.devices.includes(deviceHash(device)) ? this.letIn(row, device) : null;
+        return row?.guest && !this.forgotten(row) && knowsDevice(row, device) ? this.letIn(row, device) : null;
       });
       if (back) return back;
     }
@@ -249,9 +259,8 @@ export class Players {
     throw new Error('no free name for a guest');
   }
 
-  /** A guest's row that has not played for `PLAYERS.guest.days`: no player any more. */
   private forgotten(row: PlayerRow): boolean {
-    return !!row.guest && this.now() - row.seen > PLAYERS.guest.days * DAY_MS;
+    return forgottenGuest(row, this.now());
   }
 
   /** When a guest who plays now may be taken away by the store (seconds since 1970). */

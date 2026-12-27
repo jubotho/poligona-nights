@@ -21,6 +21,18 @@ like those of the missions and shrunk with the sheet. Now КЪМ ИГРАТА li
 colour of the game's main buttons, never shrunk: beside the sheet on a phone lying sideways,
 under it elsewhere. Where it lies is Claude's choice.
 
+**A picture goes into the player's own album, kept by the server.** The owner, of photo mode, which
+offered every picture for saving: "след като се направи снимка не предлагай да се запази, само пусни
+анимация как се прави снимката, за да е ясно, че е снимано; да влезе в твой личен албум, който може
+да се разглежда от менюто и се пази на сървъра; от този албум може да се свали; и след направата на
+снимката и анимацията излиза от режим на снимка… гледай да не счупиш снимането на паметниците". So:
+a flash, the picture drawn in to a print that flies to the album's mark, and photo mode leaves by
+itself; a monument in it opens its card meanwhile, as before. This replaces "nothing is sent anywhere
+by the game, the player saves or shares it". Claude's choice: an album is seen by nobody but its
+player, on any device their name was let in on; it holds 60 pictures (a guest's 20, gone with the
+guest), and so one can be taken away (ИЗТРИЙ, pressed twice); they are kept on the machine's disk
+beside the tiles, and none is taken in when under 5 GB of it is free (from a guest, under 8).
+
 **Clothes come in colours the player picks, free.** With the clothes in the game, the owner: "Добави
 цветове". A press on the picture of a piece of clothing in the inventory puts it in the next of its
 colours (six each), as often as one likes and at no price; it is kept, and the others see it. The
@@ -1023,8 +1035,8 @@ A gamepad and a wheel stay unbuilt until asked. Decided while building the
 picture: dents are looks only and are not kept in a save (it does not keep a car's health
 either); a picture can be taken only from a car that stands (under 6 km/h), since in the
 shared world nothing stops for one player, and the player is then out of the action as on
-the map; a picture carries `poligona.net` and the city's attribution; nothing is sent
-anywhere by the game, the player saves or shares it.
+the map; a picture carries `poligona.net` and the city's attribution; nothing was sent
+anywhere by the game, the player saved or shared it (since 2026-12-28 it goes into their album).
 
 **A step leaves nothing behind for the collector.** With the routes fixed and on the
 server ("Слей PR 7"), its new log showed the next cause within a minute of six players:

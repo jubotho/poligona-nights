@@ -21,7 +21,8 @@
   they played; a very thin day filled from the same date in the past.
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - A guest's progress taken over by a name and password of its own (a guest is a row like a
-  player's already: it would only get a name and a password).
+  player's already: it would only get a name and a password, and the folder of its album,
+  named by the row, would have to move with it: `server/album.ts`).
 - More rooms behind real doors: a shop, two restaurants and every Lidl, Kaufland and Billa are in; more
   chains (Фантастико, T Market) are an entry in `src/data/chains.ts` each (see **Rooms** in [conventions](conventions.md)).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.

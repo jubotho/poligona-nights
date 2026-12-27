@@ -90,6 +90,7 @@ export class PlayerControls {
     if (s.state === 'paused') {
       let choice = this.clickedButton();
       if (inp.pressed('confirm')) choice = s.page.open ? 'page_back' : 'resume';
+      if (s.album.open && !choice) choice = inp.pressed('left') ? 'picture_prev' : inp.pressed('right') ? 'picture_next' : '';
       if (choice && this.menuHook?.(choice)) return;
       if (choice && s.page.choose(choice)) {
         // a page's own button

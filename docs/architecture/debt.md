@@ -46,6 +46,10 @@
   line of `/api/diag` are what the CDN passes on; the machine answers on its own name too, so a
   request sent round the CDN can claim any. Fine for finding slow devices, not for telling
   who someone is.
+- **The albums are on the machine's disk alone** (`server/album.ts`): no copy of them is kept, so
+  they go with the disk, and a site moved to another machine must bring `album/` along. They have
+  no budget of their own either: only the disk's free space stops them (`ALBUM.keepFree`, a guest
+  sooner), and many made-up names could bring it there; nothing says so but a line in the log.
 - **The server sees a player from their hero or car** (`viewCone`, along where they look):
   photo mode's camera, up to `PHOTO.orbit` metres off, is told only by where it looks
   (`look`), so from a camera stood far back a car or a person may be seen to appear or go.

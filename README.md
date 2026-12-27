@@ -174,6 +174,9 @@ for the others; `/health` says `"files":"own process"`.
   server run locally (`server/.cache/players`). `/health` says where (`kept`) and how many
   writes failed. A player's progress is written every minute while they play, when they
   go, and when the server stops (a deploy).
+- **The players' albums** (the pictures they take) are files on the machine's disk, a folder a
+  player in `/var/lib/poligona/album/<branch>` (`ALBUM_DIR`; `server/.cache/album` locally), served
+  at `/api/album` to that player alone (`server/album.ts`). There is no copy of them elsewhere.
 - **What every browser measures of itself** (frames, CPU and GPU, memory, requests, tiles,
   the line; its device; the player; and who sent it: the address, user agent, country and
   city) comes every 5 s a browser to `/api/diag` and goes to CloudWatch Logs, the group a

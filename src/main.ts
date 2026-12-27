@@ -289,6 +289,7 @@ async function joinShared(
     }
     if (guest) rememberGuest(name, given);
     else rememberDevice(name, given);
+    renderer.photos.album.sign(name, given);
     // the server is of another build than this page (a deploy since it loaded, or a page kept
     // from before): load the newest page, once a build, by an address no cache has kept.
     // In development the page is always the checkout's own, whatever the server was built from.

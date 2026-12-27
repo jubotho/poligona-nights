@@ -8,7 +8,8 @@ import { hitRect } from './types';
 /**
  * Photo mode, this player's own (C; on a phone the camera button): the HUD gives way and
  * the camera orbits the hero or their car (the `orbit` rig reads `yaw`, `pitch`, `dist`);
- * the shutter asks the view for a picture (`takeShot`, read by `render/Photos.ts`).
+ * the shutter asks the view for a picture (`takeShot`, read by `render/Photos.ts`). Once it is
+ * taken (`taken`) and has been seen flying to the album (`seen`), the mode leaves by itself.
  * Only the view and the commands: while it is open the player is out of the action as
  * on the map (`Slot.halted`: the hero stands, the car brakes, alone the world waits, the
  * shared world is told only `halt`); the world hears of a picture only where its camera
@@ -24,6 +25,8 @@ export class PhotoMode {
   dist = 0;
   /** The shutter was pressed: the view takes the picture at its next frame. */
   private shot = false;
+  /** A picture was taken and is flying to the album: nothing more is taken or turned; then it was seen, and the mode leaves. */
+  private keeping: '' | 'flying' | 'seen' = '';
   /** The mouse held down off the buttons: dragging turns the camera. */
   private drag: { x: number; y: number } | null = null;
 
@@ -46,6 +49,7 @@ export class PhotoMode {
     this.dist = this.limits().start;
     this.drag = null;
     this.shot = false;
+    this.keeping = '';
     s.audio.uiMove();
     return true;
   }
@@ -54,6 +58,17 @@ export class PhotoMode {
     this.open = false;
     this.drag = null;
     this.shot = false;
+    this.keeping = '';
+  }
+
+  /** The view took the picture. */
+  taken(): void {
+    if (this.open) this.keeping = 'flying';
+  }
+
+  /** The view showed it going into the album (a mode opened anew meanwhile is not that picture's). */
+  seen(): void {
+    if (this.keeping) this.keeping = 'seen';
   }
 
   /** How near and far the camera goes, and where it starts: round the hero, or round their car by its length (a lorry's with its trailer). */
@@ -79,7 +94,7 @@ export class PhotoMode {
     const inp = s.input;
     const m = inp.mouse;
     const o = PHOTO.orbit;
-    if (inp.pressed('photo')) {
+    if (inp.pressed('photo') || this.keeping === 'seen') {
       this.leave();
       return;
     }
@@ -91,9 +106,12 @@ export class PhotoMode {
         inp.consumeClick();
         return;
       }
+      if (this.keeping) return;
       if (hit === 'shutter') this.shoot();
       else this.drag = { x: m.x, y: m.y };
     }
+    // the picture is on its way: the view stays as it was taken
+    if (this.keeping) return;
     if (this.drag && m.down) {
       this.turn((m.x - this.drag.x) * o.mouse, -(m.y - this.drag.y) * o.mouse);
       this.drag.x = m.x;

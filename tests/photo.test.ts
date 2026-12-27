@@ -115,4 +115,92 @@ describe('photo mode', () => {
     expect(p.lookYaw).toBe(yaw);
     expect(p.lookPitch).toBe(pitch);
   });
+
+  it('leaves by itself once the picture was taken and seen going into the album, and takes no second one meanwhile', () => {
+    const { g, me } = twoPlayers();
+    const frame = (): void => {
+      me.photo.frame();
+      me.input.endFrame();
+    };
+    expect(me.photo.tryOpen()).toBe(true);
+    me.input.tap('shutter');
+    frame();
+    expect(me.photo.takeShot()).toBe(true);
+    const before = me.photo.yaw;
+    me.photo.taken();
+    // on its way: still in the mode, nothing turned, nothing more taken
+    me.input.tap('shutter');
+    me.input.turn.yaw = 1;
+    frame();
+    expect(me.photo.open).toBe(true);
+    expect(me.photo.takeShot()).toBe(false);
+    expect(me.photo.yaw).toBe(before);
+    me.photo.seen();
+    frame();
+    expect(me.photo.open).toBe(false);
+    steps(g, 1);
+    expect(me.halted).toBe(false);
+  });
+
+  it('is not closed by the picture of the time before, when opened anew', () => {
+    const { me } = twoPlayers();
+    me.photo.tryOpen();
+    me.photo.taken();
+    me.photo.leave();
+    expect(me.photo.tryOpen()).toBe(true);
+    me.photo.seen();
+    me.photo.frame();
+    expect(me.photo.open).toBe(true);
+  });
+});
+
+describe('the album page', () => {
+  /** The page open with `n` pictures, the newest first: p0, p1… */
+  function album(n: number): Slot {
+    const { me } = twoPlayers();
+    me.state = 'paused';
+    expect(me.page.choose('album')).toBe(true);
+    expect(me.album.take()).toEqual([{ do: 'open' }]);
+    me.album.pictures = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, state: 'kept' as const }));
+    me.page.rows = 4;
+    return me;
+  }
+
+  it('opens a picture, turns to the ones beside it, and goes back to all of them, then to the pause screen', () => {
+    const me = album(6);
+    me.page.choose('picture:p3');
+    expect(me.album.open).toBe('p3');
+    me.page.choose('picture_next');
+    expect(me.album.open).toBe('p4');
+    // the grid behind it is on the page the picture is on
+    expect(me.page.first).toBe(4);
+    me.page.choose('picture_next');
+    me.page.choose('picture_next');
+    expect(me.album.open).toBe('p5');
+    me.page.choose('picture_save');
+    expect(me.album.take()).toEqual([{ do: 'save', id: 'p5' }]);
+    me.page.choose('page_back');
+    expect([me.page.open, me.album.open]).toEqual(['album', '']);
+    me.page.choose('page_back');
+    expect(me.page.open).toBe('');
+  });
+
+  it('takes a picture away only when asked twice in a row, and shows the next in its place', () => {
+    const me = album(3);
+    me.page.choose('picture:p1');
+    me.page.choose('picture_remove');
+    expect(me.album.take()).toEqual([]);
+    me.page.choose('picture_next');
+    me.page.choose('picture_prev');
+    me.page.choose('picture_remove');
+    expect(me.album.take()).toEqual([]);
+    me.page.choose('picture_remove');
+    expect(me.album.take()).toEqual([{ do: 'remove', id: 'p1' }]);
+    me.album.removed('p1');
+    expect(me.album.open).toBe('p2');
+    me.album.removed('p2');
+    expect(me.album.open).toBe('p0');
+    me.album.removed('p0');
+    expect(me.album.open).toBe('');
+  });
 });

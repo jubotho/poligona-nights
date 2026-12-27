@@ -1,16 +1,14 @@
 import { TOUCH_FIRST } from '../core/Device';
-import { PHOTO } from '../data/photo';
+import { ALBUM, PHOTO } from '../data/photo';
 import { TEXT } from '../data/text';
 import type { Slot } from '../game/Slot';
+import { Album, newPictureId } from './Album';
 import { UI } from './hud/kit';
 import type { Scene3D } from './three/Scene3D';
 
-/** What became of a picture: downloaded, given to the share sheet, waiting for a tap to be, or not kept. */
-export type PhotoFate = 'making' | 'downloaded' | 'shared' | 'waiting' | 'cancelled' | 'failed';
-
 export interface PhotoTaken {
-  /** UI seconds when it was taken (the flash and the little picture in the corner). */
-  at: number;
+  /** Its id in the album. */
+  id: string;
   w: number;
   h: number;
   /** Drawn in this many tiles a side (`photoShot.ts`). */
@@ -18,30 +16,28 @@ export interface PhotoTaken {
   /** How long drawing it took, and encoding it (milliseconds). */
   drawMs: number;
   encodeMs: number;
-  /** A small copy for the corner of the screen. */
-  preview: HTMLCanvasElement;
-  name: string;
-  blob: Blob | null;
-  fate: PhotoFate;
+  /** A copy the size it is seen flying to the album at (`hud/PhotoFlight.ts`). */
+  print: HTMLCanvasElement;
+  /** Being made a JPEG, given to the album, or it could not be made. */
+  fate: 'making' | 'album' | 'failed';
 }
+
+/** A picture too heavy for the server is made again a little less fine: the JPEG qualities tried after `PHOTO.shot.jpeg`. */
+const LIGHTER = [0.8, 0.65, 0.5];
 
 /**
  * Pictures (photo mode, `game/PhotoMode.ts`): the 3D view drawn again, sharper than the
  * screen (`Scene3D.shoot`), with no HUD and no on-screen controls, marked with the
- * attribution of Google's city and `PHOTO.mark`, made a JPEG, then downloaded on a
- * computer or handed to the share sheet on a phone. Nothing is sent anywhere.
+ * attribution of Google's city and `PHOTO.mark`, made a JPEG and put in the player's album.
  */
 export class Photos {
-  /** The last picture taken (the flash, the preview; read by automated checks). */
+  /** The last picture taken (it is seen flying to the album; read by automated checks). */
   last: PhotoTaken | null = null;
-  /** A picture waiting for a tap to go to the share sheet: one at a time. */
-  private waiting: { me: Slot; shot: PhotoTaken; stop: () => void } | null = null;
+  readonly album = new Album();
 
   /** The picture, now: this frame was just drawn. */
   take(me: Slot, scene: Scene3D, cssW: number, cssH: number): void {
-    this.drop();
     const spec = TOUCH_FIRST ? PHOTO.shot.phone : PHOTO.shot.computer;
-    const name = PHOTO.fileName(new Date());
     const t0 = performance.now();
     let canvas: HTMLCanvasElement, tiles: number;
     try {
@@ -54,103 +50,32 @@ export class Photos {
       return;
     }
     const t1 = performance.now();
-    const shot: PhotoTaken = { at: me.g.uiTime, w: canvas.width, h: canvas.height, tiles, drawMs: t1 - t0, encodeMs: 0, preview: preview(canvas), name, blob: null, fate: 'making' };
+    const shot: PhotoTaken = { id: newPictureId(), w: canvas.width, h: canvas.height, tiles, drawMs: t1 - t0, encodeMs: 0, print: copy(canvas, PHOTO.copy.print), fate: 'making' };
     this.last = shot;
-    canvas.toBlob(
-      (blob) => {
-        shot.encodeMs = performance.now() - t1;
-        // the big canvas is let go at once: a phone's memory is small
-        canvas.width = canvas.height = 0;
-        if (!blob) {
-          shot.fate = 'failed';
-          me.messages.notify(TEXT.photo.failed, '#ff4d5e');
-          return;
-        }
-        shot.blob = blob;
-        this.keep(me, shot, blob);
-      },
-      'image/jpeg',
-      PHOTO.shot.jpeg,
-    );
+    me.photo.taken();
+    void this.keep(me, shot, canvas, t1);
   }
 
-  /** A phone: the share sheet (save to the photos, send), if the browser has one for files; otherwise a download. */
-  private keep(me: Slot, shot: PhotoTaken, blob: Blob): void {
-    const file = new File([blob], shot.name, { type: blob.type || 'image/jpeg' });
-    if (me.input.touch && typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) this.share(me, shot, file, 0);
-    else this.download(me, shot, blob);
-  }
-
-  private share(me: Slot, shot: PhotoTaken, file: File, tries: number): void {
-    // the share sheet opens only right after a tap; a picture can take longer than that
-    const active = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive;
-    if (active === false) {
-      if (tries === 0) this.atNextTap(me, shot, file);
-      else this.download(me, shot, file);
+  /** Makes the picture and its small copy JPEGs, and gives them to the album. */
+  private async keep(me: Slot, shot: PhotoTaken, canvas: HTMLCanvasElement, from: number): Promise<void> {
+    let picture = await jpeg(canvas, PHOTO.shot.jpeg);
+    for (const q of LIGHTER) if (picture && picture.size > ALBUM.maxBytes) picture = await jpeg(canvas, q);
+    // the big canvas is let go at once: a phone's memory is small
+    canvas.width = canvas.height = 0;
+    const small = await jpeg(copy(shot.print, PHOTO.copy.small), ALBUM.jpeg);
+    shot.encodeMs = performance.now() - from;
+    if (!picture || !small) {
+      shot.fate = 'failed';
+      me.messages.notify(TEXT.photo.failed, '#ff4d5e');
       return;
     }
-    navigator.share({ files: [file], title: TEXT.title }).then(
-      () => {
-        shot.fate = 'shared';
-        me.messages.notify(TEXT.photo.shared, '#7ee081');
-      },
-      (err: unknown) => {
-        const why = err instanceof DOMException ? err.name : '';
-        if (why === 'AbortError') {
-          shot.fate = 'cancelled';
-          me.messages.notify(TEXT.photo.cancelled, '#ffc233');
-        } else if (why === 'NotAllowedError' && tries === 0) this.atNextTap(me, shot, file);
-        else this.download(me, shot, file);
-      },
-    );
+    shot.fate = 'album';
+    this.album.add(me, shot.id, small, picture);
   }
+}
 
-  /** The share sheet at the next lifted finger (once): a tap the browser counts as the player's own. */
-  private atNextTap(me: Slot, shot: PhotoTaken, file: File): void {
-    this.drop();
-    shot.fate = 'waiting';
-    me.messages.notify(TEXT.photo.tapToSave, '#28e0ff');
-    const stop = (): void => {
-      window.removeEventListener('touchend', go, true);
-      window.removeEventListener('click', go, true);
-    };
-    const go = (): void => {
-      stop();
-      this.waiting = null;
-      this.share(me, shot, file, 1);
-    };
-    window.addEventListener('touchend', go, true);
-    window.addEventListener('click', go, true);
-    this.waiting = { me, shot, stop };
-  }
-
-  /**
-   * A picture still waiting for a tap is let go: photo mode closed back into play (the next
-   * tap is play, never a share sheet in the middle of it) or another picture was taken. Over
-   * a monument's card the next tap may share it.
-   */
-  drop(): void {
-    const w = this.waiting;
-    if (!w) return;
-    this.waiting = null;
-    w.stop();
-    w.shot.fate = 'cancelled';
-    w.me.messages.notify(TEXT.photo.cancelled, '#ffc233');
-  }
-
-  private download(me: Slot, shot: PhotoTaken, blob: Blob): void {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = shot.name;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    shot.fate = 'downloaded';
-    me.messages.notify(TEXT.photo.saved(shot.name), '#7ee081');
-  }
+function jpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
 }
 
 /** The picture's size: the screen's shape, `long` pixels on its long side, at most `maxPixels`. */
@@ -186,11 +111,12 @@ function mark(canvas: HTMLCanvasElement, credit: string): void {
   c.restore();
 }
 
-/** A small copy, for the corner of the screen. */
-function preview(canvas: HTMLCanvasElement): HTMLCanvasElement {
+/** A copy `long` pixels on its long side (never larger than it is). */
+function copy(canvas: HTMLCanvasElement, long: number): HTMLCanvasElement {
+  const k = Math.min(1, long / Math.max(canvas.width, canvas.height));
   const p = document.createElement('canvas');
-  p.width = 360;
-  p.height = Math.max(1, Math.round((360 * canvas.height) / canvas.width));
+  p.width = Math.max(1, Math.round(canvas.width * k));
+  p.height = Math.max(1, Math.round(canvas.height * k));
   const c = p.getContext('2d')!;
   c.imageSmoothingQuality = 'high';
   c.drawImage(canvas, 0, 0, p.width, p.height);

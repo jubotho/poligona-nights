@@ -198,7 +198,7 @@ export async function views(ctx) {
   await page.keyboard.press('Escape');
   await until(() => window.__me.state === 'playing');
 
-  // ---- photo mode: C, the mouse turns the camera round the hero, Space takes a sharper picture (downloaded), Esc gives the view back
+  // ---- photo mode: C, the mouse turns the camera round the hero, Space takes a sharper picture into the album and gives the view back; the album on the pause screen, where it is saved as a file
   await photoChecks(ctx);
   // ---- a monument: its red column, a steady prompt near it, photo mode saying it is in the picture, a picture of it counts it and tells who it is for, ОК
   await monumentChecks(ctx);
