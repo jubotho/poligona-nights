@@ -19,17 +19,24 @@ export class GroundGrid {
   private chunks = new Map<number, Chunk>();
   /** Where nothing is known yet: kept at the ground last measured round the player (`TerrainMap`). */
   fallback = 0;
+  /** The chunk asked for last: a car's four corners, one puff of smoke after another, are mostly in the same one. */
+  private lastKey = NaN;
+  private last: Chunk | null = null;
 
   constructor(readonly cell: number) {}
 
   private chunk(i: number, j: number, make: boolean): Chunk | null {
     const key = (Math.floor(i / CHUNK) + 32768) * 65536 + (Math.floor(j / CHUNK) + 32768);
+    if (key === this.lastKey) return this.last;
     let c = this.chunks.get(key);
     if (!c && make) {
       c = { h: new Float32Array(CHUNK * CHUNK), e: new Float32Array(CHUNK * CHUNK).fill(Infinity) };
       this.chunks.set(key, c);
     }
-    return c ?? null;
+    if (!c) return null;
+    this.lastKey = key;
+    this.last = c;
+    return c;
   }
 
   private at(i: number, j: number): number {
@@ -93,10 +100,15 @@ export class GroundGrid {
       this.chunks.delete(key);
       gone++;
     }
+    if (gone) this.lastKey = NaN;
     return gone;
   }
 
-  /** Ground height at a point (metres), between the four nearest measured cells; `none` where none is (the fallback). */
+  /**
+   * Ground height at a point (metres), between the four nearest measured cells; `none` where none is (the fallback).
+   * Asked many times a frame (every corner of every car, every puff of smoke), so it allocates nothing and looks
+   * its chunk up once.
+   */
   heightAt(x: number, z: number, none = this.fallback): number {
     const fi = x / this.cell - 0.5,
       fj = z / this.cell - 0.5;
@@ -104,18 +116,46 @@ export class GroundGrid {
       j = Math.floor(fj);
     const u = fi - i,
       v = fj - j;
+    const a = i - Math.floor(i / CHUNK) * CHUNK,
+      b = j - Math.floor(j / CHUNK) * CHUNK;
+    let h00: number, h10: number, h01: number, h11: number;
+    if (a < CHUNK - 1 && b < CHUNK - 1) {
+      // the four cells are in one chunk, as they nearly always are
+      const c = this.chunk(i, j, false);
+      if (!c) return none;
+      const k = b * CHUNK + a;
+      h00 = c.e[k] === Infinity ? NaN : c.h[k]!;
+      h10 = c.e[k + 1] === Infinity ? NaN : c.h[k + 1]!;
+      h01 = c.e[k + CHUNK] === Infinity ? NaN : c.h[k + CHUNK]!;
+      h11 = c.e[k + CHUNK + 1] === Infinity ? NaN : c.h[k + CHUNK + 1]!;
+    } else {
+      h00 = this.get(i, j);
+      h10 = this.get(i + 1, j);
+      h01 = this.get(i, j + 1);
+      h11 = this.get(i + 1, j + 1);
+    }
     let sum = 0,
       wsum = 0;
-    const add = (h: number, w: number): void => {
-      if (h === h && w > 0) {
-        sum += h * w;
-        wsum += w;
-      }
-    };
-    add(this.get(i, j), (1 - u) * (1 - v));
-    add(this.get(i + 1, j), u * (1 - v));
-    add(this.get(i, j + 1), (1 - u) * v);
-    add(this.get(i + 1, j + 1), u * v);
+    let w = (1 - u) * (1 - v);
+    if (h00 === h00 && w > 0) {
+      sum += h00 * w;
+      wsum += w;
+    }
+    w = u * (1 - v);
+    if (h10 === h10 && w > 0) {
+      sum += h10 * w;
+      wsum += w;
+    }
+    w = (1 - u) * v;
+    if (h01 === h01 && w > 0) {
+      sum += h01 * w;
+      wsum += w;
+    }
+    w = u * v;
+    if (h11 === h11 && w > 0) {
+      sum += h11 * w;
+      wsum += w;
+    }
     return wsum > 1e-6 ? sum / wsum : none;
   }
 

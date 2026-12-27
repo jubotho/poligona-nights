@@ -334,7 +334,7 @@ export class Scene3D {
     const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand);
+    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand, c);
     // the cars found lit light the city ahead of them (in a room there is no city)
     this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount);
     this.tags.sync(me, alpha, this.actors.space, this.stand);

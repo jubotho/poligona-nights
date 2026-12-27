@@ -27,6 +27,56 @@ describe('ground grid', () => {
     expect(Number.isNaN(g.get(500, 500))).toBe(true);
   });
 
+  it('reads the same height as the four cells say, wherever it is asked: in a chunk, on its border, by a hole, after letting go', () => {
+    const g = new GroundGrid(2);
+    // a patch over four chunks (negative cells too), every seventh cell never measured
+    const w = 40;
+    const h = new Float32Array(w * w),
+      e = new Float32Array(w * w);
+    for (let k = 0; k < w * w; k++) {
+      h[k] = Math.sin(k * 0.37) * 6 + (k % w) * 0.2;
+      e[k] = k % 7 === 3 ? Infinity : 1;
+    }
+    g.merge(-20, -20, w, h, e);
+    g.merge(64 - 20, -20, w, h, e);
+    g.fallback = -3;
+    /** The four cells round a point, weighed by how near each is: what `heightAt` must give. */
+    const plain = (x: number, z: number): number => {
+      const fi = x / 2 - 0.5,
+        fj = z / 2 - 0.5;
+      const i = Math.floor(fi),
+        j = Math.floor(fj);
+      const u = fi - i,
+        v = fj - j;
+      let sum = 0,
+        wsum = 0;
+      for (const [hh, ww] of [[g.get(i, j), (1 - u) * (1 - v)], [g.get(i + 1, j), u * (1 - v)], [g.get(i, j + 1), (1 - u) * v], [g.get(i + 1, j + 1), u * v]] as const) {
+        if (hh === hh && ww > 0) {
+          sum += hh * ww;
+          wsum += ww;
+        }
+      }
+      return wsum > 1e-6 ? sum / wsum : -3;
+    };
+    let seed = 7;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const check = (): void => {
+      for (let k = 0; k < 4000; k++) {
+        // from one chunk to another and back, as a frame's lookups jump from car to car
+        const x = -60 + rnd() * 240,
+          z = -60 + rnd() * 100;
+        expect(g.heightAt(x, z)).toBe(plain(x, z));
+      }
+    };
+    check();
+    // the chunk asked for last is let go of with the rest
+    expect(g.heightAt(100, 0)).not.toBe(-3);
+    expect(g.forget(-500, 0, 100)).toBeGreaterThan(0);
+    expect(g.heightAt(100, 0)).toBe(-3);
+    g.merge(64 - 20, -20, w, h, e);
+    check();
+  });
+
   it('lets go of the ground far from the player, and only of that', () => {
     const g = new GroundGrid(2);
     // a chunk is 64 cells of 2 m: one at the origin, one 1280 m east

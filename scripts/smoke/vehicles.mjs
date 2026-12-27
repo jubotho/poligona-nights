@@ -110,6 +110,48 @@ export async function vehicles(ctx) {
   );
   await game(() => { if (window.__dented) window.__dented.alive = false; window.__oldView = null; });
 
+  // ---- a car that stands is left as it is, one behind the camera is hidden; moved meanwhile, it is where it stands the moment it is seen
+  const parkedView = () => {
+    const v = window.__parked, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    if (!view) return null;
+    const g = view.group, w = view.steer[0];
+    return { visible: g.visible, rests: g.userData.rests === true, x: g.position.x, world: g.matrixWorld.elements[12], wheel: w.matrixWorld.elements[12], wheelZ: w.matrixWorld.elements[14] };
+  };
+  await game(() => {
+    const g = window.__game, p = window.__me.player, w = window.__wall, M = 14;
+    // the street is clear for twelve metres off the wall: the car by the wall, the player at the far end, looking at it
+    const v = g.spawnVehicle('golf', w.mx + w.nx * 3.6 * M, w.my + w.ny * 3.6 * M, Math.atan2(-w.ny, -w.nx));
+    window.__parked = v;
+    p.place(w.mx + w.nx * 12 * M, w.my + w.ny * 12 * M, 0);
+    p.lookYaw = Math.atan2(-w.ny, -w.nx);
+    p.lookPitch = -0.2;
+  });
+  const parkedIs = (seen) => until((seen) => {
+    const v = window.__parked, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    return !!view && view.group.visible === seen && view.group.userData.rests === true;
+  }, 10000, seen);
+  await parkedIs(true);
+  const standing = await page.evaluate(parkedView);
+  // behind the player's back, and turned there
+  await game(() => { window.__me.player.lookYaw += Math.PI; });
+  await parkedIs(false);
+  await game(() => { const v = window.__parked; v.place(v.x, v.y, v.angle + 1.2); });
+  await page.waitForTimeout(300);
+  const unseen = await page.evaluate(parkedView);
+  await game(() => { window.__me.player.lookYaw -= Math.PI; });
+  await parkedIs(true);
+  const again = await page.evaluate(parkedView);
+  const far = (a, b) => Math.hypot(a.wheel - b.wheel, a.wheelZ - b.wheelZ);
+  check(
+    'a parked car is left as it is while it stands, hidden behind the camera, and stands as it was turned there once it is seen again',
+    !!standing && !!unseen && !!again &&
+      standing.visible && standing.rests && standing.world === standing.x &&
+      !unseen.visible && unseen.rests && far(unseen, standing) < 0.05 &&
+      again.visible && again.rests && far(again, standing) > 0.5 && again.world === again.x,
+    JSON.stringify({ standing, unseen, again }),
+  );
+  await game(() => { window.__parked.alive = false; });
+
   // ---- a superbike: ridden at the same wall, its rider thrown off as fast as they went, the bike down; unhurt, they get up
   const thrown = await game(() => {
     const g = window.__game, me = window.__me, p = me.player, M = 14, w = window.__wall;
