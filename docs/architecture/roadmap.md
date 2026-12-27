@@ -22,7 +22,8 @@
 - Many more quests and missions (more job templates too), and more scripted conversations.
 - A guest's progress taken over by a name and password of its own (a guest is a row like a
   player's already: it would only get a name and a password).
-- More rooms behind real doors: the first, a shop, is in (see **Rooms** in [conventions](conventions.md)).
+- More rooms behind real doors: a shop, two restaurants and every Lidl, Kaufland and Billa are in; more
+  chains (Фантастико, T Market) are an entry in `src/data/chains.ts` each (see **Rooms** in [conventions](conventions.md)).
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
 - World events: data, trigger → actions, the same `Action` vocabulary.
 - Construction: a world that changes at runtime and is saved.

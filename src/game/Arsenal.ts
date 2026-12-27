@@ -74,7 +74,7 @@ export class Arsenal {
       warmth *= d.warmth ?? 1;
       steady ||= !!d.steady;
     }
-    this.s.coldTaken = taken;
+    this.s.coldTaken = taken * this.s.eating.now.cold;
     this.s.player.warmth = warmth;
     this.steady = steady;
   }
@@ -173,7 +173,7 @@ export class Arsenal {
     const from = handOf(s, at);
     s.g.shots.fire(d, from.x, from.y, at.x, at.y, s.id, 0, at.z);
     // cold hands throw slower (gloves keep them steady)
-    this.cooldown = 1 / d.rate / (this.steady ? 1 : Math.max(0.45, pace(s.player.frost)));
+    this.cooldown = 1 / d.rate / s.eating.now.throws / (this.steady ? 1 : Math.max(0.45, pace(s.player.frost)));
     s.tally.add('frost.thrown');
     return load - 1;
   }

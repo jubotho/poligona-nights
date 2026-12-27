@@ -278,7 +278,7 @@ export class Mirror {
   /** Every other player: a slot of their own here too, so they are drawn (and named) like this one. */
   private playerRows(rows: PlayerRow[], t: number): void {
     const seen = new Set<number>();
-    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay, held, team] of rows) {
+    for (const [slot, heroId, name, x, y, angle, z, vehicleId, f, indoor, ice, icePlay, held, team, ate] of rows) {
       seen.add(slot);
       let o = this.players.get(slot);
       if (!o || o.player.id !== heroId) {
@@ -301,6 +301,7 @@ export class Mirror {
       readIce(h.frost, ice ?? 0);
       o.icePlay = !!icePlay;
       o.tagTeam = team ?? 0;
+      o.eating.toldOf(ate ?? '', !!(f & PF.bubble));
       o.arsenal.held = held ?? o.arsenal.held;
       this.sample(h, t, x, y, angle);
     }
@@ -377,6 +378,7 @@ export class Mirror {
     p.indoor = m.indoor;
     readIce(p.frost, m.frost[0]);
     p.frost.immune = m.frost[1];
+    s.eating.toldMine(m.ate ?? []);
     s.arsenal.held = m.arms[0];
     s.tagScore = m.tag ?? null;
     s.tagTeam = m.tag?.[0] ?? 0;

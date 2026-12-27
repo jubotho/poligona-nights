@@ -105,8 +105,8 @@ export class Snapshots {
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
-      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
-      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam]);
+      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (o.eating.bubble ? PF.bubble : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
+      p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam, o.eating.told]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
       if (told && !due && told.title === o.title) continue;
@@ -142,7 +142,7 @@ export class Snapshots {
     if (bursts.length) snap.bursts = bursts;
     if (this.iceTold !== g.ice.rev) {
       this.iceTold = g.ice.rev;
-      snap.ice = g.ice.list.map((o): IceRow => [o.id, r1(o.x), r1(o.y), r1(o.r), r3(o.born)]);
+      snap.ice = g.ice.list.map((o): IceRow => [o.id, r1(o.x), r1(o.y), r1(o.r), r3(o.born), o.peel ? 1 : 0]);
     }
     return snap;
   }
@@ -216,6 +216,7 @@ export class Snapshots {
       frost: [iceCode(h.frost), r3(h.frost.immune)],
       arms: [s.arsenal.held, s.arsenal.load],
       ...(s.tagTeam ? { tag: g.freezeTag.score(s.id)! } : {}),
+      ...(s.eating.active.length ? { ate: s.eating.active.map((a): [string, number] => [a.id, r1(a.left)]) } : {}),
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],
       wanted: [w.level, r3(w.heat), r3(w.unseen), w.seen ? 1 : 0, r3(w.hold), r3(w.bustProgress)],

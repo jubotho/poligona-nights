@@ -24,6 +24,9 @@ interface StreetLabel {
 /** Metres between two labels of one street's name where the map is drawn from its overview. */
 const FAR_LABELS = 2500;
 
+/** From this zoom on the branches of the chains (`data/chains.ts`) have their names on the map. */
+const CHAIN_NAMES = 0.07;
+
 /** The full-screen tactical map (Tab): satellite photo, labels, blips, waypoint. */
 export class TacticalMap {
   private placed: Rect[] = [];
@@ -196,7 +199,10 @@ export class TacticalMap {
       const x = sx(r.outside.x),
         y = sy(r.outside.y);
       if (!on(x, y)) continue;
-      this.k.doorIcon(c, x, y, 1.5);
+      // a chain's branches are many: small from far out, named once the streets are
+      const small = !!r.def.chain && z < CHAIN_NAMES;
+      this.k.doorIcon(c, x, y, small ? 0.6 : 1.5);
+      if (small) continue;
       this.label(c, r.def.label.toUpperCase(), x, y - 17, `800 ${12 * u}px ${UI}`, PLACE_MARK.color, true);
     }
     for (const ph of me.g.payphones) {

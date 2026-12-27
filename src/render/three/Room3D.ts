@@ -5,11 +5,17 @@ import { DOOR_OUT } from '../../world/RoomPlacement';
 import type { Room } from '../../world/RoomPlacement';
 import { PLACE_MARK } from '../../data/interiors';
 import type { WindowDef } from '../../data/interiors';
-import { box, mat } from './parts';
+import { BOX, box, mat } from './parts';
 import { CITY_CUT } from './cityCut';
 import { INTERIOR_PROPS } from './roomProps';
+import { mergeStatic } from './mergeStatic';
 import { S, makeCanvas } from './util';
 import type { Ground } from './util';
+
+const NONE: ReadonlySet<THREE.Object3D> = new Set();
+
+/** A branch of a chain has its entrance drawn this near the camera (m), and let go of a little further. */
+const BRANCH_SEEN = 400;
 
 /** The door is this wide and high (metres). */
 const DOOR_W = 1.0,
@@ -131,6 +137,8 @@ function buildRoom(r: Room): THREE.Group {
     const dir = facingDir(p.face);
     prop.rotation.y = yawOf(dir.x, dir.y);
     prop.position.set(p.x, p.y ?? 0, -p.z);
+    // a hall is full of small goods: each stand is a draw call or two, not one a bottle
+    if (def.chain) mergeStatic(prop, NONE);
     o.add(prop);
   });
   return o;
@@ -274,6 +282,20 @@ export class Rooms3D {
   private rooms = new Map<string, THREE.Group>();
   private signs = new Map<string, Entrance>();
 
+  /** An entrance out of sight: its own geometry and pictures are freed. */
+  private drop(id: string, e: Entrance): void {
+    this.signs.delete(id);
+    this.group.remove(e.group);
+    e.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry !== BOX) m.geometry.dispose();
+      const material = m.material as (THREE.Material & { map?: THREE.Texture | null }) | undefined;
+      if (!material?.map) return;
+      material.map.dispose();
+      material.dispose();
+    });
+  }
+
   /** `floor`: the height the room the player is in stands at; `street`: the ground outside. */
   sync(rooms: readonly Room[], here: Room | null, floor: number, street: Ground, time: number, camera: THREE.Camera): void {
     camera.getWorldPosition(_eye);
@@ -291,6 +313,14 @@ export class Rooms3D {
     }
     for (const r of rooms) {
       let e = this.signs.get(r.def.id);
+      if (r.def.chain) {
+        // a hundred of them in the city: only the ones near by are there at all
+        const far = Math.hypot(r.x * S - _eye.x, r.y * S - _eye.z);
+        if (far > BRANCH_SEEN * (e ? 1.2 : 1)) {
+          if (e) this.drop(r.def.id, e);
+          continue;
+        }
+      }
       if (!e) {
         this.signs.set(r.def.id, (e = buildEntrance(r)));
         this.group.add(e.group);
@@ -309,11 +339,13 @@ export class Rooms3D {
       e.column.visible = near > 0.01;
       e.label.visible = near > 0.5;
     }
-    for (const [id, g] of this.rooms) g.visible = here?.def.id === id;
-    if (!here) return;
-    let room = this.rooms.get(here.def.id);
+    // branches of one chain and size share their room
+    const model = here && (here.def.model ?? here.def.id);
+    for (const [id, g] of this.rooms) g.visible = model === id;
+    if (!here || !model) return;
+    let room = this.rooms.get(model);
     if (!room) {
-      this.rooms.set(here.def.id, (room = buildRoom(here)));
+      this.rooms.set(model, (room = buildRoom(here)));
       this.group.add(room);
     }
     room.visible = true;

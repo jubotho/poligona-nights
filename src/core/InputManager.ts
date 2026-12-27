@@ -5,7 +5,7 @@ import { TouchInput } from './TouchInput';
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
   | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag' | 'help'
-  | 'inventory';
+  | 'inventory' | 'eat';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -36,6 +36,8 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   radio: ['KeyQ'],
   /** A cup of hot cocoa: thaws you at once. */
   warm: ['KeyG'],
+  /** Eat what helps now of what they carry (`game/Eating.ts`). */
+  eat: ['KeyX'],
   /** The diagnostics panel, on and off (a phone: pause → ДАННИ). */
   diag: ['F3'],
   /** The hints: every key, the main ones, none (`HINT_LEVELS`; a phone: pause → ПОДСКАЗКИ). */

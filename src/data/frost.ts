@@ -120,6 +120,9 @@ export const THROWERS: ThrowerDef[] = [
  */
 export const ICE = { lasts: 30, melt: 4, most: 24, edge: 0.6, grip: 0.12, pull: 0.3, brake: 0.25, coast: 0.25 };
 
+/** A banana's peel on the road (`data/food.ts`), as slippery as ice: it lasts so long (s), and turns a car over it so hard (rad/s²), wholly from `full` m/s on. `most` lie in the world at once, apart from the ice. */
+export const PEEL = { most: 40, lasts: 90, twist: 14, full: 9 };
+
 /**
  * Officers on foot freeze a wanted player they see, from `stars` stars on, within `range`
  * metres (not closer than `near`: there they just put the cuffs on), one shot every

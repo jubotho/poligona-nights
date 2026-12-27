@@ -52,12 +52,14 @@ export class WantedSystem {
   private witnessed(x: number, y: number): boolean {
     const s = this.s;
     const g = s.g;
+    // whoever cracks seeds with the neighbours is told on by nobody but the officers
+    const hushed = s.eating.now.hushes;
     for (const n of g.npcGrid.queryRadius(x, y, 30 * M)) {
-      if (!n.active || n.type.faction === 'gang') continue;
+      if (!n.active || n.type.faction === 'gang' || (hushed && n.type.faction !== 'police')) continue;
       if (dist(n.x, n.y, x, y) < 30 * M && g.world.lineOfSight(n.x, n.y, x, y)) return true;
     }
     for (const v of g.vehicleGrid.queryRadius(x, y, 26 * M)) {
-      if (v.driver === 'ai' && dist(v.x, v.y, x, y) < 26 * M) return true;
+      if (v.driver === 'ai' && (!hushed || v.brain?.faction === 'police') && dist(v.x, v.y, x, y) < 26 * M) return true;
     }
     return false;
   }
@@ -196,7 +198,7 @@ export class WantedSystem {
             }
           }
         }
-        if (searching) this.unseen += dt;
+        if (searching) this.unseen += dt * s.eating.now.hides;
       }
       if (this.unseen > this.response.evadeTime && this.hold <= 0) {
         this.s.bus.emit('POLICE_ESCAPED', { level: this.level });
@@ -235,7 +237,7 @@ export class WantedSystem {
         if (dist(n.x, n.y, p.x, p.y) < reach && (!p.inVehicle || slow)) cuffing = true;
       }
     }
-    const takes = inCar ? ARREST.inCar : ARREST.onFoot;
+    const takes = (inCar ? ARREST.inCar : ARREST.onFoot) * s.eating.now.slips;
     // just out of a car, an officer still at you holds the bar where it was
     const fill = this.outOfCar > 0 ? 0 : dt / takes;
     this.bustProgress = clamp01(this.bustProgress + (cuffing ? fill : -dt * ARREST.letGo));

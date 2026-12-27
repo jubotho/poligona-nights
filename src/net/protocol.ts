@@ -98,14 +98,14 @@ export type DentRow = number[];
 export type NpcRow = [number, number, number, number, number, number, string, number, number];
 /** A person the first time: [id, type, look, character, tag, owner]. */
 export type NpcNew = [number, string, { shirt: string; pants: string; skin: string; hair: string }, string, string, number];
-/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand, their team in freeze tag (0: none)]. */
-export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number];
+/** Another player: [slot, hero id, name, x, y, angle, z, vehicleId, flags, indoor, ice (`iceCode`), plays with ice (1), the thrower in hand, their team in freeze tag (0: none), what they have just eaten (`FOODS`, '' nothing)]. */
+export type PlayerRow = [number, number, string, number, number, number, number, number, number, string, number, number, string, number, string];
 /**
  * A snowball or bolt of frost, told once when it is fired (a browser flies it itself):
  * [id, thrower, x, y, z, vx, vy, vz (px, px/s), the server's time it was fired, the player who fired it (an officer: minus their id)].
  */
-/** A patch of ice on the road: [id, x, y, r, born]. */
-export type IceRow = [number, number, number, number, number];
+/** A patch of ice on the road: [id, x, y, r, born, a banana's peel (1)]. */
+export type IceRow = [number, number, number, number, number, number];
 export type ShotRow = [number, string, number, number, number, number, number, number, number, number];
 /** Where one burst: [id, x, y, z, froze someone (1)]. */
 export type BurstRow = [number, number, number, number, number];
@@ -125,8 +125,8 @@ export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, ho
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
 export const NF_FLING_SHIFT = 6;
 /** Bits of `PlayerRow` flags; from bit `PF_FLING_SHIFT` up, the phase of a throw (as `NF`). */
-export const PF = { dead: 1, moving: 2, running: 4 } as const;
-export const PF_FLING_SHIFT = 3;
+export const PF = { dead: 1, moving: 2, running: 4, bubble: 8 } as const;
+export const PF_FLING_SHIFT = 4;
 
 /** What only this player is told: their hero, their story, their screen. */
 export interface Me {
@@ -139,6 +139,8 @@ export interface Me {
   arms: [string, number];
   /** In a round of freeze tag: [team, seconds left, team 1 free, team 1 all, team 2 free, team 2 all]. */
   tag?: [number, number, number, number, number, number];
+  /** What they ate that still works: [food, seconds left] (absent: nothing). */
+  ate?: [string, number][];
   indoor: string;
   down: [string, number];
   wanted: [number, number, number, number, number, number];

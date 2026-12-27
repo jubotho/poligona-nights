@@ -1,4 +1,7 @@
 import { M, dist } from '../core/math';
+import { CHAIN_BY_ID, MARKET } from '../data/chains';
+import { FOODS } from '../data/food';
+import { offerOf } from '../systems/offers';
 import { TEXT } from '../data/text';
 import { shopDialogId } from '../systems/shopDialog';
 import { facingDir, roomAngle, roomToWorld } from '../world/RoomPlacement';
@@ -18,6 +21,9 @@ const staffTag = (r: Room): string => 'staff:' + r.def.id;
  * street. The people who work there come with the first player in and go with the last out.
  */
 export class Indoors {
+  /** Foods bought since they came in (a shop's gift, `boughtFood`). */
+  private bag = 0;
+
   constructor(private readonly s: Slot) {}
 
   /** The room the player is in; null out in the street. */
@@ -32,8 +38,7 @@ export class Indoors {
     if (p.vehicle || p.dead) return null;
     const here = this.here;
     if (here) return dist(p.x, p.y, here.inside.x, here.inside.y) < DOOR_REACH ? here : null;
-    for (const r of this.s.g.rooms.list) if (dist(p.x, p.y, r.outside.x, r.outside.y) < DOOR_REACH) return r;
-    return null;
+    return this.s.g.rooms.doorNear(p.x, p.y, DOOR_REACH);
   }
 
   enter(r: Room): void {
@@ -51,6 +56,10 @@ export class Indoors {
     p.lookYaw = r.inside.angle;
     p.lookPitch = 0;
     if (first) this.spawnStaff(r);
+    this.bag = 0;
+    const chain = r.def.chain && CHAIN_BY_ID.get(r.def.chain);
+    const offer = chain && offerOf(chain.shop, s.g.clock.day);
+    if (offer) s.messages.notify(TEXT.shop.offerToday(offer.name), '#ffd83d');
     s.g.audio.door(p.x, p.y);
     s.bus.emit('ROOM_ENTERED', { room: r.def.id });
   }
@@ -72,6 +81,18 @@ export class Indoors {
     if (!this.others(r)) for (const n of g.npcs) if (n.tag === staffTag(r)) n.alive = false;
     g.audio.door(p.x, p.y);
     s.bus.emit('ROOM_LEFT', { room: r.def.id });
+  }
+
+  /** A food bought at a chain's till: every so many in one visit, one more is the shop's gift. */
+  boughtFood(): void {
+    const s = this.s;
+    if (++this.bag < MARKET.gift) return;
+    this.bag = 0;
+    const room = FOODS.filter((d) => !s.inventory.full(d.id));
+    if (!room.length) return;
+    const d = s.g.rng.pick(room);
+    s.inventory.add(d.id);
+    s.messages.notify(TEXT.food.gift(d.name), '#8df09a');
   }
 
   /** Another player is in the room. */

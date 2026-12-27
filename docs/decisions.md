@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-27
 
+**Every Lidl, Kaufland and Billa can be entered, and food gives a boost.** The owner: "може ли във
+всеки магазин да се влиза, да пише какво е и вътре да се продава банани, ябълки и т.н. и да дават
+неща като по-високо скачане за период от време, по-трудно да взимаш звезди, по-бързо да бягаш…
+ОК е да са еднакви", and to the list proposed: "всичко е супер предложено, давай; в мултиплеър,
+когато някой изяде нещо, показвай надпис, че го е изял". So: one hall for all three chains in
+three sizes, only colours, name and people differ; food is carried and eaten when it helps, two
+boosts at once at most, none works on a car; what somebody ate stands over their name for six
+seconds. One thing differs from the list agreed: watermelon was to soften a fall, and nothing in
+the game is hurt by falling, so it softens the one blow there is, a car blowing up.
+
 **Clothes go on the hero we have, as a layer over his body.** The owner asked whether what a
 player buys can change how they look, and, offered whole other bodies, said: "въпроса ми е на
 текущя човек можем ли да сложим дреха?", then "супер, провай и покажи картинки, даже може и

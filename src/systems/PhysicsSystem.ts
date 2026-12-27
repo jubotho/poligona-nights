@@ -160,6 +160,7 @@ export class PhysicsSystem {
       if (v.driver === 'player') v.surface = this.surfaceAt(v);
       // ice on the road (told to a browser too, so a car slides the same on both sides)
       v.ice = this.g.ice.list.length && !v.flight?.z ? this.g.ice.at(v.x, v.y) : 0;
+      if (v.ice && !v.flight) v.spin += this.g.ice.twist(v.x, v.y, Math.hypot(v.vx, v.vy)) * dt;
       v.update(dt);
       if (v.flight?.landed) this.touchdown(v);
       this.vehicleVsWorld(v);
