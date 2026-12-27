@@ -17,11 +17,13 @@ export interface News {
   day: string;
 }
 
-/** The newspapers, the one of Sofia alone first. */
+/**
+ * The newspapers whose feeds answer our server. stolica.bg and 24chasa.bg do not: they put a
+ * check against programs before a machine in a data centre, which is theirs to lift, never ours
+ * to get round.
+ */
 export const FEEDS = [
-  { source: 'stolica.bg', url: 'https://stolica.bg/rss' },
   { source: 'dnevnik.bg', url: 'https://www.dnevnik.bg/rss/' },
-  { source: '24chasa.bg', url: 'https://www.24chasa.bg/rss' },
   { source: 'nova.bg', url: 'https://nova.bg/rss/latest' },
   { source: 'dariknews.bg', url: 'https://dariknews.bg/rss.php' },
   { source: 'actualno.com', url: 'https://www.actualno.com/rss' },

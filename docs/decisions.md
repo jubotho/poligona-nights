@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-27
 
+**The paper's news come from the four newspapers that answer our server.** stolica.bg and
+24chasa.bg refuse the server with a check against programs, though they answer a home line. The
+owner first asked for a browser's user agent, then, told that it is the server's address they
+refuse: "значи без stolica.bg, другите са ок". Both are out of `FEEDS`; a check against programs
+is never got round. They come back only if those sites let our server in.
+
+**What is clear is told at once.** The owner: "нещо като е ясно ми казвай веднага". In a long task
+an answer or a finding goes into the very next message, never kept for the end.
+
 **The daily paper is written and comes out by itself; nobody approves an issue.** The owner: "не
 искам да одобрявам, всичко е 100% автоматично". This replaces "with the owner's yes to each issue"
 of 2026-12-26. Claude writes on our server before midnight, in a program of its own, never while
