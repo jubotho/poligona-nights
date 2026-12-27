@@ -60,13 +60,17 @@ const files = (s) =>
 `
     : `	@node path /v1/3dtiles/* /health /api/* /ws /ws/*
 `;
-// a kind of file Caddy would send as it is (squeezed.mjs): compressed whenever the whole file is the answer
+// a kind of file Caddy would send as it is (squeezed.mjs): compressed whenever the whole file is the answer, as
+// hard as gzip can (Caddy's usual level left the hero's body 184 KB, gzip's best makes it about 155): the CDN
+// asks once and keeps what it gets
 const squeezed = SQUEEZED.map((ext) => `*.${ext}`).join(' ');
 const blocks = sites.map(
   (s) => `${s.names.join(', ')} {
 	encode zstd gzip
 	@squeezed path ${squeezed}
-	encode @squeezed zstd gzip {
+	encode @squeezed {
+		zstd
+		gzip 9
 		match {
 			status 200
 		}
