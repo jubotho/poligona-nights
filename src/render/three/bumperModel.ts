@@ -109,7 +109,7 @@ export function buildBumper(v: Vehicle, lamps: { head: THREE.Material; tail: THR
   const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
-    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, fresh: false, bike: null,
   };
   group.add(batchable(contactShadow(def.length, def.width), 'same'));
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {

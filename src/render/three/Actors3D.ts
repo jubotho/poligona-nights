@@ -34,6 +34,7 @@ import { Throwers3D } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
+import { rest, Sight, Stage } from './Stage';
 import { S } from './util';
 import type { Ground, Stand } from './util';
 import type { Beam } from './HeadLights3D';
@@ -55,6 +56,9 @@ const PERSON_RADIUS = 2.6;
 const RIDER_SCALE = 1;
 /** How far a bike that went down lies over (radians, onto its left side). */
 const FALLEN = 1.22;
+
+/** Metres round a vehicle's middle that hold all of it. */
+const reachOf = (v: Vehicle): number => Math.max(v.def.length, v.def.plane?.span ?? 0) * 0.6 + 1;
 
 const PINK = '#ff2e88';
 const CYAN = '#28e0ff';
@@ -85,7 +89,9 @@ function driverBody(v: Vehicle): Candidate['body'] {
  * first shows up and dropped when it is gone.
  */
 export class Actors3D {
-  readonly group = new THREE.Group();
+  readonly group = new Stage();
+  /** What the camera sees this frame: a model out of it is hidden and left as it is. */
+  private readonly sight = new Sight();
   private vehicles = new Map<Vehicle, VehicleView>();
   private people = new Map<Npc, PersonView>();
   private pickups = new Map<Pickup, THREE.Group>();
@@ -159,8 +165,13 @@ export class Actors3D {
     this.beaconMats = [this.beaconColumn, this.beaconRing, this.beaconCone].map((m) => m.material as THREE.MeshBasicMaterial);
   }
 
-  /** `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`, cars and people on what `stand` says (a bridge's deck or the street under it). */
-  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand): void {
+  /**
+   * `lights` = headlights and tail lights are on (dusk and night); everything stands on `ground`, cars and people on
+   * what `stand` says (a bridge's deck or the street under it). `camera` is placed already: what it does not see is
+   * hidden, and costs the frame no more than finding that out.
+   */
+  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand, camera: THREE.Camera): void {
+    const sight = this.sight.from(camera);
     const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
@@ -182,38 +193,41 @@ export class Actors3D {
       let view3 = this.vehicles.get(v) ?? this.addVehicle(v);
       const x = v.rx(alpha),
         y = v.ry(alpha);
-      const on = !this.space && vis(x, y);
-      view3.group.visible = on;
-      if (!on) {
-        // what it loses out of sight is not seen to fall when it comes back
+      if (this.space || !vis(x, y)) {
+        view3.group.visible = false;
+        rest(view3.group, true);
+        // what it loses far off is not seen to fall when it comes back
         if (v.dentRev !== view3.dentRev) view3.sheds = false;
         continue;
       }
-      // Its colour and its burnt shell are in its body's corners: a car in sight that has burnt or was repainted
-      // is built again. Not before what the blast took off it has flown off the car as it was (the damage below
-      // shows that first), and only in a frame that can press its dents into the new body at once.
+      // Its colour and its burnt shell are in its body's corners: a car near that has burnt or was repainted is built
+      // again. Not before what the blast took off it has flown off the car as it was (the damage below shows that
+      // first), and only in a frame that can press its dents into the new body at once.
       if (
         (v.wreck !== view3.wreck || v.color !== view3.color) &&
         (v.dentRev === view3.dentRev || !view3.sheds) &&
         !(pressed && (v.dents.length > 0 || v.parts !== 0))
       )
         view3 = this.rebuildVehicle(v, view3);
-      nv++;
+      // ---- what a car near is and where, in the camera's sight or not: its lights reach into sight, what falls
+      // off it lies on the road when the player turns round
       const under = stand(v, x * S, y * S);
-      this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under);
-      for (const p of view3.steer) p.rotation.y = -v.steerAngle;
+      if (this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under)) view3.fresh = false;
+      // what moves in itself, and whose rider may be drawn real
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
       if (view3.bumper) this.sitIn(view3, view3.bumper, v, me, dt, cx, cy, x, y);
       if (view3.plane) this.fly(view3.group, view3.plane, v, alpha, dt, under);
-      if (view3.hose) poseHose(view3.hose, v, alpha);
+      if (view3.bike || view3.bumper || view3.plane) view3.fresh = false;
       if (v.dentRev !== view3.dentRev && !pressed) {
         // shown once each time its dents or its parts change (made at the first), never every frame
         view3.dentRev = v.dentRev;
         if (v.dents.length || v.parts || view3.dented) {
           pressed = true;
           view3.dented ??= this.dentable(view3, v);
-          // a part that goes while the car is in sight falls on the road; a car first seen without it drops nothing
+          // a part that goes while the car is near falls on the road; a car first met without it drops nothing
           for (const shed of view3.dented.show(v.dents, v.parts, view3.sheds)) this.debris.add(shed, view3.group, v.vx * S, v.vy * S);
+          // its lamps and plates went with the metal under them
+          view3.fresh = false;
         }
       }
       if (v.dentRev === view3.dentRev) view3.sheds = true;
@@ -226,17 +240,35 @@ export class Actors3D {
         k.r = v.def.width * 0.5 + 0.35;
       }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
+      const at = view3.group.position;
       if (lit && !v.def.towed && !airborne(v)) {
-        const a = v.rangle(alpha),
-          g = view3.group.position;
+        const a = v.rangle(alpha);
         const b = (this.beams[this.beamCount++] ??= { x: 0, y: 0, z: 0, dx: 1, dz: 0, halfWidth: 1, d: 0 });
         b.dx = Math.cos(a);
         b.dz = Math.sin(a);
-        b.x = g.x + b.dx * v.def.length * 0.5;
-        b.z = g.z + b.dz * v.def.length * 0.5;
-        b.y = g.y;
+        b.x = at.x + b.dx * v.def.length * 0.5;
+        b.z = at.z + b.dz * v.def.length * 0.5;
+        b.y = at.y;
         b.halfWidth = v.def.width * 0.5;
         b.d = Math.hypot(x - cx, y - cy) * S;
+      }
+      // ---- what only the camera needs: out of its sight the car is hidden, and left as it is
+      const seen = sight.sees(at.x, at.y, at.z, reachOf(v));
+      view3.group.visible = seen;
+      if (!seen) {
+        rest(view3.group, true);
+        continue;
+      }
+      nv++;
+      const turned = -v.steerAngle;
+      for (const p of view3.steer) {
+        if (p.rotation.y === turned) continue;
+        p.rotation.y = turned;
+        view3.fresh = false;
+      }
+      if (view3.hose) {
+        poseHose(view3.hose, v, alpha);
+        view3.fresh = false;
       }
       for (const h of view3.heads) h.material = lit ? HEAD_ON : HEAD_OFF;
       for (const t of view3.tails) t.material = v.wreck ? TAIL_OFF : v.braking && v.occupied ? TAIL_BRAKE : lit ? TAIL_ON : TAIL_OFF;
@@ -245,6 +277,9 @@ export class Actors3D {
         (view3.barRed.material as THREE.MeshLambertMaterial).emissiveIntensity = phase === 0 ? 4 : 0.15;
         (view3.barBlue.material as THREE.MeshLambertMaterial).emissiveIntensity = phase === 1 ? 4 : 0.15;
       }
+      // one that stands as it stood (a parked car) is left as it is; one that moved has its matrices worked out with the scene's
+      rest(view3.group, view3.fresh);
+      view3.fresh = true;
     }
     this.debris.group.visible = !this.space;
     this.debris.update(dt, ground, this.kickers, nkick);
@@ -390,6 +425,9 @@ export class Actors3D {
       this.batches.release(pv.group);
     });
     sweep(this.canopies, this.listed, (chute) => this.group.remove(chute));
+    // people's boxes the camera does not see, or a real body stands in for: hidden, and left as they are
+    for (const pv of this.people.values()) this.restUnseen(pv.group, sight);
+    for (const pv of this.heroes.values()) this.restUnseen(pv.group, sight);
     const playing = me.state === 'playing';
 
     // ---- pickups
@@ -618,9 +656,16 @@ export class Actors3D {
     // heading, then nose up / down, then leaning to a side
     view3.group.rotation.order = 'YZX';
     this.group.add(view3.group);
-    this.batches.adopt(view3.group, Math.max(v.def.length, v.def.plane?.span ?? 0) * 0.6 + 1);
+    this.batches.adopt(view3.group, reachOf(v));
     this.vehicles.set(v, view3);
     return view3;
+  }
+
+  /** A person's boxes: hidden when out of the camera's sight, and while hidden their matrices are left as they are. */
+  private restUnseen(boxes: THREE.Object3D, sight: Sight): void {
+    const p = boxes.position;
+    if (boxes.visible && !sight.sees(p.x, p.y, p.z, PERSON_RADIUS)) boxes.visible = false;
+    rest(boxes, !boxes.visible);
   }
 
   /** A vehicle's view built again as the vehicle is now (burnt, repainted), shown as the old one was. */
@@ -652,8 +697,8 @@ export class Actors3D {
     return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts);
   }
 
-  /** A car on the real ground: at the mean height under its corners, tilted along the slope. */
-  private standOnSlope(o: THREE.Object3D, x: number, z: number, angle: number, length: number, width: number, ground: Ground): void {
+  /** A car on the real ground: at the mean height under its corners, tilted along the slope. Whether that moved it. */
+  private standOnSlope(o: THREE.Object3D, x: number, z: number, angle: number, length: number, width: number, ground: Ground): boolean {
     const fx = Math.cos(angle) * (length / 2),
       fz = Math.sin(angle) * (length / 2);
     // to the right of the heading (z is south)
@@ -663,7 +708,14 @@ export class Actors3D {
       back = ground(x - fx, z - fz),
       right = ground(x + rx, z + rz),
       left = ground(x - rx, z - rz);
-    o.position.set(x, (front + back + right + left) / 4, z);
-    o.rotation.set(Math.atan2(left - right, width), -angle, Math.atan2(front - back, length));
+    const y = (front + back + right + left) / 4,
+      roll = Math.atan2(left - right, width),
+      pitch = Math.atan2(front - back, length);
+    const p = o.position,
+      r = o.rotation;
+    if (p.x === x && p.y === y && p.z === z && r.x === roll && r.y === -angle && r.z === pitch) return false;
+    p.set(x, y, z);
+    r.set(roll, -angle, pitch);
+    return true;
   }
 }
