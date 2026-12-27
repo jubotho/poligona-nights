@@ -5,6 +5,7 @@ import type { NavEdge } from './NavGraph';
 import type { AnchorSpec, ResolvedAnchor, WorldMap } from './WorldMap';
 import { OPEN_SPOT } from '../data/world';
 import { AIRPORTS } from '../data/airports';
+import { easySpotNear, isOpen } from './OpenSpots';
 
 /** A point this near a road's centre line (world px) is on it. */
 const ON_LINE = 0.05;
@@ -119,14 +120,6 @@ export class Anchors {
     }
   }
 
-  /** Somewhere to stand and be seen: off the carriageway, out of walls, tree crowns, bushes and lawns. */
-  private open(x: number, y: number): boolean {
-    const w = this.w;
-    if (w.isInsideBuilding(x, y) || w.roadClearance(x, y, 10 * M, (r) => r.drivable) <= 0.3 * M) return false;
-    if (OPEN_SPOT.avoid.includes(w.groundAt(x, y))) return false;
-    return !w.nearCrown(x, y, OPEN_SPOT.crown * M);
-  }
-
   snap(p: Vec2, mode: NonNullable<AnchorSpec['snap']>, label: string): ResolvedAnchor {
     const name = (x: number, y: number): string => label || this.w.streetNameAt(x, y) || 'Poligona';
     if (mode === 'none') {
@@ -149,9 +142,10 @@ export class Anchors {
     const angle = Math.atan2(e.dirY, e.dirX);
     const rx = -e.dirY,
       ry = e.dirX;
-    if (mode === 'open') {
-      // on the pavement as `curb`, but out in the open: along the street, off the kerb,
-      // the nearest spot to the asked one clear of tree crowns, bushes and lawns
+    if (mode === 'curb' || mode === 'open') {
+      // on the pavement, on the side the requested point is on (a point on the road's own line,
+      // as a street's middle is, takes the right-hand side: never left to rounding), and out in
+      // the open: along the street the nearest spot clear of tree crowns, bushes and lawns
       const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;
       const o = OPEN_SPOT;
       for (let k = 0; k <= o.along / o.steps; k++) {
@@ -162,16 +156,14 @@ export class Anchors {
               const off = e.road.width / 2 + out * M;
               const cx = hit.x + e.dirX * along + rx * off * s,
                 cy = hit.y + e.dirY * along + ry * off * s;
-              if (this.open(cx, cy)) return { x: cx, y: cy, angle: Math.atan2(-ry * s, -rx * s), label: name(cx, cy) };
+              if (isOpen(this.w, cx, cy)) return { x: cx, y: cy, angle: Math.atan2(-ry * s, -rx * s), label: name(cx, cy) };
             }
           }
         }
       }
-    }
-    if (mode === 'curb' || mode === 'open') {
-      // stand on the pavement, on the side the requested point is on (a point on the road's
-      // own line, as a street's middle is, takes the right-hand side: never left to rounding)
-      const side = (p.x - hit.x) * rx + (p.y - hit.y) * ry >= -ON_LINE ? 1 : -1;
+      // trees all along it: anywhere open near by; failing that the pavement, trees or not
+      const q = easySpotNear(this.w, hit.x, hit.y, OPEN_SPOT.near);
+      if (q) return { x: q.x, y: q.y, angle: Math.atan2(hit.y - q.y, hit.x - q.x), label: name(q.x, q.y) };
       for (const s of [side, -side]) {
         const off = e.road.width / 2 + 1.5 * M;
         const cx = hit.x + rx * off * s,

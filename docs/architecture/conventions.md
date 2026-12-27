@@ -72,6 +72,10 @@
   alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
   them a `rel` fallback for the procedural map. Two places of one name (two branches of
   a chain) are told apart by their mapped street: `{ kind: 'landmark', name, street }`.
+- **Whoever and whatever a player is sent to find is in the open**, a step from a pavement
+  or a path, never in a tree, bushes or a wood (`world/OpenSpots.ts`). The verbs `spawnNpc`
+  and `spawnPickup` see to it whatever the anchor says; code that puts out something to be
+  found by another way asks `scatter` or `outOfHiding` too (`tests/openSpots.test.ts`).
 - **The story stays in its district as the map grows.** `bbox` of `mapArea.json` is the
   district (the map in git, which tests and `smoke` play on); a wider map only adds
   city round it. A named anchor is looked for in the home district, then the district,

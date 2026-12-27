@@ -15,6 +15,9 @@
   arrest, a crew's cars only tail you, moving cars pass through people like ghosts.
   Only the player can end up in hospital, by staying in a burning car. The armed game
   is in git tag `v1.3.0`; never bring back its weapons or violence against people.
+- **What you must find can be reached.** Whoever and whatever a quest, a job or the paper
+  sends a player to is in the open and easy to walk to, never in trees, a wood or a place
+  Google's city makes a trap of.
 - **Bulgarian.** Every word the player reads is Bulgarian, in `TEXT`
   (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
   commits and docs are English;
