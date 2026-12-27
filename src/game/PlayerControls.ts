@@ -85,6 +85,7 @@ export class PlayerControls {
       }
       s.audio.uiMove();
     }
+    if (inp.pressed('inventory')) this.inventory();
     this.pointer();
     if (s.state === 'paused') {
       let choice = this.clickedButton();
@@ -152,6 +153,21 @@ export class PlayerControls {
       inp.consumeClick();
     }
     this.look(dtReal);
+  }
+
+  /** The inventory, open and shut: straight from play (and back to it), or from the pause screen as its button does. */
+  private inventory(): void {
+    const s = this.s;
+    if (s.page.open === 'inventory') s.page.back();
+    else if (s.state === 'paused') {
+      if (s.page.open) return;
+      s.page.choose('inventory');
+    } else if (s.state === 'playing' && !s.mapOpen && !s.photo.open && !s.dialog.active && !s.player.dead && !s.life.downKind) {
+      s.page.show('inventory');
+      s.audio.quiet();
+      s.session.save();
+    } else return;
+    s.audio.uiMove();
   }
 
   /** The shared world goes on while a player is paused, on the map or taking a picture: the server hears so, and stops their hero. */

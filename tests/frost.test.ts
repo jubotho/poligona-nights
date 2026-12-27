@@ -369,8 +369,8 @@ describe('frost blasters', () => {
   it('a blaster bought is in hand and kept as a flag; Q goes round the ones they have', () => {
     const { s } = alone();
     expect(s.arsenal.owned).toEqual(['snowball']);
-    runAction(s, { do: 'giveThrower', id: 'blizzard' });
-    runAction(s, { do: 'giveThrower', id: 'iceberg' });
+    runAction(s, { do: 'giveItem', id: 'blizzard' });
+    runAction(s, { do: 'giveItem', id: 'iceberg' });
     expect(s.arsenal.held).toBe('iceberg');
     expect(s.arsenal.owned).toEqual(['snowball', 'blizzard', 'iceberg']);
     expect(s.flags['arms']).toBe('blizzard,iceberg');
@@ -382,12 +382,12 @@ describe('frost blasters', () => {
 
   it('Виелица keeps firing while held; Снежинка fires once a press', () => {
     const { g, s } = alone();
-    runAction(s, { do: 'giveThrower', id: 'blizzard' });
+    runAction(s, { do: 'giveItem', id: 'blizzard' });
     const r = road();
     throwAt(g, s, s.player.x + r.dx * 20 * M, s.player.y + r.dy * 20 * M, 1);
     const rapid = s.stats.n['frost.thrown'] ?? 0;
     expect(rapid).toBeGreaterThan(8);
-    runAction(s, { do: 'giveThrower', id: 'flake' });
+    runAction(s, { do: 'giveItem', id: 'flake' });
     g.step(DT);
     throwAt(g, s, s.player.x + r.dx * 20 * M, s.player.y + r.dy * 20 * M, 1);
     expect((s.stats.n['frost.thrown'] ?? 0) - rapid).toBe(1);
@@ -395,7 +395,7 @@ describe('frost blasters', () => {
 
   it('a snow bomb freezes everyone round where it lands', () => {
     const { g, s } = alone();
-    runAction(s, { do: 'giveThrower', id: 'snowbomb' });
+    runAction(s, { do: 'giveItem', id: 'snowbomb' });
     const p = s.player;
     const r = road();
     const cx = p.x + r.dx * 14 * M,
@@ -455,8 +455,8 @@ describe('the police with frost, and what keeps you warm', () => {
 
   it('a jacket lets half the cold through; a cup of cocoa thaws at once', () => {
     const { s } = alone();
-    runAction(s, { do: 'giveGear', id: 'jacket' });
-    runAction(s, { do: 'giveGear', id: 'cocoa' });
+    runAction(s, { do: 'giveItem', id: 'jacket' });
+    runAction(s, { do: 'giveItem', id: 'cocoa' });
     s.arsenal.wear();
     expect(s.coldTaken).toBeLessThan(0.6);
     expect(s.arsenal.cups).toBe(1);
@@ -499,7 +499,7 @@ describe('ice on the road', () => {
 
   it('a snow bomb on the ground leaves a patch that melts away; the browser is told it', () => {
     const { g, s } = alone();
-    runAction(s, { do: 'giveThrower', id: 'snowbomb' });
+    runAction(s, { do: 'giveItem', id: 'snowbomb' });
     const r = road();
     throwAt(g, s, s.player.x + r.dx * 12 * M, s.player.y + r.dy * 12 * M, 0.1);
     for (let t = 0; t < 2.5; t += DT) g.step(DT);
@@ -512,7 +512,7 @@ describe('ice on the road', () => {
 
   it('an Айсберг freezes the engine of a car no player drives, for a while', () => {
     const { g, s } = alone();
-    runAction(s, { do: 'giveThrower', id: 'iceberg' });
+    runAction(s, { do: 'giveItem', id: 'iceberg' });
     const r = road();
     const v = g.spawnVehicle('sedan', s.player.x + r.dx * 15 * M, s.player.y + r.dy * 15 * M, Math.atan2(r.dy, r.dx));
     v.driver = 'ai';

@@ -13,6 +13,8 @@ export interface DialogHost {
   dialogEnded(id: string, outcome: string): void;
   /** Take `amount` of the player's money; false (and nothing taken) when they have less. */
   pay(amount: number): boolean;
+  /** The player has all of this thing there is to have (`ITEMS`): it is not sold to them again. */
+  owns(item: string): boolean;
 }
 
 const CHARS_PER_SECOND = 58;
@@ -129,6 +131,12 @@ export class DialogSystem {
     }
     const c = this.choices[index];
     if (!c) return false;
+    if (c.item && this.host.owns(c.item)) {
+      // theirs already: the other person says so, nothing is paid
+      if (!c.owned) return false;
+      this.enter(c.owned);
+      return true;
+    }
     if (c.price && !this.host.pay(c.price)) {
       // short of money: the other person says so, nothing happens
       if (c.tooPoor) this.enter(c.tooPoor);

@@ -57,10 +57,13 @@ export type Action =
   | { do: 'heal'; amount: number }
   /** The next stay in hospital costs nothing, `times` times. */
   | { do: 'insure'; times: number }
-  /** A thrower of frost (`THROWERS` in src/data/frost.ts) is the player's from now on, in hand and loaded; kept in the save. */
-  | { do: 'giveThrower'; id: string }
-  /** Something that keeps the player warm (`GEAR` in src/data/frost.ts): worn for good, or one more cup of cocoa; kept in the save. */
-  | { do: 'giveGear'; id: string }
+  /**
+   * A thing of `ITEMS` (src/data/items.ts) is the player's from now on, kept in the save
+   * (`game/Inventory.ts`): a thrower of frost in hand and loaded, something warm worn for good,
+   * `n` more of what is counted (a cup of cocoa). One had already, of which one is all there
+   * is to have, is not given again.
+   */
+  | { do: 'giveItem'; id: string; n?: number }
   // ---- the story
   /** Starts the mission once the conversation closes. */
   | { do: 'startQuest'; quest: string }

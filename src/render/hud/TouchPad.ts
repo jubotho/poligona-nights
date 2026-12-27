@@ -52,7 +52,7 @@ export class TouchPad {
       this.k.shutter(c, x + w / 2, y + h / 2, Math.min(w, h) / 2, b.down);
       return;
     }
-    const round = d.icon === 'pause' || d.icon === 'close' || d.icon === 'camera';
+    const round = d.icon === 'pause' || d.icon === 'close' || d.icon === 'camera' || d.icon === 'bag';
     const r = round ? Math.min(w, h) / 2 : Math.min(w, h) * 0.3;
     c.save();
     if (d.solid) {
@@ -96,6 +96,8 @@ export class TouchPad {
       this.k.camera(c, cx, cy, s * 0.52, ink);
     } else if (d.icon === 'note') {
       this.k.note(c, cx, cy, s * 0.5, ink);
+    } else if (d.icon === 'bag') {
+      this.k.bag(c, cx, cy, s * 0.5, ink);
     } else if (d.icon === 'close') {
       c.beginPath();
       c.moveTo(cx - s * 0.17, cy - s * 0.17);

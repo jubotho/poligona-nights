@@ -1,6 +1,7 @@
 import type { AnchorSpec } from '../world/WorldMap';
 import type { Action } from './actions';
-import { GEAR, THROWERS } from './frost';
+import { GEAR } from './frost';
+import { INSURANCE, ITEMS, ITEM_BY_ID } from './items';
 import { TEXT } from './text';
 
 /**
@@ -20,6 +21,8 @@ export interface ShopItem {
   action: Action;
   /** What the seller says when you buy it. */
   line: string;
+  /** The thing of `ITEMS` it gives, when its action is not `giveItem` (insurance): one who has all there is to have of it is not sold more. */
+  item?: string;
 }
 
 /** Food drawn on a menu board or an order kiosk (render/three/diningProps.ts). */
@@ -34,6 +37,8 @@ export interface ShopDef {
   again: string;
   /** When your money is not enough. */
   poor: string;
+  /** When you ask for a thing to keep that you have already (a shop that sells none says `TEXT.shop.owned`). */
+  owned?: string;
   bye: string;
   /** `icon`: the food a restaurant's menu board draws for the group. */
   groups: { id: string; label: string; line: string; icon?: FoodIcon }[];
@@ -91,6 +96,7 @@ export const SHOPS: ShopDef[] = [
     greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, спортни коли, поправки, животи. Какво ще бъде?',
     again: 'Друго нещо, комшу?',
     poor: 'Ех, не ти стигат парите. Мини пак, като изкараш нещо — тук съм до късно.',
+    owned: 'Това вече го имаш, комшу! Едно ти стига — втори път пари за същото не взимам.',
     bye: 'Хайде, със здраве! И внимавай на Цариградско.',
     groups: [
       { id: 'cars', label: 'Коли', line: 'Колите са отвън, ключовете са тук, на таблото. Коя да е?' },
@@ -113,14 +119,14 @@ export const SHOPS: ShopDef[] = [
       car('amggt', 'Mercedes-AMG GT R', 9500, 'sport'),
       car('p911', 'Porsche 911 Turbo S', 10000, 'sport'),
       car('huracan', 'Lamborghini Huracán EVO', 12000, 'sport'),
-      ...THROWERS.filter((t) => t.price > 0).map((t): ShopItem => ({
-        id: 'frost_' + t.id, group: 'frost', label: TEXT.frost.forSale(t.name, t.blurb), price: t.price,
-        action: { do: 'giveThrower', id: t.id },
+      ...ITEMS.filter((d) => d.kind === 'thrower' && d.price > 0).map((d): ShopItem => ({
+        id: 'frost_' + d.id, group: 'frost', label: TEXT.frost.forSale(d.name, d.blurb), price: d.price,
+        action: { do: 'giveItem', id: d.id },
         line: 'Заредих ти го догоре. Q сменя какво държиш, а на телефона — бутонът СМЕНИ. Само не по полицаите, че ще те гонят!',
       })),
       ...GEAR.map((d): ShopItem => ({
         id: 'gear_' + d.id, group: 'warm', label: TEXT.frost.forSale(d.name, d.blurb), price: d.price,
-        action: { do: 'giveGear', id: d.id },
+        action: { do: 'giveItem', id: d.id },
         line: d.cup ? 'Една чаша, топла-топла. Пийни я, като замръзнеш — G, а на телефона бутонът ШОКОЛАД.' : 'Заповядай, с това вече не ти е толкова студено.',
       })),
       {
@@ -134,8 +140,8 @@ export const SHOPS: ShopDef[] = [
         line: 'Заповядай. Вече си като нов.',
       },
       {
-        id: 'insurance', group: 'lives', label: 'Застраховка — болницата е безплатна', price: 400,
-        action: { do: 'insure', times: 1 },
+        id: 'insurance', group: 'lives', label: 'Застраховка — болницата е безплатна', price: ITEM_BY_ID.get(INSURANCE)!.price,
+        action: { do: 'insure', times: 1 }, item: INSURANCE,
         line: 'Подпиши тук. Следващия път в болницата не плащаш нищо.',
       },
     ],

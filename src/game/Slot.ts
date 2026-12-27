@@ -22,6 +22,7 @@ import { PoliceRadio } from './PoliceRadio';
 import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
+import { Inventory } from './Inventory';
 import { Gps } from './Gps';
 import { Hints } from './Hints';
 import { Income } from './Income';
@@ -129,7 +130,9 @@ export class Slot {
   readonly profile: Profile;
   /** Where they are, for the save, and back there from one. */
   readonly whereabouts: Whereabouts;
-  /** Their throwers of frost: snowballs, later blasters (`game/Arsenal.ts`). */
+  /** What they have and keep: throwers of frost, what they wear, supplies (`game/Inventory.ts`). */
+  readonly inventory: Inventory;
+  /** The thrower of frost in hand, and what the warm things they wear do (`game/Arsenal.ts`). */
   readonly arsenal: Arsenal;
   /** They play with ice with other players: another who does may freeze them, and they them (pause → ЛЕД; kept in the save's flags). */
   get icePlay(): boolean {
@@ -211,6 +214,7 @@ export class Slot {
     this.page = new PausePage(this);
     this.profile = new Profile(this);
     this.whereabouts = new Whereabouts(this);
+    this.inventory = new Inventory(this);
     this.arsenal = new Arsenal(this);
   }
 

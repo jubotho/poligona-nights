@@ -1,7 +1,7 @@
 import { M, dist } from '../core/math';
 import { TEXT } from '../data/text';
+import { INSURANCE, ITEM_BY_ID } from '../data/items';
 import type { Action, ActionOf, ActionVerb } from '../data/actions';
-import { INSURANCE_FLAG, insuranceLeft } from './PlayerLife';
 import { letGoPerson, ownedBy } from '../entities/ownership';
 import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
@@ -218,16 +218,21 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     s.player.heal(a.amount);
     s.messages.notify(TEXT.notice.healed(a.amount), '#7ee081');
   },
-  giveThrower(s, a) {
-    s.arsenal.give(a.id);
-  },
-  giveGear(s, a) {
-    s.arsenal.giveGear(a.id);
+  giveItem(s, a) {
+    const d = ITEM_BY_ID.get(a.id);
+    if (!d) return;
+    // a thrower goes into the hand, loaded (one they have already too)
+    if (d.kind === 'thrower') {
+      s.arsenal.give(d.id);
+      return;
+    }
+    s.inventory.add(d.id, a.n ?? 1);
+    s.arsenal.wear();
+    s.messages.notify(TEXT.inventory.got(d.name), '#ffb37a');
   },
   insure(s, a) {
-    const times = insuranceLeft(s.flags) + a.times;
-    s.flags[INSURANCE_FLAG] = times;
-    s.messages.notify(TEXT.notice.insured(times), '#7ee081');
+    s.inventory.add(INSURANCE, a.times);
+    s.messages.notify(TEXT.notice.insured(s.inventory.count(INSURANCE)), '#7ee081');
   },
 };
 

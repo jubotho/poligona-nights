@@ -18,14 +18,14 @@ export const PLAYING: readonly Doing[] = ['car', 'plane', 'ride', 'foot'];
  * - `bike`: they ride a motorbike;
  * - `airborne`: the plane they fly is off the ground;
  * - `aloft`: they hang under a parachute;
- * - `arms`: they own more than one thrower of frost; `cocoa`: they are cold and carry a cup;
+ * - `arms`: they own more than one thrower of frost; `cup`: they are cold and carry a cup to drink;
  * - `sight`: a monument they have not photographed is near;
  * - `wanted`: the police are after them; `indoor`: they are in a room;
  * - `ringing`: the main arrow leads to a phone that rings for them; `hailed`: the side arrow
  *   leads to someone with a job for them;
  * - `alone`: they play alone (automated runs), `shared`: in the shared world.
  */
-export type Has = 'prompt' | 'hose' | 'radio' | 'siren' | 'bike' | 'airborne' | 'aloft' | 'arms' | 'cocoa' | 'sight' | 'wanted' | 'indoor' | 'ringing' | 'hailed' | 'alone' | 'shared';
+export type Has = 'prompt' | 'hose' | 'radio' | 'siren' | 'bike' | 'airborne' | 'aloft' | 'arms' | 'cup' | 'sight' | 'wanted' | 'indoor' | 'ringing' | 'hailed' | 'alone' | 'shared';
 
 /** When a button, a key or a tip shows: while doing one of `modes`, with all of `needs` and none of `unless`. */
 export interface Shown {

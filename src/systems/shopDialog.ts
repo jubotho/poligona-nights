@@ -1,5 +1,6 @@
 import { DIALOG_BY_ID } from '../data/dialogs';
 import type { DialogChoice, DialogNode, DialogTree } from '../data/dialogs';
+import { ITEM_BY_ID } from '../data/items';
 import { SHOPS } from '../data/shops';
 import type { ShopDef } from '../data/shops';
 import { TEXT } from '../data/text';
@@ -10,8 +11,9 @@ export const shopDialogId = (shopId: string): string => 'shop_' + shopId;
 /**
  * A shop as a conversation with its seller: the counters first, then what each one
  * holds with its price; buying runs the item's action and says the seller's line,
- * short money goes to the seller's `poor` line. Every purchase comes back to the
- * counters until you say goodbye.
+ * short money goes to the seller's `poor` line, and a thing to keep that the player has
+ * already (a blaster, a jacket: `giveItem`) is not sold again: the seller's `owned` line.
+ * Every purchase comes back to the counters until you say goodbye.
  */
 export function shopDialog(shop: ShopDef): DialogTree {
   const s = shop.seller;
@@ -23,6 +25,8 @@ export function shopDialog(shop: ShopDef): DialogTree {
     hello: { speaker: s, text: shop.greeting, choices: counters() },
     again: { speaker: s, text: shop.again, choices: counters() },
     poor: { speaker: s, text: shop.poor, next: 'again' },
+    owned: { speaker: s, text: shop.owned ?? TEXT.shop.owned, next: 'again' },
+    full: { speaker: s, text: TEXT.shop.full, next: 'again' },
     bye: { speaker: s, text: shop.bye },
   };
   for (const gr of shop.groups) {
@@ -31,10 +35,15 @@ export function shopDialog(shop: ShopDef): DialogTree {
       speaker: s,
       text: gr.line,
       choices: [
-        ...items.map((it): DialogChoice => ({
-          label: it.label, tone: 'accept', price: it.price, tooPoor: 'poor', next: 'got_' + it.id,
-          effects: [it.action],
-        })),
+        ...items.map((it): DialogChoice => {
+          // the thing it gives to keep: one had already is not sold again, nor more of a counted one than can be carried
+          const kept = it.item ?? (it.action.do === 'giveItem' ? it.action.id : undefined);
+          return {
+            label: it.label, tone: 'accept', price: it.price, tooPoor: 'poor', next: 'got_' + it.id,
+            effects: [it.action],
+            ...(kept ? { item: kept, owned: ITEM_BY_ID.get(kept)?.many ? 'full' : 'owned' } : {}),
+          };
+        }),
         { label: TEXT.shop.back, tone: 'decline', next: 'again' },
       ],
     };

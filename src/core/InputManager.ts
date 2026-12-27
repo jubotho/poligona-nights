@@ -4,7 +4,8 @@ import { TouchInput } from './TouchInput';
 
 export type Action =
   | 'up' | 'down' | 'left' | 'right' | 'action' | 'interact' | 'run'
-  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag' | 'help';
+  | 'map' | 'time' | 'mute' | 'pause' | 'confirm' | 'horn' | 'photo' | 'shutter' | 'spray' | 'fire' | 'arm' | 'warm' | 'radio' | 'diag' | 'help'
+  | 'inventory';
 
 /** Rebindable: change the key codes here. */
 export const KEY_BINDINGS: Record<Action, string[]> = {
@@ -39,7 +40,12 @@ export const KEY_BINDINGS: Record<Action, string[]> = {
   diag: ['F3'],
   /** The hints: every key, the main ones, none (`HINT_LEVELS`; a phone: pause → ПОДСКАЗКИ). */
   help: ['KeyK', 'F1'],
+  /** The inventory, open and shut (a phone: the bag under ❚❚). */
+  inventory: ['KeyI'],
 };
+
+/** The mouse's capture is not asked for again this long (ms) after it was, unless the browser has answered. */
+const LOCK_ASK_MS = 1000;
 
 const PREVENT = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'F1', 'F3']);
 
@@ -65,6 +71,8 @@ export class InputManager {
   zoom = 1;
   /** The pointer was locked and got released (Esc, alt-tab): once, until `endFrame`. */
   lockLost = false;
+  /** When the capture was last asked for (`performance.now()`), until the browser answers. */
+  private lockAsked = -Infinity;
   private held = new Set<string>();
   private edges = new Set<string>();
   private virtualHeld = new Set<Action>();
@@ -115,7 +123,11 @@ export class InputManager {
     target.addEventListener('wheel', this.onWheel, { passive: false });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
+      this.lockAsked = -Infinity;
       if (!this.pointerLocked) this.lockLost = true;
+    });
+    document.addEventListener('pointerlockerror', () => {
+      this.lockAsked = -Infinity;
     });
   }
 
@@ -130,6 +142,11 @@ export class InputManager {
       return;
     }
     if (!this.target || this.pointerLocked || !this.target.requestPointerLock) return;
+    // asked once: a second request while the first is on its way makes the browser drop both,
+    // which is told here as the capture lost, and the game would pause as on Esc
+    const now = performance.now();
+    if (now - this.lockAsked < LOCK_ASK_MS) return;
+    this.lockAsked = now;
     try {
       // a promise in newer browsers: a refusal (no user gesture, headless) is not an error here
       const r = this.target.requestPointerLock() as unknown;

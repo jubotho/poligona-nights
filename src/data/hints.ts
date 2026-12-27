@@ -34,7 +34,7 @@ export interface KeyHintDef extends Shown {
 export const KEY_HINTS: KeyHintDef[] = [
   // ---- on foot
   { id: 'act', keys: ['F'], text: '', context: true, modes: ['foot'], needs: ['prompt'], unless: ['aloft'], main: true, glow: true },
-  { id: 'warm', keys: ['G'], text: 'Изпий горещия шоколад', modes: ['foot'], needs: ['cocoa'], main: true, glow: true },
+  { id: 'warm', keys: ['G'], text: 'Изпий горещия шоколад', modes: ['foot'], needs: ['cup'], main: true, glow: true },
   { id: 'chute', keys: ['W', 'A', 'S', 'D'], text: 'Насочвай парашута', modes: ['foot'], needs: ['aloft'], main: true },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Ходи', modes: ['foot'], unless: ['aloft'] },
   { id: 'run', keys: ['Shift'], text: 'Тичай', modes: ['foot'], unless: ['aloft'] },
@@ -68,6 +68,7 @@ export const KEY_HINTS: KeyHintDef[] = [
   { id: 'photo', keys: ['C'], text: 'Фото режим', modes: PLAYING, unless: ['sight'] },
   { id: 'map', keys: ['Tab'], text: 'Карта и GPS', modes: PLAYING },
   { id: 'view', keys: ['V'], text: 'Смени изгледа', modes: PLAYING },
+  { id: 'bag', keys: ['I'], text: 'Инвентар: какво имаш', modes: PLAYING },
   { id: 'pause', keys: ['Esc'], text: 'Пауза: вестник, постижения', modes: PLAYING },
 ];
 
@@ -121,7 +122,7 @@ export const TIPS: TipDef[] = [
     text: 'Гонят те! Скрий се от погледа на полицията, докато звездите угаснат.',
   },
   {
-    id: 'cocoa', kind: 'how', modes: ['foot'], needs: ['cocoa'], urgent: true,
+    id: 'cocoa', kind: 'how', modes: ['foot'], needs: ['cup'], urgent: true,
     text: 'Студено ти е! [G] изпива горещия шоколад и те размразява на мига.',
     touch: 'Студено ти е! Бутонът ШОКОЛАД те размразява на мига.',
   },
@@ -218,6 +219,11 @@ export const TIPS: TipDef[] = [
     text: 'В магазина „При Пламен“ (оранжев знак с торбичка на картата) има коли, поправки, застраховка и ледени бластери.',
   },
   {
+    id: 'bag', kind: 'fact',
+    text: 'Купеното е в инвентара ([I]): бластери, дрехи, запаси, коли. Картата на бластер го взима в ръка, на кола: пуска GPS.',
+    touch: 'Купеното е в чантата под фотоапарата: бластери, дрехи, запаси, коли. Картата на кола пуска GPS до нея.',
+  },
+  {
     id: 'garage', kind: 'fact',
     text: 'Купената кола е твоя: никой не я краде и те чака там, където си я оставил, и след като излезеш от играта.',
   },
@@ -289,7 +295,7 @@ export const HINTS = {
     /** A `fact`: the first after this much play (s), then one every `every`; never while any of `calm` holds: a fact is for a quiet moment. */
     first: 70,
     every: 150,
-    calm: ['wanted', 'aloft', 'cocoa'] as readonly Has[],
+    calm: ['wanted', 'aloft', 'cup'] as readonly Has[],
     /** A phone's tip hangs where its short notices come: it waits this long (s) after the newest of them. */
     notice: 4,
   },

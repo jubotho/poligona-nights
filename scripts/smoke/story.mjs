@@ -139,6 +139,29 @@ export async function story(ctx) {
   await until(() => window.__me.player.cash < 20000);
   const sold = await game(() => ({ cash: window.__me.player.cash, cars: window.__game.vehicles.filter((v) => v.alive).map((v) => v.def.name) }));
   check('the seller sells a sports car, parked outside', sports.length >= 5 && sold.cars.includes(sports[0]), JSON.stringify({ sports: sports.length, first: sports[0], cash: sold.cash }));
+  // a frost blaster is sold once: asked for again, the seller says they have it and the money stays
+  const toBlasters = async () => {
+    await pick('Ледени бластери');
+    await until(() => window.__me.dialog.nodeId === 'g_frost');
+    await page.keyboard.press('Space');
+    await ready();
+  };
+  await toBlasters();
+  // (one they have not got yet: the steps before this one may have given them some)
+  const blaster = await game(() => { const me = window.__me; return me.dialog.choices.find((c) => c.item && !me.inventory.has(c.item))?.label ?? ''; });
+  const had = await game(() => window.__me.arsenal.owned.length);
+  await pick(blaster);
+  await until((n) => window.__me.arsenal.owned.length > n, 10000, had);
+  const once = await game(() => ({ cash: window.__me.player.cash, owned: window.__me.arsenal.owned.join(), held: window.__me.arsenal.held }));
+  await toBlasters();
+  await pick(blaster);
+  await until(() => window.__me.dialog.nodeId === 'owned');
+  const twice = await game(() => ({ node: window.__me.dialog.nodeId, cash: window.__me.player.cash, owned: window.__me.arsenal.owned.join() }));
+  check(
+    'a frost blaster is sold once: asked for again, the seller says they have it and the money stays',
+    !!blaster && once.owned.split(',').length === had + 1 && once.owned.endsWith(`,${once.held}`) && twice.node === 'owned' && twice.cash === once.cash && twice.owned === once.owned,
+    JSON.stringify({ blaster, had, once, twice }),
+  );
   for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
@@ -154,6 +177,32 @@ export async function story(ctx) {
   await page.keyboard.press('f');
   await until(() => window.__me.player.indoor === '');
   check('back out on the street', (await game(() => window.__me.player.indoor)) === '' && !(await game(() => window.__me.dialog.active)));
+
+  // ---- the inventory: I opens it over the game, what was bought is in it, a card takes the snowballs in hand, I goes back to play
+  await page.keyboard.press('i');
+  await until(() => window.__me.page.open === 'inventory' && window.__me.ui.buttons.some((b) => b.id === 'item:snowball'));
+  await shot('3c-inventory');
+  const bag = await game(() => {
+    const me = window.__me;
+    return {
+      state: me.state, tabs: me.ui.buttons.filter((b) => b.id.startsWith('bag_tab_')).length, held: me.arsenal.held,
+      card: me.ui.buttons.find((b) => b.id === 'item:snowball')?.rect, cars: me.garage.snapshot().length,
+    };
+  });
+  if (bag.card) await page.mouse.click(bag.card.x + bag.card.w / 2, bag.card.y + bag.card.h / 2);
+  await until(() => window.__me.arsenal.held === 'snowball');
+  const inHand = await game(() => window.__me.arsenal.held);
+  await page.keyboard.press('i');
+  await until(() => window.__me.state === 'playing');
+  // and play goes on: the mouse is taken back once, or the browser would drop it and the game pause again
+  await page.waitForTimeout(700);
+  check(
+    'the inventory: I opens it, the blaster and the car bought are in it, a card takes the snowballs in hand, I goes back to play and play goes on',
+    bag.state === 'paused' && bag.tabs === 4 && bag.held !== 'snowball' && !!bag.card && bag.cars >= 1 && inHand === 'snowball' && (await game(() => window.__me.state)) === 'playing',
+    JSON.stringify({ ...bag, inHand }),
+  );
+  // the steps after this one start with snowballs alone
+  await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); });
 
   // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
   await game(() => {

@@ -205,6 +205,41 @@ export async function phoneChecks(run) {
   await phone.screenshot({ path: `${outDir}/11d-phone-diagnostics.jpg`, type: 'jpeg', quality: 80 });
   const phoneDiag = await pg(() => ({ on: window.__renderer.diag.on, state: window.__me.state, fps: window.__renderer.diag.reading?.fps ?? 0 }));
   check('phone: ДАННИ on the pause screen shows the diagnostics panel over the game', !!diagAt && phoneDiag.on && phoneDiag.state === 'playing' && phoneDiag.fps > 0, JSON.stringify(phoneDiag));
+
+  // ---- the inventory: the bag under the camera opens it, a card under a finger takes a blaster in hand, НАЗАД goes back to play
+  await pg(() => window.__me.inventory.add('blizzard'));
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'bag'), 5000);
+  await tap(await button('bag'), 41);
+  await wait(() => window.__me.page.open === 'inventory' && window.__me.ui.buttons.some((b) => b.id === 'item:blizzard'));
+  await phone.screenshot({ path: `${outDir}/13-phone-inventory.jpg`, type: 'jpeg', quality: 80 });
+  // every card and button a finger can press, all of them on the screen
+  const bag = await pg(() => {
+    const me = window.__me;
+    const bs = me.ui.buttons;
+    return {
+      state: me.state, tabs: bs.filter((b) => b.id.startsWith('bag_tab_')).length,
+      low: Math.min(...bs.map((b) => b.rect.h)), bottom: Math.max(...bs.map((b) => b.rect.y + b.rect.h)), right: Math.max(...bs.map((b) => b.rect.x + b.rect.w)),
+      w: window.innerWidth, h: window.innerHeight,
+    };
+  });
+  const cardAt = await menuButton('item:blizzard');
+  if (cardAt) await tap(cardAt, 42);
+  await wait(() => window.__me.arsenal.held === 'blizzard');
+  const held = await pg(() => window.__me.arsenal.held);
+  // the cars' tab, then back
+  const carsAt = await menuButton('bag_tab_3');
+  if (carsAt) await tap(carsAt, 43);
+  await wait(() => window.__me.page.bag === 3);
+  const onCars = await pg(() => window.__me.page.bag);
+  const bagBack = await menuButton('page_back');
+  if (bagBack) await tap(bagBack, 44);
+  // play again, its buttons back on the screen
+  await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
+  check(
+    'phone: the bag opens the inventory, its cards fit the screen and a finger, one takes a blaster in hand, НАЗАД goes back to play',
+    bag.state === 'paused' && bag.tabs === 4 && bag.low >= 44 && bag.bottom <= bag.h && bag.right <= bag.w && held === 'blizzard' && onCars === 3 && (await pg(() => window.__me.state)) === 'playing',
+    JSON.stringify({ ...bag, held, onCars }),
+  );
   await shut(ctx);
 }
 
