@@ -7,7 +7,9 @@
  *   node dist-server/daily/main.js [--date YYYY-MM-DD] [--news-only]
  *
  * Environment: DAILY_DIR (the issues), DAILY_STATE (its own: news, ledger, log), MAP_DIR (the
- * whole baked map), ANTHROPIC_API_KEY. `npm run write-paper` runs it on this machine.
+ * whole baked map), ANTHROPIC_API_KEY. `npm run write-paper` runs it on this machine. A trial
+ * of other hands than the paper's own (`HANDS` in write.ts): DAILY_WRITER and DAILY_EDITOR,
+ * each `<model>:<effort>`.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +21,7 @@ import { City } from './city';
 import { collect, dayFrom, newsOf, sofiaDay, sofiaHour } from './feeds';
 import { Ledger } from './ledger';
 import { cityDays } from '../../../server/cityGoals';
-import { billed, cityGoalFor, writeIssue } from './write';
+import { billed, cityGoalFor, handOf, writeIssue } from './write';
 
 /** From this hour in Sofia tomorrow's issue is written. */
 const FROM_HOUR = 23;
@@ -73,9 +75,10 @@ async function main(): Promise<void> {
     .slice(-REMEMBERED)
     .flatMap((i) => i.missions.map((m) => `${i.date}: ${m.headline} → „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver})`));
 
-  log(`issue of ${date}: writing from ${items.length} news`);
+  const hands = { writer: handOf('writer', env.DAILY_WRITER), editor: handOf('editor', env.DAILY_EDITOR) };
+  log(`issue of ${date}: writing from ${items.length} news (the writer ${hands.writer.model} ${hands.writer.effort}, the editor ${hands.editor.model} ${hands.editor.effort})`);
   try {
-    const { issue, handed, bill } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, goal, money: ledger, log });
+    const { issue, handed, bill } = await writeIssue({ client: new Anthropic({ apiKey: apiKey() }), city: City.from(mapDir), date, news: items, before, yesterday, goal, hands, money: ledger, log });
     // whole or not at all: the server looks at this folder at any moment
     writeFileSync(`${file}.new`, JSON.stringify(issue, null, 1));
     renameSync(`${file}.new`, file);
