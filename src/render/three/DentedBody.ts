@@ -8,6 +8,9 @@ import { inRegion, PART_SHAPES } from './carPartShapes';
 import type { PartShape } from './carPartShapes';
 import { cutSoup } from './cut';
 import type { Region } from './cut';
+import { PRESS_NOW } from './DentPresser';
+import type { Presser } from './DentPresser';
+import { pressRough } from './dentPress';
 import { DentField } from './dentShape';
 import type { DentFit } from './dentShape';
 import type { Run, Tagged } from './mergeStatic';
@@ -47,6 +50,15 @@ interface Panel extends Stock {
   cut: Stock | null;
   /** What it shows now, when dented. */
   shown: THREE.BufferGeometry | null;
+  /** The stock that is shown (itself or its `cut`), pressed or not; null: nothing yet. */
+  of: Stock | null;
+  /** Its asks to be pressed, counted, and the last of them that what is shown answers. */
+  asked: number;
+  settled: number;
+  /** What it adds to `stats`: its vertices, the points of it that moved, the most one did. */
+  counted: number;
+  moved: number;
+  most: number;
 }
 
 /** A part cut out of the body: its own soup (position, normal, colour), in the car's frame. */
@@ -80,7 +92,10 @@ export interface PartsFit {
  * frame) the parts that hang or are gone are cut out of the meshes they are in (`cut.ts`,
  * `carPartShapes.ts`: only when the parts changed), and what a dent reaches is made finer
  * round it (`refine.ts`), pressed (`dentShape.ts`) and shown in its place, the same mesh,
- * so the draw calls stay as they were. The loose parts hang on the car, all of them one
+ * so the draw calls stay as they were. That pressing is most of what a crash costs, and
+ * it is asked of a `Presser`: in the game the dents' worker, so the page does not wait for
+ * it. Until the pressed mesh comes the body shows what it showed, or, when a part has just
+ * gone from it, itself pressed roughly as it is. The loose parts hang on the car, all of them one
  * mesh with a few boxes of what was behind a part (one draw call more for a damaged car);
  * a part just gone is handed to the road (`Shed`); the body is then drawn from both
  * sides, dark inside (`carSurface`'s other side). Parts drawn in
@@ -102,8 +117,12 @@ export class DentedBody {
   private decor: THREE.BufferGeometry | null = null;
   /** The loose parts as they hang, and `decor`: one mesh. */
   private hung: THREE.Mesh | null = null;
-  /** What the last damage cost: vertices drawn by the dented meshes (and as built), how many points moved, the most one moved (m), the time it took (ms), parts hanging and gone. */
+  /** What the last damage cost: vertices drawn by the dented meshes (and as built), how many points moved, the most one moved (m), the time it took the page (ms), parts hanging and gone. */
   readonly stats = { vertices: 0, base: 0, moved: 0, most: 0, ms: 0, loose: 0, gone: 0 };
+  /** The car is gone: a pressed mesh that comes now is nobody's. */
+  private gone = false;
+  /** The most a point of a loose part moved, at the last `show` (the panels keep their own). */
+  private loosest = 0;
 
   /** `skip`: meshes left as they are; `rigid`: ones that keep their shape and are moved whole; `parts`: without it nothing is ever cut off. */
   constructor(
@@ -112,6 +131,8 @@ export class DentedBody {
     rigid: readonly THREE.Object3D[],
     fit: Omit<DentFit, 'floor'>,
     private readonly parts: PartsFit | null = null,
+    /** Who presses the body's meshes; by default the page itself, at once. */
+    private readonly presser: Presser = PRESS_NOW,
   ) {
     this.group = group;
     let floor = Infinity;
@@ -164,7 +185,7 @@ export class DentedBody {
       }
       this.panels.push({
         ...stock, mesh: m, sizes: new Map([...raw].map(([name, a]) => [name, a.size])),
-        fixed, tags, tagOf, middles, cut: null, shown: null,
+        fixed, tags, tagOf, middles, cut: null, shown: null, of: null, asked: 0, settled: 0, counted: 0, moved: 0, most: 0,
       });
     }
     for (const o of rigid) {
@@ -189,6 +210,7 @@ export class DentedBody {
     const field = dents.length ? new DentField(dents, this.fit) : null;
     const s = this.stats;
     s.vertices = s.base = s.moved = s.most = s.loose = s.gone = 0;
+    this.loosest = 0;
     const active = this.active(parts);
     let mask = 0;
     for (const [i, state] of active) mask |= state << (i * 2);
@@ -196,25 +218,36 @@ export class DentedBody {
     if (mask !== was) this.recut(active, mask);
 
     for (const p of this.panels) {
-      p.shown?.dispose();
-      p.shown = null;
       const stock = p.cut ?? p;
       const count = stock.geo.getAttribute('position').count;
-      p.mesh.geometry = stock.geo;
       p.mesh.visible = count > 0;
+      p.counted = p.moved = p.most = 0;
       s.base += p.geo.getAttribute('position').count;
-      const fine = field && count ? this.pressed(stock, field) : null;
-      if (!fine) {
-        s.vertices += count;
+      const job = ++p.asked;
+      if (!field || !count || !field.touches(stock.min, stock.max)) {
+        // no dent reaches it: as it is, and an answer still on its way is too late
+        p.settled = job;
+        this.put(p, stock, null);
         continue;
       }
-      const g = new THREE.BufferGeometry();
-      for (const [name, array] of fine) g.setAttribute(name, new THREE.BufferAttribute(array, p.sizes.get(name)!));
-      g.userData.merged = true;
-      g.computeBoundingSphere();
-      p.mesh.geometry = g;
-      p.shown = g;
-      s.vertices += g.getAttribute('position').count;
+      let told = false;
+      this.presser.press(p, stock.soup, dents, this.fit, Math.max(MIN_TRIS, (BUDGET * count) / 3), (done) => {
+        told = true;
+        // late: the car is gone, a part has gone from this mesh since, or it shows newer damage already
+        if (this.gone || (p.cut ?? p) !== stock || job <= p.settled) return;
+        p.settled = job;
+        this.put(p, stock, done.attrs);
+        // counted once, whichever of its answers this is
+        s.moved += done.moved - p.moved;
+        p.moved = done.moved;
+        p.most = done.most;
+        s.most = this.panels.reduce((most, q) => Math.max(most, q.most), this.loosest);
+      });
+      if (told) continue;
+      // the pressed mesh comes later. Till then: what it showed, if that is this stock pressed (its older dents);
+      // else (the first dent, a part just gone) the stock pressed roughly as it is
+      if (p.of === stock && p.shown) this.put(p, stock, undefined);
+      else this.put(p, stock, pressRough(stock.soup, dents, this.fit).attrs);
     }
 
     // the parts themselves: the loose ones hang on the car, all of them and what is seen
@@ -319,6 +352,7 @@ export class DentedBody {
     const regions = idx.map((i) => this.shapes![i]!.region ?? NOWHERE);
     const rows: { position: number[]; normal: number[]; color: number[] }[] = idx.map(() => ({ position: [], normal: [], color: [] }));
     for (const p of this.panels) {
+      if (p.cut) this.presser.forget(p.cut.soup);
       p.cut?.geo.dispose();
       p.cut = null;
       if (!idx.length || (p.fixed && !p.fixed.includes(0))) continue;
@@ -391,6 +425,29 @@ export class DentedBody {
     this.cutMask = mask;
   }
 
+  /**
+   * Shows a panel's stock: pressed (`attrs`), as it is (null), or what it shows already
+   * (undefined: only counted).
+   */
+  private put(p: Panel, stock: Stock, attrs: Map<string, Float32Array> | null | undefined): void {
+    if (attrs !== undefined) {
+      p.shown?.dispose();
+      p.shown = null;
+      p.of = stock;
+      if (attrs) {
+        const g = new THREE.BufferGeometry();
+        for (const [name, array] of attrs) g.setAttribute(name, new THREE.BufferAttribute(array, p.sizes.get(name)!));
+        g.userData.merged = true;
+        g.computeBoundingSphere();
+        p.shown = g;
+      }
+      p.mesh.geometry = p.shown ?? stock.geo;
+    }
+    const n = p.mesh.geometry.getAttribute('position').count;
+    this.stats.vertices += n - p.counted;
+    p.counted = n;
+  }
+
   /** A stock made finer round the dents and pressed: its attributes, or null when no dent reaches it. */
   private pressed(stock: Stock, field: DentField): Map<string, Float32Array> | null {
     if (!field.touches(stock.min, stock.max)) return null;
@@ -399,13 +456,17 @@ export class DentedBody {
     const done = field.press(fine);
     if (!done.moved) return null;
     this.stats.moved += done.moved;
+    this.loosest = Math.max(this.loosest, done.most);
     this.stats.most = Math.max(this.stats.most, done.most);
     return fine.attrs;
   }
 
   /** The car is gone: its shapes go with it. */
   dispose(): void {
+    this.gone = true;
     for (const p of this.panels) {
+      this.presser.forget(p.soup);
+      if (p.cut) this.presser.forget(p.cut.soup);
       p.shown?.dispose();
       p.cut?.geo.dispose();
       p.geo.dispose();
