@@ -11,6 +11,9 @@ import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
 
+/** People a story puts in the world stand at least this far from each other (m), unless they come as one group (`count`). */
+const PEOPLE_APART = 5;
+
 /**
  * ACTION REGISTRY — what each verb of `src/data/actions.ts` does to the game. Quests,
  * dialogs (and later world events and free conversations) all run through here: add
@@ -41,6 +44,16 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   },
   spawnNpc(s, a) {
     const at = s.g.world.resolveAnchor(a.at);
+    // spots asked for round one place often come to the same stretch of pavement: someone of
+    // this player's story stands there already, so this one stands a few steps along it
+    // (a group that comes together keeps to its spot)
+    const taken = (x: number, y: number): boolean => s.g.npcs.some((o) => o.alive && o.tag !== a.tag && ownedBy(o, s) && dist(o.x, o.y, x, y) < PEOPLE_APART * M);
+    for (let k = 1; k <= 8 && (a.count ?? 1) === 1 && taken(at.x, at.y); k++) {
+      const off = Math.ceil(k / 2) * PEOPLE_APART * M * (k % 2 ? 1 : -1);
+      const x = at.x - Math.sin(at.angle) * off,
+        y = at.y + Math.cos(at.angle) * off;
+      if (!s.g.world.isInsideBuilding(x, y) && !taken(x, y)) Object.assign(at, { x, y });
+    }
     const count = a.count ?? 1;
     for (let i = 0; i < count; i++) {
       // loose huddle around the anchor
