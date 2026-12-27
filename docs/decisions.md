@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**The game has a Discord, and its news go there by themselves.** The owner made the server
+"poligona.net" on a friend's advice, "в който да се коментират неща и да си лафим и да пиша какво
+е новото", and said yes to both offers: what is new goes into its channel `#новини` once a day in
+one go, with nobody writing it, from the same `Ново:` lines as the start screen, and the game has
+a button that opens the server. A day with nothing new says nothing. That it goes out at 19:00, when
+people are home to try it, is Claude's choice. Claude manages the server through its bot; the bot's
+token and the channel's webhook are in Parameter Store, never here.
+
 **The way from the paper into play is one big button.** The owner, of the paper that opens as a
 player comes in on a phone: "не е много ясно какво да направи човек, за да продължи", "Към играта
 трябва да е много по-голямо и ясно видимо". It had been a small button in the sheet's corner,

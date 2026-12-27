@@ -4,7 +4,8 @@
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
 # Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
-# The nightly paper (`daily` in sites.json) is a timer of its own, kept here: see below.
+# The nightly paper (`daily` in sites.json) and the day's news in Discord (`news`) are timers
+# of their own, kept here: see below.
 # A site with a `map` plays on that wide map (npm run push-map put it in S3) in place of
 # the district its own build bakes: a new bake is brought down whole, then switched to.
 #
@@ -27,7 +28,7 @@ git -C "$BASE/control" reset --quiet --hard FETCH_HEAD
 SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
-install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players" "$DATA/album" "$DATA/daily" "$DATA/daily-state"
+install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players" "$DATA/album" "$DATA/daily" "$DATA/daily-state" "$DATA/news"
 install -d "$DATA/imagery" "$DATA/map"
 BUCKET=$(jq -r .imageryBucket "$SITES")
 install -d -o poligona-build -g poligona-build "$BASE/sites"
@@ -157,28 +158,49 @@ while read -r branch port map; do
   deploy_site "$branch" "$port" "$map" </dev/null || echo "site $branch not deployed" >&2
 done < <(jq -r '.sites[] | "\(.branch) \(.port) \(.map // "")"' "$SITES")
 
+# What the programs on timers of their own share.
+# A key from Parameter Store into a file only root reads, for one unit alone. Asked for once an
+# hour: it hardly ever changes. Fails only when there is none, not even an old one.
+keep_key() { # file variable parameter
+  local file=$1 key
+  if [ -f "$file" ] && [ -z "$(find "$file" -mmin +60)" ]; then return 0; fi
+  if key=$(aws ssm get-parameter --name "$3" --with-decryption --query Parameter.Value --output text 2>/dev/null) && [ -n "$key" ] && [ "$key" != None ]; then
+    (umask 077 && printf '%s=%s\n' "$2" "$key" > "$file.new") && mv "$file.new" "$file"
+  else
+    [ -f "$file" ]
+  fi
+}
+
+# The timer <name> and its service, as just written beside the ones in use (.new): switched to when they differ.
+keep_timer() { # name
+  local unit=/etc/systemd/system/$1 changed=0 f
+  for f in service timer; do
+    if cmp -s "$unit.$f.new" "$unit.$f"; then rm "$unit.$f.new"; else mv "$unit.$f.new" "$unit.$f"; changed=1; fi
+  done
+  if [ "$changed" = 1 ] || ! systemctl is-active --quiet "$1.timer"; then
+    systemctl daemon-reload
+    systemctl enable --quiet "$1.timer"
+    systemctl restart "$1.timer"
+    echo "the timer $1 is set"
+  fi
+}
+
+drop_timer() { # name
+  local unit=/etc/systemd/system/$1
+  if [ -f "$unit.timer" ]; then systemctl disable --now --quiet "$1.timer"; rm -f "$unit.timer" "$unit.service"; systemctl daemon-reload; fi
+}
+
 # The daily paper, written by itself (scripts/writers/daily/main.ts): every hour it keeps the
 # news, and before midnight writes tomorrow's issue into $DATA/daily, where the servers find it.
 # A process of its own, behind the world for the processor and with a ceiling for its memory.
 # Its key goes from Parameter Store into a file only root reads, for this unit alone.
 daily_paper() {
-  local site map key unit=/etc/systemd/system/poligona-daily changed=0
+  local site map unit=/etc/systemd/system/poligona-daily
   site=$(jq -r '.daily.site // empty' "$SITES")
-  if [ -z "$site" ]; then
-    if [ -f "$unit.timer" ]; then systemctl disable --now --quiet poligona-daily.timer; rm -f "$unit.timer" "$unit.service"; systemctl daemon-reload; fi
-    return 0
-  fi
+  if [ -z "$site" ]; then drop_timer poligona-daily; return 0; fi
   map=$(jq -r --arg b "$site" '.sites[] | select(.branch == $b) | .map // empty' "$SITES")
   [[ $site =~ ^[A-Za-z0-9._-]+$ ]] && [[ $map =~ ^[a-z0-9-]+$ ]] || return 1
-  # asked for once an hour: it hardly ever changes
-  if [ ! -f /etc/poligona/daily.env ] || [ -n "$(find /etc/poligona/daily.env -mmin +60)" ]; then
-    if key=$(aws ssm get-parameter --name "$(jq -r .daily.keyParameter "$SITES")" --with-decryption --query Parameter.Value --output text 2>/dev/null) && [ -n "$key" ] && [ "$key" != None ]; then
-      (umask 077 && printf 'ANTHROPIC_API_KEY=%s\n' "$key" > /etc/poligona/daily.env.new)
-      mv /etc/poligona/daily.env.new /etc/poligona/daily.env
-    elif [ ! -f /etc/poligona/daily.env ]; then
-      return 1
-    fi
-  fi
+  keep_key /etc/poligona/daily.env ANTHROPIC_API_KEY "$(jq -r .daily.keyParameter "$SITES")" || return 1
   cat > "$unit.service.new" <<EOF
 [Unit]
 Description=Poligona Nights: the daily paper, written by itself
@@ -208,18 +230,51 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-  local f
-  for f in service timer; do
-    if cmp -s "$unit.$f.new" "$unit.$f"; then rm "$unit.$f.new"; else mv "$unit.$f.new" "$unit.$f"; changed=1; fi
-  done
-  if [ "$changed" = 1 ] || ! systemctl is-active --quiet poligona-daily.timer; then
-    systemctl daemon-reload
-    systemctl enable --quiet poligona-daily.timer
-    systemctl restart poligona-daily.timer
-    echo "the daily paper's timer is set"
-  fi
+  keep_timer poligona-daily
 }
 daily_paper || echo "the daily paper is not set up" >&2
+
+# The day's news in the game's Discord (scripts/whatsnew/main.ts): once a day, what the versions
+# since the last time brought. Where it writes (the channel's webhook) is a secret like a key.
+discord_news() {
+  local site host at unit=/etc/systemd/system/poligona-news
+  site=$(jq -r '.news.site // empty' "$SITES")
+  if [ -z "$site" ]; then drop_timer poligona-news; return 0; fi
+  host=$(jq -r --arg b "$site" '.sites[] | select(.branch == $b) | .host' "$SITES")
+  at=$(jq -r .news.at "$SITES")
+  [[ $site =~ ^[A-Za-z0-9._-]+$ ]] && [[ $host =~ ^[a-z0-9.-]+$ ]] && [[ $at =~ ^[0-2][0-9]:[0-5][0-9]$ ]] || return 1
+  keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || return 1
+  cat > "$unit.service.new" <<EOF
+[Unit]
+Description=Poligona Nights: the day's news in Discord
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=poligona
+Group=poligona
+WorkingDirectory=/tmp
+Environment=NEWS_DIR=$DATA/news GAME_URL=https://$host
+EnvironmentFile=/etc/poligona/news.env
+ExecStart=/usr/bin/node --no-warnings $BASE/sites/$site/current/server/news/main.js
+Nice=15
+MemoryMax=300M
+TimeoutStartSec=20min
+EOF
+  cat > "$unit.timer.new" <<EOF
+[Unit]
+Description=Poligona Nights: the day's news in Discord, once a day
+
+[Timer]
+OnCalendar=*-*-* $at:00 Europe/Sofia
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  keep_timer poligona-news
+}
+discord_news || echo "the news in Discord are not set up" >&2
 
 # a site taken off the list stops
 for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do
