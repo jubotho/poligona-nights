@@ -3,14 +3,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { CLOTHES, GARMENT_BY_ID, wearOf, wearWord } from '../src/data/clothes';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { parseSave } from '../src/core/SaveSystem';
 import { runAction } from '../src/game/Actions';
 import { isIntent, playIntent } from '../src/game/Intents';
 import { Inventory } from '../src/game/Inventory';
-import { ITEM_CHOICE } from '../src/game/PausePage';
-import { TAKEN_OFF, Wardrobe } from '../src/game/Wardrobe';
+import { COLOUR_CHOICE, ITEM_CHOICE } from '../src/game/PausePage';
+import { COLOURS, TAKEN_OFF, Wardrobe } from '../src/game/Wardrobe';
 import { Game } from '../src/Game';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
@@ -74,6 +75,43 @@ describe('what a player wears', () => {
     expect(isIntent({ do: 'dress', id: 'g'.repeat(41) })).toBe(false);
   });
 
+  it('is in the colour they pick, one after another and round again, on or off', () => {
+    const { flags, w } = dressed({ gear: 'jacket,gloves' });
+    const all = GARMENT_BY_ID.get('jacket')!.colors;
+    expect(w.colourOf('jacket')).toBe(all[0]);
+    for (const c of [...all.slice(1), all[0]]) {
+      expect(w.recolour('jacket')).toBe(true);
+      expect(w.colourOf('jacket')).toBe(c);
+    }
+    expect(flags).toEqual({ gear: 'jacket,gloves' });
+    w.recolour('jacket');
+    w.toggle('jacket');
+    w.recolour('jacket');
+    w.recolour('gloves');
+    expect(ids(w)).toEqual(['gloves']);
+    const back = parseSave(JSON.parse(JSON.stringify({ version: 1, cash: 0, flags })))!.flags;
+    const again = dressed(back).w;
+    again.toggle('jacket');
+    expect(again.on.find((o) => o.id === 'jacket')?.color).toBe(all[2]);
+    expect(again.colourOf('gloves')).toBe(GARMENT_BY_ID.get('gloves')!.colors[1]);
+    // not theirs, or no colour of it
+    expect(w.recolour('heater')).toBe(false);
+    expect(dressed({ gear: 'jacket', [COLOURS]: 'jacket:#123456,heater:#33404f' }).w.on).toEqual([{ id: 'jacket' }]);
+    expect(dressed({ gear: 'jacket', [COLOURS]: true }).w.on).toEqual([{ id: 'jacket' }]);
+  });
+
+  it('is one word each on the wire and in the save, which holds them all', () => {
+    for (const d of CLOTHES) {
+      expect(new Set(d.colors).size, d.id).toBe(d.colors.length);
+      expect(d.colors[0], d.id).toBe(d.color);
+      for (const color of d.colors.slice(1)) expect(wearOf(wearWord({ id: d.id, color }))).toEqual({ id: d.id, color });
+      expect(wearOf(`${d.id}:${d.color}`)).toEqual({ id: d.id });
+    }
+    expect(wearOf('nothing:#ffffff')).toBeNull();
+    // a save drops a longer string (`cleanFlags`)
+    expect(CLOTHES.map((d) => wearWord({ id: d.id, color: '#123456' })).join().length).toBeLessThanOrEqual(200);
+  });
+
   it('is the same list for as long as it has not changed (asked every frame)', () => {
     const { flags, w } = dressed({ gear: 'jacket' });
     const was = w.on;
@@ -106,6 +144,8 @@ describe('clothes in the game', () => {
       expect(s.page.choose(`${ITEM_CHOICE}jacket`)).toBe(true);
       expect(s.wardrobe.has('jacket')).toBe(on);
     }
+    expect(s.page.choose(`${COLOUR_CHOICE}jacket`)).toBe(true);
+    expect(s.wardrobe.colourOf('jacket')).toBe(GARMENT_BY_ID.get('jacket')!.colors[1]);
     s.arsenal.wear();
     expect(s.coldTaken).toBe(cold);
     // one got is put on over what they had
@@ -140,6 +180,9 @@ describe('clothes in the game', () => {
     expect(seen()).toEqual([]);
     expect(playIntent(a.slot!, { do: 'dress', id: 'jacket' })).toBe(true);
     for (let i = 0; i < 90; i++) expect(seen()).toEqual(['jacket']);
+    expect(playIntent(a.slot!, { do: 'recolour', id: 'jacket' })).toBe(true);
+    seen();
+    expect(c.slots.find((s) => s !== me)!.wardrobe.on).toEqual([{ id: 'jacket', color: GARMENT_BY_ID.get('jacket')!.colors[1] }]);
     expect(ids(me.wardrobe)).toEqual([]);
   });
 });

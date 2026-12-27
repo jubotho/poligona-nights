@@ -113,7 +113,7 @@ export type BurstRow = [number, number, number, number, number];
  * What another player is, as others see it, sent when it changes (and the first time a
  * player is heard of): [slot, title (the id of the achievement they go by, '' none), how
  * many achievements they earned, the counts of `PROFILE`, the newest earned (ids, newest
- * first), the clothes they have on (ids: `game/Wardrobe.ts`)]. See `game/Profile.ts`.
+ * first), the clothes they have on (`wearWord` of each: `game/Wardrobe.ts`)]. See `game/Profile.ts`.
  */
 export type WhoRow = [number, string, number, number[], string[], string[]];
 /** A pickup: [id, def, x, y, active, tag]. */

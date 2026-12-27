@@ -20,7 +20,7 @@ import { isIntent, playIntent } from '../src/game/Intents';
 import { Inventory } from '../src/game/Inventory';
 import { CAR_CHOICE, ITEM_CHOICE } from '../src/game/PausePage';
 import type { Slot } from '../src/game/Slot';
-import { TAKEN_OFF } from '../src/game/Wardrobe';
+import { COLOURS, TAKEN_OFF } from '../src/game/Wardrobe';
 import { shopDialogId } from '../src/systems/shopDialog';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -113,7 +113,7 @@ describe('the inventory, on the flags of a save alone', () => {
 
 describe('the registry of items', () => {
   it('names every thing once, and no thing by a flag the save keeps something else under', () => {
-    const flags = new Set(['icePlay', 'questMemory', TAKEN_OFF, ...Object.values(ITEM_KINDS).map((k) => k.flag)]);
+    const flags = new Set(['icePlay', 'questMemory', TAKEN_OFF, COLOURS, ...Object.values(ITEM_KINDS).map((k) => k.flag)]);
     expect(new Set(ITEMS.map((d) => d.id)).size).toBe(ITEMS.length);
     for (const d of ITEMS) {
       expect(flags.has(d.id), `${d.id} is a flag of the save`).toBe(false);

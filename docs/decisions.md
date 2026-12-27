@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-28
 
+**Clothes come in colours the player picks, free.** With the clothes in the game, the owner: "Добави
+цветове". A press on the picture of a piece of clothing in the inventory puts it in the next of its
+colours (six each), as often as one likes and at no price; it is kept, and the others see it. The
+price, the way of picking and the colours are Claude's choice.
+
 **What a quest sends you to find is in the open and easy to reach: a general rule.** The owner,
 under a grove in Druzhba looking for scattered presents: "често неща, които трябва да намеря от
 куестовете са на невъзможни или бъгави места… в дървета и гора, които като цяло са много трудно

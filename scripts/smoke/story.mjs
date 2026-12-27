@@ -213,6 +213,11 @@ export async function story(ctx) {
   if (wardrobe) await page.mouse.click(...wardrobe);
   await until(() => window.__me.ui.buttons.some((b) => b.id === 'item:jacket'));
   const jacket = await game(() => { const b = window.__me.ui.buttons.find((b) => b.id === 'item:jacket')?.rect; return b && [b.x + b.w / 2, b.y + b.h / 2]; });
+  // its picture first: the next colour
+  const picture = await game(() => { const b = window.__me.ui.buttons.find((b) => b.id === 'colour:jacket')?.rect; return b && [b.x + b.w / 2, b.y + b.h / 2]; });
+  if (picture) await page.mouse.click(...picture);
+  await until(() => window.__me.wardrobe.on.some((w) => w.color));
+  const colour = await game(() => window.__me.wardrobe.on[0]?.color ?? '');
   if (jacket) await page.mouse.click(...jacket);
   await until(() => !window.__me.wardrobe.has('jacket'));
   await page.keyboard.press('i');
@@ -220,9 +225,9 @@ export async function story(ctx) {
   await page.waitForTimeout(700);
   await page.waitForFunction((f) => !new Function(`return (${f})()`)(), drawn.toString(), { timeout: 10000, polling: 50 }).catch(() => {});
   const off = await game(() => ({ on: window.__me.wardrobe.on.length, mine: window.__me.inventory.has('jacket') }));
-  check('clothes: a jacket got is drawn on the hero, its card in the inventory takes it off, and it stays theirs', dressed === 1 && off.on === 0 && off.mine && (await game(drawn)) === 0, JSON.stringify({ dressed, ...off }));
+  check('clothes: a jacket got is drawn on the hero, its picture in the inventory changes its colour, its card takes it off, and it stays theirs', dressed === 1 && !!colour && off.on === 0 && off.mine && (await game(drawn)) === 0, JSON.stringify({ dressed, colour, ...off }));
   // the steps after this one start with snowballs alone
-  await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); delete me.flags.gear; delete me.flags.gearOff; });
+  await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); delete me.flags.gear; delete me.flags.gearOff; delete me.flags.gearColors; });
 
   // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
   await game(() => {

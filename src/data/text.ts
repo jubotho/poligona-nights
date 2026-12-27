@@ -438,7 +438,7 @@ export const TEXT = {
     /** Under the cards, what the tab's cards do; a phone is told of no key. */
     hint: {
       thrower: (touch: boolean): string => (touch ? 'Докосни бластер и е в ръката ти' : 'Кликни бластер и е в ръката ти · Q ги сменя, докато играеш'),
-      wear: (touch: boolean): string => `${touch ? 'Докосни' : 'Кликни'} дреха и я обличаш или сваляш · пази те и когато не е на теб`,
+      wear: (touch: boolean): string => `${touch ? 'Докосни' : 'Кликни'} дреха: облича и сваля · картинката ѝ: друг цвят · топли и свалена`,
       food: (touch: boolean): string => (touch ? 'Докосни храна и я изяждаш' : 'Кликни храна и я изяждаш · X хапва, докато играеш'),
       supply: (): string => 'Запасите се харчат: всяко ползване взима по едно',
       cars: (touch: boolean): string => (touch ? 'Докосни кола и GPS-ът те води до нея' : 'Кликни кола и GPS-ът те води до нея'),

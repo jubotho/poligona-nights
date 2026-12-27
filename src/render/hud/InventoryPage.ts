@@ -1,11 +1,12 @@
 import { M, dist } from '../../core/math';
 import { getCharacter } from '../../data/characters';
+import { GARMENT_BY_ID } from '../../data/clothes';
 import { INVENTORY_TABS, ITEMS } from '../../data/items';
 import type { ItemDef, ItemKind } from '../../data/items';
 import { SHOPS } from '../../data/shops';
 import { TEXT } from '../../data/text';
 import { VEHICLE_BY_ID } from '../../data/vehicles';
-import { CAR_CHOICE, ITEM_CHOICE } from '../../game/PausePage';
+import { CAR_CHOICE, COLOUR_CHOICE, ITEM_CHOICE } from '../../game/PausePage';
 import type { Slot } from '../../game/Slot';
 import { drawCarIcon, drawItemIcon } from './itemIcons';
 import { AMBER, CYAN, DISPLAY, GREEN, MONO, PINK, UI, fit, rr } from './kit';
@@ -42,6 +43,8 @@ interface Card {
   /** Pressing it does this (`PausePage.choose`); none: it is no button. */
   choice?: string;
   icon: (c: CanvasRenderingContext2D, x: number, y: number, s: number) => void;
+  /** Its picture is a button of its own: the colours it comes in, the one it is in, and what a press does. */
+  colours?: { all: readonly string[]; now: string; choice: string };
 }
 
 /** A colour of the kit (`#rrggbb`) at so much of its strength. */
@@ -61,7 +64,7 @@ function sellers(): Map<string, string> {
  * The inventory over the pause screen (pause → ИНВЕНТАР, I, a phone's bag): what the player
  * has and keeps. A tab for each kind of item (`INVENTORY_TABS`), then the cars they bought;
  * each thing a card a finger can press, theirs first and bright, what they have not got yet
- * dimmed with its price and who sells it. A card of a thrower takes it in hand, one of a piece of clothing puts it on or off, a card of a
+ * dimmed with its price and who sells it. A card of a thrower takes it in hand, one of a piece of clothing puts it on or off (its picture: the next colour), a card of a
  * car puts the GPS's point on it. The view only: its buttons' choices go to `slot.page`.
  */
 export class InventoryPage {
@@ -156,10 +159,14 @@ export class InventoryPage {
       const n = inv.count(d.id);
       const held = d.kind === 'thrower' && me.arsenal.held === d.id;
       const dressed = d.kind === 'wear' && me.wardrobe.has(d.id);
+      const cloth = n > 0 ? GARMENT_BY_ID.get(d.id) : undefined;
+      const now = cloth && me.wardrobe.colourOf(d.id)!;
       return {
         name: d.name, blurb: d.blurb, mine: n > 0, mark: this.mark(d, n, held || dressed),
         ...(n > 0 && (d.kind === 'wear' || d.kind === 'food' || (d.kind === 'thrower' && !held)) ? { choice: `${ITEM_CHOICE}${d.id}` } : {}),
-        icon: (c, x, y, s) => drawItemIcon(c, d.icon, x, y, s),
+        ...(cloth && now ? { colours: { all: cloth.colors, now, choice: `${COLOUR_CHOICE}${d.id}` } } : {}),
+        // (in its own colour as the picture has it: brighter than the cloth)
+        icon: (c, x, y, s) => drawItemIcon(c, now && now !== cloth?.color ? { ...d.icon, color: now } : d.icon, x, y, s),
       };
     });
   }
@@ -188,10 +195,32 @@ export class InventoryPage {
     });
   }
 
+  /** The colours it comes in, in a row of dots under its picture, the one it is in ringed. */
+  private colours(c: CanvasRenderingContext2D, dye: NonNullable<Card['colours']>, cx: number, cy: number, s: number): void {
+    const step = Math.min(s * 0.15, (s * 0.92) / dye.all.length);
+    dye.all.forEach((color, i) => {
+      const at = cx + (i - (dye.all.length - 1) / 2) * step;
+      const now = color === dye.now;
+      c.beginPath();
+      c.arc(at, cy, step * (now ? 0.46 : 0.32), 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+      c.lineWidth = Math.max(1, s * (now ? 0.03 : 0.012));
+      c.strokeStyle = now ? '#ffffff' : 'rgba(10,9,22,0.7)';
+      c.stroke();
+    });
+  }
+
   private card(c: CanvasRenderingContext2D, me: Slot, card: Card, x: number, y: number, w: number, h: number, u: number): void {
     const k = this.k;
     const m = me.input.mouse;
-    const hover = !!card.choice && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
+    const pad = 9 * u;
+    const s = h - pad * 2;
+    const over = (bx: number, by: number, bw: number, bh: number): boolean => m.x >= bx && m.x <= bx + bw && m.y >= by && m.y <= by + bh;
+    const dye = card.colours;
+    // (the picture's button reaches the card's edges: easier for a finger)
+    const overDye = !!dye && over(x, y, s + pad * 1.5, h);
+    const hover = !!card.choice && !overDye && over(x, y, w, h);
     const on = !!card.mark.on;
     rr(c, x, y, w, h, 10 * u);
     c.fillStyle = on ? tint(card.mark.color, 0.14) : hover ? 'rgba(255,255,255,0.15)' : card.mine ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
@@ -199,17 +228,20 @@ export class InventoryPage {
     c.strokeStyle = on ? card.mark.color : card.choice ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.1)';
     c.lineWidth = on ? 2 : 1.2;
     c.stroke();
+    // (the first button under a press is the one pressed)
+    if (dye) me.ui.buttons.push({ id: dye.choice, rect: { x, y, w: s + pad * 1.5, h } });
     if (card.choice) me.ui.buttons.push({ id: card.choice, rect: { x, y, w, h } });
 
     // its picture, in a square on the left
-    const pad = 9 * u;
-    const s = h - pad * 2;
     rr(c, x + pad, y + pad, s, s, 8 * u);
-    c.fillStyle = 'rgba(10,9,22,0.5)';
+    // (lighter under clothes: some are dark)
+    c.fillStyle = dye ? `rgba(255,255,255,${overDye ? 0.34 : 0.22})` : 'rgba(10,9,22,0.5)';
     c.fill();
     c.globalAlpha = card.mine ? 1 : 0.35;
-    card.icon(c, x + pad, y + pad, s);
+    const small = dye ? s * 0.86 : s;
+    card.icon(c, x + pad + (s - small) / 2, y + pad - (s - small) * 0.3, small);
     c.globalAlpha = 1;
+    if (dye) this.colours(c, dye, x + pad + s / 2, y + pad + s * 0.88, s);
 
     // its name, what it does (two lines at most), and at the foot what it is to the player
     const tx = x + s + pad * 2;

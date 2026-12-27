@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GARMENT_BY_ID } from '../../data/clothes';
+import { GARMENT_BY_ID, wearWord } from '../../data/clothes';
 import type { Wear } from '../../data/clothes';
 import { Tailor } from './Tailor';
 import { clothOf, planOf, sewn, under } from './clothes';
@@ -14,13 +14,16 @@ interface Seen {
 /** A body in certain clothes: what is left to draw of it, and the garments over it. */
 export interface Look {
   body: Seen;
-  clothes: (Seen & { cloth: THREE.Material })[];
+  clothes: { seen: Seen; cloth: THREE.Material }[];
 }
 
 /** What was made to fit one body: its garments (null: being cut) and the looks put together of them, by what is worn. */
 export class Fitting {
   readonly garments = new Map<string, Garment | null>();
   readonly looks = new Map<string, Look>();
+  /** The meshes the looks draw: what each set of garments leaves of the body, and each garment. One in another colour is the same mesh. */
+  readonly bodies = new Map<string, Seen>();
+  readonly sewn = new Map<string, Seen>();
   plan: BodyPlan | null = null;
 
   constructor(
@@ -29,16 +32,23 @@ export class Fitting {
   ) {}
 
   dispose(): void {
-    for (const l of this.looks.values()) {
-      for (const s of [l.body, ...l.clothes]) {
-        if (s.whole !== this.body) s.whole.dispose();
-        s.arms?.dispose();
-      }
+    for (const s of [...this.bodies.values(), ...this.sewn.values()]) {
+      if (s.whole !== this.body) s.whole.dispose();
+      s.arms?.dispose();
     }
     for (const g of this.garments.values()) g?.geometry.dispose();
+    this.bodies.clear();
+    this.sewn.clear();
     this.looks.clear();
     this.garments.clear();
   }
+}
+
+/** What is kept under `key`, made the first time it is asked for. */
+function kept<T>(map: Map<string, T>, key: string, make: () => T): T {
+  let v = map.get(key);
+  if (v === undefined) map.set(key, (v = make()));
+  return v;
 }
 
 /**
@@ -53,7 +63,7 @@ export class Dresser {
 
   /** The look, or null while something of it is still being cut. */
   look(f: Fitting, wears: readonly Wear[]): Look | null {
-    const key = wears.map((w) => `${w.id}${w.color ?? ''}`).join();
+    const key = wears.map(wearWord).join();
     const had = f.looks.get(key);
     if (had) return had;
     const on: Garment[] = [];
@@ -69,18 +79,15 @@ export class Dresser {
     // cut on the page itself, it is there already: the next frame puts it on
     if (missing) return null;
     const look: Look = {
-      body: { whole: on.length ? under(f.body, on) : f.body },
-      clothes: on.map((g, i) => ({ whole: g.geometry, cloth: this.cloth(wears[i]!) })),
+      body: kept(f.bodies, wears.map((w) => w.id).join(), () => ({ whole: on.length ? under(f.body, on) : f.body })),
+      clothes: on.map((g, i) => ({ seen: kept(f.sewn, wears[i]!.id, () => ({ whole: g.geometry })), cloth: this.cloth(wears[i]!) })),
     };
     f.looks.set(key, look);
     return look;
   }
 
   private cloth(w: Wear): THREE.Material {
-    const key = `${w.id}${w.color ?? ''}`;
-    let m = this.cloths.get(key);
-    if (!m) this.cloths.set(key, (m = clothOf(GARMENT_BY_ID.get(w.id)!, w.color)));
-    return m;
+    return kept(this.cloths, wearWord(w), () => clothOf(GARMENT_BY_ID.get(w.id)!, w.color));
   }
 }
 
@@ -100,7 +107,7 @@ export class Worn {
     for (const m of this.meshes) m.removeFromParent();
     const s = this.skin;
     this.meshes = look.clothes.map((c) => {
-      const m = new THREE.SkinnedMesh(c.whole, c.cloth);
+      const m = new THREE.SkinnedMesh(c.seen.whole, c.cloth);
       m.position.copy(s.position);
       m.quaternion.copy(s.quaternion);
       m.scale.copy(s.scale);
@@ -118,7 +125,7 @@ export class Worn {
     this.part(this.skin, l.body, armsOnly);
     l.clothes.forEach((c, i) => {
       const m = this.meshes[i]!;
-      this.part(m, c, armsOnly);
+      this.part(m, c.seen, armsOnly);
       // in the picture whenever the body is: the ball three.js would keep round a glove is where the hand was when first drawn
       m.boundingSphere = this.skin.boundingSphere;
     });
