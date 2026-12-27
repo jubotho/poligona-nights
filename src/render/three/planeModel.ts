@@ -41,7 +41,7 @@ export function buildPlane(v: Vehicle, heads: { off: THREE.Material }): VehicleV
     W = def.width,
     H = P.body;
   const group = new THREE.Group();
-  const bodyMat = paintMaterial(v.color);
+  const bodyMat = paintMaterial(v.color, v.wreck);
   const livery = P.liveries[hash32(v.id) % P.liveries.length]!;
   const tailMat = trimMaterial(livery.tail);
   const stripeMat = trimMaterial(livery.stripe);
@@ -49,7 +49,7 @@ export function buildPlane(v: Vehicle, heads: { off: THREE.Material }): VehicleV
   const wingMat = P.kind === 'jet' ? trimMaterial(WING_GREY) : bodyMat;
   const dark = trimMaterial(DARK);
   const view: VehicleView = {
-    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
+    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
     plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
   };
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group): THREE.Mesh => {

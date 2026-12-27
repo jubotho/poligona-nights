@@ -77,7 +77,38 @@ export async function vehicles(ctx) {
     !!lost && (lost.before & 3) >= 1 && (lost.parts & 3) === 2 && !!fell && fell.gone >= 1 && fell.debris >= 1 && fell.plates >= 1,
     JSON.stringify({ lost, fell }),
   );
-  await game(() => { if (window.__dented) window.__dented.alive = false; });
+  // ---- it blows up in sight: what the blast takes off it lands on the road, and its body is drawn burnt, still one mesh
+  const before = await game(() => {
+    const v = window.__dented, a = window.__renderer.scene.actors;
+    if (!v) return null;
+    const old = a.vehicles.get(v), debris = a.debris.count;
+    window.__game.carDamage.explode(v);
+    window.__oldView = old;
+    return { debris, parts: v.parts, wreck: v.wreck };
+  });
+  await until(() => {
+    const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
+    return !!view && view !== window.__oldView && view.wreck && view.dentRev === v.dentRev;
+  }, 10000);
+  const burnt = await game(() => {
+    const v = window.__dented, a = window.__renderer.scene.actors, view = a.vehicles.get(v);
+    if (!view) return null;
+    const own = view.group.children.filter((o) => o.isMesh && !o.userData.batch && o.visible);
+    const body = own.find((o) => o.material.userData.carSurface);
+    const c = body?.geometry.getAttribute('color'), s = body?.geometry.getAttribute('surface');
+    // no corner of a burnt shell is lacquered
+    let lacquer = 0;
+    for (let k = 0; s && k < s.count; k += 97) if (s.getZ(k) > 0.5 && c.getX(k) + c.getY(k) + c.getZ(k) > 0.2) lacquer++;
+    return { rebuilt: view !== window.__oldView, wreck: view.wreck, own: own.length, body: !!body, lacquer, debris: a.debris.count, gone: view.dented?.stats.gone ?? 0, oldInScene: !!window.__oldView?.group.parent };
+  });
+  await page.waitForTimeout(600);
+  await shot('2c-burnt');
+  check(
+    'a car that blows up in sight throws its parts on the road and is drawn as a burnt shell, one body still',
+    !!before && before.wreck && !!burnt && burnt.rebuilt && burnt.wreck && burnt.body && burnt.own <= 2 && burnt.lacquer === 0 && burnt.debris > before.debris && burnt.gone >= 3 && !burnt.oldInScene,
+    JSON.stringify({ before, burnt }),
+  );
+  await game(() => { if (window.__dented) window.__dented.alive = false; window.__oldView = null; });
 
   // ---- a superbike: ridden at the same wall, its rider thrown off as fast as they went, the bike down; unhurt, they get up
   const thrown = await game(() => {

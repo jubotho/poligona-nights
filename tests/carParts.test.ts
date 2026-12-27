@@ -8,10 +8,12 @@ import { CAR_PARTS } from '../src/data/carParts';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { Vehicle } from '../src/entities/Vehicle';
 import { readDents, writeDents } from '../src/net/dentRow';
+import { carSurface, glassMaterial, paintMaterial, trimMaterial } from '../src/render/three/carLook';
 import { PART_SHAPES } from '../src/render/three/carPartShapes';
 import { cutSoup } from '../src/render/three/cut';
 import type { Region } from '../src/render/three/cut';
 import { DentedBody } from '../src/render/three/DentedBody';
+import { mergeStatic } from '../src/render/three/mergeStatic';
 import type { Soup } from '../src/render/three/refine';
 import type { FeatureCtx } from '../src/render/three/vehicleModel';
 import { blowParts, clearParts, knockParts, PART, partsOf, partState, shakeParts } from '../src/systems/CarParts';
@@ -242,13 +244,19 @@ describe('cutting a part out of a body', () => {
 });
 
 describe('a body with parts loose and gone', () => {
-  /** A body 4.2 m long and 1.8 wide from 0.25 to 0.95 m up, a plate on its nose, and what the part shapes ask of it. */
+  const PAINT = '#804020';
+  /**
+   * A body 4.2 m long and 1.8 wide from 0.25 to 0.95 m up, glass over it and a strip of trim along it, merged into
+   * one mesh as a car's is; a plate on its nose, and what the part shapes ask of it.
+   */
   function body(): { group: THREE.Group; paint: THREE.Mesh; base: THREE.BufferGeometry; plate: THREE.Mesh; shown: DentedBody } {
     const group = new THREE.Group();
-    const base = new THREE.BoxGeometry(4.2, 0.7, 1.8, 9, 2, 4).toNonIndexed().translate(0, 0.6, 0);
-    base.userData.merged = true;
-    const paint = new THREE.Mesh(base, new THREE.MeshStandardMaterial({ color: '#804020' }));
-    group.add(paint);
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 1.8, 9, 2, 4).translate(0, 0.6, 0), paintMaterial(PAINT)));
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 1.6).translate(-0.3, 1.15, 0), glassMaterial('#101418')));
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.04, 0.02).translate(0, 0.6, 0.91), trimMaterial('#18181a')));
+    mergeStatic(group, new Set());
+    const paint = group.children[0] as THREE.Mesh;
+    const base = paint.geometry;
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), new THREE.MeshStandardMaterial());
     plate.position.set(2.11, 0.45, 0);
     plate.rotation.y = Math.PI / 2;
@@ -263,7 +271,7 @@ describe('a body with parts loose and gone', () => {
       L: 4.2, W: 1.8, floor: 0.25, frontY: 0.7, rearY: 0.75, lampH: { front: 0.14, rear: 0.13 }, cowlX: 0.9, deckX: -1.4, beltY: 0.95,
       doors: [-0.2, 0.8], noseX: () => 2.1, tailX: () => -2.1, topAt: () => 0.95, wheels: [wheel(1.3), wheel(-1.3)],
     } as unknown as FeatureCtx;
-    const shown = new DentedBody(group, new Set(), [plate], { belt: 0.95, roof: 1.45, wheels: [] }, { fit, flip: 1, paint: paint.material });
+    const shown = new DentedBody(group, new Set(), [plate], { belt: 0.95, roof: 1.45, wheels: [] }, { fit, flip: 1 });
     return { group, paint, base, plate, shown };
   }
   const mask = (states: Record<string, number>): number => Object.entries(states).reduce((m, [id, s]) => m | (s << (at(id) * 2)), 0);
@@ -281,10 +289,11 @@ describe('a body with parts loose and gone', () => {
     expect(shed[0]!.position.x).toBeGreaterThan(1.8);
     shed[0]!.geometry.computeBoundingBox();
     expect(shed[0]!.geometry.boundingBox!.getCenter(new THREE.Vector3()).length()).toBeLessThan(1e-4);
-    const c = (paint.material as THREE.MeshStandardMaterial).color;
+    const c = new THREE.Color(PAINT);
     expect(Array.from(shed[0]!.geometry.getAttribute('color').array.slice(0, 3))).toEqual([c.r, c.g, c.b].map((x) => Math.fround(x)));
     // the plate went with it; the body is seen from both sides, with what was behind the bumper
     expect(plate.userData.off).toBe(true);
+    expect(paint.material).toBe(carSurface(true));
     expect((paint.material as THREE.Material).side).toBe(THREE.DoubleSide);
     expect(group.children.length).toBe(3);
     expect(shown.stats.gone).toBe(1);
@@ -319,6 +328,27 @@ describe('a body with parts loose and gone', () => {
     expect(group.children.length).toBe(2);
     expect(plate.userData.off).toBe(false);
     expect(plate.position.toArray()).toEqual([2.11, 0.45, 0]);
+    expect(paint.material).toBe(carSurface());
     expect((paint.material as THREE.Material).side).toBe(THREE.FrontSide);
+  });
+
+  it('a door that goes takes none of the glass with it, though body and glass are one mesh', () => {
+    const { paint, base, shown } = body();
+    // the glass's triangles, as the body was merged: after the paint's
+    const runs = base.userData.uncut as { start: number; count: number }[];
+    expect(runs.length).toBe(1);
+    const glassOf = (g: THREE.BufferGeometry): number => {
+      const s = g.getAttribute('surface');
+      let n = 0;
+      // glass is the smoothest thing on a car
+      for (let i = 0; i < s.count; i++) if (s.getY(i) < 0.05) n++;
+      return n;
+    };
+    const glass = glassOf(base);
+    expect(glass).toBe(runs[0]!.count * 3);
+    const shed = shown.show([], mask({ doorRight: PART.gone, doorLeft: PART.gone, hood: PART.gone, trunk: PART.gone }), true);
+    expect(shed.length).toBeGreaterThan(0);
+    expect(paint.geometry).not.toBe(base);
+    expect(glassOf(paint.geometry)).toBe(glass);
   });
 });

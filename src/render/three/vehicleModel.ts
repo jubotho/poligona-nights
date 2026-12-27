@@ -238,9 +238,9 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const L = def.length,
     W = def.width;
   const group = new THREE.Group();
-  const bodyMat = paintMaterial(v.color);
+  const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
-    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
+    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
     plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
   };
   const st = def.style;

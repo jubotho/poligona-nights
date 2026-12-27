@@ -60,20 +60,30 @@ export function carEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
  * knocked off, the part itself), its back is bare dark metal, not lacquer. Costs nothing
  * while only the front is drawn.
  */
+function darkInsideOf(shader: { fragmentShader: string }): void {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <color_fragment>', '#include <color_fragment>\n\tif ( ! gl_FrontFacing ) diffuseColor.rgb *= 0.07;')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tif ( ! gl_FrontFacing ) { roughnessFactor = 1.0; metalnessFactor = 0.0; }')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\t#ifdef USE_CLEARCOAT\n\tif ( ! gl_FrontFacing ) material.clearcoat = 0.0;\n\t#endif');
+}
+
 function darkInside<T extends THREE.Material>(m: T): T {
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n\tif ( ! gl_FrontFacing ) diffuseColor.rgb *= 0.07;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tif ( ! gl_FrontFacing ) { roughnessFactor = 1.0; metalnessFactor = 0.0; }')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\t#ifdef USE_CLEARCOAT\n\tif ( ! gl_FrontFacing ) material.clearcoat = 0.0;\n\t#endif');
-  };
+  m.onBeforeCompile = darkInsideOf;
+  // read off it as any other when it becomes part of a body (`surfaceOf`): the body's material is dark inside by itself
+  m.userData.plain = true;
   return m;
 }
 
-/** Lacquered paint: a metallic base under a glossy clear coat. One per car (wrecks repaint it). */
-export function paintMaterial(color: string): THREE.MeshPhysicalMaterial {
+/**
+ * Lacquered paint: a metallic base under a glossy clear coat; `wreck`: a burnt shell.
+ * A car's own colour: read off it, with every other part's, when the car's body is made
+ * one mesh (`mergeStatic.ts`), so a car that burns or is repainted is built again.
+ */
+export function paintMaterial(color: string, wreck = false): THREE.MeshPhysicalMaterial {
   return darkInside(
-    new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.45, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07 }),
+    wreck
+      ? new THREE.MeshPhysicalMaterial({ color: parseColor('#1c1a19'), metalness: 0.1, roughness: 0.95, clearcoat: 0 })
+      : new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.45, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07 }),
   );
 }
 
@@ -88,14 +98,6 @@ export const pieceMaterial = (): THREE.MeshPhysicalMaterial =>
     ),
   );
 
-/** Turns a car's paint into a burnt shell, or back. */
-export function burnPaint(m: THREE.MeshPhysicalMaterial, wreck: boolean, color: string): void {
-  m.color.copy(parseColor(wreck ? '#1c1a19' : color));
-  m.metalness = wreck ? 0.1 : 0.45;
-  m.roughness = wreck ? 0.95 : 0.4;
-  m.clearcoat = wreck ? 0 : 1;
-}
-
 const cache = new Map<string, THREE.Material>();
 function cached<T extends THREE.Material>(key: string, make: () => T): T {
   let m = cache.get(key) as T | undefined;
@@ -103,18 +105,14 @@ function cached<T extends THREE.Material>(key: string, make: () => T): T {
   return m;
 }
 
-/**
- * Materials of one family differ only in colour: a car's parts in them merge into one
- * draw call (mergeStatic.ts), each keeping its colour.
- */
-function family<T extends THREE.Material>(name: string, m: T): T {
-  m.userData.family = name;
-  return m;
-}
-
 /** Tinted glass that mirrors the sky. */
 export const glassMaterial = (color: string): THREE.MeshPhysicalMaterial =>
-  cached(`glass|${color}`, () => family('glass', new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.2, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.4 })));
+  cached(`glass|${color}`, () => {
+    const m = new THREE.MeshPhysicalMaterial({ color: parseColor(color), metalness: 0.2, roughness: 0.04, clearcoat: 1 });
+    // a crash cuts no glass: a door takes none of the windows with it (`DentedBody`)
+    m.userData.uncut = true;
+    return m;
+  });
 
 /** Light, unsaturated trim colours are chrome; anything else is satin plastic or paint. */
 export function trimMaterial(color: string): THREE.MeshPhysicalMaterial {
@@ -123,11 +121,86 @@ export function trimMaterial(color: string): THREE.MeshPhysicalMaterial {
   c.getHSL(hsl);
   const chrome = hsl.l > 0.62 && hsl.s < 0.15;
   return cached(`trim|${color}`, () =>
-    chrome
-      ? family('chrome', new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: 0.14 }))
-      : family('satin', new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: 0.55 })),
+    chrome ? new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: 0.14 }) : new THREE.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: 0.55 }),
   );
 }
+
+// ---------------------------------------------------------- one body, one draw call
+/**
+ * How a surface shines. Read off a part's own material when a model's parts become one
+ * body (`mergeStatic.ts`): the numbers go into the body's corners (`surface`, `glow`)
+ * beside each part's colour, and the one material of every body (`carSurface`) draws
+ * paint, glass, chrome, plastic and a strip of light alike, in one draw call.
+ */
+export interface Surface {
+  metalness: number;
+  roughness: number;
+  clearcoat: number;
+  clearcoatRoughness: number;
+  /** How strongly it glows in its own colour (0: not at all). */
+  glow: number;
+}
+
+/**
+ * The surface of a material the body's one material can stand in for; null for any other
+ * (see-through, glowing in another colour than its own, with a picture on it, seen from
+ * both sides, coloured by corner, with a shader of its own): a part in one of those
+ * stays a mesh of its own.
+ */
+export function surfaceOf(m: THREE.Material): Surface | null {
+  const s = m as THREE.MeshPhysicalMaterial;
+  if (m.transparent || m.side !== THREE.FrontSide || m.alphaTest > 0 || m.vertexColors || s.wireframe) return null;
+  if (s.map || s.alphaMap || s.normalMap || s.emissiveMap) return null;
+  if (Object.hasOwn(m, 'onBeforeCompile') && !m.userData.plain) return null;
+  const lit = !!s.emissive && s.emissiveIntensity > 0 && s.emissive.r + s.emissive.g + s.emissive.b > 0;
+  if (lit && !s.emissive.equals(s.color)) return null;
+  const glow = lit ? s.emissiveIntensity : 0;
+  if (s.isMeshPhysicalMaterial) return { metalness: s.metalness, roughness: s.roughness, clearcoat: s.clearcoat, clearcoatRoughness: s.clearcoatRoughness, glow };
+  if (s.isMeshStandardMaterial) return { metalness: s.metalness, roughness: s.roughness, clearcoat: 0, clearcoatRoughness: 0, glow };
+  // a flat colour: dull, with no lacquer
+  return (m as THREE.MeshLambertMaterial).isMeshLambertMaterial ? { metalness: 0, roughness: 1, clearcoat: 0, clearcoatRoughness: 0, glow } : null;
+}
+
+/** A surface as the numbers of one corner of a body (`surface`: four of them; `glow` is one more). */
+export const surfaceRow = (s: Surface): [number, number, number, number] => [s.metalness, s.roughness, s.clearcoat, s.clearcoatRoughness];
+
+const surfaces: (THREE.MeshPhysicalMaterial | undefined)[] = [];
+/**
+ * The one material of every body: white, each corner bringing its own colour (`color`),
+ * how it shines (`surface`: metalness, roughness, clear coat and the coat's roughness)
+ * and how it glows (`glow`). Every car, van, lorry, bike and plane is drawn with it, so the renderer
+ * sets it once and then only moves from body to body. `open`: seen from both sides, dark
+ * inside (a body with a part knocked off).
+ */
+export function carSurface(open = false): THREE.MeshPhysicalMaterial {
+  const at = open ? 1 : 0;
+  let m = surfaces[at];
+  if (m) return m;
+  m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, side: open ? THREE.DoubleSide : THREE.FrontSide });
+  m.onBeforeCompile = (shader) => {
+    // first, so that in the shader it comes after the corner's own numbers
+    if (open) darkInsideOf(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 surface;\nattribute float glow;\nvarying vec4 vSurface;\nvarying float vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvSurface = surface;\n\tvGlow = glow;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vSurface;\nvarying float vGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * vGlow;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = vSurface.y;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor = vSurface.x;')
+      .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\n\t#ifdef USE_CLEARCOAT\n\tmaterial.clearcoat = saturate( vSurface.z );\n\tmaterial.clearcoatRoughness = min( max( vSurface.w, 0.045 ) + geometryRoughness, 1.0 );\n\t#endif',
+      );
+  };
+  m.customProgramCacheKey = () => `car-surface|${at}`;
+  m.userData.carSurface = true;
+  surfaces[at] = m;
+  return m;
+}
+
+/** A mesh is a body drawn with the one material (either side of it). */
+export const isCarSurface = (m: THREE.Material | THREE.Material[]): boolean => !Array.isArray(m) && m.userData.carSurface === true;
 
 export const RUBBER = new THREE.MeshStandardMaterial({ color: '#141517', roughness: 0.92, metalness: 0 });
 export const RIM = new THREE.MeshStandardMaterial({ color: '#a9aeb4', roughness: 0.3, metalness: 0.9 });

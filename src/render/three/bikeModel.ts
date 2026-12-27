@@ -261,9 +261,9 @@ export function buildBike(v: Vehicle, heads: { off: THREE.Material; tail: THREE.
     sy = (def.style.height ?? o.ref.h) / o.ref.h;
   const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vector3(x * sx, y * sy, z);
   const group = new THREE.Group();
-  const bodyMat = paintMaterial(v.color);
+  const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
-    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
+    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
     plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
   };
   group.add(batchable(contactShadow(def.length * 0.95, 0.7), 'same'));
@@ -421,7 +421,7 @@ export function buildBike(v: Vehicle, heads: { off: THREE.Material; tail: THREE.
   const helmetAt = riderBoxes(boxes, seat, pegs, grips, turn, st.tuck);
   helmet.position.copy(helmetAt);
 
-  // a handful of draw calls: the bodywork, trims and glass of the frame and of the steering each merge into one per material
+  // a handful of draw calls: the frame, the steering and the stand are each one body, whatever they are built from
   const live = new Set<THREE.Object3D>([...view.heads, ...view.tails]);
   mergeStatic(body, live);
   mergeStatic(turn, live);

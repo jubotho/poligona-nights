@@ -106,9 +106,9 @@ export function buildBumper(v: Vehicle, lamps: { head: THREE.Material; tail: THR
   const axle = (def.style.wheelbase ?? def.length * 0.6) / 2;
   const top = def.style.height ?? 1.3;
   const group = new THREE.Group();
-  const bodyMat = paintMaterial(v.color);
+  const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
-    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: false, color: v.color,
+    group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
     plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, bike: null,
   };
   group.add(batchable(contactShadow(def.length, def.width), 'same'));
