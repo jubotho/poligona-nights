@@ -20,6 +20,8 @@ export interface TouchButtonDef {
   action: Action;
   /** Shown only while driving a vehicle that has this (a fire engine's water cannon). */
   needs?: 'hose' | 'arms' | 'cocoa' | 'radio';
+  /** The command it gives instead once the vehicle has all but stopped with it held (`TOUCH.standing`), unless the gas is held too. */
+  standing?: Action;
   /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
   hold?: boolean;
   modes: TouchMode[];
@@ -33,7 +35,7 @@ export interface TouchButtonDef {
   y: number;
   w: number;
   h: number;
-  /** Buttons of one group hand over as the finger slides between them (◀ ▶, gas and brake). */
+  /** Buttons of one group hand over as the finger slides between them (◀ ▶, the pedals). */
   group?: string;
   color: string;
   /** Filled with its colour, to be found at a glance. */
@@ -43,18 +45,19 @@ export interface TouchButtonDef {
 }
 
 export const TOUCH_BUTTONS: TouchButtonDef[] = [
-  // ---- driving: steer with the left thumb, gas and brake with the right
+  // ---- driving: steer with the left thumb, gas and drift with the right
   { id: 'steer_left', action: 'left', hold: true, modes: ['car', 'plane'], label: '', icon: 'left', from: 'bl', x: 0.17, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
   { id: 'steer_right', action: 'right', hold: true, modes: ['car', 'plane'], label: '', icon: 'right', from: 'bl', x: 0.47, y: 0.2, w: 0.27, h: 0.3, group: 'steer', color: '#28e0ff' },
   { id: 'gas', action: 'up', hold: true, modes: ['car', 'plane'], label: 'ГАЗ', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
-  { id: 'brake', action: 'down', hold: true, modes: ['car', 'plane'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
-  { id: 'drift', action: 'action', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#ff2e88' },
+  // a plane alone has a brake: a car stops, then backs, on its drift
+  { id: 'brake', action: 'down', hold: true, modes: ['plane'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
+  { id: 'drift', action: 'action', standing: 'down', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#ff2e88' },
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // a fire engine: the water goes where the view looks (a drag turns it)
   { id: 'spray', action: 'spray', hold: true, modes: ['car'], needs: 'hose', label: 'ВОДА', from: 'br', x: 0.64, y: 0.41, w: 0.2, h: 0.17, color: '#28e0ff', solid: true },
   // the radio's next station: small, over the horn
   { id: 'radio', action: 'radio', modes: ['car'], needs: 'radio', label: '', icon: 'note', from: 'br', x: 0.62, y: 0.258, w: 0.11, h: 0.11, color: '#b79bff' },
-  // a plane: the nose up and down, where a car has its drift and its horn
+  // a plane: the nose up and down, over the brake and beside it
   { id: 'climb', action: 'action', hold: true, modes: ['plane'], label: 'НАГОРЕ', from: 'br', x: 0.39, y: 0.41, w: 0.22, h: 0.14, color: '#28e0ff' },
   { id: 'dive', action: 'run', hold: true, modes: ['plane'], label: 'НАДОЛУ', from: 'br', x: 0.64, y: 0.14, w: 0.2, h: 0.16, color: '#ffc233' },
   // getting out has to be obvious: big, filled, with a door, away from the pedals
@@ -95,6 +98,10 @@ export const TOUCH_STICK = {
 export const TOUCH = {
   /** Radians the view turns per CSS pixel a finger drags. */
   look: 0.0065,
+  /** Below this speed (m/s) a held button gives its `standing` command: the drift brakes to a stop, then backs. */
+  standing: 3,
+  /** How solid the controls are drawn (0..1), at rest and under a finger: the city shows through them. */
+  opacity: { rest: 0.62, down: 0.9 },
   /** A finger landing this far outside a button (short sides) still presses it. */
   slack: 0.03,
   /** HUD size on a phone: screen height / refHeight, within min..max (a computer uses 900, 0.78..1.35). */
@@ -125,8 +132,8 @@ export const IOS_HOME_SCREEN_HINT = 'iPhone: Сподели → Добави к�
 /** The controls, as the menus explain them on a phone. */
 export const TOUCH_HELP: [string, string][] = [
   ['◀ ▶', 'Волан'],
-  ['ГАЗ · СПРИ', 'Карай · спри, после назад'],
-  ['ДРИФТ · БИБИТКА', 'Ръчна спирачка · поздрави'],
+  ['ГАЗ · БИБИТКА', 'Карай · поздрави'],
+  ['ДРИФТ', 'Поднасяй и спри · задръж: назад'],
   ['♪', 'Радиото в колата: следваща станция, накрая изключено'],
   ['ВОДА', 'Пожарната пръска натам, накъдето гледаш'],
   ['СЛЕЗ', 'Оранжевият бутон вдясно'],
