@@ -110,12 +110,18 @@ export class TouchControls {
     return best;
   }
 
-  /** What a finger that just landed means. */
+  /**
+   * What a finger that just landed means: by where it landed, not by where it is by now. A
+   * thumb moves on before the frame sees it, further the slower the frames: a push begun
+   * in that time still counts from where it began.
+   */
   private claim(f: Finger, w: number, h: number): string {
     const s = this.s;
     const inp = s.input;
     const mode = this.layout.mode;
-    const b = this.buttonAt(f.x, f.y);
+    const x = f.x0,
+      y = f.y0;
+    const b = this.buttonAt(x, y);
     if (b) {
       buzz(TOUCH.buzz.press);
       if (!b.def.hold) inp.tap(b.def.action);
@@ -123,12 +129,12 @@ export class TouchControls {
     }
     if (mode === 'car' || mode === 'plane' || mode === 'ride' || mode === 'foot') {
       const mm = s.ui.minimapRect;
-      if (mm && hitRect(mm, f.x, f.y)) {
+      if (mm && hitRect(mm, x, y)) {
         inp.tap('map');
         return 'done';
       }
-      if (mode === 'foot' && f.x < w * TOUCH_STICK.zoneW && f.y > h * (1 - TOUCH_STICK.zoneH)) {
-        this.stickAt = { x: f.x, y: f.y };
+      if (mode === 'foot' && x < w * TOUCH_STICK.zoneW && y > h * (1 - TOUCH_STICK.zoneH)) {
+        this.stickAt = { x, y };
         return 'stick';
       }
       return 'look';

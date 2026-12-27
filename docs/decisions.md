@@ -105,6 +105,15 @@ the minimap did spend was on looking its streets up and sorting them every frame
 its cost: they are now looked up once and kept while the view slides (about 1% of the frame,
 at any frame rate). The whole HUD is 7.5% of that frame (the minimap 2.2, the phone's buttons
 1.4, the status 1.4): drawn every frame as it is, whatever changed.
+The cap on frames: the browser calls the page for every tick of the screen, so a 120 Hz
+screen had it draw 120 frames a second where it could (the Pixel's 100, then 44 hot). Capped
+at 60 it draws every second tick, evenly. Measured on a 120 Hz screen: a phone's settings,
+the page's thread busy 54% of the time at 120 frames and 33% at 60; a computer's settings, 106
+frames with the thread busy all the time, 60 at 55%. A page too slow for 60 is not held back
+at all. A phone begins capped and a computer does not, as proposed ("60 on phones, a choice on
+computers"); КАДРИ on the pause screen switches either. A 90 Hz screen is drawn at 45, every
+second tick: 60 of its 90 would be a frame held one tick, the next two, which looks worse
+than 45 even ones, and the quality step is told so (45 of 45 is not slow).
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да

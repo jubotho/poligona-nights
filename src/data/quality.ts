@@ -36,6 +36,11 @@ export const QUALITY_STEPS = {
   slowFps: 45,
   /** At least this fast for `upAfter` seconds: one step up. */
   fastFps: 57,
+  /**
+   * The frame rate those two are written for. Where the frame cap holds the page to fewer
+   * (45 on a 90 Hz screen), frames are judged in proportion: 45 of 45 is not slow.
+   */
+  full: 60,
   /** Seconds of frames judged at a time. */
   window: 1.5,
   /** Seconds after a step before frames are judged again (tiles reload, buffers resize). */
@@ -51,3 +56,11 @@ export const QUALITY_STEPS = {
   minGain: 0.08,
   holdDown: 30,
 };
+
+/**
+ * The frame cap (core/FramePace.ts): frames a second at most, where the screen could show
+ * more. A phone with a 120 Hz screen drew 100 frames a second and, hot within a minute, 44;
+ * capped it has half the work. `on`: whether a device starts capped; the pause screen's
+ * switch says otherwise, and the browser keeps what it said.
+ */
+export const FRAME_CAP = { fps: 60, on: { computer: false, phone: true } };

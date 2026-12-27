@@ -31,11 +31,16 @@ export class QualityGovernor {
     this.upAfter = steps.upAfter;
   }
 
+  /** The most frames a second the page is let draw (the frame cap on a quick screen); Infinity: as many as it can. */
+  private most = Infinity;
+
   /**
    * A frame took `dt` seconds of real time. `judge` is false when its speed says nothing
-   * (the menu, a hidden page). Returns true when the step changed.
+   * (the menu, a hidden page). `most`: the frames a second the page is held to, if it is.
+   * Returns true when the step changed.
    */
-  frame(dt: number, judge: boolean): boolean {
+  frame(dt: number, judge: boolean, most = Infinity): boolean {
+    this.most = most;
     if (!judge || dt <= 0 || dt > 0.25) return false;
     this.sinceUp += dt;
     this.holdDown = Math.max(0, this.holdDown - dt);
@@ -55,8 +60,10 @@ export class QualityGovernor {
 
   private judge(med: number, window: number): boolean {
     const s = this.steps;
-    const slow = med > 1 / s.slowFps;
-    const fast = med < 1 / s.fastFps;
+    // held to fewer frames than the thresholds were written for: judged in proportion
+    const part = Math.min(1, this.most / s.full);
+    const slow = med > 1 / (s.slowFps * part);
+    const fast = med < 1 / (s.fastFps * part);
     if (!slow) this.drops = 0;
     if (slow && this.drops >= 2 && med > this.before * (1 - s.minGain)) {
       // two steps down and no faster: not the picture's fault, so undo them and hold

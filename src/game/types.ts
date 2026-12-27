@@ -39,6 +39,11 @@ export interface UiState {
    * (`render/Diagnostics.ts`), which keeps it when the player switches it.
    */
   diag: boolean | null;
+  /**
+   * Frames are capped (`FRAME_CAP`); null until the page's loop tells how this browser has
+   * it (`main.ts`), which keeps it when the player switches it.
+   */
+  cap: boolean | null;
 }
 
 /** A button of the on-screen controls where it is this frame (CSS pixels). */

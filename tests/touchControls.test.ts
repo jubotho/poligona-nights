@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Finger } from '../src/core/TouchInput';
 import { M } from '../src/core/math';
-import { TOUCH_BUTTONS } from '../src/data/phone';
+import { TOUCH_BUTTONS, TOUCH_STICK } from '../src/data/phone';
 import { TouchControls } from '../src/game/TouchControls';
 import type { Slot } from '../src/game/Slot';
 
@@ -72,5 +72,79 @@ describe('the pedals on a phone', () => {
     const press = phone();
     expect(press(0, 'gas', 'drift')).toEqual(['action', 'up']);
     expect(press(0, 'drift', 'gas')).toEqual(['action', 'up']);
+  });
+});
+
+/** A phone held by someone on foot: the fingers on it, what the stick says and what was tapped. */
+function onFoot() {
+  const fingers = new Map<number, Finger>();
+  const taps: string[] = [];
+  const stick = { x: 0, y: 0 };
+  const slot = {
+    camera: { viewW: 844, viewH: 390, jolt: 0 },
+    state: 'playing',
+    dialog: { active: false },
+    player: { dead: false, vehicle: null, z: 0, vz: 0, indoor: '', frost: { frozen: 0, cold: 0 } },
+    photo: { open: false },
+    driving: null,
+    interaction: { prompt: '' },
+    ui: {},
+    eating: { next: () => null },
+    // what the buttons on foot ask about (`has`): nothing of it there
+    arsenal: { owned: [], cups: 0 },
+    sightHint: { now: () => null },
+    wanted: { level: 0 },
+    gps: { toPhone: false, side: () => null },
+    quests: { active: null },
+    g: { shared: false },
+    input: {
+      touches: { fingers },
+      stick,
+      turn: { yaw: 0, pitch: 0 },
+      keepAwake: () => {},
+      releaseHeld: () => {},
+      hold: () => {},
+      isDown: () => false,
+      tap: (a: string) => taps.push(a),
+    },
+  };
+  const controls = new TouchControls(slot as unknown as Slot);
+  /** A finger that landed at `from` and is at `to` by the time the frame sees it. */
+  const land = (id: number, from: { x: number; y: number }, to = from): Finger => {
+    const f = { id, x: to.x, y: to.y, x0: from.x, y0: from.y, px: from.x, py: from.y, isNew: true, up: false, owner: '' } as Finger;
+    fingers.set(id, f);
+    return f;
+  };
+  return { controls, land, stick, taps, fingers };
+}
+
+describe('a finger that moved on before the frame saw it land', () => {
+  // slow frames are long: on a phone drawing 26 a second a thumb has 38 ms to move in
+  it('pushes the stick from where it landed', () => {
+    const { controls, land, stick } = onFoot();
+    const r = TOUCH_STICK.radius * 390;
+    const rest = { x: TOUCH_STICK.x * 390, y: 390 - TOUCH_STICK.y * 390 };
+    // landed on the resting stick, pushed forward to its edge within the frame
+    const f = land(1, rest, { x: rest.x, y: rest.y - r });
+    controls.frame();
+    expect(f.owner).toBe('stick');
+    expect(stick.x).toBeCloseTo(0, 5);
+    expect(stick.y).toBeCloseTo(-1, 5);
+  });
+
+  it('presses the button it landed on, and none it slid onto', () => {
+    const { controls, land, taps, fingers } = onFoot();
+    const jump = TOUCH_BUTTONS.find((b) => b.id === 'jump')!;
+    const on = { x: 844 - jump.x * 390, y: 390 - jump.y * 390 };
+    const off = { x: 844 / 2, y: 390 / 2 };
+    expect(land(1, on, off).owner).toBe('');
+    controls.frame();
+    expect(taps).toEqual([jump.action]);
+    // the other way: landed on the open screen (a look), slid onto the button
+    fingers.clear();
+    const f = land(2, off, on);
+    controls.frame();
+    expect(f.owner).toBe('look');
+    expect(taps).toEqual([jump.action]);
   });
 });

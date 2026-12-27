@@ -15,7 +15,9 @@ import { leaveCrumbs } from './core/Breadcrumb';
 import { reloadWhenBack } from './core/Reload';
 import { NET } from './data/net';
 import { TOUCH_FIRST } from './core/Device';
+import { FramePace } from './core/FramePace';
 import { MAP_CELLS } from './data/map';
+import { FRAME_CAP } from './data/quality';
 import type { WorldTold } from './Game';
 import { openMap } from './world/MapLoader';
 import type { MapStream } from './world/MapStream';
@@ -127,6 +129,9 @@ async function boot(): Promise<void> {
   bootEl.classList.add('hidden');
   canvas.focus();
 
+  // ---- the frame cap: on as this browser was left, or as its kind of device starts
+  const pace = new FramePace(FRAME_CAP.fps, capKept() ?? (TOUCH_FIRST ? FRAME_CAP.on.phone : FRAME_CAP.on.computer));
+
   // ---- fixed-timestep loop: accumulate real time, step at 60 Hz, render interpolated
   let last = performance.now();
   let acc = 0;
@@ -134,6 +139,16 @@ async function boot(): Promise<void> {
   // a phone that kills the tab says nothing: the next page tells our server (automated runs do not)
   if (!solo) leaveCrumbs(() => ({ playing: cur.me.state === 'playing', touch: TOUCH_FIRST, step: renderer.qualityStep, fps: Math.round(fps), shared: cur.client !== null }));
   const frame = (now: number): void => {
+    // the pause screen's switch, told how this browser has it the first time a player's state is seen
+    const ui = cur.me.ui;
+    if (ui.cap === null) ui.cap = pace.on;
+    else if (ui.cap !== pace.on) keepCap((pace.on = ui.cap));
+    // capped: a tick of the screen that comes too soon after the last frame is let pass
+    if (!pace.draws(now)) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    renderer.most = pace.rate;
     // never backwards: a frame's time can be earlier than the clock read before it (a page
     // just opened, a tab coming back), and time owed would stop the game until it is paid
     const real = Math.max(0, Math.min(0.25, (now - last) / 1000));
@@ -170,6 +185,24 @@ async function boot(): Promise<void> {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+const CAP_KEY = 'poligona.cap';
+/** The frame cap as the player left it in this browser (null: never switched). */
+function capKept(): boolean | null {
+  try {
+    const v = localStorage.getItem(CAP_KEY);
+    return v === null ? null : v === '1';
+  } catch {
+    return null;
+  }
+}
+function keepCap(on: boolean): void {
+  try {
+    localStorage.setItem(CAP_KEY, on ? '1' : '0');
+  } catch {
+    // a browser that keeps nothing: the switch holds for this visit
+  }
 }
 
 /**

@@ -143,6 +143,9 @@ export const TEXT = {
     /** The diagnostics panel (`DIAG`) on or off. */
     diagOn: 'ДАННИ: ДА',
     diagOff: 'ДАННИ: НЕ',
+    /** The frame cap (`FRAME_CAP`): frames held to so many a second, or as many as the screen shows. */
+    capOn: (fps: number): string => `КАДРИ: ДО ${fps}`,
+    capOff: 'КАДРИ: ВСИЧКИ',
     /** How much of the hints is shown (`HINT_LEVELS`). */
     hints: { all: 'ПОДСКАЗКИ: ВСИЧКИ', main: 'ПОДСКАЗКИ: КРАТКИ', off: 'ПОДСКАЗКИ: НЕ' },
     /** On a phone, which has no list of keys: its tips, on or off. */
