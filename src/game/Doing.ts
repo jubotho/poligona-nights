@@ -47,6 +47,10 @@ export function has(s: Slot, what: Has): boolean {
       return s.wanted.level > 0;
     case 'indoor':
       return s.player.indoor !== '';
+    case 'ringing':
+      return s.gps.toPhone;
+    case 'hailed':
+      return !s.quests.active && s.gps.side() !== null;
     case 'alone':
       return !s.g.shared;
     case 'shared':

@@ -88,7 +88,7 @@ type to `tests/vehicleRow.test.ts`, which pins the rows and what both readers ma
 | --- | --- |
 | the model | a branch in `buildVehicle` (`vehicleModel.ts`), a file of its own like `planeModel.ts`, moved in `Actors3D.ts` |
 | the camera | `src/render/three/CameraRigs.ts` |
-| keys and phone buttons | `PlayerControls.drive`, `TouchMode` and `TOUCH_BUTTONS` in `src/data/phone.ts`, `src/game/TouchControls.ts` |
+| keys and phone buttons | `PlayerControls.drive`; `Doing` in `src/data/doing.ts` with its line in `src/game/Doing.ts`; `TOUCH_BUTTONS` in `src/data/phone.ts`, `src/game/TouchControls.ts`; the keys' rows in `KEY_HINTS` (`src/data/hints.ts`) |
 | its profile | `vehicleProfile` in `src/data/vehicleProfile.ts`: `movement`, `questClass`, `statsKind` and `netTail`. `movement` chooses the physics (step 3). `netTail` only describes: the row is still written in step 4 |
 | missions (`by`) | `VehicleClass` in `src/data/quests.ts`, `classOf` in `vehicleProfile.ts`, `TEXT.mission.vehicles`, `WRITERS.vehicleClasses` |
 | stats | `VEHICLE_KINDS` and `STATS_KIND` in `vehicleProfile.ts` |

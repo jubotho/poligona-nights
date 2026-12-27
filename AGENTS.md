@@ -111,7 +111,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | frost and freeze tag | `src/data/frost.ts`, `docs/tasks/frost.md` |
 | shops and rooms | `src/data/shops.ts`, `src/data/interiors.ts` |
 | stats, achievements, sights | `src/data/stats.ts`, `src/data/achievements.ts`, `src/data/sights.ts` |
-| words, HUD, phone controls | `src/data/text.ts`, `src/render/hud/`, `src/data/phone.ts` |
+| words, HUD, phone controls, keys and tips | `src/data/text.ts`, `src/render/hud/`, `src/data/phone.ts`, `src/data/hints.ts` |
 | city sound | `src/data/citySounds.ts`, `scripts/sounds/sounds.json` |
 | the car radio, the police radio | `src/data/radio.ts`, `scripts/radio/radio.json`, `src/data/policeRadio.ts` |
 | the map, streets and places | `src/data/mapArea.json`, `src/world/`, `src/data/places.ts` |

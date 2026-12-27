@@ -16,7 +16,9 @@
 - **HUD widgets** live one per file in `src/render/hud/` and share fonts, colours and
   helpers through `HudKit` (`hud/kit.ts`); `HudRenderer` only orders them. On a phone
   (`k.touch`) they keep clear of the notch (`k.inset`) and of the thumbs, and never
-  name a key: the HUD adds `[F]` to prompts only on a computer.
+  name a key: the HUD adds `[F]` to prompts only on a computer. A phone's buttons say
+  what can be done; a computer says it with the list of keys for what the player is doing
+  (`KEY_HINTS`), so a new key gets its row there as a new button gets its entry.
 - **One simulation, one view.** `src/render/three/` is the 3D view (`Scene3D`: Google's
   city plus our actors and effects; `CameraRigs`: first / third person);
   `src/render/hud/` is the HUD on the 2D canvas over it. `V` switches the view, saved

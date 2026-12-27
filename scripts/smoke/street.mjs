@@ -42,6 +42,21 @@ export async function street(ctx) {
   });
   check('new game starts playing', start.state === 'playing');
   check('starts behind the wheel on Tsarigradsko shose', start.inCar && /Цариградско/.test(start.street ?? ''), `${start.car} on ${start.street}`);
+  // ---- the keys for what they are doing are listed (a computer), and K shows fewer of them, none, all again (real key)
+  const listed = async () => game(() => ({ level: window.__me.hints.level, keys: window.__me.hints.keys().map((k) => k.id) }));
+  const keysAll = await listed();
+  await page.keyboard.press('k');
+  await until(() => window.__me.hints.level === 'main');
+  const keysMain = await listed();
+  await page.keyboard.press('k');
+  await until(() => window.__me.hints.level === 'off');
+  const keysOff = await listed();
+  await page.keyboard.press('k');
+  await until(() => window.__me.hints.level === 'all');
+  check('at the wheel the keys are listed, the way out first; K shows only the main ones, none, then all again',
+    keysAll.level === 'all' && keysAll.keys[0] === 'leave' && keysAll.keys.includes('drive') && keysAll.keys.includes('map')
+      && keysMain.keys.includes('leave') && !keysMain.keys.includes('drive') && keysOff.keys.length === 0,
+    JSON.stringify({ keysAll, keysMain, keysOff }));
   // the menu's background traffic is replaced on a new game: none of it may linger in 3D
   const ghosts = await game(() => {
     const a = window.__renderer.scene.actors;
@@ -82,6 +97,8 @@ export async function street(ctx) {
   await steps(3);
   const prompt = await game(() => window.__me.interaction.prompt);
   check('[F] prompt for the car', prompt.includes(start.carName), prompt);
+  const act = await game(() => window.__me.hints.keys()[0]);
+  check('beside the car the list of keys says what F does here', act?.id === 'act' && act.context === true, JSON.stringify(act));
   await page.keyboard.press('f');
   await until(() => !!window.__me.player.vehicle);
   // hold the key, but advance the simulation directly: headless frames are slow

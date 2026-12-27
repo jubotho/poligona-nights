@@ -5,6 +5,7 @@ import type { DiagReading } from './Diagnostics';
 import { ArrestBar } from './hud/ArrestBar';
 import { Crosshair } from './hud/Crosshair';
 import { FrostHud } from './hud/FrostHud';
+import { HintsHud } from './hud/HintsHud';
 import { DiagPanel } from './hud/DiagPanel';
 import { DialogBox } from './hud/DialogBox';
 import { HudKit, MONO } from './hud/kit';
@@ -61,6 +62,7 @@ export class HudRenderer {
   private readonly radio: RadioPlate;
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
+  private readonly hints: HintsHud;
 
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
@@ -80,6 +82,7 @@ export class HudRenderer {
     this.sight = new SightPrompt(this.k);
     this.photo = new PhotoHud(this.k, photos, this.sight);
     this.diag = new DiagPanel(this.k);
+    this.hints = new HintsHud(this.k);
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
@@ -145,9 +148,10 @@ export class HudRenderer {
     s.toasts(c, me, w);
     if (me.dialog.active) this.dialog.dialog(c, me, w, h);
     else {
-      s.pager(c, me, h);
+      const low = s.pager(c, me, h);
       s.vehiclePanel(c, me, w, h);
       this.radio.draw(c, me, w, top);
+      if (!me.life.downKind) this.hints.draw(c, me, w, h, top, low);
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);

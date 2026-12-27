@@ -45,7 +45,10 @@ extension points is [extensions.md](../architecture/extensions.md).
 - One widget a file in `src/render/hud/`, such as `ArrestBar.ts`, drawn with `HudKit` and placed in
   order by `src/render/HudRenderer.ts`. It only reads the slot and never changes the game.
 - Words go in `TEXT` (`src/data/text.ts`), in Bulgarian. Do not name a key on a phone.
-- A phone button is an entry in `TOUCH_BUTTONS` (`src/data/phone.ts`).
+- A phone button is an entry in `TOUCH_BUTTONS` (`src/data/phone.ts`). A computer has no buttons to read: give
+  the key its row in `KEY_HINTS` (`src/data/hints.ts`), shown by the same `modes` and `needs`.
+- Something a player would not find by themselves gets a tip in `TIPS` there: a `how` in its moment, or a
+  `fact`. A tip names a key in brackets (`[F]`) and has `touch` words for a phone.
 - See it with `?touch=1`, and in a small window.
 
 ## Multiplayer
