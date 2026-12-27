@@ -42,7 +42,8 @@ export class Wardrobe {
   /** On, if it was off, and off, if it was on; false for what is not theirs to wear. */
   toggle(id: string): boolean {
     if (!GARMENT_BY_ID.has(id) || !this.inventory.has(id)) return false;
-    if (this.has(id)) this.keepOff([...this.off(), id]);
+    // off with all they have there: nothing else they own takes its place by itself
+    if (this.has(id)) this.keepOff([...this.off(), ...this.mine().filter((o) => placeOf(o) === placeOf(id))]);
     else this.putOn(id);
     return true;
   }

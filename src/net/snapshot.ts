@@ -115,7 +115,11 @@ export class Snapshots {
       const pr = o.profile.read();
       const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest, on.map((w) => w.id)];
       const json = JSON.stringify(row);
-      if (told?.json === json) continue;
+      if (told?.json === json) {
+        // off and on again between two snapshots: the same clothes, another list
+        told.on = on;
+        continue;
+      }
       this.whoTold.set(o.id, { title: o.title, on, json });
       who.push(row);
     }

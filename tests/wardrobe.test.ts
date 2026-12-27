@@ -54,6 +54,13 @@ describe('what a player wears', () => {
     expect(flags[TAKEN_OFF]).toBe('jacket');
   });
 
+  it('taken off, does not let another thing they have take its place', () => {
+    const { w } = dressed({ gear: 'heater,jacket,gloves' });
+    expect(ids(w)).toEqual(['gloves', 'jacket']);
+    w.toggle('jacket');
+    expect(ids(w)).toEqual(['gloves']);
+  });
+
   it('is only what is theirs, whatever a save or a page says', () => {
     const { flags, w } = dressed({ gear: 'gloves', [TAKEN_OFF]: 'nothing,jacket,gloves,gloves' });
     expect(ids(w)).toEqual([]);

@@ -56,6 +56,13 @@ export class Tailor {
     this.failed = true;
     const waiting = [...this.orders.values()];
     this.orders.clear();
-    for (const o of waiting) o.then(makeGarment(o.plan, o.def));
+    for (const o of waiting) {
+      // one that cannot be cut is not worn; the others still are
+      try {
+        o.then(makeGarment(o.plan, o.def));
+      } catch (err) {
+        console.warn(`[clothes] ${o.def.id} cannot be cut:`, err);
+      }
+    }
   }
 }
