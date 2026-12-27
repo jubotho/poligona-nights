@@ -4,6 +4,15 @@ import type { Building, LandArea, Road } from '../../world/OsmParser';
 import type { WorldMap } from '../../world/WorldMap';
 import type { ImageryLayer } from '../ImageryLayer';
 
+/** How far past a view its streets are looked for, as a part of the view's width. */
+const KEPT_ROUND = 0.2;
+
+/** Whether a street, as wide as it is, reaches into the view (the box the map's grid knows it by: `WorldMap.indexRoad`). */
+function reaches(r: Road, view: AABB): boolean {
+  const h = r.width / 2;
+  return r.bbox.minX - h <= view.maxX && r.bbox.maxX + h >= view.minX && r.bbox.minY - h <= view.maxY && r.bbox.maxY + h >= view.minY;
+}
+
 const meets = (a: AABB, b: AABB): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 
 function trace(path: Path2D, pts: readonly Vec2[], close: boolean): void {
@@ -34,7 +43,8 @@ const PHOTO_ROAD_COLOR: Record<string, string> = {
  */
 export class MapLayer {
   private paths = new WeakMap<object, Path2D>();
-  private tmpRoads: Road[] = [];
+  /** The streets found last (`roadsIn`): in which box, of which state of the map, for views no narrower than `least`. */
+  private kept: { rev: number; minX: number; minY: number; maxX: number; maxY: number; least: number; roads: Road[] } | null = null;
   private tmpAreas: LandArea[] = [];
   private tmpBuildings: Building[] = [];
   private tmpFar: OverviewRoad[] = [];
@@ -54,10 +64,26 @@ export class MapLayer {
     return p;
   }
 
+  /**
+   * The streets to draw in `view`, in the order to draw them. Looked for a little wider
+   * than asked and kept: a view that slides along (the minimap's, every frame) lies within
+   * what was searched last for a second or so, and searching and sorting them again each
+   * frame was a third of what the minimap cost. Kept only while the map holds the same
+   * cells. Whoever draws passes over the ones that do not reach into its view (`reaches`).
+   */
   private roadsIn(view: AABB): Road[] {
-    const roads = this.world.roadGrid.query(view.minX, view.minY, view.maxX, view.maxY, (this.tmpRoads.length = 0, this.tmpRoads));
+    const k = this.kept;
+    if (k && k.rev === this.world.rev && view.minX >= k.minX && view.minY >= k.minY && view.maxX <= k.maxX && view.maxY <= k.maxY && view.maxX - view.minX >= k.least) return k.roads;
+    const round = (view.maxX - view.minX) * KEPT_ROUND;
+    const minX = view.minX - round,
+      minY = view.minY - round,
+      maxX = view.maxX + round,
+      maxY = view.maxY + round;
     // lesser streets under greater ones, bridges over their own class
-    return roads.sort((a, b) => a.rank - b.rank || Number(a.bridge) - Number(b.bridge) || a.id - b.id);
+    const roads = this.world.roadGrid.query(minX, minY, maxX, maxY, []).sort((a, b) => a.rank - b.rank || Number(a.bridge) - Number(b.bridge) || a.id - b.id);
+    // a view much smaller than the one searched (the minimap's after the whole map's) is searched for itself
+    this.kept = { rev: this.world.rev, minX, minY, maxX, maxY, least: (view.maxX - view.minX) / 2, roads };
+    return roads;
   }
 
   /** The main streets of the whole map (its overview) in the view that this browser holds no cell of. */
@@ -101,7 +127,7 @@ export class MapLayer {
       ctx.stroke(this.path(r, false));
     }
     for (const r of this.roadsIn(view)) {
-      if (r.foot || !r.drivable) continue;
+      if (r.foot || !r.drivable || !reaches(r, view)) continue;
       if ((r.cls === 'service' || r.cls === 'track') && (!detailed || scale < 0.09)) continue;
       ctx.strokeStyle = PHOTO_ROAD_COLOR[r.cls] ?? 'rgba(255,255,255,0.5)';
       ctx.lineWidth = Math.max(r.width * (r.rank >= 6 ? 0.34 : 0.22), (r.rank >= 7 ? 2.4 : r.rank >= 5 ? 1.5 : 1) / scale);
@@ -136,7 +162,7 @@ export class MapLayer {
       ctx.stroke(this.path(r, false));
     }
     for (const r of this.roadsIn(view)) {
-      if (r.foot && (!detailed || scale < 0.09)) continue;
+      if (!reaches(r, view) || (r.foot && (!detailed || scale < 0.09))) continue;
       if ((r.cls === 'service' || r.cls === 'track') && scale < 0.045) continue;
       ctx.strokeStyle = ROAD_COLOR[r.cls] ?? '#5c6b90';
       ctx.lineWidth = Math.max(r.foot ? r.width * 0.6 : r.width, (r.rank >= 7 ? 2.6 : r.rank >= 5 ? 1.6 : 1) / scale);
