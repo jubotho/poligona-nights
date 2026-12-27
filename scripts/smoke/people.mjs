@@ -18,6 +18,44 @@ export async function peopleChecks(run) {
   const real = await p.evaluate(() => ({ ...window.__renderer.scene.actors.real.stats, failed: window.__renderer.scene.actors.real.failed }));
   await p.screenshot({ path: `${outDir}/8-real-people.jpg`, type: 'jpeg', quality: 80 });
   check('real people: the hero is a rigged, animated body', real.shown > 0 && !real.failed, `${real.shown} shown, ${Math.round(real.bytes / 1024)} KB ${real.failed}`);
+  // ---- someone near but behind the camera: their body is kept ready, and they are neither posed nor drawn
+  const behind = await p.evaluate(async () => {
+    const g = window.__game, me = window.__me, M = 14, pl = me.player;
+    const A = window.__renderer.scene.actors, real = A.real;
+    const n = g.npcs.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))[0];
+    if (!n) return null;
+    const yaw = pl.lookYaw, back = yaw + Math.PI;
+    // held 12 m behind the player's back, whatever they would rather do
+    const hold = () => {
+      n.x = pl.x + Math.cos(back) * 12 * M;
+      n.y = pl.y + Math.sin(back) * 12 * M;
+      n.vx = n.vy = 0;
+    };
+    const frames = async (count, until = () => false) => {
+      for (let i = 0; i < count && !until(); i++) {
+        hold();
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+    };
+    const cand = () => A.cands.slice(0, A.ncand).find((c) => c.key === n);
+    const state = () => {
+      const c = cand(), v = real.views.get(n);
+      return { seen: !!c?.seen, real: !!c?.real, loaded: !!c && real.bodies.has(c.body), drawn: !!v?.root.visible, awake: !!v && v.root.userData.rests !== true, posed: !!v?.posed };
+    };
+    await frames(600, () => !!cand() && real.bodies.has(cand().body));
+    await frames(5);
+    const unseen = state();
+    pl.lookYaw = back;
+    await frames(3);
+    const turned = state();
+    pl.lookYaw = yaw;
+    return { unseen, turned };
+  });
+  check(
+    'real people: someone behind the camera is neither posed nor drawn, their body kept ready, and they stand there posed as it turns to them',
+    !!behind && behind.unseen.loaded && !behind.unseen.seen && !behind.unseen.real && !behind.unseen.drawn && !behind.unseen.awake && behind.turned.real && behind.turned.drawn && behind.turned.awake && behind.turned.posed,
+    JSON.stringify(behind),
+  );
   await retriedPeopleCheck(run);
   await p.goto(`${url}peoplelab.html`);
   await p.waitForTimeout(3000);

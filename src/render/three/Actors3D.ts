@@ -385,7 +385,10 @@ export class Actors3D {
         if (s !== me || !this.eyes || !armed) continue;
         const held = this.arms(s, me, x, y, 0, p.rangle(alpha), REAL_PEOPLE.scale, this.eyes);
         const speed = Math.hypot(p.vx, p.vy) / M;
-        this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, 0, p.rangle(alpha), speed, cx, cy, false, p.airborne || p.frost.frozen > 0).m.held = held;
+        const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, 0, p.rangle(alpha), speed, cx, cy, false, p.airborne || p.frost.frozen > 0);
+        c.m.held = held;
+        // the arms are before the camera wherever it looks (they are placed by the eyes, not by where the body stands)
+        c.seen = true;
         continue;
       }
       const fl = this.flung(s, p.fling?.phase, time);
@@ -629,7 +632,7 @@ export class Actors3D {
   ): Candidate {
     let c = this.cands[this.ncand];
     if (!c) {
-      c = { key, body, dist: 0, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null } };
+      c = { key, body, dist: 0, seen: true, real: false, m: { x: 0, y: 0, z: 0, angle: 0, speed: 0, talking: false, air: false, indoor: false, ride: null, fling: null, held: null } };
       this.cands.push(c);
     }
     c.key = key;
@@ -648,6 +651,8 @@ export class Actors3D {
     m.ride = null;
     m.fling = null;
     m.held = null;
+    // the ball their boxes are hidden by (`restUnseen`): where the one says unseen, so does the other, and nobody is left undrawn
+    c.seen = this.sight.sees(m.x, gy, m.z, PERSON_RADIUS);
     this.candViews[this.ncand] = hide;
     this.ncand++;
     return c;
