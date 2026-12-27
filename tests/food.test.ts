@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M } from '../src/core/math';
-import { CHAINS, CHAIN_HALLS } from '../src/data/chains';
+import { CHAINS, CHAIN_HALLS, entranceOf } from '../src/data/chains';
 import { EATING, FOODS, FOOD_BY_ID } from '../src/data/food';
 import { PEEL } from '../src/data/frost';
 import { PARACHUTE } from '../src/data/onFoot';
@@ -24,6 +24,7 @@ import type { Slot } from '../src/game/Slot';
 import { offerOf, priceToday } from '../src/systems/offers';
 import { shopDialogId } from '../src/systems/shopDialog';
 import { branchesOn, chainOf } from '../src/world/ChainRooms';
+import { project } from '../src/world/GeoProjection';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { interiorOf } from '../src/world/Rooms';
@@ -73,6 +74,24 @@ describe('the branches of the chains', () => {
       for (const o of g.rooms.list) if (o !== r) expect(Math.hypot(o.x - r.x, o.y - r.y), `${o.def.id} by ${r.def.id}`).toBeGreaterThan(4 * M);
     }
     expect(interiorOf('lidl_L_x')).toBeNull();
+  });
+
+  it('has its door by the real entrance where that is known, whichever wall is nearer to the shop', () => {
+    const { g } = alone();
+    let known = 0;
+    for (const { place } of branchesOn(world)) {
+      const real = entranceOf(place.id);
+      if (!real) continue;
+      known++;
+      const r = g.rooms.list.find((o) => o.def.id.endsWith(`_${place.id}`))!;
+      const p = project(real[0]!, real[1]!);
+      expect(Math.hypot(r.x - p.x, r.y - p.y) / M, r.def.id).toBeLessThan(10.5);
+    }
+    expect(known).toBeGreaterThanOrEqual(2);
+    // Billa in The Mall: on the side of the car park and Цариградско, not on the yard behind (the owner found it there)
+    const mall = g.rooms.list.find((o) => o.def.id.endsWith('_10249381132'))!;
+    expect(mall.outside.x).toBeLessThan(mall.x);
+    expect(mall.outside.y).toBeGreaterThan(mall.y);
   });
 
   it('has a hall of every size, with someone at a till who sells', () => {

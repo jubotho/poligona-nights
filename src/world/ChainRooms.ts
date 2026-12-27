@@ -1,15 +1,18 @@
 import { M, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
-import { BRANCH_APART, CHAINS, CHAIN_KINDS, HALL_SIZES, branchDef, branchId } from '../data/chains';
+import { BRANCH_APART, CHAINS, CHAIN_KINDS, HALL_SIZES, branchDef, branchId, entranceOf } from '../data/chains';
 import type { ChainDef } from '../data/chains';
 import type { InteriorDef } from '../data/interiors';
+import { project } from './GeoProjection';
 import type { Landmark } from './OsmParser';
 import { placeRoomAt, roomAt } from './RoomPlacement';
-import type { Room } from './RoomPlacement';
+import type { DoorWants, Room } from './RoomPlacement';
 import type { WorldMap } from './WorldMap';
 
 /** Two doors stand at least this far apart (m): one mall may hold two shops. */
 const DOORS_APART = 6;
+/** The big street a shop's front looks at: of this rank (`Road.rank`) or over, this near (m). */
+const BIG_STREET = { rank: 6, near: 250 };
 
 /** The chain a place on the map is a branch of. */
 export function chainOf(p: { name: string; kind: string }): ChainDef | null {
@@ -38,21 +41,31 @@ function byTheRoad(world: WorldMap, def: InteriorDef, at: Vec2): Room | null {
   return world.isInsideBuilding(room.outside.x, room.outside.y) ? null : room;
 }
 
+/** The largest hall that fits by such a door, else the small one all the same (`chainRooms`). */
+function hallFor(world: WorldMap, chain: ChainDef, place: Landmark, wants: DoorWants): Room | null {
+  for (const size of HALL_SIZES) {
+    const room = placeRoomAt(world, branchDef(branchId(chain.id, size, place.id))!, place, wants);
+    if (room) return room;
+  }
+  return placeRoomAt(world, branchDef(branchId(chain.id, 'S', place.id))!, place, { ...wants, loose: true });
+}
+
 /**
  * A room for every branch of the chains (data/chains.ts) on the map: the largest hall that fits
- * in its building, its door clear of `taken` ones. Where none fits (a shop smaller on the map than
+ * in its building, its door clear of `taken` ones: by the real entrance where it is known, else on the
+ * wall nearest the place, a street at it and the big street before it. Where none fits (a shop smaller on the map than
  * it is), the small one all the same: the street is hidden from inside, so nobody sees it stick out.
  */
 export function chainRooms(world: WorldMap, taken: readonly Room[]): Room[] {
   const rooms = [...taken];
   const free = (x: number, y: number): boolean => rooms.every((r) => dist(r.x, r.y, x, y) > DOORS_APART * M);
   for (const { chain, place } of branchesOn(world)) {
-    let room: Room | null = null;
-    for (const size of HALL_SIZES) {
-      room = placeRoomAt(world, branchDef(branchId(chain.id, size, place.id))!, place, { free });
-      if (room) break;
+    const real = entranceOf(place.id);
+    let room = real && hallFor(world, chain, place, { free, entrance: project(real[0], real[1]) });
+    if (!room) {
+      const front = world.nearestRoad(place.x, place.y, BIG_STREET.near * M, (r) => !r.foot && r.rank >= BIG_STREET.rank);
+      room = hallFor(world, chain, place, { free, ...(front ? { front } : {}) });
     }
-    room ??= placeRoomAt(world, branchDef(branchId(chain.id, 'S', place.id))!, place, { free, loose: true });
     room ??= byTheRoad(world, branchDef(branchId(chain.id, 'S', place.id))!, place);
     if (room) rooms.push(room);
   }

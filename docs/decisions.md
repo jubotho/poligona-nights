@@ -12,6 +12,13 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-28
+
+**A supermarket's door is where the real one is.** The owner, before Billa in The Mall: "тази била е с
+грешен вход, трябва да е откъм Цариградско". OSM maps the entrance of 56 branches, and in more than half
+of them the door was on the wrong wall. Those now have it by the real entrance; the rest lean to the side of the big
+street, and one a player tells us of is a point in `TOLD` (`src/data/chains.ts`).
+
 ## 2026-12-27
 
 **Every Lidl, Kaufland and Billa can be entered, and food gives a boost.** The owner: "може ли във

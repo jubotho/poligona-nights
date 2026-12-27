@@ -1,4 +1,5 @@
 import type { Facing, InteriorDef, InteriorProp } from './interiors';
+import MAPPED from './shopEntrances.json';
 
 /**
  * CHAINS — the supermarkets with a door in every branch. The branches are not listed: the map
@@ -34,6 +35,18 @@ export const CHAIN_OF_SHOP = new Map(CHAINS.map((c) => [c.shop, c]));
 export const CHAIN_KINDS: ReadonlySet<string> = new Set(['supermarket', 'convenience', 'building']);
 /** Two places of one chain nearer than this (m) are one branch mapped twice. */
 export const BRANCH_APART = 120;
+
+/**
+ * The real doors a player told us of, by the branch's place on the map: [lat, lon] of a point on the
+ * right wall. Before the mapped ones (shopEntrances.json, `npm run fetch-entrances`), and kept when
+ * those are fetched again.
+ */
+const TOLD: Record<string, number[]> = {
+  // Billa in The Mall: the main entrance, on the side of Цариградско шосе (owner, 2026-12-28)
+  10249381132: [42.660438, 23.382099],
+};
+/** Where the real entrance of a branch is, [lat, lon]; null when nobody mapped it. */
+export const entranceOf = (place: number): number[] | null => TOLD[place] ?? (MAPPED as Record<string, number[]>)[place] ?? null;
 
 /** The halls, the largest first: the first that fits in the building is built. */
 export const HALLS = {
