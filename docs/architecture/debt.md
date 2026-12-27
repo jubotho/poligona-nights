@@ -108,8 +108,9 @@
 - **Nobody is told when a night's issue was not written.** The last one stays, and only the
   server's journal says why (`journalctl -u poligona-daily`).
 - **A supermarket's door may be on the wrong wall.** The map knows the building, not its entrance: the
-  door goes on the wall nearest the mapped place and a street. Each found wrong by a player needs its
-  bearing (`faces`) given by hand, for which a branch has no field yet.
+  real entrance of 56 of the 117 branches is mapped, and the others' door goes on the wall nearest the
+  place, a street and the big street, which is right for about half (29 of 55 whose real one is known; 23 without the big street). Each
+  found wrong by a player is a point in `TOLD` (`src/data/chains.ts`).
 - **What a player has is kept in the save's flags** (`game/Inventory.ts`): the things of a kind
   had once are one string of at most 200 characters (about twenty of a kind;
   `tests/inventory.test.ts` fails before a registry outgrows it), and a counted one is a number
