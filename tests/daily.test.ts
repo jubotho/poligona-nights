@@ -114,7 +114,7 @@ describe('a player\'s daily paper', () => {
   /** As if every step of it were done. */
   const finish = (s: Slot, kind: DailyKind): void => {
     s.quests.active = null;
-    s.bus.emit('QUEST_COMPLETED', { quest: dailyQuestId(s.daily.issue.date, kind), reward: 0 });
+    s.bus.emit('QUEST_COMPLETED', { quest: dailyQuestId(s.daily.issue.date, kind), reward: 0, ending: '' });
   };
 
   it('starts a mission from the page, one at a time, and lets it be given up and played again', () => {

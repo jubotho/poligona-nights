@@ -7,6 +7,7 @@ Pick the cheapest one that fits:
 | a written mission with its own characters, offered on a payphone | a `StoryQuestDef` in `QUESTS` (`src/data/quests.ts`) | no |
 | a small errand that fills itself in from the real map, again and again | a `JobTemplate`, or a variant of one, in a group of `src/data/jobs/` | no |
 | many errands written by Claude | the writers' room (`README.md`, *The writers' room*) | no |
+| a mission where the player's answer or slip changes what follows and how it ends | `note`, `if` / `unless`, `endings`, `orElse` (*A mission that branches*) | no |
 | the day's five missions, from yesterday's true news | an issue in `src/data/daily/`, joined last in `DAILY_ISSUES` | no |
 | something the player has never been asked to do | a step kind: a handler in `src/systems/quest/`, listed in `STEP_HANDLERS` | yes |
 | something new that happens to the world or the player | a verb in `Action` (`src/data/actions.ts`) | yes |
@@ -96,6 +97,32 @@ Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each 
    district goes in `needs`: on the district's map alone the mission is then not offered.
 5. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.
    The tests hold only the district, so play a mission with `needs` on the city's map by hand.
+
+## A mission that branches
+
+Example: the quest `secret` in `tests/quest.test.ts` (*a quest that branches*).
+
+A quest is still one list of steps. What makes it branch is what gets **noted** in it while it is
+played, with the verb `{ do: 'note', fact }`:
+
+- an answer in a talk: `effects: [{ do: 'note', fact: 'told' }]` on a `DialogChoice`;
+- a rule broken and forgiven: `orElse: [{ do: 'note', fact: 'late' }, …]` on a step with `within`
+  or `maxKmh`, or on the quest's `fragile`. Without `orElse` breaking the rule fails the quest;
+  with it the step goes on, with no clock and no limit;
+- anything else a step does: a `note` in its `onStart` or `onDone`.
+
+What reads it:
+
+- a step with `if: 'told'` is played only on that branch, one with `unless: 'told'` only on the
+  other. Steps with neither are played by everyone, so branches meet again;
+- an action of a step may carry `if` / `unless` too: one line said two ways;
+- `endings`: the first whose `if` was noted gives the giver's last words (and the pay, when it
+  names one) in place of `completeText` and `reward`.
+
+Keep it small: every answer and every rule that may be broken doubles the ways through, and
+`questProblems` refuses more than 16. It also refuses a fact that is read but never noted, a
+step that no way plays, an ending no way reaches, and a step that leans on a person or a car
+that only another branch put in the world. Facts are gone when the quest ends.
 
 ## A new objective
 

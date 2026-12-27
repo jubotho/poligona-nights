@@ -96,7 +96,7 @@ export class StoryHost implements QuestHost, DialogHost {
     runAction(this.s, action);
   }
 
-  questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string): void {
+  questEnded(def: QuestDef, result: 'completed' | 'failed', reward: number, reason: string, said: string): void {
     const s = this.s;
     this.releaseTagged(QuestSystem.tagsOf(def));
     if (!reason && result === 'failed') return; // silent reset (new game)
@@ -107,14 +107,14 @@ export class StoryHost implements QuestHost, DialogHost {
       s.addCash(reward);
       msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
       s.audio.chime();
-      msg.page(def.giver, def.completeText);
+      msg.page(def.giver, said);
       if (s.quests.stories.every((q) => s.quests.completed.has(q.id)) && !s.flags.finished) {
         s.flags.finished = true;
         msg.page('player', TEXT.mission.allDone);
       }
     } else {
       msg.showBanner(story ? TEXT.mission.failed : TEXT.mission.jobFailed, reason, '#ff4d5e', 4.5);
-      msg.page(getCharacter(def.giver).id, def.failText);
+      msg.page(getCharacter(def.giver).id, said);
     }
     s.session.save();
   }

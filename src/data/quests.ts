@@ -77,9 +77,24 @@ interface StepBase {
   /** It counts only this many metres above the ground or higher (flying), or this low or lower. */
   above?: number;
   below?: number;
-  onStart?: Action[];
-  onDone?: Action[];
+  /**
+   * How a quest branches: the step is played only when this was noted in the quest being played
+   * (`{ do: 'note' }`: an answer given in a talk, a rule broken), or only when it was not.
+   */
+  if?: string;
+  unless?: string;
+  onStart?: StepAction[];
+  onDone?: StepAction[];
+  /**
+   * What breaking this step's own rule does in place of failing the quest: its time (`within`)
+   * runs out, or its speed limit is broken once too often. The step then goes on with no clock
+   * and no limit. A `note` here leads to other steps or another ending.
+   */
+  orElse?: StepAction[];
 }
+
+/** An action of a step: it may be run only when something was noted in the quest, or was not. */
+export type StepAction = Action & { if?: string; unless?: string };
 
 /** Fields only some kinds of step read. Which kind takes which: `StepTakes`. */
 interface KindFields {
@@ -182,12 +197,24 @@ export interface QuestDef {
    * drive at `speed` metres a second or more counts, and the `knocks + 1`th fails it.
    * `from`: only from that step on (its index), when they take it later than at the start.
    */
-  fragile?: { knocks: number; speed: number; from?: number };
+  fragile?: { knocks: number; speed: number; from?: number; /** In place of failing when it breaks (as a step's `orElse`). */ orElse?: StepAction[] };
+  /**
+   * How else it may end: the first whose `if` was noted in the quest is told in place of
+   * `completeText`, and paid in place of `reward` when it names one.
+   */
+  endings?: QuestEnding[];
   /**
    * It gives way: another quest can be started while it runs, and puts it aside with nothing
    * said (a mission of the daily paper, which is always there to go back to).
    */
   yields?: boolean;
+}
+
+/** Another end of a quest, for whoever chose or did what `if` names. */
+export interface QuestEnding {
+  if: string;
+  completeText: string;
+  reward?: number;
 }
 
 /** A story mission: offered on a payphone, unlocked by the missions before it. */

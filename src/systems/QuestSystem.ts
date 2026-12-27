@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { GameEvents } from '../core/EventBus';
-import type { QuestDef, QuestStepDef, QuestStepType, StoryQuestDef } from '../data/quests';
+import type { QuestDef, QuestStepDef, QuestStepType, StepAction, StoryQuestDef } from '../data/quests';
 import type { AnchorSpec } from '../world/WorldMap';
 import { PX_PER_M, holdFor, unmet, heat, revealed } from './quest/context';
 import type { QuestHost, QuestMarker, ActiveQuest, StepCtx, StepPolled, StepHandlers } from './quest/context';
@@ -100,10 +100,10 @@ export class QuestSystem {
   private knocked(player: boolean, speed: number): void {
     const q = this.active;
     const f = q?.def.fragile;
-    if (!q || !f || !player || speed < f.speed || q.index < (f.from ?? 0)) return;
+    if (!q || !f || !player || speed < f.speed || q.index < (f.from ?? 0) || q.knocks > f.knocks) return;
     q.knocks++;
     if (q.knocks > f.knocks) {
-      this.fail(TEXT.mission.broken);
+      this.slip('broken');
       return;
     }
     q.warn = 2.5;
@@ -119,6 +119,47 @@ export class QuestSystem {
   private ctx(): StepCtx | null {
     const step = this.step();
     return this.active && step ? { host: this.host, q: this.active, step, fail: this.failed } : null;
+  }
+
+  /** Notes something in the quest being played (`{ do: 'note' }`). */
+  note(fact: string): void {
+    const q = this.active;
+    if (q && !q.facts.includes(fact)) q.facts.push(fact);
+  }
+  /** Whether a step or an action is for this quest as it went: its `if` noted, its `unless` not. */
+  private holds(c: { if?: string; unless?: string }): boolean {
+    const facts = this.active?.facts ?? [];
+    return (c.if === undefined || facts.includes(c.if)) && (c.unless === undefined || !facts.includes(c.unless));
+  }
+  private run(list: StepAction[] = []): void {
+    const q = this.active;
+    for (const a of list) {
+      // an action may have ended the quest
+      if (this.active !== q) return;
+      if (!this.holds(a)) continue;
+      const { if: _if, unless: _unless, ...action } = a;
+      this.host.runAction(action as StepAction);
+    }
+  }
+  /**
+   * A rule is broken: the step's time is up (`late`), its speed limit was broken once too often
+   * (`fast`), the fragile load broke (`broken`). The quest fails, unless the step (the load) says
+   * what happens instead (`orElse`): then that is done, and the rule is off.
+   */
+  slip(what: 'late' | 'fast' | 'broken'): void {
+    const q = this.active;
+    if (!q) return;
+    const orElse = what === 'broken' ? q.def.fragile?.orElse : this.step()?.orElse;
+    if (!orElse) {
+      this.fail(what === 'late' ? TEXT.mission.tooLate : what === 'fast' ? TEXT.mission.tooFast : TEXT.mission.broken);
+      return;
+    }
+    if (what !== 'broken') {
+      q.eased = true;
+      q.legLeft = Infinity;
+      q.over = 0;
+    }
+    this.run(orElse);
   }
 
   byId(id: string): QuestDef | undefined {
@@ -167,7 +208,7 @@ export class QuestSystem {
     if (this.active) this.fail('');
     this.active = {
       def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
-      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0,
+      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, facts: [], eased: false,
     };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
@@ -176,12 +217,15 @@ export class QuestSystem {
 
   private enterStep(): void {
     const q = this.active!;
+    // a step of another branch is passed over
+    while (q.def.steps[q.index] && !this.holds(q.def.steps[q.index]!)) q.index++;
     const step = q.def.steps[q.index];
     if (!step) {
       this.complete();
       return;
     }
     q.done = false;
+    q.eased = false;
     q.hint = '';
     q.stepTime = 0;
     q.visited = [];
@@ -192,7 +236,7 @@ export class QuestSystem {
     q.warn = 0;
     q.timer = holdFor(step);
     q.legLeft = step.within ?? Infinity;
-    for (const a of step.onStart ?? []) this.host.runAction(a);
+    this.run(step.onStart);
   }
 
   update(dt: number): void {
@@ -204,12 +248,16 @@ export class QuestSystem {
     q.hint = '';
     q.left -= dt;
     q.legLeft -= dt;
-    if (q.left <= 0 || q.legLeft <= 0) {
+    if (q.left <= 0) {
       this.fail(TEXT.mission.tooLate);
       return;
     }
+    if (q.legLeft <= 0) {
+      this.slip('late');
+      if (this.active !== q) return;
+    }
     if (q.warn > 0) q.warn -= dt;
-    if (ctx.step.maxKmh !== undefined && this.speeding(ctx, dt)) return;
+    if (ctx.step.maxKmh !== undefined && !q.eased && this.speeding(ctx, dt)) return;
     const met = q.done || polled(ctx.step.type).check(ctx, dt);
     if (this.active !== q) return; // the step failed it
     if (met) {
@@ -244,8 +292,8 @@ export class QuestSystem {
     q.over = 0;
     q.strikes++;
     if (q.strikes > T.strikes) {
-      this.fail(TEXT.mission.tooFast);
-      return true;
+      this.slip('fast');
+      return this.active !== q;
     }
     q.warn = 2.5;
     q.warnText = TEXT.mission.hints.slowDown(ctx.step.maxKmh!, T.strikes - q.strikes + 1);
@@ -256,7 +304,7 @@ export class QuestSystem {
     const q = this.active;
     if (!q) return;
     const step = q.def.steps[q.index]!;
-    for (const a of step.onDone ?? []) this.host.runAction(a);
+    this.run(step.onDone);
     // an action may have failed / ended the quest
     if (this.active !== q) return;
     this.host.bus.emit('QUEST_STEP_DONE', { quest: q.def.id, step: q.index });
@@ -267,13 +315,15 @@ export class QuestSystem {
   private complete(): void {
     const q = this.active;
     if (!q) return;
-    const reward = Math.round(q.def.reward * this.getBonus(q.def.id));
+    // as it went: the first ending whose fact was noted, else the plain one
+    const ending = q.def.endings?.find((e) => q.facts.includes(e.if));
+    const reward = Math.round((ending?.reward ?? q.def.reward) * this.getBonus(q.def.id));
     this.active = null;
     if (this.story(q.def.id)) this.completed.add(q.def.id);
     this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
-    this.host.questEnded(q.def, 'completed', reward, '');
-    this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward });
+    this.host.questEnded(q.def, 'completed', reward, '', ending?.completeText ?? q.def.completeText);
+    this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward, ending: ending?.if ?? '' });
   }
 
   fail(reason: string): void {
@@ -282,7 +332,7 @@ export class QuestSystem {
     this.active = null;
     this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
-    this.host.questEnded(q.def, 'failed', 0, reason);
+    this.host.questEnded(q.def, 'failed', 0, reason, q.def.failText);
     this.host.bus.emit('QUEST_FAILED', { quest: q.def.id, reason });
   }
 
@@ -333,8 +383,9 @@ export class QuestSystem {
     for (const step of def.steps) {
       if (step.tag) for (const t of step.tag.split(',')) tags.add(t);
       if (step.withNpc) tags.add(step.withNpc);
-      for (const a of [...(step.onStart ?? []), ...(step.onDone ?? [])]) if ('tag' in a) tags.add(a.tag);
+      for (const a of [...(step.onStart ?? []), ...(step.onDone ?? []), ...(step.orElse ?? [])]) if ('tag' in a) tags.add(a.tag);
     }
+    for (const a of def.fragile?.orElse ?? []) if ('tag' in a) tags.add(a.tag);
     return [...tags];
   }
 }
