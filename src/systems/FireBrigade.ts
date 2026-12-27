@@ -106,7 +106,7 @@ export class FireBrigade {
     const def = g.rng.weighted(B.vehicles, (v) => v.weight);
     if (!def) return false;
     const nav = g.world.nav;
-    for (let tries = 0; tries < 18; tries++) {
+    for (let tries = 0; tries < 30; tries++) {
       const a = g.rng.range(0, TAU),
         r = g.rng.range(B.from[0], B.from[1]) * M;
       const hit = nav.nearestEdge(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, 30 * M, (e) => e.road.cls !== 'service' && e.road.cls !== 'track' && e.from.core && e.to.core);
@@ -115,7 +115,10 @@ export class FireBrigade {
       for (const o of g.vehicleGrid.queryRadius(hit.x, hit.y, 10 * M)) if (o.alive && dist(o.x, o.y, hit.x, hit.y) < 8 * M) clear = false;
       if (!clear) continue;
       const e = hit.edge;
-      const toward = (c.x - hit.x) * e.dirX + (c.y - hit.y) * e.dirY >= 0 || e.road.oneway ? 0 : Math.PI;
+      // away from the fire on a one-way road (a boulevard's far side) it may be a kilometre to the next turn back: only if nothing else is found
+      const away = (c.x - hit.x) * e.dirX + (c.y - hit.y) * e.dirY < 0;
+      if (away && e.road.oneway && tries < 20) continue;
+      const toward = away && !e.road.oneway ? Math.PI : 0;
       const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward);
       v.driver = 'ai';
       v.driverType = v.def.driver;

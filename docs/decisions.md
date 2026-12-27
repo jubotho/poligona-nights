@@ -46,6 +46,18 @@ beside the tiles, and none is taken in when under 5 GB of it is free (from a gue
 colours (six each), as often as one likes and at no price; it is kept, and the others see it. The
 price, the way of picking and the colours are Claude's choice.
 
+**The smoke test is quick and can be trusted.** The owner: "smoke test-а fail-ва прекалено често,
+твърде е flaky, разбери защо и го оправи", then "целта е smoke test-а да работи добре, много
+по-бързо, да е по-лек и по-полезен и надежден, много по-надежден". It failed two runs in three,
+mostly with nothing broken: each page was drawn by the processor at 4 frames a second and fell
+behind the server, every run played another random city, the world went on by the clock while the
+script was thinking, and one broken step hid all after it. So: a Mac draws with its graphics
+chip, a run is a seed, the game alone moves only when the script steps it, waits are for the
+outcome and never for a number of seconds, and scenarios play side by side, each alone in its
+failure. A step that fails now and then is a bug in the step or in the game: find it, never
+run again until it passes.
+
+
 **What a quest sends you to find is in the open and easy to reach: a general rule.** The owner,
 under a grove in Druzhba looking for scattered presents: "често неща, които трябва да намеря от
 куестовете са на невъзможни или бъгави места… в дървета и гора, които като цяло са много трудно

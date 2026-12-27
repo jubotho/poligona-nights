@@ -1,5 +1,5 @@
 export async function jobs(ctx) {
-  const { game, steps, check, page, shot, until } = ctx;
+  const { game, steps, check, page, shot, until, play } = ctx;
   // ---- someone on the street with a job: a mark over their head; F, yes, find what they
   // lost in the yard, bring it back (the job is made up from src/data/jobs.ts on the real map)
   const met = await game(() => {
@@ -22,14 +22,14 @@ export async function jobs(ctx) {
   await steps(3);
   const hail = await game(() => window.__me.interaction.prompt);
   check('someone with a job stands on the street, a mark over their head, a blue arrow to them', met.job && met.arrow && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
-  await page.waitForTimeout(400);
+  await play(400);
   await shot('3d-job');
   await page.keyboard.press('f');
   await until(() => window.__me.dialog.awaitingChoice);
   await page.keyboard.press('1');
   for (let i = 0; i < 10 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(150);
+    await play(150);
   }
   const took = await game(() => {
     const g = window.__game, me = window.__me, q = me.quests.active, m = me.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
@@ -136,7 +136,7 @@ export async function jobs(ctx) {
     const photo = me.dialog.node?.photo;
     return { job: !!job, open: !!to && to.id % 2 === 1, shown, photo: photo?.src ?? '', caption: photo?.caption ?? '', text: me.dialog.node?.text ?? '' };
   });
-  await page.waitForTimeout(600);
+  await play(600);
   await shot('7-job-photo');
   await game(() => {
     const g = window.__game, me = window.__me;
@@ -317,6 +317,9 @@ export async function jobs(ctx) {
         // kept up with: the player's car stood 14 m behind it every half second (never rammed into it;
         // a police car it is put onto is no crime of the player's)
         const behind = () => {
+          // (never into another car there: both would burn, and the taxi with them)
+          const bx = taxi.x - Math.cos(taxi.angle) * 14 * M, by = taxi.y - Math.sin(taxi.angle) * 14 * M;
+          for (const o of g.vehicles) if (o !== taxi && o !== car && Math.hypot(o.x - bx, o.y - by) < 8 * M) o.alive = false;
           Object.assign(car, { x: taxi.x - Math.cos(taxi.angle) * 14 * M, y: taxi.y - Math.sin(taxi.angle) * 14 * M, angle: taxi.angle, vx: 0, vy: 0, health: car.def.health });
           car.onFire = false;
           me.wanted.clear();
@@ -342,7 +345,10 @@ export async function jobs(ctx) {
         const b = taxi.brain;
         const last = b?.path[b.path.length - 2] ?? b?.path[0];
         if (last && step()?.type === 'FOLLOW') {
-          Object.assign(taxi, { x: last.x, y: last.y, vx: 0, vy: 0 });
+          // (nothing stands there: put into another car, both would burn)
+          for (const o of g.vehicles) if (o !== taxi && o !== car && Math.hypot(o.x - last.x, o.y - last.y) < 100 * M) o.alive = false;
+          const next = b.path.at(-1);
+          Object.assign(taxi, { x: last.x, y: last.y, angle: next === last ? taxi.angle : Math.atan2(next.y - last.y, next.x - last.x), vx: 0, vy: 0, health: taxi.def.health });
           b.pathI = Math.max(0, b.path.length - 1);
         }
         for (; t < 120 && step()?.type === 'FOLLOW'; t += 0.5) [run(30), behind()];
@@ -404,6 +410,8 @@ export async function jobs(ctx) {
       Object.assign(car, w.isInsideBuilding(back.x, back.y) ? start : back, { angle: yaw, vx: 0, vy: 0, health: car.def.health });
       car.onFire = false;
       // they climb in
+      // (a car that stopped between them since then would be in their way)
+      clearCars();
       for (let i = 0; i < 900 && !car.passengers.length; i++) {
         car.vx = car.vy = 0;
         run(1);
@@ -468,12 +476,12 @@ export async function jobs(ctx) {
   });
   await steps(3);
   await page.keyboard.press('f');
-  await until(() => window.__me.dialog.awaitingChoice).catch(() => {});
+  await until(() => window.__me.dialog.awaitingChoice);
   const asked = await game(() => window.__me.dialog.choices.map((c) => c.label));
   await page.keyboard.press('2');
   for (let i = 0; i < 10 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');
-    await page.waitForTimeout(150);
+    await play(150);
   }
   const forked = await game(() => {
     const g = window.__game, me = window.__me;
@@ -554,6 +562,9 @@ export async function jobs(ctx) {
         { type: 'WAIT_AT', at: here, radius: 400, seconds: 30, onFoot: true, maxKmh: 14, orElse: [{ do: 'note', fact: 'ran' }], text: 'Носи ги кротко' },
       ],
     });
+    // from well outside where they are scattered: none is taken by standing on it before they are counted
+    const mid = g.world.findLandmark('кв. Полигона'), off = g.world.findSafeSpawn(mid.x + 70 * M, mid.y);
+    me.player.place(off.x, off.y, 0);
     const out = { begun: me.story.begin('smoke.gather'), hints: [], marked: [], ended: null };
     me.bus.on('QUEST_COMPLETED', (e) => e.quest === 'smoke.gather' && (out.ended = e.ending));
     run(5);
@@ -579,7 +590,7 @@ export async function jobs(ctx) {
   // carried at a run, by the real key: the limit is broken, forgiven, and it ends the other way
   await page.keyboard.down('Shift');
   await page.keyboard.down('w');
-  await until(() => window.__me.quests.active?.facts.includes('ran') || !window.__me.quests.active, 20000).catch(() => {});
+  await until(() => window.__me.quests.active?.facts.includes('ran') || !window.__me.quests.active, 20000);
   await page.keyboard.up('w');
   await page.keyboard.up('Shift');
   const carried = await game(() => {

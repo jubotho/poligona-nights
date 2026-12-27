@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 
 export async function street(ctx) {
-  const { page, game0, game, reloaded, check, until, shot, steps, soundsHeard } = ctx;
+  const { page, game0, game, reloaded, check, until, drawn, play, shot, steps, soundsHeard } = ctx;
   const press = async (id) => {
     await until((b) => window.__me.ui.buttons.some((o) => o.id === b), 10000, id);
     const r = await game((b) => window.__me.ui.buttons.find((o) => o.id === b)?.rect, id);
@@ -27,7 +27,7 @@ export async function street(ctx) {
   await press('page_back');
   await until(() => window.__me.state === 'playing');
   check('the daily paper lies open as you come in, its first mission yours to give up, and closing it starts play', paper.open === 'paper' && paper.state === 'paused' && paper.first === 'playing' && paper.second !== 'playing' && free.open === 'paper' && free.first === 'open' && (await game(() => window.__me.state === 'playing' && !window.__me.page.open)), JSON.stringify({ paper, free }));
-  await page.waitForTimeout(500);
+  await play(500);
   const start = await game(() => {
     const g = window.__game, me = window.__me;
     const car = me.vehicleUse.homeCar;
@@ -65,7 +65,7 @@ export async function street(ctx) {
   });
   check('no ghost cars or people in 3D after a new game', ghosts === 0, `${ghosts} stale views`);
   // real people: the clips and the hero's body, by the names peopleModels.json gives them
-  await until(() => { const r = window.__renderer.scene.actors.real; return !r || r.failed || r.stats.bodies > 0; }, 20000);
+  await drawn(() => { const r = window.__renderer.scene.actors.real; return !r || r.failed || r.stats.bodies > 0; }, 20000);
   const real = await game(() => { const r = window.__renderer.scene.actors.real; return r && { ready: r.ready, bodies: r.stats.bodies, failed: r.failed }; });
   check('real people load: their clips and bodies, by their hashed names', !!real && real.ready && real.bodies > 0 && !real.failed, JSON.stringify(real));
   await shot('1-start');
@@ -103,7 +103,7 @@ export async function street(ctx) {
   await until(() => !!window.__me.player.vehicle);
   // hold the key, but advance the simulation directly: headless frames are slow
   await page.keyboard.down('w');
-  await page.waitForTimeout(100);
+  await play(100);
   await steps(90);
   await page.keyboard.up('w');
   const drive = await game(() => ({ inCar: window.__me.player.vehicle?.def.id, km: window.__me.stats.n.drive ?? 0, stolen: window.__me.stats.n.taken ?? 0, wanted: window.__me.wanted.level }));
@@ -117,7 +117,7 @@ export async function street(ctx) {
   check('H blows the car\'s own horn, a real recording', honked && heard.some((f) => f.startsWith(`/sounds/horns/${horn}.`)), `${horn} ${honked ? 'blown' : 'silent'}; fetched ${heard.length} sounds`);
   // its engine is a recording (loops of a real engine held at steady revs), once loaded
   const engine = await game(() => window.__me.player.vehicle?.def.engine.recorded);
-  const revved = !engine || (await until(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
+  const revved = !engine || (await drawn(`window.__me.audio.heard.has('engine:${engine}')`, 8000).then((h) => !!h));
   check('the car\'s engine is a real recording', !!engine && revved, `${engine ?? 'synthesised'} ${revved ? 'heard' : 'silent'}`);
   // the radio is on from the moment you get in; Q turns the dial, and off is one of its places
   const dial = () => game(() => ({ on: window.__me.player.vehicle?.radio ?? '', now: window.__me.radio.words }));
@@ -127,7 +127,7 @@ export async function street(ctx) {
   const after = await dial();
   // the music itself is not in git (npm run build-radio): heard only where it is
   const music = first.on !== '' && existsSync('public/radio');
-  const played = !music || (await until(`[...window.__me.audio.heard].some((id) => id.startsWith('radio:'))`, 8000).then((h) => !!h));
+  const played = !music || (await drawn(`[...window.__me.audio.heard].some((id) => id.startsWith('radio:'))`, 8000).then((h) => !!h));
   check('the car has its radio on, and Q changes the station', first.on !== '' && first.now !== '' && second && played, `${first.on} (${first.now}) → ${after.on || 'off'}${music ? (played ? ', heard' : ', silent') : ', no music here'}`);
   // chased, the police are heard on the radio in the car, speaking of this very one
   const hunted = await game(() => {
@@ -135,7 +135,14 @@ export async function street(ctx) {
     me.reportCrime('police_car_theft', me.player.x, me.player.y);
     return me.wanted.level;
   });
-  const spoke = await until('window.__me.policeRadio.words', 10000).then((h) => !!h);
+  // its recordings are asked for as a call is made, and it says nothing until they are here: a tenth of a second of the
+  // world at a time, each time with the world standing until all that was asked for has come
+  let spoke = false;
+  for (let i = 0; i < 100 && !spoke; i++) {
+    await steps(6);
+    await drawn(() => ![...window.__me.audio.bank.buffers.values()].includes(null), 20000);
+    spoke = await game(() => !!window.__me.policeRadio.words);
+  }
   const words = await game(() => window.__me.policeRadio.words?.text ?? '');
   await game(() => window.__me.wanted.clear());
   check('chased in the car, the police radio is heard', hunted > 0 && spoke && words !== '', words || 'silent');
@@ -149,7 +156,7 @@ export async function street(ctx) {
     o.vy = Math.sin(v.angle) * 8 * M;
     window.__passer = o;
   });
-  const passed = await until(`window.__me.audio.heard.has('traffic-engine')`, 8000).then((h) => !!h);
+  const passed = await drawn(`window.__me.audio.heard.has('traffic-engine')`, 8000).then((h) => !!h);
   await game(() => { window.__passer.alive = false; });
   check('a car driving by is heard, its own recorded engine', passed, passed ? 'heard' : 'silent');
 
@@ -163,7 +170,7 @@ export async function street(ctx) {
     window.__other = o;
     return me.gps.players().map((a) => `${a.label} ${Math.round(a.metres)} m`);
   });
-  await page.waitForTimeout(300);
+  await play(300);
   await shot('2-driving');
   await game(() => { window.__game.slots.splice(window.__game.slots.indexOf(window.__other), 1); });
   check('another player: a grey arrow points to them, with their name', other.length === 1 && other[0].startsWith('Мария'), JSON.stringify(other));
@@ -190,13 +197,13 @@ export async function street(ctx) {
   check('your car passes through people', ghost.through && ghost.alive && ghost.moved < 0.3 && ghost.wanted === 0, `moved ${ghost.moved.toFixed(2)} m, wanted ${ghost.wanted}`);
   // brake to a stop with the real key (held only until the car stands: held longer it reverses), then step out
   await page.keyboard.down('s');
-  await page.waitForTimeout(100);
+  await play(100);
   await game(() => {
     const g = window.__game, me = window.__me;
     for (let i = 0; i < 240 && Math.abs(me.player.vehicle?.speed ?? 0) > 0.5 * 14; i++) g.step(1 / 60);
   });
   await page.keyboard.up('s');
-  await page.waitForTimeout(100);
+  await play(100);
   const stopped = await game(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) / 14);
   await page.keyboard.press('f');
   await until(() => !window.__me.player.vehicle);
@@ -212,14 +219,14 @@ export async function street(ctx) {
     return top;
   });
   await page.keyboard.down('w');
-  await page.waitForTimeout(100);
+  await play(100);
   const walkSpeed = await footSpeed();
   // the hero's steps and the city around are real recordings
-  const stepped = await until(() => window.__me.audio.heard.has('steps-walk'), 4000).then((h) => !!h);
+  const stepped = await drawn(() => window.__me.audio.heard.has('steps-walk'), 8000).then((h) => !!h);
   const city = await game(() => [...window.__me.audio.heard]);
   check('the street sounds real: steps, and the city around by the hour', stepped && city.some((id) => /traffic|city|birds|crickets/.test(id)), city.join(', '));
   await page.keyboard.down('Shift');
-  await page.waitForTimeout(100);
+  await play(100);
   const runSpeed = await footSpeed();
   await page.keyboard.up('Shift');
   await page.keyboard.up('w');

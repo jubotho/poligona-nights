@@ -45,7 +45,7 @@ export const FIRE = {
     stopAt: 0.7,
     direct: 180,
     /** Out of sight and not there after this long (s), it is taken off the streets (another may come). */
-    giveUp: 100,
+    giveUp: 45,
     /** Seconds it stands after the last fire is out, before it drives off. */
     linger: 4,
   },

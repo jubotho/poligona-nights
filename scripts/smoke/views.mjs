@@ -1,7 +1,7 @@
 import { photoChecks, monumentChecks } from './photos.mjs';
 
 export async function views(ctx) {
-  const { game, page, shot, steps, check, until, game0, shut } = ctx;
+  const { game, page, shot, steps, check, until, play, drawn, game0, shut } = ctx;
   // ---- a lorry with its trailer: take the wheel of a tractor unit, pull away and turn (real keys), the trailer follows
   await game(() => {
     const g = window.__game, me = window.__me, M = 14;
@@ -24,14 +24,14 @@ export async function views(ctx) {
     return !!trailer;
   }, n);
   await page.keyboard.down('w');
-  await page.waitForTimeout(100);
+  await play(100);
   await haul(150);
   await page.keyboard.down('d');
-  await page.waitForTimeout(100);
+  await play(100);
   const hasTrailer = await haul(200);
   await page.keyboard.up('d');
   await page.keyboard.up('w');
-  await page.waitForTimeout(400);
+  await play(400);
   await shot('2d-lorry');
   const artic = await game(() => {
     const g = window.__game, me = window.__me, a = window.__artic, t = a.tractor;
@@ -87,10 +87,10 @@ export async function views(ctx) {
     return { x: p.x, y: p.y, yaw: p.lookYaw };
   });
   await page.keyboard.down('w');
-  await page.waitForTimeout(100);
+  await play(100);
   await steps(45);
   await page.keyboard.up('w');
-  await page.waitForTimeout(400);
+  await play(400);
   const walked = await game(() => ({ x: window.__me.player.x, y: window.__me.player.y }));
   const off = Math.abs(Math.atan2(Math.sin(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw), Math.cos(Math.atan2(walked.y - walk.y, walked.x - walk.x) - walk.yaw)));
   const metres = Math.hypot(walked.x - walk.x, walked.y - walk.y) / 14;
@@ -98,7 +98,7 @@ export async function views(ctx) {
   await shot('4-first-person');
   await page.keyboard.press('v');
   await until(() => window.__me.views.current.id === 'shoulder');
-  await page.waitForTimeout(600);
+  await play(600);
   check('V switches back to third person', (await game(() => window.__me.views.current.id)) === 'shoulder');
   await shot('4-third-person');
   await page.keyboard.press('Tab');
@@ -115,14 +115,14 @@ export async function views(ctx) {
   // the diagnostics panel: ДАННИ on the pause screen shows it (kept in the browser), its first reading a second later, F3 hides it
   const diagBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'diag')?.rect);
   if (diagBtn) await page.mouse.click(diagBtn.x + diagBtn.w / 2, diagBtn.y + diagBtn.h / 2);
-  await until(() => window.__renderer.diag.reading !== null, 5000);
+  await drawn(() => window.__renderer.diag.reading !== null, 5000);
   const diag = await game(() => {
     const r = window.__renderer.diag.reading;
     return { on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), fps: r?.fps ?? 0, calls: r?.draws.calls ?? 0, frameMs: r?.frameMs ?? 0, requests: !!r?.requests };
   });
   await shot('5e-diagnostics');
   await page.keyboard.press('F3');
-  await until(() => !window.__renderer.diag.on);
+  await drawn(() => !window.__renderer.diag.on);
   const diagOff = await game(() => ({ on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), reading: window.__renderer.diag.reading }));
   check('the diagnostics panel: ДАННИ shows it with a reading a second (kept in the browser), F3 hides it', !!diagBtn && diag.on && diag.kept === '1' && diag.fps > 0 && diag.calls > 0 && diag.requests && !diagOff.on && diagOff.kept === '0' && diagOff.reading === null, JSON.stringify({ diag, diagOff: { ...diagOff, reading: !!diagOff.reading } }));
   // every few seconds the page tells our server of itself: the reading, the device, the player; the server takes it
@@ -206,8 +206,7 @@ export async function views(ctx) {
   // ---- the day: T jumps to the next part of the day; a sunset over the west
   const day0 = await game(() => window.__game.clock.phase.id);
   await page.keyboard.press('t');
-  // polled by hand: the game's frames take the key (a software GPU makes them slow)
-  for (let i = 0; i < 50 && (await game(() => window.__game.clock.phase.id)) === day0; i++) await page.waitForTimeout(200);
+  await until((was) => window.__game.clock.phase.id !== was, 10000, day0);
   const day1 = await game(() => window.__game.clock.phase.id);
   check('T jumps to the next part of the day', day1 !== day0, `${day0} → ${day1}`);
   await game(() => {
@@ -216,7 +215,7 @@ export async function views(ctx) {
     p.lookYaw = Math.PI;
     p.lookPitch = 0.12;
   });
-  await page.waitForTimeout(600);
+  await play(600);
   await shot('4-sunset');
   // night: the street lamps come on and light the street round the player
   await game(() => {
@@ -225,7 +224,7 @@ export async function views(ctx) {
     p.lookYaw = Math.PI / 2;
     p.lookPitch = 0.25;
   });
-  await page.waitForTimeout(1500);
+  await play(1500);
   const lamps = await game(() => {
     const lamps = window.__renderer.scene.lamps;
     return { lit: lamps.lit, on: lamps.uniforms.uLampOn.value };
@@ -241,14 +240,14 @@ export async function views(ctx) {
     const f = me.focus();
     me.vehicleUse.enter(g.spawnVehicle(g.vehicles.find((v) => v.alive && !v.def.towed && !v.def.tows).def.id, f.x, f.y, 0));
   });
-  await page.waitForFunction(() => window.__renderer.scene.beams.count > 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
+  await drawn(() => window.__renderer.scene.beams.count > 0);
   // the cars that light the city, once their light has been drawn into its map
   const beamsNight = await game(() => {
     const b = window.__renderer.scene.beams;
     return b.draws > 0 ? b.count : 0;
   });
   await game(() => window.__game.clock.set(12));
-  await page.waitForFunction(() => window.__renderer.scene.beams.count === 0, null, { timeout: 5000, polling: 100 }).catch(() => {});
+  await drawn(() => window.__renderer.scene.beams.count === 0);
   const beamsDay = await game(() => window.__renderer.scene.beams.count);
   check('headlights light the street ahead of the cars at night, and not by day', beamsNight > 0 && beamsDay === 0, `${beamsNight} cars at night, ${beamsDay} by day`);
 
@@ -275,7 +274,7 @@ export async function views(ctx) {
     for (let i = 0; i < 30; i++) g.step(1 / 60);
   });
   // let the camera follow (people the old view still sees are not taken away)
-  await page.waitForTimeout(600);
+  await play(600);
   const far = await game(() => {
     const g = window.__game, me = window.__me;
     const p = me.player;
@@ -283,23 +282,23 @@ export async function views(ctx) {
     const near = (e) => Math.hypot(e.x - p.x, e.y - p.y) < 120 * 14;
     return { x: Math.round(p.x / 14), y: Math.round(p.y / 14), cars: g.vehicles.filter(near).length, people: g.npcs.filter(near).length };
   });
-  await page.waitForTimeout(800);
+  await play(800);
   await shot('6-far-edge');
   check('life at the far edge of the map', far.cars > 2 && far.people > 2, `at ${far.x},${far.y} m: ${far.cars} cars, ${far.people} people`);
 
   // ---- without the aerial photos (how a public build looks): the maps fall back to OSM
   await page.goto(`${game0}&imagery=off`);
-  await until(() => window.__game && window.__renderer, 60000);
+  await drawn(() => window.__game && window.__renderer, 60000);
   await page.keyboard.press('n');
   await ctx.putPaperAway(page);
-  await page.waitForTimeout(1500);
+  await play(1500);
   await page.keyboard.press('Tab');
   await until(() => window.__me.mapOpen);
-  await page.waitForTimeout(500);
+  await play(500);
   const plain = await game(() => ({ imagery: window.__game.world.imagery, state: window.__me.state, map: window.__me.mapOpen }));
   await shot('7-no-imagery-map');
   check('plays without aerial photos', plain.imagery === null && plain.state === 'playing' && plain.map);
-  await page.waitForTimeout(500);
+  await play(500);
   // the phone gets the (software) GPU to itself
   await shut(page);
 }

@@ -1,10 +1,11 @@
 import { writeFileSync, readFileSync } from 'node:fs';
+import { hands } from './setup.mjs';
 import { picture, viewOf, sameView, beforeMonument, monumentCard, taken, inAlbum } from './photos.mjs';
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 export async function phoneChecks(run) {
-  const { root, browser, watch, game0, check, outDir, shut } = run;
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const { root, device, watch, game0, check, outDir, shut } = run;
+  const ctx = await device({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   // the phone's share sheet, as a phone's browser offers it (headless has none): it notes what it was given
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!d?.files?.length });
@@ -26,12 +27,12 @@ export async function phoneChecks(run) {
     await finger('touchEnd', []);
   };
   const pg = (fn, arg) => phone.evaluate(fn, arg);
-  const wait = (fn, ms = 10000, arg = null) => phone.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).catch(() => {});
+  const { play, until: wait, drawn } = hands(phone);
   // The pad is laid out at the start of a frame: for a frame after a step changes what the
   // player is doing (seated, on foot) it still holds the buttons of before. So a button is
   // waited for, up to `ms` (0: the pad as it is now, to tell that a button is not there).
   const button = async (id, ms = 3000) => {
-    if (ms) await phone.waitForFunction((id) => window.__me.ui.touch?.buttons.some((b) => b.def.id === id), id, { timeout: ms, polling: 50 }).catch(() => {});
+    if (ms) await drawn((id) => window.__me.ui.touch?.buttons.some((b) => b.def.id === id), ms, id);
     return pg((id) => {
       const b = window.__me.ui.touch?.buttons.find((b) => b.def.id === id);
       return b ? { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2, label: b.label } : null;
@@ -42,7 +43,7 @@ export async function phoneChecks(run) {
   // the step this phone settled on last time: the view starts there
   await ctx.addInitScript(() => localStorage.setItem('poligona.quality.phone', '2'));
   await phone.goto(`${game0}&touch=1`);
-  await wait(() => window.__game && window.__renderer, 60000);
+  await drawn(() => window.__game && window.__renderer, 60000);
   const boot = await pg(() => ({ touch: window.__me.input.touch, views: window.__me.views.list.map((v) => v.id).join() }));
   check('phone: on-screen controls, third person only', boot.touch && boot.views === 'phone', boot.views);
   check('phone: the view starts at the quality step the device last settled on', (await pg(() => window.__renderer.qualityStep)) === 2);
@@ -91,14 +92,14 @@ export async function phoneChecks(run) {
   await finger('touchEnd', []);
   // the wheel is the ◀ ▶ on screen alone: a phone turned like a wheel steers nothing
   await pg(() => (window.__smokeTilt = setInterval(() => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: 30, gamma: 25 })), 30)));
-  await new Promise((r) => setTimeout(r, 600));
+  await play(600);
   const wheel = await pg(() => {
     const ids = window.__me.ui.touch.buttons.map((b) => b.def.id);
     return { ids, steer: window.__me.player.vehicle?.input.steer, stick: window.__me.input.stick.x };
   });
   await pg(() => clearInterval(window.__smokeTilt));
   check('phone: steering is only the ◀ ▶ on screen, turning the phone steers nothing', wheel.ids.includes('steer_left') && wheel.ids.includes('steer_right') && !wheel.ids.includes('tilt') && wheel.steer === 0 && wheel.stick === 0, JSON.stringify(wheel));
-  await phonePhoto(run, phone, finger, tap, pg, wait, button);
+  await phonePhoto(run, phone, finger, tap, pg, { play, wait, drawn }, button);
   const out = await button('get_out');
   check('phone: a GET OUT button while driving', out?.label === 'СЛЕЗ');
   await tap(out, 5);
@@ -129,10 +130,10 @@ export async function phoneChecks(run) {
     const n = g.npcs.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))[0];
     if (n) Object.assign(n, { x: pl.x + Math.cos(pl.lookYaw) * 140, y: pl.y + Math.sin(pl.lookYaw) * 140, vx: 0, vy: 0 });
   });
-  await wait(() => {
+  await drawn(() => {
     const real = window.__renderer.scene.actors.real;
     return real.bodies.has('male_adult_01') && real.bodies.size > 1;
-  }, 25000);
+  }, 60000);
   const worn = await pg(() =>
     [...window.__renderer.scene.actors.real.bodies].map(([id, b]) => {
       let triangles = 0;
@@ -174,7 +175,7 @@ export async function phoneChecks(run) {
   const yaw0 = await pg(() => window.__me.player.lookYaw);
   await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);
   for (let i = 1; i <= 4; i++) await finger('touchMove', [{ x: 600 + i * 25, y: 150, id: 9 }]);
-  await phone.waitForTimeout(400);
+  await play(400);
   await finger('touchEnd', []);
   const turned = (await pg(() => window.__me.player.lookYaw)) - yaw0;
   check('phone: a drag turns the view', turned > 0.3, `${turned.toFixed(2)} rad`);
@@ -187,7 +188,7 @@ export async function phoneChecks(run) {
   await wait(() => !window.__me.mapOpen);
   check('phone: the minimap opens the map, ✕ closes it', opened && !(await pg(() => window.__me.mapOpen)));
   // on foot, far from the car from here on
-  await phoneMonument(run, phone, tap, pg, wait, button);
+  await phoneMonument(run, phone, tap, pg, { play, wait, drawn }, button);
   await tap(await button('pause'), 12);
   await wait(() => window.__me.state === 'paused');
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
@@ -257,7 +258,7 @@ export async function phoneChecks(run) {
   const resumeAt = await menuButton('resume');
   if (resumeAt) await tap(resumeAt, 19);
   await wait(() => window.__me.state === 'playing' && window.__renderer.diag.reading !== null, 5000);
-  await phone.waitForTimeout(1200);
+  await play(1200);
   await phone.screenshot({ path: `${outDir}/11d-phone-diagnostics.jpg`, type: 'jpeg', quality: 80 });
   const phoneDiag = await pg(() => ({ on: window.__renderer.diag.on, state: window.__me.state, fps: window.__renderer.diag.reading?.fps ?? 0 }));
   check('phone: ДАННИ on the pause screen shows the diagnostics panel over the game', !!diagAt && phoneDiag.on && phoneDiag.state === 'playing' && phoneDiag.fps > 0, JSON.stringify(phoneDiag));
@@ -310,13 +311,13 @@ export async function phoneChecks(run) {
 }
 
 /** Photo mode on a phone, in the stopped car: the camera button, a drag, a pinch, the shutter, ✕; then the album, and its picture to the share sheet. */
-async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, button) {
+async function phonePhoto({ check, outDir }, phone, finger, tap, pg, { play, wait, drawn }, button) {
   await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 0.05 * 14, 8000);
-  await phone.waitForTimeout(600);
+  await play(600);
   const before = await pg(viewOf);
   await tap(await button('photo'), 20);
   await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
-  await phone.waitForTimeout(300);
+  await play(300);
   const ids = await pg(() => window.__me.ui.touch?.buttons.map((b) => b.def.id).join());
   check('phone: the camera button opens photo mode, with only a shutter and ✕ on screen', (await pg(() => window.__me.photo.open)) && ids === 'shutter,close_photo', ids);
   // one finger turns the camera round the car, two pinch it nearer
@@ -324,28 +325,28 @@ async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, butto
   await finger('touchStart', [{ x: 300, y: 200, id: 21 }]);
   for (let i = 1; i <= 5; i++) {
     await finger('touchMove', [{ x: 300 + i * 30, y: 200, id: 21 }]);
-    await phone.waitForTimeout(60);
+    await play(60);
   }
   await finger('touchEnd', []);
-  await phone.waitForTimeout(200);
+  await play(200);
   const turned = (await pg(() => window.__me.photo.yaw)) - o0.yaw;
   await finger('touchStart', [{ x: 360, y: 200, id: 22 }]);
-  await phone.waitForTimeout(150);
+  await play(150);
   await finger('touchStart', [{ x: 360, y: 200, id: 22 }, { x: 440, y: 200, id: 23 }]);
-  await phone.waitForTimeout(150);
+  await play(150);
   for (let i = 1; i <= 5; i++) {
     await finger('touchMove', [{ x: 360 - i * 20, y: 200, id: 22 }, { x: 440 + i * 20, y: 200, id: 23 }]);
-    await phone.waitForTimeout(60);
+    await play(60);
   }
   await finger('touchEnd', []);
-  await phone.waitForTimeout(200);
+  await play(200);
   const o1 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
   check('phone: in photo mode a drag turns the camera, two fingers bring it nearer (without turning it)', turned > 0.4 && o1.dist < o0.dist * 0.8 && Math.abs(o1.yaw - o0.yaw - turned) < 0.05, `${turned.toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
   await phone.screenshot({ path: `${outDir}/12-phone-photo-mode.jpg`, type: 'jpeg', quality: 80 });
   // the shutter: the picture goes into the album, and the mode leaves by itself: the view is back as it was
   await tap(await button('shutter'), 24);
-  await wait(inAlbum, 60000);
-  await phone.waitForTimeout(500);
+  await drawn(inAlbum, 60000);
+  await play(500);
   const last = await pg(taken);
   const after = await pg(viewOf);
   check('phone: the shutter takes the picture into the album and leaves by itself, the view back as it was', last?.fate === 'album' && last.kept === 'kept' && !last.open && sameView(before, after), JSON.stringify({ last, before, after }));
@@ -369,15 +370,15 @@ async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, butto
   await tap(await button('pause'), 41);
   await wait(() => window.__me.state === 'paused');
   await press('album', 42);
-  await wait(() => window.__me.page.open === 'album' && window.__me.album.state === 'here');
-  await phone.waitForTimeout(500);
+  await drawn(() => window.__me.page.open === 'album' && window.__me.album.state === 'here');
+  await play(500);
   await phone.screenshot({ path: `${outDir}/12c-phone-album.jpg`, type: 'jpeg', quality: 80 });
   await press(`picture:${last?.id}`, 43);
   await wait(() => window.__me.album.open !== '');
-  await phone.waitForTimeout(500);
+  await play(500);
   await phone.screenshot({ path: `${outDir}/12d-phone-album-picture.jpg`, type: 'jpeg', quality: 80 });
   const high = await press('picture_save', 44);
-  await wait(() => !!window.__shared, 10000);
+  await drawn(() => !!window.__shared, 10000);
   const shared = await pg(async (id) => {
     const bytes = new Uint8Array(await (await window.__renderer.photos.album.shelf.get(id, false)).arrayBuffer());
     let bin = '';
@@ -404,12 +405,12 @@ async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, butto
 }
 
 /** A monument on a phone: told to photograph it by the camera button (no key named), the shutter, the card, its ОК tapped. */
-async function phoneMonument({ check, outDir }, phone, tap, pg, wait, button) {
+async function phoneMonument({ check, outDir }, phone, tap, pg, { play, wait, drawn }, button) {
   const near = await pg(beforeMonument, 6);
   // the plate names it, the camera button glows (it is on screen to glow: the pad of the frame after the map closed)
   await wait(() => window.__me.sightHint.now()?.name === 'Димитър Списаревски' && window.__me.ui.touch?.buttons.some((b) => b.def.glows === 'sight'), 5000);
   const urged = await pg(() => (window.__me.sightHint.now()?.name === 'Димитър Списаревски' && window.__me.ui.touch?.buttons.some((b) => b.def.glows === 'sight') ? 'glows' : ''));
-  await phone.waitForTimeout(400);
+  await play(400);
   await phone.screenshot({ path: `${outDir}/14-phone-monument.jpg`, type: 'jpeg', quality: 80 });
   await tap(await button('photo'), 30);
   await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
@@ -417,14 +418,14 @@ async function phoneMonument({ check, outDir }, phone, tap, pg, wait, button) {
     window.__me.photo.yaw = yaw;
     window.__me.photo.pitch = -0.15;
   }, near?.yaw ?? 0);
-  await phone.waitForTimeout(300);
+  await play(300);
   await tap(await button('shutter'), 31);
   await wait(() => !!window.__me.dialog.node?.card, 20000);
   // a tap on the card: the rest of its words at once
   for (let i = 0; i < 6 && !(await pg(() => window.__me.dialog.awaitingChoice)); i++) {
     const r = await pg(() => window.__me.ui.dialogRect);
     if (r) await tap({ x: r.x + r.w / 2, y: r.y + 30 }, 32 + i);
-    await phone.waitForTimeout(500);
+    await play(500);
   }
   const card = await pg(monumentCard);
   await phone.screenshot({ path: `${outDir}/12b-phone-monument-card.jpg`, type: 'jpeg', quality: 80 });
