@@ -126,12 +126,14 @@ export class Npc extends Entity {
         v.passengers = v.passengers.filter((o) => o !== this);
         const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 0.8 * M), v.y + Math.cos(v.angle) * (v.halfW + 0.8 * M), this.radius + 2);
         this.place(q.x, q.y, v.angle);
+        this.level = g.world.decks.beside(v.level, q.x, q.y);
         this.startFlee(v.x, v.y, g.rng.range(6, 10));
         return;
       }
       // riding: glued to the seat
       this.x = v.x;
       this.y = v.y;
+      this.level = v.level;
       this.vx = this.vy = 0;
       return;
     }
@@ -187,7 +189,7 @@ function wander(n: Npc, g: Game, dt: number): void {
     return;
   }
   if (!n.edge) {
-    const hit = g.world.pedNav.nearestEdge(n.x, n.y, 60 * M);
+    const hit = g.world.pedNav.nearestEdge(n.x, n.y, 60 * M, (e) => e.road.level === n.level);
     if (!hit) {
       halt(n, dt);
       return;
@@ -335,7 +337,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
         n.fireIn = g.rng.range(POLICE_FROST.every[0], POLICE_FROST.every[1]);
         const def = getThrower(POLICE_FROST.thrower);
         const lead = d / (def.speed * M);
-        g.shots.fire(def, n.x, n.y, t.x + t.vx * lead, t.y + t.vy * lead, 0, n.id);
+        g.shots.fire(def, n.x, n.y, t.x + t.vx * lead, t.y + t.vy * lead, 0, n.id, n.level);
       }
     } else {
       n.state = 'walk';

@@ -30,12 +30,13 @@ import { StreetLights3D } from './StreetLights3D';
 import { TOUCH_FIRST } from '../../core/Device';
 import type { WorldMap } from '../../world/WorldMap';
 import { S } from './util';
-import type { Ground, Stand } from './util';
-import { Decks } from './Decks';
+import type { Ground, LevelGround, Stand } from './util';
 import type { TileDiag } from '../Diagnostics';
 
 /** Mouse aim and screen prompts are projected at chest height, so pointing at a person hits the person. */
 const AIM_HEIGHT = FROST.chest;
+/** Seconds over which a thing is taken up onto a bridge's deck, or set down from it, where the deck's end and the street do not quite meet. */
+const DECK_EASE = 0.35;
 
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
@@ -90,12 +91,53 @@ export class Scene3D {
   readonly ground: Ground = (x, z) => this.floor ?? this.street(x, z);
   /** A bridge's deck at a point; NaN where there is none. */
   private readonly deckAt: Ground = (x, z) => this.google?.terrain.deckAt(x, z) ?? NaN;
-  /** Who is on a bridge's deck and who on the street under it. */
-  private readonly decks = new Decks(this.street, this.deckAt);
-  /** The world being drawn (its roads tell a bridge's deck from the street). */
-  private world: WorldMap;
-  /** The ground a car or a person stands on: a bridge's deck or the street under it; in a room, its floor. */
-  readonly stand: Stand = (key, x, z) => (this.floor !== null ? this.ground : this.decks.under(key, x, z, this.world));
+  /** What is on a bridge stands on its deck where that has been measured, on the street elsewhere. */
+  private readonly deck: Ground = (x, z) => {
+    const d = this.deckAt(x, z);
+    return d === d ? d : this.street(x, z);
+  };
+  /** The ground the viewer's hero stands on this frame (a bridge's deck, when they are on one): what the screen's points are measured over. */
+  private under: Ground = this.ground;
+  /** The ground of a level, for what has no body to be taken up or set down (smoke, a tyre's mark, a ball of snow in the air); in a room, its floor. */
+  private readonly levelGround: LevelGround = (level) => (level && this.floor === null ? this.deck : this.ground);
+  /**
+   * How far up onto a deck each thing that is on one, or has just left one, is drawn (0 the
+   * street, 1 the deck), and when it was last asked: where a deck's end and the street do
+   * not quite meet, it is taken up or set down over `DECK_EASE` seconds, never in one frame.
+   */
+  private readonly lift = new WeakMap<object, { w: number; at: number }>();
+  /** The frame's time (s), for `lift`. */
+  private now = 0;
+  /**
+   * The ground a car or a person stands on: a bridge's deck or the street under it, as the
+   * simulation says (`Entity.level`: the view never guesses); in a room, its floor.
+   */
+  readonly stand: Stand = (on) => {
+    if (this.floor !== null) return this.ground;
+    let l = this.lift.get(on);
+    if (!l) {
+      if (!on.level) return this.street;
+      // first seen on a deck: it is on it
+      this.lift.set(on, (l = { w: 1, at: this.now }));
+    }
+    const to = on.level > 0 ? 1 : 0;
+    if (l.w !== to) {
+      const step = (this.now - l.at) / DECK_EASE;
+      l.w = to ? Math.min(1, l.w + step) : Math.max(0, l.w - step);
+    }
+    l.at = this.now;
+    const w = l.w;
+    if (w === 1) return this.deck;
+    if (w === 0) {
+      this.lift.delete(on);
+      return this.street;
+    }
+    return (x, z) => {
+      const s = this.street(x, z),
+        d = this.deckAt(x, z);
+      return d === d ? s + (d - s) * w : s;
+    };
+  };
 
   /**
    * The browser took the graphics away (a phone, the page long in the background): what
@@ -108,7 +150,6 @@ export class Scene3D {
     hudCanvas: HTMLCanvasElement,
     world: WorldMap,
   ) {
-    this.world = world;
     this.lamps = new StreetLights3D(world);
     this.beams = new HeadLights3D();
     this.canvas = document.createElement('canvas');
@@ -167,7 +208,7 @@ export class Scene3D {
   // -------------------------------------------------------------- projection
   /** World px (+ metres above the ground) → CSS pixels on screen; points behind the camera are nowhere on screen. */
   toScreen(wx: number, wy: number, above = 0): Vec2 {
-    const v = this.v3.set(wx * S, this.ground(wx * S, wy * S) + above, wy * S).project(this.camera);
+    const v = this.v3.set(wx * S, this.under(wx * S, wy * S) + above, wy * S).project(this.camera);
     if (v.z > 1) return { x: -1e5, y: -1e5 };
     return { x: (v.x * 0.5 + 0.5) * this.viewW, y: (-v.y * 0.5 + 0.5) * this.viewH };
   }
@@ -189,7 +230,7 @@ export class Scene3D {
     let x = c.x,
       z = c.z;
     for (let i = 0; i < 3; i++) {
-      const t = Math.max(0, (this.ground(x, z) + above - c.y) / dy);
+      const t = Math.max(0, (this.under(x, z) + above - c.y) / dy);
       x = c.x + dx * t;
       z = c.z + dz * t;
     }
@@ -313,11 +354,12 @@ export class Scene3D {
 
     // the view's rig places the camera, on the ground of what it follows
     const c = this.camera;
-    this.world = me.g.world;
     const p0 = me.player,
       focus = p0.vehicle ?? p0;
-    // the hero keeps one state in their car and out of it: getting out on a bridge leaves them on it
-    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.stand(p0, focus.rx(alpha) * S, focus.ry(alpha) * S) }, this.rig);
+    this.now = performance.now() / 1000;
+    // on the deck or the street its hero, or their car, is on
+    this.under = this.stand(focus);
+    CAMERA_RIGS[view.rig]({ me, alpha, view, camera: c, ground: this.under }, this.rig);
     this.rise(c.position.y - this.ground(c.position.x, c.position.z));
     if (here && this.floor !== null) {
       const head = keepCameraIn(here, this.floor, c, p0.rx(alpha) * S, this.floor + 1.6, p0.ry(alpha) * S);
@@ -333,13 +375,13 @@ export class Scene3D {
     const p = me.player;
     const fx = p.vehicle ? p.vehicle.rx(alpha) : p.rx(alpha),
       fy = p.vehicle ? p.vehicle.ry(alpha) : p.ry(alpha);
-    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand, c);
+    this.actors.sync(me, alpha, me.g.uiTime, me.g.clock.lights > 0.5, this.ground, this.stand, this.levelGround, c);
     // the cars found lit light the city ahead of them (in a room there is no city)
     this.beams.update(this.actors.beams, here ? 0 : this.actors.beamCount, c.position.x, c.position.z, this.renderer);
     this.tags.sync(me, alpha, this.actors.space, this.stand);
-    this.fx.sync(me.g.fx, this.ground);
-    this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
-    this.frost.sync(me, alpha, me.g.uiTime, this.ground, this.actors.space);
+    this.fx.sync(me.g.fx, this.levelGround);
+    this.water.sync(me.g, alpha, me.g.uiTime, this.levelGround, this.actors.space);
+    this.frost.sync(me, alpha, me.g.uiTime, this.levelGround, this.actors.space);
     this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c, this.fog.far);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);

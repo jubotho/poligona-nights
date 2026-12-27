@@ -29,10 +29,9 @@ export type TerrainCfg = typeof GOOGLE_3D.terrain;
  * player has moved on to a new step. The image moves in whole steps, so every
  * measurement lands on the same cells. Turning it into ground (groundImage.ts: roofs and
  * crowns cut out, parked cars planed off, holes filled, ripples smoothed) runs in a
- * worker (terrainWorker.ts), so the game never waits for it. A bridge's deck is kept
- * apart from the ground under it (`deckAt`, deckImage.ts): who stands on which is the
- * view's to tell (Decks.ts); on the page only where
- * there is no worker. Nothing of it is stored: it lives in memory while the city is on
+ * worker (terrainWorker.ts), so the game never waits for it; on the page only where
+ * there is no worker. A bridge's deck is kept apart from the ground under it (`deckAt`,
+ * deckImage.ts): who stands on which the simulation says (`Entity.level`, world/Decks.ts). Nothing of it is stored: it lives in memory while the city is on
  * screen.
  */
 export class TerrainMap {

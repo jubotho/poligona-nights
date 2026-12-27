@@ -13,8 +13,12 @@ import { Vehicle } from '../entities/Vehicle';
 import { airborne, heightOf, sameLevel } from '../entities/flight';
 import { aloft, heightOver } from '../entities/parachute';
 import { PLANES } from '../data/planes';
-import type { Building } from '../world/OsmParser';
+import { DECKS } from '../data/decks';
+import type { DeckCell } from '../world/Decks';
 import type { Contact } from '../world/WorldMap';
+
+/** What a car is said to have hit when a deck's parapet or abutment stopped it (one knock, as with a building). */
+const DECK_WALL = {};
 
 export interface Manifold {
   nx: number;
@@ -36,6 +40,8 @@ export interface Box {
  *  - circle vs building polygons (closest-point, sliding) for people,
  *  - three circles per car vs building polygons with rigid-body impulses
  *    (a trailer only follows its tractor: systems/Hitches.ts),
+ *  - who is on a bridge's deck and who under it (`level`, world/Decks.ts): the two never
+ *    meet, a deck's parapet holds what is on it, its abutment keeps out what is under,
  *  - OBB vs OBB (separating axis theorem) for car-vs-car impulses,
  *  - people out of standing cars (moving cars pass through them: nobody gets hurt),
  *  for every player (`g.slots`) alike.
@@ -84,7 +90,11 @@ export class PhysicsSystem {
     // ---- people
     for (const s of g.slots) {
       const p = s.player;
-      if (p.vehicle) continue;
+      if (p.vehicle) {
+        // riding: on the level the car is on
+        p.level = p.vehicle.level;
+        continue;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       this.circleVsWorld(p, heightOver(p));
@@ -131,7 +141,7 @@ export class PhysicsSystem {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
         this.circleVsWorld(hero, heightOver(hero));
-        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && v.level === hero.level && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
         this.keepInside(hero);
       }
       for (const v of cars) if (v.driver === 'player') this.keepInside(v);
@@ -147,6 +157,7 @@ export class PhysicsSystem {
    * the two cannot drift apart; `cars` in the order of their ids.
    */
   private moveCars(cars: readonly Vehicle[], dt: number): void {
+    const decks = this.g.world.decks;
     for (const v of cars) {
       if (!v.alive || v.towedById) continue; // trailers follow their tractor
       // a plane up in the air never sleeps, however still: it has to come down
@@ -163,7 +174,10 @@ export class PhysicsSystem {
       if (v.ice && !v.flight) v.spin += this.g.ice.twist(v.x, v.y, Math.hypot(v.vx, v.vy)) * dt;
       v.update(dt);
       if (v.flight?.landed) this.touchdown(v);
-      this.vehicleVsWorld(v);
+      // a plane keeps to the ground: no deck is its runway
+      const near = decks.count && !v.flight ? decks.near(v.x, v.y) : undefined;
+      if (near || v.level) this.keepLevel(v, near, DECKS.kerb * M);
+      this.vehicleVsWorld(v, near);
     }
   }
 
@@ -196,8 +210,21 @@ export class PhysicsSystem {
     }
   }
 
+  /**
+   * The level of a thing after its move this step: off a deck past the deck's end (or
+   * where none is near), onto one where it crossed the deck's end inwards within `margin`
+   * of the road's edge. `near`: what of the decks is near it.
+   */
+  private keepLevel(e: { level: number; x: number; y: number; px: number; py: number }, near: DeckCell | undefined, margin: number): void {
+    const decks = this.g.world.decks;
+    if (e.level > 0) e.level = decks.stay(near, e.level, e.x, e.y);
+    if (near) e.level = decks.enter(near, e.level, e.px, e.py, e.x, e.y, margin);
+  }
+
   /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
   private surfaceAt(v: Vehicle): number {
+    // a bridge's deck is a road, whatever lies under it
+    if (v.level > 0) return 1;
     const ground = this.g.world.groundAt(v.x, v.y);
     return ground === 'road' || ground === 'parking' || ground === 'commercial' || ground === 'industrial' || ground === 'plaza' || ground === 'ground' ? 1 : 0.7;
   }
@@ -232,15 +259,21 @@ export class PhysicsSystem {
   }
 
   /** `above`: how high over the ground the body is (m, under a parachute): what stands lower is passed over. */
-  private circleVsWorld(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }, above = 0): void {
+  private circleVsWorld(e: { indoor: string; level: number; x: number; y: number; px: number; py: number; vx: number; vy: number; radius: number }, above = 0): void {
     // in a room its walls hold you, not the building's
     if (e.indoor) {
       this.g.rooms.collide(e);
       return;
     }
+    const world = this.g.world;
+    const decks = world.decks;
+    // under a parachute nothing of a bridge is met: it comes down where it comes down
+    const near = decks.count && above === 0 ? decks.near(e.x, e.y) : undefined;
+    if (near || e.level) this.keepLevel(e, near, DECKS.out * M);
+    above += e.level * DECKS.clear;
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
-      if (!this.g.world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
+      if (!(near && decks.wall(near, e.level, e.x, e.y, e.radius, DECKS.out * M, c)) && !world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
       e.x += c.nx * c.depth;
       e.y += c.ny * c.depth;
       const vn = e.vx * c.nx + e.vy * c.ny;
@@ -258,8 +291,11 @@ export class PhysicsSystem {
     v.spin += ((rx * ny - ry * nx) * j) / v.inertia;
   }
 
-  private vehicleVsWorld(v: Vehicle): void {
+  private vehicleVsWorld(v: Vehicle, near: DeckCell | undefined): void {
     const g = this.g;
+    const decks = g.world.decks;
+    // what is mapped under a deck is passed over, as lower buildings are by a plane
+    const above = heightOf(v) / M + v.level * DECKS.clear;
     const c = this.contact;
     const r = v.halfW;
     const d = v.halfL - v.halfW;
@@ -270,7 +306,9 @@ export class PhysicsSystem {
       for (let k = -1; k <= 1; k++) {
         const ox = cos * d * k,
           oy = sin * d * k;
-        if (!g.world.circleVsBuildings(v.x + ox, v.y + oy, r, c, heightOf(v) / M)) continue;
+        // a deck's parapet or abutment first, then the buildings
+        if (near && decks.wall(near, v.level, v.x + ox, v.y + oy, r, DECKS.kerb * M, c)) c.building = null;
+        else if (!g.world.circleVsBuildings(v.x + ox, v.y + oy, r, c, above)) continue;
         any = true;
         v.x += c.nx * c.depth;
         v.y += c.ny * c.depth;
@@ -292,7 +330,7 @@ export class PhysicsSystem {
         const rt = rx * ty - ry * tx;
         const jt = clamp(-vt / (invM + rt * rt * invI), -0.22 * j, 0.22 * j);
         this.impulse(v, jt, tx, ty, rx, ry);
-        this.reportHit(v, c.building, -vn);
+        this.reportHit(v, c.building ?? DECK_WALL, -vn);
         this.impactFx(v, -vn, v.x + rx, v.y + ry, Math.atan2(c.ny, c.nx), Math.abs(vt) > 3 * M);
         if (this.mode === 'world') {
           const safe = spared(v, g.time);
@@ -306,9 +344,9 @@ export class PhysicsSystem {
   }
 
   /** Multiple impulses against the same obstacle can belong to a single knock. */
-  private readonly hits = new WeakMap<Vehicle, WeakMap<Vehicle | Building, number>>();
+  private readonly hits = new WeakMap<Vehicle, WeakMap<object, number>>();
 
-  private reportHit(car: Vehicle, obstacle: Vehicle | Building | null, speed: number, rammed = false): void {
+  private reportHit(car: Vehicle, obstacle: object | null, speed: number, rammed = false): void {
     if (this.mode !== 'world' || !obstacle || speed < 2.5 * M) return;
     const driver = this.g.driverOf(car);
     if (!driver) return;
@@ -327,14 +365,15 @@ export class PhysicsSystem {
     const g = this.g;
     if (this.mode === 'replay') return;
     const ms = speed / M;
-    if (scraping && ms < 2.5 && g.fx.rng.chance(0.3)) g.fx.spark(x, y, angle, 1, 5, 1.2);
+    const fx = g.fx.on(v.level);
+    if (scraping && ms < 2.5 && fx.rng.chance(0.3)) fx.spark(x, y, angle, 1, 5, 1.2);
     if (ms < 2.5 || v.impactCooldown > 0) return;
     v.impactCooldown = 0.18;
     const k = clamp(ms / 16, 0.15, 1);
     const soft = softKnock(v, other);
-    if (!soft) g.fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
-    if (ms > 7 && !soft) g.fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
-    if (ms > 9 && !soft) g.fx.glass(x, y, 5);
+    if (!soft) fx.spark(x, y, angle, Math.round(4 + k * 12), 6 + k * 10, 1.1);
+    if (ms > 7 && !soft) fx.debris(x, y, Math.round(k * 5), '#3a3a40', 6);
+    if (ms > 9 && !soft) fx.glass(x, y, 5);
     g.audio.crash(k, x, y);
     if (this.mode === 'live') {
       this.onKnock?.(x, y);
@@ -510,7 +549,7 @@ export class PhysicsSystem {
       this.nearN.length = 0;
       g.npcGrid.queryRadius(n.x, n.y, n.radius * 2.2, this.nearN);
       for (const o of this.nearN) {
-        if (o.id <= n.id || !o.active || o.indoor !== n.indoor) continue;
+        if (o.id <= n.id || !o.active || o.indoor !== n.indoor || o.level !== n.level) continue;
         const dx = o.x - n.x,
           dy = o.y - n.y;
         const d = Math.hypot(dx, dy),
@@ -524,7 +563,7 @@ export class PhysicsSystem {
       }
       for (const s of g.slots) {
         const p = s.player;
-        if (p.vehicle || p.dead || n.indoor !== p.indoor) continue;
+        if (p.vehicle || p.dead || n.indoor !== p.indoor || n.level !== p.level) continue;
         const dx = n.x - p.x,
           dy = n.y - p.y;
         const d = Math.hypot(dx, dy),
@@ -546,7 +585,7 @@ export class PhysicsSystem {
       if (p.vehicle || p.dead) continue;
       for (let j = i + 1; j < slots.length; j++) {
         const o = slots[j]!.player;
-        if (o.vehicle || o.dead || o.indoor !== p.indoor) continue;
+        if (o.vehicle || o.dead || o.indoor !== p.indoor || o.level !== p.level) continue;
         const dx = o.x - p.x,
           dy = o.y - p.y;
         const d = Math.hypot(dx, dy),
@@ -573,11 +612,11 @@ export class PhysicsSystem {
       if (v.driver !== 'player') {
         this.nearN.length = 0;
         g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
-        for (const n of this.nearN) if (n.active && !n.indoor) this.pushOut(v, n);
+        for (const n of this.nearN) if (n.active && !n.indoor && n.level === v.level) this.pushOut(v, n);
       }
       for (const s of g.slots) {
         const p = s.player;
-        if (!p.vehicle && !p.dead && !p.indoor && !aloft(p)) this.pushOut(v, p);
+        if (!p.vehicle && !p.dead && !p.indoor && p.level === v.level && !aloft(p)) this.pushOut(v, p);
       }
     }
   }

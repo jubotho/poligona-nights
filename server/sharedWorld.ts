@@ -125,7 +125,7 @@ export class SharedWorld {
     this.game.sights.load(SIGHTS, world.roads);
     this.told = this.game.sights.tell();
     this.game.achievements.warm();
-    this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius)]));
+    this.game.bus.on('EXPLOSION', (e) => this.news.booms.push([Math.round(e.x), Math.round(e.y), Math.round(e.radius), e.level]));
     this.game.fx.onPopup = (p) => this.news.pops.push([p.text, Math.round(p.x), Math.round(p.y), p.color, p.size]);
     this.metrics = new Metrics(this.game, watchGame(this.game));
   }

@@ -33,6 +33,12 @@ export abstract class Entity {
    * `entities/ownership.ts`.
    */
   owner = 0;
+  /**
+   * The level it is on: 0 the ground, 1 and up the deck of a bridge (`Road.level`). Things
+   * of two levels never meet: one is over the other. Kept by the physics (`world/Decks.ts`):
+   * a deck is come onto and left at its ends.
+   */
+  level = 0;
   /** The room it is in (data/interiors.ts), '' out in the street. Only things in the same place meet or see each other. */
   indoor = '';
 

@@ -119,7 +119,7 @@ export class FireBrigade {
       const away = (c.x - hit.x) * e.dirX + (c.y - hit.y) * e.dirY < 0;
       if (away && e.road.oneway && tries < 20) continue;
       const toward = away && !e.road.oneway ? Math.PI : 0;
-      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward);
+      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { level: e.road.level });
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.sirenOn = true;

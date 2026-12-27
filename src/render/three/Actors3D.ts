@@ -40,7 +40,7 @@ import { Batches } from './Batches';
 import { BuildPace, rest, Sight, Stage } from './Stage';
 import { plateFar, plateMaterial } from './carLook';
 import { S } from './util';
-import type { Ground, Stand } from './util';
+import type { Ground, LevelGround, Stand } from './util';
 import { DentPresser } from './DentPresser';
 import type { Beam } from './HeadLights3D';
 import { DentedBody } from './DentedBody';
@@ -195,7 +195,7 @@ export class Actors3D {
    * what `stand` says (a bridge's deck or the street under it). `camera` is placed already: what it does not see is
    * hidden, and costs the frame no more than finding that out.
    */
-  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand, camera: THREE.Camera): void {
+  sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand, on: LevelGround, camera: THREE.Camera): void {
     const sight = this.sight.from(camera, this.seenTo);
     const eye = camera.getWorldPosition(this.eyeAt);
     const view = me.camera.viewBounds(40 * 14);
@@ -244,7 +244,7 @@ export class Actors3D {
         view3 = this.rebuildVehicle(v, view3);
       // ---- what a car near is and where, in the camera's sight or not: its lights reach into sight, what falls
       // off it lies on the road when the player turns round
-      const under = stand(v, x * S, y * S);
+      const under = stand(v);
       if (this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under)) view3.fresh = false;
       // what moves in itself, and whose rider may be drawn real
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
@@ -258,14 +258,15 @@ export class Actors3D {
           pressed = true;
           view3.dented ??= this.dentable(view3, v);
           // a part that goes while the car is near falls on the road; a car first met without it drops nothing
-          for (const shed of view3.dented.show(v.dents, v.parts, view3.sheds)) this.debris.add(shed, view3.group, v.vx * S, v.vy * S);
+          for (const shed of view3.dented.show(v.dents, v.parts, view3.sheds)) this.debris.add(shed, view3.group, v.vx * S, v.vy * S, v.level);
           // its lamps and plates went with the metal under them
           view3.fresh = false;
         }
       }
       if (v.dentRev === view3.dentRev) view3.sheds = true;
       if (this.debris.count && (v.vx !== 0 || v.vy !== 0) && !airborne(v)) {
-        const k = (this.kickers[nkick++] ??= { x: 0, z: 0, vx: 0, vz: 0, r: 0 });
+        const k = (this.kickers[nkick++] ??= { x: 0, z: 0, vx: 0, vz: 0, r: 0, level: 0 });
+        k.level = v.level;
         k.x = x * S;
         k.z = y * S;
         k.vx = v.vx * S;
@@ -318,7 +319,7 @@ export class Actors3D {
       view3.fresh = true;
     }
     this.debris.group.visible = !this.space;
-    this.debris.update(dt, ground, this.kickers, nkick);
+    this.debris.update(dt, on, this.kickers, nkick);
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => this.dropVehicle(view3));
@@ -350,7 +351,7 @@ export class Actors3D {
       const down = fl?.phase === 'slide' || fl?.phase === 'lie';
       // frozen: an ice statue, the pose held as it was
       const iced = n.frost.frozen > 0;
-      const feet = stand(n, x * S, y * S)(x * S, y * S) + n.z * S;
+      const feet = stand(n)(x * S, y * S) + n.z * S;
       // an officer's frost in their hand
       const held = !fl && this.throwers.busy(n) ? this.arms(n, me, x, y, feet, n.rangle(alpha), REAL_PEOPLE.scale, null) : null;
       posePerson(pv, x, y, n.rangle(alpha), { walkPhase: n.walkPhase, moving: !fl && !iced && Math.hypot(n.vx, n.vy) > 6, lying: down, air: n.z > 0 || iced, ...(held ? { arms: held.motion.pose } : {}) });
@@ -434,7 +435,7 @@ export class Actors3D {
         continue;
       }
       const fl = this.flung(s, p.fling?.phase, time);
-      const feet = stand(p, x * S, y * S)(x * S, y * S) + p.rz(alpha) * S;
+      const feet = stand(p)(x * S, y * S) + p.rz(alpha) * S;
       const held = armed ? this.arms(s, me, x, y, feet, p.rangle(alpha), REAL_PEOPLE.scale, null) : null;
       posePerson(pv, x, y, p.rangle(alpha), { walkPhase: p.walkPhase, moving: p.moving, lying: p.dead || fl?.phase === 'slide' || fl?.phase === 'lie', air: p.airborne, ...(held ? { arms: held.motion.pose } : {}) });
       if (this.space) pv.inner.scale.multiplyScalar(INDOOR_SCALE);

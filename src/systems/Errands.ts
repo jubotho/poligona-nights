@@ -104,7 +104,7 @@ function route(v: Vehicle, g: Game, b: VehicleBrain): boolean {
   let job = asked.get(v);
   if (!job) {
     const nav = g.world.nav;
-    const from = junctionAhead(v, g) ?? nav.nearestCore(v.x, v.y, 90 * M);
+    const from = junctionAhead(v, g) ?? nav.nearestOn(v.level, v.x, v.y, 90 * M) ?? nav.nearestCore(v.x, v.y, 90 * M);
     const to = nav.nearestCore(b.goalX, b.goalY, 120 * M);
     if (!from || !to) {
       b.path.length = 0;
@@ -124,7 +124,7 @@ function route(v: Vehicle, g: Game, b: VehicleBrain): boolean {
 
 /** The end of the street a car is on that lies ahead of it, as a driver in no hurry goes (null off the streets). */
 function junctionAhead(v: Vehicle, g: Game): NavNode | null {
-  const hit = g.world.nav.nearestEdge(v.x, v.y, 30 * M, (e) => e.from.core && e.to.core);
+  const hit = g.world.nav.nearestEdge(v.x, v.y, 30 * M, (e) => e.road.level === v.level && e.from.core && e.to.core);
   if (!hit) return null;
   return hit.edge.dirX * Math.cos(v.angle) + hit.edge.dirY * Math.sin(v.angle) >= 0 ? hit.edge.to : hit.edge.from;
 }

@@ -41,7 +41,7 @@ export class Hitches {
     const tows = tractor.def.tows;
     if (!tows) return null;
     const p = Hitches.trailerSpot(tractor.def, tractor.x, tractor.y, tractor.angle)!;
-    const trailer = this.g.spawnVehicle(tows.trailer, p.x, p.y, tractor.angle);
+    const trailer = this.g.spawnVehicle(tows.trailer, p.x, p.y, tractor.angle, { level: tractor.level });
     tractor.trailerId = trailer.id;
     trailer.towedById = tractor.id;
     return trailer;
@@ -123,6 +123,8 @@ export class Hitches {
     t.braking = tractor.braking;
     t.hauled = tractor.driver !== 'none';
     t.persistent = tractor.persistent;
+    // on the deck its tractor is on: where the two change level the deck meets the ground
+    t.level = tractor.level;
     t.x = x;
     t.y = y;
     t.angle = t.angle + da;

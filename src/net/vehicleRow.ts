@@ -1,5 +1,5 @@
 import type { Vehicle } from '../entities/Vehicle';
-import { VF } from './protocol';
+import { VF, VF_LEVEL_SHIFT } from './protocol';
 import type { VehicleRow } from './protocol';
 import { r1, r3, r5 } from './round';
 
@@ -25,7 +25,8 @@ export function vehicleFlags(v: Vehicle): number {
     (v.input.handbrake ? VF.handbrake : 0) | (v.hornTimer > 0 ? VF.horn : 0) | (v.parked ? VF.parked : 0) |
     (v.playerOwned ? VF.playerOwned : 0) | (f === 'police' ? VF.police : 0) | (f === 'gang' ? VF.crew : 0) |
     (v.driver === 'ai' ? VF.ai : 0) | (v.persistent ? VF.persistent : 0) | (v.input.throttle > 0.05 ? VF.throttle : 0) |
-    (v.input.throttle < -0.05 ? VF.reverse : 0) | (v.fallen ? VF.fallen : 0) | (v.hose?.on ? VF.spray : 0) | (v.wreck && v.fire > 0 ? VF.burning : 0)
+    (v.input.throttle < -0.05 ? VF.reverse : 0) | (v.fallen ? VF.fallen : 0) | (v.hose?.on ? VF.spray : 0) | (v.wreck && v.fire > 0 ? VF.burning : 0) |
+    (v.level << VF_LEVEL_SHIFT)
   );
 }
 

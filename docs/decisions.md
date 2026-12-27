@@ -14,6 +14,23 @@ the repository is public.
 
 ## 2026-12-28
 
+**A bridge is a level of its own, first on mp.poligona.net.** The owner drove into бул.
+„Брюксел“'s viaduct instead of onto it, and on a bridge hit cars that were under it: "защо
+мога да влизам ВЪВ мостовете, а не отгоре?… кола ПОД моста мога да я ударя докато съм ВЪРХУ
+моста и се вижда все едно се удрям във въздуха". The game had no levels at all: every street
+that ran under a bridge was joined to it as a junction (280 such in the city, 39 in the
+district), collisions were flat, and only the view guessed who was on a deck. Of the
+solutions proposed (levels in the map, levels for every car and person, parapets, effects
+on the deck) the owner said: "направи всичко на mp.poligona.net и бъди много внимателен да не
+счупиш performance-а на играта; дори докато работиш по това виж как да подобриш афектираните
+места". So it goes to the branch `multiplayer` and waits there for the owner's word. What
+it costs was measured: one lookup of about 15 ns a moving thing a step away from bridges,
+about 0.1 µs on one, the server's step unchanged (0.57 ms at the middle with six players,
+before and after). Before it is merged into `main` the city's map has to be baked again and
+pushed (`npm run bake-map -- --area city`, `npm run push-map`): the levels are in the bake,
+and on the old one every car stays on the ground. Tunnels and footbridges are left as they
+were (debt).
+
 **The game has a Discord, and its news go there by themselves.** The owner made the server
 "poligona.net" on a friend's advice, "в който да се коментират неща и да си лафим и да пиша какво
 е новото", and said yes to both offers: what is new goes into its channel `#новини` once a day in

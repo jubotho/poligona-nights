@@ -77,6 +77,7 @@ export class PlayerLife {
     // out of hospital or the station warm again
     p.frost = newFrost();
     p.place(spot.x, spot.y, spot.angle);
+    p.level = 0;
     this.downKind = '';
     s.wanted.clear();
     // the heat goes home, the crews chasing this player lose interest

@@ -9,7 +9,7 @@ import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { r1, r3 } from './round';
 import { vehicleRow } from './vehicleRow';
-import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT } from './protocol';
+import { NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT } from './protocol';
 import { wearWord } from '../data/clothes';
 import type { Wear } from '../data/clothes';
 import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
@@ -22,7 +22,7 @@ export { vehicleFlags, vehicleRow } from './vehicleRow';
 /** What happened in the world since the last snapshot, the same for everyone. */
 export interface WorldNews {
   cues: Cue[];
-  booms: [number, number, number][];
+  booms: [number, number, number, number][];
   pops: [string, number, number, string, number][];
 }
 
@@ -107,7 +107,7 @@ export class Snapshots {
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
-      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (o.eating.bubble ? PF.bubble : 0) | (flingCode(h.fling) << PF_FLING_SHIFT);
+      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (o.eating.bubble ? PF.bubble : 0) | (h.level << PF_LEVEL_SHIFT) | (flingCode(h.fling) << PF_FLING_SHIFT);
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam, o.eating.told]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
@@ -166,7 +166,7 @@ export class Snapshots {
       if (this.shotsTold.has(o.id) || Math.abs(o.x - x) > reach || Math.abs(o.y - y) > reach) continue;
       this.shotsTold.add(o.id);
       // where it is now, so its time is now (a browser flies it on from there by how late it heard)
-      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(g.time), o.byNpc ? -o.byNpc : o.by]);
+      shots.push([o.id, o.def.id, r1(o.x), r1(o.y), r1(o.z), r1(o.vx), r1(o.vy), r1(o.vz), r3(g.time), o.byNpc ? -o.byNpc : o.by, o.level]);
     }
     const ended = new Set<number>();
     for (const e of g.shots.ended) {
@@ -191,7 +191,7 @@ export class Snapshots {
   private npcRow(o: Npc, s: Slot): NpcRow {
     const flags =
       (Math.hypot(o.vx, o.vy) > 0.3 * M ? NF.moving : 0) | (o.fading ? NF.fading : 0) | (o.hails === s.id ? NF.hailsYou : 0) |
-      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (o.armed > 0 ? NF.armed : 0) | (flingCode(o.fling) << NF_FLING_SHIFT);
+      (o.type.faction === 'police' ? NF.police : 0) | (Math.hypot(o.vx, o.vy) > 3 * M ? NF.running : 0) | (o.armed > 0 ? NF.armed : 0) | (o.level << NF_LEVEL_SHIFT) | (flingCode(o.fling) << NF_FLING_SHIFT);
     return [o.id, r1(o.x), r1(o.y), r3(o.angle), flags, o.vehicle?.id ?? 0, o.indoor, r1(o.z), iceCoarse(o.frost)];
   }
 
@@ -218,7 +218,7 @@ export class Snapshots {
     const m = s.messages;
     const now = g.uiTime;
     const me: Me = {
-      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0)],
+      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0), h.level],
       life: [Math.round(h.health), h.dead ? 1 : 0, r3(h.deadTime), r3(h.hurtFlash), r3(h.invuln), h.cash],
       frost: [iceCode(h.frost), r3(h.frost.immune)],
       arms: [s.arsenal.held, s.arsenal.load],

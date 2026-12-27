@@ -37,7 +37,7 @@ export interface GameEvents {
   /** The police lost the player: they got away from `level` stars. */
   POLICE_ESCAPED: { level: number };
   /** A car blew up. */
-  EXPLOSION: { x: number; y: number; radius: number; byPlayer: boolean };
+  EXPLOSION: { x: number; y: number; radius: number; byPlayer: boolean; level: number };
   PLAYER_DIED: { cause: string };
   PLAYER_BUSTED: Record<string, never>;
   PLAYER_RESPAWNED: Record<string, never>;

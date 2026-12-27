@@ -46,8 +46,8 @@ export const airborne = (v: Vehicle): boolean => !!v.flight && v.flight.z > 0;
 /** Its height above the ground (px); 0 for anything that does not fly. */
 export const heightOf = (v: Vehicle): number => v.flight?.z ?? 0;
 
-/** Two vehicles that can touch: not one flying over the other. */
-export const sameLevel = (a: Vehicle, b: Vehicle): boolean => Math.abs(heightOf(a) - heightOf(b)) < 3 * M;
+/** Two vehicles that can touch: not one flying over the other, nor one on a bridge's deck and one under it. */
+export const sameLevel = (a: Vehicle, b: Vehicle): boolean => a.level === b.level && Math.abs(heightOf(a) - heightOf(b)) < 3 * M;
 
 /** The stall speed (m/s). */
 export const stallSpeed = (v: Vehicle): number => (v.def.plane!.rotate / 3.6) * PLANES.stall;

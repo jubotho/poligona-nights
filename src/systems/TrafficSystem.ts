@@ -332,7 +332,7 @@ export class TrafficSystem {
       const angle = Math.atan2(e.dirY, e.dirX);
       const behind = Hitches.trailerSpot(def, x, y, angle);
       if (behind && (!this.clearAt(behind.x, behind.y, 7 * M) || (!initial && g.anyoneSees(behind.x, behind.y, 8 * M)))) continue;
-      const v = g.spawnVehicle(def.id, x, y, angle);
+      const v = g.spawnVehicle(def.id, x, y, angle, { level: e.road.level });
       v.driver = 'ai';
       v.driverType = def.driver;
       v.brain = makeBrain('traffic');
@@ -411,7 +411,7 @@ export class TrafficSystem {
     const g = this.g;
     let p = v.localToWorld(0.1 * v.halfL, -(v.halfW + 0.7 * M));
     if (g.world.isInsideBuilding(p.x, p.y)) p = v.localToWorld(0.1 * v.halfL, v.halfW + 0.7 * M);
-    const npc = g.spawnNpc(v.driverType || v.def.driver, p.x, p.y, { angle: v.angle });
+    const npc = g.spawnNpc(v.driverType || v.def.driver, p.x, p.y, { angle: v.angle, beside: v });
     v.driver = 'none';
     if (v.brain?.kind === 'pursuit') {
       // a pulled-out officer keeps chasing on foot
@@ -431,7 +431,7 @@ export class TrafficSystem {
       const b = v.brain;
       for (let i = 1; i < b.crewLeft; i++) {
         const p = v.localToWorld(-0.3 * v.halfL, (i % 2 ? 1 : -1) * (v.halfW + 0.7 * M));
-        const npc = g.spawnNpc(v.def.crew[i % v.def.crew.length] ?? v.def.driver, p.x, p.y, { angle: v.angle });
+        const npc = g.spawnNpc(v.def.crew[i % v.def.crew.length] ?? v.def.driver, p.x, p.y, { angle: v.angle, beside: v });
         npc.tag = v.tag;
         npc.owner = v.owner;
       }
@@ -458,7 +458,7 @@ export class TrafficSystem {
       const c = Math.cos(v.angle),
         s = Math.sin(v.angle);
       for (const n of this.g.npcGrid.queryRadius(v.x + c * ahead * 0.5, v.y + s * ahead * 0.5, ahead * 0.5 + side * M)) {
-        if (!n.active || n.vehicle || n.indoor !== '' || n.brain !== 'civilian' || n.state === 'flee') continue;
+        if (!n.active || n.vehicle || n.indoor !== '' || n.level !== v.level || n.brain !== 'civilian' || n.state === 'flee') continue;
         const along = (n.x - v.x) * c + (n.y - v.y) * s;
         const across = -(n.x - v.x) * s + (n.y - v.y) * c;
         // away from the nearest point of the car's way

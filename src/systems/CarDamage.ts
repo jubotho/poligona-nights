@@ -75,7 +75,7 @@ export class CarDamage {
     v.sirenOn = false;
     v.chainTimer = -1;
     v.wreckTime = 0;
-    this.blast(v.x, v.y, BLAST_RADIUS, by, byPlayer);
+    this.blast(v.x, v.y, BLAST_RADIUS, by, byPlayer, v.level);
     g.broadcast('VEHICLE_DESTROYED', { vehicle: v, byPlayer, by: by?.id ?? 0 });
     if (by) by.reportCrime('vehicle_destroyed', v.x, v.y);
   }
@@ -85,16 +85,17 @@ export class CarDamage {
    * which may go up in turn. People only get a fright: they run (PedestrianSystem
    * hears the EXPLOSION), and players on foot are pushed back, unhurt.
    */
-  private blast(x: number, y: number, radius: number, by: Slot | null, byPlayer: boolean): void {
+  private blast(x: number, y: number, radius: number, by: Slot | null, byPlayer: boolean, level: number): void {
     const g = this.g;
-    g.fx.explosionFx(x, y, radius);
+    g.fx.on(level).explosionFx(x, y, radius);
     g.audio.explosion(x, y, clamp(radius / (7 * M), 0.6, 1.3));
     for (const s of g.slots) {
       const pt = s.playerTarget();
       s.camera.addTrauma(clamp01(1.25 - dist(x, y, pt.x, pt.y) / (radius * 4)) * 0.9);
     }
     for (const v of g.vehicleGrid.queryRadius(x, y, radius + 6 * M)) {
-      if (!v.alive || v.wreck) continue;
+      // what is under a bridge, or on it over the blast, is out of it
+      if (!v.alive || v.wreck || v.level !== level) continue;
       const d = Math.max(0, dist(x, y, v.x, v.y) - v.halfW);
       if (d > radius) continue;
       const f = Math.pow(1 - d / radius, 0.7);
@@ -119,13 +120,13 @@ export class CarDamage {
     for (const s of g.slots) {
       const p = s.player;
       const d = dist(x, y, p.x, p.y);
-      if (p.dead || p.vehicle || d >= radius) continue;
+      if (p.dead || p.vehicle || d >= radius || p.level !== level) continue;
       const f = Math.pow(1 - d / radius, 0.7);
       const a = Math.atan2(p.y - y, p.x - x);
       p.knockX += Math.cos(a) * 14 * M * f;
       p.knockY += Math.sin(a) * 14 * M * f;
     }
-    g.broadcast('EXPLOSION', { x, y, radius, byPlayer });
+    g.broadcast('EXPLOSION', { x, y, radius, byPlayer, level });
   }
 
   // -------------------------------------------------------------------- step
@@ -141,7 +142,7 @@ export class CarDamage {
 
   /** `live`: this game decides (a fire burns out into a blast, a wreck sets the next off). */
   private effects(v: Vehicle, dt: number, live: boolean): void {
-    const fx = this.g.fx;
+    const fx = this.g.fx.on(v.level);
     if (v.wreck) {
       v.wreckTime += dt;
       if (live && v.fire > 0) v.fire = Math.max(0, v.fire - dt / FIRE.wreckBurns);

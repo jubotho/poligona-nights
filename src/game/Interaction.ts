@@ -58,7 +58,7 @@ export class Interaction {
   private nearestTalker(maxDist: number): Npc | null {
     const p = this.s.player;
     for (const n of this.s.g.npcGrid.queryRadius(p.x, p.y, maxDist)) {
-      if (n.active && n.indoor === p.indoor && dist(n.x, n.y, p.x, p.y) < maxDist && this.dialogOf(n)) return n;
+      if (n.active && n.indoor === p.indoor && n.level === p.level && dist(n.x, n.y, p.x, p.y) < maxDist && this.dialogOf(n)) return n;
     }
     return null;
   }

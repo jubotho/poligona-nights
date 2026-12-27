@@ -57,8 +57,21 @@
   (`ShotRow`), so of other players it draws the arm coming over but not the wind-up, and a
   blaster in their hands points level: their trigger and how high they look would be two more
   numbers in the player's row.
-- **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
-  the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
+- **Only a bridge cars drive on is a level** (*Levels* in conventions). A footbridge is
+  walked under, never over; a tunnel's street is joined to the streets that cross above it,
+  and what drives through one is drawn on the ground over it; ice on the road, a peel and a
+  pickup lie on the ground and act on every level; whoever comes down from the air over a
+  bridge (a parachute, a throw off a motorbike) lands under it; quest anchors and the
+  people of the pavement keep to the ground, so a bridge has cars and no walkers. How far
+  from its end a deck is shut underneath (`DECKS.abutment`, less where a street runs under
+  sooner) is a guess from the map: the map has no heights.
+- **Two decks one over the other are drawn at one height.** The view keeps one deck height
+  a point (`TerrainMap.deckAt`), so where a bridge of level 2 crosses one of level 1 the
+  things on both stand on whichever was measured. The simulation tells them apart.
+- **A one-way road cut by the map's edge is not in the core.** Where the district's map ends
+  in the middle of a dual carriageway (бул. „Брюксел“'s viaduct), one side only leads out
+  and the other only in: traffic drives them, but a route (GPS, police) cannot be asked to
+  or from a node there and starts from the nearest one it can. The city's map has it whole.
 - **Cutting a part off a body is the page's work.** The dents are pressed in a worker, but
   the parts a crash knocks off are cut out of the body on the page (`DentedBody.recut`), and a
   car that blows up is cut for the road and then built again as a burnt shell (`buildVehicle`):

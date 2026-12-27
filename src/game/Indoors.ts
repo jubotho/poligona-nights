@@ -52,6 +52,7 @@ export class Indoors {
     const first = !this.others(r);
     p.indoor = r.def.id;
     p.place(r.inside.x, r.inside.y, r.inside.angle);
+    p.level = 0;
     p.vx = p.vy = 0;
     p.lookYaw = r.inside.angle;
     p.lookPitch = 0;
@@ -75,6 +76,7 @@ export class Indoors {
     }
     p.indoor = '';
     p.place(r.outside.x, r.outside.y, r.outside.angle);
+    p.level = 0;
     p.vx = p.vy = 0;
     p.lookYaw = r.outside.angle;
     p.lookPitch = 0;
