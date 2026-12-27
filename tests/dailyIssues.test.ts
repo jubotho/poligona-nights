@@ -16,7 +16,7 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
 import { DailyIssues } from '../server/dailyIssues';
-import { BRANCH_EXAMPLE } from '../scripts/writers/daily/brief';
+import { BRANCH_EXAMPLE } from '../scripts/writers/daily/examples';
 import { City } from '../scripts/writers/daily/city';
 import { toIssue } from '../scripts/writers/daily/draft';
 import { playThrough } from '../scripts/writers/daily/play';

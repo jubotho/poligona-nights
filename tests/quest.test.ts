@@ -21,6 +21,7 @@ import type { DialogHost } from '../src/systems/DialogSystem';
 import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
 import { questProblems } from '../src/systems/quest/check';
 import { questWays } from '../src/systems/quest/ways';
+import { EXAMPLES } from '../scripts/writers/daily/examples';
 import { AIRPORTS } from '../src/data/airports';
 import mapArea from '../src/data/mapArea.json';
 import { project, projectBBox } from '../src/world/GeoProjection';
@@ -849,6 +850,50 @@ describe('a quest that branches', () => {
     expect(host.ended[0]!.reward).toBe(100);
   });
 
+  it('ASK_ALL hears everyone in any order, pointing at the nearest left; who is gone has nothing more to say', () => {
+    const people = [{ tag: 'pena', dialog: 'd.pena' }, { tag: 'bobi', dialog: 'd.bobi', note: 'heard_bobi' }, { tag: 'sasho', dialog: 'd.sasho' }];
+    const qs = made(quest('ask', [{ type: 'ASK_ALL', people, text: 'ask them' }, go(1)]));
+    host.entities.set('pena', { exists: true, alive: true, x: 900, y: 0 });
+    host.entities.set('bobi', { exists: true, alive: true, x: 50, y: 0 });
+    host.entities.set('sasho', { exists: true, alive: true, x: 300, y: 0 });
+    expect(qs.marker()).toEqual({ x: 50, y: 0, radius: 0, kind: 'person' });
+    expect([qs.dialogFor('pena'), qs.dialogFor('bobi'), qs.dialogFor('nobody')]).toEqual(['d.pena', 'd.bobi', null]);
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.bobi', outcome: '' });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.bobi', outcome: '' }); // heard twice is heard once
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.active!.facts).toEqual(['heard_bobi']);
+    expect(qs.marker()).toEqual({ x: 300, y: 0, radius: 0, kind: 'person' });
+    host.bus.emit('DIALOG_ENDED', { dialog: 'd.pena', outcome: '' });
+    tick(qs);
+    expect(qs.active!.index).toBe(0);
+    host.entities.delete('sasho');
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+  });
+
+  it('CHOOSE_ONE ends with the one the player talks to, and notes what that one stands for', () => {
+    const pick = quest('pick', [{ type: 'CHOOSE_ONE', people: [{ tag: 'bobi', dialog: 'it.bobi', note: 'right' }, { tag: 'sasho', dialog: 'it.sasho', note: 'wrong' }], text: 'who was it' }], {
+      endings: [{ if: 'right', completeText: 'it was him' }, { if: 'wrong', completeText: 'it was not him' }],
+    });
+    const qs = made(pick);
+    host.entities.set('bobi', { exists: true, alive: true, x: 500, y: 0 });
+    host.entities.set('sasho', { exists: true, alive: true, x: 100, y: 0 });
+    expect(qs.marker()).toEqual({ x: 100, y: 0, radius: 0, kind: 'person' });
+    expect(qs.dialogFor('sasho')).toBe('it.sasho');
+    tick(qs, 60);
+    expect(qs.active, 'it waits for the choice').not.toBeNull();
+    host.bus.emit('DIALOG_ENDED', { dialog: 'it.sasho', outcome: '' });
+    tick(qs);
+    expect(host.said).toBe('it was not him');
+    // each of them is a way through it, and both must be people put in the world, each with a talk of their own
+    const talks = Object.fromEntries(['it.bobi', 'it.sasho'].map((id) => [id, { id, start: 'a', nodes: { a: { speaker: 'andy', text: 'me?' } } }]));
+    expect(questWays(pick, talks).ways.map((w) => [w.who, w.ending])).toEqual([[{ 0: 0 }, 'right'], [{ 0: 1 }, 'wrong']]);
+    expect(questProblems(pick, talks, [['bobi', 'person']])).toEqual(["quests: 'pick' step 0 CHOOSE_ONE: people 'sasho' is nothing put in the world before it"]);
+    const alone = quest('alone', [{ type: 'CHOOSE_ONE', people: [{ tag: 'bobi', dialog: 'it.bobi' }], text: '' }]);
+    expect(questProblems(alone, talks, [['bobi', 'person']])).toEqual(["quests: 'alone' step 0 CHOOSE_ONE: nobody to choose between: two people or more"]);
+  });
+
   it('lists every way through it: the steps played, the answers given, how it ends', () => {
     const { ways, more } = questWays(secret, { ask });
     expect(more).toBe(false);
@@ -994,8 +1039,9 @@ describe('Mission content', () => {
         if (s.dialog) expect(DIALOG_BY_ID[s.dialog]).toBeDefined();
       }
     });
-    // between them the missions and the jobs exercise every objective type
+    // between them the missions, the jobs and the small missions the paper's writer is shown exercise every objective type
     for (const t of JOB_TEMPLATES) for (const v of t.variants) for (const s of v.steps) used.add(s.type);
+    for (const e of Object.values(EXAMPLES)) for (const s of e.steps) used.add(s.type);
     expect([...used].sort()).toEqual(Object.keys(STEP_HANDLERS).sort());
   });
 

@@ -22,6 +22,8 @@ const STEPS: QuestStepDef[] = [
   { type: 'STEAL_VEHICLE', text, vehicleType: 'taxi' },
   { type: 'DELIVER_VEHICLE', text, at, tag: 'cab' },
   { type: 'DELIVER_VEHICLE', text, at, withNpc: 'gran' },
+  { type: 'ASK_ALL', text, at, people: [{ tag: 'pena', dialog: 'pena' }, { tag: 'bobi', dialog: 'bobi', note: 'heard' }] },
+  { type: 'CHOOSE_ONE', text, people: [{ tag: 'bobi', dialog: 'did', note: 'right' }, { tag: 'sasho', dialog: 'did_not', note: 'wrong' }] },
 
   // a field the kind cannot do without
   // @ts-expect-error neither a place nor a height
@@ -52,6 +54,10 @@ const STEPS: QuestStepDef[] = [
   { type: 'RACE', text, tag: 'rival' },
   // @ts-expect-error no vehicle
   { type: 'WRECK_VEHICLE', text },
+  // @ts-expect-error nobody to ask
+  { type: 'ASK_ALL', text, at },
+  // @ts-expect-error a talk for each of them
+  { type: 'CHOOSE_ONE', text, people: [{ tag: 'bobi' }] },
 
   // a field of another kind
   // @ts-expect-error stops are for VISIT_ALL

@@ -12,8 +12,10 @@ import type { QuestDef, QuestStepDef, StepAction } from '../../data/quests';
 export interface QuestWay {
   /** The steps played, in order, with what was noted as each began and as it ended. */
   steps: { index: number; start: string[]; done: string[] }[];
-  /** The answers given in each talk, by the step's index: the choice taken at each node that asks. */
+  /** The answers given in each talk, by the step's index: the choice taken at each node that asks (ASK_ALL: of its people in their order). */
   picks: Record<number, number[]>;
+  /** CHOOSE_ONE: which of its people was picked, by the step's index. */
+  who: Record<number, number>;
   /** The steps whose own rule was broken and forgiven (`orElse`). */
   slips: number[];
   /** The fragile load broke, and that was forgiven. */
@@ -24,10 +26,11 @@ export interface QuestWay {
   ending: string;
 }
 
-/** A way through a talk: the choices taken, and what they note. */
+/** A way through a talk: the choices taken, and what they note. `who`: the one of a step's people it was with. */
 interface TalkWay {
   picks: number[];
   facts: string[];
+  who?: number;
 }
 
 const noted = (list: Action[] = []): string[] => list.flatMap((a) => (a.do === 'note' ? [a.fact] : []));
@@ -64,8 +67,16 @@ export function talkWays(tree: DialogTree | undefined): TalkWay[] {
   return found.size ? [...found.values()] : [{ picks: [], facts: [] }];
 }
 
-/** The talks a step runs, by its kind: each must be gone through for the step to end. */
-const talksOf = (step: QuestStepDef): string[] => (step.type === 'TALK_TO_NPC' && step.dialog ? [step.dialog] : []);
+/** The ways through a step's talking, from what is noted as it begins: its one talk, every one of its people, or one of them. */
+function talked(step: QuestStepDef, dialogs: Record<string, DialogTree>, begun: string[]): TalkWay[] {
+  const withOne = (id: string, note?: string): TalkWay[] => talkWays(dialogs[id]).map((t) => ({ picks: t.picks, facts: plus(t.facts, note === undefined ? [] : [note]) }));
+  // nobody to choose between: the step is over as it begins
+  if (step.type === 'CHOOSE_ONE' && step.people?.length) return step.people.flatMap((p, who) => withOne(p.dialog, p.note).map((t) => ({ picks: t.picks, facts: plus(begun, t.facts), who })));
+  const each = step.type === 'ASK_ALL' ? (step.people ?? []).map((p) => withOne(p.dialog, p.note)) : step.type === 'TALK_TO_NPC' && step.dialog ? [withOne(step.dialog)] : [];
+  let runs: TalkWay[] = [{ picks: [], facts: begun }];
+  for (const ways of each) runs = runs.flatMap((r) => ways.map((t) => ({ picks: [...r.picks, ...t.picks], facts: plus(r.facts, t.facts) })));
+  return runs;
+}
 
 /**
  * Every way through `q`, at most `most` (`more`: there are others, so it branches too much to
@@ -93,14 +104,12 @@ export function questWays(q: QuestDef, dialogs: Record<string, DialogTree>, most
       const rules: [boolean, string[]][] = [[false, start]];
       if (step.orElse && (step.within !== undefined || step.maxKmh !== undefined)) rules.push([true, notes(step.orElse, start)]);
       for (const [slipped, begun] of rules) {
-        // every talk of the step, each way through each
-        let runs: TalkWay[] = [{ picks: [], facts: begun }];
-        for (const id of talksOf(step)) runs = runs.flatMap((r) => talkWays(dialogs[id]).map((t) => ({ picks: [...r.picks, ...t.picks], facts: plus(r.facts, t.facts) })));
-        for (const r of runs) {
+        for (const r of talked(step, dialogs, begun)) {
           const done = notes(step.onDone, r.facts);
           walk(i + 1, done, {
             steps: [...way.steps, { index: i, start: carried, done: r.facts }],
             picks: r.picks.length ? { ...way.picks, [i]: r.picks } : way.picks,
+            who: r.who === undefined ? way.who : { ...way.who, [i]: r.who },
             slips: slipped ? [...way.slips, i] : way.slips,
             broke,
           });
@@ -108,7 +117,7 @@ export function questWays(q: QuestDef, dialogs: Record<string, DialogTree>, most
       }
     }
   };
-  walk(0, [], { steps: [], picks: {}, slips: [], broke: false });
+  walk(0, [], { steps: [], picks: {}, who: {}, slips: [], broke: false });
   return { ways, more };
 }
 

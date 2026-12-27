@@ -41,6 +41,8 @@ export const STEP_HANDLERS: StepHandlers = {
   RACE: driving.RACE,
   WRECK_VEHICLE: vehicles.WRECK_VEHICLE,
   LEAVE_VEHICLE: vehicles.LEAVE_VEHICLE,
+  ASK_ALL: encounters.ASK_ALL,
+  CHOOSE_ONE: encounters.CHOOSE_ONE,
 };
 
 /** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */
@@ -338,8 +340,8 @@ export class QuestSystem {
 
   /** Dialog to run when the player talks to the NPC carrying `tag`, if that is the objective. */
   dialogFor(tag: string): string | null {
-    const step = this.step();
-    return step && step.type === 'TALK_TO_NPC' && step.tag === tag && step.dialog ? step.dialog : null;
+    const ctx = this.ctx();
+    return (ctx && polled(ctx.step.type).talk?.(ctx, tag)) || null;
   }
 
   marker(): QuestMarker | null {
@@ -383,6 +385,7 @@ export class QuestSystem {
     for (const step of def.steps) {
       if (step.tag) for (const t of step.tag.split(',')) tags.add(t);
       if (step.withNpc) tags.add(step.withNpc);
+      for (const p of step.people ?? []) tags.add(p.tag);
       for (const a of [...(step.onStart ?? []), ...(step.onDone ?? []), ...(step.orElse ?? [])]) if ('tag' in a) tags.add(a.tag);
     }
     for (const a of def.fragile?.orElse ?? []) if ('tag' in a) tags.add(a.tag);

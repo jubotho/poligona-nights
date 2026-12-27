@@ -75,7 +75,7 @@ export interface ActiveQuest {
   stepTime: number;
   /** Set by event hooks; the next update advances the chain. */
   done: boolean;
-  /** VISIT_ALL: the stops come to so far (their indices). */
+  /** VISIT_ALL: the stops come to so far (their indices); ASK_ALL: the people asked. */
   visited: number[];
   /** FOLLOW / RACE: the other car has set off. */
   started: boolean;
@@ -112,6 +112,8 @@ export interface StepPolled<K extends QuestStepType = QuestStepType> {
   /** Polled every fixed step; true = objective met. */
   check(ctx: StepCtx<StepOf<K>>, dt: number): boolean;
   marker(ctx: StepCtx<StepOf<K>>): QuestMarker | null;
+  /** The talk the step has for the person tagged `tag`, when it sends the player to talk to them. */
+  talk?(ctx: StepCtx<StepOf<K>>, tag: string): string | null;
 }
 interface StepHandler<K extends QuestStepType> extends StepPolled<K> {
   events?: EventHook<K>;

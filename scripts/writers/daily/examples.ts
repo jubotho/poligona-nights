@@ -1,0 +1,46 @@
+/**
+ * SMALL MISSIONS THE WRITER IS SHOWN, one for each thing a mission of the paper can do beyond
+ * going somewhere: in the form the writer hands in (`draft.ts`), so they can be imitated as
+ * they stand. The tests make each into a mission on the district's map and play every way
+ * through it (`tests/dailyIssues.test.ts`), so what the writer is shown is known to work.
+ * A place's number here stands for one the writer finds itself.
+ */
+
+/** A mission that branches, as the writer hands one in: its talk, its steps and its endings. */
+export const BRANCH_EXAMPLE = {
+  talks: { where: { speaker: 'lelya_maria', lines: ['Ти ли си? Ники пак го няма. Каза, че е на урок по пиано.', 'Ама пианото е тук. Ти да си го виждал?'], answers: [{ say: 'На игрището е', note: 'told', then: ['Знаех си! Води ме там. Веднага.'] }, { say: 'Не съм го виждал', then: ['Хм. Добре. Ако го видиш, да се прибира за вечеря.'] }] } },
+  steps: [
+    { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'where', text: 'Говори с леля Мария пред {place}', at: '$block', onStart: [{ do: 'spawnNpc', tag: 'maria', npc: 'civilian', character: 'lelya_maria', at: '$block' }, { do: 'message', from: 'lelya_maria', text: 'Ники го няма от обяд. Ела пред блока, че се притесних.' }], onDone: [{ do: 'follow', tag: 'maria', if: 'told' }] },
+    { type: 'DELIVER_VEHICLE', if: 'told', withNpc: 'maria', at: '$pitch', radius: 12, text: 'Закарай леля Мария до {place}', onDone: [{ do: 'dismiss', tag: 'maria' }] },
+    { type: 'GO_TO_LOCATION', unless: 'told', at: '$pitch', radius: 10, within: 150, orElse: [{ do: 'note', fact: 'late' }, { do: 'message', from: 'niki', text: 'Къде се бавиш? Мама вече звъни на всички!' }], text: 'Предупреди Ники на {place} — {time}' },
+  ],
+  completeText: 'Спаси ме! Прибирам се за вечеря, все едно идвам от пиано. Длъжник съм ти.',
+  endings: [{ if: 'told', completeText: 'Намерих го. Вкара гол, докато му се карах. Добре де, хубав гол беше.' }, { if: 'late', completeText: 'Мама ме намери първа. Ама ти поне се опита. Следващия път тичай.' }],
+};
+
+/** A small investigation: everyone asked, in any order, then one of them pointed at. */
+export const INVESTIGATION_EXAMPLE = {
+  places: { yard: { place: 1, label: 'двора' }, bench: { place: 1, dist: 8, bearing: 0, snap: 'open' }, swing: { place: 1, dist: 9, bearing: 120, snap: 'open' }, garage: { place: 1, dist: 10, bearing: 240, snap: 'open' } },
+  talks: {
+    pena: { speaker: 'baba_pena', lines: ['Баницата изстиваше на перваза. Обърнах се за миг и я няма! Боби се въртеше наоколо, целият в трохи.'], answer: 'Ще го питам' },
+    bobi: { speaker: 'bobi', lines: ['Трохите са от кифла, имам бележка! Питай Сашо защо якето му мирише на сирене.'], answer: 'Ясно' },
+    sasho: { speaker: 'sasho', lines: ['На диета съм от понеделник. Сиренето е от сандвич. Виж обаче Боби как си крие ръцете.'], answer: 'Хм' },
+    bobi_did: { speaker: 'bobi', lines: ['Аз?! Добре де, едно парче. Беше още топла. Другите ги изяде котаракът, честно!'], answer: 'Знаех си' },
+    sasho_did: { speaker: 'sasho', lines: ['Аз ли? Обиждаш ме. Виж го Боби как се хили зад гаража, с мазни пръсти.'], answer: 'Извинявай' },
+  },
+  steps: [
+    {
+      type: 'ASK_ALL', at: '$yard', text: 'Разпитай баба Пена, Боби и Сашо в {place}', people: [{ tag: 'pena', dialog: 'pena' }, { tag: 'bobi', dialog: 'bobi' }, { tag: 'sasho', dialog: 'sasho' }],
+      onStart: [
+        { do: 'spawnNpc', tag: 'pena', npc: 'pensioner', character: 'baba_pena', at: '$bench' }, { do: 'spawnNpc', tag: 'bobi', npc: 'tracksuit', character: 'bobi', at: '$swing' }, { do: 'spawnNpc', tag: 'sasho', npc: 'tracksuit', character: 'sasho', at: '$garage' },
+        { do: 'message', from: 'baba_pena', text: 'Някой ми изяде баницата от перваза! Ела в двора, ти си умен, ще го хванеш.' },
+      ],
+    },
+    { type: 'CHOOSE_ONE', text: 'Кой изяде баницата? Иди при него и му го кажи в очите', people: [{ tag: 'bobi', dialog: 'bobi_did', note: 'right' }, { tag: 'sasho', dialog: 'sasho_did', note: 'wrong' }], onDone: [{ do: 'dismiss', tag: 'pena' }, { do: 'dismiss', tag: 'bobi' }, { do: 'dismiss', tag: 'sasho' }] },
+  ],
+  completeText: 'Никой не си призна. Утре баницата ще изстива вътре.',
+  endings: [{ if: 'right', completeText: 'Боби! Знаех си аз. Ще ми носи пазара цяла седмица. А на теб ти пазя първото парче от новата.' }, { if: 'wrong', completeText: 'Сашо ми се сърди, а Боби дойде сам да си признае, от срам. Е, нали се разбра. Ела за баница.' }],
+};
+
+/** Every one of them, by what it shows. */
+export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE };

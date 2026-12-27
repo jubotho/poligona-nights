@@ -4,22 +4,11 @@ import { ISSUE_2026_12_26 } from '../../../src/data/daily/2026-12-26';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { VEHICLE_BY_ID } from '../../../src/data/vehicles';
 import { WRITERS } from '../check';
+import { BRANCH_EXAMPLE } from './examples';
 import type { News } from './feeds';
 
 /** How many of an issue's five missions give the player a choice or forgive a slip, at least; and the most ways through one (each is played whole). */
 export const BRANCHING = { least: 2, ways: 6 };
-
-/** A mission that branches, as the writer hands one in: its talk, its steps and its endings. */
-export const BRANCH_EXAMPLE = {
-  talks: { where: { speaker: 'lelya_maria', lines: ['Ти ли си? Ники пак го няма. Каза, че е на урок по пиано.', 'Ама пианото е тук. Ти да си го виждал?'], answers: [{ say: 'На игрището е', note: 'told', then: ['Знаех си! Води ме там. Веднага.'] }, { say: 'Не съм го виждал', then: ['Хм. Добре. Ако го видиш, да се прибира за вечеря.'] }] } },
-  steps: [
-    { type: 'TALK_TO_NPC', tag: 'maria', dialog: 'where', text: 'Говори с леля Мария пред {place}', at: '$block', onStart: [{ do: 'spawnNpc', tag: 'maria', npc: 'civilian', character: 'lelya_maria', at: '$block' }, { do: 'message', from: 'lelya_maria', text: 'Ники го няма от обяд. Ела пред блока, че се притесних.' }], onDone: [{ do: 'follow', tag: 'maria', if: 'told' }] },
-    { type: 'DELIVER_VEHICLE', if: 'told', withNpc: 'maria', at: '$pitch', radius: 12, text: 'Закарай леля Мария до {place}', onDone: [{ do: 'dismiss', tag: 'maria' }] },
-    { type: 'GO_TO_LOCATION', unless: 'told', at: '$pitch', radius: 10, within: 150, orElse: [{ do: 'note', fact: 'late' }, { do: 'message', from: 'niki', text: 'Къде се бавиш? Мама вече звъни на всички!' }], text: 'Предупреди Ники на {place} — {time}' },
-  ],
-  completeText: 'Спаси ме! Прибирам се за вечеря, все едно идвам от пиано. Длъжник съм ти.',
-  endings: [{ if: 'told', completeText: 'Намерих го. Вкара гол, докато му се карах. Добре де, хубав гол беше.' }, { if: 'late', completeText: 'Мама ме намери първа. Ама ти поне се опита. Следващия път тичай.' }],
-};
 
 /** The longest of each line the player reads (characters). */
 export const LENGTH = { headline: 72, title: 24, tagline: 72, objective: 95, message: 210, ending: 210, talk: 210, answer: 24, clue: 70, label: 40 };
