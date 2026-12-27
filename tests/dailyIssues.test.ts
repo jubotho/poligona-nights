@@ -16,7 +16,7 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
 import { DailyIssues } from '../server/dailyIssues';
-import { BRANCH_EXAMPLE } from '../scripts/writers/daily/examples';
+import { BRANCH_EXAMPLE, EXAMPLES } from '../scripts/writers/daily/examples';
 import { City } from '../scripts/writers/daily/city';
 import { toIssue } from '../scripts/writers/daily/draft';
 import { playThrough } from '../scripts/writers/daily/play';
@@ -196,8 +196,10 @@ describe('a mission of the paper that branches', () => {
     kind, news: n, headline: 'Истинско заглавие от вчера', title: 'Мисия', tagline: 'Иди и виж.', giver: 'zhoro', reward: 300, places,
     steps: [{ type: 'GO_TO_LOCATION', at: '$block', radius: 10, text: 'Иди до {place}' }], completeText: 'Браво!', failText: 'Друг път.',
   });
-  const written = (edit: (d: Record<string, unknown>) => void = () => {}): ReturnType<typeof toIssue> => {
-    const person = { ...plain('person', 2), title: 'Къде е Ники?', giver: 'niki', ...(JSON.parse(JSON.stringify(BRANCH_EXAMPLE)) as object) };
+  /** An example as the day's mission with someone: its places stand for the two blocks. */
+  const written = (edit: (d: Record<string, unknown>) => void = () => {}, example: object = BRANCH_EXAMPLE): ReturnType<typeof toIssue> => {
+    const person: Record<string, unknown> = { ...plain('person', 2), title: 'Къде е Ники?', giver: 'niki', ...(JSON.parse(JSON.stringify(example)) as object) };
+    person.places = Object.fromEntries(Object.entries(person.places as Record<string, object>).map(([name, p]) => [name, { ...p, place: places[name === 'pitch' ? 'pitch' : 'block'].place }]));
     edit(person);
     return toIssue([plain('quick', 0), plain('drive', 1), person, plain('riddle', 3), plain('big', 4)], '2027-01-05', news, new City(world));
   };
@@ -212,6 +214,23 @@ describe('a mission of the paper that branches', () => {
     expect(ways.map((w) => [w.steps.map((p) => p.index), w.ending])).toEqual([[[0, 1], 'told'], [[0, 2], ''], [[0, 2], 'late']]);
     expect(playThrough(m, new City(world))).toEqual([]);
     expect(branching(issue!)).toBe(1);
+  });
+
+  it.each(Object.keys(EXAMPLES))('the small mission the writer is shown for "%s" is whole, and every way through it is played to its end', (name) => {
+    const { issue, problems } = written(() => {}, EXAMPLES[name]);
+    expect(problems).toEqual([]);
+    expect(issueProblems(issue)).toEqual([]);
+    expect(wordProblems(issue!)).toEqual([]);
+    expect(playThrough(issue!.missions[2]!, new City(world))).toEqual([]);
+  });
+
+  it('people a mission puts at one spot stand apart, so each can be talked to', () => {
+    const huddle = written((d) => {
+      const spots = d.places as Record<string, { dist?: number; bearing?: number }>;
+      spots.swing = { ...spots.swing, dist: spots.bench!.dist, bearing: spots.bench!.bearing };
+      spots.garage = { ...spots.garage, dist: spots.bench!.dist, bearing: spots.bench!.bearing };
+    }, EXAMPLES.investigation).issue!;
+    expect(playThrough(huddle.missions[2]!, new City(world))).toEqual([]);
   });
 
   it('is sent back when a way through it cannot be played, or when what it notes is misspelt or may do more than note', () => {

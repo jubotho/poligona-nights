@@ -4,7 +4,7 @@ import { ISSUE_2026_12_26 } from '../../../src/data/daily/2026-12-26';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { VEHICLE_BY_ID } from '../../../src/data/vehicles';
 import { WRITERS } from '../check';
-import { BRANCH_EXAMPLE } from './examples';
+import { BRANCH_EXAMPLE, INVESTIGATION_EXAMPLE } from './examples';
 import type { News } from './feeds';
 
 /** How many of an issue's five missions give the player a choice or forgive a slip, at least; and the most ways through one (each is played whole). */
@@ -61,6 +61,7 @@ Steps: { "type", "text", ..., "onStart"?: [actions], "onDone"?: [actions] }
 - PHOTO_OF at, radius 30-50 (also hidden with clues): a picture of the place, or of what stands there.
 - VISIT_ALL stops: [2-5 places], radius 10-14.
 - TALK_TO_NPC tag, dialog: a talk's name. The person must have been put there with spawnNpc before.
+- ASK_ALL people: [2-4 of { "tag", "dialog": a talk's name }]: the player talks to each, in any order. CHOOSE_ONE people: [2-3 of { "tag", "dialog", "note": "<fact>" }]: the player walks up to one of them and talks, and that one is their choice (its fact is noted, the step ends). Their people are put there with spawnNpc before, each at a spot of their own, 6 m or more apart (dist and bearing from one place); at names the place in the line.
 - FIND_ITEM at (snap none), radius 15-30, tag, with onStart spawnPickup of that tag at a spot (dist 5-15 from the same place, snap open).
 - DELIVER_VEHICLE at, radius 10-14, and tag (a car you put there with keys: true) or withNpc (someone who got a follow action in the step before's onDone); dismiss them in onDone.
 - FOLLOW tag, at (snap road), radius 60-90, pace 0.7-1: a car put on the street with spawnVehicle at a lane or road spot; it drives there, you keep up. RACE tag, at (snap road), radius 12-16, pace 0.7-0.9: first there wins.
@@ -81,6 +82,10 @@ A mission is theirs when something in it is their call. So ${BRANCHING.least} or
 - At most ${BRANCHING.ways} ways through a mission (two answers and one orElse make 4). The program plays every one to its end: what a step needs (a person, a car) is put in the world on its own branch, or before the fork.
 A small one, in this form (only what branches is shown):
 ${JSON.stringify(BRANCH_EXAMPLE)}
+
+## Who was it: a small investigation
+Something small and funny happened and nobody owns up: who ate the banitsa off the windowsill, whose dog dug up the flowerbed, who put the snowman on the bench. Never a crime, never anything that hurt anyone. Two or three people stand about; with ASK_ALL the player hears each of them (one line each: what they saw, whom they suspect; one of them is mistaken or has something to hide, and the lines together let a sharp player work it out). Then CHOOSE_ONE: the player walks up to the one they think it was. Right or wrong, it ends well: a wrong guess gets a funny ending (the one accused is offended, the real one gives themselves away), never „Провал“. At most one such mission an issue.
+${JSON.stringify(INVESTIGATION_EXAMPLE)}
 
 ## The people
 Only these exist (id: name, who they are). Use many different ones over the days, each as who they are; bodies: pensioner for the old, tracksuit for the lads of the block, courier, cabbie, else civilian.

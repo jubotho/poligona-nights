@@ -485,4 +485,60 @@ export async function jobs(ctx) {
     return out;
   });
   check('a quest that branches: the second answer in a talk leads to that answer\'s step and its own ending', fork.begun && fork.there && asked.length === 2 && forked.line === 'Постой при нея' && forked.ended?.ending === '' && forked.ended.reward === 100 && forked.said.includes('Спаси ме!') && !forked.said.includes('Намерих го.'), JSON.stringify({ fork, asked, forked }));
+  // ---- an investigation: both are asked in any order, then the one walked up to is the choice
+  const probe = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const spot = (bearing) => ({ kind: 'near', of: { kind: 'landmark', name: 'кв. Полигона', snap: 'none' }, dist: 9, bearing, snap: 'open' });
+    const say = (id, speaker, text) => me.dialog.add({ id, start: 'a', nodes: { a: { speaker, text } } });
+    say('smoke.bobi', 'bobi', 'Не бях аз, питай Сашо.');
+    say('smoke.sasho', 'sasho', 'На диета съм.');
+    say('smoke.bobi.did', 'bobi', 'Добре де, едно парче.');
+    say('smoke.sasho.did', 'sasho', 'Обиждаш ме.');
+    me.quests.offer({
+      id: 'smoke.probe', title: 'Кой изяде баницата?', tagline: '', giver: 'baba_pena', reward: 100, completeText: 'Никой.', failText: '',
+      endings: [{ if: 'right', completeText: 'Боби!' }, { if: 'wrong', completeText: 'Сашо се сърди.' }],
+      steps: [
+        {
+          type: 'ASK_ALL', text: 'Разпитай ги', people: [{ tag: 'smoke_bobi', dialog: 'smoke.bobi' }, { tag: 'smoke_sasho', dialog: 'smoke.sasho' }],
+          onStart: [{ do: 'spawnNpc', tag: 'smoke_bobi', npc: 'tracksuit', character: 'bobi', at: spot(0) }, { do: 'spawnNpc', tag: 'smoke_sasho', npc: 'tracksuit', character: 'sasho', at: spot(180) }],
+        },
+        { type: 'CHOOSE_ONE', text: 'Кой беше?', people: [{ tag: 'smoke_bobi', dialog: 'smoke.bobi.did', note: 'right' }, { tag: 'smoke_sasho', dialog: 'smoke.sasho.did', note: 'wrong' }] },
+      ],
+    });
+    const out = { begun: me.story.begin('smoke.probe'), heard: [], hints: [], ended: null };
+    me.bus.on('QUEST_COMPLETED', (e) => e.quest === 'smoke.probe' && (out.ended = e.ending));
+    run(20);
+    const talk = (tag) => {
+      const n = g.npcs.find((o) => o.alive && o.tag === tag && o.owner === me.id);
+      if (!n) return '';
+      for (const a of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+        me.player.place(n.x + Math.cos(a) * 1.2 * M, n.y + Math.sin(a) * 1.2 * M, a + Math.PI);
+        run(2);
+        me.interaction.interact();
+        if (me.dialog.active) break;
+        run(1);
+      }
+      const id = me.dialog.tree?.id ?? '';
+      for (let i = 0; i < 600 && me.dialog.active; i++) {
+        if (me.dialog.awaitingChoice) me.dialog.choose(0);
+        else me.dialog.advance();
+        run(1);
+      }
+      run(3);
+      return id;
+    };
+    // the second of them first: the order is the player's
+    out.heard.push(talk('smoke_sasho'));
+    out.hints.push(me.quests.active?.hint ?? '');
+    out.marker = me.quests.marker()?.kind ?? '';
+    out.heard.push(talk('smoke_bobi'));
+    out.step = me.quests.step()?.type ?? '';
+    out.heard.push(talk('smoke_bobi'));
+    run(5);
+    if (me.quests.active) me.quests.fail('');
+    for (const id of ['smoke.bobi', 'smoke.sasho', 'smoke.bobi.did', 'smoke.sasho.did']) me.dialog.remove(id);
+    return out;
+  });
+  check('an investigation: two people asked in the player\'s own order, then the one walked up to is the choice and ends it their way', probe.begun && probe.heard.join() === 'smoke.sasho,smoke.bobi,smoke.bobi.did' && probe.hints[0] === '1 от 2' && probe.marker === 'person' && probe.step === 'CHOOSE_ONE' && probe.ended === 'right', JSON.stringify(probe));
 }
