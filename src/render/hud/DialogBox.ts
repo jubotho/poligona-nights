@@ -2,7 +2,7 @@ import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
 import { drawPortrait } from '../PortraitRenderer';
 import type { Slot } from '../../game/Slot';
-import { DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
+import { CYAN, DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
 import { drawPlacePhoto } from './placePhoto';
 import type { HudKit } from './kit';
 
@@ -112,8 +112,11 @@ export class DialogBox {
         c.fillStyle = tone;
         c.fill();
         this.k.text(c, String(i + 1), rect.x + 7 + 11 * u, rect.y + rect.h / 2 + 4.5 * u, `800 ${12 * u}px ${MONO}`, '#0a0916', 'center', false);
-        this.k.text(c, ch2.label, rect.x + 38 * u, rect.y + rect.h / 2 + 5 * u, `600 ${14.5 * u}px ${UI}`, hover ? '#ffffff' : '#dcdce6', 'left', false);
-        if (ch2.price) {
+        // a thing to keep that is theirs already is not sold again: it says so in place of its price
+        const have = !!ch2.item && me.inventory.full(ch2.item);
+        this.k.text(c, ch2.label, rect.x + 38 * u, rect.y + rect.h / 2 + 5 * u, `600 ${14.5 * u}px ${UI}`, have ? 'rgba(220,220,230,0.5)' : hover ? '#ffffff' : '#dcdce6', 'left', false);
+        if (have) this.k.text(c, TEXT.shop.have, rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${12.5 * u}px ${MONO}`, CYAN, 'right', false);
+        else if (ch2.price) {
           // what it costs, red when the money is short
           const afford = me.player.cash >= ch2.price;
           this.k.text(c, TEXT.hud.price(ch2.price), rect.x + rect.w - 12 * u, rect.y + rect.h / 2 + 5 * u, `800 ${14.5 * u}px ${MONO}`, afford ? '#7ee081' : '#ff4d5e', 'right', false);

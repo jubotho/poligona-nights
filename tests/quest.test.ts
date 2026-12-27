@@ -1138,6 +1138,9 @@ describe('DialogSystem', () => {
     dialogStarted(id: string): void {
       this.log.push('start:' + id);
     }
+    owns(): boolean {
+      return false;
+    }
     dialogEnded(id: string, outcome: string): void {
       this.log.push(`end:${id}:${outcome}`);
     }

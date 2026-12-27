@@ -18,6 +18,13 @@ export interface DialogChoice {
   /** It costs this much: paid when chosen, and when the player's money is short the talk goes to `tooPoor` instead. */
   price?: number;
   tooPoor?: string;
+  /**
+   * The thing of `ITEMS` it sells or gives. A player who has all of it there is to have (a
+   * blaster, a jacket: one) is not sold it again: nothing is paid or done, the talk goes to
+   * `owned`, and the choice reads so in place of its price.
+   */
+  item?: string;
+  owned?: string;
 }
 
 /** A real photo shown beside what is said (a place a job sends you to), served by our server. */

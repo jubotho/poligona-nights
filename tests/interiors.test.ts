@@ -7,6 +7,7 @@ import type { Action } from '../src/data/actions';
 import { INTERIORS } from '../src/data/interiors';
 import type { InteriorDef } from '../src/data/interiors';
 import { NPC_BY_ID } from '../src/data/npcs';
+import { ITEM_BY_ID } from '../src/data/items';
 import { SHOPS, SHOP_BY_ID } from '../src/data/shops';
 import type { ShopDef } from '../src/data/shops';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
@@ -28,6 +29,7 @@ const SHOP: ShopDef = {
   items: [
     { id: 'kit', group: 'lives', label: 'Kit', price: 100, action: { do: 'heal', amount: 100 }, line: 'There' },
     { id: 'golf', group: 'cars', label: 'Golf', price: 2400, action: { do: 'giveVehicle', vehicle: 'golf', at: { kind: 'rel', u: 0.5, v: 0.5 } }, line: 'Keys' },
+    { id: 'coat', group: 'lives', label: 'Coat', price: 60, action: { do: 'giveItem', id: 'jacket' }, line: 'Warm' },
   ],
 };
 const ROOM: InteriorDef = {
@@ -102,6 +104,10 @@ describe('Interiors and shops (data)', () => {
         for (const c of n.choices ?? []) {
           if (c.next) expect(d.nodes[c.next], `${d.id}.${id} → ${c.next}`).toBeDefined();
           if (c.price) expect(d.nodes[c.tooPoor ?? ''], `${d.id}.${id} short of money`).toBeDefined();
+          if (c.item) {
+            expect(ITEM_BY_ID.has(c.item), `${d.id}.${id} sells ${c.item}`).toBe(true);
+            expect(d.nodes[c.owned ?? ''], `${d.id}.${id} had already`).toBeDefined();
+          }
         }
       }
     }
@@ -112,8 +118,13 @@ describe('Buying at a counter', () => {
   class Host implements DialogHost {
     cash = 0;
     bought: Action[] = [];
+    /** Things to keep that this player has already. */
+    has: string[] = [];
     runAction(a: Action): void {
       this.bought.push(a);
+    }
+    owns(item: string): boolean {
+      return this.has.includes(item);
     }
     getFlag(): unknown {
       return undefined;
@@ -149,6 +160,39 @@ describe('Buying at a counter', () => {
     expect(host.cash).toBe(5);
     expect(host.bought).toEqual([item.action]);
     expect(d.nodeId).toBe('got_' + item.id);
+  });
+
+  it('sells a thing to keep once: asked again, the money stays and the seller says they have it', () => {
+    const coat = shop.items.find((it) => it.action.do === 'giveItem')!;
+    const at = shop.items.filter((it) => it.group === coat.group).indexOf(coat);
+    /** From what the seller said after a choice, back to the counter that holds it. */
+    const again = (d: DialogSystem): void => {
+      d.advance();
+      d.advance();
+      expect(d.nodeId).toBe('again');
+      d.advance();
+      expect(d.choose(groupIndex)).toBe(true);
+      d.advance();
+    };
+    const host = new Host();
+    host.cash = coat.price * 3;
+    const d = open(host);
+    expect(d.choices[at]!.item).toBe('jacket');
+    expect(d.choose(at)).toBe(true);
+    expect(host.cash).toBe(coat.price * 2);
+    expect(host.bought).toEqual([coat.action]);
+    // theirs now: back at the counter it is not sold again
+    host.has.push('jacket');
+    again(d);
+    expect(d.choose(at)).toBe(true);
+    expect(d.nodeId).toBe('owned');
+    expect(host.cash).toBe(coat.price * 2);
+    expect(host.bought).toEqual([coat.action]);
+    // what is no thing to keep is sold as often as asked
+    again(d);
+    expect(d.choose(itemIndex)).toBe(true);
+    expect(d.nodeId).toBe('got_' + item.id);
+    expect(host.cash).toBe(coat.price * 2 - item.price);
   });
 
   it('sells nothing when the money is short', () => {

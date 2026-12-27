@@ -403,6 +403,9 @@ export const TEXT = {
   shop: {
     back: 'Назад',
     bye: 'Довиждане',
+    /** On a thing to keep that the player has already, in place of its price; and what a seller with no line of their own says. */
+    have: 'ИМАШ ГО',
+    owned: 'Това вече го имаш.',
   },
 
   /** What a player has and keeps (`ITEMS` in src/data/items.ts, `game/Inventory.ts`). */

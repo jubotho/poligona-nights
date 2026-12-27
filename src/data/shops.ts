@@ -35,6 +35,8 @@ export interface ShopDef {
   again: string;
   /** When your money is not enough. */
   poor: string;
+  /** When you ask for a thing to keep that you have already (a shop that sells none says `TEXT.shop.owned`). */
+  owned?: string;
   bye: string;
   /** `icon`: the food a restaurant's menu board draws for the group. */
   groups: { id: string; label: string; line: string; icon?: FoodIcon }[];
@@ -92,6 +94,7 @@ export const SHOPS: ShopDef[] = [
     greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, спортни коли, поправки, животи. Какво ще бъде?',
     again: 'Друго нещо, комшу?',
     poor: 'Ех, не ти стигат парите. Мини пак, като изкараш нещо — тук съм до късно.',
+    owned: 'Това вече го имаш, комшу! Едно ти стига — втори път пари за същото не взимам.',
     bye: 'Хайде, със здраве! И внимавай на Цариградско.',
     groups: [
       { id: 'cars', label: 'Коли', line: 'Колите са отвън, ключовете са тук, на таблото. Коя да е?' },

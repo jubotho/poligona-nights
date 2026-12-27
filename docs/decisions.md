@@ -37,6 +37,19 @@ stopped backs it (`standing` in `TOUCH_BUTTONS`), unless the gas is held too. A 
 СПРИ: it has no drift, and nothing else slows it. Every on-screen control is see-through
 (`TOUCH.opacity`), more solid under a finger.
 
+**An inventory, and one of each thing.** The owner: "трябва ни система за инвентар: да се вижда
+какво имаш купено, да се виждат оръжията, които имаш, дрехите; да не можеш да купиш една и
+съща дреха (или оръжие) два пъти", and "измисли го добре и за телефон". His "оръжия" are the
+frost blasters: **Frost, not weapons** (2026-12-20) stands, and the page never calls them
+weapons. So what a player has is one registry (`ITEMS`) and one module (`slot.inventory`), and a
+shop sells a blaster or a piece of clothing once: asked again it takes no money and says so.
+The rest is Claude's choice: what is used up (a cup of cocoa, insurance) is still sold as often
+as asked; a car may be bought twice (one burns out, and two of a kind are two cars); the
+inventory is a page of large cards a finger can press, opened from the pause screen, by I and by
+a button of its own on a phone; a card of a blaster takes it in hand; what is not theirs yet is
+shown too, dimmed, with its price; and it is kept where the save kept it (the flags), so no
+save changes and the change can be rolled back with nothing lost.
+
 **The paper is written by Opus.** A trial issue cost $3.00, and the owner asked: "защо не сонет
 на медиум, или няма да е ок?". One trial on the same news and the same brief: Sonnet 5.6 at
 `medium` as the writer, with the Opus editor kept, was accepted on the second hand-in for $0.88,

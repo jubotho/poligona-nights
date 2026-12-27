@@ -9,11 +9,13 @@ import { InputManager } from '../src/core/InputManager';
 import { parseSave } from '../src/core/SaveSystem';
 import { THROWERS, getThrower } from '../src/data/frost';
 import { INSURANCE, ITEMS, ITEM_KINDS, MOST_OF_ONE } from '../src/data/items';
+import { SHOP_BY_ID } from '../src/data/shops';
 import { WORLD_CONFIG } from '../src/data/world';
 import { Game } from '../src/Game';
 import { runAction } from '../src/game/Actions';
 import { Inventory } from '../src/game/Inventory';
 import type { Slot } from '../src/game/Slot';
+import { shopDialogId } from '../src/systems/shopDialog';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
@@ -174,6 +176,42 @@ describe('the inventory in the game', () => {
     expect(s.player.cash).toBe(1000);
     expect(s.inventory.count(INSURANCE)).toBe(1);
     expect(WORLD_CONFIG.deathCashLoss).toBeGreaterThan(0);
+  });
+
+  it("at Пламен's a blaster and a jacket are sold once, a cup of cocoa as often as asked", () => {
+    const { s } = alone();
+    const shop = SHOP_BY_ID['plamen']!;
+    const d = s.dialog;
+    /** Asks for `id` at its counter; the node the seller answers with. */
+    const ask = (id: string): string => {
+      const it = shop.items.find((o) => o.id === id)!;
+      if (!d.active) d.start(shopDialogId(shop.id));
+      d.advance();
+      expect(d.choose(shop.groups.findIndex((gr) => gr.id === it.group))).toBe(true);
+      d.advance();
+      expect(d.choose(shop.items.filter((o) => o.group === it.group).indexOf(it))).toBe(true);
+      const said = d.nodeId;
+      d.advance();
+      d.advance();
+      return said;
+    };
+    s.player.cash = 10000;
+    expect(ask('frost_flake')).toBe('got_frost_flake');
+    const left = s.player.cash;
+    expect(left).toBe(10000 - getThrower('flake').price);
+    expect(ask('frost_flake')).toBe('owned');
+    expect(s.player.cash).toBe(left);
+    expect(ask('gear_jacket')).toBe('got_gear_jacket');
+    expect(ask('gear_jacket')).toBe('owned');
+    expect(ask('gear_cocoa')).toBe('got_gear_cocoa');
+    expect(ask('gear_cocoa')).toBe('got_gear_cocoa');
+    expect(s.arsenal.cups).toBe(2);
+    expect(s.arsenal.owned).toEqual(['snowball', 'flake']);
+    // one won before it was bought (an achievement's prize) is not sold either
+    runAction(s, { do: 'giveItem', id: 'iceberg' });
+    const before = s.player.cash;
+    expect(ask('frost_iceberg')).toBe('owned');
+    expect(s.player.cash).toBe(before);
   });
 
   it('a player who starts anew (their flags empty, as a new game leaves them) has nothing but snowballs', () => {
