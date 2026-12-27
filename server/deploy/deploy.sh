@@ -27,7 +27,7 @@ git -C "$BASE/control" reset --quiet --hard FETCH_HEAD
 SITES=$BASE/control/server/deploy/sites.json
 REPO=$(jq -r .repo "$SITES")
 DATA=$(jq -r .data "$SITES")
-install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players" "$DATA/daily" "$DATA/daily-state"
+install -d -o poligona -g poligona "$DATA/tiles" "$DATA/places" "$DATA/photos" "$DATA/players" "$DATA/album" "$DATA/daily" "$DATA/daily-state"
 install -d "$DATA/imagery" "$DATA/map"
 BUCKET=$(jq -r .imageryBucket "$SITES")
 install -d -o poligona-build -g poligona-build "$BASE/sites"
@@ -94,6 +94,9 @@ deploy_site() { # branch port [map]
     install -d -o poligona -g poligona "$DATA/players/$branch"
     printf 'PLAYERS_DIR=%s/players/%s\n' "$DATA" "$branch" >> "$env.new"
   fi
+  # the pictures its players took (server/album.ts): a folder of the site's own, since its players are
+  install -d -o poligona -g poligona "$DATA/album/$branch"
+  printf 'ALBUM_DIR=%s/album/%s\n' "$DATA" "$branch" >> "$env.new"
   # where the browsers' lines of themselves go (server/diagLog.ts): a CloudWatch Logs group (`npm run diag-logs`)
   local diag
   diag=$(jq -r --arg b "$branch" '.sites[] | select(.branch == $b) | .diag // empty' "$SITES")

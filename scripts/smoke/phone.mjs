@@ -1,5 +1,5 @@
 import { writeFileSync, readFileSync } from 'node:fs';
-import { picture, viewOf, sameView, beforeMonument, monumentCard } from './photos.mjs';
+import { picture, viewOf, sameView, beforeMonument, monumentCard, taken, inAlbum } from './photos.mjs';
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 export async function phoneChecks(run) {
@@ -26,7 +26,7 @@ export async function phoneChecks(run) {
     await finger('touchEnd', []);
   };
   const pg = (fn, arg) => phone.evaluate(fn, arg);
-  const wait = (fn, ms = 10000) => phone.waitForFunction(fn, null, { timeout: ms, polling: 50 }).catch(() => {});
+  const wait = (fn, ms = 10000, arg = null) => phone.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).catch(() => {});
   // The pad is laid out at the start of a frame: for a frame after a step changes what the
   // player is doing (seated, on foot) it still holds the buttons of before. So a button is
   // waited for, up to `ms` (0: the pad as it is now, to tell that a button is not there).
@@ -193,12 +193,12 @@ export async function phoneChecks(run) {
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
   // the pause screen fits the sideways screen, its buttons above the map data's credits
   const pauseFits = await pg(() => {
-    const ids = ['resume', 'stats', 'achievements', 'mute', 'diag', 'cap'];
+    const ids = ['resume', 'stats', 'achievements', 'album', 'mute', 'diag', 'cap'];
     const bs = window.__me.ui.buttons.filter((b) => ids.includes(b.id));
     return { n: bs.length, bottom: Math.max(...bs.map((b) => b.rect.y + b.rect.h)), h: window.innerHeight };
   });
   await phone.screenshot({ path: `${outDir}/11a-phone-pause.jpg`, type: 'jpeg', quality: 80 });
-  check('phone: the pause screen fits the screen', pauseFits.n === 6 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
+  check('phone: the pause screen fits the screen', pauseFits.n === 7 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
   const menuButton = (id) =>
     pg((id) => {
       const b = window.__me.ui.buttons.find((b) => b.id === id);
@@ -299,7 +299,7 @@ export async function phoneChecks(run) {
   await shut(ctx);
 }
 
-/** Photo mode on a phone, in the stopped car: the camera button, a drag, a pinch, the shutter (the share sheet), ✕. */
+/** Photo mode on a phone, in the stopped car: the camera button, a drag, a pinch, the shutter, ✕; then the album, and its picture to the share sheet. */
 async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, button) {
   await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 0.05 * 14, 8000);
   await phone.waitForTimeout(600);
@@ -332,37 +332,65 @@ async function phonePhoto({ check, outDir }, phone, finger, tap, pg, wait, butto
   const o1 = await pg(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist }));
   check('phone: in photo mode a drag turns the camera, two fingers bring it nearer (without turning it)', turned > 0.4 && o1.dist < o0.dist * 0.8 && Math.abs(o1.yaw - o0.yaw - turned) < 0.05, `${turned.toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
   await phone.screenshot({ path: `${outDir}/12-phone-photo-mode.jpg`, type: 'jpeg', quality: 80 });
-  // the shutter: the picture goes to the share sheet (at the next tap, if making it outlasted the tap's own)
+  // the shutter: the picture goes into the album, and the mode leaves by itself: the view is back as it was
   await tap(await button('shutter'), 24);
-  await wait(() => ['shared', 'waiting', 'downloaded', 'failed'].includes(window.__renderer.photos.last?.fate), 60000);
-  const path = await pg(() => window.__renderer.photos.last?.fate);
-  if (path === 'waiting') await tap({ x: 420, y: 330 }, 25);
-  await wait(() => !!window.__shared, 5000);
-  const shared = await pg(async () => {
-    const l = window.__renderer.photos.last;
-    if (!l?.blob) return null;
-    const bytes = new Uint8Array(await l.blob.arrayBuffer());
+  await wait(inAlbum, 60000);
+  await phone.waitForTimeout(500);
+  const last = await pg(taken);
+  const after = await pg(viewOf);
+  check('phone: the shutter takes the picture into the album and leaves by itself, the view back as it was', last?.fate === 'album' && last.kept === 'kept' && !last.open && sameView(before, after), JSON.stringify({ last, before, after }));
+  await tap(await button('photo'), 25);
+  await wait(() => window.__me.photo.open && window.__me.ui.touch?.mode === 'photo');
+  await tap(await button('close_photo'), 26);
+  await wait(() => !window.__me.photo.open);
+  check('phone: ✕ leaves photo mode', !(await pg(() => window.__me.photo.open)));
+
+  // the album, from the pause screen: the picture, handed to the share sheet
+  const press = async (id, finger) => {
+    await wait((id) => window.__me.ui.buttons.some((b) => b.id === id), 10000, id);
+    const at = await pg((id) => {
+      const r = window.__me.ui.buttons.find((b) => b.id === id)?.rect;
+      return r && { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h };
+    }, id);
+    if (at) await tap(at, finger);
+    return at?.h ?? 0;
+  };
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
+  await tap(await button('pause'), 41);
+  await wait(() => window.__me.state === 'paused');
+  await press('album', 42);
+  await wait(() => window.__me.page.open === 'album' && window.__me.album.state === 'here');
+  await phone.waitForTimeout(500);
+  await phone.screenshot({ path: `${outDir}/12c-phone-album.jpg`, type: 'jpeg', quality: 80 });
+  await press(`picture:${last?.id}`, 43);
+  await wait(() => window.__me.album.open !== '');
+  await phone.waitForTimeout(500);
+  await phone.screenshot({ path: `${outDir}/12d-phone-album-picture.jpg`, type: 'jpeg', quality: 80 });
+  const high = await press('picture_save', 44);
+  await wait(() => !!window.__shared, 10000);
+  const shared = await pg(async (id) => {
+    const bytes = new Uint8Array(await (await window.__renderer.photos.album.shelf.get(id, false)).arrayBuffer());
     let bin = '';
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, given: window.__shared ?? null, jpeg: btoa(bin) };
-  });
+    return { saved: window.__renderer.photos.album.saved, given: window.__shared ?? null, jpeg: btoa(bin) };
+  }, last?.id ?? '').catch(() => null);
   let file = null;
   if (shared) {
     writeFileSync(`${outDir}/12-photo-phone.jpg`, Buffer.from(shared.jpeg, 'base64'));
-    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`), shared.tiles);
+    file = picture(readFileSync(`${outDir}/12-photo-phone.jpg`), last.tiles);
     delete shared.jpeg;
   }
   check(
-    'phone: the shutter makes a picture twice the screen\'s pixels a side, seamless and not blank, and hands it to the share sheet',
-    !!shared && shared.fate === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === shared.w && file.h === shared.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6 && shared.tiles > 1 && file.seams.length === 0,
-    `${path} first; ${JSON.stringify(shared)} ${JSON.stringify(file)}`,
+    'phone: СВАЛИ in the album hands the picture to the share sheet: twice the screen\'s pixels a side, seamless and not blank',
+    high >= 44 && !!shared && shared.saved === 'shared' && /^poligona-.*\.jpg$/.test(shared.given?.name ?? '') && shared.given?.type === 'image/jpeg' && shared.given.size > 30000 && file.w === last.w && file.h === last.h && file.w > 2390 && file.w <= 2400 && Math.abs(file.w / file.h - 844 / 390) < 0.01 && file.spread > 6 && last.tiles > 1 && file.seams.length === 0,
+    `${high} px; ${JSON.stringify(shared)} ${JSON.stringify(file)}`,
   );
-  // ✕ leaves: the view is back as it was
-  await tap(await button('close_photo'), 26);
-  await wait(() => !window.__me.photo.open);
-  await phone.waitForTimeout(500);
-  const after = await pg(viewOf);
-  check('phone: ✕ leaves photo mode and gives the view back as it was', !(await pg(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
+  await press('page_back', 45);
+  await wait(() => window.__me.album.open === '');
+  await press('page_back', 46);
+  await wait(() => !window.__me.page.open);
+  await press('resume', 47);
+  await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
 }
 
 /** A monument on a phone: told to photograph it by the camera button (no key named), the shutter, the card, its ОК tapped. */
@@ -382,7 +410,7 @@ async function phoneMonument({ check, outDir }, phone, tap, pg, wait, button) {
   await phone.waitForTimeout(300);
   await tap(await button('shutter'), 31);
   await wait(() => !!window.__me.dialog.node?.card, 20000);
-  // a tap on the card: the rest of its words at once (one may first go to the picture's share sheet)
+  // a tap on the card: the rest of its words at once
   for (let i = 0; i < 6 && !(await pg(() => window.__me.dialog.awaitingChoice)); i++) {
     const r = await pg(() => window.__me.ui.dialogRect);
     if (r) await tap({ x: r.x + r.w / 2, y: r.y + 30 }, 32 + i);

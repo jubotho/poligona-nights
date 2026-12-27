@@ -1,6 +1,7 @@
 /**
  * The game's server: Google's 3D tiles kept on our disk (server/tiles.ts), the real
  * places of the district (server/places.ts), the baked map in cells (server/mapFiles.ts),
+ * the players' albums (server/album.ts),
  * a log line for a page that a phone killed (server/gone.ts),
  * and the shared world everyone plays in
  * together on `/ws` (server/sharedWorld.ts). Caddy in front of it gives https and serves the page itself
@@ -21,6 +22,7 @@
  *   SITE_DIR            the built page (only for its map/)
  *   PLAYERS_TABLE       the DynamoDB table of the players it remembers (AWS_REGION), else
  *   PLAYERS_DIR         a folder for them (server/.cache/players): server/playerStores.ts
+ *   ALBUM_DIR           the pictures players took (server/.cache/album): server/album.ts
  *   DAILY_DIR           the daily paper's issues written at night (server/.cache/daily): server/dailyIssues.ts;
  *                       the city's goal is kept there too, `city.<PORT>.json`: server/cityGoals.ts
  */
@@ -81,7 +83,7 @@ function runWorld(): void {
       });
     };
     start();
-  }
+  } else files.album.start();
   const health = (req: IncomingMessage, res: ServerResponse): boolean => {
     if (req.url !== '/health') return false;
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

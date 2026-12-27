@@ -39,6 +39,7 @@ import { Session } from './Session';
 import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
+import { AlbumBook } from './Album';
 import { Arsenal } from './Arsenal';
 import { Eating } from './Eating';
 import { PausePage } from './PausePage';
@@ -128,6 +129,8 @@ export class Slot {
   readonly achievements: Achievements;
   /** The page open over the pause screen: the stats, the achievements, the players. */
   readonly page: PausePage;
+  /** Their album of pictures, as its page shows it (the view only; kept by `render/Album.ts`). */
+  readonly album: AlbumBook;
   /** What everyone may see of them (pause → ИГРАЧИТЕ): from their stats, or as told of another player. */
   readonly profile: Profile;
   /** Where they are, for the save, and back there from one. */
@@ -218,6 +221,7 @@ export class Slot {
     this.tally = new Tally(this);
     this.achievements = new Achievements(this);
     this.page = new PausePage(this);
+    this.album = new AlbumBook(this);
     this.profile = new Profile(this);
     this.whereabouts = new Whereabouts(this);
     this.inventory = new Inventory(this);

@@ -1,4 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { inAlbum } from './photos.mjs';
 
 /** The shared world: two players join by name from the menu, see each other, and one drives while the other watches. */
 export async function sharedChecks(run) {
@@ -454,6 +455,21 @@ export async function sharedChecks(run) {
     inPhoto.open && inPhoto.halted && inPhoto.throttle === 0 && inPhoto.brake === 1 && stood >= 0 && stood < 0.3 && !afterPhoto.open && afterPhoto.throttle === 1,
     JSON.stringify({ inPhoto, stood: +stood.toFixed(2), afterPhoto }),
   );
+
+  // a picture Боби takes is kept by the server, for him alone: Ана's album does not have it
+  // (the car stands first: photo mode is not offered while it drives)
+  await b.p.waitForFunction(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 0.05 * 14, null, { timeout: 10000 }).catch(() => {});
+  await b.p.keyboard.press('c');
+  await b.p.waitForFunction(() => window.__me.photo.open, null, { timeout: 5000 }).catch(() => {});
+  await b.p.keyboard.press('Space');
+  await b.p.waitForFunction(inAlbum, null, { timeout: 60000 }).catch(() => {});
+  const albums = [];
+  for (const q of [a.p, b.p]) albums.push(await q.evaluate(async () => {
+    const shelf = window.__renderer.photos.album.shelf;
+    const { max, ids } = await shelf.list();
+    return { max, n: ids.length, bytes: ids[0] ? (await shelf.get(ids[0], false)).size : 0, server: 'headers' in shelf };
+  }).catch((err) => ({ why: String(err) })));
+  check("shared world: a picture taken is kept by the server in that player's album, and in nobody else's", albums[0].n === 0 && albums[1].n === 1 && albums[1].bytes > 10000 && albums[1].server, JSON.stringify(albums));
 
   // riding along: Боби gets out, walks up to Ана's standing car and gets in beside her (F);
   // she drives and he only rides, then once it stands he gets out again

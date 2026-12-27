@@ -187,6 +187,37 @@ export class HudKit {
     c.fill();
   }
 
+  /** An album (where a picture taken goes): a picture on another, `s` across. */
+  album(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
+    const w = s * 0.8,
+      h = s * 0.62;
+    c.save();
+    c.translate(x, y);
+    c.lineWidth = Math.max(1.6, s * 0.06);
+    c.lineJoin = 'round';
+    c.strokeStyle = ink;
+    c.fillStyle = 'rgba(8,8,18,0.85)';
+    rr(c, -w / 2 + s * 0.09, -h / 2 - s * 0.1, w, h, s * 0.08);
+    c.fill();
+    c.stroke();
+    rr(c, -w / 2 - s * 0.07, -h / 2 + s * 0.06, w, h, s * 0.08);
+    c.fill();
+    c.stroke();
+    // a hill and the sun
+    c.fillStyle = ink;
+    c.beginPath();
+    c.moveTo(-w * 0.48, h * 0.48);
+    c.lineTo(-w * 0.2, h * 0.02);
+    c.lineTo(0, h * 0.3);
+    c.lineTo(w * 0.12, h * 0.16);
+    c.lineTo(w * 0.32, h * 0.48);
+    c.fill();
+    c.beginPath();
+    c.arc(w * 0.18, -h * 0.12, s * 0.065, 0, TAU);
+    c.fill();
+    c.restore();
+  }
+
   /** A backpack (the inventory's button), `s` across. */
   bag(c: CanvasRenderingContext2D, x: number, y: number, s: number, ink: string): void {
     c.fillStyle = ink;

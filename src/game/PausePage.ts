@@ -8,7 +8,7 @@ import { playersOf } from './Profile';
 import type { Slot } from './Slot';
 
 /** The pages over the pause screen, each opened by its button there (the players' only in the shared world). */
-export const PAUSE_PAGES = ['paper', 'stats', 'achievements', 'inventory', 'players'] as const;
+export const PAUSE_PAGES = ['paper', 'stats', 'achievements', 'inventory', 'album', 'players'] as const;
 export type PageId = (typeof PAUSE_PAGES)[number];
 
 const isPage = (id: string): id is PageId => (PAUSE_PAGES as readonly string[]).includes(id);
@@ -30,7 +30,7 @@ export const CAR_POINT = 2;
 
 /**
  * The page open over the pause screen (❚❚ → ВЕСТНИК, СТАТИСТИКА, ПОСТИЖЕНИЯ, ИНВЕНТАР,
- * ИГРАЧИТЕ: `render/hud/PaperPage.ts`, `StatsPage.ts`, `AchievementsPage.ts`, `InventoryPage.ts`, `PlayersPage.ts`), and where it is: the
+ * АЛБУМ, ИГРАЧИТЕ: `render/hud/PaperPage.ts`, `StatsPage.ts`, `AchievementsPage.ts`, `InventoryPage.ts`, `AlbumPage.ts`, `PlayersPage.ts`), and where it is: the
  * achievements' tab (`ACHIEVEMENT_GROUPS`), the inventory's (`INVENTORY_TABS`), the first row shown, whose profile is open. The
  * view only; its buttons' choices come here (`PlayerControls`), and the one the world must
  * hear (a title chosen) goes on as an intent.
@@ -72,6 +72,8 @@ export class PausePage {
 
   /** Back from the page: to the pause screen, or into play when it was the paper they came in to or a page opened from play. */
   back(): void {
+    // from a picture of the album to all of them
+    if (this.open === 'album' && this.s.album.close()) return;
     const toPlay = this.greeting || this.direct;
     this.close();
     if (!toPlay) return;
@@ -89,6 +91,7 @@ export class PausePage {
 
   close(): void {
     this.open = '';
+    this.s.album.close();
     this.who = 0;
     this.greeting = false;
     this.direct = false;
@@ -104,6 +107,9 @@ export class PausePage {
       this.open = choice;
       this.first = 0;
       this.who = 0;
+      if (choice === 'album') this.s.album.enter();
+    } else if (this.s.album.choose(choice)) {
+      // the album's own button
     } else if (choice.startsWith(PLAYER_CHOICE)) this.who = Number(choice.slice(PLAYER_CHOICE.length)) || 0;
     else if (choice.startsWith('ach_tab_')) {
       this.tab = Math.max(0, Math.min(ACHIEVEMENT_GROUPS.length - 1, Number(choice.slice('ach_tab_'.length)) || 0));
@@ -166,9 +172,10 @@ export class PausePage {
     return !!w && dist(w.x, w.y, x, y) < CAR_POINT * M;
   }
 
-  /** How many rows the page open holds: the achievements of its tab, the players, the cards of the inventory's tab. */
+  /** How many rows the page open holds: the achievements of its tab, the players, the pictures of the album, the cards of the inventory's tab. */
   private shown(): number {
     if (this.open === 'players') return playersOf(this.s).length;
+    if (this.open === 'album') return this.s.album.pictures.length;
     if (this.open === 'inventory') {
       const kind = INVENTORY_TABS[this.bag]!.id;
       return kind === 'cars' ? this.s.garage.snapshot().length : this.s.inventory.all(kind).length;

@@ -1,8 +1,8 @@
 /**
  * What the game server answers that is not the world itself: Google's 3D tiles kept on
  * our disk (server/tiles.ts), the real places (server/places.ts), the baked map in cells
- * (server/mapFiles.ts), a page's word that its tab was killed (server/gone.ts), and the
- * line every browser tells of itself every few seconds (server/diagLog.ts: to CloudWatch).
+ * (server/mapFiles.ts), the players' albums (server/album.ts), a page's word that its tab was
+ * killed (server/gone.ts), and the line every browser tells of itself every few seconds (server/diagLog.ts: to CloudWatch).
  *
  * On the machine these are answered by a process of their own (`FILES_PORT`, started by
  * the world's: server/main.ts). A player whose browser fills its view asks for hundreds
@@ -20,11 +20,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIAG } from '../src/data/diagnostics';
 import { GOOGLE_3D } from '../src/data/google3d';
+import { AlbumFiles } from './album';
 import { CloudLog, cloudWatch } from './cloudLog';
 import { DiagLog } from './diagLog';
 import { GoneLog } from './gone';
 import { MapFiles, mapIndex } from './mapFiles';
 import { PlaceStore } from './places';
+import { playerStoreOf } from './playerStores';
 import { TileCache } from './tiles';
 import type { TilesStats } from './tiles';
 
@@ -75,6 +77,7 @@ export class Files {
   private readonly places: PlaceStore;
   private readonly map: MapFiles;
   private readonly gone = new GoneLog();
+  readonly album: AlbumFiles;
   /** Where the browsers' lines go: CloudWatch, or nowhere. */
   readonly log: CloudLog | null;
   private readonly diag: DiagLog;
@@ -91,6 +94,7 @@ export class Files {
     });
     this.places = new PlaceStore({ db: placesDbOf(env) });
     this.map = new MapFiles(mapDirOf(env));
+    this.album = new AlbumFiles({ dir: env.ALBUM_DIR || here('../server/.cache/album'), players: playerStoreOf(env) });
     const log = (this.log = diagLogOf(env));
     this.diag = new DiagLog(log ? (line) => log.push(line) : null, env.DIAG_SITE || 'dev');
   }
@@ -104,12 +108,13 @@ export class Files {
     };
   }
 
-  /** Answers a request for a tile, a place, a piece of the map, a page's last word or its line; false for any other. */
+  /** Answers a request for a tile, a place, a piece of the map, a picture of an album, a page's last word or its line; false for any other. */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     return (
       (await this.tiles.handle(req, res)) ||
       (await this.places.handle(req, res)) ||
       (await this.map.handle(req, res)) ||
+      (await this.album.handle(req, res)) ||
       (await this.gone.handle(req, res)) ||
       (await this.diag.handle(req, res))
     );
@@ -140,6 +145,7 @@ export function fileServer(files: Files, served: (bytes: number) => void, other?
 /** The files' process: answers on `port`, and tells the world's process what it answered. */
 export function runFiles(env: NodeJS.ProcessEnv, port: number, host: string): void {
   const files = new Files(env);
+  files.album.start();
   let requests = 0,
     bytes = 0;
   fileServer(files, (n) => {

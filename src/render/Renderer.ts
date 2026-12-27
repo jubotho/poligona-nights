@@ -63,7 +63,7 @@ export class Renderer {
   /** `?quality=N` holds a step (testing); null: the governor picks. */
   private readonly held: number | null;
   private lastFrame = -1;
-  /** Pictures of photo mode: taken, marked, saved or shared. */
+  /** Pictures of photo mode, taken and marked, and the player's album they go in. */
   readonly photos = new Photos();
   /** Photo mode is open: Google's city as detailed and the street as deep as `PHOTO.quality`'s step. */
   private photo = false;
@@ -152,8 +152,7 @@ export class Renderer {
     diag.gpuEnd();
     // the shutter: this frame again, sharper, with nothing of the HUD canvas in it
     if (me.photo.takeShot()) this.photos.take(me, s3, this.w, this.h);
-    // a picture waiting for a tap is let go once play goes on (not while a card or a talk it opened shows)
-    else if (!me.photo.open && !me.dialog.active) this.photos.drop();
+    this.photos.album.frame(me);
     const W = this.canvas.width,
       H = this.canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -13,6 +13,8 @@ import { HudKit, MONO } from './hud/kit';
 import { Menus } from './hud/Menus';
 import { Minimap } from './hud/Minimap';
 import { PaperPage } from './hud/PaperPage';
+import { AlbumPage } from './hud/AlbumPage';
+import { PhotoFlight } from './hud/PhotoFlight';
 import { PhotoHud } from './hud/PhotoHud';
 import { RadioPlate } from './hud/RadioPlate';
 import { SightPrompt } from './hud/SightPrompt';
@@ -63,6 +65,8 @@ export class HudRenderer {
   private readonly tactical: TacticalMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
+  private readonly flight: PhotoFlight;
+  private readonly albumPage: AlbumPage;
   private readonly radio: RadioPlate;
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
@@ -86,7 +90,9 @@ export class HudRenderer {
     this.pad = new TouchPad(this.k);
     this.radio = new RadioPlate(this.k);
     this.sight = new SightPrompt(this.k);
-    this.photo = new PhotoHud(this.k, photos, this.sight);
+    this.photo = new PhotoHud(this.k, this.sight);
+    this.flight = new PhotoFlight(this.k, photos);
+    this.albumPage = new AlbumPage(this.k, photos.album);
     this.diag = new DiagPanel(this.k);
     this.hints = new HintsHud(this.k);
   }
@@ -113,10 +119,13 @@ export class HudRenderer {
       return;
     }
     if (me.photo.open) {
-      // photo mode: a clean view, its few controls, what became of the last picture
-      this.photo.draw(c, me, w, h);
+      // photo mode: a clean view and its few controls, or the picture just taken on its way to the album
+      if (!this.flight.on) {
+        this.photo.draw(c, me, w, h);
+        this.pad.controls(c, me);
+      }
+      this.flight.draw(c, me, w, h);
       this.status.toasts(c, me, w);
-      this.pad.controls(c, me);
       this.fps(c, me, w, h, perf);
       if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
       this.pad.rotate(c, me, w, h);
@@ -134,6 +143,11 @@ export class HudRenderer {
       else if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
       else if (me.page.open === 'inventory') this.inventoryPage.draw(c, me, w, h);
+      else if (me.page.open === 'album') {
+        this.albumPage.draw(c, me, w, h);
+        // a picture saved, or taken away
+        this.status.toasts(c, me, w);
+      }
       else if (me.page.open === 'players') this.playersPage.draw(c, me, w, h);
       else this.menus.pause(c, me, w, h);
       this.fps(c, me, w, h, perf);
@@ -166,6 +180,8 @@ export class HudRenderer {
     // over the toasts and the banners, which used to hide it
     this.arrest.draw(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);
+    // a picture whose monument is told of already
+    this.flight.draw(c, me, w, h);
     this.fps(c, me, w, h, perf);
     if (perf.diag) this.diag.draw(c, me, w, h, perf.diag);
     this.pad.rotate(c, me, w, h);

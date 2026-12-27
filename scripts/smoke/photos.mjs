@@ -46,6 +46,17 @@ export function sameView(a, b) {
   return a.id === b.id && Math.abs(a.yaw - b.yaw) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01 && a.fov === b.fov && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.1 && Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz) < 0.02;
 }
 
+/** Of the last picture taken: what it is, what became of it, and whether the album holds it (a page function). */
+export function taken() {
+  const l = window.__renderer.photos.last, me = window.__me;
+  return l && { id: l.id, w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, kept: me.album.pictures.find((p) => p.id === l.id)?.state ?? '', open: me.photo.open };
+}
+/** The last picture taken is in the album, and the mode was left by itself (a page function to wait on). */
+export function inAlbum() {
+  const l = window.__renderer.photos.last, me = window.__me;
+  return !me.photo.open && !!l && me.album.pictures.some((p) => p.id === l.id && p.state === 'kept');
+}
+
 /** Photo mode on a computer: the main page, on foot in third person. */
 export async function photoChecks({ page, game, until, check, shot, outDir }) {
   await page.waitForTimeout(400);
@@ -72,27 +83,62 @@ export async function photoChecks({ page, game, until, check, shot, outDir }) {
   const o1 = await game(() => ({ yaw: window.__me.photo.yaw, dist: window.__me.photo.dist, x: window.__renderer.scene.camera.position.x, z: window.__renderer.scene.camera.position.z }));
   check('photo mode: a drag turns the camera round the hero, the wheel takes it further', o1.yaw - o0.yaw > 0.5 && o1.dist > o0.dist * 1.1 && Math.hypot(o1.x - o0.x, o1.z - o0.z) > 1, `${(o1.yaw - o0.yaw).toFixed(2)} rad, ${o0.dist.toFixed(1)} → ${o1.dist.toFixed(1)} m`);
   await shot('11-photo-mode');
-  // Space: the picture, sharper than the screen, downloaded under a name of its own
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
-  const name = download?.suggestedFilename() ?? '';
-  if (download) await download.saveAs(`${outDir}/11-photo.jpg`);
-  const taken = await game(() => {
-    const l = window.__renderer.photos.last;
-    return l && { w: l.w, h: l.h, tiles: l.tiles, drawMs: Math.round(l.drawMs), encodeMs: Math.round(l.encodeMs), fate: l.fate, toast: window.__me.messages.toasts.at(-1)?.text ?? '' };
-  });
-  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`), taken?.tiles) : null;
-  check(
-    'photo mode: Space takes a picture sharper than the screen (3× its pixels a side), not blank, downloaded with a notice',
-    /^poligona-\d{4}-\d\d-\d\d-\d{6}\.jpg$/.test(name) && !!file && file.w === taken?.w && file.h === taken?.h && file.w > 3830 && file.w <= 3840 && Math.abs(file.w / file.h - 1280 / 800) < 0.01 && file.spread > 6 && taken.fate === 'downloaded' && /запазена/.test(taken.toast),
-    `${name} ${JSON.stringify(file)} ${JSON.stringify(taken)}`,
-  );
-  // Esc leaves: the view is back as it was
+  // Space: the picture is seen flying to the album, and the mode leaves by itself: the view is back as it was
+  await page.keyboard.press('Space');
+  await until(() => window.__renderer.photos.last !== null, 60000);
+  await shot('11-photo-taken');
+  await until(inAlbum, 90000);
+  await page.waitForTimeout(500);
+  const last = await game(taken);
+  const after = await game(viewOf);
+  check('photo mode: Space takes the picture into the album and leaves by itself, the view back as it was', last?.fate === 'album' && last.kept === 'kept' && !last.open && sameView(before, after), JSON.stringify({ last, before, after }));
+  // Esc leaves it with no picture taken
+  await page.keyboard.press('c');
+  await until(() => window.__me.photo.open);
   await page.keyboard.press('Escape');
   await until(() => !window.__me.photo.open);
+  check('Esc leaves photo mode', !(await game(() => window.__me.photo.open)));
+  await albumChecks({ page, game, until, check, shot, outDir }, last);
+}
+
+/** The album, from the pause screen: the picture just taken is there, opens, is saved as a file, and is taken away by ИЗТРИЙ pressed twice. */
+async function albumChecks({ page, game, until, check, shot, outDir }, last) {
+  const click = async (id) => {
+    await until((id) => window.__me.ui.buttons.some((b) => b.id === id), 10000, id);
+    const b = await game((id) => window.__me.ui.buttons.find((b) => b.id === id)?.rect, id);
+    if (b) await page.mouse.click(b.x + b.w / 2, b.y + b.h / 2);
+  };
+  await page.keyboard.press('Escape');
+  await until(() => window.__me.state === 'paused');
+  await click('album');
+  await until(() => window.__me.page.open === 'album' && window.__me.album.state === 'here');
   await page.waitForTimeout(500);
-  const after = await game(viewOf);
-  check('photo mode: the picture is drawn in tiles, and is seamless along their edges', taken?.tiles > 1 && !!file && file.seams.length === 0, `${taken?.tiles}×${taken?.tiles} tiles ${file?.seams.join('; ') ?? ''}`);
-  check('Esc leaves photo mode and gives the view back as it was', !(await game(() => window.__me.photo.open)) && sameView(before, after), JSON.stringify({ before, after }));
+  await shot('11d-album');
+  await click(`picture:${last?.id}`);
+  await until(() => window.__me.album.open !== '');
+  await page.waitForTimeout(500);
+  await shot('11e-album-picture');
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }).catch(() => null), click('picture_save')]);
+  const name = download?.suggestedFilename() ?? '';
+  if (download) await download.saveAs(`${outDir}/11-photo.jpg`);
+  const file = download ? picture(readFileSync(`${outDir}/11-photo.jpg`), last?.tiles) : null;
+  check(
+    'the album: the picture opens and is saved as a file, sharper than the screen (3× its pixels a side), not blank',
+    /^poligona-\d{4}-\d\d-\d\d-\d{6}\.jpg$/.test(name) && !!file && file.w === last?.w && file.h === last?.h && file.w > 3830 && file.w <= 3840 && Math.abs(file.w / file.h - 1280 / 800) < 0.01 && file.spread > 6,
+    `${name} ${JSON.stringify(file)}`,
+  );
+  check('photo mode: the picture is drawn in tiles, and is seamless along their edges', last?.tiles > 1 && !!file && file.seams.length === 0, `${last?.tiles}×${last?.tiles} tiles ${file?.seams.join('; ') ?? ''}`);
+  await click('picture_remove');
+  await until(() => window.__me.album.sure);
+  const asked = await game(() => window.__me.album.pictures.length);
+  await click('picture_remove');
+  await until((n) => window.__me.album.pictures.length < n, 10000, asked);
+  const left = await game((id) => window.__me.album.pictures.some((p) => p.id === id), last?.id ?? '');
+  check('the album: ИЗТРИЙ asks once more, then takes the picture away', asked > 0 && !left, `${asked} pictures before`);
+  await click('page_back');
+  await until(() => !window.__me.page.open);
+  await page.keyboard.press('Escape');
+  await until(() => window.__me.state === 'playing');
 }
 
 /**
@@ -137,7 +183,7 @@ export async function monumentChecks({ page, game, until, check, shot, outDir })
   await page.waitForTimeout(300);
   await shot('11b-monument-prompt');
   const urged = await game(() => window.__me.sightHint.now()?.name === 'Димитър Списаревски');
-  // C, the camera turned to it, Space: the picture (downloaded), the monument found, its card
+  // C, the camera turned to it, Space: the picture (into the album), the monument found, its card
   await page.keyboard.press('c');
   await until(() => window.__me.photo.open);
   await game((yaw) => {
@@ -147,8 +193,9 @@ export async function monumentChecks({ page, game, until, check, shot, outDir })
   await page.waitForTimeout(400);
   const framed = await game(() => window.__me.sightHint.now()?.framed === true);
   await shot('11b-monument-framed');
-  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 90000 }).catch(() => null), page.keyboard.press('Space')]);
-  await until(() => !!window.__me.dialog.node?.card, 10000);
+  const had = await game(() => window.__renderer.photos.last?.id ?? '');
+  await page.keyboard.press('Space');
+  await until(() => !!window.__me.dialog.node?.card, 90000);
   await until(() => !window.__me.photo.open, 3000);
   await page.keyboard.press('Space');
   await until(() => window.__me.dialog.awaitingChoice, 15000);
@@ -156,10 +203,12 @@ export async function monumentChecks({ page, game, until, check, shot, outDir })
   await shot('11c-monument-card');
   await page.keyboard.press('1');
   await until(() => !window.__me.dialog.active);
+  await until(inAlbum, 60000);
+  const last = await game(taken);
   const after = await game((id) => ({ seen: (window.__me.stats.seen.monument ?? []).includes(id), talking: window.__me.dialog.active, count: window.__renderer.scene.sightMarks.mesh.count }), near?.id ?? '');
   check(
     'a monument: near it the player is told to photograph it, photo mode says it is in the picture; its picture finds it and opens its card (who it is for), ОК closes it',
-    !!near && urged && framed && !!download && card?.title === 'Димитър Списаревски' && /Списаревски \(1916/.test(card.text) && !card.photo && after.seen && !after.talking,
-    JSON.stringify({ near, urged, framed, download: !!download, card, after }),
+    !!near && urged && framed && !!last && last.id !== had && last.kept === 'kept' && card?.title === 'Димитър Списаревски' && /Списаревски \(1916/.test(card.text) && !card.photo && after.seen && !after.talking,
+    JSON.stringify({ near, urged, framed, last, card, after }),
   );
 }
