@@ -68,6 +68,31 @@ function blowUp(g: Game, x: number, y: number, n: number, gap = 7): Vehicle[] {
 
 const engines = (g: Game): Vehicle[] => g.vehicles.filter((v) => v.alive && v.brain?.kind === 'brigade');
 
+describe('where a fire engine sets off', () => {
+  it('is never on the side of a boulevard that leads away from the fire: the next turn back may be a kilometre on', () => {
+    // fires along the carriageways of a dual road, where half the streets near lead away
+    const oneway = world.nav.edges.filter((e) => e.road.oneway && e.from.core && e.to.core && e.road.name.includes('Цариградско'));
+    expect(oneway.length).toBeGreaterThan(10);
+    let sent = 0;
+    for (let i = 0; i < 12; i++) {
+      const e = oneway[Math.floor((i * oneway.length) / 12)]!;
+      const g = new Game(world, new AudioSynth(), 100 + i);
+      const me = g.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth() });
+      me.state = 'playing';
+      me.player.place(e.from.x, e.from.y, 0);
+      const cars = blowUp(g, e.from.x, e.from.y, 2);
+      for (let k = 0; k < 60 * 6 && !engines(g).length; k++) g.brigade.update(DT);
+      const v = engines(g)[0];
+      if (!v) continue;
+      sent++;
+      const on = world.nav.nearestEdge(v.x, v.y, 10 * M, (o) => o.from.core && o.to.core)!.edge;
+      const toward = (cars[0]!.x - v.x) * Math.cos(v.angle) + (cars[0]!.y - v.y) * Math.sin(v.angle);
+      if (on.road.oneway) expect(toward, `fire ${i}, on ${on.road.name}`).toBeGreaterThanOrEqual(-10 * M);
+    }
+    expect(sent).toBeGreaterThan(8);
+  });
+});
+
 describe('the fire engine', () => {
   it('is never in traffic or parked; it has a siren of its own, a cannon and a crew', () => {
     const fire = VEHICLES.filter((d) => d.hose);
