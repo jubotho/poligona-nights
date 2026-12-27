@@ -3,7 +3,7 @@ import { picture, viewOf, sameView, beforeMonument, monumentCard } from './photo
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 export async function phoneChecks(run) {
-  const { browser, watch, game0, check, outDir, shut } = run;
+  const { root, browser, watch, game0, check, outDir, shut } = run;
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   // the phone's share sheet, as a phone's browser offers it (headless has none): it notes what it was given
   await ctx.addInitScript(() => {
@@ -117,6 +117,32 @@ export async function phoneChecks(run) {
   await finger('touchEnd', []);
   const walked = await pg((p0) => Math.hypot(window.__me.player.x - p0.x, window.__me.player.y - p0.y) / 14, p0);
   check('phone: the stick walks', walked > 2, `${walked.toFixed(1)} m`);
+  // ---- a phone's crowd wears each body's light mesh, the hero the whole one (REAL_PEOPLE.light, REAL_PEOPLE.hero)
+  await pg(() => {
+    // someone ten metres ahead, in case nobody is near: their body is asked for
+    const g = window.__game, pl = window.__me.player;
+    const n = g.npcs.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))[0];
+    if (n) Object.assign(n, { x: pl.x + Math.cos(pl.lookYaw) * 140, y: pl.y + Math.sin(pl.lookYaw) * 140, vx: 0, vy: 0 });
+  });
+  await wait(() => {
+    const real = window.__renderer.scene.actors.real;
+    return real.bodies.has('male_adult_01') && real.bodies.size > 1;
+  }, 25000);
+  const worn = await pg(() =>
+    [...window.__renderer.scene.actors.real.bodies].map(([id, b]) => {
+      let triangles = 0;
+      b.scene.traverse((o) => {
+        if (o.isSkinnedMesh) triangles = o.geometry.index.count / 3;
+      });
+      return { id, triangles };
+    }),
+  );
+  const bodies = JSON.parse(readFileSync(`${root}src/data/peopleModels.json`, 'utf8')).bodies;
+  check(
+    "phone: the crowd wears each body's light mesh, the hero the whole one",
+    worn.length > 1 && worn.every((w) => w.triangles === (w.id === 'male_adult_01' ? bodies[w.id].triangles : bodies[w.id].light.triangles)),
+    worn.map((w) => `${w.id} ${w.triangles}`).join(', '),
+  );
   // the stick pushed to its edge runs; СКОК jumps
   check('phone: the stick pushed to its edge runs', ran === true);
   const jumpBtn = await button('jump');

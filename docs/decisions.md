@@ -49,6 +49,17 @@ nearby). Told it would go to a worker: "самата калкулация не �
 were done: the refining looks closely only at the triangles its last round made (two to three
 times quicker, the same soup number for number), and the pressing is the dents' worker's, so
 the page does not wait for it.
+The people's bodies, measured before they were made lighter (a phone's settings, the
+processor slowed four times): they are a tenth of the page's frame (posing 5%, the bones and
+their texture 4%, matrices 3%) and next to nothing on the graphics; a body has 4,300 to 14,900
+triangles, 8,100 in the middle (the first report said 13 to 33 thousand: those were its
+corners, three a triangle). Three things came of it. One of the nearest whom the camera does
+not see is neither posed nor drawn (half of them, with the camera turning). The site sent each
+body as it lies, 318 KB for the hero's: compressed it is 155 KB, for every device, and nothing
+looks different. And a phone's crowd wears a mesh of half the triangles: by the owner's own
+phone 100,000 triangles are 3.2 ms of a frame, and fourteen bodies in sight are 112,000. Half
+is as far as it goes: a body's head is two fifths of its triangles and its hands a fifth, and
+with a third of them left noses and mouths smear, which shows on the people one talks to.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да

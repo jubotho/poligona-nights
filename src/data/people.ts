@@ -59,6 +59,12 @@ export interface RealPeopleDef {
   retry: { first: number; most: number };
   /** The texture atlas (pixels): the hero's on a computer and a phone, and everyone else's (four times less memory than 2048). */
   atlas: { computer: number; phone: number; crowd: number };
+  /**
+   * Whether the crowd wears each body's light mesh (half its triangles, and less to
+   * download: `light` in scripts/people/people.json). The hero, seen from a step away all
+   * the time, always wears the whole one.
+   */
+  light: { computer: boolean; phone: boolean };
 }
 
 export const REAL_PEOPLE: RealPeopleDef = {
@@ -115,6 +121,7 @@ export const REAL_PEOPLE: RealPeopleDef = {
   indoorScale: 1,
   retry: { first: 2, most: 60 },
   atlas: { computer: 2048, phone: 1024, crowd: 1024 },
+  light: { computer: false, phone: true },
 };
 
 export const PEOPLE_MODELS = models;
