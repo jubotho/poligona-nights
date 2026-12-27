@@ -2,6 +2,8 @@
  * Claude writes an issue of the daily paper: one conversation with two tools, a look-up of
  * the city's places and the handing in, which answers with everything the program and the
  * editor (a second Claude, who sees only the finished text) find wrong, until nothing is.
+ * An issue sent back is mended by handing in only the missions that change (`mended`): what
+ * the writer types is most of what a night costs.
  * What it spends is counted after every answer, and it stops at the night's limit. Every
  * answer's tokens and price go into the log, and the issue's bill says who was paid what.
  */
@@ -13,7 +15,8 @@ import { recalled } from '../../../src/systems/quest/memory';
 import { questWays } from '../../../src/systems/quest/ways';
 import { BRANCHING, EDITOR, WRITER, newsList } from './brief';
 import type { City, Wanted } from './city';
-import { toIssue } from './draft';
+import { kindsOf, mended, toIssue } from './draft';
+import type { Handed } from './draft';
 import type { News } from './feeds';
 import type { Ledger } from './ledger';
 import { playThrough } from './play';
@@ -103,14 +106,14 @@ const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   },
   {
     name: 'submit_issue',
-    description: 'Hands in the whole issue: all five missions, every time. It answers with what must be mended, or that the issue is accepted.',
+    description: "Hands in the issue: the first time all five missions and the city's goal. It answers with what must be mended, or that the issue is accepted. After that hand in only the missions you change, each one whole: a mission takes the place of the one of its kind, the others are kept as you handed them in, and so is city when you leave it out.",
     input_schema: {
       type: 'object',
       properties: {
         missions: { type: 'array', items: { type: 'object' } },
         city: { type: 'object', description: "The city's goal of the day.", properties: { title: { type: 'string' }, text: { type: 'string' }, doneText: { type: 'string' } }, required: ['title', 'text', 'doneText'] },
       },
-      required: ['missions', 'city'],
+      required: ['missions'],
     },
   },
 ];
@@ -131,7 +134,7 @@ function lookUp(input: unknown, city: City): string {
   );
 }
 
-const told = (problems: string[]): string => `Not accepted. Mend this and hand in all five again:\n${problems.slice(0, MOST.told).map((p) => `- ${p}`).join('\n')}`;
+const told = (problems: string[]): string => `Not accepted. Mend this and hand in only the missions you change, each one whole (and city only if it changes); the others are kept as they are:\n${problems.slice(0, MOST.told).map((p) => `- ${p}`).join('\n')}`;
 
 /** An answer's cost: of every model that ran for it, one that declined it too (counted at the asked model's price). */
 const cost = (u: Anthropic.Beta.Messages.BetaUsage, p: Price): number => {
@@ -228,11 +231,11 @@ export const cityGoalFor = (made?: number): number =>
 export const branching = (issue: DailyIssue): number =>
   issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways).ways.filter((w) => !w.recalled.length).length > 1).length;
 
-/** Everything wrong with what was handed in, the cheap checks first; the issue once there is nothing. */
-async function judge(desk: Desk, bill: Bill, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
-  const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city, desk.yesterday);
+/** Everything wrong with what stands handed in, the cheap checks first; the issue once there is nothing. */
+async function judge(desk: Desk, bill: Bill, handed: Handed): Promise<{ issue: DailyIssue | null; problems: string[] }> {
+  const made = toIssue(handed.missions, desk.date, desk.news, desk.city, desk.yesterday);
   if (!made.issue) return made;
-  const face = isObj(input) && isObj(input.city) ? input.city : null;
+  const face = isObj(handed.city) ? handed.city : null;
   if (!face || ![face.title, face.text, face.doneText].every((x) => typeof x === 'string' && x.trim())) return { issue: null, problems: ['city: { title, text, doneText }: what the whole city does together today'] };
   // its numbers are the program's: how many points, and what each who helped is paid
   const issue: DailyIssue = { ...made.issue, city: { title: face.title as string, text: face.text as string, doneText: face.doneText as string, goal: desk.goal, reward: DAILY_CITY.reward } };
@@ -257,6 +260,8 @@ export async function writeIssue(desk: Desk): Promise<Written> {
   }];
   const bill: Bill = { writer: { cost: 0, answers: 0 }, editor: { cost: 0, answers: 0 } };
   let handed = 0;
+  // the issue as it stands: every hand-in laid over the ones before it
+  let stands: Handed = { missions: [] };
   for (let turn = 0; turn < MOST.turns; turn++) {
     const m = await ask(desk, bill, 'writer', {
       max_tokens: 40_000,
@@ -272,10 +277,16 @@ export async function writeIssue(desk: Desk): Promise<Written> {
       if (b.type !== 'tool_use') continue;
       let content: string;
       if (b.name === 'submit_issue') {
-        const r = await judge(desk, bill, b.input);
+        stands = mended(stands, b.input);
+        const r = await judge(desk, bill, stands);
         handed++;
-        if (r.issue) return { issue: r.issue, handed, bill };
-        desk.log(`handed in ${handed} (${JSON.stringify(b.input).length} letters): ${r.problems.length} to mend\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
+        // which missions came this time, and how long they were: what a mending cost is read from this
+        const what = `handed in ${handed} (${kindsOf(b.input)}; ${JSON.stringify(b.input).length} letters)`;
+        if (r.issue) {
+          desk.log(`${what}: accepted`);
+          return { issue: r.issue, handed, bill };
+        }
+        desk.log(`${what}: ${r.problems.length} to mend\n${r.problems.map((p) => `  ${p}`).join('\n')}`);
         if (handed >= MOST.handed) throw new Error(`nothing accepted after ${handed} times`);
         content = told(r.problems);
       } else content = lookUp(b.input, desk.city);

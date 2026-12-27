@@ -137,6 +137,33 @@ function toMission(raw: unknown, date: string, news: News[], city: City, yesterd
   };
 }
 
+/** What the writer has handed in so far: the missions as drafts, and the face of the city's goal. */
+export interface Handed {
+  missions: unknown;
+  city?: unknown;
+}
+
+const kindOf = (m: unknown): unknown => (isObj(m) && DAILY_KINDS.includes(m.kind as DailyKind) ? m.kind : null);
+
+/**
+ * A hand-in laid over what was handed in before: a mission takes the place of the one of its
+ * kind, the others stay as they were, and so does the city's goal when it is left out. So an
+ * issue sent back is mended by handing in only what changes, not all of it again.
+ */
+export function mended(before: Handed, input: unknown): Handed {
+  const o = isObj(input) ? input : {};
+  const city = o.city ?? before.city;
+  if (o.missions !== undefined && !Array.isArray(o.missions)) return { missions: o.missions, city };
+  const now = (o.missions ?? []) as unknown[];
+  // what had no kind of its own was never kept
+  const kept = (Array.isArray(before.missions) ? before.missions : []).filter((m) => kindOf(m) && !now.some((n) => kindOf(n) === kindOf(m)));
+  return { missions: [...kept, ...now], city };
+}
+
+/** The kinds a hand-in holds, as the log names them. */
+export const kindsOf = (input: unknown): string =>
+  (isObj(input) && Array.isArray(input.missions) ? input.missions : []).map((m) => String(kindOf(m) ?? '?')).concat(isObj(input) && input.city !== undefined ? ['city'] : []).join(', ') || 'nothing';
+
 /** The issue the drafts make, null while something stands in the way. `yesterday`: the issue before it, whose missions it may recall. */
 export function toIssue(raw: unknown, date: string, news: News[], city: City, yesterday?: DailyIssue): { issue: DailyIssue | null; problems: string[] } {
   if (!Array.isArray(raw)) return { issue: null, problems: ['missions: a list'] };

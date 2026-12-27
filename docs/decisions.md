@@ -33,6 +33,14 @@ editor both stay Opus 5.6 at `high` (`HANDS` in `scripts/writers/daily/write.ts`
 night costs is not a reason to change them without the owner's word. The trial switch
 (`DAILY_WRITER`, `DAILY_EDITOR`) stays for the next comparison.
 
+**An issue sent back is mended mission by mission.** Until now the writer handed in all five
+missions every time, also when one word of one of them was refused; in the trial with Sonnet
+that second hand-in was a third of the night's bill. Offered as the cheapest way to stay under
+the month's limit without another model, the owner: "Направи го". The first hand-in is whole;
+after it only the missions that change are handed in, each one whole, and the program lays
+them over the ones it keeps. Everything is still checked, played and read by the editor as one
+issue every time.
+
 **The quest engine grows so that the paper's missions are more fun.** Asked whether the engine
 could do more for them, Claude proposed six things; the owner: "направи и 6те идеи, трябват ни
 яки куестове". In this order: choices with other endings, an investigation (people asked in any
