@@ -33,6 +33,14 @@ a branch and a pull request of its own, measured before and after. What a step's
 measuring said against it is left out: with the lamps' and the headlights' light read from
 maps, edge smoothing costs 0.1 to 0.2 ms a frame on the coarse steps (all it cost by night
 was those two loops, run again for every triangle's edge), so it stays on every step.
+Then the owner: "мисля, че и при катастрофи и/или експлоции frame rate-а също пада доста,
+провери го и това". Measured: fire and smoke cost next to nothing; what stopped a frame was the
+view pressing a dent into a body, the whole body made finer again for every dent (43 to 85 ms
+in one frame on a phone's settings with the processor slowed four times, for any car hit
+nearby). Told it would go to a worker: "самата калкулация не може ли да се олекоти?". Both
+were done: the refining looks closely only at the triangles its last round made (two to three
+times quicker, the same soup number for number), and the pressing is the dents' worker's, so
+the page does not wait for it.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да

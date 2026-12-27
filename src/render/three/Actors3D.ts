@@ -37,6 +37,7 @@ import { Batches } from './Batches';
 import { rest, Sight, Stage } from './Stage';
 import { S } from './util';
 import type { Ground, Stand } from './util';
+import { DentPresser } from './DentPresser';
 import type { Beam } from './HeadLights3D';
 import { DentedBody } from './DentedBody';
 import { Debris3D } from './Debris3D';
@@ -114,6 +115,8 @@ export class Actors3D {
   /** The cars in sight with their headlights on this frame (the first `beamCount` of the list; `HeadLights3D` lights the city with them). */
   readonly beams: Beam[] = [];
   beamCount = 0;
+  /** Presses the dented bodies off the page's thread. */
+  private readonly presser = new DentPresser();
   /** The parts knocked off cars, lying on the road. */
   readonly debris = new Debris3D(TOUCH_FIRST ? CAR_PARTS.debris.most.phone : CAR_PARTS.debris.most.computer);
   /** The cars in sight this frame that may kick them along (the first `nkick` of the list). */
@@ -694,7 +697,7 @@ export class Actors3D {
   private dentable(view3: VehicleView, v: Vehicle): DentedBody {
     const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
     const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1 };
-    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts);
+    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts, this.presser);
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. Whether that moved it. */

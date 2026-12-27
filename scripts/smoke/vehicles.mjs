@@ -35,10 +35,10 @@ export async function vehicles(ctx) {
     }
     return { dents: -1 };
   });
-  // drawn once the car is in view: the body pressed in, the draw calls as they were
+  // drawn once the car is in view and its pressed body has come from the dents' worker: the body pressed in, the draw calls as they were
   await until(() => {
     const v = window.__dented, view = v && window.__renderer.scene.actors.vehicles.get(v);
-    return !!view && view.dentRev === v.dentRev && view.dented?.stats.moved > 0;
+    return !!view && view.dentRev === v.dentRev && view.dented?.stats.moved > 50;
   }, 10000);
   const drawn = await game(() => {
     const v = window.__dented, view = window.__renderer.scene.actors.vehicles.get(v);

@@ -55,6 +55,10 @@
   numbers in the player's row.
 - **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
   the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
+- **Cutting a part off a body is the page's work.** The dents are pressed in a worker, but
+  the parts a crash knocks off are cut out of the body on the page (`DentedBody.recut`), and a
+  car that blows up is cut for the road and then built again as a burnt shell (`buildVehicle`):
+  a frame of about 25 ms each on a slow phone, where a dent alone costs it under 2.
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level
