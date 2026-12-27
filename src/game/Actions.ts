@@ -120,6 +120,34 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
   follow(s, a) {
     for (const n of s.g.npcs) if (n.tag === a.tag && ownedBy(n, s)) n.brain = 'follower';
   },
+  runAway(s, a) {
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n);
+      n.brain = 'runaway';
+      n.homeX = n.x;
+      n.homeY = n.y;
+    }
+  },
+  walk(s, a) {
+    const to = s.g.world.resolveAnchor(a.to);
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      stepOut(s.g, n);
+      n.brain = 'walker';
+      n.goalX = to.x;
+      n.goalY = to.y;
+      n.goalPace = a.pace ?? 1;
+      n.pathTimer = 0;
+    }
+  },
+  stay(s, a) {
+    for (const n of s.g.npcs) {
+      if (n.tag !== a.tag || !ownedBy(n, s)) continue;
+      n.brain = 'contact';
+      n.state = 'idle';
+    }
+  },
   despawn(s, a) {
     for (const n of s.g.npcs) {
       if (n.tag !== a.tag || !ownedBy(n, s)) continue;

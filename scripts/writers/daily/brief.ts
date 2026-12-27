@@ -4,7 +4,7 @@ import { ISSUE_2026_12_26 } from '../../../src/data/daily/2026-12-26';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { VEHICLE_BY_ID } from '../../../src/data/vehicles';
 import { WRITERS } from '../check';
-import { BRANCH_EXAMPLE, COLLECT_EXAMPLE, INVESTIGATION_EXAMPLE } from './examples';
+import { BRANCH_EXAMPLE, CATCH_EXAMPLE, COLLECT_EXAMPLE, INVESTIGATION_EXAMPLE, SHADOW_EXAMPLE } from './examples';
 import type { News } from './feeds';
 
 /** How many of an issue's five missions give the player a choice or forgive a slip, at least; and the most ways through one (each is played whole). */
@@ -17,7 +17,7 @@ export const LENGTH = { headline: 72, title: 24, tagline: 72, objective: 95, mes
 const NEVER = `- Never a mission from: a death, an injury, an illness, a crime with a victim, a fire or crash that hurt someone, war, politics (parties, elections, ministers, mayors, protests, court cases), religion as a dispute, a person's private life, a child in trouble, a missing person. If a headline only brushes these, leave it.
 - Never a real person's name anywhere, never a real person recognisable. The people of the story are invented.
 - Never anything bad about a real shop, firm, school or institution. They are met kindly or neutrally; the joke is on our own characters, on life, on us.
-- Nobody is hurt, hit, threatened or chased; no weapons, theft, breaking in, alcohol, tobacco, drugs, betting, swearing or romance. Machines may race.
+- Nobody is hurt, hit or threatened, and nobody is chased in earnest: only as a game (tag, a grandfather who slips away from his pills, a friend who runs off laughing with your hat), where being caught ends in a laugh. Nobody is spied on to their harm: someone is followed only out of harmless curiosity or care, and what is found is innocent. No weapons, theft, breaking in, alcohol, tobacco, drugs, betting, swearing or romance. Machines may race.
 - Players are 13 and up, and adults: fun, warm, cheeky, never sterile, never preachy, no lessons.`;
 
 const kinds = Object.entries(PLACE_KINDS)
@@ -60,14 +60,16 @@ Steps: { "type", "text", ..., "onStart"?: [actions], "onDone"?: [actions] }
 - WAIT_AT at, radius 10-18, seconds 4-12. LOOK_AT at, radius 6-15, seconds 2-3.
 - PHOTO_OF at, radius 30-50 (also hidden with clues): a picture of the place, or of what stands there.
 - VISIT_ALL stops: [2-5 places], radius 10-14.
-- TALK_TO_NPC tag, dialog: a talk's name. The person must have been put there with spawnNpc before.
+- TALK_TO_NPC tag, dialog: a talk's name. The person must have been put there with spawnNpc before. With at (snap none: about where), radius 25-40, hidden: true and clues: [2 short lines] the person hides: no arrow to them, only how warm it is and the clues; put them 15-30 m from at, at a spot with snap open.
+- CATCH tag: a person put there with spawnNpc (snap open or curb) runs from the player by the pavements and must be caught up with on foot (say so in the text; add onFoot: true). They are slower than a running player and tire, so they are always caught: never put a time on it. at only names the place in the line. Once caught they stand: follow them home, or talk to them, in the next step.
+- SHADOW tag, at (snap curb): a person put there with spawnNpc at a curb walks to at, 60 to 150 m away by the streets, and the player follows on foot a few steps behind (onFoot: true): nearer than 7 m for a few seconds and they notice, further than radius (35-45) for 8 s and they are lost. Always give it an orElse (noticed or lost is then a turn of the story, with a note and an ending of its own) and never a time.
 - ASK_ALL people: [2-4 of { "tag", "dialog": a talk's name }]: the player talks to each, in any order. CHOOSE_ONE people: [2-3 of { "tag", "dialog", "note": "<fact>" }]: the player walks up to one of them and talks, and that one is their choice (its fact is noted, the step ends). Their people are put there with spawnNpc before, each at a spot of their own, 6 m or more apart (dist and bearing from one place); at names the place in the line.
 - FIND_ITEM at (snap none), radius 15-30, tag, with onStart spawnPickup of that tag at a spot (dist 5-15 from the same place, snap open).
 - COLLECT tag: several things to gather, counted on the screen („2 от 5“), the nearest one marked. Put them there with one spawnPickup of that tag with count 3-6 and spread 15-40 (metres round its place: they are scattered by themselves), or with one spawnPickup each at places of their own across a neighbourhood. With at (snap none), radius and search: true only a ring is shown and they must be looked for (then spread is smaller than radius).
 - DELIVER_VEHICLE at, radius 10-14, and tag (a car you put there with keys: true) or withNpc (someone who got a follow action in the step before's onDone); dismiss them in onDone.
-- FOLLOW tag, at (snap road), radius 60-90, pace 0.7-1: a car put on the street with spawnVehicle at a lane or road spot; it drives there, you keep up. RACE tag, at (snap road), radius 12-16, pace 0.7-0.9: first there wins.
+- FOLLOW tag, at (snap road), radius 60-90, pace 0.7-1: a car put on the street with spawnVehicle at a lane or road spot; it drives there, you keep up. RACE tag, at (snap road), radius 12-16, pace 0.7-0.9: first there wins. With an orElse, losing the car or the race does not fail the mission: the step ends, and a note there leads to another ending (second place, a laugh).
 Any step may have: within (seconds for it alone), onFoot: true, by: ["car", "van"], maxKmh 30-60 (with onFoot: 14, which is walking: the player carries something and must not run), protect: [tags of cars], "if" or "unless": "<fact>", "orElse": [actions].
-Actions: { "do": "note", "fact" }, { "do": "spawnNpc", "tag", "npc": ${WRITERS.npcs.map((n) => `"${n}"`).join(' | ')}, "character"?, "at" }, { "do": "spawnVehicle", "tag", "vehicle", "at", "color"?: "#rrggbb", "keys"?: true }, { "do": "spawnPickup", "tag", "pickup": ${WRITERS.pickups.map((p) => `"${p}"`).join(' | ')}, "at", "count"?, "spread"? }, { "do": "follow", "tag" }, { "do": "dismiss", "tag" }, { "do": "despawn", "tag" }, { "do": "message", "from": <character id>, "text" }.
+Actions: { "do": "note", "fact" }, { "do": "spawnNpc", "tag", "npc": ${WRITERS.npcs.map((n) => `"${n}"`).join(' | ')}, "character"?, "at" }, { "do": "spawnVehicle", "tag", "vehicle", "at", "color"?: "#rrggbb", "keys"?: true }, { "do": "spawnPickup", "tag", "pickup": ${WRITERS.pickups.map((p) => `"${p}"`).join(' | ')}, "at", "count"?, "spread"? }, { "do": "follow", "tag" } (they walk with the player and ride along), { "do": "stay", "tag" } (they stop and stand), { "do": "dismiss", "tag" }, { "do": "despawn", "tag" }, { "do": "message", "from": <character id>, "text" }.
 Vehicles: ${WRITERS.vehicles.map((v) => `${v} (${VEHICLE_BY_ID[v]?.name ?? v})`).join(', ')}.
 
 The first step's onStart carries the giver's message that begins the story: that is how the player learns what it is about. The player may be anywhere in the city then, so never put a time on the first step or its way. Leave time to spare: by car count 7 metres a second of straight line, on foot 3, and half a minute more.
@@ -87,6 +89,11 @@ ${JSON.stringify(BRANCH_EXAMPLE)}
 ## Gathering and carrying
 Things blown about, dropped or left behind are gathered with COLLECT (a letter, a parcel, or lost_item for anything else: the story says what it is). What is carried on foot is carried at a walk: onFoot: true with maxKmh 14, and an orElse so that running spills, drops or wakes it and the mission ends another way. By car the same is fragile. One mission an issue at most gathers, and one at most is carried at a walk.
 ${JSON.stringify(COLLECT_EXAMPLE)}
+
+## Tag, hide-and-seek, and following someone
+The liveliest missions are played on foot with a person who moves. CATCH is a game of tag: someone runs off and the player catches up with them. SHADOW is following someone without being noticed, to find out something innocent and funny (where grandpa really goes every afternoon). A hidden TALK_TO_NPC is hide-and-seek. One mission an issue at most has a CATCH and one at most a SHADOW; tie them to the news (a marathon, a lost pet's owner running after it, a school holiday). The words stay playful: „настигни“, „хвани го на гоненица“, „проследи“, never „преследвай“.
+${JSON.stringify(CATCH_EXAMPLE)}
+${JSON.stringify(SHADOW_EXAMPLE)}
 
 ## Who was it: a small investigation
 Something small and funny happened and nobody owns up: who ate the banitsa off the windowsill, whose dog dug up the flowerbed, who put the snowman on the bench. Never a crime, never anything that hurt anyone. Two or three people stand about; with ASK_ALL the player hears each of them (one line each: what they saw, whom they suspect; one of them is mistaken or has something to hide, and the lines together let a sharp player work it out). Then CHOOSE_ONE: the player walks up to the one they think it was. Right or wrong, it ends well: a wrong guess gets a funny ending (the one accused is offended, the real one gives themselves away), never „Провал“. At most one such mission an issue.

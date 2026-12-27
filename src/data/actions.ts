@@ -23,6 +23,12 @@ export type Action =
    * `pace` 1 is its usual. `wait`: its driver gets in and waits at the wheel till a `drive` without it.
    */
   | { do: 'drive'; tag: string; to: AnchorSpec; pace?: number; wait?: boolean; lineUp?: boolean }
+  /** The person `tag` runs from the player, as a game, until caught up with (`RUNAWAY` in npcs.ts). `CATCH` sends them off by itself. */
+  | { do: 'runAway'; tag: string }
+  /** The person `tag` walks by the pavements to `to` and waits there; `pace` 1 is their walk. `SHADOW` sends them off by itself. */
+  | { do: 'walk'; tag: string; to: AnchorSpec; pace?: number }
+  /** The person `tag` stops where they are and can be talked to (after running, walking or following). */
+  | { do: 'stay'; tag: string }
   | { do: 'dismiss'; tag: string }
   | { do: 'follow'; tag: string }
   | { do: 'despawn'; tag: string }

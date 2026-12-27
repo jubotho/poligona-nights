@@ -190,8 +190,8 @@ describe('what the writer hands in', () => {
 
 describe('a mission of the paper that branches', () => {
   const news = [0, 1, 2, 3, 4].map((n) => ({ title: `Новина ${n}`, about: '', url: `https://a.bg/${n}`, source: 'a.bg', day: '2027-01-04' }));
-  /** Two blocks of Mladost 1, which the district's map holds. */
-  const places = { block: { place: 15241901 }, pitch: { place: 16299116, label: 'игрището' } };
+  /** A block of Mladost 1 and a pharmacy 120 m from it, which the district's map holds. */
+  const places = { block: { place: 15241901 }, pitch: { place: 10296568584, label: 'игрището' } };
   const plain = (kind: string, n: number): Record<string, unknown> => ({
     kind, news: n, headline: 'Истинско заглавие от вчера', title: 'Мисия', tagline: 'Иди и виж.', giver: 'zhoro', reward: 300, places,
     steps: [{ type: 'GO_TO_LOCATION', at: '$block', radius: 10, text: 'Иди до {place}' }], completeText: 'Браво!', failText: 'Друг път.',
@@ -199,7 +199,8 @@ describe('a mission of the paper that branches', () => {
   /** An example as the day's mission with someone: its places stand for the two blocks. */
   const written = (edit: (d: Record<string, unknown>) => void = () => {}, example: object = BRANCH_EXAMPLE): ReturnType<typeof toIssue> => {
     const person: Record<string, unknown> = { ...plain('person', 2), title: 'Къде е Ники?', giver: 'niki', ...(JSON.parse(JSON.stringify(example)) as object) };
-    person.places = Object.fromEntries(Object.entries(person.places as Record<string, object>).map(([name, p]) => [name, { ...p, place: places[name === 'pitch' ? 'pitch' : 'block'].place }]));
+    // an example's second place is the second block, its others the first
+    person.places = Object.fromEntries(Object.entries(person.places as Record<string, { place: number }>).map(([name, p]) => [name, { ...p, place: places[name === 'pitch' || p.place === 2 ? 'pitch' : 'block'].place }]));
     edit(person);
     return toIssue([plain('quick', 0), plain('drive', 1), person, plain('riddle', 3), plain('big', 4)], '2027-01-05', news, new City(world));
   };

@@ -5,12 +5,14 @@
  *   police    pursues the player while wanted, to arrest them (never armed)
  *   follower  sticks with the player and rides along in vehicles
  *   contact   stands still and can be talked to
+ *   runaway   runs from the player whose story they are in, as a game, until caught up with (`RUNAWAY`)
+ *   walker    walks by the pavements to where the story sent them, and waits there
  * Nobody is armed and nobody can be hurt: the game is peaceful (owner, 2026-12-15).
  */
 export interface NpcTypeDef {
   id: string;
   name: string;
-  brain: 'civilian' | 'police' | 'follower' | 'contact';
+  brain: 'civilian' | 'police' | 'follower' | 'contact' | 'runaway' | 'walker';
   /** Police report and chase you; a crew's own people never call them. */
   faction: 'civ' | 'police' | 'gang';
   /** Walking and running speed in m/s. */
@@ -33,6 +35,15 @@ export interface NpcTypeDef {
     height?: number;
   };
 }
+
+/**
+ * Someone who runs from the player, as a game (metres): they set off when the player comes
+ * within `scare` and stop once `calm` away; `leash` from where they began they are out of
+ * breath and only stand, so they can always be caught.
+ */
+export const RUNAWAY = { scare: 10, calm: 16, leash: 150 };
+/** Someone sent walking somewhere walks at least this fast (m/s), whoever they are: a shuffle would never get there. */
+export const WALKER = { least: 1.6 };
 
 const SKINS = ['#f0c9a4', '#e2b48c', '#c99670', '#f5d6ba', '#b98560'];
 const HAIRS = ['#1c1611', '#3a2a1c', '#5a4632', '#8a7a66', '#0d0d0f', '#b9b2a6', '#6e3a1e'];

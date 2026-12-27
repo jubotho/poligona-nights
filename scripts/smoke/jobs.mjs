@@ -593,4 +593,46 @@ export async function jobs(ctx) {
   const ended = await game(() => window.__me.quests.active === null);
   check('things to gather: three scattered apart, counted as they are taken, the nearest marked', gather.begun && gather.lie === 3 && gather.apart >= 4 && gather.marked.every(Boolean) && gather.hints.slice(0, 2).join() === '1 от 3,2 от 3' && gather.step === 'WAIT_AT', JSON.stringify(gather));
   check('carried at a walk: running breaks the limit, which is forgiven and noted, and the mission goes on to its other end', carried.facts?.includes('ran') && carried.eased === true && ended, JSON.stringify({ carried, ended }));
+  // ---- tag: someone runs from the player and is caught up with on foot; then someone followed is lost, which only turns the story
+  const tag = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const yard = { kind: 'near', of: { kind: 'landmark', name: 'кв. Полигона', snap: 'none' }, dist: 6, bearing: 0, snap: 'curb' };
+    const far = { kind: 'near', of: { kind: 'landmark', name: 'кв. Полигона', snap: 'none' }, dist: 90, bearing: 90, snap: 'curb' };
+    me.quests.offer({
+      id: 'smoke.tag', title: 'Гоненица', tagline: '', giver: 'doncho', reward: 100, completeText: 'Хвана го!', failText: '',
+      endings: [{ if: 'lost', completeText: 'Изпусна го.' }],
+      steps: [
+        { type: 'CATCH', tag: 'smoke_runner', onFoot: true, text: 'Настигни го', onStart: [{ do: 'spawnNpc', tag: 'smoke_runner', npc: 'civilian', at: yard }] },
+        { type: 'SHADOW', tag: 'smoke_runner', at: far, onFoot: true, orElse: [{ do: 'note', fact: 'lost' }], text: 'Проследи го' },
+      ],
+    });
+    const out = { begun: me.story.begin('smoke.tag'), ended: null };
+    me.bus.on('QUEST_COMPLETED', (e) => e.quest === 'smoke.tag' && (out.ended = e.ending));
+    run(5);
+    const n = g.npcs.find((o) => o.tag === 'smoke_runner');
+    const from = { x: n.x, y: n.y };
+    const apart = () => Math.hypot(n.x - me.player.x, n.y - me.player.y) / M;
+    // the player walks up to them: they run
+    me.player.place(n.x + 4 * M, n.y, 0);
+    run(180);
+    out.ran = Math.round(Math.hypot(n.x - from.x, n.y - from.y) / M);
+    out.away = Math.round(apart());
+    out.brain = n.brain;
+    out.inWall = g.world.isInsideBuilding(n.x, n.y);
+    out.mark = me.quests.marker()?.kind ?? '';
+    // caught up with: the step is done, and the next one sends them walking as the player is beside them
+    me.player.place(n.x + 1 * M, n.y, 0);
+    run(5);
+    out.caught = me.quests.step()?.type ?? '';
+    // followed: the player stays behind and loses them, and the story only turns
+    run(60);
+    out.walks = n.brain;
+    out.hint = me.quests.active?.hint ?? '';
+    me.player.place(n.x + 200 * M, n.y, 0);
+    run(60 * 9);
+    return out;
+  });
+  check('tag: someone runs from the player by the pavements and is caught up with on foot', tag.begun && tag.ran >= 5 && tag.away >= 8 && tag.brain === 'runaway' && !tag.inWall && tag.mark === 'person' && tag.caught === 'SHADOW', JSON.stringify(tag));
+  check('someone followed sets off when the player is near; lost from sight, the story only turns and ends its other way', tag.walks === 'walker' && tag.ended === 'lost', JSON.stringify(tag));
 }

@@ -29,7 +29,7 @@ export const driving: Pick<StepHandlers, 'FOLLOW' | 'RACE'> = {
       const T = QUEST_TUNING.follow;
       const car = host.tagged(step.tag ?? '');
       if (!step.at || !car.exists || !car.alive) {
-        ctx.fail(TEXT.mission.lostCar);
+        ctx.lose(TEXT.mission.lostCar);
         return false;
       }
       if (!manned(ctx, car)) return false;
@@ -48,7 +48,7 @@ export const driving: Pick<StepHandlers, 'FOLLOW' | 'RACE'> = {
       if (d > radius) {
         q.hint = TEXT.mission.hints.keepUp;
         q.timer -= dt;
-        if (q.timer <= 0) ctx.fail(TEXT.mission.lostCar);
+        if (q.timer <= 0) ctx.lose(TEXT.mission.lostCar);
         return false;
       }
       q.timer = holdFor(step);
@@ -84,7 +84,7 @@ export const driving: Pick<StepHandlers, 'FOLLOW' | 'RACE'> = {
         return false;
       }
       if (near(ctx, goal.x, goal.y, step.radius ?? 12) && !unmet(ctx)) return true;
-      if (rival.exists && rival.alive && between(rival, goal) <= T.arrived) ctx.fail(TEXT.mission.lostRace);
+      if (rival.exists && rival.alive && between(rival, goal) <= T.arrived) ctx.lose(TEXT.mission.lostRace);
       return false;
     },
     marker(ctx) {

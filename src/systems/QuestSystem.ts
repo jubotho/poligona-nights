@@ -9,6 +9,7 @@ import { locations } from './quest/locations';
 import { vehicles } from './quest/vehicles';
 import { encounters } from './quest/encounters';
 import { driving } from './quest/driving';
+import { pursuits } from './quest/pursuits';
 export type { ActiveQuest, QuestHost, QuestMarker, TaggedState } from './quest/context';
 
 /**
@@ -44,6 +45,8 @@ export const STEP_HANDLERS: StepHandlers = {
   ASK_ALL: encounters.ASK_ALL,
   CHOOSE_ONE: encounters.CHOOSE_ONE,
   COLLECT: encounters.COLLECT,
+  CATCH: pursuits.CATCH,
+  SHADOW: pursuits.SHADOW,
 };
 
 /** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */
@@ -54,8 +57,9 @@ const polled = (type: QuestStepType): StepPolled => STEP_HANDLERS[type];
  * it is given and jobs offered to it while the game runs (`offer`): any `QuestDef`.
  */
 export class QuestSystem {
-  /** A step's own way to fail the quest (`StepCtx.fail`), made once. */
+  /** A step's own ways to fail the quest and to be lost (`StepCtx.fail`, `lose`), made once. */
   private readonly failed = (reason: string): void => this.fail(reason);
+  private readonly lost = (reason: string): boolean => this.lose(reason);
   active: ActiveQuest | null = null;
   /** Story missions done (jobs are not kept: each one is made up once). */
   completed = new Set<string>();
@@ -121,7 +125,7 @@ export class QuestSystem {
   }
   private ctx(): StepCtx | null {
     const step = this.step();
-    return this.active && step ? { host: this.host, q: this.active, step, fail: this.failed } : null;
+    return this.active && step ? { host: this.host, q: this.active, step, fail: this.failed, lose: this.lost } : null;
   }
 
   /** Notes something in the quest being played (`{ do: 'note' }`). */
@@ -163,6 +167,24 @@ export class QuestSystem {
       q.over = 0;
     }
     this.run(orElse);
+  }
+
+  /**
+   * The current step is lost (`LOSABLE`: the car got away, the race was lost, the one shadowed
+   * noticed). With an `orElse` that is done and the step is over (true); else the quest fails.
+   */
+  lose(reason: string): boolean {
+    const q = this.active;
+    const orElse = this.step()?.orElse;
+    if (!q) return false;
+    if (!orElse) {
+      this.fail(reason);
+      return false;
+    }
+    this.run(orElse);
+    if (this.active !== q) return false;
+    q.lost = true;
+    return true;
   }
 
   byId(id: string): QuestDef | undefined {
@@ -211,7 +233,7 @@ export class QuestSystem {
     if (this.active) this.fail('');
     this.active = {
       def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
-      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, facts: [], eased: false,
+      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, facts: [], eased: false, lost: false,
     };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
@@ -229,6 +251,7 @@ export class QuestSystem {
     }
     q.done = false;
     q.eased = false;
+    q.lost = false;
     q.hint = '';
     q.stepTime = 0;
     q.visited = [];
@@ -261,11 +284,11 @@ export class QuestSystem {
     }
     if (q.warn > 0) q.warn -= dt;
     if (ctx.step.maxKmh !== undefined && !q.eased && this.speeding(ctx, dt)) return;
-    const met = q.done || polled(ctx.step.type).check(ctx, dt);
+    const met = q.lost || q.done || polled(ctx.step.type).check(ctx, dt);
     if (this.active !== q) return; // the step failed it
-    if (met) {
-      // there, but not as asked (on foot, in a van…): it counts once they are
-      const why = unmet(ctx);
+    if (met || q.lost) {
+      // there, but not as asked (on foot, in a van…): it counts once they are; a step lost is over as it is
+      const why = q.lost ? '' : unmet(ctx);
       if (!why) {
         this.advance();
         return;

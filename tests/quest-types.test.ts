@@ -22,6 +22,9 @@ const STEPS: QuestStepDef[] = [
   { type: 'STEAL_VEHICLE', text, vehicleType: 'taxi' },
   { type: 'DELIVER_VEHICLE', text, at, tag: 'cab' },
   { type: 'DELIVER_VEHICLE', text, at, withNpc: 'gran' },
+  { type: 'CATCH', text, tag: 'kolyo', at, onFoot: true },
+  { type: 'SHADOW', text, tag: 'gosho', at, radius: 40, seconds: 8, pace: 1, orElse: [{ do: 'note', fact: 'seen' }] },
+  { type: 'TALK_TO_NPC', text, tag: 'niki', dialog: 'found', at, hidden: true, clues: [''] },
   { type: 'COLLECT', text, tag: 'letters', at, radius: 30, search: true, onStart: [{ do: 'spawnPickup', tag: 'letters', pickup: 'letter', at, count: 5, spread: 30 }] },
   { type: 'ASK_ALL', text, at, people: [{ tag: 'pena', dialog: 'pena' }, { tag: 'bobi', dialog: 'bobi', note: 'heard' }] },
   { type: 'CHOOSE_ONE', text, people: [{ tag: 'bobi', dialog: 'did', note: 'right' }, { tag: 'sasho', dialog: 'did_not', note: 'wrong' }] },
@@ -55,6 +58,10 @@ const STEPS: QuestStepDef[] = [
   { type: 'RACE', text, tag: 'rival' },
   // @ts-expect-error no vehicle
   { type: 'WRECK_VEHICLE', text },
+  // @ts-expect-error nobody to catch
+  { type: 'CATCH', text, at },
+  // @ts-expect-error nowhere they walk to
+  { type: 'SHADOW', text, tag: 'gosho' },
   // @ts-expect-error nothing to gather
   { type: 'COLLECT', text, at },
   // @ts-expect-error nobody to ask

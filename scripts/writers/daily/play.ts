@@ -10,7 +10,7 @@ import { AudioSynth } from '../../../src/core/AudioSynth';
 import { InputManager } from '../../../src/core/InputManager';
 import { M, dist } from '../../../src/core/math';
 import type { DailyMission } from '../../../src/data/daily';
-import { QUEST_TUNING } from '../../../src/data/quests';
+import { LOSABLE, QUEST_TUNING } from '../../../src/data/quests';
 import type { QuestStepDef, VehicleClass } from '../../../src/data/quests';
 import type { Vehicle } from '../../../src/entities/Vehicle';
 import { Game } from '../../../src/Game';
@@ -24,7 +24,7 @@ import type { City } from './city';
 
 const STEP = 1 / 60;
 /** Metres a second a player covers of the straight line (roads wind, lights and turns slow them), and the seconds any step costs. */
-const PACE = { foot: 3, car: 8, start: 20 };
+const PACE = { foot: 3, car: 8, start: 20, walker: 1.2 };
 /** The longest straight way of one step, and of a whole mission of each kind (metres). */
 const LONGEST = { quick: 5_000, drive: 25_000, person: 25_000, riddle: 15_000, big: 40_000 };
 const SECONDS = 420;
@@ -73,7 +73,9 @@ function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
       broke = true;
       s.quests.slip('broken');
     }
-    if (way.slips.includes(i)) s.quests.slip(step.within !== undefined ? 'late' : 'fast');
+    const lost = way.slips.includes(i) && LOSABLE.includes(step.type);
+    if (lost) s.quests.lose('');
+    else if (way.slips.includes(i)) s.quests.slip(step.within !== undefined ? 'late' : 'fast');
     const legs = goals(step, s, city);
     let leg = 0;
     for (const p of legs) {
@@ -81,11 +83,12 @@ function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
       from = p;
     }
     metres += leg;
-    const time = PACE.start + leg / (step.onFoot ? PACE.foot : PACE.car) + (step.type === 'WAIT_AT' || step.type === 'LOOK_AT' ? (step.seconds ?? 0) : 0) + (step.type === 'FIND_ITEM' || step.hidden ? 90 : 0);
+    const time = PACE.start + leg / (step.onFoot ? PACE.foot : PACE.car) + (step.type === 'WAIT_AT' || step.type === 'LOOK_AT' ? (step.seconds ?? 0) : 0) + (step.type === 'FIND_ITEM' || step.hidden ? 90 : 0) + (step.type === 'SHADOW' ? leg / PACE.walker : 0) + (step.type === 'CATCH' ? 30 : 0);
     needed += time;
     if (step.within !== undefined && step.within < time) out.push(`${where}: within ${step.within} s is too short, its way of ${Math.round(leg)} m needs ${Math.ceil(time)} s or more`);
     if (step.onFoot && leg > 1200) out.push(`${where}: ${Math.round(leg)} m on foot is too far (1200 at most)`);
-    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i, way.picks[i] ?? [], way.who[i] ?? 0);
+    // lost: the game goes on by itself to the step after it
+    const why = lost ? (playOn(s, 2, () => !!ended || s.quests.active?.index !== i) ? null : 'lost, it did not go on to the next step') : doStep(step, s, city, () => !!ended || s.quests.active?.index !== i, way.picks[i] ?? [], way.who[i] ?? 0);
     if (why) return [...out, `${where}: ${why}`];
   }
   const wanted = `completed${way.ending ? `, with the ending ${way.ending}` : ''}`;
@@ -93,6 +96,12 @@ function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
   if (metres > LONGEST[m.kind]) out.push(`${m.kind}: ${Math.round(metres)} m between its places in all, ${LONGEST[m.kind]} at most for this kind`);
   if (q.limit !== undefined && q.limit < needed + 60) out.push(`${m.kind}: limit ${q.limit} s is too short, it needs ${Math.ceil(needed + 60)} s or more`);
   return out;
+}
+
+/** The game goes on until `done`, at most so many seconds. */
+function playOn(s: Slot, seconds: number, done: () => boolean): boolean {
+  for (let i = 0; i < seconds * 60 && !done(); i++) s.g.step(STEP);
+  return done();
 }
 
 const label = (city: City, spec: AnchorSpec): string => `"${city.world.resolveAnchor(spec, false).label}"`;
@@ -112,6 +121,8 @@ function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number 
     return t.exists ? [t] : [];
   }
   if (step.type === 'COLLECT') return s.story.everyTagged(step.tag);
+  if (step.type === 'CATCH') return s.story.tagged(step.tag).exists ? [s.story.tagged(step.tag)] : [];
+  if (step.type === 'SHADOW') return [...(s.story.tagged(step.tag).exists ? [{ x: s.story.tagged(step.tag).x, y: s.story.tagged(step.tag).y }] : []), at(step.at)];
   if (step.type === 'ASK_ALL' || step.type === 'CHOOSE_ONE') return step.people.flatMap((p) => (s.story.tagged(p.tag).exists ? [s.story.tagged(p.tag)] : [])).slice(0, step.type === 'CHOOSE_ONE' ? 1 : undefined);
   if (step.type === 'FOLLOW' || step.type === 'RACE') {
     const t = s.story.tagged(step.tag);
@@ -235,6 +246,31 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, pi
       if (city.world.isInsideBuilding(it.x, it.y)) return 'the thing lies inside a building';
       walk(it.x, it.y);
       return play(5) ? null : 'standing on the thing did not complete it';
+    }
+    case 'CATCH': {
+      if (!play(3, () => s.story.tagged(step.tag).exists)) return `nobody tagged '${step.tag}' stands anywhere`;
+      // run after them: beside them again every moment, until they are touched
+      for (let i = 0; i < 60 * 20 && !over(); i++) {
+        const n = s.story.tagged(step.tag);
+        if (i % 10 === 0) walk(n.x + 0.8 * M, n.y);
+        g.step(STEP);
+      }
+      return over() ? null : 'they could not be caught';
+    }
+    case 'SHADOW': {
+      if (!play(3, () => s.story.tagged(step.tag).exists)) return `nobody tagged '${step.tag}' stands anywhere`;
+      const start = { ...s.story.tagged(step.tag) };
+      if (dist(start.x, start.y, to!.x, to!.y) < 40 * M) return 'they have less than 40 m to walk: a goal further off';
+      // a few steps behind them all the way
+      let k = 0;
+      const behind = (): boolean => {
+        const n = s.story.tagged(step.tag);
+        if (k++ % 20 === 0) walk(n.x - 14 * M, n.y);
+        return false;
+      };
+      if (play(SECONDS, behind)) return null;
+      const n = s.story.tagged(step.tag);
+      return dist(n.x, n.y, start.x, start.y) < 10 * M ? 'they do not set off: put them on a pavement (snap curb)' : `they did not get there in ${SECONDS} s: a goal nearer by the streets (they walk)`;
     }
     case 'COLLECT': {
       if (!s.story.everyTagged(step.tag).length) return `nothing tagged '${step.tag}' lies anywhere: spawnPickup before it`;
