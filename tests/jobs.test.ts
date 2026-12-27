@@ -10,7 +10,7 @@ import { PLACE_KINDS } from '../src/data/placeKinds';
 import type { Action } from '../src/data/actions';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
-import { OPEN_SPOT, PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
+import { PICKUP_BY_ID, WORLD_CONFIG } from '../src/data/world';
 import { ACTIONS } from '../src/game/Actions';
 import { JOB_ACCEPTED, jobOdds, makeJob } from '../src/systems/JobGenerator';
 import type { Job } from '../src/systems/JobGenerator';
@@ -19,6 +19,7 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { Places } from '../src/world/Places';
 import type { Place } from '../src/world/Places';
+import { isOpen } from '../src/world/OpenSpots';
 import { photoExtras } from '../src/world/Imagery';
 import { WorldMap } from '../src/world/WorldMap';
 import { closesAt, landmarkRef, openAt } from '../src/world/placeFacts';
@@ -188,9 +189,7 @@ describe('Jobs on the street', () => {
       for (const job of jobsOf(t, 0, 2).jobs) {
         const a = job.giver.at;
         all++;
-        const ground = world.groundAt(a.x, a.y);
-        const inTree = world.crownGrid.queryRadius(a.x, a.y, 8 * M).some((c) => Math.hypot(c.x - a.x, c.y - a.y) < c.r * M);
-        if (!OPEN_SPOT.avoid.includes(ground) && !inTree) open++;
+        if (isOpen(world, a.x, a.y)) open++;
       }
     }
     expect(all).toBeGreaterThan(20);

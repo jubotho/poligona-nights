@@ -8,6 +8,7 @@ import { M } from '../../../src/core/math';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { districts } from '../../../src/world/Districts';
 import type { Landmark } from '../../../src/world/OsmParser';
+import { isLost } from '../../../src/world/OpenSpots';
 import { WorldMap } from '../../../src/world/WorldMap';
 import type { AnchorSpec } from '../../../src/world/WorldMap';
 import { WRITERS } from '../check';
@@ -56,11 +57,11 @@ export class City {
     return (typeof id === 'number' && this.ids.get(id)) || null;
   }
 
-  /** Whether a player can come to where the anchor stands: on the map, out of walls, by a road. */
+  /** Whether a player can come to where the anchor stands: on the map, out of walls and woods, by a road. */
   reachable(spec: AnchorSpec): boolean {
     const w = this.world;
     const a = w.resolveAnchor(spec, false);
-    return w.inBounds(a.x, a.y) && !w.isInsideBuilding(a.x, a.y) && !!w.nav.nearestCore(a.x, a.y, 60 * M);
+    return w.inBounds(a.x, a.y) && !w.isInsideBuilding(a.x, a.y) && !!w.nav.nearestCore(a.x, a.y, 60 * M) && !isLost(w, spec, a);
   }
 
   find(q: Wanted): Found[] {

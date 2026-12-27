@@ -7,6 +7,7 @@ import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
 import { clearParts } from '../systems/CarParts';
 import { sendCar } from '../systems/Errands';
+import { isHidden, outOfHiding, scatter } from '../world/OpenSpots';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
@@ -45,7 +46,10 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     sendCar(v, to.x, to.y, a.pace ?? 1, !!a.wait, !!a.lineUp);
   },
   spawnNpc(s, a) {
-    const at = s.g.world.resolveAnchor(a.at);
+    const w = s.g.world;
+    const anchor = w.resolveAnchor(a.at);
+    // wherever the story says, nobody waits in a tree or in bushes
+    const at = { ...anchor, ...outOfHiding(w, anchor.x, anchor.y) };
     // spots asked for round one place often come to the same stretch of pavement: someone of
     // this player's story stands there already, so this one stands a few steps along it
     // (a group that comes together keeps to its spot)
@@ -54,7 +58,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
       const off = Math.ceil(k / 2) * PEOPLE_APART * M * (k % 2 ? 1 : -1);
       const x = at.x - Math.sin(at.angle) * off,
         y = at.y + Math.cos(at.angle) * off;
-      if (!s.g.world.isInsideBuilding(x, y) && !taken(x, y)) Object.assign(at, { x, y });
+      if (!isHidden(w, x, y) && !taken(x, y)) Object.assign(at, { x, y });
     }
     const count = a.count ?? 1;
     for (let i = 0; i < count; i++) {
@@ -67,24 +71,12 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     }
   },
   spawnPickup(s, a) {
-    const at = s.g.world.resolveAnchor(a.at);
     const w = s.g.world;
+    const at = w.resolveAnchor(a.at);
     const count = a.count ?? 1;
-    const lie: { x: number; y: number }[] = [];
-    for (let i = 0; i < count; i++) {
-      let p = { x: at.x, y: at.y };
-      // several: scattered round the spot, each out of walls and a few steps from the others
-      for (let tries = 0; count > 1 && tries < 16; tries++) {
-        const ang = s.g.rng.range(0, Math.PI * 2),
-          r = Math.sqrt(s.g.rng.next()) * (a.spread ?? SCATTER.spread) * M;
-        const c = { x: at.x + Math.cos(ang) * r, y: at.y + Math.sin(ang) * r };
-        if (!w.inBounds(c.x, c.y) || w.isInsideBuilding(c.x, c.y) || lie.some((o) => dist(o.x, o.y, c.x, c.y) < SCATTER.apart * M)) continue;
-        p = c;
-        break;
-      }
-      lie.push(p);
-      s.g.spawnPickup(a.pickup, p.x, p.y, { tag: a.tag, owner: s.id });
-    }
+    // what is to be found is always in the open and easily come to (`world/OpenSpots.ts`)
+    const lie = count > 1 ? scatter(w, at.x, at.y, a.spread ?? SCATTER.spread, count, SCATTER.apart, s.g.rng) : [outOfHiding(w, at.x, at.y)];
+    for (const p of lie) s.g.spawnPickup(a.pickup, p.x, p.y, { tag: a.tag, owner: s.id });
   },
   chase(s, a) {
     // a crew's cars pull out of side streets around the player and tail them

@@ -14,6 +14,18 @@ the repository is public.
 
 ## 2026-12-28
 
+**What a quest sends you to find is in the open and easy to reach: a general rule.** The owner,
+under a grove in Druzhba looking for scattered presents: "често неща, които трябва да намеря от
+куестовете са на невъзможни или бъгави места… в дървета и гора, които като цяло са много трудно
+достъпни. Направи ги да не са на такива бъгави и трудни места", then "като генерално правило,
+имам предвид". So it holds for the story, the street jobs and the daily paper alike, and for
+people as well as things, and it is kept by the game, not by whoever writes the mission: an
+issue already written follows it too. Things scattered (`COLLECT`) had been kept only out of
+walls: of five, one lay in or against a tree or in bushes, and one in three more than 4 m from
+any street or path. Now each lies clear of trees and at most 3 m from a pavement or a path, and
+`curb` is as open as `open` (one in twelve of its spots was in a tree, bushes or on a lawn). It
+widens the decision of people with a job standing in the open.
+
 **A supermarket's door is where the real one is.** The owner, before Billa in The Mall: "тази била е с
 грешен вход, трябва да е откъм Цариградско". OSM maps the entrance of 56 branches, and in more than half
 of them the door was on the wrong wall. Those now have it by the real entrance; the rest lean to the side of the big

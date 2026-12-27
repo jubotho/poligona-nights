@@ -105,6 +105,9 @@
   not in git, so the tests check an issue's data only. The nightly program plays each one through
   (`scripts/writers/daily/play.ts`), but by jumping from place to place: it does not see a yard
   whose only way in is fenced off, or a car that cannot be driven to the pavement it must stop at.
+- **What is easy to reach is judged by the map, not by Google's city** (`world/OpenSpots.ts`): the
+  crowns are those found in the aerial photos, so a tree missed there, a fence or a locked yard
+  is not known. A thing keeps to pavements and paths, where such are rare.
 - **Nobody is told when a night's issue was not written.** The last one stays, and only the
   server's journal says why (`journalctl -u poligona-daily`).
 - **A supermarket's door may be on the wrong wall.** The map knows the building, not its entrance: the
