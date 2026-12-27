@@ -1,5 +1,6 @@
 import { TAU } from '../../core/math';
 import type { ItemIcon, ItemShape } from '../../data/items';
+import { FOOD_SHAPES } from './foodIcons';
 import { rr } from './kit';
 
 /**
@@ -19,6 +20,7 @@ function shape(c: Ctx, x: number, y: number, s: number, pts: readonly (readonly 
 }
 
 const SHAPES: Record<ItemShape, (c: Ctx, icon: ItemIcon, x: number, y: number, s: number) => void> = {
+  ...FOOD_SHAPES,
   ball(c, icon, x, y, s) {
     const cx = x + s * 0.5,
       cy = y + s * 0.54,

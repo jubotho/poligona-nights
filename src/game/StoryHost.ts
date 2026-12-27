@@ -3,6 +3,8 @@ import type { EventBus, GameEvents } from '../core/EventBus';
 import { M, hashStr } from '../core/math';
 import { heightOf } from '../entities/flight';
 import { getCharacter } from '../data/characters';
+import type { DialogChoice } from '../data/dialogs';
+import { priceToday } from '../systems/offers';
 import type { Action } from '../data/actions';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { QuestDef, VehicleClass } from '../data/quests';
@@ -181,6 +183,12 @@ export class StoryHost implements QuestHost, DialogHost {
   }
   owns(item: string): boolean {
     return this.s.inventory.full(item);
+  }
+  priceOf(c: DialogChoice): number {
+    return priceToday(c, this.s.g.clock.day);
+  }
+  sold(c: DialogChoice): void {
+    if (c.market) this.s.indoors.boughtFood();
   }
   pay(amount: number): boolean {
     const s = this.s;

@@ -69,6 +69,28 @@ const OWN: CharacterDef[] = [
       jacket: '#2c4a7a', shirt: '#e8e2d2', smile: 0.6, browTilt: -0.2, jaw: 0.86, age: 0.38, extras: [], bg: ['#5a2c10', '#170c05'],
     },
   },
+  // at the tills of the supermarkets (chains.ts), one a chain
+  {
+    id: 'toni', name: 'Тони', role: 'Каса · Лидл', color: '#5b8dea', body: 'm',
+    portrait: {
+      skin: '#e2b48c', hair: '#3a2a1c', hairStyle: 'buzz', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#1d4fa8', shirt: '#1d4fa8', top: 'tee', smile: 0.8, browTilt: -0.2, jaw: 1.0, age: 0.2, extras: [], bg: ['#1d4fa8', '#081a3a'],
+    },
+  },
+  {
+    id: 'vanya', name: 'Ваня', role: 'Каса · Кауфланд', color: '#ff6b74', body: 'f',
+    portrait: {
+      skin: '#f0c9a4', hair: '#6e3a1e', hairStyle: 'bun', beard: 'none', glasses: 'square', hat: 'none', hatColor: '#000000',
+      jacket: '#d3212d', shirt: '#d3212d', top: 'tee', smile: 0.7, blush: 0.3, browTilt: -0.2, jaw: 0.9, age: 0.45, extras: ['earring'], bg: ['#a81a24', '#2a0609'],
+    },
+  },
+  {
+    id: 'gergana', name: 'Гергана', role: 'Каса · Билла', color: '#f2c21a', body: 'f',
+    portrait: {
+      skin: '#f5d6ba', hair: '#b9803a', hairStyle: 'bun', beard: 'none', glasses: 'none', hat: 'none', hatColor: '#000000',
+      jacket: '#f2c21a', shirt: '#f2c21a', top: 'tee', smile: 0.9, blush: 0.4, browTilt: -0.3, jaw: 0.9, age: 0.3, extras: ['earring'], bg: ['#c98a00', '#2e2000'],
+    },
+  },
   {
     // at the till of „Шосе Бургер“, the one by Петър Протич
     id: 'desi', name: 'Деси', role: 'Каса · Шосе Бургер', color: '#ff8a1f', body: 'f',

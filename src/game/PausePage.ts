@@ -20,7 +20,7 @@ export const PLAYER_CHOICE = 'player:';
 
 /** A mission of the daily paper is a button: play it, or give it up when it is the one being played. */
 export const DAILY_CHOICE = 'daily:';
-/** A card of the inventory is a button: a thrower of theirs goes in hand, clothes of theirs go on or off; a car of theirs (by its place in the garage) gets the GPS's point, or loses it. */
+/** A card of the inventory is a button: a thrower of theirs goes in hand, clothes of theirs go on or off, food is eaten; a car of theirs (by its place in the garage) gets the GPS's point, or loses it. */
 export const ITEM_CHOICE = 'item:';
 export const CAR_CHOICE = 'car:';
 /** The GPS's point is a car's when it is within so many metres of where the car stands: two of them parked side by side are two points. */
@@ -111,7 +111,8 @@ export class PausePage {
       this.first = 0;
     } else if (choice.startsWith(ITEM_CHOICE)) {
       const id = choice.slice(ITEM_CHOICE.length);
-      this.s.controls.intend({ do: ITEM_BY_ID.get(id)?.kind === 'wear' ? 'dress' : 'arm', id });
+      const kind = ITEM_BY_ID.get(id)?.kind;
+      this.s.controls.intend({ do: kind === 'wear' ? 'dress' : kind === 'food' ? 'eat' : 'arm', id });
     }
     else if (choice.startsWith(CAR_CHOICE)) this.car(Number(choice.slice(CAR_CHOICE.length)));
     else if (choice.startsWith(TITLE_CHOICE)) {

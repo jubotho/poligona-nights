@@ -40,6 +40,7 @@ import { StoryHost } from './StoryHost';
 import { Tally } from './Tally';
 import { Achievements } from './Achievements';
 import { Arsenal } from './Arsenal';
+import { Eating } from './Eating';
 import { PausePage } from './PausePage';
 import { Profile } from './Profile';
 import { Wardrobe } from './Wardrobe';
@@ -137,6 +138,8 @@ export class Slot {
   readonly wardrobe: Wardrobe;
   /** The thrower of frost in hand, and what the warm things they wear do (`game/Arsenal.ts`). */
   readonly arsenal: Arsenal;
+  /** What they eat, and what it does for them for a while (`game/Eating.ts`). */
+  readonly eating: Eating;
   /** They play with ice with other players: another who does may freeze them, and they them (pause → ЛЕД; kept in the save's flags). */
   get icePlay(): boolean {
     return this.flags['icePlay'] === true;
@@ -220,6 +223,7 @@ export class Slot {
     this.inventory = new Inventory(this);
     this.wardrobe = new Wardrobe(this, this.inventory);
     this.arsenal = new Arsenal(this);
+    this.eating = new Eating(this);
   }
 
   /** Paused, looking at the map or taking a picture: this player is out of the action. */
@@ -244,6 +248,7 @@ export class Slot {
     this.garage.reset();
     this.whereabouts.reset();
     this.arsenal.reset();
+    this.eating.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));
@@ -347,6 +352,7 @@ export class Slot {
     this.encounters.update(dt);
     this.daily.update(dt);
     this.districtNotice.update(dt);
+    this.eating.update(dt);
     this.arsenal.update(dt);
     this.interaction.collectPickups();
     this.interaction.updatePrompt();

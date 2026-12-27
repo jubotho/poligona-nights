@@ -49,7 +49,9 @@
   people in the same place meet or are drawn, and the 3D view hides Google's city and
   draws the room (`render/three/Room3D.ts`). Outside, each door gets an entrance of ours
   (a glass porch, an awning, a lit sign with its `label`), and Google's city is cleared
-  from a small box in front of the nearest one (`render/three/cityCut.ts`). Going in and out, and the people who work
+  from a small box in front of the nearest one (`render/three/cityCut.ts`). The city has over a hundred
+  (every branch of the chains): a step finds a door by `rooms.doorNear`, never by the list, and a browser
+  is told only where each door is, the rest follows from its data (`roomAt`). Going in and out, and the people who work
   there, are `game/Indoors.ts`; the cars the player buys are `game/Garage.ts`, kept in the save.
 - The 3D view installs `camera.projector` on the local slot's camera (`main.ts`); a slot
   with no view (the game server) sees a `viewCone`. Gameplay code goes through

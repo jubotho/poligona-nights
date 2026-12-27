@@ -35,6 +35,7 @@ export const KEY_HINTS: KeyHintDef[] = [
   // ---- on foot
   { id: 'act', keys: ['F'], text: '', context: true, modes: ['foot'], needs: ['prompt'], unless: ['aloft'], main: true, glow: true },
   { id: 'warm', keys: ['G'], text: 'Изпий горещия шоколад', modes: ['foot'], needs: ['cup'], main: true, glow: true },
+  { id: 'eat', keys: ['X'], text: 'Хапни нещо от чантата', modes: ['foot', 'car'], needs: ['food'], unless: ['aloft'] },
   { id: 'chute', keys: ['W', 'A', 'S', 'D'], text: 'Насочвай парашута', modes: ['foot'], needs: ['aloft'], main: true },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Ходи', modes: ['foot'], unless: ['aloft'] },
   { id: 'run', keys: ['Shift'], text: 'Тичай', modes: ['foot'], unless: ['aloft'] },
@@ -222,6 +223,10 @@ export const TIPS: TipDef[] = [
     id: 'bag', kind: 'fact',
     text: 'Купеното е в инвентара ([I]): бластери, дрехи, запаси, коли. Картата на бластер го взима в ръка, на кола: пуска GPS.',
     touch: 'Купеното е в чантата под фотоапарата: бластери, дрехи, запаси, коли. Картата на кола пуска GPS до нея.',
+  },
+  {
+    id: 'food', kind: 'fact',
+    text: 'Влез в Лидл, Кауфланд или Билла: с банан скачаш по-високо, с ябълка тичаш по-бързо, със семки никой не те издава.',
   },
   {
     id: 'garage', kind: 'fact',

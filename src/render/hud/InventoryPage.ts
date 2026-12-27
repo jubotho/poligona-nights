@@ -50,10 +50,10 @@ function tint(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/** Who sells each thing: the seller's name by the item's id, from the shops' counters. */
+/** Who sells each thing, or where: by the item's id, from the shops' counters. */
 function sellers(): Map<string, string> {
   const by = new Map<string, string>();
-  for (const shop of SHOPS) for (const it of shop.items) if (it.action.do === 'giveItem' && !by.has(it.action.id)) by.set(it.action.id, getCharacter(shop.seller).name);
+  for (const shop of SHOPS) for (const it of shop.items) if (it.action.do === 'giveItem' && !by.has(it.action.id)) by.set(it.action.id, shop.where ?? TEXT.inventory.at(getCharacter(shop.seller).name));
   return by;
 }
 
@@ -158,7 +158,7 @@ export class InventoryPage {
       const dressed = d.kind === 'wear' && me.wardrobe.has(d.id);
       return {
         name: d.name, blurb: d.blurb, mine: n > 0, mark: this.mark(d, n, held || dressed),
-        ...(n > 0 && (d.kind === 'wear' || (d.kind === 'thrower' && !held)) ? { choice: `${ITEM_CHOICE}${d.id}` } : {}),
+        ...(n > 0 && (d.kind === 'wear' || d.kind === 'food' || (d.kind === 'thrower' && !held)) ? { choice: `${ITEM_CHOICE}${d.id}` } : {}),
         icon: (c, x, y, s) => drawItemIcon(c, d.icon, x, y, s),
       };
     });

@@ -76,7 +76,9 @@ floorTex.colorSpace = THREE.SRGBColorSpace;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex }));
 scene.add(floor);
 
-const people = new RealPeople(TOUCH_FIRST, true);
+// `?light=1`: every body but the hero's in its light mesh, as a phone's crowd wears it
+const LIGHT = new URLSearchParams(location.search).get('light') === '1';
+const people = new RealPeople(TOUCH_FIRST, true, LIGHT);
 scene.add(people.group);
 
 // ---- what they do
@@ -142,6 +144,8 @@ const NOTES = 'peoplelab.notes';
 const notes: Record<string, string> = JSON.parse(localStorage.getItem(NOTES) ?? '{}') as Record<string, string>;
 const save = (): void => localStorage.setItem(NOTES, JSON.stringify(notes));
 const kb = (b: number): string => `${Math.round(b / 1024)} KB`;
+/** Whether this body is shown in its light mesh. */
+const shownLight = (id: BodyId): boolean => LIGHT && id !== REAL_PEOPLE.hero;
 function cards(): void {
   $('cards').replaceChildren();
   for (const id of ids) {
@@ -151,7 +155,7 @@ function cards(): void {
     card.innerHTML = `<b></b><div class="nums"></div>`;
     card.querySelector('b')!.textContent = bodyLabel(id);
     card.querySelector('.nums')!.textContent =
-      T.numbers(m.triangles, m.bones, m.height, kb(m.bytes.glb), kb(m.bytes.atlas.computer), kb(m.bytes.atlas.phone));
+      T.numbers(shownLight(id) ? m.light.triangles : m.triangles, m.bones, m.height, kb(shownLight(id) ? m.light.bytes : m.bytes.glb), kb(m.bytes.atlas.computer), kb(m.bytes.atlas.phone));
     const ta = document.createElement('textarea');
     ta.placeholder = T.note;
     ta.value = notes[id] ?? '';

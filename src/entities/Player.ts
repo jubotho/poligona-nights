@@ -40,6 +40,12 @@ export class Player extends Entity {
   /** How much faster than usual they thaw (a warmer they carry). */
   warmth = 1;
 
+  /**
+   * What they ate does to how they move (`game/Eating.ts` writes it, in a browser too, so that
+   * it moves its own hero on the same): the pace, a jump's height, the fastest they come down (m/s).
+   */
+  readonly boost = { run: 1, jump: 1, sink: Infinity };
+
   /** Height of the feet above the ground (world units) and its speed, while in a jump. */
   z = 0;
   vz = 0;
@@ -150,7 +156,7 @@ export class Player extends Entity {
     }
     this.moving = len > 0.1;
 
-    if (this.wantJump && !this.airborne) this.vz = Math.sqrt(2 * ON_FOOT.gravity * ON_FOOT.jumpHeight) * M;
+    if (this.wantJump && !this.airborne) this.vz = Math.sqrt(2 * ON_FOOT.gravity * ON_FOOT.jumpHeight * this.boost.jump) * M;
     this.wantJump = false;
     // out of a plane: falling free, then under the canopy (entities/parachute.ts)
     const drop = aloft(this);
@@ -158,11 +164,12 @@ export class Player extends Entity {
       this.z += this.vz * dt;
       this.vz -= ON_FOOT.gravity * M * dt;
       holdFall(this, dt);
+      if (!drop) this.vz = Math.max(this.vz, -this.boost.sink * M);
       if (this.z <= 0) this.z = this.vz = 0;
     }
 
     // in the air the hero keeps going the way they jumped, steering only a little
-    const speed = (drop ? PARACHUTE.glide : this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * M * pace(this.frost);
+    const speed = (drop ? PARACHUTE.glide : (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * this.boost.run) * M * pace(this.frost);
     const grip = this.airborne ? ON_FOOT.airControl : 16;
     this.vx = damp(this.vx, mx * speed, grip, dt);
     this.vy = damp(this.vy, my * speed, grip, dt);

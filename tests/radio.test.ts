@@ -79,9 +79,9 @@ describe('the car radio', () => {
     expect(onAir('no-such-station', 10)).toBeNull();
   });
 
-  it('has its button where no other is, on any phone or tablet, a fire engine\'s too', () => {
+  it.each(['radio', 'eat'])('has its button (%s) where no other is, on any phone or tablet, a fire engine\'s too', (action) => {
     const car = TOUCH_BUTTONS.filter((b) => b.modes.includes('car'));
-    const note = car.find((b) => b.action === 'radio')!;
+    const note = car.find((b) => b.action === action)!;
     for (const [w, h] of [[667, 375], [844, 390], [915, 412], [1180, 820], [1024, 768], [1366, 1024]] as const) {
       const s = Math.min(w, h);
       const rect = (b: (typeof car)[number]) => {

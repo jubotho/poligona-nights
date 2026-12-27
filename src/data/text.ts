@@ -404,6 +404,9 @@ export const TEXT = {
 
   /** A shop's counter (the items, prices and the seller's lines are in data/shops.ts). */
   shop: {
+    offerToday: (name: string): string => `Промоция днес: ${name} на половин цена`,
+    offer: (price: string): string => `ПРОМО ${price}`,
+    three: 'Купи три храни и четвъртата е подарък!',
     back: 'Назад',
     bye: 'Довиждане',
     /** On a thing to keep that the player has already, in place of its price; and what a seller with no line of their own says. */
@@ -429,12 +432,14 @@ export const TEXT = {
     wear: 'ОБЛЕЧИ ▸',
     count: (n: number): string => `×${n}`,
     /** On a card not theirs yet: what it costs and who sells it; one nobody sells. */
-    sold: (price: string, seller: string): string => (seller ? `${price} · при ${seller}` : price),
+    sold: (price: string, where: string): string => (where ? `${price} · ${where}` : price),
+    at: (seller: string): string => `при ${seller}`,
     prize: 'НАГРАДА',
     /** Under the cards, what the tab's cards do; a phone is told of no key. */
     hint: {
       thrower: (touch: boolean): string => (touch ? 'Докосни бластер и е в ръката ти' : 'Кликни бластер и е в ръката ти · Q ги сменя, докато играеш'),
       wear: (touch: boolean): string => `${touch ? 'Докосни' : 'Кликни'} дреха и я обличаш или сваляш · пази те и когато не е на теб`,
+      food: (touch: boolean): string => (touch ? 'Докосни храна и я изяждаш' : 'Кликни храна и я изяждаш · X хапва, докато играеш'),
       supply: (): string => 'Запасите се харчат: всяко ползване взима по едно',
       cars: (touch: boolean): string => (touch ? 'Докосни кола и GPS-ът те води до нея' : 'Кликни кола и GPS-ът те води до нея'),
     },
@@ -444,6 +449,18 @@ export const TEXT = {
     gpsOn: 'GPS ВОДИ',
     gps: 'GPS ▸',
     here: 'ТУК Е',
+  },
+
+  /** Eating (`game/Eating.ts`). */
+  food: {
+    ate: (name: string, does: string): string => `${name}: ${does}`,
+    healed: (n: number): string => `+${n} здраве`,
+    full: 'Здравето ти е пълно, запази си го за после',
+    notNow: 'Сега не можеш да ядеш',
+    frozen: 'Замръзнал си: само нещо люто ще помогне',
+    peelOutside: 'Кората се хвърля само навън, на улицата',
+    tired: 'умора',
+    gift: (name: string): string => `Подарък от магазина: ${name}!`,
   },
 
   notice: {

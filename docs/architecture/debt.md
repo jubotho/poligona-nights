@@ -107,6 +107,9 @@
   whose only way in is fenced off, or a car that cannot be driven to the pavement it must stop at.
 - **Nobody is told when a night's issue was not written.** The last one stays, and only the
   server's journal says why (`journalctl -u poligona-daily`).
+- **A supermarket's door may be on the wrong wall.** The map knows the building, not its entrance: the
+  door goes on the wall nearest the mapped place and a street. Each found wrong by a player needs its
+  bearing (`faces`) given by hand, for which a branch has no field yet.
 - **What a player has is kept in the save's flags** (`game/Inventory.ts`): the things of a kind
   had once are one string of at most 200 characters (about twenty of a kind;
   `tests/inventory.test.ts` fails before a registry outgrows it), and a counted one is a number

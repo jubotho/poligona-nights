@@ -41,6 +41,8 @@ export function has(s: Slot, what: Has): boolean {
       return s.arsenal.owned.length > 1;
     case 'cup':
       return s.arsenal.cups > 0 && (s.player.frost.frozen > 0 || s.player.frost.cold >= COLD);
+    case 'food':
+      return s.eating.next() !== null;
     case 'sight':
       return s.sightHint.now() !== null;
     case 'wanted':

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { M } from '../src/core/math';
 import { CHARACTER_BY_ID } from '../src/data/characters';
 import type { Action } from '../src/data/actions';
+import { CHAIN_HALLS } from '../src/data/chains';
 import { INTERIORS } from '../src/data/interiors';
 import type { InteriorDef } from '../src/data/interiors';
 import { NPC_BY_ID } from '../src/data/npcs';
@@ -43,7 +44,7 @@ const ROOM: InteriorDef = {
 
 describe('Interiors and shops (data)', () => {
   it('keeps every prop and everyone who works there inside the room, the way in clear', () => {
-    for (const def of INTERIORS) {
+    for (const def of [...INTERIORS, ...CHAIN_HALLS]) {
       const box = roomBox(def);
       expect(box.x0, def.id + ' door within the front wall').toBeLessThan(-0.5);
       expect(box.x1, def.id + ' door within the front wall').toBeGreaterThan(0.5);

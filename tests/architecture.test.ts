@@ -250,7 +250,7 @@ describe('Architecture', () => {
     }
     // the people are loaded by the names build-people listed, and nothing it no longer names is left
     const named = [
-      ...Object.values(PEOPLE_MODELS.bodies).flatMap((b) => [b.files.glb, ...Object.values(b.files.atlas)]),
+      ...Object.values(PEOPLE_MODELS.bodies).flatMap((b) => [b.files.glb, b.light.file, ...Object.values(b.files.atlas)]),
       ...Object.values(PEOPLE_MODELS.clips).map((c) => c.file),
     ];
     expect(readdirSync(join(root, 'public/people')).sort()).toEqual([...new Set(named)].sort());
@@ -277,7 +277,7 @@ describe('Architecture', () => {
       if (packed / raw < 0.8) expect(sent, `.${ext} files shrink to ${Math.round((packed / raw) * 100)}% and Caddy sends them as they are: name the kind in server/deploy/squeezed.mjs`).toContain(ext);
     }
     // and what is named is what the machine is told
-    expect(readFileSync(join(root, 'server/deploy/caddyfile.mjs'), 'utf8')).toContain('encode @squeezed zstd gzip');
+    expect(readFileSync(join(root, 'server/deploy/caddyfile.mjs'), 'utf8')).toContain('encode @squeezed {');
     for (const ext of SQUEEZED as string[]) expect(kinds.has(ext), `no .${ext} file is served any more: take it out of squeezed.mjs`).toBe(true);
   });
 

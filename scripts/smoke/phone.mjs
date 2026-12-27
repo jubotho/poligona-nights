@@ -3,7 +3,7 @@ import { picture, viewOf, sameView, beforeMonument, monumentCard } from './photo
 
 /** A landscape phone: only third person, on-screen controls, fingers (touches sent through CDP). */
 export async function phoneChecks(run) {
-  const { browser, watch, game0, check, outDir, shut } = run;
+  const { root, browser, watch, game0, check, outDir, shut } = run;
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   // the phone's share sheet, as a phone's browser offers it (headless has none): it notes what it was given
   await ctx.addInitScript(() => {
@@ -117,6 +117,32 @@ export async function phoneChecks(run) {
   await finger('touchEnd', []);
   const walked = await pg((p0) => Math.hypot(window.__me.player.x - p0.x, window.__me.player.y - p0.y) / 14, p0);
   check('phone: the stick walks', walked > 2, `${walked.toFixed(1)} m`);
+  // ---- a phone's crowd wears each body's light mesh, the hero the whole one (REAL_PEOPLE.light, REAL_PEOPLE.hero)
+  await pg(() => {
+    // someone ten metres ahead, in case nobody is near: their body is asked for
+    const g = window.__game, pl = window.__me.player;
+    const n = g.npcs.filter((o) => o.alive).sort((a, b) => Math.hypot(a.x - pl.x, a.y - pl.y) - Math.hypot(b.x - pl.x, b.y - pl.y))[0];
+    if (n) Object.assign(n, { x: pl.x + Math.cos(pl.lookYaw) * 140, y: pl.y + Math.sin(pl.lookYaw) * 140, vx: 0, vy: 0 });
+  });
+  await wait(() => {
+    const real = window.__renderer.scene.actors.real;
+    return real.bodies.has('male_adult_01') && real.bodies.size > 1;
+  }, 25000);
+  const worn = await pg(() =>
+    [...window.__renderer.scene.actors.real.bodies].map(([id, b]) => {
+      let triangles = 0;
+      b.scene.traverse((o) => {
+        if (o.isSkinnedMesh) triangles = o.geometry.index.count / 3;
+      });
+      return { id, triangles };
+    }),
+  );
+  const bodies = JSON.parse(readFileSync(`${root}src/data/peopleModels.json`, 'utf8')).bodies;
+  check(
+    "phone: the crowd wears each body's light mesh, the hero the whole one",
+    worn.length > 1 && worn.every((w) => w.triangles === (w.id === 'male_adult_01' ? bodies[w.id].triangles : bodies[w.id].light.triangles)),
+    worn.map((w) => `${w.id} ${w.triangles}`).join(', '),
+  );
   // the stick pushed to its edge runs; СКОК jumps
   check('phone: the stick pushed to its edge runs', ran === true);
   const jumpBtn = await button('jump');
@@ -227,9 +253,9 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.arsenal.held === 'blizzard');
   const held = await pg(() => window.__me.arsenal.held);
   // the cars' tab, then back
-  const carsAt = await menuButton('bag_tab_3');
+  const carsAt = await menuButton('bag_tab_4');
   if (carsAt) await tap(carsAt, 43);
-  await wait(() => window.__me.page.bag === 3);
+  await wait(() => window.__me.page.bag === 4);
   const onCars = await pg(() => window.__me.page.bag);
   const bagBack = await menuButton('page_back');
   if (bagBack) await tap(bagBack, 44);
@@ -237,9 +263,19 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.state === 'playing' && window.__me.ui.touch?.buttons.some((b) => b.def.id === 'pause'), 5000);
   check(
     'phone: the bag opens the inventory, its cards fit the screen and a finger, one takes a blaster in hand, НАЗАД goes back to play',
-    bag.state === 'paused' && bag.tabs === 4 && bag.low >= 44 && bag.bottom <= bag.h && bag.right <= bag.w && held === 'blizzard' && onCars === 3 && (await pg(() => window.__me.state)) === 'playing',
+    bag.state === 'paused' && bag.tabs === 5 && bag.low >= 44 && bag.bottom <= bag.h && bag.right <= bag.w && held === 'blizzard' && onCars === 4 && (await pg(() => window.__me.state)) === 'playing',
     JSON.stringify({ ...bag, held, onCars }),
   );
+
+  // ---- something to eat in the bag: its button is there, and eats it
+  await pg(() => window.__me.inventory.add('apple'));
+  await wait(() => window.__me.ui.touch?.buttons.some((b) => b.def.action === 'eat'), 5000);
+  await tap(await button(await pg(() => window.__me.ui.touch?.buttons.find((b) => b.def.action === 'eat')?.def.id)), 45);
+  await wait(() => window.__me.eating.active.length > 0);
+  await phone.screenshot({ path: `${outDir}/13b-phone-ate.jpg`, type: 'jpeg', quality: 80 });
+  const ate = await pg(() => window.__me.eating.active.map((a) => a.id).join());
+  check('phone: ХАПНИ eats what is in the bag', ate === 'apple', ate);
+  await pg(() => window.__me.eating.reset());
   await shut(ctx);
 }
 

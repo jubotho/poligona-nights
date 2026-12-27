@@ -34,6 +34,8 @@ export type Intent =
   | { do: 'dress'; id: string }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
   | { do: 'warm' }
+  /** Eat something they carry (chosen in the inventory), or what helps most now (`game/Eating.ts`). */
+  | { do: 'eat'; id?: string }
   /** Play with ice with other players, or not (pause → ЛЕД). */
   | { do: 'icePlay'; on: boolean }
   /** Start that mission of the daily paper, or give up the one being played (`game/DailyPaper.ts`). */
@@ -61,6 +63,7 @@ export function isIntent(it: unknown): it is Intent {
     case 'dropDaily':
       return true;
     case 'arm':
+    case 'eat':
       return o.id === undefined || (typeof o.id === 'string' && o.id.length <= 40);
     case 'dress':
       return typeof o.id === 'string' && o.id.length <= 40;
@@ -133,6 +136,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return s.wardrobe.toggle(it.id);
     case 'warm':
       return s.arsenal.warm();
+    case 'eat':
+      return s.eating.bite(it.id);
     case 'icePlay':
       // off in the middle of a round of freeze tag: out of it
       if (s.icePlay === it.on) return false;

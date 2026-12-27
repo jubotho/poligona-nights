@@ -161,11 +161,14 @@ export class RealPeople {
   readonly max: number;
   private readonly minEvery: number;
   private readonly maxLoaded: number;
+  /** The crowd wears the light meshes. */
+  private readonly light: boolean;
   /** Drawn real / animated this frame; bodies loaded now; bytes those take. */
   stats = { shown: 0, animated: 0, bodies: 0, bytes: 0, loadMs: 0 };
 
-  /** `sharp`: every body with the hero's atlas (the people lab). */
-  constructor(phone: boolean, sharp = false) {
+  /** `sharp`: every body with the hero's atlas (the people lab). `light`: the crowd in its light meshes (as the device has it, unless said). */
+  constructor(phone: boolean, sharp = false, light = phone ? REAL_PEOPLE.light.phone : REAL_PEOPLE.light.computer) {
+    this.light = light;
     this.near = phone ? REAL_PEOPLE.near.phone : REAL_PEOPLE.near.computer;
     this.max = phone ? REAL_PEOPLE.max.phone : REAL_PEOPLE.max.computer;
     this.minEvery = phone ? REAL_PEOPLE.minEvery.phone : REAL_PEOPLE.minEvery.computer;
@@ -230,7 +233,7 @@ export class RealPeople {
     if (broken && now() < broken.at) return null;
     this.loading.add(id);
     const size = this.sizeOf(id);
-    loadBody(id, size, this.loader, this.textures, (c) => this.clip(c))
+    loadBody(id, size, this.lightOf(id), this.loader, this.textures, (c) => this.clip(c))
       .then((body) => {
         this.bodies.set(id, body);
         this.broken.delete(id);
@@ -251,10 +254,15 @@ export class RealPeople {
     return id === REAL_PEOPLE.hero ? this.heroSize : this.crowdSize;
   }
 
+  /** Whether this body is worn as its light mesh: the crowd's where the device has it so, never the hero's. */
+  private lightOf(id: BodyId): boolean {
+    return this.light && id !== REAL_PEOPLE.hero;
+  }
+
   /** What a loaded body took to download. */
   private bytesOf(id: BodyId): number {
     const m = PEOPLE_MODELS.bodies[id];
-    return m.bytes.glb + m.bytes.atlas[atlasOf(this.sizeOf(id))];
+    return (this.lightOf(id) ? m.light.bytes : m.bytes.glb) + m.bytes.atlas[atlasOf(this.sizeOf(id))];
   }
 
   /** One frame passed: for a page that poses people itself and never calls `draw` (the people lab). */
@@ -520,6 +528,7 @@ function retryAfter(tries: number): number {
 async function loadBody(
   id: BodyId,
   size: number,
+  light: boolean,
   loader: GLTFLoader,
   textures: THREE.TextureLoader,
   clip: (id: ClipId) => Promise<THREE.AnimationClip>,
@@ -527,7 +536,7 @@ async function loadBody(
   const m = PEOPLE_MODELS.bodies[id];
   const set = REAL_PEOPLE.clips[m.set]!;
   const [gltf, map, ...loaded] = await Promise.all([
-    loader.loadAsync(REAL_PEOPLE.dir + m.files.glb),
+    loader.loadAsync(REAL_PEOPLE.dir + (light ? m.light.file : m.files.glb)),
     textures.loadAsync(REAL_PEOPLE.dir + m.files.atlas[atlasOf(size)]),
     ...GAITS.map((g) => clip(set[g])),
   ]);

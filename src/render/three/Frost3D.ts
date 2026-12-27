@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash32, lerp } from '../../core/math';
-import { ICE } from '../../data/frost';
+import { ICE, PEEL } from '../../data/frost';
 import type { Frost } from '../../entities/frost';
 import type { Game } from '../../Game';
 import type { Slot } from '../../game/Slot';
@@ -32,6 +32,8 @@ export class Frost3D {
   private readonly shells: THREE.InstancedMesh;
   /** Ice on the road: a flat, glassy disc a patch. */
   private readonly patches: THREE.InstancedMesh;
+  /** A banana's peel on the road: its flaps spread on the ground round a stub. */
+  private readonly peels: THREE.InstancedMesh;
   /** A blaster in a hero's hand: its body of ice and glass, and the glow at its muzzle and in its tank. */
   private readonly bodies: THREE.InstancedMesh;
   private readonly glows: THREE.InstancedMesh;
@@ -90,25 +92,36 @@ export class Frost3D {
     this.patches.frustumCulled = false;
     this.patches.count = 0;
     this.patches.renderOrder = 2;
-    this.group.add(this.balls, this.shells, this.bodies, this.glows, this.patches);
+    const flaps = [0, 1, 2, 3].map((i) => new THREE.ConeGeometry(0.13, 0.62, 5).scale(1, 1, 0.3).translate(0, 0.31, 0).rotateX(1.35 + (i % 2) * 0.12).rotateY((i * Math.PI) / 2 + 0.3));
+    const stub = new THREE.ConeGeometry(0.09, 0.34, 6).translate(0, 0.17, 0);
+    this.peels = new THREE.InstancedMesh(mergeGeometries([...flaps, stub])!, new THREE.MeshLambertMaterial({ color: '#ffd83d', emissive: '#4a3c08' }), PEEL.most);
+    this.peels.frustumCulled = false;
+    this.peels.count = 0;
+    this.group.add(this.balls, this.shells, this.bodies, this.glows, this.patches, this.peels);
   }
 
   /** Whose view it is. */
   private me: Slot | null = null;
 
-  /** The patches of ice on the road, each a disc on the ground that shrinks as it melts (none indoors). */
+  /** The patches of ice on the road, each a disc on the ground that shrinks as it melts, and the peels thrown there (none indoors). */
   private ice(g: Game, ground: Ground, space: string): void {
-    let k = 0;
+    let k = 0,
+      n = 0;
     if (space === '') {
       for (const p of g.ice.list) {
         const left = g.ice.left(p);
-        if (left <= 0 || k >= ICE.most) continue;
+        if (left <= 0 || (p.peel ? n >= PEEL.most : k >= ICE.most)) continue;
         const x = p.x * S,
           z = p.y * S,
           r = p.r * S * (0.4 + 0.6 * left);
         this.e.set(0, (hash32(p.id) % 628) / 100, 0);
         this.q.setFromEuler(this.e);
         this.p.set(x, ground(x, z) + 0.04, z);
+        if (p.peel) {
+          this.m.compose(this.p, this.q, this.s.setScalar(Math.min(1, left * 8)));
+          this.peels.setMatrixAt(n++, this.m);
+          continue;
+        }
         this.s.set(r, 1, r * 0.86);
         this.m.compose(this.p, this.q, this.s);
         this.patches.setMatrixAt(k++, this.m);
@@ -117,6 +130,9 @@ export class Frost3D {
     this.patches.count = k;
     this.patches.visible = k > 0;
     if (k) this.patches.instanceMatrix.needsUpdate = true;
+    this.peels.count = n;
+    this.peels.visible = n > 0;
+    if (n) this.peels.instanceMatrix.needsUpdate = true;
   }
 
   /** What players and officers hold: a blaster in the palm, pointing where they look; balls are drawn with the shots (`sync`). */
@@ -207,6 +223,15 @@ export class Frost3D {
       const r = (h.def.size / 2) * inHand(h) * h.motion.ball;
       actors.palm(h, s, r, this.p);
       ball(r, h.def.color);
+    }
+    // a bubble of gum before the mouth of whoever floats down under it (not before the viewer's own eyes)
+    for (const o of g.slots) {
+      const p = o.player;
+      if (n >= SHOTS || !o.eating.bubble || p.dead || p.vehicle || p.indoor !== space || (o === me && actors.eyes)) continue;
+      const x = p.rx(alpha) * S,
+        z = p.ry(alpha) * S;
+      this.p.set(x + Math.cos(p.angle) * 0.3, ground(x, z) + p.rz(alpha) * S + 1.62, z + Math.sin(p.angle) * 0.3);
+      ball(0.2 + 0.02 * Math.sin(time * 7 + p.id), '#ff7ab8');
     }
     this.balls.count = n;
     this.balls.visible = n > 0;

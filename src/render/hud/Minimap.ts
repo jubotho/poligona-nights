@@ -89,9 +89,10 @@ export class Minimap {
       if (n.hails === me.id && n.active && n.indoor === me.player.indoor) dot(n.x, n.y, 3.6 + Math.sin(this.k.t * 6) * 0.8, JOB_MARK.color, true);
     }
     for (const m of me.intel) dot(m.x, m.y, 3.4, AMBER, true);
-    // places you can walk into: always on the minimap, held at its edge when further away
+    // places you can walk into: always on the minimap, held at its edge when further away; a chain's many branches only within it
     for (const r of me.g.rooms.list) {
-      const d = at(r.outside.x, r.outside.y, true);
+      const d = at(r.outside.x, r.outside.y, !r.def.chain);
+      if (r.def.chain && !d.in) continue;
       this.k.doorIcon(c, d.x, d.y, d.in ? 1 : 0.7);
     }
     for (const ph of me.g.payphones) {

@@ -18,7 +18,8 @@ export type PropKind =
   | 'shelf' // shelving full of goods (`goods`: groceries, medkits, drinks…)
   | 'counter' // the shop counter, a glass case of sweets on top
   | 'register' // a till on the counter
-  | 'fridge' // a lit drinks fridge
+  | 'fridge' // a lit drinks fridge, its header in `color`
+  | 'produce' // a sloping stand of crates full of fruit and vegetables
   | 'tyres' // a stack of tyres
   | 'cans' // a row of oil cans
   | 'toolbox'
@@ -54,7 +55,7 @@ export interface InteriorProp {
   y?: number;
   color?: string;
   /** What the shelf holds. */
-  goods?: 'groceries' | 'medkits' | 'drinks';
+  goods?: 'groceries' | 'medkits' | 'drinks' | 'loaves';
   /** Words drawn on it (Bulgarian: the player reads them). */
   lines?: string[];
   /** The shop whose menu a menu board shows. */
@@ -89,6 +90,10 @@ export interface InteriorDef {
   id: string;
   /** Its name as the player reads it: «Влез: При Пламен». */
   label: string;
+  /** One of many of a chain (data/chains.ts): marked on the maps and in the city only near by. */
+  chain?: string;
+  /** Rooms of one `model` look the same inside: drawn from one. */
+  model?: string;
   /** The place as mapped; the door goes on a wall of the building it is in (see `faces`). */
   at: AnchorSpec;
   /**

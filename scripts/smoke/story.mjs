@@ -198,7 +198,7 @@ export async function story(ctx) {
   await page.waitForTimeout(700);
   check(
     'the inventory: I opens it, the blaster and the car bought are in it, a card takes the snowballs in hand, I goes back to play and play goes on',
-    bag.state === 'paused' && bag.tabs === 4 && bag.held !== 'snowball' && !!bag.card && bag.cars >= 1 && inHand === 'snowball' && (await game(() => window.__me.state)) === 'playing',
+    bag.state === 'paused' && bag.tabs === 5 && bag.held !== 'snowball' && !!bag.card && bag.cars >= 1 && inHand === 'snowball' && (await game(() => window.__me.state)) === 'playing',
     JSON.stringify({ ...bag, inHand }),
   );
   // ---- clothes: the jacket got is drawn on the hero, its card takes it off again
@@ -268,4 +268,50 @@ export async function story(ctx) {
   await page.keyboard.press('f');
   await until(() => window.__me.player.indoor === '');
   check('out of the restaurant onto Цариградско', (await game(() => window.__me.player.indoor)) === '');
+
+  // ---- a supermarket of a chain: a banana from the till into the bag, eaten outside with X, its peel thrown behind
+  await game(() => {
+    const g = window.__game, me = window.__me, r = g.rooms.list.find((o) => o.def.chain);
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    me.player.cash = Math.max(me.player.cash, 100);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => !!window.__me.indoors.here?.def.chain);
+  await game(() => {
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
+  });
+  await steps(3);
+  await shot('3d-supermarket');
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.active);
+  for (const node of ['g_fruit', 'got_banana']) {
+    await page.keyboard.press('Space');
+    await until(() => window.__me.dialog.awaitingChoice);
+    await page.keyboard.press('1');
+    await until((n) => window.__me.dialog.nodeId === n, 5000, node);
+  }
+  const inBag = await game(() => window.__me.inventory.count('banana'));
+  await game(() => {
+    const me = window.__me;
+    me.dialog.end();
+    me.indoors.exit();
+  });
+  await steps(3);
+  await page.keyboard.press('x');
+  await until(() => window.__me.eating.active.length > 0);
+  await shot('3e-ate');
+  const fed = await game(() => { const me = window.__me; return { active: me.eating.active.map((a) => a.id).join(), told: me.eating.told, jump: me.player.boost.jump, peels: me.inventory.count('peel') }; });
+  // a moment between two bites (`EATING.pause`)
+  await steps(40);
+  await page.keyboard.press('x');
+  await until(() => window.__game.ice.list.some((p) => p.peel));
+  check(
+    'a supermarket: a banana bought at the till, X eats it outside and jumps higher, X again throws the peel behind',
+    inBag >= 1 && fed.active === 'banana' && fed.told === 'banana' && fed.jump > 1.5 && fed.peels >= 1 && (await game(() => window.__game.ice.list.some((p) => p.peel))),
+    JSON.stringify({ inBag, ...fed }),
+  );
+  // what comes after starts with nothing eaten
+  await game(() => { window.__me.eating.reset(); window.__game.ice.list.length = 0; });
 }

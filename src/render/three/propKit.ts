@@ -7,6 +7,8 @@ export type { InteriorProp } from '../../data/interiors';
 export type PropBuilder = (p: import('../../data/interiors').InteriorProp, rnd: () => number) => THREE.Object3D;
 
 export const GOODS = ['#e63946', '#f1c40f', '#2a9d8f', '#e76f51', '#457b9d', '#8ecae6', '#ffb703', '#6a4c93', '#f4f1de', '#43aa8b', '#d62828', '#fcbf49'];
+/** A round thing of radius 1: a fruit, a loaf, scaled to its size. */
+export const FRUIT = new THREE.IcosahedronGeometry(1, 1);
 export const BOTTLE = new THREE.CylinderGeometry(0.035, 0.035, 1, 10).translate(0, 0.5, 0);
 export const glass = new THREE.MeshLambertMaterial({ color: '#dff1ff', transparent: true, opacity: 0.25, depthWrite: false });
 
