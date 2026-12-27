@@ -541,4 +541,56 @@ export async function jobs(ctx) {
     return out;
   });
   check('an investigation: two people asked in the player\'s own order, then the one walked up to is the choice and ends it their way', probe.begun && probe.heard.join() === 'smoke.sasho,smoke.bobi,smoke.bobi.did' && probe.hints[0] === '1 от 2' && probe.marker === 'person' && probe.step === 'CHOOSE_ONE' && probe.ended === 'right', JSON.stringify(probe));
+  // ---- things to gather: three scattered round a spot, counted, the nearest marked; then carried at a walk
+  const gather = await game(() => {
+    const g = window.__game, me = window.__me, M = 14;
+    const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 60); };
+    const here = { kind: 'near', of: { kind: 'landmark', name: 'кв. Полигона', snap: 'none' }, dist: 4, bearing: 90, snap: 'open' };
+    me.quests.offer({
+      id: 'smoke.gather', title: 'Писмата', tagline: '', giver: 'doncho', reward: 100, completeText: 'Всичките!', failText: '',
+      endings: [{ if: 'ran', completeText: 'Три от пет.' }],
+      steps: [
+        { type: 'COLLECT', tag: 'smoke_letters', text: 'Събери писмата', onStart: [{ do: 'spawnPickup', tag: 'smoke_letters', pickup: 'letter', at: here, count: 3, spread: 20 }] },
+        { type: 'WAIT_AT', at: here, radius: 400, seconds: 30, onFoot: true, maxKmh: 14, orElse: [{ do: 'note', fact: 'ran' }], text: 'Носи ги кротко' },
+      ],
+    });
+    const out = { begun: me.story.begin('smoke.gather'), hints: [], marked: [], ended: null };
+    me.bus.on('QUEST_COMPLETED', (e) => e.quest === 'smoke.gather' && (out.ended = e.ending));
+    run(5);
+    const mine = () => g.pickups.filter((p) => p.active && p.tag === 'smoke_letters' && p.owner === me.id);
+    out.lie = mine().length;
+    out.apart = Math.min(...mine().flatMap((a) => mine().filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y) / M)));
+    for (let k = 0; k < 3 && mine().length; k++) {
+      const m = me.quests.marker(), pk = mine().sort((a, b) => Math.hypot(a.x - me.player.x, a.y - me.player.y) - Math.hypot(b.x - me.player.x, b.y - me.player.y))[0];
+      out.marked.push(!!m && Math.hypot(m.x - pk.x, m.y - pk.y) < 1);
+      me.player.place(pk.x, pk.y, 0);
+      run(10);
+      out.hints.push(me.quests.active?.hint ?? '');
+    }
+    out.step = me.quests.step()?.type ?? '';
+    // out on the street, looking along it: room to run
+    const lm = g.world.findLandmark('кв. Полигона'), home = g.world.findSafeSpawn(lm.x, lm.y);
+    const road = g.world.nav.nearestEdge(home.x, home.y, 60 * M);
+    const yaw = road ? Math.atan2(road.edge.dirY, road.edge.dirX) : 0;
+    me.player.place(home.x, home.y, yaw);
+    me.player.lookYaw = yaw;
+    return out;
+  });
+  // carried at a run, by the real key: the limit is broken, forgiven, and it ends the other way
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('w');
+  await until(() => window.__me.quests.active?.facts.includes('ran') || !window.__me.quests.active, 20000).catch(() => {});
+  await page.keyboard.up('w');
+  await page.keyboard.up('Shift');
+  const carried = await game(() => {
+    const g = window.__game, me = window.__me;
+    const out = { facts: me.quests.active?.facts ?? null, eased: me.quests.active?.eased ?? null };
+    if (me.quests.active) me.quests.active.timer = 0.05;
+    for (let i = 0; i < 30 && me.quests.active; i++) g.step(1 / 60);
+    if (me.quests.active) me.quests.fail('');
+    return out;
+  });
+  const ended = await game(() => window.__me.quests.active === null);
+  check('things to gather: three scattered apart, counted as they are taken, the nearest marked', gather.begun && gather.lie === 3 && gather.apart >= 4 && gather.marked.every(Boolean) && gather.hints.slice(0, 2).join() === '1 от 3,2 от 3' && gather.step === 'WAIT_AT', JSON.stringify(gather));
+  check('carried at a walk: running breaks the limit, which is forgiven and noted, and the mission goes on to its other end', carried.facts?.includes('ran') && carried.eased === true && ended, JSON.stringify({ carried, ended }));
 }

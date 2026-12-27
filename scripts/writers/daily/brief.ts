@@ -4,7 +4,7 @@ import { ISSUE_2026_12_26 } from '../../../src/data/daily/2026-12-26';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { VEHICLE_BY_ID } from '../../../src/data/vehicles';
 import { WRITERS } from '../check';
-import { BRANCH_EXAMPLE, INVESTIGATION_EXAMPLE } from './examples';
+import { BRANCH_EXAMPLE, COLLECT_EXAMPLE, INVESTIGATION_EXAMPLE } from './examples';
 import type { News } from './feeds';
 
 /** How many of an issue's five missions give the player a choice or forgive a slip, at least; and the most ways through one (each is played whole). */
@@ -63,10 +63,11 @@ Steps: { "type", "text", ..., "onStart"?: [actions], "onDone"?: [actions] }
 - TALK_TO_NPC tag, dialog: a talk's name. The person must have been put there with spawnNpc before.
 - ASK_ALL people: [2-4 of { "tag", "dialog": a talk's name }]: the player talks to each, in any order. CHOOSE_ONE people: [2-3 of { "tag", "dialog", "note": "<fact>" }]: the player walks up to one of them and talks, and that one is their choice (its fact is noted, the step ends). Their people are put there with spawnNpc before, each at a spot of their own, 6 m or more apart (dist and bearing from one place); at names the place in the line.
 - FIND_ITEM at (snap none), radius 15-30, tag, with onStart spawnPickup of that tag at a spot (dist 5-15 from the same place, snap open).
+- COLLECT tag: several things to gather, counted on the screen („2 от 5“), the nearest one marked. Put them there with one spawnPickup of that tag with count 3-6 and spread 15-40 (metres round its place: they are scattered by themselves), or with one spawnPickup each at places of their own across a neighbourhood. With at (snap none), radius and search: true only a ring is shown and they must be looked for (then spread is smaller than radius).
 - DELIVER_VEHICLE at, radius 10-14, and tag (a car you put there with keys: true) or withNpc (someone who got a follow action in the step before's onDone); dismiss them in onDone.
 - FOLLOW tag, at (snap road), radius 60-90, pace 0.7-1: a car put on the street with spawnVehicle at a lane or road spot; it drives there, you keep up. RACE tag, at (snap road), radius 12-16, pace 0.7-0.9: first there wins.
-Any step may have: within (seconds for it alone), onFoot: true, by: ["car", "van"], maxKmh 30-60, protect: [tags of cars], "if" or "unless": "<fact>", "orElse": [actions].
-Actions: { "do": "note", "fact" }, { "do": "spawnNpc", "tag", "npc": ${WRITERS.npcs.map((n) => `"${n}"`).join(' | ')}, "character"?, "at" }, { "do": "spawnVehicle", "tag", "vehicle", "at", "color"?: "#rrggbb", "keys"?: true }, { "do": "spawnPickup", "tag", "pickup": "lost_item", "at" }, { "do": "follow", "tag" }, { "do": "dismiss", "tag" }, { "do": "despawn", "tag" }, { "do": "message", "from": <character id>, "text" }.
+Any step may have: within (seconds for it alone), onFoot: true, by: ["car", "van"], maxKmh 30-60 (with onFoot: 14, which is walking: the player carries something and must not run), protect: [tags of cars], "if" or "unless": "<fact>", "orElse": [actions].
+Actions: { "do": "note", "fact" }, { "do": "spawnNpc", "tag", "npc": ${WRITERS.npcs.map((n) => `"${n}"`).join(' | ')}, "character"?, "at" }, { "do": "spawnVehicle", "tag", "vehicle", "at", "color"?: "#rrggbb", "keys"?: true }, { "do": "spawnPickup", "tag", "pickup": ${WRITERS.pickups.map((p) => `"${p}"`).join(' | ')}, "at", "count"?, "spread"? }, { "do": "follow", "tag" }, { "do": "dismiss", "tag" }, { "do": "despawn", "tag" }, { "do": "message", "from": <character id>, "text" }.
 Vehicles: ${WRITERS.vehicles.map((v) => `${v} (${VEHICLE_BY_ID[v]?.name ?? v})`).join(', ')}.
 
 The first step's onStart carries the giver's message that begins the story: that is how the player learns what it is about. The player may be anywhere in the city then, so never put a time on the first step or its way. Leave time to spare: by car count 7 metres a second of straight line, on foot 3, and half a minute more.
@@ -82,6 +83,10 @@ A mission is theirs when something in it is their call. So ${BRANCHING.least} or
 - At most ${BRANCHING.ways} ways through a mission (two answers and one orElse make 4). The program plays every one to its end: what a step needs (a person, a car) is put in the world on its own branch, or before the fork.
 A small one, in this form (only what branches is shown):
 ${JSON.stringify(BRANCH_EXAMPLE)}
+
+## Gathering and carrying
+Things blown about, dropped or left behind are gathered with COLLECT (a letter, a parcel, or lost_item for anything else: the story says what it is). What is carried on foot is carried at a walk: onFoot: true with maxKmh 14, and an orElse so that running spills, drops or wakes it and the mission ends another way. By car the same is fragile. One mission an issue at most gathers, and one at most is carried at a walk.
+${JSON.stringify(COLLECT_EXAMPLE)}
 
 ## Who was it: a small investigation
 Something small and funny happened and nobody owns up: who ate the banitsa off the windowsill, whose dog dug up the flowerbed, who put the snowman on the bench. Never a crime, never anything that hurt anyone. Two or three people stand about; with ASK_ALL the player hears each of them (one line each: what they saw, whom they suspect; one of them is mistaken or has something to hide, and the lines together let a sharp player work it out). Then CHOOSE_ONE: the player walks up to the one they think it was. Right or wrong, it ends well: a wrong guess gets a funny ending (the one accused is offended, the real one gives themselves away), never „Провал“. At most one such mission an issue.
