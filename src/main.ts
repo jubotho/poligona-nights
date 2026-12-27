@@ -11,8 +11,10 @@ import { forgetDevice, rememberDevice, rememberGuest, remembered } from './rende
 import type { Asked } from './render/join/known';
 import type { Refusal } from './net/protocol';
 import { Renderer } from './render/Renderer';
+import { openBeside } from './render/press';
 import { leaveCrumbs } from './core/Breadcrumb';
 import { reloadWhenBack } from './core/Reload';
+import { COMMUNITY } from './data/community';
 import { NET } from './data/net';
 import { TOUCH_FIRST } from './core/Device';
 import { FramePace } from './core/FramePace';
@@ -42,6 +44,14 @@ declare global {
     /** What keeps the map loaded round the player, when the page holds only a part of it. */
     __stream?: MapStream | null;
   }
+}
+
+/** A menu's button that leads out of the game, whatever is played; true = it was one. */
+function wayOut(me: Slot, choice: string): boolean {
+  if (choice !== 'discord') return false;
+  // a phone held upright shows only that it wants turning: the button under that is not seen
+  if (!me.ui.touch?.portrait) void openBeside(COMMUNITY.discord);
+  return true;
 }
 
 async function boot(): Promise<void> {
@@ -80,6 +90,7 @@ async function boot(): Promise<void> {
   window.__me = me;
   window.__renderer = renderer;
   me.controls.menuHook = (choice) => {
+    if (wayOut(me, choice)) return true;
     if (choice !== 'shared') return false;
     // the tap is a gesture: fill a phone's screen before its keyboard comes up for the name
     input.fillScreen();
@@ -314,6 +325,7 @@ async function joinShared(
     me.state = 'playing';
     me.session.hasSave = true;
     me.controls.menuHook = (choice) => {
+      if (wayOut(me, choice)) return true;
       if (choice !== 'leave') return false;
       me.session.save();
       location.reload();

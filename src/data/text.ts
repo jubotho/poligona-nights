@@ -41,6 +41,8 @@ export const TEXT = {
     newGame: 'НОВА ИГРА',
     newGameKey: 'НОВА ИГРА  [N]',
     pressEnter: 'НАТИСНИ ENTER',
+    /** Opens the game's Discord server (`COMMUNITY`), here and on the pause screen. */
+    discord: 'DISCORD',
     /** Into the shared world, the only way a player plays (a name, then you are in). */
     play: 'ИГРАЙ',
     /** The shared world, beside playing alone: offered only to automated runs (`?solo=1`). */
