@@ -121,6 +121,11 @@ What reads it:
 - `endings`: the first whose `if` was noted gives the giver's last words (and the pay, when it
   names one) in place of `completeText` and `reward`.
 
+A choice can also be made on foot: `CHOOSE_ONE` has several `people`, and the one the player
+walks up to and talks with is the choice (their `note`). With `ASK_ALL` before it (everyone
+heard, in any order) that is a small investigation: `INVESTIGATION_EXAMPLE` in
+`scripts/writers/daily/examples.ts`.
+
 Keep it small: every answer and every rule that may be broken doubles the ways through, and
 `questProblems` refuses more than 16. It also refuses a fact that is read but never noted, a
 step that no way plays, an ending no way reaches, and a step that leans on a person or a car

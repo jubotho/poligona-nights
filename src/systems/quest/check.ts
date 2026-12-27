@@ -29,6 +29,8 @@ export const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[]
   RACE: { needs: [['at'], ['tag']], tag: 'vehicle' },
   WRECK_VEHICLE: { needs: [['tag']], tag: 'vehicle' },
   LEAVE_VEHICLE: { needs: [['tag']], tag: 'vehicle' },
+  ASK_ALL: { needs: [['people']] },
+  CHOOSE_ONE: { needs: [['people']] },
 };
 
 /** Said at all: not left out, not an empty text or list, not zero. */
@@ -113,6 +115,13 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
     known('withNpc', s.withNpc, 'person');
     for (const tag of s.protect ?? []) known('protect', tag, 'vehicle');
     if (s.dialog && !dialogs[s.dialog]) say(`no dialog '${s.dialog}'`);
+    for (const p of s.people ?? []) {
+      known('people', p.tag, 'person');
+      if (!dialogs[p.dialog]) say(`no dialog '${p.dialog}'`);
+    }
+    // each is told apart by their tag and by their talk
+    if (s.people && (new Set(s.people.map((p) => p.tag)).size < s.people.length || new Set(s.people.map((p) => p.dialog)).size < s.people.length)) say('two of its people share a tag or a dialog');
+    if (s.type === 'CHOOSE_ONE' && s.people?.length === 1) say('nobody to choose between: two people or more');
     if (s.orElse && s.within === undefined && s.maxKmh === undefined) say('orElse with no rule to break: it needs within or maxKmh');
     act(s.onDone, played.done);
   }

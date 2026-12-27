@@ -1,10 +1,33 @@
 import { TEXT } from '../../data/text';
 import { QUEST_TUNING } from '../../data/quests';
 import { PX_PER_M, placeMarker, unmet, searchMarker } from './context';
-import type { StepHandlers } from './context';
+import type { QuestMarker, StepCtx, StepHandlers } from './context';
+import type { StepOf, StepPerson } from '../../data/quests';
+
+type People = StepCtx<StepOf<'ASK_ALL' | 'CHOOSE_ONE'>>;
+/** The marker on the nearest of `people` who still stands somewhere. */
+function nearestOf(ctx: People, people: StepPerson[]): QuestMarker | null {
+  const p = ctx.host.questPlayer();
+  let best: QuestMarker | null = null,
+    d = Infinity;
+  for (const one of people) {
+    const s = ctx.host.tagged(one.tag);
+    const e = Math.hypot(s.x - p.x, s.y - p.y);
+    if (!s.exists || e >= d) continue;
+    d = e;
+    best = { x: s.x, y: s.y, radius: 0, kind: 'person' };
+  }
+  return best;
+}
+/** The one of the step's people whose talk this is, and their place among them. */
+const spoken = (ctx: People, dialog: string): [StepPerson, number] | null => {
+  const i = (ctx.step.people ?? []).findIndex((p) => p.dialog === dialog);
+  return i < 0 ? null : [ctx.step.people[i]!, i];
+};
+const talkOf = (ctx: People, tag: string): string | null => (ctx.step.people ?? []).find((p) => p.tag === tag)?.dialog ?? null;
 
 /** Someone or something met on the way: a contact, the police, a lost thing, a sight to photograph. */
-export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' | 'FIND_ITEM' | 'PHOTO_OF'> = {
+export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' | 'FIND_ITEM' | 'PHOTO_OF' | 'ASK_ALL' | 'CHOOSE_ONE'> = {
   TALK_TO_NPC: {
     check(ctx) {
       // nothing to talk about once the contact is gone
@@ -15,9 +38,46 @@ export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' 
       const s = ctx.host.tagged(ctx.step.tag ?? '');
       return s.exists ? { x: s.x, y: s.y, radius: 0, kind: 'person' } : null;
     },
+    talk: (ctx, tag) => (ctx.step.tag === tag && ctx.step.dialog ? ctx.step.dialog : null),
     events: {
       DIALOG_ENDED(ctx, e) {
         if (e.dialog === ctx.step.dialog) ctx.q.done = true;
+      },
+    },
+  },
+  ASK_ALL: {
+    check(ctx) {
+      const { step, q, host } = ctx;
+      const all = step.people?.length ?? 0;
+      // who is gone has nothing more to say
+      (step.people ?? []).forEach((p, i) => {
+        if (!q.visited.includes(i) && !host.tagged(p.tag).exists) q.visited.push(i);
+      });
+      if (!q.hint && q.visited.length < all) q.hint = TEXT.mission.hints.visited(q.visited.length, all);
+      return q.visited.length >= all;
+    },
+    marker: (ctx) => nearestOf(ctx, (ctx.step.people ?? []).filter((_, i) => !ctx.q.visited.includes(i))),
+    talk: talkOf,
+    events: {
+      DIALOG_ENDED(ctx, e) {
+        const who = spoken(ctx, e.dialog);
+        if (!who || ctx.q.visited.includes(who[1])) return;
+        ctx.q.visited.push(who[1]);
+        if (who[0].note) ctx.host.runAction({ do: 'note', fact: who[0].note });
+      },
+    },
+  },
+  CHOOSE_ONE: {
+    // nobody left to choose between: it is over
+    check: (ctx) => !(ctx.step.people ?? []).some((p) => ctx.host.tagged(p.tag).exists),
+    marker: (ctx) => nearestOf(ctx, ctx.step.people ?? []),
+    talk: talkOf,
+    events: {
+      DIALOG_ENDED(ctx, e) {
+        const who = spoken(ctx, e.dialog);
+        if (!who || ctx.q.done) return;
+        if (who[0].note) ctx.host.runAction({ do: 'note', fact: who[0].note });
+        ctx.q.done = true;
       },
     },
   },

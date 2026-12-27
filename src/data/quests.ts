@@ -33,7 +33,19 @@ export type QuestStepType =
    */
   | 'WRECK_VEHICLE'
   /** Get out of the vehicle `tag`: on the ground, or out of a plane in the air under a parachute. */
-  | 'LEAVE_VEHICLE';
+  | 'LEAVE_VEHICLE'
+  /** Talk to every one of `people`, in any order: each has a talk of their own. */
+  | 'ASK_ALL'
+  /** Talk to one of `people`, whichever the player picks: that ends it, and what that one stands for is noted. */
+  | 'CHOOSE_ONE';
+
+/** Someone a step sends the player to talk to. */
+export interface StepPerson {
+  tag: string;
+  dialog: string;
+  /** Noted in the quest when the talk with them ends (CHOOSE_ONE: who was picked). */
+  note?: string;
+}
 
 /** Vehicles a step may ask the player to arrive in (`by`): what kind of thing they drive. */
 export type VehicleClass = 'car' | 'van' | 'truck' | 'bike' | 'plane';
@@ -135,6 +147,8 @@ interface KindFields {
   stops: AnchorSpec[];
   /** FOLLOW / RACE: how hard the other car drives (1: its usual). */
   pace: number;
+  /** ASK_ALL / CHOOSE_ONE: the people to talk to. */
+  people: StepPerson[];
 }
 
 /**
@@ -165,6 +179,9 @@ interface StepTakes {
   RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   WRECK_VEHICLE: Takes<'tag'>;
   LEAVE_VEHICLE: Takes<'tag'>;
+  /** `at` only names the place in its line: the markers are the people. */
+  ASK_ALL: Takes<'people', 'at'>;
+  CHOOSE_ONE: Takes<'people', 'at'>;
 }
 
 /** One plain object type for each member of a union, so that errors name fields, not helpers. */

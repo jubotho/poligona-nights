@@ -85,7 +85,7 @@ function playWay(m: DailyMission, city: City, way: QuestWay): string[] {
     needed += time;
     if (step.within !== undefined && step.within < time) out.push(`${where}: within ${step.within} s is too short, its way of ${Math.round(leg)} m needs ${Math.ceil(time)} s or more`);
     if (step.onFoot && leg > 1200) out.push(`${where}: ${Math.round(leg)} m on foot is too far (1200 at most)`);
-    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i, way.picks[i] ?? []);
+    const why = doStep(step, s, city, () => !!ended || s.quests.active?.index !== i, way.picks[i] ?? [], way.who[i] ?? 0);
     if (why) return [...out, `${where}: ${why}`];
   }
   const wanted = `completed${way.ending ? `, with the ending ${way.ending}` : ''}`;
@@ -111,6 +111,7 @@ function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number 
     const t = s.story.tagged(step.tag);
     return t.exists ? [t] : [];
   }
+  if (step.type === 'ASK_ALL' || step.type === 'CHOOSE_ONE') return step.people.flatMap((p) => (s.story.tagged(p.tag).exists ? [s.story.tagged(p.tag)] : [])).slice(0, step.type === 'CHOOSE_ONE' ? 1 : undefined);
   if (step.type === 'FOLLOW' || step.type === 'RACE') {
     const t = s.story.tagged(step.tag);
     return [...(t.exists ? [{ x: t.x, y: t.y }] : []), at(step.at)];
@@ -118,8 +119,11 @@ function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number 
   return [...(step.at ? [at(step.at)] : []), ...(step.stops ?? []).map(at)];
 }
 
-/** Does one step; why it cannot be done, else null. `picks`: the answers to give in its talk, in order (the first, when they run out). */
-function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, picks: number[]): string | null {
+/**
+ * Does one step; why it cannot be done, else null. `picks`: the answers to give in its talks, in
+ * order (the first, when they run out); `who`: the one of its people to choose.
+ */
+function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, picks: number[], who: number): string | null {
   const g = s.g;
   /** The game goes on until `done` (or the step is over), at most so many seconds. */
   const play = (seconds: number, done: () => boolean = () => false): boolean => {
@@ -148,6 +152,26 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, pi
     v.place(x, y, angle);
     v.vx = v.vy = 0;
     s.player.place(x, y, angle);
+  };
+  let asked = 0;
+  /** Goes to the person tagged `tag` and talks with them to the end of what they say. */
+  const talkTo = (tag: string): string | null => {
+    if (!play(3, () => s.story.tagged(tag).exists)) return `nobody tagged '${tag}' stands anywhere`;
+    const n = s.story.tagged(tag);
+    walk(n.x + 1.2 * M, n.y);
+    let begun = false;
+    for (let i = 0; i < 60 * 40 && !over(); i++) {
+      if (!s.dialog.active) {
+        if (begun) return null;
+        const o = s.story.tagged(tag);
+        s.player.place(o.x + 1.2 * M, o.y, 0);
+        s.interaction.interact();
+        begun = s.dialog.active;
+      } else if (s.dialog.choices.length && !s.dialog.typing) s.dialog.choose(picks[asked++] ?? 0);
+      else s.dialog.advance();
+      g.step(STEP);
+    }
+    return over() || begun ? null : `'${tag}' cannot be talked to`;
   };
   const go = (p: { x: number; y: number }): void => (step.by || (s.player.vehicle && !step.onFoot) ? drive(p.x, p.y) : walk(p.x, p.y));
   const to = step.at ? city.world.resolveAnchor(step.at) : null;
@@ -186,20 +210,22 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, pi
       return 'no picture of it can be taken from any side';
     }
     case 'TALK_TO_NPC': {
-      if (!play(3, () => s.story.tagged(step.tag).exists)) return `nobody tagged '${step.tag}' stands anywhere`;
-      const n = s.story.tagged(step.tag);
-      walk(n.x + 1.2 * M, n.y);
-      let asked = 0;
-      for (let i = 0; i < 60 * 40 && !over(); i++) {
-        if (!s.dialog.active) {
-          const o = s.story.tagged(step.tag);
-          s.player.place(o.x + 1.2 * M, o.y, 0);
-          s.interaction.interact();
-        } else if (s.dialog.choices.length && !s.dialog.typing) s.dialog.choose(picks[asked++] ?? 0);
-        else s.dialog.advance();
-        g.step(STEP);
+      const why = talkTo(step.tag);
+      return why ?? (play(3) ? null : 'talking to them did not complete it');
+    }
+    case 'ASK_ALL':
+    case 'CHOOSE_ONE': {
+      const stand = step.people.map((p) => s.story.tagged(p.tag));
+      for (let a = 0; a < stand.length; a++) {
+        for (let b = a + 1; b < stand.length; b++) {
+          if (stand[a]!.exists && stand[b]!.exists && dist(stand[a]!.x, stand[a]!.y, stand[b]!.x, stand[b]!.y) < 4 * M) return `'${step.people[a]!.tag}' and '${step.people[b]!.tag}' stand less than 4 m apart: put them at spots of their own, 6 m or more from each other`;
+        }
       }
-      return over() ? null : 'talking to them did not complete it';
+      for (const p of step.type === 'CHOOSE_ONE' ? [step.people[who]!] : step.people) {
+        const why = talkTo(p.tag);
+        if (why) return why;
+      }
+      return play(3) ? null : 'talking to them did not complete it';
     }
     case 'FIND_ITEM': {
       const it = s.story.tagged(step.tag);
