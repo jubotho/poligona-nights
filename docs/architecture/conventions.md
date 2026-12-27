@@ -170,6 +170,9 @@
   no version in its name says nothing, or `no-cache`: never give one a long life. A file
   named by its content's hash (`name.<8 hex>.ext`: the people, the sounds, the voices, the radio's music; `HASHED` in
   `server/deploy/hashed.mjs`) is kept for good, and a build that changes it renames it.
+  Caddy compresses what it knows for text; a kind of file that shrinks well but leaves as
+  plain bytes (a rigged body's `.glb` is half its size compressed) is named in
+  `server/deploy/squeezed.mjs` and sent compressed too. A test finds a kind that is not.
 - `window.__game` (the world) / `window.__me` (the local slot) / `window.__renderer`
   (and `window.__client`, this browser's side of the shared world)
   expose the running game for debugging and browser automation (`window.__stream`: what
