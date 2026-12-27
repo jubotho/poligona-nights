@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-27
 
+**On a phone a car has gas and drift, no brake.** The owner: "от мобилен телефон премахни
+СПИРАЧКА/СТОП и ДРИФТ. Остави само ДРИФТ, бутон голям колкото газта", "направи всички бутони
+малко по-трансперантни, да не са толкова ясно видими". СПРИ is gone from the car and ДРИФТ
+stands in its place, as big as ГАЗ. The brake was also the only way to back, and a car with its
+nose in a wall must get out, so Claude chose: the drift held on until the car has all but
+stopped backs it (`standing` in `TOUCH_BUTTONS`), unless the gas is held too. A plane keeps its
+СПРИ: it has no drift, and nothing else slows it. Every on-screen control is see-through
+(`TOUCH.opacity`), more solid under a finger.
+
 **The paper is written by Opus.** A trial issue cost $3.00, and the owner asked: "защо не сонет
 на медиум, или няма да е ок?". One trial on the same news and the same brief: Sonnet 5.6 at
 `medium` as the writer, with the Opus editor kept, was accepted on the second hand-in for $0.88,

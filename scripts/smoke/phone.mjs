@@ -66,10 +66,16 @@ export async function phoneChecks(run) {
   await wait(() => /Спри/.test(window.__me.messages.toasts.at(-1)?.text ?? ''), 3000);
   const refused = await pg(() => ({ open: window.__me.photo.open, toast: window.__me.messages.toasts.at(-1)?.text }));
   check('phone: photo mode is not offered while the car drives, a notice says to stop', !refused.open && /Спри/.test(refused.toast ?? ''), `${moving.toFixed(0)} km/h: ${refused.toast}`);
-  const brake = await button('brake');
-  await finger('touchStart', [{ ...brake, id: 4 }]);
-  await wait(() => Math.abs(window.__me.player.vehicle?.speed ?? 0) < 1 * 14, 15000);
+  // no brake in a car: the drift pulls the handbrake, and held on once it stands the car backs
+  const drift = await button('drift');
+  const noBrake = (await button('brake')) === null;
+  await finger('touchStart', [{ ...drift, id: 4 }]);
+  await wait(() => window.__me.player.vehicle?.input.handbrake, 3000);
+  const pulled = await pg(() => window.__me.player.vehicle?.input.handbrake);
+  await wait(() => (window.__me.player.vehicle?.speed ?? 0) < -1 * 14, 15000);
+  const backs = await pg(() => (window.__me.player.vehicle?.speed ?? 0) / 14);
   await finger('touchEnd', []);
+  check('phone: ДРИФТ alone pulls the handbrake, stops the car and then backs it', noBrake && pulled && backs < -0.5, `${backs.toFixed(1)} m/s`);
   // the page is covered with a thumb still down (a call, the app switcher): no lift will come, so it lets go by itself
   await finger('touchStart', [{ ...right, id: 5 }]);
   await wait(() => window.__me.input.isDown('right'), 3000);

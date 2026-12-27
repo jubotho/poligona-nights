@@ -1,3 +1,4 @@
+import { TOUCH } from '../../data/phone';
 import { SIGHT_MARK } from '../../data/sights';
 import { TEXT } from '../../data/text';
 import type { Slot } from '../../game/Slot';
@@ -16,9 +17,17 @@ export class TouchPad {
   controls(c: CanvasRenderingContext2D, me: Slot): void {
     const L = me.ui.touch;
     if (!L) return;
-    if (L.stick) this.stick(c, L.stick);
+    c.save();
+    if (L.stick) {
+      c.globalAlpha = L.stick.active ? TOUCH.opacity.down : TOUCH.opacity.rest;
+      this.stick(c, L.stick);
+    }
     const sight = L.buttons.some((b) => b.def.glows === 'sight') && me.sightHint.now() !== null;
-    for (const b of L.buttons) this.button(c, b, sight && b.def.glows === 'sight');
+    for (const b of L.buttons) {
+      c.globalAlpha = b.down ? TOUCH.opacity.down : TOUCH.opacity.rest;
+      this.button(c, b, sight && b.def.glows === 'sight');
+    }
+    c.restore();
   }
 
   private stick(c: CanvasRenderingContext2D, s: NonNullable<TouchLayout['stick']>): void {
@@ -53,7 +62,8 @@ export class TouchPad {
     }
     rr(c, x, y, w, h, r);
     if (d.solid) {
-      c.globalAlpha = b.down ? 1 : 0.92;
+      // its glow lies under the fill and adds to it: thinner, so that both together are as see-through as the rest
+      if (!b.down) c.globalAlpha *= 0.6;
       c.fillStyle = d.color;
     } else c.fillStyle = b.down ? 'rgba(255,255,255,0.32)' : 'rgba(8,8,18,0.36)';
     c.fill();

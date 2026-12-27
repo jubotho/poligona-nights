@@ -1,4 +1,5 @@
 import { buzz, safeArea } from '../core/Device';
+import { M } from '../core/math';
 import type { Finger } from '../core/TouchInput';
 import { TOUCH, TOUCH_BUTTONS, TOUCH_STICK } from '../data/phone';
 import type { TouchMode } from '../data/phone';
@@ -19,6 +20,8 @@ export class TouchControls {
   private insetFor = '';
   private stickAt = { x: 0, y: 0 };
   private jolt = 0;
+  /** The held button that has gone over to its `standing` command, until it is let go or the gas is pressed. */
+  private standing = '';
 
   constructor(private readonly s: Slot) {}
 
@@ -58,6 +61,7 @@ export class TouchControls {
       if (f.isNew) f.owner = this.claim(f, w, h);
       this.feed(f, w, h);
     }
+    this.giveStanding();
     if (!L.stick && L.mode === 'foot') {
       const s = Math.min(w, h);
       const x = L.inset.l * TOUCH.thumbInset + TOUCH_STICK.x * s,
@@ -153,6 +157,19 @@ export class TouchControls {
     return 'mouse';
   }
 
+  /**
+   * A held button with a `standing` command (the drift): its own while the vehicle moves, the
+   * other once it has all but stopped. It stays there while it backs, however fast; the gas ends it.
+   */
+  private giveStanding(): void {
+    const inp = this.s.input;
+    const v = this.s.driving;
+    const b = this.layout.buttons.find((o) => o.down && o.def.standing);
+    if (!b?.def.standing || !v || inp.isDown('up')) this.standing = '';
+    else if (Math.hypot(v.vx, v.vy) < TOUCH.standing * M) this.standing = b.def.id;
+    if (b?.def.standing) inp.hold(this.standing === b.def.id ? b.def.standing : b.def.action);
+  }
+
   /** Keep a finger doing what it means. */
   private feed(f: Finger, w: number, h: number): void {
     const s = this.s;
@@ -166,10 +183,10 @@ export class TouchControls {
         own.down = true;
         return;
       }
-      // a held button: the finger may slide onto its neighbour (◀ to ▶, gas to brake)
+      // a held button: the finger may slide onto its neighbour (◀ to ▶, gas to drift)
       const b = own.def.group ? this.buttonAt(f.x, f.y, own.def.group) : this.buttonAt(f.x, f.y) === own ? own : null;
       if (b) {
-        inp.hold(b.def.action);
+        if (!b.def.standing) inp.hold(b.def.action);
         b.down = true;
       }
     } else if (f.owner === 'stick') {
