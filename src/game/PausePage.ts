@@ -23,6 +23,8 @@ export const DAILY_CHOICE = 'daily:';
 /** A card of the inventory is a button: a thrower of theirs goes in hand, clothes of theirs go on or off, food is eaten; a car of theirs (by its place in the garage) gets the GPS's point, or loses it. */
 export const ITEM_CHOICE = 'item:';
 export const CAR_CHOICE = 'car:';
+/** The picture on the card of a piece of clothing is a button of its own: the next colour it comes in. */
+export const COLOUR_CHOICE = 'colour:';
 /** The GPS's point is a car's when it is within so many metres of where the car stands: two of them parked side by side are two points. */
 export const CAR_POINT = 2;
 
@@ -114,6 +116,7 @@ export class PausePage {
       const kind = ITEM_BY_ID.get(id)?.kind;
       this.s.controls.intend({ do: kind === 'wear' ? 'dress' : kind === 'food' ? 'eat' : 'arm', id });
     }
+    else if (choice.startsWith(COLOUR_CHOICE)) this.s.controls.intend({ do: 'recolour', id: choice.slice(COLOUR_CHOICE.length) });
     else if (choice.startsWith(CAR_CHOICE)) this.car(Number(choice.slice(CAR_CHOICE.length)));
     else if (choice.startsWith(TITLE_CHOICE)) {
       const id = choice.slice(TITLE_CHOICE.length);

@@ -32,6 +32,8 @@ export type Intent =
   | { do: 'arm'; id?: string }
   /** Put this piece of clothing on, or take it off (chosen in the inventory): `game/Wardrobe.ts`. */
   | { do: 'dress'; id: string }
+  /** The next colour for this piece of clothing of theirs. */
+  | { do: 'recolour'; id: string }
   /** A cup of cocoa: thawed at once (`Arsenal.warm`). */
   | { do: 'warm' }
   /** Eat something they carry (chosen in the inventory), or what helps most now (`game/Eating.ts`). */
@@ -66,6 +68,7 @@ export function isIntent(it: unknown): it is Intent {
     case 'eat':
       return o.id === undefined || (typeof o.id === 'string' && o.id.length <= 40);
     case 'dress':
+    case 'recolour':
       return typeof o.id === 'string' && o.id.length <= 40;
     case 'playDaily':
       return (DAILY_KINDS as readonly unknown[]).includes(o.kind);
@@ -134,6 +137,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return it.id === undefined ? s.arsenal.next() : s.arsenal.hold(it.id);
     case 'dress':
       return s.wardrobe.toggle(it.id);
+    case 'recolour':
+      return s.wardrobe.recolour(it.id);
     case 'warm':
       return s.arsenal.warm();
     case 'eat':

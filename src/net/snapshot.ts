@@ -10,6 +10,7 @@ import { StatsSender } from './statsTold';
 import { r1, r3 } from './round';
 import { vehicleRow } from './vehicleRow';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT } from './protocol';
+import { wearWord } from '../data/clothes';
 import type { Wear } from '../data/clothes';
 import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
@@ -113,7 +114,7 @@ export class Snapshots {
       const on = o.wardrobe.on;
       if (told && !due && told.title === o.title && told.on === on) continue;
       const pr = o.profile.read();
-      const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest, on.map((w) => w.id)];
+      const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest, on.map(wearWord)];
       const json = JSON.stringify(row);
       if (told?.json === json) {
         // off and on again between two snapshots: the same clothes, another list

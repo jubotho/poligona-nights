@@ -134,8 +134,5 @@
   The server could tell the place while the player is still down.
 - **Past the district a place is only what OSM knows**: the places import asks Google
   (photos, hours, phones) only over the district, whose free calls a month it about fills.
-- **Clothes come in one colour in the game.** `CLOTHES` has several for each and the view draws any
-  (`Wear.color`, tried on `clotheslab.html`), but a player's choice of one is kept and told nowhere:
-  the flags and the `who` row hold ids alone (see *What a player has is kept in the save's flags*).
 - **Clothes are cut for bodies like the hero's**: whatever stands wide of the body or hangs (a long
   coat, a dress, a hood) needs a model of its own, and a hat has no place in `placeOf` yet.
