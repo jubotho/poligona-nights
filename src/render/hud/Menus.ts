@@ -178,7 +178,10 @@ export class Menus {
       by += bh + 12 * u;
       this.k.button(c, me, 'shared', TEXT.menu.shared, w / 2 - bw / 2, by, bw, bh, false);
     }
-    by += bh + 16 * u;
+    // where the players talk: smaller, it is not the way in
+    by += bh + 12 * u;
+    this.k.button(c, me, 'discord', TEXT.menu.discord, w / 2 - bw / 2, by, bw, 38 * u, false, 14);
+    by += Math.max(38 * u, this.k.touch ? 44 : 0) + 16 * u;
     if (IOS_TAB) this.k.text(c, IOS_HOME_SCREEN_HINT, w / 2, by + 8 * u, `700 ${12 * u}px ${UI}`, AMBER, 'center');
     else if (!this.k.touch && Math.floor(this.k.t * 1.6) % 2 === 0) this.k.text(c, TEXT.menu.pressEnter, w / 2, by + 6 * u, `700 ${12 * u}px ${MONO}`, 'rgba(255,255,255,0.7)', 'center');
 
@@ -260,8 +263,8 @@ export class Menus {
         ['cap', me.ui.cap ? TEXT.pause.capOn(FRAME_CAP.fps) : TEXT.pause.capOff],
         ['hints', this.k.touch && me.hints.level !== 'off' ? TEXT.pause.hintsOn : TEXT.pause.hints[me.hints.level]],
       ],
-      // a new game in the shared world is leaving it
-      [me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame]],
+      // out of the game: to where the players talk; a new game in the shared world is leaving it
+      [['discord', TEXT.menu.discord], me.g.shared ? ['leave', TEXT.pause.leave] : ['new', TEXT.pause.newGame]],
     ];
   }
 
