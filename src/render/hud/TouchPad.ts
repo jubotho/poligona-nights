@@ -112,7 +112,8 @@ export class TouchPad {
     let size = Math.min(h * 0.36, 22);
     c.font = `800 ${size}px ${UI}`;
     const room = w * 0.84 - door;
-    const tw = c.measureText(b.label).width;
+    const lines = b.label.split('\n');
+    const tw = Math.max(...lines.map((l) => c.measureText(l).width));
     if (tw > room) {
       size *= room / tw;
       c.font = `800 ${size}px ${UI}`;
@@ -121,8 +122,9 @@ export class TouchPad {
     const lx = cx - (lw + door) / 2 + door;
     if (door) this.door(c, lx - door * 0.95, cy, h * 0.46, ink);
     c.fillStyle = ink;
-    c.textAlign = 'left';
-    c.fillText(b.label, lx, cy + size * 0.36);
+    c.textAlign = 'center';
+    const step = size * 1.25;
+    lines.forEach((l, i) => c.fillText(l, lx + lw / 2, cy + size * 0.36 + (i - (lines.length - 1) / 2) * step));
   }
 
   /** An open door with an arrow walking out of it. */

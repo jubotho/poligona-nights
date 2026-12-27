@@ -27,6 +27,7 @@ export interface TouchButtonDef {
   modes: TouchMode[];
   /** Shown only when there is something to do here; it then reads what (the [F] prompt). */
   context?: boolean;
+  /** What it reads; a `\n` starts a new line. */
   label: string;
   icon?: TouchIcon;
   /** The corner it is placed from, its centre from that corner, its size. */
@@ -51,7 +52,7 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
   { id: 'gas', action: 'up', hold: true, modes: ['car', 'plane'], label: 'ГАЗ', from: 'br', x: 0.14, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#7ee081' },
   // a plane alone has a brake: a car stops, then backs, on its drift
   { id: 'brake', action: 'down', hold: true, modes: ['plane'], label: 'СПРИ', from: 'br', x: 0.39, y: 0.16, w: 0.24, h: 0.24, group: 'pedals', color: '#ff5468' },
-  { id: 'drift', action: 'action', standing: 'down', hold: true, modes: ['car'], label: 'ДРИФТ', from: 'br', x: 0.39, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#ff2e88' },
+  { id: 'drift', action: 'action', standing: 'down', hold: true, modes: ['car'], label: 'ДРИФТ\nНАЗАД', from: 'br', x: 0.39, y: 0.26, w: 0.22, h: 0.42, group: 'pedals', color: '#ff2e88' },
   { id: 'horn', action: 'horn', modes: ['car'], label: 'БИБИТКА', from: 'br', x: 0.62, y: 0.12, w: 0.17, h: 0.15, color: '#ffc233' },
   // a fire engine: the water goes where the view looks (a drag turns it)
   { id: 'spray', action: 'spray', hold: true, modes: ['car'], needs: 'hose', label: 'ВОДА', from: 'br', x: 0.64, y: 0.41, w: 0.2, h: 0.17, color: '#28e0ff', solid: true },
@@ -136,7 +137,7 @@ export const IOS_HOME_SCREEN_HINT = 'iPhone: Сподели → Добави к�
 export const TOUCH_HELP: [string, string][] = [
   ['◀ ▶', 'Волан'],
   ['ГАЗ · БИБИТКА', 'Карай · поздрави'],
-  ['ДРИФТ', 'Поднасяй и спри · задръж: назад'],
+  ['ДРИФТ НАЗАД', 'Поднасяй и спри · задръж: назад'],
   ['♪', 'Радиото в колата: следваща станция, накрая изключено'],
   ['ВОДА', 'Пожарната пръска натам, накъдето гледаш'],
   ['СЛЕЗ', 'Оранжевият бутон вдясно'],
