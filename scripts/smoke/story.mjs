@@ -201,8 +201,28 @@ export async function story(ctx) {
     bag.state === 'paused' && bag.tabs === 5 && bag.held !== 'snowball' && !!bag.card && bag.cars >= 1 && inHand === 'snowball' && (await game(() => window.__me.state)) === 'playing',
     JSON.stringify({ ...bag, inHand }),
   );
+  // ---- clothes: the jacket got is drawn on the hero, its card takes it off again
+  await game(() => { const me = window.__me; me.inventory.add('jacket'); me.wardrobe.putOn('jacket'); });
+  const drawn = () => { let n = 0; window.__renderer.scene.actors.real.group.traverseVisible((o) => { if (o.isSkinnedMesh && o.geometry.getAttribute('lay')) n++; }); return n; };
+  await until(drawn, 25000);
+  const dressed = await game(drawn);
+  await shot('3d-jacket');
+  await page.keyboard.press('i');
+  await until(() => window.__me.page.open === 'inventory');
+  const wardrobe = await game(() => { const b = window.__me.ui.buttons.find((b) => b.id === 'bag_tab_1')?.rect; return b && [b.x + b.w / 2, b.y + b.h / 2]; });
+  if (wardrobe) await page.mouse.click(...wardrobe);
+  await until(() => window.__me.ui.buttons.some((b) => b.id === 'item:jacket'));
+  const jacket = await game(() => { const b = window.__me.ui.buttons.find((b) => b.id === 'item:jacket')?.rect; return b && [b.x + b.w / 2, b.y + b.h / 2]; });
+  if (jacket) await page.mouse.click(...jacket);
+  await until(() => !window.__me.wardrobe.has('jacket'));
+  await page.keyboard.press('i');
+  await until(() => window.__me.state === 'playing');
+  await page.waitForTimeout(700);
+  await page.waitForFunction((f) => !new Function(`return (${f})()`)(), drawn.toString(), { timeout: 10000, polling: 50 }).catch(() => {});
+  const off = await game(() => ({ on: window.__me.wardrobe.on.length, mine: window.__me.inventory.has('jacket') }));
+  check('clothes: a jacket got is drawn on the hero, its card in the inventory takes it off, and it stays theirs', dressed === 1 && off.on === 0 && off.mine && (await game(drawn)) === 0, JSON.stringify({ dressed, ...off }));
   // the steps after this one start with snowballs alone
-  await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); });
+  await game(() => { const me = window.__me; for (const id of me.arsenal.owned.slice(1)) me.inventory.take(id); delete me.flags.gear; delete me.flags.gearOff; });
 
   // ---- a burger restaurant on Цариградско: in, a cone at the till, out again
   await game(() => {

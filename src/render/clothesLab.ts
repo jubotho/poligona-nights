@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TOUCH_FIRST } from '../core/Device';
-import { CLOTHES } from '../data/clothes';
+import { CLOTHES, placeOf } from '../data/clothes';
+import type { Wear } from '../data/clothes';
 import { ITEM_BY_ID } from '../data/items';
 import { REAL_PEOPLE } from '../data/people';
 import { TEXT } from '../data/text';
@@ -54,10 +55,18 @@ const button = (parent: HTMLElement, label: string, click: () => void): HTMLButt
   return b;
 };
 const shown: (() => void)[] = [];
-const refresh = (): void => shown.forEach((f) => f());
+let wears: Wear[] = [];
+const refresh = (): void => {
+  wears = [...on].map((id) => ({ id, color: colors.get(id)! }));
+  shown.forEach((f) => f());
+};
 for (const d of CLOTHES) {
   const b = button($('clothes'), ITEM_BY_ID.get(d.id)?.name ?? d.id, () => {
-    if (!on.delete(d.id)) on.add(d.id);
+    if (!on.delete(d.id)) {
+      // one thing at each place, as in the game
+      for (const o of [...on]) if (placeOf(o) === placeOf(d.id)) on.delete(o);
+      on.add(d.id);
+    }
     refresh();
   });
   const row = document.createElement('div');
@@ -182,7 +191,6 @@ const SPEED: Record<Pose, number> = { idle: 0, walk: 1.3, run: 3.4, talk: 0, arm
 let last = performance.now(),
   frames = 0,
   fpsAt = last,
-  made = 0,
   clock = 0;
 let size = '';
 function frame(now: number): void {
@@ -203,11 +211,7 @@ function frame(now: number): void {
     if (!bodies[i] && people.ready) bodies[i] = people.make(c.body);
     const p = bodies[i];
     if (!p) return;
-    if (i === 0) {
-      const t0 = performance.now();
-      people.dress(p, [...on].map((id) => ({ id, color: colors.get(id)! })));
-      made = Math.max(made, performance.now() - t0);
-    }
+    if (i === 0) c.wears = wears;
     c.m.x = both ? (i ? -APART : APART) : 0;
     c.m.speed = SPEED[pose];
     c.m.talking = pose === 'talk';
@@ -228,7 +232,7 @@ function frame(now: number): void {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g?.getAttribute('lay')) tris += g.getIndex()!.count / 3;
     });
-    $('fps').textContent = `${Math.round((frames * 1000) / (now - fpsAt))} fps · ${T.numbers(tris, Math.round(made))}`;
+    $('fps').textContent = `${Math.round((frames * 1000) / (now - fpsAt))} fps · ${T.numbers(tris)}`;
     frames = 0;
     fpsAt = now;
   }

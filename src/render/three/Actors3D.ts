@@ -25,6 +25,8 @@ import { GOOGLE_3D } from '../../data/google3d';
 import { aloft, canopyOpen } from '../../entities/parachute';
 import { buildCanopy } from './canopy';
 import { CITY_CUT } from './cityCut';
+import { GARMENT_BY_ID, placeOf } from '../../data/clothes';
+import type { Wear } from '../../data/clothes';
 import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
@@ -77,6 +79,17 @@ function sweep<K, V>(views: Map<K, V>, listed: Set<K>, drop: (view: V) => void):
   }
 }
 
+const NO_CLOTHES: readonly Wear[] = [];
+
+/** What the player at the wheel of an open vehicle wears (anyone else: their body's own clothes). */
+const driverWears = (v: Vehicle, me: Slot): readonly Wear[] => (v.driver === 'player' && me.g.slot(v.driverSlot)?.wardrobe.on) || NO_CLOTHES;
+
+/** The shirt of a player's boxes, far off: in the colour of what they wear over it. */
+function boxShirt(wears: readonly Wear[]): string {
+  for (const w of wears) if (placeOf(w.id) === 'torso') return w.color ?? GARMENT_BY_ID.get(w.id)!.color;
+  return WORLD_CONFIG.playerLook.shirt;
+}
+
 /** The real body at the wheel of an open vehicle: the hero's for a player, one of its driver's kind otherwise. */
 function driverBody(v: Vehicle): Candidate['body'] {
   if (v.driver === 'player') return REAL_PEOPLE.hero;
@@ -101,6 +114,8 @@ export class Actors3D {
   private listed = new Set<object>();
   /** Every player's hero, by their slot. */
   private heroes = new Map<Slot, PersonView>();
+  /** The shirt each hero's boxes were built in. */
+  private readonly shirts = new WeakMap<PersonView, string>();
   private beaconColumn: THREE.Mesh;
   private beaconRing: THREE.Mesh;
   private beaconCone: THREE.Mesh;
@@ -361,9 +376,17 @@ export class Actors3D {
     // ---- the players: every hero in the world, the viewer's own only when the camera is not in its eyes
     for (const s of me.g.slots) {
       const p = s.player;
+      const wears = s.wardrobe.on,
+        shirt = boxShirt(wears);
       let pv = this.heroes.get(s);
+      if (pv && this.shirts.get(pv) !== shirt) {
+        this.group.remove(pv.group);
+        this.batches.release(pv.group);
+        pv = undefined;
+      }
       if (!pv) {
-        this.heroes.set(s, (pv = buildPerson(WORLD_CONFIG.playerLook)));
+        this.heroes.set(s, (pv = buildPerson({ ...WORLD_CONFIG.playerLook, shirt })));
+        this.shirts.set(pv, shirt);
         this.group.add(pv.group);
         this.batches.adopt(pv.group, PERSON_RADIUS);
       }
@@ -386,6 +409,7 @@ export class Actors3D {
         const held = this.arms(s, me, x, y, 0, p.rangle(alpha), REAL_PEOPLE.scale, this.eyes);
         const speed = Math.hypot(p.vx, p.vy) / M;
         const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, 0, p.rangle(alpha), speed, cx, cy, false, p.airborne || p.frost.frozen > 0);
+        c.wears = wears;
         c.m.held = held;
         // the arms are before the camera wherever it looks (they are placed by the eyes, not by where the body stands)
         c.seen = true;
@@ -408,6 +432,7 @@ export class Actors3D {
         const speed = Math.hypot(p.vx, p.vy) / M || (p.moving ? (p.wantRun ? ON_FOOT.run : ON_FOOT.walk) : 0);
         const iced = p.frost.frozen > 0;
         const c = this.candidate(s, REAL_PEOPLE.hero, pv.group, x, y, pv.group.position.y, p.rangle(alpha), fl || iced ? 0 : speed, cx, cy, false, p.airborne || iced);
+        c.wears = wears;
         c.m.fling = fl;
         c.m.held = held;
       }
@@ -544,6 +569,7 @@ export class Actors3D {
     if (!shown || !this.real) return;
     view3.group.updateMatrixWorld(true);
     const c = this.candidate(v, driverBody(v), bv.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
+    c.wears = driverWears(v, me);
     c.m.ride = bv.ride ??= { frame: bv.body, seat: bv.seat, pegs: bv.pegs, grips: bv.grips, tuck: bv.style.tuck, scale: RIDER_SCALE, head: new THREE.Vector3() };
     const r = (this.riders[this.nriders++] ??= { bike: bv, at: 0 });
     r.bike = bv;
@@ -557,7 +583,9 @@ export class Actors3D {
     b.boxes.visible = shown;
     if (!shown || !this.real) return;
     view3.group.updateMatrixWorld(true);
-    this.candidate(v, driverBody(v), b.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false).m.ride = b.ride;
+    const c = this.candidate(v, driverBody(v), b.boxes, x, y, view3.group.position.y, v.rangle(0), 0, cx, cy, false, false);
+    c.wears = driverWears(v, me);
+    c.m.ride = b.ride;
   }
 
   /**
@@ -637,6 +665,7 @@ export class Actors3D {
     }
     c.key = key;
     c.body = body;
+    c.wears = NO_CLOTHES;
     c.real = false;
     c.dist = Math.hypot(x - cx, y - cy) / M;
     const m = c.m;

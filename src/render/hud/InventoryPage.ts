@@ -61,7 +61,7 @@ function sellers(): Map<string, string> {
  * The inventory over the pause screen (pause → ИНВЕНТАР, I, a phone's bag): what the player
  * has and keeps. A tab for each kind of item (`INVENTORY_TABS`), then the cars they bought;
  * each thing a card a finger can press, theirs first and bright, what they have not got yet
- * dimmed with its price and who sells it. A card of a thrower takes it in hand, a card of a
+ * dimmed with its price and who sells it. A card of a thrower takes it in hand, one of a piece of clothing puts it on or off, a card of a
  * car puts the GPS's point on it. The view only: its buttons' choices go to `slot.page`.
  */
 export class InventoryPage {
@@ -155,20 +155,21 @@ export class InventoryPage {
     return inv.all(kind).map((d): Card => {
       const n = inv.count(d.id);
       const held = d.kind === 'thrower' && me.arsenal.held === d.id;
+      const dressed = d.kind === 'wear' && me.wardrobe.has(d.id);
       return {
-        name: d.name, blurb: d.blurb, mine: n > 0, mark: this.mark(d, n, held),
-        ...((d.kind === 'thrower' || d.kind === 'food') && n > 0 && !held ? { choice: `${ITEM_CHOICE}${d.id}` } : {}),
+        name: d.name, blurb: d.blurb, mine: n > 0, mark: this.mark(d, n, held || dressed),
+        ...(n > 0 && (d.kind === 'wear' || d.kind === 'food' || (d.kind === 'thrower' && !held)) ? { choice: `${ITEM_CHOICE}${d.id}` } : {}),
         icon: (c, x, y, s) => drawItemIcon(c, d.icon, x, y, s),
       };
     });
   }
 
-  private mark(d: ItemDef, n: number, held: boolean): Mark {
+  private mark(d: ItemDef, n: number, on: boolean): Mark {
     const t = TEXT.inventory;
     if (n < 1) return { text: d.price > 0 ? t.sold(TEXT.hud.price(d.price), this.sellers.get(d.id) ?? '') : t.prize, color: AMBER };
     if (d.many) return { text: t.count(n), color: AMBER, big: true };
-    if (d.kind === 'thrower') return held ? { text: t.held, color: CYAN, on: true } : { text: t.take, color: CYAN };
-    return { text: t.worn, color: GREEN };
+    if (d.kind === 'thrower') return on ? { text: t.held, color: CYAN, on: true } : { text: t.take, color: CYAN };
+    return on ? { text: t.worn, color: GREEN, on: true } : { text: t.wear, color: GREEN };
   }
 
   /** The cards of the cars they bought, where each was left. */

@@ -220,6 +220,8 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     }
     s.inventory.add(d.id, a.n ?? 1);
     s.arsenal.wear();
+    // something new to wear is put on at once
+    if (d.kind === 'wear') s.wardrobe.putOn(d.id);
     s.messages.notify(TEXT.inventory.got(d.name), '#ffb37a');
   },
   insure(s, a) {

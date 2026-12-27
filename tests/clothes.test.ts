@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOTHES } from '../src/data/clothes';
 import { ITEM_BY_ID } from '../src/data/items';
 import { PEOPLE_MODELS, REAL_PEOPLE } from '../src/data/people';
-import { makeGarment, under } from '../src/render/three/clothes';
+import { makeGarment, planOf, sewn, under } from '../src/render/three/clothes';
 
 /** The hero's body as the game loads it: its mesh and bones, read from the file by hand (no browser here). */
 function hero(): THREE.SkinnedMesh {
@@ -56,7 +56,7 @@ describe('clothes on a real body', () => {
   });
 
   it.each(CLOTHES)('$id fits the hero: whole, held by his bones, and hides what is under it', (d) => {
-    const made = makeGarment(skin, body, d);
+    const made = sewn(makeGarment(planOf(skin, body), d));
     const at = made.geometry.getAttribute('position'),
       w = made.geometry.getAttribute('skinWeight');
     body.computeBoundingBox();

@@ -10,6 +10,7 @@ import { StatsSender } from './statsTold';
 import { r1, r3 } from './round';
 import { vehicleRow } from './vehicleRow';
 import { NF, NF_FLING_SHIFT, PF, PF_FLING_SHIFT } from './protocol';
+import type { Wear } from '../data/clothes';
 import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
 import { flingCode } from '../entities/Fling';
 import { iceCoarse, iceCode } from '../entities/frost';
@@ -46,7 +47,7 @@ export class Snapshots {
   /** `achievements.earned` when the stats were last told. */
   private earnedTold = 0;
   /** What each other player was last told to be: their title, and the `WhoRow`'s JSON, by slot. */
-  private whoTold = new Map<number, { title: string; json: string }>();
+  private whoTold = new Map<number, { title: string; on: readonly Wear[]; json: string }>();
   /** Shots this player was told of, and bursts (by the shot's id). */
   private shotsTold = new Set<number>();
   private burstsTold = new Set<number>();
@@ -100,7 +101,7 @@ export class Snapshots {
     const p: PlayerRow[] = [];
     const who: WhoRow[] = [];
     const here = new Set<number>();
-    // what the others are, now and then (one new here, or a title chosen, at once)
+    // what the others are, now and then (one new here, or a title or clothes changed, at once)
     const due = this.count % NET.whoEvery === 0;
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
@@ -109,12 +110,17 @@ export class Snapshots {
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam, o.eating.told]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
-      if (told && !due && told.title === o.title) continue;
+      const on = o.wardrobe.on;
+      if (told && !due && told.title === o.title && told.on === on) continue;
       const pr = o.profile.read();
-      const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest];
+      const row: WhoRow = [o.id, o.title, pr.earned, pr.counts, pr.newest, on.map((w) => w.id)];
       const json = JSON.stringify(row);
-      if (told?.json === json) continue;
-      this.whoTold.set(o.id, { title: o.title, json });
+      if (told?.json === json) {
+        // off and on again between two snapshots: the same clothes, another list
+        told.on = on;
+        continue;
+      }
+      this.whoTold.set(o.id, { title: o.title, on, json });
       who.push(row);
     }
     // one who left is told again if they come back

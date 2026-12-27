@@ -425,10 +425,11 @@ export const TEXT = {
     title: 'ИНВЕНТАР',
     /** A tab: how many of its things are theirs, of all there are (the cars: how many). */
     tab: (label: string, have: number, all: number): string => (all ? `${label} ${have}/${all}` : `${label} ${have}`),
-    /** On a card of theirs: the thrower in hand, one to take in hand, something worn, how many of what is counted. */
+    /** On a card of theirs: the thrower in hand, one to take in hand, something worn or to put on, how many of what is counted. */
     held: 'В РЪКАТА',
     take: 'ВЗЕМИ ▸',
-    worn: 'НОСИШ ГО',
+    worn: 'ОБЛЕЧЕНО',
+    wear: 'ОБЛЕЧИ ▸',
     count: (n: number): string => `×${n}`,
     /** On a card not theirs yet: what it costs and who sells it; one nobody sells. */
     sold: (price: string, where: string): string => (where ? `${price} · ${where}` : price),
@@ -437,7 +438,7 @@ export const TEXT = {
     /** Under the cards, what the tab's cards do; a phone is told of no key. */
     hint: {
       thrower: (touch: boolean): string => (touch ? 'Докосни бластер и е в ръката ти' : 'Кликни бластер и е в ръката ти · Q ги сменя, докато играеш'),
-      wear: (): string => 'Купеното го носиш винаги — не се сваля и не се губи',
+      wear: (touch: boolean): string => `${touch ? 'Докосни' : 'Кликни'} дреха и я обличаш или сваляш · пази те и когато не е на теб`,
       food: (touch: boolean): string => (touch ? 'Докосни храна и я изяждаш' : 'Кликни храна и я изяждаш · X хапва, докато играеш'),
       supply: (): string => 'Запасите се харчат: всяко ползване взима по едно',
       cars: (touch: boolean): string => (touch ? 'Докосни кола и GPS-ът те води до нея' : 'Кликни кола и GPS-ът те води до нея'),
@@ -668,7 +669,7 @@ export const TEXT = {
     notesTitle: 'Бележки за дрехите (clotheslab):',
     copied: 'Копирано.',
     notCopied: 'Не можах да копирам: маркирай текста и го копирай сам.',
-    numbers: (tris: number, ms: number): string => `дрехите: ${tris} триъгълника, направени за ${ms} мс`,
+    numbers: (tris: number): string => `дрехите: ${tris} триъгълника`,
   },
   /** Snowballs and frost (`src/data/frost.ts`): what people say, what the player is told. */
   frost: {

@@ -93,5 +93,6 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
     chunkSizeWarningLimit: 900,
     rollupOptions: isSsrBuild ? undefined : { input: { main: 'index.html', soundlab: 'soundlab.html', peoplelab: 'peoplelab.html', clotheslab: 'clotheslab.html' } },
   },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  // the longest test takes 2 s alone, and three times that while other sessions keep the machine busy
+  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 20000 },
 }));

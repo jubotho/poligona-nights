@@ -9,9 +9,9 @@ import { rest, Stage } from './Stage';
 import { inPalm, poseThrow, putBack, throwBones } from './throwBody';
 import type { ThrowBones } from './throwBody';
 import type { Held } from './Throwers3D';
-import { clothOf, makeGarment, under } from './clothes';
-import type { Garment } from './clothes';
-import { GARMENT_BY_ID } from '../../data/clothes';
+import type { Wear } from '../../data/clothes';
+import { Dresser, Fitting, Worn } from './Dresser';
+import type { Look } from './Dresser';
 import { MOTORBIKES } from '../../data/bikes';
 import type { FlingPhase } from '../../entities/Fling';
 
@@ -39,17 +39,12 @@ interface Body {
   runSpeed: number;
   /** The body's own heading in the scene's x/z plane (radians, atan2(z, x)). */
   facing: number;
-  /** Its arms alone, for the hero's own eyes (made the first time they look through them). */
-  arms?: THREE.BufferGeometry;
-  /** The clothes made to fit it so far, by id. */
-  garments: Map<string, Garment>;
+  /** The clothes made to fit it so far. */
+  fitting: Fitting;
 }
 
-/** A piece of clothing someone wears (`CLOTHES`), in its own colour or another. */
-export interface Wear {
-  id: string;
-  color?: string;
-}
+/** Nothing over the body's own clothes. */
+const AS_THEY_ARE: readonly Wear[] = [];
 
 /** Where a person is and how they move, this frame. */
 export interface Motion {
@@ -77,6 +72,8 @@ export interface Motion {
 export interface Candidate {
   key: object;
   body: BodyId;
+  /** The clothes over it (none: the body's own alone). */
+  wears?: readonly Wear[];
   /** Metres from the player. */
   dist: number;
   m: Motion;
@@ -98,13 +95,7 @@ export class RealPerson {
   ticks: number;
   /** The bones holding and throwing turn, found the first time something is held (null: not this skeleton). */
   throws: ThrowBones | null | undefined;
-  private readonly skin: THREE.SkinnedMesh;
-  private readonly whole: THREE.BufferGeometry;
-  /** What is drawn of the body: all of it, or what its clothes leave. */
-  private seen: THREE.BufferGeometry;
-  /** The clothes on it: a mesh each, on the same bones. */
-  private clothes: THREE.SkinnedMesh[] = [];
-  private worn = '';
+  readonly worn: Worn;
   /**
    * Its mixer has posed it for whoever wears it now. One that has not been (new, back from
    * the pool or from out of sight) is posed in its first frame whatever its turn, in the
@@ -124,8 +115,7 @@ export class RealPerson {
     this.root.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh;
     });
-    this.skin = skin!;
-    this.whole = this.seen = this.skin.geometry;
+    this.worn = new Worn(skin!);
     this.mixer = new THREE.AnimationMixer(this.root);
     const a = {} as Record<Gait, THREE.AnimationAction>;
     for (const g of GAITS) {
@@ -137,41 +127,6 @@ export class RealPerson {
     a.idle.time = (n * 2.371) % b.clips.idle.duration;
     a.talk.time = (n * 5.13) % b.clips.talk.duration;
     this.actions = a;
-  }
-
-  /** Draw all of it, or its arms alone (the hero through their own eyes). */
-  show(b: Body, armsOnly: boolean): void {
-    const geo = armsOnly ? (b.arms ??= armsOf(this.skin, this.whole)) : this.seen;
-    if (this.skin.geometry !== geo) this.skin.geometry = geo;
-    for (const c of this.clothes) c.visible = !armsOnly;
-  }
-
-  /** Put these clothes on it, and take off any others. */
-  dress(b: Body, wears: Wear[]): void {
-    const key = wears.map((w) => `${w.id} ${w.color ?? ''}`).join();
-    if (key === this.worn) return;
-    this.worn = key;
-    for (const c of this.clothes) {
-      c.removeFromParent();
-      (c.material as THREE.Material).dispose();
-    }
-    if (this.seen !== this.whole) this.seen.dispose();
-    const on = wears.map((w) => {
-      let g = b.garments.get(w.id);
-      if (!g) b.garments.set(w.id, (g = makeGarment(this.skin, this.whole, GARMENT_BY_ID.get(w.id)!)));
-      return g;
-    });
-    this.seen = on.length ? under(this.whole, on) : this.whole;
-    this.clothes = on.map((g, i) => {
-      const mesh = new THREE.SkinnedMesh(g.geometry, clothOf(g.def, wears[i]!.color));
-      mesh.position.copy(this.skin.position);
-      mesh.quaternion.copy(this.skin.quaternion);
-      mesh.scale.copy(this.skin.scale);
-      mesh.frustumCulled = this.skin.frustumCulled;
-      mesh.bind(this.skin.skeleton, this.skin.bindMatrix);
-      this.skin.parent!.add(mesh);
-      return mesh;
-    });
   }
 }
 
@@ -187,6 +142,7 @@ export class RealPeople {
   private wanted = new Map<BodyId, number>();
   private readonly loader = new GLTFLoader();
   private readonly textures = new THREE.TextureLoader();
+  private readonly dresser = new Dresser();
   private readonly clips = new Map<ClipId, Promise<THREE.AnimationClip>>();
   /** The atlas of the hero's body and of everyone else's. */
   private readonly heroSize: number;
@@ -326,9 +282,8 @@ export class RealPeople {
       b.scene.traverse((o) => {
         const s = o as THREE.SkinnedMesh;
         if (!s.isSkinnedMesh) return;
+        b.fitting.dispose();
         s.geometry.dispose();
-        b.arms?.dispose();
-        for (const g of b.garments.values()) g.geometry.dispose();
         const mat = s.material as THREE.MeshLambertMaterial;
         mat.map?.dispose();
         mat.dispose();
@@ -396,7 +351,8 @@ export class RealPeople {
     const m = c.m,
       h = m.held;
     if (p.throws) putBack(p.throws);
-    p.show(b, !!h?.eyes);
+    this.dress(p, b, c.wears ?? AS_THEY_ARE);
+    p.worn.show(!!h?.eyes);
     this.poseClip(p, b, c, dt);
     if (!h || m.ride || m.fling) return;
     if (p.throws === undefined) p.throws = throwBones(p.root);
@@ -486,9 +442,11 @@ export class RealPeople {
     return this.want(body) ? this.take(body) : null;
   }
 
-  /** Dress a person of the lab. */
-  dress(p: RealPerson, wears: Wear[]): void {
-    p.dress(this.bodies.get(p.body)!, wears);
+  /** What they wear, on: at once if it was made for this body before, else when it is (until then they are as they were). */
+  private dress(p: RealPerson, b: Body, wears: readonly Wear[]): void {
+    if (p.worn.wears === wears) return;
+    const look: Look | null = this.dresser.look(b.fitting, wears);
+    if (look) p.worn.put(look, wears);
   }
 
   /** The lab is done with this person. */
@@ -499,6 +457,8 @@ export class RealPeople {
   private take(body: BodyId): RealPerson {
     const p = this.free.get(body)?.pop() ?? new RealPerson(body, this.bodies.get(body)!, this.made++);
     if (!p.root.parent) this.group.add(p.root);
+    // never first seen in the clothes of the last one drawn with it
+    this.dress(p, this.bodies.get(body)!, AS_THEY_ARE);
     this.live.set(body, (this.live.get(body) ?? 0) + 1);
     return p;
   }
@@ -522,28 +482,6 @@ export class RealPeople {
 function hide(root: THREE.Object3D): void {
   root.visible = false;
   rest(root, true);
-}
-
-/** A body's arms alone: the triangles its arm and hand bones carry, over the same points. */
-function armsOf(skin: THREE.SkinnedMesh, whole: THREE.BufferGeometry): THREE.BufferGeometry {
-  const arm = skin.skeleton.bones.map((b) => /_(UpperArm|Forearm|Hand)$/.test(b.name));
-  const joints = whole.getAttribute('skinIndex'),
-    weights = whole.getAttribute('skinWeight'),
-    index = whole.getIndex()!;
-  const carried = (i: number): boolean => {
-    let w = 0;
-    for (let k = 0; k < 4; k++) if (arm[joints.getComponent(i, k)]) w += weights.getComponent(i, k);
-    return w > 0.5;
-  };
-  const kept: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    if (t.every(carried)) kept.push(...t);
-  }
-  const geo = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(whole.attributes)) geo.setAttribute(name, a);
-  geo.setIndex(kept);
-  return geo;
 }
 
 const basis = new THREE.Matrix4();
@@ -606,9 +544,12 @@ async function loadBody(
   map.anisotropy = 4;
   // lit like the boxes were; the hair and lashes are cut out of the atlas's alpha
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5 });
+  let skin: THREE.SkinnedMesh | undefined;
   gltf.scene.traverse((o) => {
     const s = o as THREE.SkinnedMesh;
-    if (s.isSkinnedMesh) s.material = mat;
+    if (!s.isSkinnedMesh) return;
+    s.material = mat;
+    skin = s;
   });
   // one measure for every gait (the set's standing hip height), so walking hips sit lower
   // than standing ones as recorded, and a gait change does not lift them
@@ -622,7 +563,7 @@ async function loadBody(
     walkSpeed: PEOPLE_MODELS.clips[set.walk].speed * k,
     runSpeed: PEOPLE_MODELS.clips[set.run].speed * k,
     facing: m.facing,
-    garments: new Map(),
+    fitting: new Fitting(skin!, skin!.geometry),
   };
 }
 
