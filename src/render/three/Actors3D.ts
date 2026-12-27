@@ -28,7 +28,7 @@ import { CITY_CUT } from './cityCut';
 import { GARMENT_BY_ID, placeOf } from '../../data/clothes';
 import type { Wear } from '../../data/clothes';
 import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
-import { DETAIL } from '../../data/quality';
+import { BUILD, DETAIL } from '../../data/quality';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
@@ -37,7 +37,7 @@ import { Throwers3D } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
-import { rest, Sight, Stage } from './Stage';
+import { BuildPace, rest, Sight, Stage } from './Stage';
 import { plateFar, plateMaterial } from './carLook';
 import { S } from './util';
 import type { Ground, Stand } from './util';
@@ -166,6 +166,8 @@ export class Actors3D {
   /** How deep into the view the fog lets anything be told, metres (its far end; the scene says). Past it nothing of ours is posed or drawn. */
   seenTo = Infinity;
   private readonly eyeAt = new THREE.Vector3();
+  /** The time a frame gives to building cars' models (`mayBuild`). */
+  private readonly building = new BuildPace(BUILD.ms);
 
   constructor() {
     this.group.add(this.batches.group);
@@ -212,12 +214,19 @@ export class Actors3D {
     // one car's damage is shown in a frame: a pile-up spreads over a few frames
     let pressed = false;
     let nkick = 0;
+    this.building.frame();
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
-      let view3 = this.vehicles.get(v) ?? this.addVehicle(v);
       const x = v.rx(alpha),
         y = v.ry(alpha);
-      if (this.space || !vis(x, y)) {
+      const away = !!this.space || !vis(x, y);
+      let view3 = this.vehicles.get(v);
+      if (!view3) {
+        // a model is built when its car first comes near, and of those that come together only as many as a frame has time for
+        if (away || !this.mayBuild(v, me)) continue;
+        view3 = this.addVehicle(v);
+      }
+      if (away) {
         view3.group.visible = false;
         rest(view3.group, true);
         // what it loses far off is not seen to fall when it comes back
@@ -698,13 +707,27 @@ export class Actors3D {
 
   /** A vehicle's view, built as the vehicle is now and put in the scene. */
   private addVehicle(v: Vehicle): VehicleView {
+    const from = performance.now();
     const view3 = buildVehicle(v);
     // heading, then nose up / down, then leaning to a side
     view3.group.rotation.order = 'YZX';
     this.group.add(view3.group);
     this.batches.adopt(view3.group, reachOf(v));
     this.vehicles.set(v, view3);
+    this.building.took(performance.now() - from);
     return view3;
+  }
+
+  /**
+   * Whether a car that has no model yet gets one in this frame (`BuildPace`): of the cars
+   * that come near together, as many as the frame has time for, and for a few frames a car
+   * far off is not there yet. A car someone sits in is never left out, and before the play
+   * begins nobody waits.
+   */
+  private mayBuild(v: Vehicle, me: Slot): boolean {
+    if (this.building.may(me.state !== 'playing')) return true;
+    for (const s of me.g.slots) if (s.player.vehicle === v) return true;
+    return false;
   }
 
   /** A person's boxes: hidden when out of the camera's sight, and while hidden their matrices are left as they are. */

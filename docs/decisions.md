@@ -136,6 +136,13 @@ porch is two meshes and a sign. Our own draw calls on that boulevard: 210 to 136
 nothing in the picture changed; on the owner's phone (3.9 ms for 100 draw calls) about 3 ms
 of a 38 ms frame. And because the fog is nearer on the coarse steps, a step down now takes
 our own things with it too.
+The cars' models: a model was built for every car in the world as soon as it was listed, in
+the frame that first saw it, and cars come in groups. Timed while driving down a boulevard
+(258 models, a phone's settings, the processor slowed four times): 3.3 ms a model in the
+middle, a lorry's 13 to 16, and the worst frames built five and six at once, 37 to 53 ms.
+Now a car gets its model when it first comes near, and while someone plays a frame builds
+for 3 ms and leaves the rest to the next frames: the worst frames build one. What one model
+costs is left as it is, and written down as debt.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
