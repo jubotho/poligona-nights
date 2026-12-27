@@ -3,12 +3,14 @@ import type { Game } from '../src/Game';
 import { M } from '../src/core/math';
 import { VEHICLE_BY_ID, VEHICLES } from '../src/data/vehicles';
 import { Vehicle } from '../src/entities/Vehicle';
+import { Decks } from '../src/world/Decks';
 import { Hitches } from '../src/systems/Hitches';
 
 /** Just enough of a game for the hitches: its vehicles and how they are spawned. */
 function rig(): { g: Game; hitches: Hitches; vehicles: Vehicle[] } {
   const vehicles: Vehicle[] = [];
-  const g = { vehicles } as unknown as Game;
+  // a world with no bridges
+  const g = { vehicles, world: { decks: new Decks([]) } } as unknown as Game;
   let ids = 1;
   const hitches = new Hitches(g);
   (g as unknown as { spawnVehicle: Game['spawnVehicle'] }).spawnVehicle = (id, x, y, angle) => {

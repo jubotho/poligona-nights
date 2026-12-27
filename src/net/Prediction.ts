@@ -234,7 +234,7 @@ export class Prediction {
       for (let k = i + 1; k < cars.length; k++) {
         const b = cars[k]!;
         if (a.ox === 0 && a.oy === 0 && a.oa === 0 && b.ox === 0 && b.oy === 0 && b.oa === 0) continue;
-        if (Hitches.coupled(a, b) || !sameLevel(a, b)) continue;
+        if (Hitches.coupled(a, b) || !sameLevel(a, b, this.g.world.decks)) continue;
         const reach = a.radius + b.radius;
         const really = this.closeGap(a, b, dt);
         if (Math.abs(a.x + a.ox - b.x - b.ox) > reach || Math.abs(a.y + a.oy - b.y - b.oy) > reach) continue;

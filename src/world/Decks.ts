@@ -8,8 +8,10 @@ import type { Road } from './OsmParser';
  * each thing is on (`Entity.level`, 0 the ground). A thing comes onto a deck only by
  * crossing one of the deck's open ends inwards (`enter`), stays on it while it is within
  * the deck (`stay`), and is held there by the deck's sides (`wall`), which also keep what
- * is under the deck out of its abutments. Nothing here knows a height: how high a deck
- * stands is the view's to measure.
+ * is under the deck out of its abutments (`keep` does the first two for a thing each
+ * step). At an open end the deck and the road that leads onto it are one surface: the two
+ * things either side of that line do meet (`joined`). Nothing here knows a height: how
+ * high a deck stands is the view's to measure.
  *
  * Asked for every moving thing every step, so it costs one lookup where no deck is near
  * (`near`), which is nearly everywhere.
@@ -59,6 +61,17 @@ export interface DeckCell {
   segs: Seg[];
   bars: Bar[];
   mouths: Mouth[];
+  /** The open ends within `JOIN`: where two levels are one surface. */
+  gates: Mouth[];
+}
+
+/** A thing with a level, as `keep` moves it. */
+interface Leveled {
+  level: number;
+  x: number;
+  y: number;
+  lx: number;
+  ly: number;
 }
 
 /** Where a wall pushes a circle: along (nx, ny) by `depth`. */
@@ -75,6 +88,13 @@ const REACH = 8 * M;
 const STEP = 3 * M;
 /** A thing this far off its deck is still on it (it was pushed, and is on its way back). */
 const SLACK = 1 * M;
+/**
+ * This far either side of a deck's open end the deck and the road that leads onto it are
+ * one surface: as far as a driver looks ahead, and more than two lorries' lengths.
+ */
+const JOIN = 30 * M;
+/** A thing that has just crossed an open end is this far past the line before its level follows. */
+const LATE = 1.5 * M;
 
 const key = (cx: number, cy: number): number => (cx + 32768) * 65536 + (cy + 32768);
 
@@ -96,7 +116,7 @@ export class Decks {
   private cell(cx: number, cy: number): DeckCell {
     const k = key(cx, cy);
     let c = this.cells.get(k);
-    if (!c) this.cells.set(k, (c = { segs: [], bars: [], mouths: [] }));
+    if (!c) this.cells.set(k, (c = { segs: [], bars: [], mouths: [], gates: [] }));
     return c;
   }
 
@@ -136,6 +156,7 @@ export class Decks {
       };
       const w = half + out;
       this.into(m, (c) => c.mouths, m.x - m.uy * w, m.y + m.ux * w, m.x + m.uy * w, m.y - m.ux * w, STEP);
+      this.into(m, (c) => c.gates, m.x - m.uy * w, m.y + m.ux * w, m.x + m.uy * w, m.y - m.ux * w, JOIN);
     };
     if (head.toA >= 0) mouth(head, false, head.toA);
     if (tail.toB >= 0) mouth(tail, true, tail.toB);
@@ -160,6 +181,42 @@ export class Decks {
   /** What of the decks is near a point; undefined where none is, which is nearly everywhere. */
   near(x: number, y: number): DeckCell | undefined {
     return this.cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL)));
+  }
+
+  /**
+   * A thing's level after it moved, from where its level was last looked at to where it is
+   * now: off a deck past the deck's end (or where the deck is gone), onto one across an
+   * open end, within `margin` of the road's edge. `c`: what of the decks is near it.
+   */
+  keep(e: Leveled, c: DeckCell | undefined, margin: number): void {
+    if (e.level > 0) e.level = this.stay(c, e.level, e.x, e.y);
+    if (c) e.level = this.enter(c, e.level, e.lx, e.ly, e.x, e.y, margin);
+    e.lx = e.x;
+    e.ly = e.y;
+  }
+
+  /**
+   * Are two things on different levels on one surface all the same? At a deck's open end:
+   * the one on the deck up to `JOIN` inside the end, the other up to `JOIN` out on the road
+   * that leads to it, both within the deck's width. One under the deck is not: it is inside
+   * the end's line, on the lower level. Asked only where levels differ.
+   */
+  joined(a: { level: number; x: number; y: number }, b: { level: number; x: number; y: number }): boolean {
+    const c = this.near(a.x, a.y);
+    if (!c) return false;
+    for (const m of c.gates) {
+      const on = m.level === a.level && m.to === b.level ? a : m.level === b.level && m.to === a.level ? b : null;
+      if (!on) continue;
+      const off = on === a ? b : a;
+      // along the end's way out: the one on the deck inside the line, the other outside it
+      const s = (on.x - m.x) * m.ux + (on.y - m.y) * m.uy;
+      if (s > LATE || s < -JOIN) continue;
+      const t = (off.x - m.x) * m.ux + (off.y - m.y) * m.uy;
+      if (t < -LATE || t > JOIN) continue;
+      const w = m.half + DECKS.out * M;
+      if (Math.abs((on.x - m.x) * m.uy - (on.y - m.y) * m.ux) <= w && Math.abs((off.x - m.x) * m.uy - (off.y - m.y) * m.ux) <= w) return true;
+    }
+    return false;
   }
 
   /**
@@ -222,15 +279,20 @@ export class Decks {
    */
   wall(c: DeckCell, level: number, x: number, y: number, r: number, margin: number, out: Push): boolean {
     if (level > 0) {
-      let best = Infinity;
+      // the nearest wall of all, and the nearest that is a piece's side (not its rounded end)
+      let best = Infinity,
+        side = Infinity,
+        sx = 0,
+        sy = 0,
+        free = false;
       for (const s of c.segs) {
         if (s.level !== level) continue;
         const dx = x - s.ax,
           dy = y - s.ay;
         const t = dx * s.ux + dy * s.uy;
-        // past an open end, within its width: on its way off the deck, nothing holds it
         if ((t < 0 ? s.toA : t > s.len ? s.toB : -1) >= 0) {
-          if (Math.abs(dx * s.uy - dy * s.ux) <= s.half + DECKS.out * M) return false;
+          // just past an open end, within its width: on its way off the deck, and this piece does not hold it
+          if ((t < 0 ? -t : t - s.len) <= REACH && Math.abs(dx * s.uy - dy * s.ux) <= s.half + DECKS.out * M) free = true;
           continue;
         }
         const k = t < 0 ? 0 : t > s.len ? s.len : t;
@@ -240,12 +302,27 @@ export class Decks {
         const over = d + r - (s.half + margin);
         // within one piece is within the deck: the pieces overlap where they join
         if (over <= 0) return false;
-        if (over < best && d > 1e-6) {
+        if (d <= 1e-6) continue;
+        if (over < best) {
           best = over;
           out.nx = ox / d;
           out.ny = oy / d;
           out.depth = over;
         }
+        if (k === t && over < side) {
+          side = over;
+          sx = ox / d;
+          sy = oy / d;
+        }
+      }
+      if (free) {
+        // off the deck's end nothing holds it but the side of a piece that goes on past that end
+        // (a deck in two ways with a street at their joint): never the rounded end of the piece behind it
+        if (side === Infinity) return false;
+        out.nx = sx;
+        out.ny = sy;
+        out.depth = side;
+        return true;
       }
       if (best < Infinity) return true;
     }

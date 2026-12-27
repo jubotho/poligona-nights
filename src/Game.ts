@@ -384,9 +384,9 @@ export class Game {
   }
 
   /** Make room for a scripted car: ambient cars on the spot are removed. */
-  clearSpot(x: number, y: number): void {
+  clearSpot(x: number, y: number, level = 0): void {
     for (const o of this.vehicleGrid.queryRadius(x, y, 12 * M)) {
-      if (dist(o.x, o.y, x, y) > Math.max(5.5 * M, o.halfL)) continue;
+      if (o.level !== level || dist(o.x, o.y, x, y) > Math.max(5.5 * M, o.halfL)) continue;
       // a lorry goes as one: clearing its trailer takes its tractor (and the trailer follows it)
       const v = o.towedById ? (this.vehicles.find((t) => t.id === o.towedById) ?? o) : o;
       if (v.driver !== 'player' && !v.persistent) v.alive = false;

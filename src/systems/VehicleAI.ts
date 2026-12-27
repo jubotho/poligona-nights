@@ -70,7 +70,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   const safe = 2.4 * M + Math.max(0, v.speed) * 0.45;
   for (const o of tmpV) {
     // one over or under it on a bridge is not in its way
-    if (o === v || !o.alive || o.level !== v.level) continue;
+    if (o === v || !o.alive || (o.level !== v.level && !g.world.decks.joined(o, v))) continue;
     const dx = o.x - v.x,
       dy = o.y - v.y;
     const ahead = dx * fx + dy * fy;
@@ -112,10 +112,10 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   };
   tmpN.length = 0;
   g.npcGrid.queryRadius(v.x + fx * look * 0.4, v.y + fy * look * 0.4, look * 0.5 + 3 * M, tmpN);
-  for (const n of tmpN) if (n.active && n.level === v.level) person(n.x, n.y, n.radius);
+  for (const n of tmpN) if (n.active && (n.level === v.level || g.world.decks.joined(n, v))) person(n.x, n.y, n.radius);
   for (const s of g.slots) {
     const p = s.player;
-    if (!p.vehicle && !p.dead && p.level === v.level) person(p.x, p.y, p.radius);
+    if (!p.vehicle && !p.dead && (p.level === v.level || g.world.decks.joined(p, v))) person(p.x, p.y, p.radius);
   }
   return Math.max(0, allowed);
 }
@@ -155,7 +155,8 @@ function sirenNear(v: Vehicle, g: Game): 0 | 1 | 2 {
     s = Math.sin(v.angle);
   let way: 0 | 1 | 2 = 0;
   for (const sv of g.traffic.sirens) {
-    if (sv === v) continue;
+    // one on a bridge overhead, or under it, is not coming this way
+    if (sv === v || sv.level !== v.level) continue;
     const dx = sv.x - v.x,
       dy = sv.y - v.y;
     if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
@@ -193,7 +194,7 @@ function laneClear(v: Vehicle, g: Game, e: NavEdge, off: number, behind: number,
   const across = -(v.x - e.from.x) * fy + (v.y - e.from.y) * fx;
   const mine = v.vx * fx + v.vy * fy;
   for (const o of tmpV) {
-    if (o === v || !o.alive || o.level !== v.level) continue;
+    if (o === v || !o.alive || (o.level !== v.level && !g.world.decks.joined(o, v))) continue;
     const dx = o.x - v.x,
       dy = o.y - v.y;
     const along = dx * fx + dy * fy;
@@ -322,7 +323,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     tmpV.length = 0;
     g.vehicleGrid.queryRadius(e.to.x, e.to.y, 12 * M, tmpV);
     for (const o of tmpV) {
-      if (o === v || !o.occupied || o.level !== v.level || Math.abs(o.speed) < 0.8 * M) continue;
+      if (o === v || !o.occupied || (o.level !== v.level && !g.world.decks.joined(o, v)) || Math.abs(o.speed) < 0.8 * M) continue;
       const od = dist(o.x, o.y, e.to.x, e.to.y);
       const cross = Math.abs(Math.cos(o.angle) * e.dirX + Math.sin(o.angle) * e.dirY) < 0.75;
       if (cross && (od < remaining - 1 * M || (od < 6 * M && remaining > 6 * M))) {
@@ -427,7 +428,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
 
   const targetSpeed = Math.hypot(t.vx, t.vy);
   // one on a bridge overhead, or on the street under it, is not come at straight: the way there is by the roads
-  const sees = d < 34 * M && t.level === v.level && g.world.lineOfSight(v.x, v.y, t.x, t.y);
+  const sees = d < 34 * M && (t.level === v.level || g.world.decks.joined(t, v)) && g.world.lineOfSight(v.x, v.y, t.x, t.y);
   // Police only know where the suspect was last seen (radioed by whoever has eyes
   // on them). Out of sight, they converge on that spot and then prowl the area —
   // which is what makes breaking line of sight a real way to escape.

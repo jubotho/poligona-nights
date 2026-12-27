@@ -129,14 +129,19 @@ export const levelIn = (flags: number, shift: number): number => (flags >> shift
 /** Bits of `VehicleRow` flags; its level from bit `VF_LEVEL_SHIFT`. */
 export const VF = { wreck: 1, onFire: 2, siren: 4, braking: 8, handbrake: 16, horn: 32, parked: 64, playerOwned: 128, police: 256, crew: 512, ai: 1024, persistent: 2048, throttle: 4096, reverse: 8192, fallen: 16384, spray: 32768, burning: 65536 } as const;
 export const VF_LEVEL_SHIFT = 17;
-/** Bits of `NpcRow` flags; then their level, and from bit `NF_FLING_SHIFT` up the phase of a throw off a motorbike (`flingCode`, entities/Fling.ts). */
+/**
+ * Bits of `NpcRow` flags; then, in four bits from `NF_FLING_SHIFT`, the phase of a throw off a
+ * motorbike (`flingCode`, entities/Fling.ts: read it with `flingIn`), and over them their level.
+ */
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
-export const NF_LEVEL_SHIFT = 6;
-export const NF_FLING_SHIFT = 8;
-/** Bits of `PlayerRow` flags; then their level, and from bit `PF_FLING_SHIFT` up the phase of a throw (as `NF`). */
+export const NF_FLING_SHIFT = 6;
+export const NF_LEVEL_SHIFT = 10;
+/** Bits of `PlayerRow` flags; then the phase of a throw and their level (as `NF`). */
 export const PF = { dead: 1, moving: 2, running: 4, bubble: 8 } as const;
-export const PF_LEVEL_SHIFT = 4;
-export const PF_FLING_SHIFT = 6;
+export const PF_FLING_SHIFT = 4;
+export const PF_LEVEL_SHIFT = 8;
+/** The phase of a throw in a row's flags, from the row's `…_FLING_SHIFT`. */
+export const flingIn = (flags: number, shift: number): number => (flags >> shift) & 15;
 
 /** What only this player is told: their hero, their story, their screen. */
 export interface Me {

@@ -169,7 +169,7 @@ export class WantedSystem {
         }
         if (!this.seen) {
           for (const v of this.units()) {
-            if (v.driver === 'ai' && dist(v.x, v.y, p.x, p.y) < SIGHT && g.world.lineOfSight(v.x, v.y, p.x, p.y)) {
+            if (v.driver === 'ai' && dist(v.x, v.y, p.x, p.y) < SIGHT && (v.level === p.level || g.world.decks.joined(v, p)) && g.world.lineOfSight(v.x, v.y, p.x, p.y)) {
               this.seen = true;
               break;
             }

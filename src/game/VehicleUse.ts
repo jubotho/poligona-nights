@@ -307,7 +307,7 @@ export class VehicleUse {
       if (color) v.color = color;
       return v;
     }
-    g.clearSpot(at.x, at.y);
+    g.clearSpot(at.x, at.y, level);
     v = g.spawnVehicle(id, at.x, at.y, at.angle, { owner: s.id, level, ...(color ? { color } : {}) });
     v.parked = true;
     v.persistent = true;

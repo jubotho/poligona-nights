@@ -1,5 +1,6 @@
 import type { Game } from '../Game';
 import { M } from '../core/math';
+import { DECKS } from '../data/decks';
 import type { VehicleDef } from '../data/vehicles';
 import { getVehicle } from '../data/vehicles';
 import type { Vehicle } from '../entities/Vehicle';
@@ -123,10 +124,23 @@ export class Hitches {
     t.braking = tractor.braking;
     t.hauled = tractor.driver !== 'none';
     t.persistent = tractor.persistent;
-    // on the deck its tractor is on: where the two change level the deck meets the ground
-    t.level = tractor.level;
     t.x = x;
     t.y = y;
     t.angle = t.angle + da;
+    // put back behind its tractor it is on the tractor's level; hauled, it comes onto a deck
+    // and off it where it crosses the deck's end itself, a lorry's length after its tractor
+    const decks = this.g.world.decks;
+    if (recouple) {
+      t.level = tractor.level;
+      t.lx = x;
+      t.ly = y;
+    } else {
+      const near = decks.count ? decks.near(x, y) : undefined;
+      if (near || t.level) decks.keep(t, near, DECKS.kerb * M);
+      else {
+        t.lx = x;
+        t.ly = y;
+      }
+    }
   }
 }

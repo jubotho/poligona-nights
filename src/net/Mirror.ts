@@ -17,7 +17,7 @@ import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
-import { levelIn, NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT, VF, VF_LEVEL_SHIFT } from './protocol';
+import { flingIn, levelIn, NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT, VF, VF_LEVEL_SHIFT } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
 import { VR } from './vehicleRow';
 
@@ -264,7 +264,7 @@ export class Mirror {
     const n = this.npcs.get(id);
     if (!n) return;
     readIce(n.frost, ice ?? 0);
-    n.fling = flingOf(f >> NF_FLING_SHIFT, 0);
+    n.fling = flingOf(flingIn(f, NF_FLING_SHIFT), 0);
     n.level = levelIn(f, NF_LEVEL_SHIFT);
     n.z = z ?? 0;
     n.fading = !!(f & NF.fading);
@@ -298,7 +298,7 @@ export class Mirror {
       h.dead = !!(f & PF.dead);
       h.moving = !!(f & PF.moving);
       h.wantRun = !!(f & PF.running);
-      h.fling = flingOf(f >> PF_FLING_SHIFT, 0);
+      h.fling = flingOf(flingIn(f, PF_FLING_SHIFT), 0);
       h.level = levelIn(f, PF_LEVEL_SHIFT);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);

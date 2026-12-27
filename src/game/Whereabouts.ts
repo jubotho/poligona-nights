@@ -54,16 +54,14 @@ export class Whereabouts {
     const w = s.g.world;
     if (!at || ![at.x, at.y, at.angle].every(Number.isFinite) || !w.inBounds(at.x, at.y)) return;
     let { x, y } = at;
-    let level = at.level ?? 0;
-    if (w.isInsideBuilding(x, y)) {
-      const out = w.nearestRoad(x, y, OUT_OF_WALLS * M);
+    // on the bridge's deck they were on, if the map still has it there: whatever stands under it
+    const level = w.decks.beside(at.level ?? 0, x, y);
+    if (!level && w.isInsideBuilding(x, y)) {
+      const out = w.nearestRoad(x, y, OUT_OF_WALLS * M, (r) => r.level === 0);
       if (!out) return;
       x = out.x;
       y = out.y;
-      level = 0;
     }
-    // on the bridge's deck they were on, if the map still has it there
-    level = w.decks.beside(level, x, y);
     const p = s.player;
     const use = s.vehicleUse;
     // out of the car the new start sat them in

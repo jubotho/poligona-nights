@@ -182,14 +182,21 @@ function edgeTarget(n: Npc, e: NavEdge): { x: number; y: number } {
   return { x: e.to.x - e.dirY * off, y: e.to.y + e.dirX * off };
 }
 
+/** Roads the pavements' graph leaves out (`WorldMap.graphs`): nobody strolls along them. */
+const NO_PAVEMENT = new Set(['trunk', 'primary', 'link']);
+
 function wander(n: Npc, g: Game, dt: number): void {
   if (n.idleTimer > 0) {
     n.idleTimer -= dt;
     halt(n, dt);
     return;
   }
+  // down off a big bridge's road: back to the pavements
+  if (n.edge && n.level === 0 && NO_PAVEMENT.has(n.edge.road.cls)) n.edge = null;
   if (!n.edge) {
-    const hit = g.world.pedNav.nearestEdge(n.x, n.y, 60 * M, (e) => e.road.level === n.level);
+    const mine = (e: NavEdge): boolean => e.road.level === n.level;
+    // on a bridge the map gives no pavement (a boulevard's viaduct): along its road to its end
+    const hit = g.world.pedNav.nearestEdge(n.x, n.y, 60 * M, mine) ?? (n.level > 0 ? g.world.nav.nearestEdge(n.x, n.y, 60 * M, mine) : null);
     if (!hit) {
       halt(n, dt);
       return;
@@ -243,7 +250,8 @@ function sense(n: Npc, g: Game, t: PlayerTarget, dt: number): number {
   n.senseTimer -= dt;
   if (n.senseTimer <= 0) {
     n.senseTimer = 0.2;
-    n.sees = d < n.type.sightRange * M && g.world.lineOfSight(n.x, n.y, t.x, t.y);
+    // one on a bridge overhead, or on the street under it, is out of reach: not seen, and the way there is round
+    n.sees = d < n.type.sightRange * M && (t.level === n.level || g.world.decks.joined(t, n)) && g.world.lineOfSight(n.x, n.y, t.x, t.y);
     if (n.sees) {
       n.lastSeenX = t.x;
       n.lastSeenY = t.y;
@@ -275,7 +283,7 @@ function pathTo(n: Npc, g: Game, tx: number, ty: number, speed: number, dt: numb
 function returnToVehicle(n: Npc, g: Game, dt: number): boolean {
   const v = n.homeVehicle;
   if (!v || !v.alive || v.wreck || v.onFire || v.driver === 'player' || !v.brain) return false;
-  if (steer(n, v.x, v.y, n.type.run * M, dt, v.halfW + 1.3 * M)) {
+  if (steer(n, v.x, v.y, n.type.run * M, dt, v.halfW + 1.3 * M) && n.level === v.level) {
     v.brain.crewLeft++;
     v.brain.crewOut = v.brain.crewOut.filter((c) => c !== n);
     n.alive = false;
@@ -325,7 +333,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     // suspect is driving off: get back in and give chase
     if (t.inVehicle && d > 26 * M && Math.hypot(t.vx, t.vy) > 5 * M && returnToVehicle(n, g, dt)) return;
     // run the suspect down to put the cuffs on (WantedSystem does the arresting)
-    if (n.sees || d < 5 * M) {
+    if (n.sees || (d < 5 * M && t.level === n.level)) {
       n.state = 'chase';
       steer(n, t.x, t.y, n.type.run * M, dt, 1.0 * M);
       face(n, t.x, t.y, dt);
@@ -356,7 +364,7 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     const v = p.vehicle;
     if (v) {
       // climb into the player's car when close enough
-      if (steer(n, v.x, v.y, n.type.run * M, dt, v.halfW + 1.4 * M) && Math.abs(v.speed) < 3 * M) {
+      if (steer(n, v.x, v.y, n.type.run * M, dt, v.halfW + 1.4 * M) && Math.abs(v.speed) < 3 * M && n.level === v.level) {
         n.vehicle = v;
         if (!v.passengers.includes(n)) v.passengers.push(n);
         g.audio.door(v.x, v.y);

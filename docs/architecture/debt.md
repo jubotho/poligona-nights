@@ -62,9 +62,19 @@
   and what drives through one is drawn on the ground over it; ice on the road, a peel and a
   pickup lie on the ground and act on every level; whoever comes down from the air over a
   bridge (a parachute, a throw off a motorbike) lands under it; quest anchors and the
-  people of the pavement keep to the ground, so a bridge has cars and no walkers. How far
-  from its end a deck is shut underneath (`DECKS.abutment`, less where a street runs under
-  sooner) is a guess from the map: the map has no heights.
+  people of the pavement keep to the ground, so a bridge has cars and no walkers, and an
+  officer on foot has no way up onto a boulevard's viaduct (the pavements' graph leaves big
+  roads out): a suspect up there is out of their sight and reach. A quest's marker under a
+  bridge is reached from the deck above it too (`quest/context.ts` asks no level), and a
+  blast frightens the people of both levels. How far from its end a deck is shut underneath
+  (`DECKS.abutment`, less where a street runs under sooner) is a guess from the map: the
+  map has no heights.
+- **A street that joins a bridge between its ends is not a way onto it.** A deck is open only
+  at an end where it stops: where a street of the ground meets it at the joint of two of its
+  ways (three places in the city, none in the district) or in the middle of a way (one), the
+  parapet runs on past and the route found over that joint cannot be driven. Such a joint
+  needs a gap in the parapet where the street leaves (`Decks.wall`), from the street's own
+  line.
 - **Two decks one over the other are drawn at one height.** The view keeps one deck height
   a point (`TerrainMap.deckAt`), so where a bridge of level 2 crosses one of level 1 the
   things on both stand on whichever was measured. The simulation tells them apart.

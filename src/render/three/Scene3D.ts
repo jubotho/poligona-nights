@@ -101,9 +101,9 @@ export class Scene3D {
   /** The ground of a level, for what has no body to be taken up or set down (smoke, a tyre's mark, a ball of snow in the air); in a room, its floor. */
   private readonly levelGround: LevelGround = (level) => (level && this.floor === null ? this.deck : this.ground);
   /**
-   * How far up onto a deck each thing that is on one, or has just left one, is drawn (0 the
-   * street, 1 the deck), and when it was last asked: where a deck's end and the street do
-   * not quite meet, it is taken up or set down over `DECK_EASE` seconds, never in one frame.
+   * How far up onto a deck each car and person is drawn (0 the street, 1 the deck), and
+   * when it was last asked: where a deck's end and the street do not quite meet, it is
+   * taken up or set down over `DECK_EASE` seconds, never in one frame.
    */
   private readonly lift = new WeakMap<object, { w: number; at: number }>();
   /** The frame's time (s), for `lift`. */
@@ -114,24 +114,18 @@ export class Scene3D {
    */
   readonly stand: Stand = (on) => {
     if (this.floor !== null) return this.ground;
-    let l = this.lift.get(on);
-    if (!l) {
-      if (!on.level) return this.street;
-      // first seen on a deck: it is on it
-      this.lift.set(on, (l = { w: 1, at: this.now }));
-    }
     const to = on.level > 0 ? 1 : 0;
+    let l = this.lift.get(on);
+    // first seen: where it is
+    if (!l) this.lift.set(on, (l = { w: to, at: this.now }));
     if (l.w !== to) {
       const step = (this.now - l.at) / DECK_EASE;
       l.w = to ? Math.min(1, l.w + step) : Math.max(0, l.w - step);
     }
     l.at = this.now;
     const w = l.w;
+    if (w === 0) return this.street;
     if (w === 1) return this.deck;
-    if (w === 0) {
-      this.lift.delete(on);
-      return this.street;
-    }
     return (x, z) => {
       const s = this.street(x, z),
         d = this.deckAt(x, z);

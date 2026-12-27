@@ -231,6 +231,64 @@ describe('who is on a bridge (world/Decks.ts)', () => {
     expect(decks.wall(decks.near(west.x, west.y)!, 0, west.x, west.y - side, r, DECKS.kerb * M, push)).toBe(false);
   });
 
+  it('at an open end the deck and the road onto it are one surface: the two either side of the line meet', () => {
+    const end = at(0, -0.002);
+    const on = { level: 1, x: end.x + 3 * M, y: end.y },
+      off = { level: 0, x: end.x - 3 * M, y: end.y };
+    expect(decks.joined(on, off)).toBe(true);
+    expect(decks.joined(off, on)).toBe(true);
+    // as far as a driver looks ahead
+    expect(decks.joined({ level: 1, x: end.x + 20 * M, y: end.y }, { level: 0, x: end.x - 20 * M, y: end.y })).toBe(true);
+    // one under the deck is not on that surface, nor one beside the road, nor anyone in the middle of the span
+    expect(decks.joined(on, { level: 0, x: end.x + 5 * M, y: end.y })).toBe(false);
+    expect(decks.joined(on, { level: 0, x: end.x - 3 * M, y: end.y + half + 6 * M })).toBe(false);
+    const mid = at(0, 0.0005);
+    expect(decks.joined({ level: 1, x: mid.x, y: mid.y }, { level: 0, x: mid.x + 2 * M, y: mid.y })).toBe(false);
+  });
+
+  it('a thing pushed across an open end comes onto the deck all the same: the crossing is looked for from where its level was last looked at', () => {
+    const end = at(0, -0.002);
+    const e = { level: 0, x: end.x - 1 * M, y: end.y, lx: end.x - 1 * M, ly: end.y };
+    decks.keep(e, decks.near(e.x, e.y), DECKS.kerb * M);
+    // shoved by another after its own move (nothing asks then), then on its way
+    e.x += 2 * M;
+    e.x += 0.3 * M;
+    decks.keep(e, decks.near(e.x, e.y), DECKS.kerb * M);
+    expect(e.level).toBe(1);
+    expect([e.lx, e.ly]).toEqual([e.x, e.y]);
+  });
+
+  it('a deck in two ways with a street at their joint keeps its parapet past the joint; off a deck\'s own end nothing holds', () => {
+    const two = new WorldMap(
+      parseOsm({
+        ...map(),
+        elements: [
+          way(1, { highway: 'primary' }, [[10, 0, -0.004], [11, 0, -0.002]]),
+          way(2, { highway: 'primary', bridge: 'yes' }, [[11, 0, -0.002], [15, 0, -0.001], [14, 0, 0]]),
+          way(3, { highway: 'primary', bridge: 'yes' }, [[14, 0, 0], [12, 0, 0.002]]),
+          way(4, { highway: 'primary' }, [[12, 0, 0.002], [13, 0, 0.004]]),
+          way(5, { highway: 'residential' }, [[20, -0.001, 0], [14, 0, 0]]),
+        ],
+      }),
+      'baked',
+    ).decks;
+    const push = { nx: 0, ny: 0, depth: 0 };
+    const r = 1 * M,
+      over = half + DECKS.kerb * M - r + 0.3 * M;
+    const joint = at(0, 0);
+    for (const d of [-15, -4, 4, 15, 40]) {
+      const x = joint.x + d * M;
+      expect(two.wall(two.near(x, joint.y)!, 1, x, joint.y - over, r, DECKS.kerb * M, push), `${d} m from the joint`).toBe(true);
+      expect(push.ny).toBeGreaterThan(0.99);
+    }
+    // the deck's own east end: 3 m past it and wide of the road, the piece behind does not pull it back
+    const east = at(0, 0.002);
+    expect(two.wall(two.near(east.x + 3 * M, east.y)!, 1, east.x + 3 * M, east.y - over, r, DECKS.kerb * M, push)).toBe(false);
+    // and the deck of one way and two pieces likewise (its west end)
+    const west = at(0, -0.002);
+    expect(two.wall(two.near(west.x - 3 * M, west.y)!, 1, west.x - 3 * M, west.y - over, r, DECKS.kerb * M, push)).toBe(false);
+  });
+
   it('who gets out of a car on the deck stands on the deck; beside a car under it, on the ground', () => {
     const mid = at(0, 0.0005);
     expect(decks.beside(1, mid.x, mid.y - half)).toBe(1);
@@ -266,6 +324,21 @@ describe('a bridge in the game', () => {
     expect(a.dents.length + b.dents.length).toBe(0);
     expect(a.level).toBe(1);
     expect(b.level).toBe(0);
+  });
+
+  it('a car on the road before the bridge runs into one standing just on it: the line between them is no wall of air', () => {
+    const g = game();
+    const end = at(0, -0.002);
+    const on = g.spawnVehicle('golf', end.x + 3 * M, end.y, 0, { level: 1 }),
+      off = g.spawnVehicle('golf', end.x - 8 * M, end.y, 0);
+    for (let i = 0; i < 150; i++) {
+      off.vx = 6 * M;
+      off.vy = 0;
+      g.step(1 / 60);
+    }
+    // it did not pass through: still behind it, and the one standing was shoved on
+    expect(off.x).toBeLessThan(on.x - on.halfL);
+    expect(on.x).toBeGreaterThan(end.x + 3.5 * M);
   });
 
   it('two cars on the same level there do', () => {

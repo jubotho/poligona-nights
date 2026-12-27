@@ -141,7 +141,7 @@ export class PhysicsSystem {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
         this.circleVsWorld(hero, heightOver(hero));
-        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && v.level === hero.level && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
+        if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && (v.level === hero.level || this.g.world.decks.joined(v, hero)) && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
         this.keepInside(hero);
       }
       for (const v of cars) if (v.driver === 'player') this.keepInside(v);
@@ -176,7 +176,11 @@ export class PhysicsSystem {
       if (v.flight?.landed) this.touchdown(v);
       // a plane keeps to the ground: no deck is its runway
       const near = decks.count && !v.flight ? decks.near(v.x, v.y) : undefined;
-      if (near || v.level) this.keepLevel(v, near, DECKS.kerb * M);
+      if (near || v.level) decks.keep(v, near, DECKS.kerb * M);
+      else {
+        v.lx = v.x;
+        v.ly = v.y;
+      }
       this.vehicleVsWorld(v, near);
     }
   }
@@ -208,17 +212,6 @@ export class PhysicsSystem {
         this.vehicleVsVehicle(a, b);
       }
     }
-  }
-
-  /**
-   * The level of a thing after its move this step: off a deck past the deck's end (or
-   * where none is near), onto one where it crossed the deck's end inwards within `margin`
-   * of the road's edge. `near`: what of the decks is near it.
-   */
-  private keepLevel(e: { level: number; x: number; y: number; px: number; py: number }, near: DeckCell | undefined, margin: number): void {
-    const decks = this.g.world.decks;
-    if (e.level > 0) e.level = decks.stay(near, e.level, e.x, e.y);
-    if (near) e.level = decks.enter(near, e.level, e.px, e.py, e.x, e.y, margin);
   }
 
   /** How well the ground under a car grips: paved 1, grass and the rest 0.7. */
@@ -259,7 +252,7 @@ export class PhysicsSystem {
   }
 
   /** `above`: how high over the ground the body is (m, under a parachute): what stands lower is passed over. */
-  private circleVsWorld(e: { indoor: string; level: number; x: number; y: number; px: number; py: number; vx: number; vy: number; radius: number }, above = 0): void {
+  private circleVsWorld(e: { indoor: string; level: number; x: number; y: number; lx: number; ly: number; vx: number; vy: number; radius: number }, above = 0): void {
     // in a room its walls hold you, not the building's
     if (e.indoor) {
       this.g.rooms.collide(e);
@@ -269,7 +262,11 @@ export class PhysicsSystem {
     const decks = world.decks;
     // under a parachute nothing of a bridge is met: it comes down where it comes down
     const near = decks.count && above === 0 ? decks.near(e.x, e.y) : undefined;
-    if (near || e.level) this.keepLevel(e, near, DECKS.out * M);
+    if (near || e.level) decks.keep(e, near, DECKS.out * M);
+    else {
+      e.lx = e.x;
+      e.ly = e.y;
+    }
     above += e.level * DECKS.clear;
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
@@ -426,7 +423,7 @@ export class PhysicsSystem {
   }
 
   private vehicleVsVehicle(a: Vehicle, b: Vehicle): void {
-    if (!sameLevel(a, b)) return;
+    if (!sameLevel(a, b, this.g.world.decks)) return;
     const dx = b.x - a.x,
       dy = b.y - a.y;
     const rr = a.radius + b.radius;
@@ -612,11 +609,11 @@ export class PhysicsSystem {
       if (v.driver !== 'player') {
         this.nearN.length = 0;
         g.npcGrid.queryRadius(v.x, v.y, v.radius + M, this.nearN);
-        for (const n of this.nearN) if (n.active && !n.indoor && n.level === v.level) this.pushOut(v, n);
+        for (const n of this.nearN) if (n.active && !n.indoor && (n.level === v.level || this.g.world.decks.joined(n, v))) this.pushOut(v, n);
       }
       for (const s of g.slots) {
         const p = s.player;
-        if (!p.vehicle && !p.dead && !p.indoor && p.level === v.level && !aloft(p)) this.pushOut(v, p);
+        if (!p.vehicle && !p.dead && !p.indoor && (p.level === v.level || this.g.world.decks.joined(p, v)) && !aloft(p)) this.pushOut(v, p);
       }
     }
   }
