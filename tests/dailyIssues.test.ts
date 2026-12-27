@@ -16,7 +16,12 @@ import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
 import { DailyIssues } from '../server/dailyIssues';
+import { BRANCH_EXAMPLE } from '../scripts/writers/daily/brief';
+import { City } from '../scripts/writers/daily/city';
 import { toIssue } from '../scripts/writers/daily/draft';
+import { playThrough } from '../scripts/writers/daily/play';
+import { branching } from '../scripts/writers/daily/write';
+import { questWays } from '../src/systems/quest/ways';
 import { parseFeed } from '../scripts/writers/daily/feeds';
 import { Ledger } from '../scripts/writers/daily/ledger';
 import { wordProblems } from '../scripts/writers/daily/words';
@@ -180,6 +185,46 @@ describe('what the writer hands in', () => {
     issue!.missions[0]!.quest.title = 'Go {place}';
     issue!.missions[1]!.quest.completeText = 'Ето ти бира!';
     expect(wordProblems(issue!).join('\n')).toMatch(/Latin[\s\S]*бира/);
+  });
+});
+
+describe('a mission of the paper that branches', () => {
+  const news = [0, 1, 2, 3, 4].map((n) => ({ title: `Новина ${n}`, about: '', url: `https://a.bg/${n}`, source: 'a.bg', day: '2027-01-04' }));
+  /** Two blocks of Mladost 1, which the district's map holds. */
+  const places = { block: { place: 15241901 }, pitch: { place: 16299116, label: 'игрището' } };
+  const plain = (kind: string, n: number): Record<string, unknown> => ({
+    kind, news: n, headline: 'Истинско заглавие от вчера', title: 'Мисия', tagline: 'Иди и виж.', giver: 'zhoro', reward: 300, places,
+    steps: [{ type: 'GO_TO_LOCATION', at: '$block', radius: 10, text: 'Иди до {place}' }], completeText: 'Браво!', failText: 'Друг път.',
+  });
+  const written = (edit: (d: Record<string, unknown>) => void = () => {}): ReturnType<typeof toIssue> => {
+    const person = { ...plain('person', 2), title: 'Къде е Ники?', giver: 'niki', ...(JSON.parse(JSON.stringify(BRANCH_EXAMPLE)) as object) };
+    edit(person);
+    return toIssue([plain('quick', 0), plain('drive', 1), person, plain('riddle', 3), plain('big', 4)], '2027-01-05', news, new City(world));
+  };
+
+  it('the one the writer is shown is whole, and is played to its own ending on each of its three ways', () => {
+    const { issue, problems } = written();
+    expect(problems).toEqual([]);
+    expect(issueProblems(issue)).toEqual([]);
+    expect(wordProblems(issue!)).toEqual([]);
+    const m = issue!.missions[2]!;
+    const ways = questWays(m.quest, Object.fromEntries(m.dialogs!.map((d) => [d.id, d]))).ways;
+    expect(ways.map((w) => [w.steps.map((p) => p.index), w.ending])).toEqual([[[0, 1], 'told'], [[0, 2], ''], [[0, 2], 'late']]);
+    expect(playThrough(m, new City(world))).toEqual([]);
+    expect(branching(issue!)).toBe(1);
+  });
+
+  it('is sent back when a way through it cannot be played, or when what it notes is misspelt or may do more than note', () => {
+    // nobody was told to follow, so on that way she never gets in
+    const stuck = written((d) => delete ((d.steps as { onDone?: unknown }[])[0]!).onDone).issue!;
+    expect(issueProblems(stuck)).toEqual([]);
+    expect(playThrough(stuck.missions[2]!, new City(world)).join()).toMatch(/does not get in.*\[on the way where told was noted\]/);
+    expect(issueProblems(written((d) => ((d.endings as { if: string }[])[0]!.if = 'tould')).issue).join()).toMatch(/reads 'tould', which nothing notes/);
+    expect(issueProblems(written((d) => ((d.endings as { if: string }[])[0]!.if = 'To Ld')).issue).join()).toMatch(/endings: 1 to 4/);
+    const greedy = written().issue!;
+    Object.values(greedy.missions[2]!.dialogs![0]!.nodes).find((n) => n.choices)!.choices![0]!.effects = [{ do: 'giveCash', amount: 500 }];
+    expect(issueProblems(greedy).join()).toMatch(/a talk is wrong/);
+    expect(written((d) => ((d.talks as { where: { answers: unknown[] } }).where.answers = [])).problems.join()).toMatch(/talks.where/);
   });
 });
 

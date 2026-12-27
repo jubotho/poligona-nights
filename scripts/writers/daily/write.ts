@@ -8,7 +8,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DAILY_KINDS } from '../../../src/data/daily';
 import type { DailyIssue } from '../../../src/data/daily';
 import { issueProblems } from '../../../src/game/issueCheck';
-import { EDITOR, WRITER, newsList } from './brief';
+import { questWays } from '../../../src/systems/quest/ways';
+import { BRANCHING, EDITOR, WRITER, newsList } from './brief';
 import type { City, Wanted } from './city';
 import { toIssue } from './draft';
 import type { News } from './feeds';
@@ -113,7 +114,7 @@ async function ask(desk: Desk, params: Omit<Anthropic.Beta.Messages.MessageCreat
 async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
   const pages = issue.missions.map((m) => {
     const from = desk.news.find((n) => n.url === m.source.url);
-    return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => s.type), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
+    return { kind: m.kind, item: { headline: from?.title, summary: from?.about }, giver: m.quest.giver, reads: linesOf(m).map(([where, line]) => `${where}: ${line}`), steps: m.quest.steps.map((s) => `${s.type}${s.if ? ` if ${s.if}` : ''}${s.unless ? ` unless ${s.unless}` : ''}`), answers: answersOf(m), speakers: (m.dialogs ?? []).map((d) => Object.values(d.nodes)[0]?.speaker) };
   });
   const m = await ask(desk, {
     max_tokens: 24_000,
@@ -144,6 +145,14 @@ async function edit(desk: Desk, issue: DailyIssue): Promise<string[]> {
   });
 }
 
+/** The answers of a mission's talks that note something, for the editor: what is said, and what it notes. */
+const answersOf = (m: DailyIssue['missions'][number]): string[] =>
+  (m.dialogs ?? []).flatMap((d) => Object.values(d.nodes).flatMap((n) => (n.choices ?? []).flatMap((c) => (c.effects ?? []).flatMap((a) => (a.do === 'note' ? [`"${c.label}" notes ${a.fact}`] : [])))));
+
+/** How many of an issue's missions have more than one way through them. */
+export const branching = (issue: DailyIssue): number =>
+  issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), 2).ways.length > 1).length;
+
 /** Everything wrong with what was handed in, the cheap checks first; the issue once there is nothing. */
 async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | null; problems: string[] }> {
   const made = toIssue(isObj(input) ? input.missions : null, desk.date, desk.news, desk.city);
@@ -151,6 +160,7 @@ async function judge(desk: Desk, input: unknown): Promise<{ issue: DailyIssue | 
   const issue = made.issue;
   let problems = issueProblems(issue);
   if (!problems.length) problems = wordProblems(issue);
+  if (!problems.length && branching(issue) < BRANCHING.least) problems = [`only ${branching(issue)} of the five missions branch: at least ${BRANCHING.least} give the player a choice (answers that note a fact) or forgive a slip (orElse), with endings of their own`];
   if (!problems.length) problems = issue.missions.flatMap((m) => {
       try {
         return playThrough(m, desk.city);

@@ -95,7 +95,9 @@ Example: `src/data/daily/2026-12-26.ts`. An issue is five missions, one of each 
    starts the next mission by itself where the last one ended).
 4. A place is named with its OSM `id` (names repeat across Sofia). Every place past the
    district goes in `needs`: on the district's map alone the mission is then not offered.
-5. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.
+5. It may branch (*A mission that branches*): an answer in a talk, a slip forgiven, endings of
+   their own. A talk of the paper may only note facts, and no answer is the wrong one.
+6. Join the issue last in `DAILY_ISSUES` and run `npm test -- tests/daily.test.ts tests/registries.test.ts`.
    The tests hold only the district, so play a mission with `needs` on the city's map by hand.
 
 ## A mission that branches
