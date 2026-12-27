@@ -210,10 +210,28 @@ export const RIM = new THREE.MeshStandardMaterial({ color: '#a9aeb4', roughness:
 const LETTERS = 'АВЕКМНОРСТУХ';
 const plates: THREE.MeshStandardMaterial[] = [];
 
+let farPlate: THREE.MeshStandardMaterial | null = null;
+/**
+ * The plate of a car too far off for its number to be read: the white, the frame and the
+ * blue strip, and a grey smear where the number is, as any number looks from there. One
+ * for all of them: every number is a material, and so a draw call, of its own.
+ */
+export function plateFar(): THREE.MeshStandardMaterial {
+  return (farPlate ??= plateFace(null));
+}
+
 /** One of a pool of made-up Sofia plates ("СА 1234 ВК"): white, blue EU strip with BG. */
 export function plateMaterial(seed: number): THREE.MeshStandardMaterial {
   const i = Math.abs(seed) % 48;
   if (plates[i]) return plates[i]!;
+  const r = (n: number): number => (i * 7919 + n * 104729) % 9973;
+  const pick = (n: number): string => LETTERS[r(n) % LETTERS.length]!;
+  const prefix = i % 3 === 0 ? 'С' : 'СА';
+  return (plates[i] = plateFace(`${prefix} ${String(1000 + (r(1) % 9000))} ${pick(2)}${pick(3)}`));
+}
+
+/** A plate with `number` on it, or with none to read (`plateFar`). */
+function plateFace(number: string | null): THREE.MeshStandardMaterial {
   const cv = makeCanvas(256, 56);
   const g = cv.getContext('2d')!;
   g.fillStyle = '#f4f4f0';
@@ -232,17 +250,19 @@ export function plateMaterial(seed: number): THREE.MeshStandardMaterial {
   g.font = 'bold 15px sans-serif';
   g.textAlign = 'center';
   g.fillText('BG', 18, 48);
-  const r = (n: number): number => (i * 7919 + n * 104729) % 9973;
-  const pick = (n: number): string => LETTERS[r(n) % LETTERS.length]!;
-  const prefix = i % 3 === 0 ? 'С' : 'СА';
-  const text = `${prefix} ${String(1000 + (r(1) % 9000))} ${pick(2)}${pick(3)}`;
-  g.fillStyle = '#111';
-  g.font = 'bold 34px monospace';
-  g.fillText(text, 145, 41, 210);
+  if (number === null) {
+    // what the letters and the gaps between them come to from afar
+    g.fillStyle = '#8f8f8c';
+    g.fillRect(44, 17, 200, 24);
+  } else {
+    g.fillStyle = '#111';
+    g.font = 'bold 34px monospace';
+    g.fillText(number, 145, 41, 210);
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  return (plates[i] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.1 }));
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.1 });
 }
 
 // ------------------------------------------------------------- contact shadow

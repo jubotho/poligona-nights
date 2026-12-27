@@ -264,6 +264,8 @@ export class Scene3D {
     const up = (reach - 1) / Math.max(1, this.most - 1);
     this.fog.near = d * (0.3 + (V.clear - 0.3) * Math.min(1, up));
     this.fog.far = d;
+    // nothing of ours is posed or drawn past where the fog has taken it: nearer on the coarse steps
+    this.actors.seenTo = d;
   }
 
   /** How many times further the view may reach up high on this device. */
@@ -338,7 +340,7 @@ export class Scene3D {
     this.fx.sync(me.g.fx, this.ground);
     this.water.sync(me.g, alpha, me.g.uiTime, this.ground, this.actors.space);
     this.frost.sync(me, alpha, me.g.uiTime, this.ground, this.actors.space);
-    this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c);
+    this.rooms.sync(me.g.rooms.list, here, this.floor ?? 0, this.street, me.g.uiTime, c, this.fog.far);
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);

@@ -199,6 +199,8 @@ function farLabel(text: string, bg: string): THREE.Sprite {
 /** What stands outside a place you can walk into: its own entrance and the marks to find it by. */
 interface Entrance {
   group: THREE.Group;
+  /** The porch, its door, awning and sign: what is not told from the street's own fog-coloured wall once the fog has it. */
+  porch: THREE.Group;
   ring: THREE.Mesh;
   column: THREE.Mesh;
   label: THREE.Sprite;
@@ -212,7 +214,9 @@ interface Entrance {
  * Local +Z points out of the building.
  */
 function buildEntrance(r: Room): Entrance {
+  const all = new THREE.Group();
   const o = new THREE.Group();
+  all.add(o);
   const def = r.def;
   const colour = def.look.sign ?? def.look.door;
   const frameMat = mat('#24272b'),
@@ -245,6 +249,8 @@ function buildEntrance(r: Room): Entrance {
   sign.position.set(0, PH + 0.12, PD + 0.35);
   o.add(sign);
   box(o, frameMat, 3.8, 0.85, 0.06, 0, PH + 0.12 + 0.425, PD + 0.31);
+  // two dozen boxes that never move: one mesh for the frames and the colours, one for the glass
+  mergeStatic(o, NONE);
 
   // the ring you stand on to go in, the column of light, the name over it
   const light = (geo: THREE.BufferGeometry, opacity: number, order: number): THREE.Mesh => {
@@ -253,7 +259,7 @@ function buildEntrance(r: Room): Entrance {
       new THREE.MeshBasicMaterial({ color: PLACE_MARK.color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     );
     m.renderOrder = order;
-    o.add(m);
+    all.add(m);
     return m;
   };
   const ring = light(new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2), 0.95, 12);
@@ -262,13 +268,16 @@ function buildEntrance(r: Room): Entrance {
   column.position.set(0, 0, DOOR_OUT);
   const label = farLabel(def.label, colour);
   label.position.set(0, PLACE_MARK.height + 1.2, DOOR_OUT);
-  o.add(label);
-  return { group: o, ring, column, label };
+  all.add(label);
+  return { group: all, porch: o, ring, column, label };
 }
 
 /** Only an entrance this close to the camera clears the city in front of it (metres). */
 const CUT_REACH = 80;
+/** A porch with its sign is within this of its door (metres). */
+const PORCH_REACH = 5;
 const _eye = new THREE.Vector3();
+const _axis = new THREE.Vector3();
 const _at = new THREE.Vector3();
 
 /**
@@ -296,9 +305,13 @@ export class Rooms3D {
     });
   }
 
-  /** `floor`: the height the room the player is in stands at; `street`: the ground outside. */
-  sync(rooms: readonly Room[], here: Room | null, floor: number, street: Ground, time: number, camera: THREE.Camera): void {
+  /**
+   * `floor`: the height the room the player is in stands at; `street`: the ground outside;
+   * `seenTo`: how deep into the view the fog lets anything be told (its far end, metres).
+   */
+  sync(rooms: readonly Room[], here: Room | null, floor: number, street: Ground, time: number, camera: THREE.Camera, seenTo = Infinity): void {
     camera.getWorldPosition(_eye);
+    camera.getWorldDirection(_axis);
     // the photographed city steps aside in front of the nearest entrance (cityCut.ts)
     const cut = CITY_CUT.uniforms;
     cut.uCutOn.value = 0;
@@ -338,6 +351,9 @@ export class Rooms3D {
       (e.column.material as THREE.MeshBasicMaterial).opacity = PLACE_MARK.opacity * near;
       e.column.visible = near > 0.01;
       e.label.visible = near > 0.5;
+      // past the fog's end only the column of light and the name are left to see: the porch is not drawn
+      const deep = (_at.x - _eye.x) * _axis.x + (_at.y - _eye.y) * _axis.y + (_at.z - _eye.z) * _axis.z;
+      e.porch.visible = e.ring.visible = deep - PORCH_REACH < seenTo;
     }
     // branches of one chain and size share their room
     const model = here && (here.def.model ?? here.def.id);

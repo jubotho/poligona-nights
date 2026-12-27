@@ -30,15 +30,36 @@ export class Sight {
   private readonly frustum = new THREE.Frustum();
   private readonly m4 = new THREE.Matrix4();
   private readonly ball = new THREE.Sphere();
+  private readonly eye = new THREE.Vector3();
+  private readonly axis = new THREE.Vector3();
+  private deep = Infinity;
 
-  /** The camera as it is placed now (its matrices worked out). */
-  from(camera: THREE.Camera): this {
+  /**
+   * The camera as it is placed now (its matrices worked out). `deep`: how deep into the
+   * view the fog lets anything be told, metres along the camera's axis (the fog's far end,
+   * which is measured the same way). What lies wholly past it is the fog's colour on ground
+   * of the fog's colour: not in sight, though the lens reaches further.
+   */
+  from(camera: THREE.Camera, deep = Infinity): this {
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.deep = deep;
+    if (deep < Infinity) {
+      camera.getWorldPosition(this.eye);
+      camera.getWorldDirection(this.axis);
+    }
     return this;
   }
 
-  /** Whether a ball of `r` metres round a point is in sight, all of it or a part. */
-  sees(x: number, y: number, z: number, r: number): boolean {
+  /**
+   * Whether a ball of `r` metres round a point is in sight, all of it or a part. `aloft`:
+   * it may stand against the sky, where the fog's colour hides nothing (an aeroplane).
+   */
+  sees(x: number, y: number, z: number, r: number, aloft = false): boolean {
+    if (!aloft && this.deep < Infinity) {
+      const e = this.eye,
+        a = this.axis;
+      if ((x - e.x) * a.x + (y - e.y) * a.y + (z - e.z) * a.z - r > this.deep) return false;
+    }
     this.ball.center.set(x, y, z);
     this.ball.radius = r;
     return this.frustum.intersectsSphere(this.ball);

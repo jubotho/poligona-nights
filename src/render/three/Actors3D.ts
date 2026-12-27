@@ -28,6 +28,7 @@ import { CITY_CUT } from './cityCut';
 import { GARMENT_BY_ID, placeOf } from '../../data/clothes';
 import type { Wear } from '../../data/clothes';
 import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
+import { DETAIL } from '../../data/quality';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
@@ -37,6 +38,7 @@ import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { rest, Sight, Stage } from './Stage';
+import { plateFar, plateMaterial } from './carLook';
 import { S } from './util';
 import type { Ground, Stand } from './util';
 import { DentPresser } from './DentPresser';
@@ -161,6 +163,9 @@ export class Actors3D {
   readonly throwers = new Throwers3D();
   /** The room the camera is in ('' = the street): only what is there is drawn. */
   space = '';
+  /** How deep into the view the fog lets anything be told, metres (its far end; the scene says). Past it nothing of ours is posed or drawn. */
+  seenTo = Infinity;
+  private readonly eyeAt = new THREE.Vector3();
 
   constructor() {
     this.group.add(this.batches.group);
@@ -189,7 +194,8 @@ export class Actors3D {
    * hidden, and costs the frame no more than finding that out.
    */
   sync(me: Slot, alpha: number, time: number, lights: boolean, ground: Ground, stand: Stand, camera: THREE.Camera): void {
-    const sight = this.sight.from(camera);
+    const sight = this.sight.from(camera, this.seenTo);
+    const eye = camera.getWorldPosition(this.eyeAt);
     const view = me.camera.viewBounds(40 * 14);
     const vis = (x: number, y: number): boolean => x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
     const dt = this.lastTime < 0 ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
@@ -271,13 +277,16 @@ export class Actors3D {
         b.over = at.y - ground(at.x, at.z);
       }
       // ---- what only the camera needs: out of its sight the car is hidden, and left as it is
-      const seen = sight.sees(at.x, at.y, at.z, reachOf(v));
+      const seen = sight.sees(at.x, at.y, at.z, reachOf(v), !!v.def.plane);
       view3.group.visible = seen;
       if (!seen) {
         rest(view3.group, true);
         continue;
       }
       nv++;
+      // its own number only where it can be read: every number is a draw call of its own
+      const plate = Math.hypot(at.x - eye.x, at.z - eye.z) < DETAIL.plates ? plateMaterial(v.id) : plateFar();
+      if (view3.plates.length > 0 && view3.plates[0]!.material !== plate) for (const p of view3.plates) p.material = plate;
       const turned = -v.steerAngle;
       for (const p of view3.steer) {
         if (p.rotation.y === turned) continue;

@@ -114,6 +114,21 @@ at all. A phone begins capped and a computer does not, as proposed ("60 on phone
 computers"); КАДРИ on the pause screen switches either. A 90 Hz screen is drawn at 45, every
 second tick: 60 of its 90 would be a frame held one tick, the next two, which looks worse
 than 45 even ones, and the quality step is told so (45 of 45 is not slow).
+The quality step that spares the processor: every draw call of a frame was counted first (a
+phone's coarsest step, on Tsarigradsko shose, 280 of them): our cars' bodies 66, the batches
+of their parts and of the people's boxes 68, Google's city 68, the porches of three shops 36,
+pickups and payphones 24. A nearer fog and a coarser city hardly make Google's part lighter
+(68 calls to 61, 131,000 triangles to 117,000, with the fog at 171 m in place of 266): its
+tiles near the camera are most of it, so a fifth, lighter step would cost the picture much and
+give little, and there is none. What did cost for nothing was small things drawn where they
+cannot be told: every number plate in sight was a draw call of its own (38), a porch 21
+boxes, and cars, people and porches were posed and drawn past the fog's far end, where they
+are its colour on ground of its colour. Now what the fog has taken is out of sight like what
+is behind the camera, a plate has its own number within 30 m and all others are one, and a
+porch is two meshes and a sign. Our own draw calls on that boulevard: 210 to 136, with
+nothing in the picture changed; on the owner's phone (3.9 ms for 100 draw calls) about 3 ms
+of a 38 ms frame. And because the fog is nearer on the coarse steps, a step down now takes
+our own things with it too.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
