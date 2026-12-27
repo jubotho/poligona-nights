@@ -14,6 +14,23 @@ the repository is public.
 
 ## 2026-12-27
 
+**The game is made lighter, by what was measured, in the order of what it gives.** The owner:
+"профилирай играта колко е тежка и къде, предложи как да я направим по-лека за телефони, но и
+за десктоп", and to the nine proposals: "Започни по реда". Measured on the players' own
+devices (10,568 lines of `/api/diag` in eight days, 64 visits by phone and 100 by computer) and
+by profiling the page: the owner's phone drew a median 26 frames a second on the coarsest
+quality step, a Pixel 9 Pro 44 (from 100, falling within a minute: heat), a laptop's built-in
+graphics 57. Everywhere the page's own thread was the limit, not the graphics by day: on that
+phone a frame's drawing took 14 ms whatever was in sight, 3.9 ms more for every 100 draw calls
+and 3.2 ms for every 100,000 triangles, and most draw calls were our own cars (five meshes
+each, with a paint of its own), not Google's city. The order: a car one draw call; nothing
+worked out each frame for a car that stands or is out of sight; Google's tiles looked through
+less often than every frame; no edge smoothing on the coarse steps and the lamps' light read
+from one picture (by night, on a boulevard, the graphics worked six times harder than by day);
+lighter bodies for people on a phone; the minimap drawn less often; a cap on frames against
+heat; a quality step that spares the processor too; car models built without a hitch. Each is
+a branch and a pull request of its own, measured before and after.
+
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
 помогнем на хората да се ориентират по-добре какво може играта с някакви типс, хинтс… вкл някакви

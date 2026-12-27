@@ -36,7 +36,6 @@ import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
 import { S } from './util';
 import type { Ground, Stand } from './util';
-import { burnPaint } from './carLook';
 import type { Beam } from './HeadLights3D';
 import { DentedBody } from './DentedBody';
 import { Debris3D } from './Debris3D';
@@ -180,14 +179,7 @@ export class Actors3D {
     let nkick = 0;
     for (const v of me.g.vehicles) {
       if (!v.alive) continue;
-      let view3 = this.vehicles.get(v);
-      if (!view3) {
-        this.vehicles.set(v, (view3 = buildVehicle(v)));
-        // heading, then nose up / down, then leaning to a side
-        view3.group.rotation.order = 'YZX';
-        this.group.add(view3.group);
-        this.batches.adopt(view3.group, Math.max(v.def.length, v.def.plane?.span ?? 0) * 0.6 + 1);
-      }
+      let view3 = this.vehicles.get(v) ?? this.addVehicle(v);
       const x = v.rx(alpha),
         y = v.ry(alpha);
       const on = !this.space && vis(x, y);
@@ -197,6 +189,15 @@ export class Actors3D {
         if (v.dentRev !== view3.dentRev) view3.sheds = false;
         continue;
       }
+      // Its colour and its burnt shell are in its body's corners: a car in sight that has burnt or was repainted
+      // is built again. Not before what the blast took off it has flown off the car as it was (the damage below
+      // shows that first), and only in a frame that can press its dents into the new body at once.
+      if (
+        (v.wreck !== view3.wreck || v.color !== view3.color) &&
+        (v.dentRev === view3.dentRev || !view3.sheds) &&
+        !(pressed && (v.dents.length > 0 || v.parts !== 0))
+      )
+        view3 = this.rebuildVehicle(v, view3);
       nv++;
       const under = stand(v, x * S, y * S);
       this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under);
@@ -224,11 +225,6 @@ export class Actors3D {
         k.vz = v.vy * S;
         k.r = v.def.width * 0.5 + 0.35;
       }
-      if (v.wreck !== view3.wreck || v.color !== view3.color) {
-        view3.wreck = v.wreck;
-        view3.color = v.color;
-        burnPaint(view3.bodyMat, v.wreck, v.color);
-      }
       const lit = lights && !v.wreck && !v.onFire && v.occupied;
       if (lit && !v.def.towed && !airborne(v)) {
         const a = v.rangle(alpha),
@@ -254,13 +250,7 @@ export class Actors3D {
     this.debris.update(dt, ground, this.kickers, nkick);
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
-    sweep(this.vehicles, this.listed, (view3) => {
-      this.group.remove(view3.group);
-      this.batches.release(view3.group);
-      view3.bodyMat.dispose();
-      view3.dented?.dispose();
-      disposeMerged(view3.group);
-    });
+    sweep(this.vehicles, this.listed, (view3) => this.dropVehicle(view3));
 
     this.throwers.begin(me, dt);
     // ---- people
@@ -622,10 +612,43 @@ export class Actors3D {
     return c;
   }
 
+  /** A vehicle's view, built as the vehicle is now and put in the scene. */
+  private addVehicle(v: Vehicle): VehicleView {
+    const view3 = buildVehicle(v);
+    // heading, then nose up / down, then leaning to a side
+    view3.group.rotation.order = 'YZX';
+    this.group.add(view3.group);
+    this.batches.adopt(view3.group, Math.max(v.def.length, v.def.plane?.span ?? 0) * 0.6 + 1);
+    this.vehicles.set(v, view3);
+    return view3;
+  }
+
+  /** A vehicle's view built again as the vehicle is now (burnt, repainted), shown as the old one was. */
+  private rebuildVehicle(v: Vehicle, old: VehicleView): VehicleView {
+    this.dropVehicle(old);
+    const view3 = this.addVehicle(v);
+    // a bike lying on the road stays down
+    if (old.bike && view3.bike) {
+      view3.bike.shownLean = old.bike.shownLean;
+      view3.bike.shownPitch = old.bike.shownPitch;
+      view3.bike.rolled = old.bike.rolled;
+    }
+    return view3;
+  }
+
+  /** A vehicle's view is no longer drawn: its own shapes and paint go with it. */
+  private dropVehicle(view3: VehicleView): void {
+    this.group.remove(view3.group);
+    this.batches.release(view3.group);
+    view3.bodyMat.dispose();
+    view3.dented?.dispose();
+    disposeMerged(view3.group);
+  }
+
   /** The damage of a car's body: its static meshes (not the flashing beacons), the lamps and plates moved with them, its parts. */
   private dentable(view3: VehicleView, v: Vehicle): DentedBody {
     const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
-    const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1, paint: view3.bodyMat };
+    const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1 };
     return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts);
   }
 

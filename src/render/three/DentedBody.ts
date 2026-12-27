@@ -3,14 +3,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CAR_PARTS } from '../../data/carParts';
 import type { Dent } from '../../entities/Vehicle';
 import { PART, partState } from '../../systems/CarParts';
-import { pieceMaterial } from './carLook';
+import { carSurface, isCarSurface, pieceMaterial } from './carLook';
 import { inRegion, PART_SHAPES } from './carPartShapes';
 import type { PartShape } from './carPartShapes';
 import { cutSoup } from './cut';
 import type { Region } from './cut';
 import { DentField } from './dentShape';
 import type { DentFit } from './dentShape';
-import type { Tagged } from './mergeStatic';
+import type { Run, Tagged } from './mergeStatic';
 import { BOX } from './parts';
 import { refine, weld } from './refine';
 import type { Soup, Welded } from './refine';
@@ -32,13 +32,13 @@ interface Stock {
   max: THREE.Vector3;
 }
 
-/** One static mesh of the car (paint, trim, chrome, glass). */
+/** One static mesh of the car: its body (paint, trim, chrome and glass in one), or a part drawn on its own. */
 interface Panel extends Stock {
   mesh: THREE.Mesh;
   /** How many numbers a corner has, by attribute. */
   sizes: Map<string, number>;
-  /** Glass is never cut: a door takes none of the windows with it. */
-  glass: boolean;
+  /** The triangles never cut (1; glass: a door takes none of the windows with it); null: none of them. */
+  fixed: Uint8Array | null;
   /** The named parts merged into it, which of them each triangle is (-1: none) and where each one's middle is. */
   tags: Tagged[];
   tagOf: Int16Array | null;
@@ -66,11 +66,10 @@ export interface Shed {
   half: THREE.Vector3;
 }
 
-/** What the parts of a body need: where things are on it, which way its bumpers let go, its paint. */
+/** What the parts of a body need: where things are on it, which way its bumpers let go. */
 export interface PartsFit {
   fit: FeatureCtx;
   flip: number;
-  paint: THREE.Material;
 }
 
 /**
@@ -84,7 +83,7 @@ export interface PartsFit {
  * so the draw calls stay as they were. The loose parts hang on the car, all of them one
  * mesh with a few boxes of what was behind a part (one draw call more for a damaged car);
  * a part just gone is handed to the road (`Shed`); the body is then drawn from both
- * sides, dark inside. Parts drawn in
+ * sides, dark inside (`carSurface`'s other side). Parts drawn in
  * batches (wheels, lamps, plates) keep their shape: lamps and plates are moved with the
  * metal they sit on, and go with the part they are on.
  */
@@ -142,6 +141,13 @@ export class DentedBody {
       floor = Math.min(floor, stock.min.y);
       const tags = (base.userData.tagged as Tagged[] | undefined) ?? [];
       const pos = raw.get('position')!.array;
+      // what is never cut: the glass merged into a body, or all of a mesh of glass
+      const runs: Run[] = (m.material as THREE.Material).userData.uncut ? [{ start: 0, count: pos.length / 9 }] : ((base.userData.uncut as Run[] | undefined) ?? []);
+      let fixed: Uint8Array | null = null;
+      if (runs.length) {
+        fixed = new Uint8Array(pos.length / 9);
+        for (const r of runs) fixed.fill(1, r.start, r.start + r.count);
+      }
       let tagOf: Int16Array | null = null;
       const middles: THREE.Vector3[] = [];
       if (tags.length) {
@@ -158,7 +164,7 @@ export class DentedBody {
       }
       this.panels.push({
         ...stock, mesh: m, sizes: new Map([...raw].map(([name, a]) => [name, a.size])),
-        glass: (m.material as THREE.Material).userData.family === 'glass', tags, tagOf, middles, cut: null, shown: null,
+        fixed, tags, tagOf, middles, cut: null, shown: null,
       });
     }
     for (const o of rigid) {
@@ -315,7 +321,7 @@ export class DentedBody {
     for (const p of this.panels) {
       p.cut?.geo.dispose();
       p.cut = null;
-      if (!idx.length || p.glass) continue;
+      if (!idx.length || (p.fixed && !p.fixed.includes(0))) continue;
       // a named part goes whole: with a part that is gone if its middle is on it (it left
       // with that one, and never comes back), else as its own part when that hangs or is
       // gone, else with the hanging part its middle is on
@@ -326,7 +332,9 @@ export class DentedBody {
         const own = idx.findIndex((i) => CAR_PARTS.parts[i]!.id === tag.part);
         return own >= 0 ? own : on;
       });
-      const whole = p.tagOf ? (t: number): number | undefined => (p.tagOf![t]! < 0 ? undefined : routes[p.tagOf![t]!]) : undefined;
+      const { fixed, tagOf } = p;
+      const whole =
+        fixed || tagOf ? (t: number): number | undefined => (fixed?.[t] ? -1 : tagOf && tagOf[t]! >= 0 ? routes[tagOf[t]!] : undefined) : undefined;
       const { rest, inside } = cutSoup(p.raw, regions, whole);
       if (inside.every((part) => !part.get('position')!.array.length)) continue;
       p.cut = stockOf(rest, geoOf(rest));
@@ -379,12 +387,7 @@ export class DentedBody {
       this.decor = mergeGeometries(boxes, false);
       for (const g of boxes) g.dispose();
     }
-    const paint = this.parts?.paint;
-    const side = this.pieces.size ? THREE.DoubleSide : THREE.FrontSide;
-    if (paint && paint.side !== side) {
-      paint.side = side;
-      paint.needsUpdate = true;
-    }
+    for (const p of this.panels) if (isCarSurface(p.mesh.material)) p.mesh.material = carSurface(this.pieces.size > 0);
     this.cutMask = mask;
   }
 
