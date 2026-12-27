@@ -42,5 +42,26 @@ export const INVESTIGATION_EXAMPLE = {
   endings: [{ if: 'right', completeText: 'Боби! Знаех си аз. Ще ми носи пазара цяла седмица. А на теб ти пазя първото парче от новата.' }, { if: 'wrong', completeText: 'Сашо ми се сърди, а Боби дойде сам да си признае, от срам. Е, нали се разбра. Ела за баница.' }],
 };
 
+/** Things gathered, then carried on foot without running; running only ends it another way. */
+export const COLLECT_EXAMPLE = {
+  places: { stop: { place: 1, label: 'спирката' }, post: { place: 2, label: 'пощата' } },
+  steps: [
+    {
+      type: 'COLLECT', tag: 'letters', at: '$stop', text: 'Събери писмата, които вятърът пръсна около {place}',
+      onStart: [
+        { do: 'spawnPickup', tag: 'letters', pickup: 'letter', at: '$stop', count: 5, spread: 30 },
+        { do: 'message', from: 'doncho', text: 'Чантата ми се отвори и вятърът ми взе писмата! Пет са. Помагай, че едното е за кмета.' },
+      ],
+      onDone: [{ do: 'message', from: 'doncho', text: 'Пет от пет! Сега ги занеси до пощата. Пеша и кротко: затичаш ли се, пак ще хвръкнат.' }],
+    },
+    {
+      type: 'GO_TO_LOCATION', at: '$post', radius: 10, onFoot: true, maxKmh: 14, text: 'Занеси писмата пеша до {place}, без да тичаш',
+      orElse: [{ do: 'note', fact: 'ran' }, { do: 'message', from: 'doncho', text: 'Казах ти да не тичаш! Две хвръкнаха през оградата. Карай, носи каквото остана.' }],
+    },
+  ],
+  completeText: 'Всичките пет, и нито едно смачкано. По-добър си от колегата с мотора.',
+  endings: [{ if: 'ran', completeText: 'Три от пет. Едното обаче беше сметката ми за тока, така че не се сърдя.' }],
+};
+
 /** Every one of them, by what it shows. */
-export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE };
+export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE };

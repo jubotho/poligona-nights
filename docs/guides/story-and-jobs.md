@@ -14,7 +14,9 @@ Pick the cheapest one that fits:
 
 Missions and jobs run on the same machine (`QuestSystem`) with the same steps and verbs.
 Before adding code, read `QuestStepDef`: a condition (`onFoot`, `by`, `within`, `maxKmh`,
-`hidden`…) on an existing step often does it.
+`hidden`…) on an existing step often does it. Something carried on foot that must not be
+run with is `onFoot` with `maxKmh: 14` (a walk is 12 km/h, a run 24), and things to gather are
+`COLLECT`: `COLLECT_EXAMPLE` in `scripts/writers/daily/examples.ts` has both.
 
 ## A story mission
 

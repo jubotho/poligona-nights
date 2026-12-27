@@ -81,6 +81,11 @@ export class StoryHost implements QuestHost, DialogHost {
     }
     return { exists: false, alive: false, x: 0, y: 0 };
   }
+  everyTagged(tag: string): TaggedState[] {
+    const s = this.s;
+    if (!tag) return [];
+    return s.g.pickups.flatMap((pk) => (pk.tag === tag && ownedBy(pk, s) && pk.active ? [{ exists: true, alive: true, x: pk.x, y: pk.y }] : []));
+  }
   passengerTags(): string[] {
     return (this.s.driving?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
   }

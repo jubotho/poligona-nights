@@ -43,6 +43,7 @@ export const STEP_HANDLERS: StepHandlers = {
   LEAVE_VEHICLE: vehicles.LEAVE_VEHICLE,
   ASK_ALL: encounters.ASK_ALL,
   CHOOSE_ONE: encounters.CHOOSE_ONE,
+  COLLECT: encounters.COLLECT,
 };
 
 /** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */

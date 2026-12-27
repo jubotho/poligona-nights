@@ -68,6 +68,11 @@ class FakeHost implements QuestHost {
   tagged(tag: string): TaggedState {
     return this.entities.get(tag) ?? { exists: false, alive: false, x: 0, y: 0 };
   }
+  /** Things lying about, by tag (`COLLECT`). */
+  things = new Map<string, { x: number; y: number }[]>();
+  everyTagged(tag: string): TaggedState[] {
+    return (this.things.get(tag) ?? []).map((t) => ({ exists: true, alive: true, ...t }));
+  }
   passengerTags(): string[] {
     return this.passengers;
   }
@@ -892,6 +897,31 @@ describe('a quest that branches', () => {
     expect(questProblems(pick, talks, [['bobi', 'person']])).toEqual(["quests: 'pick' step 0 CHOOSE_ONE: people 'sasho' is nothing put in the world before it"]);
     const alone = quest('alone', [{ type: 'CHOOSE_ONE', people: [{ tag: 'bobi', dialog: 'it.bobi' }], text: '' }]);
     expect(questProblems(alone, talks, [['bobi', 'person']])).toEqual(["quests: 'alone' step 0 CHOOSE_ONE: nobody to choose between: two people or more"]);
+  });
+
+  it('COLLECT counts the things gathered, marks the nearest left, and is done when none lies about', () => {
+    const qs = made(quest('letters', [{ type: 'COLLECT', tag: 'letter', text: 'gather them' }, go(1)]));
+    host.things.set('letter', [{ x: 900, y: 0 }, { x: 40, y: 0 }, { x: 300, y: 0 }]);
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(0, 3));
+    expect(qs.marker()).toEqual({ x: 40, y: 0, radius: 2 * M, kind: 'place' });
+    const take = (i: number): void => {
+      host.things.get('letter')!.splice(i, 1);
+      host.bus.emit('PICKUP_COLLECTED', { kind: 'letter', id: '1', tag: 'letter' });
+    };
+    host.bus.emit('PICKUP_COLLECTED', { kind: 'cash', id: '9', tag: '' }); // something else found on the way
+    take(1);
+    tick(qs);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.visited(1, 3));
+    expect(qs.marker()).toMatchObject({ x: 300 });
+    take(1);
+    take(0);
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    // with a ring to search, no thing is pointed at
+    const ring = made(quest('ring', [{ type: 'COLLECT', tag: 'letter', at: at(2, 0), radius: 30, search: true, text: '' }]));
+    host.things.set('letter', [{ x: 2010, y: 0 }]);
+    expect(ring.marker()).toEqual({ x: 2000, y: 0, radius: 30 * M, kind: 'place' });
   });
 
   it('lists every way through it: the steps played, the answers given, how it ends', () => {

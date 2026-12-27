@@ -6,5 +6,5 @@
 export const PEACEFUL = {
   npcs: ['civilian', 'pensioner', 'tracksuit', 'cabbie', 'courier', 'contact'],
   vehicles: ['taxi', 'octavia', 'corolla', 'golf', 'yaris', 'clio', 'duster', 'passat', 'tucson', 'sportage', 'qashqai', 'cclass', 'bmw3', 'a4', 'eclass', 'm4', 'mustang', 'gtr', 'p911', 'van', 'sprinter', 'transit', 'transporter'],
-  pickups: ['lost_item'],
+  pickups: ['lost_item', 'letter', 'parcel'],
 };

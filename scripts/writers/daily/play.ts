@@ -111,6 +111,7 @@ function goals(step: QuestStepDef, s: Slot, city: City): { x: number; y: number 
     const t = s.story.tagged(step.tag);
     return t.exists ? [t] : [];
   }
+  if (step.type === 'COLLECT') return s.story.everyTagged(step.tag);
   if (step.type === 'ASK_ALL' || step.type === 'CHOOSE_ONE') return step.people.flatMap((p) => (s.story.tagged(p.tag).exists ? [s.story.tagged(p.tag)] : [])).slice(0, step.type === 'CHOOSE_ONE' ? 1 : undefined);
   if (step.type === 'FOLLOW' || step.type === 'RACE') {
     const t = s.story.tagged(step.tag);
@@ -234,6 +235,17 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, pi
       if (city.world.isInsideBuilding(it.x, it.y)) return 'the thing lies inside a building';
       walk(it.x, it.y);
       return play(5) ? null : 'standing on the thing did not complete it';
+    }
+    case 'COLLECT': {
+      if (!s.story.everyTagged(step.tag).length) return `nothing tagged '${step.tag}' lies anywhere: spawnPickup before it`;
+      for (let left = s.story.everyTagged(step.tag); left.length && !over(); left = s.story.everyTagged(step.tag)) {
+        const it = left[0]!;
+        if (to && step.search && dist(it.x, it.y, to.x, to.y) > (step.radius ?? 25) * M) return 'a thing lies outside its ring: a smaller spread, or a wider radius';
+        walk(it.x, it.y);
+        const had = left.length;
+        if (!play(3, () => s.story.everyTagged(step.tag).length < had)) return 'standing on a thing did not gather it';
+      }
+      return play(3) ? null : 'gathering them all did not complete it';
     }
     case 'DELIVER_VEHICLE': {
       if (step.withNpc) {

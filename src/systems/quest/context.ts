@@ -41,6 +41,8 @@ export interface QuestHost {
   wantedLevel(): number;
   /** State of the first entity of this player's carrying `tag` (vehicle, NPC or pickup). */
   tagged(tag: string): TaggedState;
+  /** Every thing of this player's carrying `tag` that is still there (pickups to gather: several share one tag). */
+  everyTagged(tag: string): TaggedState[];
   /** Tags of NPCs riding in the vehicle the player is driving. */
   passengerTags(): string[];
   /** Mark the vehicle the player is driving as the mission vehicle `tag`. */
@@ -75,7 +77,7 @@ export interface ActiveQuest {
   stepTime: number;
   /** Set by event hooks; the next update advances the chain. */
   done: boolean;
-  /** VISIT_ALL: the stops come to so far (their indices); ASK_ALL: the people asked. */
+  /** VISIT_ALL: the stops come to so far (their indices); ASK_ALL: the people asked; COLLECT: one for each thing gathered. */
   visited: number[];
   /** FOLLOW / RACE: the other car has set off. */
   started: boolean;

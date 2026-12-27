@@ -31,6 +31,7 @@ export const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[]
   LEAVE_VEHICLE: { needs: [['tag']], tag: 'vehicle' },
   ASK_ALL: { needs: [['people']] },
   CHOOSE_ONE: { needs: [['people']] },
+  COLLECT: { needs: [['tag']], tag: 'pickup' },
 };
 
 /** Said at all: not left out, not an empty text or list, not zero. */
