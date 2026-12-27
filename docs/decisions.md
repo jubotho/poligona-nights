@@ -23,6 +23,15 @@ engine change first, then into what the nightly writer may use. A mission that b
 wrong answer: both ways are fun and pay about the same, and a slip may end it another way in
 place of failing (Claude's choice). At least two of an issue's five missions branch.
 
+**The city's goal of the day went into `main` on the owner's word, without a trial of his own.**
+The sixth of the six, one number everyone's missions of the paper count towards, changes the
+shared world, so it was merged into `multiplayer` first and was live on mp.poligona.net. Told
+that it waited there for his word, the owner: "мерге-вай всичко в майн". How it counts is
+Claude's choice: a point for each mission of the issue completed, at most 12 a day from one
+player, the points needed a little over what the city made the day before and never fewer than
+one player's whole issue gives (6), so that a quiet day's goal can still be made; everyone who
+gave a point is paid when it is made, also someone who was away.
+
 **The paper's news come from the four newspapers that answer our server.** stolica.bg and
 24chasa.bg refuse the server with a check against programs, though they answer a home line. The
 owner first asked for a browser's user agent, then, told that it is the server's address they
