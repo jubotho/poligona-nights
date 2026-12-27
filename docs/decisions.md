@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-27
 
+**The paper is written by Opus.** A trial issue cost $3.00, and the owner asked: "защо не сонет
+на медиум, или няма да е ок?". One trial on the same news and the same brief: Sonnet 5.6 at
+`medium` as the writer, with the Opus editor kept, was accepted on the second hand-in for $0.88,
+against four hand-ins and $3.00 for Opus 5.6 at `high`. Its issue was correct and funny, and
+about half as long, with simpler missions; the editor sent it back once for two slips of
+language. Shown both issues and both bills, the owner: "добре, опус". So the writer and the
+editor both stay Opus 5.6 at `high` (`HANDS` in `scripts/writers/daily/write.ts`), and what a
+night costs is not a reason to change them without the owner's word. The trial switch
+(`DAILY_WRITER`, `DAILY_EDITOR`) stays for the next comparison.
+
 **The quest engine grows so that the paper's missions are more fun.** Asked whether the engine
 could do more for them, Claude proposed six things; the owner: "направи и 6те идеи, трябват ни
 яки куестове". In this order: choices with other endings, an investigation (people asked in any
