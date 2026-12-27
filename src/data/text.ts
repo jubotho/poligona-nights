@@ -485,6 +485,8 @@ export const TEXT = {
     heard: 'Благодаря!',
     lostCar: 'Изгуби колата от поглед',
     lostRace: 'Съперникът стигна пръв',
+    lostPerson: 'Изгуби го от поглед',
+    noticed: 'Усети те',
     tookCar: 'Взе чуждата кола',
     /** What a step may ask the player to drive (`by`), in the words of „Трябва да си с …“. */
     vehicles: { car: 'кола', van: 'бус', truck: 'камион', bike: 'мотор', plane: 'самолет' },
@@ -505,6 +507,8 @@ export const TEXT = {
       notInPicture: 'Не се вижда на снимката — приближи се и го хвани в средата',
       reachCar: 'Качи се в кола и се приближи — още не е тръгнала',
       keepUp: 'Не го изпускай!',
+      tooClose: 'Твърде близо — ще те усети!',
+      comeNear: 'Приближи се — още не е тръгнал',
       toStart: 'Застани до съперника и спри',
       count: (n: number): string => `${n}…`,
       go: 'ТРЪГВАЙ!',

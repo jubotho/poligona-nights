@@ -1,6 +1,7 @@
 import type { Game } from '../Game';
 import { M, angleLerp, damp, dist } from '../core/math';
 import type { Rng } from '../core/math';
+import { RUNAWAY, WALKER } from '../data/npcs';
 import type { NpcTypeDef } from '../data/npcs';
 import { POLICE_FROST, getThrower } from '../data/frost';
 import { TEXT } from '../data/text';
@@ -39,6 +40,12 @@ export class Npc extends Entity {
   fleeY = 0;
   fleeTimer = 0;
   fleeTurn = 0;
+  /** A runaway: where they began (their leash is measured from there). A walker: where they are going, and how hard (1: their walk). */
+  homeX = 0;
+  homeY = 0;
+  goalX = 0;
+  goalY = 0;
+  goalPace = 1;
   /** Delay before a nearby panic reaches this pedestrian. */
   alertDelay = -1;
   // police: where they last saw the player
@@ -369,5 +376,34 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     n.state = 'idle';
     const p = g.nearestPlayer(n.x, n.y);
     if (p && dist(n.x, n.y, p.x, p.y) < 12 * M) face(n, p.x, p.y, dt, 5);
+  },
+
+  runaway(n, g, dt) {
+    // from the player whose story they are in, wherever that player is (on foot or in a car)
+    const t = g.slot(n.owner)?.playerTarget();
+    const d = t ? dist(n.x, n.y, t.x, t.y) : Infinity;
+    const spent = dist(n.x, n.y, n.homeX, n.homeY) > RUNAWAY.leash * M;
+    if (t && !spent && d < (n.state === 'flee' ? RUNAWAY.calm : RUNAWAY.scare) * M) {
+      n.fleeX = t.x;
+      n.fleeY = t.y;
+      // `flee` ends by its timer: this one ends by how far the player is
+      n.fleeTimer = 1;
+      flee(n, g, dt);
+      n.state = 'flee';
+      return;
+    }
+    halt(n, dt);
+    n.state = 'idle';
+    if (t && d < 30 * M) face(n, t.x, t.y, dt, 5);
+  },
+
+  walker(n, g, dt) {
+    if (dist(n.x, n.y, n.goalX, n.goalY) < 2 * M) {
+      halt(n, dt);
+      n.state = 'idle';
+      return;
+    }
+    pathTo(n, g, n.goalX, n.goalY, Math.max(n.type.walk, WALKER.least) * n.goalPace * M, dt);
+    n.state = 'walk';
   },
 };

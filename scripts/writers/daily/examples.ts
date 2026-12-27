@@ -63,5 +63,42 @@ export const COLLECT_EXAMPLE = {
   endings: [{ if: 'ran', completeText: 'Три от пет. Едното обаче беше сметката ми за тока, така че не се сърдя.' }],
 };
 
+/** Someone who runs from the player as a game, caught up with on foot, then walked home. */
+export const CATCH_EXAMPLE = {
+  places: { yard: { place: 1, label: 'двора' }, bench: { place: 1, dist: 12, bearing: 45, snap: 'open' }, home: { place: 2, label: 'входа' } },
+  steps: [
+    {
+      type: 'CATCH', tag: 'kolyo', at: '$yard', onFoot: true, text: 'Настигни дядо Кольо в {place} — пеша, той е по чехли',
+      onStart: [
+        { do: 'spawnNpc', tag: 'kolyo', npc: 'pensioner', character: 'dyado_kolyo', at: '$bench' },
+        { do: 'message', from: 'baba_pena', text: 'Кольо пак избяга по чехли, щом чу „време е за хапчетата“. В двора е. Хвани го, ама кротко, че е на осемдесет.' },
+      ],
+      onDone: [{ do: 'follow', tag: 'kolyo' }, { do: 'message', from: 'dyado_kolyo', text: 'Хвана ме! Едно време ме гонеха трима и пак не ме стигаха. Добре, води ме.' }],
+    },
+    { type: 'DELIVER_VEHICLE', withNpc: 'kolyo', at: '$home', radius: 10, text: 'Заведи дядо Кольо до {place}', onDone: [{ do: 'dismiss', tag: 'kolyo' }] },
+  ],
+  completeText: 'Изпи си хапчетата и вика, че утре пак ще бяга. Ти да си наблизо, а?',
+};
+
+/** Someone followed on foot without noticing; noticed or lost, it only ends another way. Then someone who hides. */
+export const SHADOW_EXAMPLE = {
+  places: { door: { place: 1, label: 'блока' }, club: { place: 2, label: 'клуба' }, nook: { place: 2, dist: 25, bearing: 200, snap: 'open' } },
+  talks: { found: { speaker: 'niki', lines: ['Намери ме! Крия се от чичо Гошо, че на табла ми взима всяка игра.'], answer: 'Няма да кажа' } },
+  steps: [
+    {
+      type: 'SHADOW', tag: 'gosho', at: '$club', onFoot: true, radius: 40, text: 'Проследи чичо Гошо, без да те усети — на няколко крачки зад него',
+      onStart: [
+        { do: 'spawnNpc', tag: 'gosho', npc: 'pensioner', character: 'chicho_gosho', at: '$door' },
+        { do: 'message', from: 'lelya_maria', text: 'Гошо всеки следобед „отива до аптеката“ и се връща след два часа. Виж къде ходи. Само да не те усети!' },
+      ],
+      orElse: [{ do: 'note', fact: 'seen' }, { do: 'message', from: 'chicho_gosho', text: 'Виждам те, момче. Мария те праща, нали? Ела, ще ти покажа, само не казвай.' }],
+      onDone: [{ do: 'dismiss', tag: 'gosho' }, { do: 'spawnNpc', tag: 'niki', npc: 'tracksuit', character: 'niki', at: '$nook' }, { do: 'message', from: 'chicho_gosho', text: 'Табла играем, бе! А Ники ми е длъжен реванш и се крие някъде наоколо. Намери го.' }],
+    },
+    { type: 'TALK_TO_NPC', tag: 'niki', dialog: 'found', at: '$nook', hidden: true, clues: ['Не е далеч от клуба', 'Там, където не се вижда от вратата'], text: 'Намери къде се крие Ники' },
+  ],
+  completeText: 'Табла, значи. Два часа! Кажи му, че довечера аз хвърлям заровете.',
+  endings: [{ if: 'seen', completeText: 'Усетил те е, а? Той и мен ме усеща, щом тръгна да му бъркам в джобовете. Важното е, че знам къде ходи.' }],
+};
+
 /** Every one of them, by what it shows. */
-export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE };
+export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE, catch: CATCH_EXAMPLE, shadow: SHADOW_EXAMPLE };

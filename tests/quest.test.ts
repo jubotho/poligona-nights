@@ -924,6 +924,110 @@ describe('a quest that branches', () => {
     expect(ring.marker()).toEqual({ x: 2000, y: 0, radius: 30 * M, kind: 'place' });
   });
 
+  it('CATCH sends them running, counts only on foot and within reach, and then they stand', () => {
+    const qs = made(quest('tag', [{ type: 'CATCH', tag: 'kolyo', text: 'catch him' }, go(1)]));
+    const p = host.player as typeof host.player & { inVehicle?: boolean };
+    host.entities.set('kolyo', { exists: true, alive: true, x: 20 * M, y: 0 });
+    tick(qs);
+    expect(host.actions).toEqual([{ do: 'runAway', tag: 'kolyo' }]);
+    expect(qs.marker()).toEqual({ x: 20 * M, y: 0, radius: 0, kind: 'person' });
+    p.inVehicle = true;
+    p.x = 19 * M;
+    tick(qs);
+    expect(qs.active!.index, 'a car never catches anyone').toBe(0);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.onFoot);
+    p.inVehicle = false;
+    p.x = 17 * M;
+    tick(qs);
+    expect(qs.active!.index).toBe(0);
+    p.x = 18.5 * M;
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 1');
+    expect(host.actions.at(-1)).toEqual({ do: 'stay', tag: 'kolyo' });
+  });
+
+  it('SHADOW sends them walking once the player is near; too near for long they notice, too far for long they are lost', () => {
+    const T = QUEST_TUNING.shadow;
+    const shadow = (extra: object = {}): QuestSystem => {
+      host = new FakeHost();
+      host.entities.set('gosho', { exists: true, alive: true, x: 0, y: 0 });
+      host.player.x = 60 * M;
+      return made(quest('shadow', [{ type: 'SHADOW', tag: 'gosho', at: at(1, 0), text: 'follow him', ...extra }, go(2)], { endings: [{ if: 'seen', completeText: 'he saw you' }] }));
+    };
+    let qs = shadow();
+    tick(qs, 30);
+    expect(host.actions).toEqual([]);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.comeNear);
+    host.player.x = 20 * M;
+    tick(qs);
+    expect(host.actions).toEqual([{ do: 'walk', tag: 'gosho', to: at(1, 0), pace: T.pace }]);
+    // a few steps behind: fine for as long as it takes
+    tick(qs, 60 * 20);
+    expect(qs.active!.index).toBe(0);
+    // on their heels: a warning, then they notice
+    host.player.x = 3 * M;
+    tick(qs, 60);
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.tooClose);
+    tick(qs, 60 * T.seen);
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.noticed });
+    expect(host.actions.at(-1)).toEqual({ do: 'stay', tag: 'gosho' });
+
+    // far behind for longer than it forgives: lost
+    qs = shadow();
+    host.player.x = 20 * M;
+    tick(qs);
+    host.player.x = 90 * M;
+    tick(qs, 60 * (T.lose + 1));
+    expect(host.ended[0]).toMatchObject({ result: 'failed', reason: TEXT.mission.lostPerson });
+
+    // with an orElse, being noticed only ends the step and is noted
+    qs = shadow({ orElse: [{ do: 'note', fact: 'seen' }] });
+    host.player.x = 20 * M;
+    tick(qs);
+    host.player.x = 2 * M;
+    tick(qs, 60 * (T.seen + 1));
+    expect(qs.objectiveText()).toBe('to 2');
+    host.moveTo(2, 0);
+    tick(qs);
+    expect(host.said).toBe('he saw you');
+
+    // kept behind them all the way: done when they arrive
+    qs = shadow();
+    host.player.x = 20 * M;
+    tick(qs);
+    host.entities.set('gosho', { exists: true, alive: true, x: 1000 - M, y: 0 });
+    host.player.x = 1000 - 20 * M;
+    tick(qs);
+    expect(qs.objectiveText()).toBe('to 2');
+    expect(host.said).toBe('');
+  });
+
+  it('a race lost or a car lost from sight is forgiven too, when the step says what happens instead', () => {
+    const qs = made(quest('race', [{ type: 'RACE', tag: 'rival', at: at(1, 0), text: 'race', orElse: [{ do: 'note', fact: 'second' }] }, go(2)], { endings: [{ if: 'second', completeText: 'silver' }] }));
+    host.entities.set('rival', { exists: true, alive: true, x: 0, y: 0, errand: true });
+    const p = host.player as typeof host.player & { vehicleClass?: string };
+    p.vehicleClass = 'car';
+    tick(qs, 60 * (QUEST_TUNING.race.count + 1));
+    expect(qs.active!.started).toBe(true);
+    host.entities.set('rival', { exists: true, alive: true, x: 1000, y: 0, errand: true });
+    tick(qs, 2);
+    expect(qs.active!.facts).toEqual(['second']);
+    expect(qs.objectiveText()).toBe('to 2');
+    expect(questWays(quest('r', [{ type: 'RACE', tag: 'rival', at: at(1, 0), text: '', orElse: [{ do: 'note', fact: 'second' }] }]), {}).ways.map((w) => w.slips)).toEqual([[], [0]]);
+  });
+
+  it('someone who hides: no marker on them, how warm, the clues, and found by talking to them', () => {
+    const qs = made(quest('hide', [{ type: 'TALK_TO_NPC', tag: 'niki', dialog: 'found', at: at(1, 0), hidden: true, clues: ['behind the garages'], text: 'find Niki' }]));
+    host.entities.set('niki', { exists: true, alive: true, x: 1000, y: 0 });
+    tick(qs);
+    expect(qs.marker()).toBeNull();
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.heat[1]);
+    expect(qs.dialogFor('niki')).toBe('found');
+    host.bus.emit('DIALOG_ENDED', { dialog: 'found', outcome: '' });
+    tick(qs);
+    expect(host.ended[0]!.result).toBe('completed');
+  });
+
   it('lists every way through it: the steps played, the answers given, how it ends', () => {
     const { ways, more } = questWays(secret, { ask });
     expect(more).toBe(false);

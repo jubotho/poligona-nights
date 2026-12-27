@@ -79,9 +79,9 @@ export interface ActiveQuest {
   done: boolean;
   /** VISIT_ALL: the stops come to so far (their indices); ASK_ALL: the people asked; COLLECT: one for each thing gathered. */
   visited: number[];
-  /** FOLLOW / RACE: the other car has set off. */
+  /** FOLLOW / RACE: the other car has set off; CATCH / SHADOW: the person has. */
   started: boolean;
-  /** `maxKmh`: seconds over the limit in this stretch, and the strikes so far. */
+  /** `maxKmh`: seconds over the limit in this stretch, and the strikes so far. SHADOW: `over` is the seconds too near. */
   over: number;
   strikes: number;
   /** Extra hint shown under the objective (e.g. "Lose the cops first"). */
@@ -90,6 +90,8 @@ export interface ActiveQuest {
   facts: string[];
   /** The current step's rule was broken and forgiven (`orElse`): it has no clock and no limit any more. */
   eased: boolean;
+  /** The current step was lost and that was forgiven (`orElse`): it is over, whatever its conditions. */
+  lost: boolean;
   /**
    * In a browser of the shared world: where the game server says this step's marker is and
    * what its place is called. The browser holds only the map round its player, so it never
@@ -103,8 +105,13 @@ export interface StepCtx<S extends QuestStepDef = QuestStepDef> {
   host: QuestHost;
   q: ActiveQuest;
   step: S;
-  /** Ends the quest as failed (a car lost from sight, a race lost). */
+  /** Ends the quest as failed (someone else's car taken). */
   fail(reason: string): void;
+  /**
+   * The step is lost (a car lost from sight, a race lost, the one shadowed noticed): what its
+   * `orElse` says happens and the step is over (true), or the quest fails.
+   */
+  lose(reason: string): boolean;
 }
 
 type EventHook<K extends QuestStepType> = { [E in keyof GameEvents]?: (ctx: StepCtx<StepOf<K>>, e: GameEvents[E]) => void };
@@ -128,7 +135,7 @@ export const near = (ctx: StepCtx, x: number, y: number, radiusM: number): boole
   return Math.hypot(p.x - x, p.y - y) <= radiusM * PX_PER_M;
 };
 /** Seconds a step that holds the player still lasts when its data gives none (FOLLOW: lost from sight; RACE: the count). */
-const HOLD: Partial<Record<QuestStepType, number>> = { WAIT_AT: 5, LOOK_AT: 1.5, FOLLOW: QUEST_TUNING.follow.lose, RACE: QUEST_TUNING.race.count };
+const HOLD: Partial<Record<QuestStepType, number>> = { WAIT_AT: 5, LOOK_AT: 1.5, FOLLOW: QUEST_TUNING.follow.lose, RACE: QUEST_TUNING.race.count, SHADOW: QUEST_TUNING.shadow.lose };
 export const holdFor = (step: QuestStepDef): number => step.seconds ?? HOLD[step.type] ?? 0;
 export const tooHot = (ctx: StepCtx): boolean => ctx.step.maxWanted !== undefined && ctx.host.wantedLevel() > ctx.step.maxWanted;
 export const placeMarker = (ctx: StepCtx): QuestMarker | null => {

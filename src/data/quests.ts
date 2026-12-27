@@ -35,6 +35,17 @@ export type QuestStepType =
   /** Get out of the vehicle `tag`: on the ground, or out of a plane in the air under a parachute. */
   | 'LEAVE_VEHICLE'
   /**
+   * Catch up, on foot, with the person `tag`, who runs from the player as a game (`RUNAWAY` in
+   * npcs.ts) until touched; then they stand.
+   */
+  | 'CATCH'
+  /**
+   * Follow the person `tag` on their walk to `at` without being noticed: never nearer than a
+   * few steps for long, never more than `radius` metres behind for `seconds`. Noticed or lost
+   * is the step lost (`orElse`, or the quest fails).
+   */
+  | 'SHADOW'
+  /**
    * Gather every pickup tagged `tag` (several share it: `spawnPickup` with `count`, or one each).
    * The nearest left is marked; with `at` and `search`, only a ring to look in.
    */
@@ -68,7 +79,22 @@ export const QUEST_TUNING = {
   follow: { start: 40, lose: 10, radius: 70 },
   /** RACE: how near the rival the start is (m), the count, and how near its goal it has arrived (m). */
   race: { start: 18, count: 3, arrived: 10 },
+  /** CATCH: how near counts as caught (m), and from how near a player in a car is told to get out. */
+  catch: { reach: 1.8, hint: 25 },
+  /**
+   * SHADOW: how near the player comes before they set off (m), how near is too near and for how
+   * long before they notice (s), how far behind is lost (m) after how long (s), how near
+   * their goal they have arrived (m), and how briskly they walk when the step gives no `pace`.
+   */
+  shadow: { start: 25, near: 7, seen: 2.5, radius: 40, lose: 8, arrived: 3, pace: 1.3 },
 };
+
+/**
+ * Kinds of step that can be lost while they are played: the car followed gets away, the race
+ * is lost, the one shadowed notices. With `orElse` that is done in place of failing and the step
+ * is over.
+ */
+export const LOSABLE: QuestStepType[] = ['FOLLOW', 'RACE', 'SHADOW'];
 
 /**
  * The beacon over the place the player is sent to, in the 3D view: how tall its column of
@@ -105,7 +131,8 @@ interface StepBase {
   /**
    * What breaking this step's own rule does in place of failing the quest: its time (`within`)
    * runs out, or its speed limit is broken once too often. The step then goes on with no clock
-   * and no limit. A `note` here leads to other steps or another ending.
+   * and no limit. On a step that can be lost (`LOSABLE`), what losing it does: the step is then
+   * over. A `note` here leads to other steps or another ending.
    */
   orElse?: StepAction[];
 }
@@ -167,8 +194,8 @@ type Takes<Must extends keyof KindFields = never, May extends keyof KindFields =
 interface StepTakes {
   /** Somewhere, or only so high or so low (a take-off), which has no place to arrive at. */
   GO_TO_LOCATION: Takes<'at', 'radius' | 'tag' | 'inVehicle' | 'maxWanted' | 'hidden' | 'clues'> | (Takes & ({ above: number } | { below: number }));
-  /** `at` only names the place in its line: the marker is the person. */
-  TALK_TO_NPC: Takes<'tag' | 'dialog', 'at'>;
+  /** `at` only names the place in its line: the marker is the person. With `hidden` they hide near `at`: no marker, how warm, the clues. */
+  TALK_TO_NPC: Takes<'tag' | 'dialog', 'at' | 'hidden' | 'clues'>;
   /** One car, or any of a type. */
   STEAL_VEHICLE: Takes<'tag', 'vehicleType' | 'at' | 'radius' | 'search'> | Takes<'vehicleType', 'tag' | 'at' | 'radius' | 'search'>;
   LOSE_WANTED_LEVEL: Takes;
@@ -185,6 +212,9 @@ interface StepTakes {
   WRECK_VEHICLE: Takes<'tag'>;
   LEAVE_VEHICLE: Takes<'tag'>;
   COLLECT: Takes<'tag', 'at' | 'radius' | 'search'>;
+  /** `at` only names the place in its line. */
+  CATCH: Takes<'tag', 'at'>;
+  SHADOW: Takes<'tag' | 'at', 'radius' | 'seconds' | 'pace'>;
   /** `at` only names the place in its line: the markers are the people. */
   ASK_ALL: Takes<'people', 'at'>;
   CHOOSE_ONE: Takes<'people', 'at'>;

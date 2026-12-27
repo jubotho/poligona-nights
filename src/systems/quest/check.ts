@@ -1,5 +1,6 @@
 import { CHARACTER_BY_ID } from '../../data/characters';
 import type { DialogTree } from '../../data/dialogs';
+import { LOSABLE } from '../../data/quests';
 import type { QuestDef, QuestStepDef, QuestStepType, StepAction } from '../../data/quests';
 import { VEHICLE_BY_ID } from '../../data/vehicles';
 import { factsRead, questWays } from './ways';
@@ -32,6 +33,8 @@ export const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[]
   ASK_ALL: { needs: [['people']] },
   CHOOSE_ONE: { needs: [['people']] },
   COLLECT: { needs: [['tag']], tag: 'pickup' },
+  CATCH: { needs: [['tag']], tag: 'person' },
+  SHADOW: { needs: [['at'], ['tag']], tag: 'person' },
 };
 
 /** Said at all: not left out, not an empty text or list, not zero. */
@@ -88,6 +91,9 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
             things.set(a.tag, 'pickup');
             break;
           case 'follow':
+          case 'runAway':
+          case 'walk':
+          case 'stay':
           case 'dismiss':
             known(a.do, a.tag, 'person');
             break;
@@ -123,7 +129,7 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
     // each is told apart by their tag and by their talk
     if (s.people && (new Set(s.people.map((p) => p.tag)).size < s.people.length || new Set(s.people.map((p) => p.dialog)).size < s.people.length)) say('two of its people share a tag or a dialog');
     if (s.type === 'CHOOSE_ONE' && s.people?.length === 1) say('nobody to choose between: two people or more');
-    if (s.orElse && s.within === undefined && s.maxKmh === undefined) say('orElse with no rule to break: it needs within or maxKmh');
+    if (s.orElse && s.within === undefined && s.maxKmh === undefined && !LOSABLE.includes(s.type)) say('orElse with no rule to break: it needs within or maxKmh, or a kind of step that can be lost');
     act(s.onDone, played.done);
   }
 }

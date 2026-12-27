@@ -1,5 +1,6 @@
 import type { Action } from '../../data/actions';
 import type { DialogTree } from '../../data/dialogs';
+import { LOSABLE } from '../../data/quests';
 import type { QuestDef, QuestStepDef, StepAction } from '../../data/quests';
 
 /**
@@ -102,7 +103,7 @@ export function questWays(q: QuestDef, dialogs: Record<string, DialogTree>, most
     for (const [broke, carried] of loads) {
       const start = notes(step.onStart, carried);
       const rules: [boolean, string[]][] = [[false, start]];
-      if (step.orElse && (step.within !== undefined || step.maxKmh !== undefined)) rules.push([true, notes(step.orElse, start)]);
+      if (step.orElse && (step.within !== undefined || step.maxKmh !== undefined || LOSABLE.includes(step.type))) rules.push([true, notes(step.orElse, start)]);
       for (const [slipped, begun] of rules) {
         for (const r of talked(step, dialogs, begun)) {
           const done = notes(step.onDone, r.facts);
