@@ -18,7 +18,7 @@ import { WorldMap } from '../src/world/WorldMap';
 import { DailyIssues } from '../server/dailyIssues';
 import { BRANCH_EXAMPLE, COLLECT_EXAMPLE, EXAMPLES, RECALL_EXAMPLE } from '../scripts/writers/daily/examples';
 import { City } from '../scripts/writers/daily/city';
-import { toIssue } from '../scripts/writers/daily/draft';
+import { kindsOf, mended, toIssue } from '../scripts/writers/daily/draft';
 import { playThrough } from '../scripts/writers/daily/play';
 import { branching, yesterdayList } from '../scripts/writers/daily/write';
 import { questWays } from '../src/systems/quest/ways';
@@ -185,6 +185,30 @@ describe('what the writer hands in', () => {
     issue!.missions[0]!.quest.title = 'Go {place}';
     issue!.missions[1]!.quest.completeText = 'Ето ти бира!';
     expect(wordProblems(issue!).join('\n')).toMatch(/Latin[\s\S]*бира/);
+  });
+
+  it('is mended by handing in only what changes: a mission takes the place of the one of its kind, the rest and the city stay', () => {
+    const face = { title: 'Да стоплим София', text: 'Всяка мисия е една топла стая.', doneText: 'Стоплихме я!' };
+    const first = mended({ missions: [] }, { missions: all(), city: face });
+    expect(toIssue(first.missions, '2027-01-05', news, city).problems).toEqual([]);
+    // only the quick one again, with another title: the other four and the city are as they were
+    const second = mended(first, { missions: [{ ...draft('quick', 1), title: 'Нова' }] });
+    const { issue, problems } = toIssue(second.missions, '2027-01-05', news, city);
+    expect(problems).toEqual([]);
+    expect(issue!.missions.map((m) => m.quest.title)).toEqual(['Нова', 'Мисия', 'Мисия', 'Мисия', 'Мисия']);
+    expect(second.city).toBe(face);
+    expect(kindsOf({ missions: [draft('quick', 1)] })).toBe('quick');
+    // the city alone, and a mission with no kind of its own, which is told and never kept
+    const third = mended(second, { city: { ...face, title: 'Да светне София' }, missions: [{ ...draft('quick', 1), kind: 'small' }] });
+    expect((third.city as typeof face).title).toBe('Да светне София');
+    expect(toIssue(third.missions, '2027-01-05', news, city).problems.join('\n')).toMatch(/kind is one of/);
+    expect(kindsOf({ missions: [{ kind: 'small' }], city: face })).toBe('?, city');
+    const fourth = mended(third, {});
+    expect((fourth.missions as unknown[]).length).toBe(5);
+    expect(toIssue(fourth.missions, '2027-01-05', news, city).issue!.missions[0]!.quest.title).toBe('Нова');
+    // the first time all five are needed, and what is no list is said so
+    expect(toIssue(mended({ missions: [] }, { missions: all().slice(0, 2) }).missions, '2027-01-05', news, city).problems.join('\n')).toMatch(/one of each kind/);
+    expect(toIssue(mended(first, { missions: 'the same' }).missions, '2027-01-05', news, city).problems).toEqual(['missions: a list']);
   });
 });
 
