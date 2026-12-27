@@ -14,7 +14,8 @@ const GOLD = '#ffd34d';
  * any order, each paid once. A mission is a quest like a street job's: offered to `quests`
  * as it starts, forgotten when it ends. What they did of this issue is one flag of the save
  * (`<date>:<kind>,<kind>`), so it does not grow with the issues; the stamps earned are kept
- * by date in `stats.seen` (`stamp`, `goldStamp`). A browser of the shared world only reads
+ * by date in `stats.seen` (`stamp`, `goldStamp`). How each mission ended is remembered
+ * (`QuestDef.remembered`), so a later issue may recall it. A browser of the shared world only reads
  * both: its choices go to the server as intents (`playDaily`, `dropDaily`).
  *
  * The paper leads: as the player comes in it starts the first mission left, after each one
@@ -178,7 +179,7 @@ export class DailyPaper {
     const m = this.issue.missions.find((o) => o.kind === kind);
     const state = this.stateOf(kind);
     if (!m || s.state === 'menu' || !this.free || (state !== 'open' && !(state === 'playing' && !s.quests.active))) return false;
-    s.quests.offer({ ...m.quest, yields: true });
+    s.quests.offer({ ...m.quest, yields: true, remembered: true });
     for (const d of m.dialogs ?? []) s.dialog.add(d);
     if (s.story.begin(m.quest.id, led)) {
       this.next = kind;

@@ -233,7 +233,9 @@ export class QuestSystem {
     if (this.active) this.fail('');
     this.active = {
       def, index: 0, timer: 0, left: def.limit ?? Infinity, legLeft: Infinity, knocks: 0, warn: 0, warnText: '',
-      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, facts: [], eased: false, lost: false,
+      stepTime: 0, done: false, hint: '', visited: [], started: false, over: 0, strikes: 0, eased: false, lost: false,
+      // what they did before is noted from the start
+      facts: Object.entries(def.recalls ?? {}).flatMap(([fact, key]) => (this.host.remembers(key) ? [fact] : [])),
     };
     this.host.bus.emit('QUEST_STARTED', { quest: id });
     this.enterStep();
@@ -348,6 +350,7 @@ export class QuestSystem {
     if (this.story(q.def.id)) this.completed.add(q.def.id);
     this.jobs.delete(q.def.id);
     this.bonus.delete(q.def.id);
+    if (q.def.remembered) this.host.remember(q.def.id, ending?.if ?? '');
     this.host.questEnded(q.def, 'completed', reward, '', ending?.completeText ?? q.def.completeText);
     this.host.bus.emit('QUEST_COMPLETED', { quest: q.def.id, reward, ending: ending?.if ?? '' });
   }

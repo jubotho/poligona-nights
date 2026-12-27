@@ -2,6 +2,7 @@ import type { Action } from '../../data/actions';
 import type { DialogTree } from '../../data/dialogs';
 import { LOSABLE } from '../../data/quests';
 import type { QuestDef, QuestStepDef, StepAction } from '../../data/quests';
+import { recallSets } from './memory';
 
 /**
  * THE WAYS THROUGH A QUEST. A quest branches by what is noted in it (`{ do: 'note' }`): an
@@ -21,6 +22,8 @@ export interface QuestWay {
   slips: number[];
   /** The fragile load broke, and that was forgiven. */
   broke: boolean;
+  /** What the player did before, noted as it began (`QuestDef.recalls`). */
+  recalled: string[];
   /** Everything noted by its end. */
   facts: string[];
   /** The ending it comes to: its `if`, or '' for the plain one. */
@@ -113,12 +116,14 @@ export function questWays(q: QuestDef, dialogs: Record<string, DialogTree>, most
             who: r.who === undefined ? way.who : { ...way.who, [i]: r.who },
             slips: slipped ? [...way.slips, i] : way.slips,
             broke,
+            recalled: way.recalled,
           });
         }
       }
     }
   };
-  walk(0, [], { steps: [], picks: {}, who: {}, slips: [], broke: false });
+  // with nothing remembered first: that is the quest most players get
+  for (const recalled of recallSets(q.recalls)) walk(0, recalled, { steps: [], picks: {}, who: {}, slips: [], broke: false, recalled });
   return { ways, more };
 }
 

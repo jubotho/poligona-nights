@@ -16,7 +16,11 @@ import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
 import type { QuestHost, TaggedState } from '../systems/QuestSystem';
 import type { AnchorSpec, ResolvedAnchor } from '../world/WorldMap';
+import { remembering, remembers } from '../systems/quest/memory';
 import { runAction, stepOut } from './Actions';
+
+/** The save's flag that holds what the player did before (`systems/quest/memory.ts`). */
+const MEMORY = 'questMemory';
 
 /** What kind of thing a vehicle is, for a step that asks to be driven in one (`by`). */
 export const vehicleClass = (def: VehicleDef): VehicleClass => vehicleProfile(def).questClass;
@@ -85,6 +89,12 @@ export class StoryHost implements QuestHost, DialogHost {
     const s = this.s;
     if (!tag) return [];
     return s.g.pickups.flatMap((pk) => (pk.tag === tag && ownedBy(pk, s) && pk.active ? [{ exists: true, alive: true, x: pk.x, y: pk.y }] : []));
+  }
+  remembers(key: string): boolean {
+    return remembers(this.s.flags[MEMORY], key);
+  }
+  remember(id: string, ending: string): void {
+    this.s.flags[MEMORY] = remembering(this.s.flags[MEMORY], id, ending);
   }
   passengerTags(): string[] {
     return (this.s.driving?.passengers ?? []).filter((n) => n.alive).map((n) => n.tag);
