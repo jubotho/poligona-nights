@@ -11,7 +11,7 @@ import type { News } from './feeds';
 export const BRANCHING = { least: 2, ways: 6 };
 
 /** The longest of each line the player reads (characters). */
-export const LENGTH = { headline: 72, title: 24, tagline: 72, objective: 95, message: 210, ending: 210, talk: 210, answer: 24, clue: 70, label: 40, cityTitle: 36, cityText: 100 };
+export const LENGTH = { headline: 72, title: 24, tagline: 72, objective: 95, message: 210, ending: 210, talk: 210, answer: 24, clue: 70, label: 40, cityTitle: 36, cityText: 72 };
 
 /** What the owner decided no story may come from, and what none may hold. Writer and editor are held to the same. */
 const NEVER = `- Never a mission from: a death, an injury, an illness, a crime with a victim, a fire or crash that hurt someone, war, politics (parties, elections, ministers, mayors, protests, court cases), religion as a dispute, a person's private life, a child in trouble, a missing person. If a headline only brushes these, leave it.
