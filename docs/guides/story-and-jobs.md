@@ -16,7 +16,11 @@ Missions and jobs run on the same machine (`QuestSystem`) with the same steps an
 Before adding code, read `QuestStepDef`: a condition (`onFoot`, `by`, `within`, `maxKmh`,
 `hidden`…) on an existing step often does it. Something carried on foot that must not be
 run with is `onFoot` with `maxKmh: 14` (a walk is 12 km/h, a run 24), and things to gather are
-`COLLECT`: `COLLECT_EXAMPLE` in `scripts/writers/daily/examples.ts` has both.
+`COLLECT`: `COLLECT_EXAMPLE` in `scripts/writers/daily/examples.ts` has both. Someone who runs
+off as a game and is caught up with on foot is `CATCH`, someone followed unnoticed on their walk
+is `SHADOW` (always with an `orElse`: noticed or lost is a turn of the story), and someone who
+hides is `TALK_TO_NPC` with `hidden` and `clues`: `CATCH_EXAMPLE` and `SHADOW_EXAMPLE` there.
+Nobody is chased in earnest: being caught ends in a laugh.
 
 ## A story mission
 
