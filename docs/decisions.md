@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**Food is strong, and shopping is a press a thing.** The owner, after trying the supermarkets: "банан -
+скок х4", "ябълка - бягане 100% по-бързо", "Енергийна напитка - бягаш 200% по-бързо, после си
+по-бавен", and "трябва да мога да купувам предмети по-бързо от магазина, сега за да купя 5 неща са
+сума ти кликовеи текстове". So the jump is 4 times as high and the running 2 and 3 times as fast (two
+of them together: the faster one, never multiplied), and every shop is a shelf that stays open: a
+press buys one, the seller's words are never waited for. Only a car, a repair and the insurance are
+handed over with a word first, so a press too many does not buy them twice (Claude's choice).
+
 **The game has a Discord, and its news go there by themselves.** The owner made the server
 "poligona.net" on a friend's advice, "в който да се коментират неща и да си лафим и да пиша какво
 е новото", and said yes to both offers: what is new goes into its channel `#новини` once a day in

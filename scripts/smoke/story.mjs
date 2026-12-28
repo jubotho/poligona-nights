@@ -106,7 +106,14 @@ export async function story(ctx) {
   const prizes0 = await prizes();
   // each key waits for the game to take it (headless frames can be slow)
   const ready = () => until(() => window.__me.dialog.awaitingChoice);
-  // talks on (Space) until the answer whose label starts with `label` is offered, then presses its number
+  // a click on the answer of that number (0 first), where it is drawn
+  const clickChoice = async (n) => {
+    await until((n) => window.__me.dialog.awaitingChoice && !!window.__me.ui.choiceRects[n], 10000, n);
+    const r = await game((n) => window.__me.ui.choiceRects[n], n);
+    if (!r) throw new Error(`no answer ${n} on the screen`);
+    await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+  };
+  // talks on (Space) until the answer whose label starts with `label` is offered, then clicks it on the shelf
   const pick = async (label) => {
     const find = () => game((label) => (window.__me.dialog.awaitingChoice ? window.__me.dialog.choices.findIndex((c) => c.label.startsWith(label)) + 1 : 0), label);
     let n = await find();
@@ -116,14 +123,11 @@ export async function story(ctx) {
       n = await find();
     }
     if (n < 1) throw new Error(`no answer «${label}»`);
-    await page.keyboard.press(String(n));
+    await clickChoice(n - 1);
   };
-  await page.keyboard.press('Space');
   await ready();
   await pick('Животи');
   await until(() => window.__me.dialog.nodeId === 'g_lives');
-  await page.keyboard.press('Space');
-  await ready();
   await pick('Аптечка');
   await until(() => window.__me.player.health === 100);
   const bought = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
@@ -133,8 +137,6 @@ export async function story(ctx) {
   await game(() => { window.__me.player.cash = 20000; });
   await pick('Спортни коли');
   await until(() => window.__me.dialog.nodeId === 'g_sport');
-  await page.keyboard.press('Space');
-  await ready();
   const sports = await game(() => window.__me.dialog.choices.filter((c) => c.price).map((c) => c.label));
   await pick(sports[0]);
   await until(() => window.__me.player.cash < 20000);
@@ -144,8 +146,6 @@ export async function story(ctx) {
   const toBlasters = async () => {
     await pick('Ледени бластери');
     await until(() => window.__me.dialog.nodeId === 'g_frost');
-    await page.keyboard.press('Space');
-    await ready();
   };
   await toBlasters();
   // (one they have not got yet: the steps before this one may have given them some)
@@ -157,23 +157,16 @@ export async function story(ctx) {
   once.prizes = await prizes();
   await toBlasters();
   await pick(blaster);
-  await until(() => window.__me.dialog.nodeId === 'owned');
+  await until(() => window.__me.dialog.nodeId === 'owned_frost');
   const twice = await game(() => ({ node: window.__me.dialog.nodeId, cash: window.__me.player.cash, owned: window.__me.arsenal.owned.join() }));
   twice.prizes = await prizes();
   check(
     'a frost blaster is sold once: asked for again, the seller says they have it and the money stays',
-    !!blaster && once.owned.split(',').length === had + 1 && once.owned.endsWith(`,${once.held}`) && twice.node === 'owned' && twice.cash - once.cash === twice.prizes - once.prizes && twice.owned === once.owned,
+    !!blaster && once.owned.split(',').length === had + 1 && once.owned.endsWith(`,${once.held}`) && twice.node === 'owned_frost' && twice.cash - once.cash === twice.prizes - once.prizes && twice.owned === once.owned,
     JSON.stringify({ blaster, had, once, twice }),
   );
-  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
-    await page.keyboard.press('Space');
-    await play(150);
-    if (await game(() => window.__me.dialog.awaitingChoice)) {
-      // «Довиждане» is the last answer at the counter
-      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
-      await play(150);
-    }
-  }
+  // F closes the shelf as it opened it
+  await page.keyboard.press('f');
   await until(() => !window.__me.dialog.active);
   await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
   await steps(3);
@@ -253,24 +246,11 @@ export async function story(ctx) {
   await shot('3c-diner');
   const cash1 = await game(() => window.__me.player.cash);
   const prizes1 = await prizes();
-  await page.keyboard.press('Space');
-  await until(() => window.__me.dialog.awaitingChoice);
-  await page.keyboard.press('5');
-  await until(() => window.__me.dialog.nodeId === 'g_desserts');
-  await page.keyboard.press('Space');
-  await until(() => window.__me.dialog.awaitingChoice);
-  await page.keyboard.press('1');
+  await clickChoice(await game(() => window.__me.dialog.choices.findIndex((c) => c.next === 'got_cone')));
   await until(() => window.__me.player.health > 50);
   const ate = await game(() => ({ hp: window.__me.player.health, cash: window.__me.player.cash }));
   check('orders at the till: a cone for $2, a little health', ate.hp > 50 && ate.cash === cash1 - 2 + ((await prizes()) - prizes1), JSON.stringify({ cash1, ...ate }));
-  for (let i = 0; i < 12 && (await game(() => window.__me.dialog.active)); i++) {
-    await page.keyboard.press('Space');
-    await play(150);
-    if (await game(() => window.__me.dialog.awaitingChoice)) {
-      await page.keyboard.press(String(await game(() => window.__me.dialog.choices.length)));
-      await play(150);
-    }
-  }
+  await page.keyboard.press('f');
   await until(() => !window.__me.dialog.active);
   await game(() => { const g = window.__game, me = window.__me, r = me.indoors.here; me.player.place(r.inside.x, r.inside.y, r.inside.angle + Math.PI); });
   await steps(3);
@@ -295,17 +275,20 @@ export async function story(ctx) {
   await shot('3d-supermarket');
   await page.keyboard.press('f');
   await until(() => window.__me.dialog.active);
-  for (const node of ['g_fruit', 'got_banana']) {
-    await page.keyboard.press('Space');
-    await until(() => window.__me.dialog.awaitingChoice);
+  // three of them, a press each: the shop adds a food of its own (`MARKET.gift`)
+  for (let n = 1; n <= 3; n++) {
     await page.keyboard.press('1');
-    await until((n) => window.__me.dialog.nodeId === n, 5000, node);
+    await until((n) => window.__me.inventory.count('banana') >= n, 5000, n);
   }
+  await shot('3d-shelf');
   const inBag = await game(() => window.__me.inventory.count('banana'));
+  const foods = await game(() => window.__me.inventory.of('food').reduce((n, i) => n + window.__me.inventory.count(i.id), 0));
   await game(() => {
     const me = window.__me;
     me.dialog.end();
     me.indoors.exit();
+    // the gift would be the next bite: only the bananas stay
+    for (const i of me.inventory.of('food')) if (i.id !== 'banana') me.inventory.take(i.id, me.inventory.count(i.id));
   });
   await steps(3);
   await page.keyboard.press('x');
@@ -317,9 +300,9 @@ export async function story(ctx) {
   await page.keyboard.press('x');
   await until(() => window.__game.ice.list.some((p) => p.peel));
   check(
-    'a supermarket: a banana bought at the till, X eats it outside and jumps higher, X again throws the peel behind',
-    inBag >= 1 && fed.active === 'banana' && fed.told === 'banana' && fed.jump > 1.5 && fed.peels >= 1 && (await game(() => window.__game.ice.list.some((p) => p.peel))),
-    JSON.stringify({ inBag, ...fed }),
+    'a supermarket: three bananas are three presses at the till and bring a gift, X eats it outside and jumps higher, X again throws the peel behind',
+    inBag >= 3 && foods === 4 && fed.active === 'banana' && fed.told === 'banana' && fed.jump === 4 && fed.peels >= 1 && (await game(() => window.__game.ice.list.some((p) => p.peel))),
+    JSON.stringify({ inBag, foods, ...fed }),
   );
   // what comes after starts with nothing eaten
   await game(() => { window.__me.eating.reset(); window.__game.ice.list.length = 0; });

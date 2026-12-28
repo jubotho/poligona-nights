@@ -14,7 +14,7 @@ import type { ShopDef } from '../src/data/shops';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
-import { allDialogs, shopDialog, shopDialogId } from '../src/systems/shopDialog';
+import { ONE_SHELF, allDialogs, shopDialog, shopDialogId } from '../src/systems/shopDialog';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { collideInRoom, footprint, placeRoom, roomBox, roomToWorld, worldToRoom } from '../src/world/RoomPlacement';
@@ -25,7 +25,7 @@ const inside = (r: { x0: number; z0: number; x1: number; z1: number }, x: number
 
 /** A shop and a room of the tests' own, so the engine is checked whatever the game's content is. */
 const SHOP: ShopDef = {
-  id: 'test', seller: 'andy', greeting: 'Hi', again: 'More?', poor: 'No money', bye: 'Bye',
+  id: 'test', seller: 'andy', greeting: 'Hi', poor: 'No money', bye: 'Bye',
   groups: [{ id: 'cars', label: 'Cars', line: 'Which?' }, { id: 'lives', label: 'Lives', line: 'Here' }],
   items: [
     { id: 'kit', group: 'lives', label: 'Kit', price: 100, action: { do: 'heal', amount: 100 }, line: 'There' },
@@ -82,9 +82,8 @@ describe('Interiors and shops (data)', () => {
       const groups = new Set(shop.groups.map((g) => g.id));
       for (const g of shop.groups) {
         const n = shop.items.filter((it) => it.group === g.id).length;
-        // the items plus «back» must fit the number keys
         expect(n, `${shop.id}.${g.id} items`).toBeGreaterThan(0);
-        expect(n, `${shop.id}.${g.id} items`).toBeLessThanOrEqual(8);
+        expect(n, `${shop.id}.${g.id} items on one shelf`).toBeLessThanOrEqual(ONE_SHELF);
       }
       for (const it of shop.items) {
         expect(groups.has(it.group), `${it.id} counter`).toBe(true);
@@ -142,71 +141,71 @@ describe('Buying at a counter', () => {
   const shop = SHOP;
   const tree = shopDialog(shop);
   const item = shop.items[0]!;
-  const groupIndex = shop.groups.findIndex((g) => g.id === item.group);
-  const itemIndex = shop.items.filter((it) => it.group === item.group).indexOf(item);
-  const open = (host: Host): DialogSystem => {
+  const at = (id: string): number => shop.items.findIndex((it) => it.id === id);
+  const coat = shop.items[at('coat')]!;
+  const open = (cash: number): { host: Host; d: DialogSystem } => {
+    const host = new Host();
+    host.cash = cash;
     const d = new DialogSystem(host, { [tree.id]: tree });
     d.start(tree.id);
-    d.advance(); // finish typing the greeting
-    expect(d.choose(groupIndex)).toBe(true);
-    d.advance();
-    return d;
+    return { host, d };
   };
 
-  it('takes the money and hands it over', () => {
-    const host = new Host();
-    host.cash = item.price + 5;
-    const d = open(host);
-    expect(d.choose(itemIndex)).toBe(true);
+  it('has everything on the shelf at once: five things are five presses, no word waited for', () => {
+    const { host, d } = open(item.price * 5 + 5);
+    for (let i = 0; i < 5; i++) {
+      expect(d.awaitingChoice).toBe(true);
+      expect(d.choose(at(item.id))).toBe(true);
+      expect(d.visibleText).toBe(item.line);
+    }
     expect(host.cash).toBe(5);
-    expect(host.bought).toEqual([item.action]);
-    expect(d.nodeId).toBe('got_' + item.id);
+    expect(host.bought).toEqual(Array(5).fill(item.action));
+    // goodbye is the last answer, and nothing is waited for after it either
+    expect(d.choose(d.choices.length - 1)).toBe(true);
+    expect(d.active).toBe(false);
+  });
+
+  it('hands over a car with a word first: a press too many does not buy it twice', () => {
+    const car = shop.items[at('golf')]!;
+    const { host, d } = open(car.price * 2);
+    expect(d.choose(at('golf'))).toBe(true);
+    expect(d.choose(at('golf'))).toBe(false);
+    expect(host.cash).toBe(car.price);
+    d.advance();
+    d.advance();
+    expect(d.awaitingChoice).toBe(true);
   });
 
   it('sells a thing to keep once: asked again, the money stays and the seller says they have it', () => {
-    const coat = shop.items.find((it) => it.action.do === 'giveItem')!;
-    const at = shop.items.filter((it) => it.group === coat.group).indexOf(coat);
-    /** From what the seller said after a choice, back to the counter that holds it. */
-    const again = (d: DialogSystem): void => {
-      d.advance();
-      d.advance();
-      expect(d.nodeId).toBe('again');
-      d.advance();
-      expect(d.choose(groupIndex)).toBe(true);
-      d.advance();
-    };
-    const host = new Host();
-    host.cash = coat.price * 3;
-    const d = open(host);
-    expect(d.choices[at]!.item).toBe('jacket');
-    expect(d.choose(at)).toBe(true);
+    const { host, d } = open(coat.price * 3);
+    expect(d.choices[at('coat')]!.item).toBe('jacket');
+    expect(d.choose(at('coat'))).toBe(true);
     expect(host.cash).toBe(coat.price * 2);
-    expect(host.bought).toEqual([coat.action]);
-    // theirs now: back at the counter it is not sold again
     host.has.push('jacket');
-    again(d);
-    expect(d.choose(at)).toBe(true);
-    expect(d.nodeId).toBe('owned');
+    expect(d.choose(at('coat'))).toBe(true);
+    expect(d.nodeId).toBe('owned_all');
     expect(host.cash).toBe(coat.price * 2);
     expect(host.bought).toEqual([coat.action]);
-    // what is no thing to keep is sold as often as asked
-    again(d);
-    expect(d.choose(itemIndex)).toBe(true);
-    expect(d.nodeId).toBe('got_' + item.id);
-    expect(host.cash).toBe(coat.price * 2 - item.price);
   });
 
-  it('sells nothing when the money is short', () => {
-    const host = new Host();
-    host.cash = item.price - 1;
-    const d = open(host);
-    expect(d.choose(itemIndex)).toBe(true);
+  it('sells nothing when the money is short, and the shelf stays', () => {
+    const { host, d } = open(item.price - 1);
+    expect(d.choose(at(item.id))).toBe(true);
     expect(host.cash).toBe(item.price - 1);
     expect(host.bought).toEqual([]);
-    expect(d.nodeId).toBe('poor');
-    d.advance();
-    d.advance();
-    expect(d.nodeId).toBe('again');
+    expect(d.nodeId).toBe('poor_all');
+    expect(d.awaitingChoice).toBe(true);
+  });
+
+  it('of many things has a shelf for each counter, the others a press away', () => {
+    const many = shopDialog({ ...shop, items: [...Array(ONE_SHELF + 1).keys()].map((n) => ({ ...item, id: `kit${n}`, group: n % 2 ? 'cars' : 'lives' })) });
+    const d = new DialogSystem(new Host(), { [many.id]: many });
+    d.start(many.id);
+    const tabs = (): string[] => d.choices.filter((c) => !c.price && c.tone === 'ask').map((c) => (c.here ? `[${c.label}]` : c.label));
+    expect(tabs()).toEqual(['[Cars]', 'Lives']);
+    d.choose(d.choices.findIndex((c) => c.label === 'Lives'));
+    expect(tabs()).toEqual(['Cars', '[Lives]']);
+    expect(d.visibleText).toBe('Here');
   });
 });
 

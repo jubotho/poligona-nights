@@ -91,7 +91,8 @@ export class DialogSystem {
     }
     this.nodeId = nodeId;
     this.node = node;
-    this.shown = 0;
+    // (a shelf's words are not waited for: one thing after another is bought)
+    this.shown = node.shelf ? node.text.length : 0;
     this.blipAt = 0;
     this.hover = -1;
     for (const fx of node.effects ?? []) this.apply(fx);

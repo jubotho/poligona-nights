@@ -192,13 +192,11 @@ describe('the inventory in the game', () => {
     const ask = (id: string): string => {
       const it = shop.items.find((o) => o.id === id)!;
       if (!d.active) d.start(shopDialogId(shop.id));
-      d.advance();
-      expect(d.choose(shop.groups.findIndex((gr) => gr.id === it.group))).toBe(true);
-      d.advance();
-      expect(d.choose(shop.items.filter((o) => o.group === it.group).indexOf(it))).toBe(true);
-      const said = d.nodeId;
-      d.advance();
-      d.advance();
+      // (a counter is a press away; a word before the shelf comes back is gone past)
+      while (!d.awaitingChoice) d.advance();
+      expect(d.choose(d.choices.findIndex((c) => c.next === 'g_' + it.group))).toBe(true);
+      expect(d.choose(d.choices.findIndex((c) => c.next === 'got_' + it.id))).toBe(true);
+      const said = d.nodeId.replace(new RegExp(`_${it.group}$`), '');
       return said;
     };
     s.player.cash = 10000;
