@@ -4,7 +4,8 @@
 # characters), e.g. "Ново: Колите на задна скорост са по-бързи." Every task is told
 # so, also one nobody playing sees, and goes to the game's Viber and Discord as it is deployed; "Ново: -" is
 # only for a commit whose task another commit of its branch tells. After each line comes
-# "Подробно:", the same told whole for the news in Discord and Viber (at most 600 characters). The start screen lists the
+# "Подробно:", the same told whole for the news in Discord and Viber (at most 450 characters, so it fits under
+# its picture), and once "Картинка:", the scene of that picture (scripts/whatsnew/picture.ts). The start screen lists the
 # newest five (scripts/whatsnew/log.ts, src/data/whatsNew.ts). Merges need none.
 msg="$1"
 [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
@@ -27,6 +28,11 @@ if [ -n "$bare" ]; then
   printf '%s\n' "$bare" >&2
   exit 1
 fi
+if printf '%s\n' "$lines" | grep -qvE '^Ново:[[:space:]]*[-—]?[[:space:]]*$' && ! grep -qE '^Картинка:[[:space:]]*[^[:space:]]' "$msg"; then
+  echo "commit-msg: write a line 'Картинка: <the scene of its picture, in English>': the place, the camera," >&2
+  echo "            and the news as a visual joke; never the scene of an earlier one. Try it: npm run news-picture -- \"<scene>\"" >&2
+  exit 1
+fi
 long=$(printf '%s\n' "$lines" | while IFS= read -r l; do
   t=${l#Ново:}
   [ "$(printf '%s' "$t" | LC_ALL=en_US.UTF-8 wc -m)" -gt 71 ] && printf '%s\n' "$t"
@@ -37,10 +43,10 @@ if [ -n "$long" ]; then
   exit 1
 fi
 wordy=$(grep -E '^Подробно:' "$msg" | while IFS= read -r l; do
-  [ "$(printf '%s' "${l#Подробно:}" | LC_ALL=en_US.UTF-8 wc -m)" -gt 601 ] && printf '%s\n' "$l"
+  [ "$(printf '%s' "${l#Подробно:}" | LC_ALL=en_US.UTF-8 wc -m)" -gt 451 ] && printf '%s\n' "$l"
 done)
 if [ -n "$wordy" ]; then
-  echo "commit-msg: keep each 'Подробно:' under 600 characters:" >&2
+  echo "commit-msg: keep each 'Подробно:' under 450 characters:" >&2
   printf '%s\n' "$wordy" >&2
   exit 1
 fi

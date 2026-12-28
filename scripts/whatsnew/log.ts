@@ -16,12 +16,16 @@ export interface Version {
   items: string[];
   /** Each item told whole, in the same order ('' where nothing more was said); absent: none was. */
   more?: string[];
+  /** The scene of the picture that goes with it outside the game (`picture.ts`). */
+  scene?: string;
 }
 
 /** The word a line of what's new begins with. */
 export const NEW_LINE = /^Ново:\s*(.*)$/;
 /** And the line that tells the one before it whole. */
 export const MORE_LINE = /^Подробно:\s*(.*)$/;
+/** And the scene of the version's picture. */
+export const SCENE_LINE = /^Картинка:\s*(.*)$/;
 
 /** Commits as `git log --format=%h%x1f%cI%x1f%B%x1e` writes them, newest first, into versions (those with something to tell). */
 export function parseLog(log: string): Version[] {
@@ -31,7 +35,9 @@ export function parseLog(log: string): Version[] {
     if (!id || !at || body === undefined) continue;
     const items: string[] = [],
       more: string[] = [];
+    let scene = '';
     for (const line of body.split('\n')) {
+      scene ||= SCENE_LINE.exec(line.trim())?.[1]?.trim() ?? '';
       const whole = MORE_LINE.exec(line.trim())?.[1]?.trim();
       if (whole && items.length) more[items.length - 1] = whole;
       const text = NEW_LINE.exec(line.trim())?.[1]?.trim();
@@ -39,7 +45,7 @@ export function parseLog(log: string): Version[] {
       items.push(text);
       more.push('');
     }
-    if (items.length) out.push({ id, at, items, ...(more.some(Boolean) ? { more } : {}) });
+    if (items.length) out.push({ id, at, items, ...(more.some(Boolean) ? { more } : {}), ...(scene ? { scene } : {}) });
   }
   return out;
 }

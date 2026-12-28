@@ -9,6 +9,8 @@ import type { Version } from './log';
 /** A place the news go to: the longest message it takes, and how it writes bold and plain words and an address. */
 export interface Style {
   longest: number;
+  /** The longest text that may stand under a picture. */
+  caption: number;
   bold: (s: string) => string;
   plain: (s: string) => string;
   link: (url: string) => string;
@@ -17,6 +19,7 @@ export interface Style {
 export const STYLES = {
   discord: {
     longest: 2000,
+    caption: 2000,
     bold: (s) => `**${s}**`,
     // the words as they are: no character of them is markup
     plain: (s) => s.replace(/[\\*_~`|<>[\]]/g, '\\$&'),
@@ -25,6 +28,7 @@ export const STYLES = {
   },
   viber: {
     longest: 7000,
+    caption: 768,
     bold: (s) => `*${s}*`,
     // Viber has no way to write its markup as words: those characters are left out
     plain: (s) => s.replace(/[*_~`]/g, ''),

@@ -41,6 +41,7 @@
     "build:daily": "vite build --ssr scripts/writers/daily/main.ts --outDir dist-server/daily --emptyOutDir --logLevel warn",
     "build:news": "vite build --ssr scripts/whatsnew/main.ts --outDir dist-server/news --emptyOutDir --logLevel warn",
     "news": "npm run build:news && node dist-server/news/main.js --dry",
+    "news-picture": "npm run --silent build:news && node --env-file-if-exists=.env.local dist-server/news/main.js --picture",
     "write-paper": "npm run build:daily && node dist-server/daily/main.js",
     "write-jobs": "vite build --ssr scripts/writers/main.ts --outDir scripts/.cache/writers-build --emptyOutDir --logLevel warn && node scripts/.cache/writers-build/main.js",
     "loadtest": "vite build --ssr scripts/loadtest/main.ts --outDir scripts/.cache/loadtest --emptyOutDir --logLevel warn && node --max-old-space-size=6000 scripts/.cache/loadtest/main.js"
