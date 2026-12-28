@@ -10,6 +10,7 @@ import type { WorldMap } from '../../world/WorldMap';
 import type { TileDiag } from '../Diagnostics';
 import { TerrainMap } from './TerrainMap';
 import { TILE_FAILED, TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
+import { heldOnce } from './tilePhoto';
 import { TilesAgain } from './tilesAgain';
 import { TilesPace } from './tilesPace';
 
@@ -145,7 +146,11 @@ export class GoogleTiles3D {
         if (!m.isMesh) return;
         m.castShadow = false;
         m.receiveShadow = false;
-        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) onMaterial(mt);
+        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+          onMaterial(mt);
+          const photo = (mt as THREE.MeshBasicMaterial).map;
+          if (photo) heldOnce(photo);
+        }
         this.terrain.tag(m, error);
       });
     });
