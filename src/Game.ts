@@ -5,6 +5,7 @@ import { EventBus } from './core/EventBus';
 import type { GameEvents } from './core/EventBus';
 import { M, Rng, dist } from './core/math';
 import type { Vec2 } from './core/math';
+import { NET } from './data/net';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
 import type { StoryQuestDef } from './data/quests';
@@ -53,6 +54,8 @@ export interface WorldTold {
   rooms: RoomTold[];
   /** How many sights there are, by kind and in each neighbourhood (a page holds none of them). */
   sights: SightsTold;
+  /** This world lets its players skip the hour (`Game.freeHour`). */
+  freeHour?: true;
 }
 
 /** Events of the world as a whole: every player hears them (`broadcast`). */
@@ -85,6 +88,14 @@ export class Game {
    * motion while they talk.
    */
   shared = false;
+  /**
+   * A shared world where any player may skip to the next part of the day, for everyone: a
+   * site set up to try things on (`freeHour` on its entry in `server/deploy/sites.json`).
+   * Off, the hour of a shared world is everyone's and nobody skips it. A browser is told.
+   */
+  freeHour = false;
+  /** When the hour was last skipped in a shared world, in the world's seconds. */
+  private hourSkipped = -Infinity;
 
   // ---- live entities
   vehicles: Vehicle[] = [];
@@ -187,6 +198,7 @@ export class Game {
     this.peds = new PedestrianSystem(this);
 
     if (told) {
+      this.freeHour = told.freeHour === true;
       this.payphones = told.payphones;
       this.story = QUESTS.filter((q) => told.payphones.some((p) => p.questId === q.id));
       return;
@@ -269,6 +281,26 @@ export class Game {
       }
     }
     return best;
+  }
+
+  /** Whether a player may skip the hour here: alone always, in a shared world only where it lets them. */
+  get hourIsFree(): boolean {
+    return !this.shared || this.freeHour;
+  }
+
+  /**
+   * Straight to the next part of the day, on a player's word (the `hour` intent). In a shared
+   * world it is skipped for everyone, so at most once in `NET.hourSkipEvery` seconds, whoever
+   * asks: two who press together meant the same part of the day.
+   */
+  skipHour(): boolean {
+    if (!this.hourIsFree) return false;
+    if (this.shared) {
+      if (this.time - this.hourSkipped < NET.hourSkipEvery) return false;
+      this.hourSkipped = this.time;
+    }
+    this.clock.next();
+    return true;
   }
 
   /** One player on their own (not shared): the world waits for them. */

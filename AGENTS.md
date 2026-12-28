@@ -64,7 +64,7 @@ grow a lot, so **every change must leave the next one cheap**.
 **Before you call it done**
 - `npm run verify` passes: `check` always, `smoke` only when the change can break the core
   loop (engine rule 10), and never while another smoke run is going on: then merge into
-  `main` on `check` alone. Never bypass the hooks.
+  `main` on `check` alone. Never bypass the hooks (but for a trial's step to mp.poligona.net).
 - A new feature the player must be able to do gets a smoke step. A new rule that code can
   break gets a test in `tests/architecture.test.ts`.
 - The documents are still true: extension points, roadmap, debt. Delete a debt entry you

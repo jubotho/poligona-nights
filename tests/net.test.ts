@@ -632,6 +632,53 @@ describe('the shared world', () => {
     expect(me.messages.toasts.filter((t) => t.text === sunset).length).toBe(1);
   });
 
+  it('the hour is everyone\'s: players skip it only where the world lets them, one part of the day for two who press together', () => {
+    const g = sharedWorld();
+    const a = new Seat(),
+      b = new Seat();
+    a.join(g, 'Ана', null, false, new Set());
+    b.join(g, 'Боби', null, false, new Set());
+    let seq = 1;
+    /** These players press `T` in the same step; then the world goes on for `after` seconds. */
+    const press = (who: Seat[], after = 0): void => {
+      for (const s of [a, b]) s.receive(g, { t: 'cmd', seq, steps: [step([])], intents: who.includes(s) ? [[seq, { do: 'hour' }]] : [] });
+      seq++;
+      for (const s of [a, b]) s.beforeStep();
+      g.step(1 / 60);
+      for (const s of [a, b]) s.afterStep();
+      for (let i = 0; i < after * 60; i++) press([]);
+    };
+    g.clock.set(13, true);
+    // as on poligona.net: nobody skips everyone's hour
+    press([a]);
+    expect(g.clock.phase.id).toBe('day');
+    expect(a.slot!.g.hourIsFree).toBe(false);
+    // a site to try things on
+    g.freeHour = true;
+    press([a, b]);
+    expect(g.clock.phase.id).toBe('sunset');
+    // at once again: not yet
+    press([b]);
+    expect(g.clock.phase.id).toBe('sunset');
+    press([], NET.hourSkipEvery);
+    press([b]);
+    expect(g.clock.phase.id).toBe('night');
+    // the part of the day that began is told to both
+    for (const s of [a, b]) expect(s.slot!.messages.toasts.map((t) => t.text)).toContain(g.clock.phase.name);
+
+    // a browser is told that it may, and asks the server: its own clock waits for the server's
+    const c = new Game(world, new AudioSynth(), 1, { payphones: [], rooms: [], sights: { kinds: {}, districts: {}, named: {} }, freeHour: true });
+    c.shared = true;
+    expect(c.hourIsFree).toBe(true);
+    // alone the hour is the player's own, at every press
+    const alone = new Game(world, new AudioSynth(), 3);
+    const me = alone.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    alone.clock.set(13, true);
+    expect(playIntent(me, { do: 'hour' })).toBe(true);
+    expect(playIntent(me, { do: 'hour' })).toBe(true);
+    expect(alone.clock.phase.id).toBe('night');
+  });
+
   it('a picture of a monument goes to the server, which finds it and tells its card to that player only', () => {
     const g = sharedWorld();
     g.sights.load(SIGHTS, world.roads);

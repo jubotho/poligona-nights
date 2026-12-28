@@ -196,7 +196,8 @@
   they go, with where they are (`game/Whereabouts.ts`: on foot, at a room's door, or behind
   the wheel of their own car, so they come back there after closing the page or a restart
   of the server); nothing a browser keeps ever goes to the server as progress. Only the
-  server moves the hour.
+  server moves the hour; a player's `T` skips it there only on a site that lets its players
+  (`Game.freeHour`), never on the game's own address.
 - **The save's version.** `parseSave` (`src/core/SaveSystem.ts`) finds the version, migrates,
   then cleans, and refuses a version it does not know. A new optional field needs no new
   version, only its line in `cleanSave`. When what is already kept changes its meaning or shape:

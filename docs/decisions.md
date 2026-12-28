@@ -22,6 +22,22 @@ easy may be closed up by Google's swollen trees and walls. So a single thing now
 at least 4 m from a wall and 5 m from a crown, within 30 m, and the ring to search grows to hold it. An
 issue already written follows it too. The numbers are Claude's choice.
 
+**On mp.poligona.net anyone may skip the hour.** To look at the night's trial look there the owner
+asked: "пусни ми в мп да мога да сменям времето (колко е часа)". In a shared world the hour is
+everyone's and nobody skips it; that stays so on poligona.net. A site set up to try things on may let
+its players (`freeHour` on its entry in `server/deploy/sites.json`): there `T`, or the hour's button
+in the pause, takes the whole world to the next part of the day, as alone. The server reads the rule
+from its own build's site list by its port, not from the machine's settings, because those are
+written by the deploy script of `main` and this had to work on the branch before `main` knew of it.
+
+**A step of a trial on mp.poligona.net goes there unchecked.** With the machine too loaded for the
+tests to finish, and a look he could only judge by seeing it, the owner: "не пускай НИКАКВИ ТЕСТОВЕ,
+направо качвай на mp.poligona.net, трябва да итерираме бързо, да не си губим времето". So a step
+of a trial meant for mp.poligona.net is committed without the commit hook's check and pushed to
+`multiplayer` at once, and the owner tries it there. Claude's reading of it, not the owner's words:
+this is for the trial site alone; what goes into `main` is checked as always, and so is all of a
+trial on the day it goes in.
+
 **Out of the nearest hospital, let go by the nearest station.** (owner) Until now a player always came
 round at one hospital and was always let go at one square, both in Poligona, wherever in the city they
 fell: "когато умреш, да се раждаш в най-близката болница или клиника, когато те хване полиция, да те

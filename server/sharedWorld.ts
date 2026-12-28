@@ -306,7 +306,7 @@ export class SharedWorld {
   }
 
   private welcomeTold(): WorldTold {
-    return { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told };
+    return { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told, ...(this.game.freeHour ? { freeHour: true as const } : {}) };
   }
 
   private refuse(c: Client, reason: Refusal, more: { wait?: number } = {}): void {
