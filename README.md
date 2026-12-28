@@ -292,9 +292,11 @@ What the store holds: `docs/places-store.md`.
   only then switches and restarts (a version that tells nothing does not wait):
   `journalctl -u poligona-deploy`. The paper's missions: a post of their own from `paperFrom`
   o'clock in Sofia, by `poligona-news.timer`, every hour, which also tries again what a place did not
-  take: `journalctl -u poligona-news`; now: `systemctl start poligona-news`. The secrets are Parameter
-  Store's `/poligona/discord-news-webhook` and `/poligona/viber-news-token`, in files only root
-  reads; what was told is kept in `/var/lib/poligona/news`. To stop it all: remove `news` from
+  take: `journalctl -u poligona-news`; now: `systemctl start poligona-news`. Each post's
+  picture is drawn by Gemini (about $0.13) and kept in `/var/lib/poligona/news/pictures`. The secrets
+  are Parameter Store's `/poligona/discord-news-webhook`, `/poligona/viber-news-token` and
+  `/poligona/gemini-api-key`, in files only root reads; what was told is kept in
+  `/var/lib/poligona/news`. To stop it all: remove `news` from
   `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
   run with `--offline`.

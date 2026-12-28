@@ -30,11 +30,19 @@
   server posts them in the Viber channel „poligona.net“ and the Discord's `#новини`, says that a
   restart is coming in about three minutes, and then restarts (`scripts/whatsnew/`,
   `server/deploy/deploy.sh`). `Ново:` is short (the start screen shows it). `Подробно:` is for people
-  who like to read what is new: two to four plain, lively sentences (at most 600 characters) that
+  who like to read what is new: two to four plain, lively sentences (at most 450 characters) that
   say what it is, where it is found and how it is tried on a computer and on a phone; no code
   words, nothing about how it was made.
+- **Every piece of news has a picture, always in the one style.** Comic drawing with bold black
+  outlines, deep purple night, magenta from one side and cyan from the other, warm amber lamps, and
+  the same hero in a black hoodie with a comic face: the words of `STYLE` in
+  `scripts/whatsnew/picture.ts`, never changed for one picture. The scene is always new: the commit's
+  `Картинка:` line names an unusual place in or round Sofia, an unusual camera and the news as a
+  joke seen without words. Never the same background twice, never an example picture given to the
+  model (it copies it). Nobody is asked which one they like: the server draws, looks it over, posts.
 - **The daily missions are not what's new.** The paper's new issue goes to the same two places in a
-  post of its own, once a day in the morning, and is never mixed with what was made in the game.
+  post of its own, once a day in the morning, with one picture of all five missions together, and
+  is never mixed with what was made in the game.
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
   smoke phone step for a new one); a phone plays in third person only.
 - **Ours first, by judgement.** As a rule of thumb, what the player's browser loads

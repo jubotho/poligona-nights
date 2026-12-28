@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-28
 
+**The news have pictures: one style, never the same scene.** The owner, of the second picture of the
+gum: "ВАРИАНТ Б Е ТОП", and "ВСЯКО НОВО НЕЩО … ВИНАГИ да генерира картинка В СТИЛА НА играта … В СЪЩИТЕ
+цветове", "не ме питай повече кое ми харесва". The first ones were drawn after an example and all had
+its street: "страшно скучни, те имат един и същи фон … същия стил, НО УНИКАЛНИ". From words alone
+("може и без пример, ако добре опишеш стила?") the style holds and the scenes differ, so no example
+is given. A picture for each daily mission would be five a day ("viber ще стане мармалад"), so the
+five share one. Gemini draws (`gemini-3-pro-image`, about $0.13 a picture), with the owner's key, in
+Parameter Store.
+
 **What is merged is told at once; the daily missions apart.** The owner, finding nothing in Viber
 in the afternoon: "при ВСЯКА НОВА ВЕРСИЯ трябва да пишем какво ново има качено във Viber и във
 Discord", and "веднага, щом се мържне в main, ние да го обявим ново … Очаквайте рестарт след 3 минути
