@@ -28,6 +28,8 @@ The driving school's car keeps to 30 km/h, stalls as it moves off and signals th
 idea the owner picked; that a player's horn makes it stall, and that others go round it, is Claude's.
 The ice-cream van goes round the blocks with a tune of its own (written for the game) and stops for who
 waves: the interact key near it, so no new button. What the cone does, $12, and that it is sold nowhere else are Claude's.
+Of the convoy ("a wedding with horns, or a column with motorbikes ahead") both are in. That a wedding
+answers a player's horn, and that driving 300 m at the tail pays $100, is Claude's.
 
 **Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
 of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като

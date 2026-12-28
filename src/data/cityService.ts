@@ -82,4 +82,5 @@ export const SLOGANS: Record<string, string> = {
   ambulance: 'ЛИНЕЙКА',
   learner: 'УЧЕБЕН',
   icecream: 'СЛАДОЛЕД',
+  weddingcar: 'МЛАДОЖЕНЦИ',
 };

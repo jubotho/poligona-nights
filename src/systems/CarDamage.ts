@@ -11,7 +11,7 @@ import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 
 /** Drivers with somewhere to be, and how much of its health their vehicle keeps through the knocks of the traffic. */
-const ON_BUSINESS: ReadonlySet<VehicleBrain['kind']> = new Set(['errand', 'brigade', 'tow'] as const);
+const ON_BUSINESS: ReadonlySet<VehicleBrain['kind']> = new Set(['errand', 'brigade', 'tow', 'convoy'] as const);
 const WORN = 0.35;
 
 /** How far a car blowing up reaches, and how hard it hits the cars around it. */

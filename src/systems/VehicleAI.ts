@@ -341,7 +341,8 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
       if (o === v || !o.occupied || (o.level !== v.level && !g.world.decks.joined(o, v)) || Math.abs(o.speed) < 0.8 * M) continue;
       const od = dist(o.x, o.y, e.to.x, e.to.y);
       const cross = Math.abs(Math.cos(o.angle) * e.dirX + Math.sin(o.angle) * e.dirY) < 0.75;
-      if (cross && (od < remaining - 1 * M || (od < 6 * M && remaining > 6 * M))) {
+      // a convoy goes through whole: nobody drives in between
+      if (cross && (od < remaining - 1 * M || (od < 6 * M && remaining > 6 * M) || o.brain?.kind === 'convoy')) {
         allowed = Math.min(allowed, Math.max(0, (remaining - 6.5 * M) * 1.1));
         if (scan.blocker === 0) scan.blocker = 1;
       }
@@ -550,6 +551,9 @@ export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
   }
   return want;
 }
+
+/** The fastest it may go for what is ahead of it in its lane (px/s; `scanAhead`). */
+export const gapAhead = (v: Vehicle, g: Game): number => scanAhead(v, g, 7 * M + Math.max(0, v.speed) * 1.15, scan);
 
 /**
  * Steer round whatever is in the way ahead (a person, a car no player drives; with `players`, a
