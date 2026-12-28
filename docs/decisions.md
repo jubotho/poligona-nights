@@ -14,6 +14,9 @@ the repository is public.
 
 ## 2026-12-28
 
+**More taxis.** (owner) "сложи повече таксита". A yellow taxi was one car in 37 of the traffic; now
+it is about one in ten, one in eight on the boulevards, and more stand parked. The numbers are Claude's.
+
 **Coming round, the player is told where and why.** (owner) The place was named only in a small line in
 the corner, which nobody read: "когато ме пуснат от болница или полиция пиши съобщение - от къде ме
 пускат и какво е станало". So it is a banner: out of which hospital or station, what had happened (how
