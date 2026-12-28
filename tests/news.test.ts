@@ -6,7 +6,7 @@ import jpeg from 'jpeg-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseLog } from '../scripts/whatsnew/log';
 import type { Version } from '../scripts/whatsnew/log';
-import { STYLE, light } from '../scripts/whatsnew/picture';
+import { STYLE, draw, light } from '../scripts/whatsnew/picture';
 import { toDiscord, toViber } from '../scripts/whatsnew/places';
 import { NewsPictures } from '../server/newsPictures';
 import { DAILY_ISSUES } from '../src/data/daily';
@@ -124,7 +124,22 @@ describe('posting to Viber', () => {
 
 describe('the picture of the news', () => {
   it('is always of the one style and palette, and calls for a scene of its own', () => {
-    for (const s of ['bold black outlines', 'cel shading', 'neon magenta', 'cyan light', 'black hoodie', 'new every time', 'no weapons', 'No text']) expect(STYLE).toContain(s);
+    for (const s of ['bold confident black outlines', 'cel shading', 'neon magenta', 'cyan from the other', 'HOUR AND SEASON', 'no badge', 'black hoodie', 'new every time', 'no weapons', 'No text']) expect(STYLE).toContain(s);
+  });
+
+  it('is drawn again when a car has a badge, goes out with it at the last, and never when it is bad', async () => {
+    const run = async (...looks: object[]) => {
+      let drawings = 0;
+      vi.stubGlobal('fetch', async (url: string) => {
+        const part = url.includes('image') ? { inlineData: { mimeType: 'image/jpeg', data: Buffer.from(`${++drawings}`).toString('base64') } } : { text: JSON.stringify(looks[drawings - 1]) };
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [part] } }] }));
+      });
+      return (await draw('key', 'a scene')).toString();
+    };
+    const [badge, bad] = [{ badge: true }, { bad: true }];
+    expect(await run(badge, {})).toBe('2');
+    expect(await run(bad, badge, badge)).toBe('2');
+    await expect(run(bad, bad, bad)).rejects.toThrow('no picture');
   });
 
   it('is made light enough for every place', () => {
