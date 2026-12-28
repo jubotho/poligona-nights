@@ -65,11 +65,13 @@ export class PlayerLife {
     const s = this.s;
     const p = s.player;
     const kind = this.downKind;
-    const spot = s.g.world.resolveAnchor(kind === 'busted' ? WORLD_CONFIG.policeStation : WORLD_CONFIG.hospital);
+    // from a room they are carried out by its door: the nearest place is counted from the street
+    if (p.indoor) s.indoors.exit();
+    const to = WORLD_CONFIG.comeRound[kind === 'busted' ? 'busted' : 'dead'];
+    const spot = s.g.world.resolveAnchor(s.g.places.nearest(to.kinds, p.x, p.y, to.within, 'curb')?.spec ?? to.else);
     // a hospital stay paid ahead (the verb `insure`) is used up
     const insured = kind === 'dead' && s.inventory.take(INSURANCE);
     const loss = insured ? 0 : Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
-    if (p.indoor) s.indoors.exit();
     p.dead = false;
     p.health = p.maxHealth;
     p.invuln = 3;

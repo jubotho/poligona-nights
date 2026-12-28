@@ -146,6 +146,38 @@ export class Places {
   }
 
   /**
+   * The mapped place of one of `kinds` nearest to (x, y) as the crow flies, no further than
+   * `max` metres, that the player can get to; null when there is none. It looks a little
+   * further each time, so what it costs goes with how near the place is, not with the map.
+   */
+  nearest(kinds: string[], x: number, y: number, max: number, snap: AnchorSpec['snap'] = 'open'): Place | null {
+    const found = this.found;
+    let tries = 0;
+    // metres already looked through
+    let done = -1;
+    for (let r = Math.min(max, 500); ; r = Math.min(max, r * 2)) {
+      found.length = 0;
+      for (const k of kinds) this.picker(k).within(x, y, r * M, found);
+      // the cells hold some from past `r` too: those wait for a wider look, where nearer ones may turn up
+      const ring = found
+        .map((lm) => ({ lm, d: Math.hypot(lm.x - x, lm.y - y) / M }))
+        .filter((c) => c.d > done && c.d <= r)
+        .sort((a, b) => a.d - b.d || a.lm.id - b.lm.id);
+      for (const { lm } of ring) {
+        if (++tries > TRIES) return null;
+        const fact = this.facts?.get(landmarkRef(lm)) ?? undefined;
+        const label = Places.label(fact?.name || lm.name, lm.kind);
+        const p = this.reach({ kind: 'landmark', name: lm.name, id: lm.id, snap, label });
+        if (!p) continue;
+        const named = { ...p, kind: lm.kind, name: fact?.name || lm.name };
+        return fact ? { ...named, fact } : named;
+      }
+      if (r >= max) return null;
+      done = r;
+    }
+  }
+
+  /**
    * A spot on the pavement `min`–`max` metres from (x, y), when no place of the kinds
    * stands there: anchored to, and named after, the nearest place of one of `kinds`
    * (or else a block), so it is still a real place the player can find.
