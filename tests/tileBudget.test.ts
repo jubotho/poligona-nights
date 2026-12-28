@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as core from '3d-tiles-renderer/core';
 import { LRUCache, TilesRendererBase } from '3d-tiles-renderer/core';
 import { GOOGLE_3D } from '../src/data/google3d';
-import { TILE_LOADING, TILE_PARSING, TileBudget } from '../src/render/three/tileBudget';
+import { TILE_LOADING, TILE_PARSING, TileBudget, tileMemory } from '../src/render/three/tileBudget';
 
 const B = GOOGLE_3D.budget;
 
@@ -136,5 +136,56 @@ describe('the memory of Google’s tiles', () => {
     expect(states.PARSING).toBe(TILE_PARSING);
     const tiles = new TilesRendererBase() as unknown as { loadingTiles: unknown };
     expect(tiles.loadingTiles).toBeInstanceOf(Set);
+  });
+});
+
+describe('how much of a device’s memory Google’s tiles may hold', () => {
+  const M = GOOGLE_3D.memory;
+  const plain = { minTiles: M.minTiles, maxTiles: M.maxTiles, minBytes: M.minBytes, maxBytes: M.maxBytes };
+
+  it('a device that does not say how much it has, or has little, holds the plain memory', () => {
+    expect(tileMemory(M, null)).toEqual(plain);
+    expect(tileMemory(M, 4)).toEqual(plain);
+    expect(tileMemory(M, 0.5)).toEqual(plain);
+  });
+
+  it('a device that says it has more holds more: what the largest size it reaches gives, in whatever order they are listed', () => {
+    const sizes = [...M.device].sort((a, b) => a.gb - b.gb);
+    for (const [i, d] of sizes.entries()) {
+      const next = sizes[i + 1]?.gb ?? Infinity;
+      for (const gb of [d.gb, (d.gb + Math.min(next, d.gb * 2)) / 2]) {
+        if (gb >= next) continue;
+        expect(tileMemory(M, gb)).toEqual({ ...plain, minBytes: d.minBytes, maxBytes: d.maxBytes });
+        expect(tileMemory({ ...M, device: [...M.device].reverse() }, gb)).toEqual(tileMemory(M, gb));
+      }
+    }
+    // past the largest, the largest: how much the graphics card holds is not known
+    const most = sizes.at(-1)!;
+    expect(tileMemory(M, 64).maxBytes).toBe(most.maxBytes);
+  });
+
+  it('more memory never means fewer tiles, and no device gives the tiles more than a fifth of what it says it has', () => {
+    let before = plain.maxBytes;
+    for (const gb of [0.25, 0.5, 1, 2, 4, 8, 16, 32, 64]) {
+      const m = tileMemory(M, gb);
+      expect(m.maxBytes).toBeGreaterThanOrEqual(before);
+      before = m.maxBytes;
+      // the tiles out of view are kept, close under the most: a `min` far under it asks for them again on every turn
+      expect(m.minBytes).toBeLessThan(m.maxBytes);
+      expect(m.minBytes).toBeGreaterThanOrEqual(0.8 * m.maxBytes);
+      if (m.maxBytes > plain.maxBytes) expect(m.maxBytes).toBeLessThanOrEqual((gb * 1e9) / 5);
+    }
+  });
+
+  it('holds the sharpest step all round on a large window: 2.2 GB measured at 3024 × 1562, on a device with 16 GB', () => {
+    expect(tileMemory(M, 16).minBytes).toBeGreaterThan(2.25e9);
+    // and what the view in front uses there (0.87 GB) stays well under the part that makes the city coarser
+    expect(0.87e9).toBeLessThan(B.under * tileMemory(M, 16).maxBytes);
+  });
+
+  it('a phone keeps its own small memory, whatever it says it has', () => {
+    const P = GOOGLE_3D.phone.memory;
+    for (const gb of [null, 4, 8, 16]) expect(tileMemory(P, gb)).toEqual(P);
+    expect(P.maxBytes).toBeLessThan(M.maxBytes);
   });
 });

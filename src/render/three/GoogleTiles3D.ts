@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { TilesRenderer } from '3d-tiles-renderer';
 import { GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { TOUCH_FIRST } from '../../core/Device';
+import { DEVICE_GB, TOUCH_FIRST } from '../../core/Device';
 import { GOOGLE_3D } from '../../data/google3d';
 import MAP_AREA from '../../data/mapArea.json';
 import { MAP_CENTER } from '../../world/GeoProjection';
 import type { WorldMap } from '../../world/WorldMap';
 import type { TileDiag } from '../Diagnostics';
 import { TerrainMap } from './TerrainMap';
-import { TILE_FAILED, TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
+import { TILE_FAILED, TILE_LOADING, TILE_PARSING, TileBudget, tileMemory } from './tileBudget';
+import { heldOnce } from './tilePhoto';
 import { TilesAgain } from './tilesAgain';
 import { TilesPace } from './tilesPace';
 
@@ -103,7 +104,8 @@ export class GoogleTiles3D {
     });
     // sharper than Google's default: the city is seen from the street, not from the air
     const profile = TOUCH_FIRST ? GOOGLE_3D.phone : GOOGLE_3D;
-    const mem = profile.memory;
+    // as much as the device can hold: a computer that says it has more memory keeps more tiles
+    const mem = tileMemory(profile.memory, DEVICE_GB);
     Object.assign(tiles.lruCache, { minSize: mem.minTiles, maxSize: mem.maxTiles, minBytesSize: mem.minBytes, maxBytesSize: mem.maxBytes });
     keepTilesInBrowser();
     tiles.parseQueue.maxJobs = profile.decode.jobs;
@@ -145,7 +147,11 @@ export class GoogleTiles3D {
         if (!m.isMesh) return;
         m.castShadow = false;
         m.receiveShadow = false;
-        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) onMaterial(mt);
+        for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+          onMaterial(mt);
+          const photo = (mt as THREE.MeshBasicMaterial).map;
+          if (photo) heldOnce(photo);
+        }
         this.terrain.tag(m, error);
       });
     });
