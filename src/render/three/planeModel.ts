@@ -50,7 +50,7 @@ export function buildPlane(v: Vehicle, heads: { off: THREE.Material }): VehicleV
   const dark = trimMaterial(DARK);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
-    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, fresh: false, bike: null,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, waited: 0, fresh: false, bike: null,
   };
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group): THREE.Mesh => {
     const mesh = new THREE.Mesh(geo, m);

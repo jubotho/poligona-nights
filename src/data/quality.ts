@@ -82,5 +82,7 @@ export const DETAIL = {
  * Models built while someone plays. A car's model takes milliseconds to build, a lorry's
  * many, and several cars come near together: a frame gives building this long (the one that
  * goes over it is the last of that frame) and leaves the rest of them to the next frames.
+ * `wait`: a model whose car lacks parts comes into the scene when they are cut out of it,
+ * which the dents' worker does in a few frames; after this many frames it comes in as it is.
  */
-export const BUILD = { ms: 3 };
+export const BUILD = { ms: 3, wait: 30 };

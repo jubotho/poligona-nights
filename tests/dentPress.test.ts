@@ -7,8 +7,11 @@ import { DentedBody } from '../src/render/three/DentedBody';
 import { DentPresser } from '../src/render/three/DentPresser';
 import type { Presser } from '../src/render/three/DentPresser';
 import { pack, press, pressRough, unpack } from '../src/render/three/dentPress';
-import type { PressReply, PressRequest, Pressed } from '../src/render/three/dentPress';
+import type { PressReply, PressRequest, Pressed, WorkerReply } from '../src/render/three/dentPress';
 import type { DentFit } from '../src/render/three/dentShape';
+import type { Region } from '../src/render/three/cut';
+import { cutParts, packCut, unpackSoup } from '../src/render/three/partCut';
+import type { CutPanel, PartCut } from '../src/render/three/partCut';
 import { weld } from '../src/render/three/refine';
 import type { Soup, Welded } from '../src/render/three/refine';
 
@@ -23,27 +26,38 @@ function box(): THREE.BufferGeometry {
   return g;
 }
 
-function soup(): Welded {
+function rawSoup(): Soup {
   const g = box();
-  const raw: Soup = new Map(Object.entries(g.attributes).map(([name, a]) => [name, { array: (a as THREE.BufferAttribute).array, size: (a as THREE.BufferAttribute).itemSize }]));
-  return weld(raw);
+  return new Map(Object.entries(g.attributes).map(([name, a]) => [name, { array: (a as THREE.BufferAttribute).array, size: (a as THREE.BufferAttribute).itemSize }]));
 }
+
+function soup(): Welded {
+  return weld(rawSoup());
+}
+
+/** A cut as plain numbers, to compare two of them. */
+const cutNumbers = (c: PartCut): unknown => [c.rests, c.pieces].map((list) => list.map((s) => s && [...s].map(([name, a]) => [name, a.size, Array.from(a.array)])));
 
 const numbers = (p: Pressed): number[][] => [...p.attrs!.values()].map((a) => Array.from(a));
 
 /** A worker that keeps what it is sent and answers when the test says. */
 class FakeWorker {
-  onmessage: ((ev: MessageEvent<PressReply>) => void) | null = null;
+  onmessage: ((ev: MessageEvent<WorkerReply>) => void) | null = null;
   onerror: ((ev: ErrorEvent) => void) | null = null;
   readonly got: PressRequest[] = [];
   readonly soups = new Map<number, Welded>();
+  readonly raws = new Map<number, Soup>();
   /** The soup each press was asked of, as the worker held it then: it takes its messages in the order they were sent. */
   private readonly asked = new Map<number, Welded | undefined>();
   ended = false;
   postMessage(m: PressRequest): void {
     this.got.push(m);
     if (m.kind === 'keep') this.soups.set(m.soup, unpack(m.packed));
-    if (m.kind === 'forget') this.soups.delete(m.soup);
+    if (m.kind === 'raw') this.raws.set(m.soup, unpackSoup(m.attrs));
+    if (m.kind === 'forget') {
+      this.soups.delete(m.soup);
+      this.raws.delete(m.soup);
+    }
     if (m.kind === 'press') this.asked.set(m.job, this.soups.get(m.soup));
   }
   terminate(): void {
@@ -51,6 +65,15 @@ class FakeWorker {
   }
   get asks(): Extract<PressRequest, { kind: 'press' }>[] {
     return this.got.filter((m) => m.kind === 'press');
+  }
+  get cutAsks(): Extract<PressRequest, { kind: 'cut' }>[] {
+    return this.got.filter((m) => m.kind === 'cut');
+  }
+  /** Makes cut number `i` (as the worker would, of the meshes it keeps) and tells the page. */
+  answerCut(i: number): void {
+    const m = this.cutAsks[i]!;
+    const done = cutParts(m.panels.map((p) => ({ raw: this.raws.get(p.soup)!, whole: p.whole, tint: p.tint })), m.regions);
+    this.onmessage!({ data: { job: m.job, cut: packCut(done).cut } } as MessageEvent<WorkerReply>);
   }
   /** Does the work of ask number `i` (as the worker would) and tells the page. */
   answer(i: number): void {
@@ -141,16 +164,91 @@ describe('pressing in the worker', () => {
   });
 });
 
-/** A presser that answers when the test says, in the order it says. */
+describe('cutting the parts out of a body in the worker', () => {
+  const FRONT: Region = [[1, 0, 0, 1.5]];
+  const BACK: Region = [[-1, 0, 0, 1.5]];
+  const panels = (raw: Soup): CutPanel[] => [{ raw, whole: null, tint: [1, 0.5, 0] }];
+
+  it('what a region takes of the meshes is one piece, coloured as its mesh where that has no colours; a mesh no region reaches stays as built', () => {
+    const raw = rawSoup();
+    // the same body nine metres behind: the front region reaches none of it
+    const far: Soup = new Map([...raw].map(([name, a]) => [name, name === 'position' ? { array: Float32Array.from(a.array, (x, i) => (i % 3 === 0 ? x - 9 : x)), size: 3 } : a]));
+    const done = cutParts([{ raw, whole: null, tint: [1, 0.5, 0] }, { raw: far, whole: null, tint: [0, 0, 1] }], [FRONT, [[1, 0, 0, 50]]]);
+    expect(done.rests[0]).not.toBeNull();
+    expect(done.rests[1]).toBeNull();
+    expect(done.pieces[1]).toBeNull();
+    const piece = done.pieces[0]!;
+    expect([...piece.keys()]).toEqual(['position', 'normal', 'color']);
+    const taken = piece.get('position')!.array;
+    expect(taken.length).toBeGreaterThan(0);
+    for (let i = 0; i < taken.length; i += 3) expect(taken[i]).toBeGreaterThanOrEqual(1.5 - 1e-6);
+    expect(Array.from(piece.get('color')!.array).slice(0, 6)).toEqual([1, 0.5, 0, 1, 0.5, 0]);
+    expect(piece.get('normal')!.array.length).toBe(taken.length);
+    // nothing lost: what is left and what was taken are at least the triangles there were
+    expect(taken.length + done.rests[0]!.get('position')!.array.length).toBeGreaterThanOrEqual(raw.get('position')!.array.length);
+  });
+
+  it('a mesh crosses to the worker once; its cut comes back as the page would have made it; dropped, it is forgotten there', () => {
+    const worker = new FakeWorker();
+    const presser = new DentPresser(() => worker as unknown as Worker);
+    const raw = rawSoup();
+    let a: PartCut | null = null,
+      b: PartCut | null = null;
+    presser.cut(panels(raw), [FRONT], (done) => (a = done));
+    presser.cut(panels(raw), [FRONT, BACK], (done) => (b = done));
+    expect(worker.got.map((m) => m.kind)).toEqual(['raw', 'cut', 'cut']);
+    // a copy crossed: the page's own arrays are still its own
+    expect(raw.get('position')!.array.length).toBeGreaterThan(0);
+    expect(a).toBeNull();
+    worker.answerCut(1);
+    worker.answerCut(0);
+    expect(cutNumbers(a!)).toEqual(cutNumbers(cutParts(panels(raw), [FRONT])));
+    expect(cutNumbers(b!)).toEqual(cutNumbers(cutParts(panels(raw), [FRONT, BACK])));
+    presser.drop(raw);
+    expect(worker.raws.size).toBe(0);
+    presser.drop(raw);
+    expect(worker.got.filter((m) => m.kind === 'forget').length).toBe(1);
+  });
+
+  it('where there is no worker, and when the worker fails, the page cuts', () => {
+    const raw = rawSoup();
+    let told: PartCut | null = null;
+    new DentPresser(null).cut(panels(raw), [FRONT], (done) => (told = done));
+    expect(cutNumbers(told!)).toEqual(cutNumbers(cutParts(panels(raw), [FRONT])));
+    const worker = new FakeWorker();
+    const presser = new DentPresser(() => worker as unknown as Worker);
+    let late: PartCut | null = null;
+    presser.cut(panels(raw), [FRONT], (done) => (late = done));
+    expect(late).toBeNull();
+    worker.onerror!({ message: 'gone', preventDefault: () => {} } as unknown as ErrorEvent);
+    expect(cutNumbers(late!)).toEqual(cutNumbers(told!));
+    let after: PartCut | null = null;
+    presser.cut(panels(raw), [BACK], (done) => (after = done));
+    expect(after).not.toBeNull();
+    expect(worker.cutAsks.length).toBe(1);
+  });
+});
+
+/** A presser that answers when the test says, in the order it says; it cuts at once unless told to wait (`cutsLater`). */
 class Later implements Presser {
   readonly asks: (() => void)[] = [];
   readonly forgot: Welded[] = [];
+  readonly cuts: (() => void)[] = [];
+  readonly dropped: Soup[] = [];
+  cutsLater = false;
   press(_mesh: object, w: Welded, dents: readonly Dent[], fit: DentFit, maxTris: number, then: (done: Pressed) => void): void {
     const kept = dents.map((d) => ({ ...d }));
     this.asks.push(() => then(press(w, kept, fit, maxTris)));
   }
   forget(w: Welded): void {
     this.forgot.push(w);
+  }
+  cut(panels: readonly CutPanel[], regions: readonly Region[], then: (done: PartCut) => void): void {
+    if (this.cutsLater) this.cuts.push(() => then(cutParts(panels, regions)));
+    else then(cutParts(panels, regions));
+  }
+  drop(raw: Soup): void {
+    this.dropped.push(raw);
   }
 }
 

@@ -1,8 +1,11 @@
 import type { Dent } from '../../entities/Vehicle';
+import type { Region } from './cut';
 import { pack, press } from './dentPress';
-import type { PressReply, PressRequest, Pressed } from './dentPress';
+import type { PressRequest, Pressed, WorkerReply } from './dentPress';
 import type { DentFit } from './dentShape';
-import type { Welded } from './refine';
+import { cutParts, packSoup, unpackCut } from './partCut';
+import type { CutPanel, PartCut } from './partCut';
+import type { Soup, Welded } from './refine';
 
 interface Ask {
   soup: Welded;
@@ -19,17 +22,30 @@ interface Line {
   next: Ask | null;
 }
 
-/** What presses a mesh: `then` is told the result, at once or later. */
+/** One cut the worker was asked for. */
+interface CutAsk {
+  panels: readonly CutPanel[];
+  regions: readonly Region[];
+  then: (done: PartCut) => void;
+}
+
+/** What presses a mesh and cuts the parts out of a body: `then` is told the result, at once or later. */
 export interface Presser {
   press(mesh: object, soup: Welded, dents: readonly Dent[], fit: DentFit, maxTris: number, then: (done: Pressed) => void): void;
   /** A soup that will not be pressed again. */
   forget(soup: Welded): void;
+  /** The regions cut out of a body's meshes as built (`partCut.ts`). */
+  cut(panels: readonly CutPanel[], regions: readonly Region[], then: (done: PartCut) => void): void;
+  /** A mesh as built that will not be cut again. */
+  drop(raw: Soup): void;
 }
 
 /** Presses on the page, at once: where there is no worker (the tests), and whenever the answer must not wait. */
 export const PRESS_NOW: Presser = {
   press: (_mesh, soup, dents, fit, maxTris, then) => then(press(soup, dents, fit, maxTris)),
   forget: () => {},
+  cut: (panels, regions, then) => then(cutParts(panels, regions)),
+  drop: () => {},
 };
 
 /**
@@ -37,14 +53,17 @@ export const PRESS_NOW: Presser = {
  * drawing, and is told the pressed mesh a few frames later. A mesh has one ask with the
  * worker at a time; of those that come meanwhile only the newest is kept (a car scraping
  * along a wall is not pressed for every dent it had on the way). A soup is sent to the
- * worker once, the first time it is pressed. Where a worker cannot be had, or fails, the
- * work is done on the page as it always was.
+ * worker once, the first time it is pressed, and a mesh as built once, the first time a
+ * part is cut out of it. Where a worker cannot be had, or fails, the work is done on the
+ * page as it always was.
  */
 export class DentPresser implements Presser {
   private worker: Worker | null = null;
   private readonly lines = new Map<object, Line>();
   private readonly jobs = new Map<number, object>();
   private readonly kept = new WeakMap<Welded, number>();
+  private readonly raws = new WeakMap<Soup, number>();
+  private readonly cuts = new Map<number, CutAsk>();
   private soups = 0;
   private asked = 0;
 
@@ -52,7 +71,7 @@ export class DentPresser implements Presser {
     if (!make) return;
     try {
       const w = make();
-      w.onmessage = (ev: MessageEvent<PressReply>) => this.done(ev.data);
+      w.onmessage = (ev: MessageEvent<WorkerReply>) => this.done(ev.data);
       w.onerror = (ev) => {
         console.warn('[dents] worker failed, pressing on the page:', ev.message);
         ev.preventDefault();
@@ -84,6 +103,30 @@ export class DentPresser implements Presser {
     this.worker?.postMessage({ kind: 'forget', soup: id } satisfies PressRequest);
   }
 
+  cut(panels: readonly CutPanel[], regions: readonly Region[], then: (done: PartCut) => void): void {
+    const w = this.worker;
+    if (!w) return then(cutParts(panels, regions));
+    const job = ++this.asked;
+    this.cuts.set(job, { panels, regions, then });
+    const sent = panels.map((p) => {
+      let id = this.raws.get(p.raw);
+      if (id === undefined) {
+        this.raws.set(p.raw, (id = ++this.soups));
+        const attrs = packSoup(p.raw);
+        w.postMessage({ kind: 'raw', soup: id, attrs } satisfies PressRequest, attrs.map(([, a]) => a.buffer as ArrayBuffer));
+      }
+      return { soup: id, whole: p.whole, tint: p.tint };
+    });
+    w.postMessage({ kind: 'cut', job, panels: sent, regions: regions as Region[] } satisfies PressRequest);
+  }
+
+  drop(raw: Soup): void {
+    const id = this.raws.get(raw);
+    if (id === undefined) return;
+    this.raws.delete(raw);
+    this.worker?.postMessage({ kind: 'forget', soup: id } satisfies PressRequest);
+  }
+
   private send(mesh: object, line: Line, ask: Ask): void {
     const w = this.worker!;
     let id = this.kept.get(ask.soup);
@@ -98,7 +141,13 @@ export class DentPresser implements Presser {
     w.postMessage({ kind: 'press', job: line.job, soup: id, dents: ask.dents, fit: ask.fit, maxTris: ask.maxTris } satisfies PressRequest);
   }
 
-  private done(r: PressReply): void {
+  private done(r: WorkerReply): void {
+    if ('cut' in r) {
+      const ask = this.cuts.get(r.job);
+      this.cuts.delete(r.job);
+      ask?.then(unpackCut(r.cut));
+      return;
+    }
     const mesh = this.jobs.get(r.job);
     this.jobs.delete(r.job);
     const line = mesh && this.lines.get(mesh);
@@ -118,11 +167,14 @@ export class DentPresser implements Presser {
     this.worker?.terminate();
     this.worker = null;
     const waiting = [...this.lines.values()];
+    const cuts = [...this.cuts.values()];
     this.lines.clear();
     this.jobs.clear();
+    this.cuts.clear();
     for (const line of waiting) {
       const ask = line.next ?? line.at;
       if (ask) ask.then(press(ask.soup, ask.dents, ask.fit, ask.maxTris));
     }
+    for (const ask of cuts) ask.then(cutParts(ask.panels, ask.regions));
   }
 }

@@ -264,7 +264,7 @@ export function buildBike(v: Vehicle, heads: { off: THREE.Material; tail: THREE.
   const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
-    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, fresh: false, bike: null,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, waited: 0, fresh: false, bike: null,
   };
   group.add(batchable(contactShadow(def.length * 0.95, 0.7), 'same'));
 
