@@ -131,6 +131,35 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
       return false;
     });
   },
+  /** An ice-cream van: a cone on the roof, the hatch with its counter and striped awning on the right, the word on both sides. */
+  iceCreamParlour: (c) => {
+    const x = c.def.vendor?.hatch ?? 0;
+    const z = c.W / 2;
+    const cream = trimMaterial('#f3f2ec'),
+      pink = trimMaterial('#e0457b');
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.75, 10), trimMaterial('#c98a3c'));
+    cone.rotation.x = Math.PI;
+    cone.position.set(c.cabinX > 0 ? 0.6 : 0.4, c.roofY + 0.36, 0);
+    c.group.add(cone);
+    for (const [dx, dy, r, m] of [[0, 0.8, 0.29, cream], [0.03, 1.12, 0.24, pink], [-0.02, 1.36, 0.08, trimMaterial('#a3121f')]] as const) {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), m);
+      ball.position.set(cone.position.x + dx, c.roofY + dy, 0);
+      c.group.add(ball);
+    }
+    box(c.group, trimMaterial('#22262b'), 1.7, 0.8, 0.03, x, 1.75, z + 0.005);
+    box(c.group, cream, 1.9, 0.06, 0.34, x, 1.33, z + 0.15);
+    for (let i = 0; i < 6; i++) {
+      const slat = box(c.group, i % 2 ? cream : pink, 0.32, 0.03, 0.62, x - 0.8 + i * 0.32, 2.16, z + 0.27);
+      slat.rotation.x = 0.3;
+    }
+    for (const side of [-1, 1]) {
+      const p = batchable(new THREE.Mesh(PLANE, lettering(SLOGANS[c.def.id] ?? '', '#b01657')), 'same');
+      p.scale.set(3.4, 0.42, 1);
+      p.position.set(x, side > 0 ? 0.95 : 1.7, side * (z + 0.03));
+      p.rotation.y = side > 0 ? 0 : Math.PI;
+      c.group.add(p);
+    }
+  },
   /** The loading end of a dustcart and its lift: while the cart stands, a bin goes up, tips and comes down. */
   binLift: (c) => {
     const back = -c.L / 2;

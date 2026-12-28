@@ -4,7 +4,7 @@ import type { ItemIcon, ItemShape } from '../../data/items';
 /** Pictures of food (`src/data/food.ts`), drawn in code like every item's (`itemIcons.ts`), each in a square `s` across. */
 type Ctx = CanvasRenderingContext2D;
 type Draw = (c: Ctx, icon: ItemIcon, x: number, y: number, s: number) => void;
-type FoodShape = Extract<ItemShape, 'crescent' | 'fruit' | 'bunch' | 'slice' | 'pot' | 'jar' | 'bulb' | 'bag' | 'bubble' | 'can' | 'bottle' | 'loaf' | 'wedge' | 'pastry' | 'flaps'>;
+type FoodShape = Extract<ItemShape, 'crescent' | 'fruit' | 'bunch' | 'slice' | 'pot' | 'jar' | 'bulb' | 'bag' | 'bubble' | 'can' | 'bottle' | 'loaf' | 'wedge' | 'pastry' | 'flaps' | 'cone'>;
 
 const LINE = 'rgba(10,9,22,0.5)';
 const LEAF = '#4fae4a';
@@ -114,6 +114,16 @@ export const FOOD_SHAPES: Record<FoodShape, Draw> = {
     fill(c, 'rgba(255,255,255,0.6)', () => c.ellipse(0.46, 0.3, 0.05, 0.09, 0.7, 0, TAU), false);
     fill(c, '#ffffff', () => c.roundRect(0.14, 0.7, 0.5, 0.16, 0.03));
     fill(c, icon.color, () => c.rect(0.26, 0.7, 0.26, 0.16), false);
+  }),
+  cone: (c, icon, x, y, s) => unit(c, x, y, s, () => {
+    fill(c, '#d99a4a', () => {
+      c.moveTo(0.32, 0.46);
+      c.lineTo(0.68, 0.46);
+      c.lineTo(0.5, 0.92);
+      c.closePath();
+    });
+    fill(c, '#fbf6e4', () => dot(c, 0.4, 0.36, 0.17));
+    fill(c, icon.color, () => dot(c, 0.58, 0.28, 0.18));
   }),
   can: (c, icon, x, y, s) => unit(c, x, y, s, () => {
     fill(c, icon.color, () => c.roundRect(0.31, 0.16, 0.38, 0.7, 0.07));

@@ -5,6 +5,8 @@ import type { Payphone } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
 import { openTo } from '../entities/ownership';
 import { aloft } from '../entities/parachute';
+import { buyAt, hatchAt, vanToWave, wave } from './Vendors';
+import { FOOD_BY_ID } from '../data/food';
 import type { Slot } from './Slot';
 
 /** Reach for each kind of thing the player can use with the interact key. */
@@ -103,8 +105,18 @@ export class Interaction {
       this.setPrompt(street ? TEXT.prompt.goIn(door.def.label) : TEXT.prompt.goOut, door.x, door.y);
       return;
     }
+    const van = street ? hatchAt(s) : null;
+    if (van) {
+      const d = FOOD_BY_ID.get(van.def.vendor!.food)!;
+      this.setPrompt(TEXT.vendor.buy(d.name, d.price), van.x, van.y);
+      return;
+    }
     const v = street ? s.vehicleUse.nearest(CAR_REACH) : null;
-    if (!v) return;
+    if (!v) {
+      const by = street ? vanToWave(s) : null;
+      if (by) this.setPrompt(TEXT.vendor.wave(by.def.name), by.x, by.y);
+      return;
+    }
     const driver = v.driver === 'player' ? s.g.slot(v.driverSlot) : null;
     const fee = s.g.tow.fee(v);
     if (driver) this.setPrompt(TEXT.prompt.ride(driver.name), v.x, v.y);
@@ -149,8 +161,12 @@ export class Interaction {
       else s.indoors.exit();
       return;
     }
+    const van = street ? hatchAt(s) : null;
+    if (van) return buyAt(s, van);
     const v = street ? s.vehicleUse.nearest(CAR_REACH) : null;
+    const by = street && !v ? vanToWave(s) : null;
     if (v) s.vehicleUse.enter(v);
+    else if (by) wave(s, by);
   }
 
   /** Payphones ring for this player when they hold their next story job. */

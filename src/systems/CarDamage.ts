@@ -3,12 +3,16 @@ import { TEXT } from '../data/text';
 import { DENTS } from '../data/dents';
 import { FIRE } from '../data/fire';
 import { M, clamp, clamp01, dist, lerp } from '../core/math';
-import type { Vehicle } from '../entities/Vehicle';
+import type { Vehicle, VehicleBrain } from '../entities/Vehicle';
 import { hitDent } from './Dents';
 import { blowParts, knockParts, shakeParts } from './CarParts';
 import { knockBike } from './BikeCrash';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+
+/** Drivers with somewhere to be, and how much of its health their vehicle keeps through the knocks of the traffic. */
+const ON_BUSINESS: ReadonlySet<VehicleBrain['kind']> = new Set(['errand', 'brigade', 'tow'] as const);
+const WORN = 0.35;
 
 /** How far a car blowing up reaches, and how hard it hits the cars around it. */
 const BLAST_RADIUS = 6.4 * M;
@@ -30,6 +34,9 @@ export class CarDamage {
     if (cause === 'crash' && v.def.bumper) amount *= v.def.bumper.harm;
     // no single crash writes off the car you are driving
     if (driver && cause === 'crash') amount = Math.min(amount, v.def.health * 0.28);
+    // one the game drives on some business (an ambulance, a car of a quest) is worn by the knocks of the
+    // traffic on its way, never finished off by them: only a player can do that
+    if (cause === 'crash' && !by && v.brain && ON_BUSINESS.has(v.brain.kind)) amount = Math.min(amount, Math.max(0, v.health - v.def.health * WORN));
     const caught = v.damage(amount, by !== null);
     if (by) v.lastHitBy = by.id;
     // everyone in it hears that it burns: the driver and those riding along

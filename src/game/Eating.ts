@@ -1,5 +1,5 @@
 import { M, clamp } from '../core/math';
-import { EATING, FOOD_BY_ID, FOODS, LEFTOVERS } from '../data/food';
+import { EATING, FOOD_BY_ID, FOODS, LEFTOVERS, STREET_FOODS } from '../data/food';
 import type { BoostDef, FoodDef } from '../data/food';
 import { BALLOON } from '../data/onFoot';
 import { TEXT } from '../data/text';
@@ -106,7 +106,7 @@ export class Eating {
    */
   next(): FoodDef | null {
     const s = this.s;
-    const order = s.driving ? [...LEFTOVERS, ...FOODS] : [...FOODS, ...LEFTOVERS];
+    const order = s.driving ? [...LEFTOVERS, ...STREET_FOODS, ...FOODS] : [...STREET_FOODS, ...FOODS, ...LEFTOVERS];
     const full = this.active.filter((a) => this.working(a) > 0).length >= EATING.most;
     return order.find((d) => s.inventory.has(d.id) && !(full && d.boost) && !this.active.some((a) => a.id === d.id) && !this.refusal(d)) ?? null;
   }

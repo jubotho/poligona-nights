@@ -3,6 +3,7 @@ import { M, dist } from '../core/math';
 import type { Vec2 } from '../core/math';
 import type { RoundDef } from '../data/vehicles';
 import type { Vehicle } from '../entities/Vehicle';
+import { served } from '../game/Vendors';
 import type { NavEdge } from '../world/NavGraph';
 
 /**
@@ -60,7 +61,7 @@ function nextStop(v: Vehicle, g: Game, e: NavEdge, def: RoundDef, dt: number): V
   const r = v.brain!.round!;
   if (def.stops !== 'bus') {
     r.left -= Math.max(0, v.speed) * dt;
-    return r.left > 0 ? null : hereAhead(v, e, def.brake);
+    return r.left > 0 && !r.hailed ? null : hereAhead(v, e, def.brake);
   }
   // a bridge has no stops: those the map has there are on the street under it
   r.look -= dt;
@@ -72,10 +73,11 @@ function nextStop(v: Vehicle, g: Game, e: NavEdge, def: RoundDef, dt: number): V
 /** The fastest it may go for the stop ahead (px/s; Infinity: none), standing its time at it. */
 export function atStops(v: Vehicle, g: Game, e: NavEdge, dt: number): number {
   const def = v.def.round!;
-  const r = (v.brain!.round ??= { stop: null, served: null, wait: 0, look: 0, left: 10 * M, over: 0 });
+  const r = (v.brain!.round ??= { stop: null, served: null, wait: 0, look: 0, left: 10 * M, over: 0, hailed: false });
   r.over = Math.min(1, Math.max(0, r.over + (r.stop ? dt : -dt) * STOPS.pull));
   if (r.wait > 0) {
     r.wait -= dt;
+    if (v.def.vendor && r.wait < 1 && served(v, g.slots)) r.wait = 1;
     if (r.wait > 0) return 0;
     r.served = r.stop;
     r.stop = null;
@@ -90,6 +92,7 @@ export function atStops(v: Vehicle, g: Game, e: NavEdge, dt: number): number {
     return Infinity;
   }
   if (ahead < 1.2 * M && Math.abs(v.speed) < 0.4 * M) {
+    r.hailed = false;
     r.wait = g.rng.range(def.wait[0], def.wait[1]);
     return 0;
   }

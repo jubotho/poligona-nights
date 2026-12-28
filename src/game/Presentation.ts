@@ -1,3 +1,4 @@
+import { TUNES } from '../data/vendors';
 import type { TrafficEngine } from '../core/AudioSynth';
 import { M, clamp01, dist, hash32 } from '../core/math';
 import { engineRevs, type Vehicle } from '../entities/Vehicle';
@@ -55,6 +56,8 @@ export class Presentation {
     const siren = this.siren(f.x, f.y);
     a.setSiren(siren.level, siren.id);
     a.setWater(this.water(f.x, f.y));
+    const tune = this.tune(f.x, f.y);
+    a.setTune(tune.id, tune.level * (v || s.player.indoor ? 0.45 : 1));
     a.setTraffic(this.trafficEngines(f.x, f.y, v));
   }
 
@@ -102,6 +105,19 @@ export class Presentation {
       }
     }
     return near && d < r ? { level: 0.2 + 0.8 * (1 - d / r), id: sirenOf(near) } : { level: 0 };
+  }
+
+  /** The tune of the nearest van that sells in the street, and how loud it is here. */
+  private tune(x: number, y: number): { id: string; level: number } {
+    let id = '',
+      level = 0;
+    for (const v of this.s.g.vehicles) {
+      const t = v.def.vendor?.tune;
+      if (!t || !v.alive || v.wreck || v.driver === 'none') continue;
+      const l = clamp01(1 - dist(v.x, v.y, x, y) / (TUNES[t]!.reach * M));
+      if (l > level) [id, level] = [t, l];
+    }
+    return { id, level: level * level };
   }
 
   /** How loud the water of the nearest cannon that sprays is here: at the nozzle or where it lands, whichever is nearer. */

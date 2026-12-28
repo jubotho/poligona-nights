@@ -11,8 +11,8 @@ export const AMBULANCE = {
   /** How far from the player it sets off, and how hard it drives (1: as fast as its way allows). */
   from: [80, 150] as [number, number],
   pace: 0.85,
-  /** The places it goes to, and how far from the player they may be. */
-  to: { kinds: ['hospital', 'clinic'], near: 350, far: 2500 },
+  /** The places it goes to, and how far from the player they may be (its way through the one-way streets is some three times as long). */
+  to: { kinds: ['hospital', 'clinic'], near: 250, far: 1400 },
   /**
    * Clearing its way: a player who drives faster than `speed` (m/s) ahead of it, at most `within`
    * metres, is told of it; over `metres` of its way like that they are paid.
@@ -22,5 +22,5 @@ export const AMBULANCE = {
   stands: 8,
   /** Out of sight and this far from everyone, or this long on its way: it is taken off the streets. */
   gone: 260,
-  giveUp: 240,
+  giveUp: 420,
 };
