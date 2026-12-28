@@ -358,6 +358,20 @@ export const TEXT = {
     hospitalSub: 'Нищо, което лекарите да не могат да оправят.',
     arrested: 'АРЕСТУВАН',
     arrestedSub: 'Дежурният задържа парите за гаранцията.',
+    /**
+     * Coming round (a banner): out of where, what had happened and what it cost. `why` is how
+     * they went down, by its cause (`PlayerLife.damage`), `charge` a crime's (`CRIMES`).
+     */
+    released: {
+      dead: 'ИЗПИСАХА ТЕ',
+      busted: 'ПУСНАХА ТЕ',
+      from: (place: string): string => `от ${place}`,
+      why: { explosion: 'Колата ти избухна с теб вътре' } as Record<string, string>,
+      hurt: 'Докараха те в безсъзнание',
+      bill: (what: string, cost: number): string => `${what} · сметката е $${cost}`,
+      insured: (what: string): string => `${what} · застраховката плати`,
+      arrest: (charge: string, cost: number): string => `${charge ? `Арестуваха те за ${charge}` : 'Арестуваха те'} · гаранцията е $${cost}`,
+    },
     rotate: 'Завърти телефона хоризонтално',
     dialogNextTouch: 'ДОКОСНИ ▸',
     dialogNextKey: 'ИНТЕРВАЛ ▸',
@@ -539,8 +553,6 @@ export const TEXT = {
     /** A passenger: off only once the car has (almost) stopped. */
     rideStop: 'Изчакай колата да спре, за да слезеш',
     fire: (touch: boolean): string => `МОТОРЪТ ГОРИ — ${touch ? 'СЛЕЗ!' : 'СЛЕЗ! [F]'}`,
-    bail: (place: string, cost: number): string => `Пуснаха те при ${place} — гаранцията струва $${cost}`,
-    patched: (place: string, cost: number): string => `Превързаха те при ${place} — сметката е $${cost}`,
     payout: (pct: number): string => `Наградата +${pct}%`,
     mapUpdated: (label: string): string => `Нов знак на картата: ${label}`,
     noEntryWanted: 'С полиция на опашката вътре не те пускат',
@@ -550,7 +562,6 @@ export const TEXT = {
     noCar: 'Нямаш кола за поправка',
     healed: (amount: number): string => (amount >= 100 ? 'Здравето ти е пълно' : `+${amount} здраве`),
     insured: (times: number): string => `Застраховка: ${times === 1 ? 'следващия път' : `още ${times} пъти`} болницата е безплатна`,
-    insurancePaid: (place: string): string => `Превързаха те при ${place} — застраховката плати`,
   },
 
   /** A sight found by a photo (a monument): told to photograph it, and its card. */

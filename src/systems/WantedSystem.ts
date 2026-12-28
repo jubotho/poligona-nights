@@ -18,6 +18,8 @@ const SIGHT = 52 * M;
  */
 export class WantedSystem {
   heat = 0;
+  /** The heaviest crime (`CRIMES`) of this chase, '' with none: what they are let go for. */
+  charge = '';
   level = 0;
   /** Seconds since any officer last saw the player. */
   unseen = 0;
@@ -73,6 +75,7 @@ export class WantedSystem {
     if (g.time - last < def.cooldown) return;
     if (def.needsWitness && this.level === 0 && !this.witnessed(x, y)) return;
     this.cooldowns.set(crime, g.time);
+    if (def.heat >= (CRIMES[this.charge]?.heat ?? 0)) this.charge = crime;
     this.heat = Math.min(STAR_HEAT[MAX_STARS]! + 30, this.heat + def.heat);
     this.lastKnownX = x;
     this.lastKnownY = y;
@@ -139,6 +142,7 @@ export class WantedSystem {
 
   clear(): void {
     this.heat = 0;
+    this.charge = '';
     this.hold = 0;
     this.apply(0);
     this.bustProgress = 0;

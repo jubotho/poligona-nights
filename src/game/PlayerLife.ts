@@ -3,6 +3,7 @@ import { TEXT } from '../data/text';
 import { newFrost } from '../entities/frost';
 import { clamp } from '../core/math';
 import { INSURANCE } from '../data/items';
+import { CRIMES } from '../data/wanted';
 import { WORLD_CONFIG } from '../data/world';
 import type { Slot } from './Slot';
 
@@ -13,6 +14,8 @@ export class PlayerLife {
   /** Set while the respawn countdown runs. */
   downKind: DownKind = '';
   respawnTimer = 0;
+  /** How they went down this time (`damage`'s cause), told as they come round. */
+  private cause = '';
 
   constructor(private readonly s: Slot) {}
 
@@ -50,6 +53,7 @@ export class PlayerLife {
     const p = s.player;
     if (p.vehicle) s.vehicleUse.leave(true);
     this.downKind = kind;
+    this.cause = cause;
     this.respawnTimer = 3.6;
     s.audio.fail();
     if (kind === 'dead') {
@@ -81,6 +85,7 @@ export class PlayerLife {
     p.place(spot.x, spot.y, spot.angle);
     p.level = 0;
     this.downKind = '';
+    const charge = CRIMES[s.wanted.charge]?.charge ?? '';
     s.wanted.clear();
     // the heat goes home, the crews chasing this player lose interest
     for (const v of s.g.vehicles) if (v.brain?.kind === 'pursuit' && ownedBy(v, s)) v.alive = false;
@@ -90,10 +95,10 @@ export class PlayerLife {
     // their second car is waiting beside them
     s.vehicleUse.parkBesideCar();
     if (loss > 0) s.addCash(-loss);
-    s.messages.notify(
-      kind === 'busted' ? TEXT.notice.bail(spot.label, loss) : insured ? TEXT.notice.insurancePaid(spot.label) : TEXT.notice.patched(spot.label, loss),
-      '#ffc233',
-    );
+    // out of where, what had happened and what it cost: a banner, over anything else that was on
+    const R = TEXT.hud.released;
+    const what = R.why[this.cause] ?? R.hurt;
+    s.messages.showBanner(R[kind === 'busted' ? 'busted' : 'dead'], R.from(spot.label), '#ffc233', 7, kind === 'busted' ? R.arrest(charge, loss) : insured ? R.insured(what) : R.bill(what, loss));
     s.bus.emit('PLAYER_RESPAWNED', {});
     s.session.save();
   }

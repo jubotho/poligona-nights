@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-28
 
+**Coming round, the player is told where and why.** (owner) The place was named only in a small line in
+the corner, which nobody read: "когато ме пуснат от болница или полиция пиши съобщение - от къде ме
+пускат и какво е станало". So it is a banner: out of which hospital or station, what had happened (how
+they went down, or the heaviest crime of the chase) and the bill or the bail. The words are Claude's.
+
 **A thing to be found lies where there is room round it.** The owner, looking for the note by the bakery
 in Lozenets (the paper's "Зелка вместо лаптоп"), between a block and its trees: "това е на много тегаво
 място". The rule of the open held for things scattered, but a single thing was only kept out of trees and
