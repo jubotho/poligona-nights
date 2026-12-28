@@ -281,6 +281,13 @@ describe('Architecture', () => {
     for (const ext of SQUEEZED as string[]) expect(kinds.has(ext), `no .${ext} file is served any more: take it out of squeezed.mjs`).toBe(true);
   });
 
+  it("takes a car's body back from the bodies drawn together before a crash changes it", () => {
+    // a body in a page has the page's own arrays (render/three/BodyBatch.ts): dents and cuts are made in arrays of its own
+    const makers = ALL.filter((f) => /new DentedBody\(/.test(code(f)));
+    expect(makers, 'only the actors make a dented body').toEqual(['src/render/three/Actors3D.ts']);
+    expect(code(makers[0]!), 'the body is released, kept, right before').toMatch(/this\.bodies\?\.release\(view3\.group, true\);[\s\S]{0,400}new DentedBody\(/);
+  });
+
   it('lists only exceptions that are still needed', () => {
     const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR], [OVERPASS_FALLBACK, OVERPASS], [MODULE_STATE, /^(export )?let /m]];
     for (const [list, rule] of lists) {

@@ -67,6 +67,17 @@
   that one is the page's work: 3 ms in the middle, 13 to 16 for a lorry or a sports car (a
   phone's settings, the processor slowed four times). Bodies kept by model and colour, or
   built in a worker as the dents are pressed, would take that too.
+- **A damaged car's body is a draw call of its own.** Only bodies as they were built are
+  drawn together (`render/three/BodyBatch.ts`); a car that was dented, lost a part or burnt
+  draws its body itself, and one repaired stays so until it is built again. After a pile-up
+  in sight the page pays for those bodies as it did before. Nor are the bodies of a page
+  drawn nearest first, as three drew them one by one: where cars hide one another the
+  graphics colour a little more than they must (not measured on a phone).
+- **A page of bodies keeps the holes of the cars gone.** A stretch a car left is given
+  only to a body of its size or a little smaller, a page full to its end takes no other, and
+  nothing is moved to close the gaps: a long drive holds a page or two more than its
+  bodies need (7 MB of the page's memory each and as much of the graphics card's), until one
+  stands empty for ten seconds and is let go.
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level

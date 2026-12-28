@@ -170,10 +170,12 @@ const surfaces: (THREE.MeshPhysicalMaterial | undefined)[] = [];
  * how it shines (`surface`: metalness, roughness, clear coat and the coat's roughness)
  * and how it glows (`glow`). Every car, van, lorry, bike and plane is drawn with it, so the renderer
  * sets it once and then only moves from body to body. `open`: seen from both sides, dark
- * inside (a body with a part knocked off).
+ * inside (a body with a part knocked off). `batch`: its twin for the bodies drawn together
+ * (`BodyBatch.ts`), the same in every number: the renderer keeps another program for those,
+ * and one material would be taken from the one program to the other and back within a frame.
  */
-export function carSurface(open = false): THREE.MeshPhysicalMaterial {
-  const at = open ? 1 : 0;
+export function carSurface(open = false, batch = false): THREE.MeshPhysicalMaterial {
+  const at = (open ? 1 : 0) + (batch ? 2 : 0);
   let m = surfaces[at];
   if (m) return m;
   m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 1, roughness: 1, clearcoat: 1, side: open ? THREE.DoubleSide : THREE.FrontSide });

@@ -37,6 +37,7 @@ import { Throwers3D } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
 import { buildPayphone, buildPickup } from './propModels';
 import { Batches } from './Batches';
+import { BodyBatch, wantsBodyBatch } from './BodyBatch';
 import { BuildPace, rest, Sight, Stage } from './Stage';
 import { plateFar, plateMaterial } from './carLook';
 import { S } from './util';
@@ -140,6 +141,8 @@ export class Actors3D {
   private readonly kickers: Kicker[] = [];
   /** The parts all people and cars share, drawn together. */
   readonly batches = new Batches();
+  /** The cars' bodies as they were built, drawn together (a damaged car draws its own); null: every car draws its own (`?bodies=off`). */
+  readonly bodies = wantsBodyBatch() ? new BodyBatch() : null;
   /** Real animated people near the camera; null: boxes only (`?people=0`). */
   readonly real = wantsRealPeople() ? new RealPeople(TOUCH_FIRST) : null;
   /** This frame's people who may be drawn real, and their box views (reused). */
@@ -171,6 +174,7 @@ export class Actors3D {
 
   constructor() {
     this.group.add(this.batches.group);
+    if (this.bodies) this.group.add(this.bodies.group);
     this.group.add(this.debris.group);
     if (this.real) this.group.add(this.real.group);
 
@@ -713,6 +717,8 @@ export class Actors3D {
     view3.group.rotation.order = 'YZX';
     this.group.add(view3.group);
     this.batches.adopt(view3.group, reachOf(v));
+    // one that is damaged already shows it in a moment, and a damaged body is its car's own to draw
+    if (!v.dents.length && !v.parts) this.bodies?.adopt(view3.group);
     this.vehicles.set(v, view3);
     this.building.took(performance.now() - from);
     return view3;
@@ -754,6 +760,7 @@ export class Actors3D {
   private dropVehicle(view3: VehicleView): void {
     this.group.remove(view3.group);
     this.batches.release(view3.group);
+    this.bodies?.release(view3.group);
     view3.bodyMat.dispose();
     view3.dented?.dispose();
     disposeMerged(view3.group);
@@ -761,6 +768,8 @@ export class Actors3D {
 
   /** The damage of a car's body: its static meshes (not the flashing beacons), the lamps and plates moved with them, its parts. */
   private dentable(view3: VehicleView, v: Vehicle): DentedBody {
+    // from its first damage a car draws its body itself: the dents and the cuts are in that body alone
+    this.bodies?.release(view3.group, true);
     const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
     const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1 };
     return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts, this.presser);

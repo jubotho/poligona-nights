@@ -84,3 +84,16 @@ export const DETAIL = {
  * goes over it is the last of that frame) and leaves the rest of them to the next frames.
  */
 export const BUILD = { ms: 3 };
+
+/**
+ * The cars' bodies drawn together (render/three/BodyBatch.ts): the bodies as they were built
+ * lie one after the other in a few long buffers, pages, and a page is one draw call however
+ * many of its bodies are in sight. `page`: the corners a page holds, three a triangle (a car's
+ * body has 3,000 to 6,000, so a page holds some thirty cars; it takes 7 MB of the page's
+ * memory and as much of the graphics card's, whether full or not); a body with more corners
+ * than a page is drawn by itself. `most`: the bodies of one page. `idle`: the frames a page
+ * stands empty before its memory is given back. `anchor`: the pages stand near the camera
+ * and a body's place is told from there, so that it is told as finely 13 km from the map's
+ * middle as in it; they are stood anew when the camera is this far from them, metres.
+ */
+export const BODIES = { page: 131072, most: 256, idle: 600, anchor: 512 };

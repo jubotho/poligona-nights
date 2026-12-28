@@ -25,6 +25,9 @@ export function rest(model: THREE.Object3D, on: boolean): void {
   model.userData.rests = on;
 }
 
+/** Whether the model's matrices were left as they were in this frame. */
+export const rests = (model: THREE.Object3D): boolean => model.userData.rests === true;
+
 /**
  * How many models a frame builds. Building one takes milliseconds (a lorry's many), and
  * five cars that came near together were one long frame: a frame builds for `ms` and leaves

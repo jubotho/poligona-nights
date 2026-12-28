@@ -141,6 +141,7 @@ export class Scene3D {
     // what car paint and glass reflect (only PBR materials, i.e. vehicles, use it)
     this.scene.environment = carEnvironment(this.renderer);
     this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.actors.bodies?.warm(this.renderer, this.scene, this.camera);
 
     this.projector = {
       toScreen: (wx, wy, above = AIM_HEIGHT) => this.toScreen(wx, wy, above),
@@ -347,6 +348,7 @@ export class Scene3D {
     // the matrices once, for the batches and the render alike
     this.scene.updateMatrixWorld();
     this.actors.batches.draw(c);
+    this.actors.bodies?.draw(c);
     this.renderer.render(this.scene, c);
     this.stats.vehicles = this.actors.stats.vehicles;
     this.stats.npcs = this.actors.stats.npcs;

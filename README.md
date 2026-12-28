@@ -463,5 +463,6 @@ for (let i = 0; i < 600; i++) __game.step(1 / 60) // ten seconds on
 ```
 
 Useful in the address: `?seed=123` (the same randomness again), `?touch=1` (a phone's controls),
-`?quality=2` (hold a quality step), `?solo=1&steps=hand` (the world stands until `__game.step`), `?people=0` (boxes for people), `?imagery=off` (no aerial photos).
+`?quality=2` (hold a quality step), `?solo=1&steps=hand` (the world stands until `__game.step`), `?people=0` (boxes for people), `?imagery=off` (no aerial photos),
+`?bodies=off` (every car draws its own body, as before they were drawn together: to measure the two).
 Each guide says how to see what it adds.

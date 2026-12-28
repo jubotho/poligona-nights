@@ -14,6 +14,28 @@ the repository is public.
 
 ## 2026-12-28
 
+**The cars' bodies drawn together wait on a branch for the owner's word.** Of the next step in
+making the game lighter, all cars' bodies in one draw call, the owner: "пусни задачата НО мери и
+измервай, не искам да влизам в излишни филми, ако не струва. не го мерж с мейн, искам крайни
+реални цифри и тогава да преценя, работи в отделен бранч/ворктрии". So it was measured before
+anything was built, by a rule set beforehand: were the bodies not drawn at all, the page's frame
+had to get 5% shorter on a phone's settings, or nothing would be built. It did, narrowly: 6 to 8%
+on Tsarigradsko shose with 74 to 82 bodies in sight, 0.4 to 1.7% on a quiet street with a dozen
+(a body cost the page 12 to 16 µs with the processor slowed four times). Built
+(`render/three/BodyBatch.ts`), it gets half to two thirds of that back. On the boulevard by day
+the page's thread works 3 to 4% less a frame: 8.72 ms to 8.38 slowed four times without Google's
+city and 11.14 to 10.80 with it, 3.48 to 3.33 and 3.97 to 3.83 not slowed, with 67 draw calls
+fewer (162 to 95, with Google's city 233 to 165); the same runs repeated gave 2.7 to 5.5%. By
+night with 28 cars in sight it is 0.6%, on a quiet street nothing. A browser without
+`WEBGL_multi_draw` gets as much (4.2%): what is saved is the page's own work on each body, not
+the graphics card's, whose time a frame did not change. The price: 10 MB more of the page's
+memory and about as much of the graphics card's, and a module of 300 lines between a car and its
+body. The picture is the same but for a few pixels in a hundred thousand, at far cars' lamps and
+along an edge moved by a quarter of a pixel. All of it was measured in a headless browser on a
+computer, never on a phone; `?bodies=off` draws the old way, to tell the two apart there. It
+stays on its branch, `claude/car-bodies-one-draw-a3b842`, and out of `main` until the owner has
+weighed these numbers.
+
 **The game has a Discord, and its news go there by themselves.** The owner made the server
 "poligona.net" on a friend's advice, "в който да се коментират неща и да си лафим и да пиша какво
 е новото", and said yes to both offers: what is new goes into its channel `#новини` once a day in
