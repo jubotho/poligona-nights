@@ -1,10 +1,10 @@
 // The server's cache of Google's 3D tiles (server/tiles.ts), against a fake Google and
 // a fake Cesium ion: nothing here reaches the network.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TileCache, cacheControl, stripSessions } from '../server/tiles';
 import type { TilesConfig } from '../server/tiles';
 
@@ -110,6 +110,27 @@ describe('the server keeps Google’s tiles', () => {
     await expect(c.tile('datasets/CgA/files/Elsewhere.glb')).rejects.toMatchObject({ status: 404 });
     await expect(c.tile('.state/session.json')).rejects.toMatchObject({ status: 400 });
     expect(f.calls.length).toBe(asked);
+  });
+
+  it('knows after a restart what its tilesets name, and learns it from a tileset another server put on the disk', async () => {
+    const f = fakeUpstream();
+    const c = cache(f);
+    await c.tile('root.json');
+    expect(c.stats.names).toBe(1);
+    // a server that keeps no names (an older one) took the tileset in: nobody here has heard of its tile
+    mkdirSync(join(dirs[0]!, 'datasets/CgA/files'), { recursive: true });
+    writeFileSync(join(dirs[0]!, 'datasets/CgA/files/AbC_1.json'), stripSessions(CHILD_JSON));
+    await expect(c.tile('datasets/CgA/files/Tile-9.glb')).rejects.toMatchObject({ status: 404 });
+    // served from the disk, it names its tiles
+    await c.tile('datasets/CgA/files/AbC_1.json');
+    await vi.waitFor(() => expect(c.stats.names).toBe(2));
+    expect([...(await c.tile('datasets/CgA/files/Tile-9.glb'))]).toEqual([1, 2, 3]);
+
+    // the next server reads the names from their file
+    rmSync(join(dirs[0]!, 'datasets/CgA/files/Tile-9.glb'));
+    const next = new TileCache({ cacheDir: dirs[0]!, ionToken: 'ION', ionAsset: 1, rootDays: 30, sessionHours: 2.5, browserDays: 30, fetch: f.fetch });
+    expect([...(await next.tile('datasets/CgA/files/Tile-9.glb'))]).toEqual([1, 2, 3]);
+    expect(next.stats.names).toBe(2);
   });
 
   it('opens a new session when Google refuses a tile as stale, once for all, at most one a minute', async () => {
