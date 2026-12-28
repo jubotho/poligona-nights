@@ -23,6 +23,8 @@ import { dirname, join } from 'node:path';
 export const NAMES_FILE = '.state/names-1.bin';
 /** Tilesets read at a time while a disk is gone through. */
 const READS = 16;
+/** Bytes of the file taken in at a time (a hundred thousand names): a server reading it never stands still for longer. */
+const SLICE = 1 << 20;
 
 /** The tile paths a tileset names (relative to `/v1/3dtiles/`, without their query). */
 export function refsIn(text: string): string[] {
@@ -73,6 +75,11 @@ export class HashSet64 {
     this.size++;
     this.room(this.size);
     return true;
+  }
+
+  /** Room for this many more, made at once. */
+  reserve(more: number): void {
+    this.room(this.size + more);
   }
 
   /** Places for this many numbers, never more than seven in ten taken: a full set is a slow one. */
@@ -217,8 +224,14 @@ export class TileNames {
       const set = new HashSet64();
       const kept = await this.kept();
       if (kept) {
-        set.take(kept);
-        this.seen = kept.length - (kept.length % 8);
+        const whole = kept.length - (kept.length % 8);
+        set.reserve(whole / 8);
+        // a city's names are millions: taken in a piece at a time, whatever else the server does goes on between
+        for (let at = 0; at < whole; at += SLICE) {
+          if (at) await new Promise<void>((done) => setImmediate(done));
+          set.take(kept.subarray(at, Math.min(at + SLICE, whole)));
+        }
+        this.seen = whole;
       } else {
         this.walks++;
         const whole = await eachTileset(this.dir, (text) => {
