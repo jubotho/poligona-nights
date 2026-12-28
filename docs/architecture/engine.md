@@ -51,8 +51,11 @@
    not have through Cesium ion with `CESIUM_ION_TOKEN` (Google refuses the tiles to a
    project billed in the EEA), else with `GOOGLE_TILES_KEY` (on the machine: Parameter
    Store; locally: `.env.local`; never commit either). A session (billed) is opened only
-   for a tile not on that disk and used for `server.sessionHours`; automated runs
-   (`smoke`, `showroom`) open the page with `?google=off`. The browser keeps tiles for
+   for a tile not on that disk and used for `server.sessionHours`, and only for a tile a
+   tileset on that disk names. Those names are kept as hashes in a file beside the tiles
+   (`server/tileNames.ts`), shared by the servers on the disk: what a server does when it
+   starts, or for a tile, never grows with the tiles kept, and it holds no tileset's text.
+   Automated runs (`smoke`, `showroom`) open the page with `?google=off`. The browser keeps tiles for
    `cacheDays` (30) days (`public/google-tiles-sw.js`; a 404 from our server, a tile its disk never heard of, drops the kept tilesets; tilesets are asked past the HTTP cache, which keeps them only a day), phones too: a phone may hold
    fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. Always show the
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in

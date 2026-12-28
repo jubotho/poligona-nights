@@ -12,7 +12,8 @@
  *   stale (400/401/403) a new session is opened, once for all, and it is asked again.
  *   At most one session a minute and `MAX_SESSIONS_A_DAY` a day.
  * - Only tiles a tileset on our disk names are fetched: nobody can walk the planet
- *   through our sessions with paths of their own.
+ *   through our sessions with paths of their own. The names are kept as hashes in a file
+ *   beside the tiles (server/tileNames.ts): a server starting reads only that.
  * - What a tileset says is kept without its session tokens, so its links stay the same
  *   from one session to the next and the browser's cache keeps working.
  * - root.json is fetched again after `rootDays`, so Google's newer photos come in.
@@ -20,10 +21,12 @@
  * The same handler runs in the game server (server/main.ts) and in Vite's dev server
  * (vite.config.ts).
  */
-import type { Dirent } from 'node:fs';
-import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join } from 'node:path';
+import { TileNames } from './tileNames';
+
+export { refsIn } from './tileNames';
 
 export const TILES_PREFIX = '/v1/3dtiles/';
 const GOOGLE = 'https://tile.googleapis.com';
@@ -63,6 +66,8 @@ export interface TilesStats {
   misses: number;
   sessions: number;
   failures: number;
+  /** Tiles the tilesets on the disk name, as far as this server knows (none before it first needs them). */
+  names: number;
 }
 
 interface Session {
@@ -77,13 +82,6 @@ export function stripSessions(text: string): string {
     .replaceAll(`${GOOGLE}${TILES_PREFIX}`, TILES_PREFIX)
     .replace(/\?session=[^&"\\]*&/g, '?')
     .replace(/[?&]session=[^&"\\]*/g, '');
-}
-
-/** The tile paths a tileset names (relative to `/v1/3dtiles/`, without their query). */
-export function refsIn(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/\/v1\/3dtiles\/([A-Za-z0-9._~=\-/]+)/g)) out.push(m[1]!);
-  return out;
 }
 
 function sessionIn(text: string): string | null {
@@ -120,7 +118,7 @@ class HttpError extends Error {
 }
 
 export class TileCache {
-  readonly stats: TilesStats = { hits: 0, misses: 0, sessions: 0, failures: 0 };
+  readonly stats: TilesStats = { hits: 0, misses: 0, sessions: 0, failures: 0, names: 0 };
   private readonly cfg: TilesConfig;
   private readonly get: typeof fetch;
   private readonly now: () => number;
@@ -128,9 +126,8 @@ export class TileCache {
   private opening: Promise<Session> | null = null;
   private apiKey: string | null = null;
   private readonly inFlight = new Map<string, Promise<Buffer>>();
-  /** Every tile path a tileset on our disk names: only those are ever fetched from Google. */
-  private referenced: Set<string> | null = null;
-  private indexing: Promise<Set<string>> | null = null;
+  /** Every tile a tileset on our disk names: only those are ever fetched from Google. */
+  private readonly names: TileNames;
   /** When the sessions opened today were opened (for the daily cap). */
   private opened: number[] = [];
 
@@ -138,6 +135,7 @@ export class TileCache {
     this.cfg = cfg;
     this.get = cfg.fetch ?? fetch;
     this.now = cfg.now ?? Date.now;
+    this.names = new TileNames(cfg.cacheDir, this.now);
   }
 
   /** Has a way to reach Google: a token or a key. */
@@ -180,6 +178,8 @@ export class TileCache {
     const kept = await this.fromDisk(file, path === ROOT ? this.cfg.rootDays : Infinity);
     if (kept) {
       this.stats.hits++;
+      // a tileset another server on this disk took in names tiles this one has not heard of
+      if (path.endsWith('.json')) void this.named(kept.toString('utf8')).catch(() => {});
       return kept;
     }
     let pending = this.inFlight.get(path);
@@ -224,37 +224,20 @@ export class TileCache {
     const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     await writeFile(tmp, body);
     await rename(tmp, file);
-    if (path.endsWith('.json') && this.referenced) for (const r of refsIn(body.toString('utf8'))) this.referenced.add(r);
+    if (path.endsWith('.json')) await this.named(body.toString('utf8'));
   }
 
-  /** The tile paths named by the tilesets on our disk, read once, then kept up as tilesets come in. */
-  private index(): Promise<Set<string>> {
-    if (this.referenced) return Promise.resolve(this.referenced);
-    this.indexing ??= (async () => {
-      const refs = new Set<string>();
-      const walk = async (dir: string): Promise<void> => {
-        let names: Dirent[];
-        try {
-          names = await readdir(dir, { withFileTypes: true });
-        } catch {
-          return;
-        }
-        for (const d of names) {
-          if (d.name.startsWith('.')) continue;
-          const full = join(dir, d.name);
-          if (d.isDirectory()) await walk(full);
-          else if (d.name.endsWith('.json')) for (const r of refsIn(await readFile(full, 'utf8').catch(() => ''))) refs.add(r);
-        }
-      };
-      await walk(this.cfg.cacheDir);
-      return (this.referenced = refs);
-    })().finally(() => (this.indexing = null));
-    return this.indexing;
+  /** The tiles a tileset's text names may be fetched from now on. */
+  private async named(text: string): Promise<void> {
+    await this.names.add(text);
+    this.stats.names = this.names.size;
   }
 
   private async download(path: string): Promise<Buffer> {
     // only what a tileset we hold names: no stranger walks the planet through our sessions
-    if (!(await this.index()).has(path)) throw new HttpError(404, 'no tileset of ours names this tile');
+    const known = await this.names.has(path);
+    this.stats.names = this.names.size;
+    if (!known) throw new HttpError(404, 'no tileset of ours names this tile');
     const ask = async (s: Session): Promise<Response> =>
       this.get(`${GOOGLE}${TILES_PREFIX}${path}?key=${encodeURIComponent(s.key)}&session=${encodeURIComponent(s.id)}`, { signal: AbortSignal.timeout(UPSTREAM_MS) });
     const used = await this.openSession(undefined);
@@ -299,7 +282,6 @@ export class TileCache {
       const id = sessionIn(text);
       if (!id) throw new HttpError(502, 'root.json names no session');
       await this.keep(ROOT, Buffer.from(stripSessions(text)));
-      if (this.referenced) for (const r of refsIn(text)) this.referenced.add(r);
       this.stats.sessions++;
       const s = (this.live = { key: await this.key(false), id, at: this.now() });
       await this.keep(SESSION_FILE, Buffer.from(JSON.stringify(s))).catch(() => {});
