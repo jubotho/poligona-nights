@@ -9,7 +9,7 @@ import type { ItemIcon } from './items';
 export interface BoostDef {
   /** How long it works (s). */
   seconds: number;
-  /** What it does, as the player reads it («скачаш двойно по-високо»). */
+  /** What it does, as the player reads it («скачаш 4 пъти по-високо»). */
   says: string;
   /** Running and walking so many times as fast. */
   run?: number;
@@ -39,13 +39,13 @@ export interface BoostDef {
 
 export interface FoodDef {
   id: string;
-  /** The market's counter it lies on (`MARKET_GROUPS`). */
+  /** Which of the market's foods it lies with (`MARKET_GROUPS`). */
   group: string;
   name: string;
   /** What the others read over whoever ate it («хапна банан»). */
   did: string;
   price: number;
-  /** What its boost does, on the till's button, where there is little room. */
+  /** What its boost does, on the shop's shelf, where there is little room. */
   short?: string;
   /** What the cashier says. */
   line: string;
@@ -67,25 +67,25 @@ export const EATING = {
   pause: 0.5,
 };
 
-/** The counters of a supermarket, in order. */
+/** The kinds of food a supermarket has, in the order they lie on its shelf. */
 export const MARKET_GROUPS = [
-  { id: 'fruit', label: 'Плодове', line: 'Пресни са, от тази сутрин. Кое да ти меря?' },
-  { id: 'pantry', label: 'Мляко, буркани и лакомства', line: 'Всичко е на рафтовете зад теб. Какво да маркирам?' },
-  { id: 'drinks', label: 'Напитки', line: 'От хладилника са, студени. Е, без кафето.' },
-  { id: 'bakery', label: 'Хляб и закуски', line: 'Още е топло. Какво ти се хапва?' },
+  { id: 'fruit', label: 'Плодове' },
+  { id: 'pantry', label: 'Мляко, буркани и лакомства' },
+  { id: 'drinks', label: 'Напитки' },
+  { id: 'bakery', label: 'Хляб и закуски' },
 ] as const;
 
 export const FOODS: FoodDef[] = [
   // ---- fruit
   {
-    id: 'banana', short: 'висок скок', group: 'fruit', name: 'Банан', did: 'хапна банан', price: 15, heal: 10, leaves: 'peel',
+    id: 'banana', short: 'скок ×4', group: 'fruit', name: 'Банан', did: 'хапна банан', price: 15, heal: 10, leaves: 'peel',
     line: 'Един банан. Кората не я хвърляй където ти падне, че някой ще се хързулне!',
-    boost: { seconds: 60, says: 'скачаш двойно по-високо', jump: 2 }, icon: { shape: 'crescent', color: '#ffd83d' },
+    boost: { seconds: 60, says: 'скачаш 4 пъти по-високо', jump: 4 }, icon: { shape: 'crescent', color: '#ffd83d' },
   },
   {
-    id: 'apple', short: 'бързо тичане', group: 'fruit', name: 'Ябълка', did: 'хапна ябълка', price: 15, heal: 10,
+    id: 'apple', short: 'тичане ×2', group: 'fruit', name: 'Ябълка', did: 'хапна ябълка', price: 15, heal: 10,
     line: 'Хубава ябълка, хрупкава.',
-    boost: { seconds: 60, says: 'тичаш с 25% по-бързо', run: 1.25 }, icon: { shape: 'fruit', color: '#e33b3b' },
+    boost: { seconds: 60, says: 'тичаш двойно по-бързо', run: 2 }, icon: { shape: 'fruit', color: '#e33b3b' },
   },
   {
     id: 'orange_fruit', short: 'против студ', group: 'fruit', name: 'Портокал', did: 'хапна портокал', price: 20, heal: 10,
@@ -135,9 +135,9 @@ export const FOODS: FoodDef[] = [
     boost: { seconds: 60, says: 'хвърляш лед по-бързо', throws: 1.5 }, icon: { shape: 'cup', color: '#5b3a22' },
   },
   {
-    id: 'energy', short: 'много бързо тичане', group: 'drinks', name: 'Енергийна напитка', did: 'пие енергийна напитка', price: 40,
+    id: 'energy', short: 'тичане ×3 и умора', group: 'drinks', name: 'Енергийна напитка', did: 'пие енергийна напитка', price: 40,
     line: 'Само една, че после пада батерията.',
-    boost: { seconds: 30, says: 'тичаш с 50% по-бързо, после за малко се уморяваш', run: 1.5, slump: { seconds: 10, run: 0.75 } }, icon: { shape: 'can', color: '#39d0c0' },
+    boost: { seconds: 30, says: 'тичаш 3 пъти по-бързо, после за малко си по-бавен', run: 3, slump: { seconds: 10, run: 0.75 } }, icon: { shape: 'can', color: '#39d0c0' },
   },
   { id: 'mineral_water', group: 'drinks', name: 'Вода', did: 'пие вода', price: 4, heal: 8, line: 'Една минерална.', icon: { shape: 'bottle', color: '#6cc6ff' } },
   // ---- the bakery
@@ -165,7 +165,7 @@ export function foodSays(d: FoodDef): string {
   return d.boost ? `${d.boost.says} · ${d.boost.seconds} сек` : `+${d.heal ?? 0} здраве`;
 }
 
-/** The same on a shop's button, as short as it goes. */
+/** The same on a shop's shelf, as short as it goes. */
 export function foodShort(d: FoodDef): string {
   return d.short ?? `+${d.heal ?? 0} здраве`;
 }

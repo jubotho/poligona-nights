@@ -171,6 +171,24 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.dialog.active, 3000);
   check('phone: ... and their offer opens', await pg(() => window.__me.dialog.active));
   await pg(() => window.__me.dialog.end());
+  // a shop's shelf: a tap buys one and the shelf stays, a tap on the goodbye closes it
+  await pg(() => { window.__me.player.cash = 500; window.__me.dialog.start('shop_billa'); });
+  const answer = async (last) => {
+    await drawn(() => window.__me.ui.choiceRects.length > 5 && window.__me.ui.choiceRects.length === window.__me.dialog.choices.length, 5000);
+    return pg((last) => { const r = window.__me.ui.choiceRects.at(last ? -1 : 0); return { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h }; }, last);
+  };
+  const first = await answer(false);
+  for (let n = 1; n <= 2; n++) {
+    await tap(first, 20 + n);
+    await wait((n) => window.__me.inventory.count('banana') >= n, 3000, n);
+  }
+  await phone.screenshot({ path: `${outDir}/9-phone-shelf.jpg`, type: 'jpeg', quality: 80 });
+  const shelf = await pg(() => ({ bananas: window.__me.inventory.count('banana'), open: window.__me.dialog.active }));
+  await tap(await answer(true), 23);
+  await wait(() => !window.__me.dialog.active, 3000);
+  check('phone: a tap on the shelf buys one, the goodbye closes it', shelf.bananas === 2 && shelf.open && first.h >= 40 && !(await pg(() => window.__me.dialog.active)), JSON.stringify({ ...shelf, h: first.h }));
+  // (the bag as it was: the eating step below has its own food)
+  await pg(() => { const me = window.__me; me.dialog.end(); me.inventory.take('banana', me.inventory.count('banana')); });
   // look: a drag on the right turns the view
   const yaw0 = await pg(() => window.__me.player.lookYaw);
   await finger('touchStart', [{ x: 600, y: 150, id: 9 }]);

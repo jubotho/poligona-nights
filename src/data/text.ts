@@ -414,8 +414,11 @@ export const TEXT = {
     offerToday: (name: string): string => `Промоция днес: ${name} на половин цена`,
     offer: (price: string): string => `ПРОМО ${price}`,
     three: 'Купи три храни и четвъртата е подарък!',
-    back: 'Назад',
+    /** Under a food's name: the health it gives back. */
+    heals: (n: number): string => `+${n} здраве`,
     bye: 'Довиждане',
+    /** At the foot of a shop's shelf. */
+    how: (touch: boolean): string => (touch ? 'Всяко докосване купува по едно' : 'Всеки клик купува по едно · 1–9 също · F: довиждане'),
     /** On a thing to keep that the player has already, in place of its price; and what a seller with no line of their own says. */
     have: 'ИМАШ ГО',
     owned: 'Това вече го имаш.',
@@ -713,8 +716,6 @@ export const TEXT = {
     thawed: ['Бррр!', 'Бррррр!', 'Ухх, студ!', 'Ще ти дам аз!', 'Леле!'],
     /** The player is frozen: how to get out. */
     breakOut: (touch: boolean): string => (touch ? 'ЗАМРЪЗНА! Натискай СКОК' : 'ЗАМРЪЗНА! Натискай [Space]'),
-    /** A thing for sale: its name and what it does. */
-    forSale: (name: string, blurb: string): string => `${name} — ${blurb}`,
     /** Playing with ice with other players: switched on and off (pause → ЛЕД). */
     iceOn: 'Играеш с лед: другите играчи с лед могат да те замразят',
     iceOff: 'Вече не играеш с лед с другите',

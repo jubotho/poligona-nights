@@ -7,6 +7,7 @@ import type { Slot } from '../../game/Slot';
 import { CYAN, DISPLAY, UI, MONO, TONE, fit, rr } from './kit';
 import { drawPlacePhoto } from './placePhoto';
 import type { HudKit } from './kit';
+import { ShopShelf } from './ShopShelf';
 
 /** A line's height for its letters' size; a long card's letters no smaller than this (×u). */
 const LINE = 24 / 17;
@@ -16,14 +17,20 @@ const CARD = '#ff5a66';
 
 /** The conversation box with portraits, typewriter text and choices; a card (`DialogNode.card`) has its heading in place of a speaker. */
 export class DialogBox {
-  constructor(
-    private readonly k: HudKit,
-  ) {}
+  private readonly shelf: ShopShelf;
+
+  constructor(private readonly k: HudKit) {
+    this.shelf = new ShopShelf(k);
+  }
 
   dialog(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const d = me.dialog;
     const node = d.node;
     if (!node) return;
+    if (node.shelf) {
+      this.shelf.draw(c, me, node, w, h);
+      return;
+    }
     const u = this.k.u;
     const card = node.card;
     const ch = getCharacter(node.speaker);
