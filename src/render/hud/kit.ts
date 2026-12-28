@@ -1,5 +1,7 @@
 import { TAU } from '../../core/math';
 import { PLACE_MARK } from '../../data/interiors';
+import type { PlaceMarkKind } from '../../data/interiors';
+import { logoImage, logoOf } from '../logos';
 import type { Slot } from '../../game/Slot';
 /** Shared look of the HUD: fonts, colours, panels, text and small icons. */
 export const DISPLAY = 'Impact, "Arial Narrow Bold", "Helvetica Neue", sans-serif';
@@ -39,6 +41,26 @@ export function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number,
  * Drawing helpers every HUD widget shares, plus the per-frame clock (`t`) and
  * UI scale (`u`) set by HudRenderer before anything is drawn.
  */
+/** What a place is, in white on its tile of half-side `r` round (x, y): one for each of `PLACE_MARKS`. */
+const MARK_GLYPHS: Record<PlaceMarkKind, (c: CanvasRenderingContext2D, x: number, y: number, r: number) => void> = {
+  // a shopping bag
+  shop(c, x, y, r) {
+    c.fillRect(x - r * 0.55, y - r * 0.2, r * 1.1, r * 0.85);
+    c.beginPath();
+    c.arc(x, y - r * 0.2, r * 0.32, Math.PI, 0);
+    c.stroke();
+  },
+  // a burger: the bun's top, what is in it, the bun's bottom
+  food(c, x, y, r) {
+    c.beginPath();
+    c.arc(x, y - r * 0.08, r * 0.62, Math.PI, 0);
+    c.closePath();
+    c.fill();
+    c.fillRect(x - r * 0.68, y + r * 0.1, r * 1.36, r * 0.16);
+    c.fillRect(x - r * 0.58, y + r * 0.42, r * 1.16, r * 0.24);
+  },
+};
+
 export class HudKit {
   /** UI seconds (keeps running in menus). */
   t = 0;
@@ -132,8 +154,23 @@ export class HudKit {
     c.stroke();
   }
 
-  /** A place you can walk into (a shop): an orange tile with a shopping bag. */
-  doorIcon(c: CanvasRenderingContext2D, x: number, y: number, scale: number): void {
+  /**
+   * A place you can walk into: its chain's own emblem (data/chains.ts), else a tile in the
+   * places' colour with what it is on it (`MARK_GLYPHS`). The emblem is `scale` × 16 px tall.
+   */
+  placeIcon(c: CanvasRenderingContext2D, x: number, y: number, scale: number, def: { chain?: string; mark?: PlaceMarkKind }): void {
+    const logo = logoOf(def);
+    const img = logo && logoImage(logo.src);
+    if (logo && img) {
+      const h = 16 * scale,
+        w = h * logo.wide;
+      // a dark edge, so a white or a blue emblem is told from the photo under it
+      c.fillStyle = 'rgba(5,6,12,0.85)';
+      rr(c, x - w / 2 - 1.5, y - h / 2 - 1.5, w + 3, h + 3, 2.5 * scale);
+      c.fill();
+      c.drawImage(img, x - w / 2, y - h / 2, w, h);
+      return;
+    }
     const r = 7 * scale;
     c.fillStyle = PLACE_MARK.color;
     c.strokeStyle = '#ffffff';
@@ -142,12 +179,9 @@ export class HudKit {
     c.fill();
     c.stroke();
     c.fillStyle = '#ffffff';
-    c.fillRect(x - r * 0.55, y - r * 0.2, r * 1.1, r * 0.85);
     c.strokeStyle = '#ffffff';
     c.lineWidth = 1.4 * scale;
-    c.beginPath();
-    c.arc(x, y - r * 0.2, r * 0.32, Math.PI, 0);
-    c.stroke();
+    MARK_GLYPHS[def.mark ?? 'shop'](c, x, y, r);
   }
 
   /** A camera's shutter button: a white ring round a white disc, pressed in when `down`. */

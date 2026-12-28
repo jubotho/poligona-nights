@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**The supermarkets carry their real emblems, and the maps say what each sign is.** (owner) "сложи
+истински таблеки била, лидъл, кауфланд вкл на мини мап-а", "да се вижда и на минимап-а и на картата кое
+какво е", and of the emblems: "за лицензи сме се разбрали - това е мой проблем, използвай истинските
+емблеми". So Lidl, Kaufland and Billa are marked with their own emblems over the door, on the minimap
+and on the map (the files are in `public/logos/`), a place of our own has a sign for what it is (a shop,
+a place to eat) and its name under it on the minimap, and the map has a legend. The names of the other
+places stay ours.
+
 **More taxis.** (owner) "сложи повече таксита". A yellow taxi was one car in 37 of the traffic; now
 it is about one in ten, one in eight on the boulevards, and more stand parked. The numbers are Claude's.
 

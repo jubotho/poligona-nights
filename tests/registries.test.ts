@@ -10,7 +10,10 @@ import { DAILY_ISSUES } from '../src/data/daily';
 import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { DialogTree } from '../src/data/dialogs';
 import { GEAR, THROWERS } from '../src/data/frost';
-import { INTERIORS } from '../src/data/interiors';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CHAINS } from '../src/data/chains';
+import { INTERIORS, PLACE_MARKS } from '../src/data/interiors';
 import { ITEMS } from '../src/data/items';
 import { JOB_TEMPLATES } from '../src/data/jobs';
 import type { JobTemplate } from '../src/data/jobs';
@@ -333,4 +336,20 @@ describe('Missions and jobs', () => {
     // the yes is there, but nothing leads to it
     expect(offerProblems('q', { ...offer([start]), start: 'no' })).toEqual(["dialogs: 'o' has no yes the player can come to"]);
   });
+
+  it("every chain has its emblem among the files we serve, one that scales, and the maps a sign for every kind of place", () => {
+    for (const ch of CHAINS) {
+      expect(ch.logo.src, ch.id).toMatch(/^\/logos\/[a-z]+\.svg$/);
+      const file = fileURLToPath(new URL(`../public${ch.logo.src}`, import.meta.url));
+      expect(existsSync(file), ch.logo.src).toBe(true);
+      const svg = readFileSync(file, 'utf8');
+      const box = /viewBox="([-\d. ]+)"/.exec(svg)?.[1]?.trim().split(/\s+/).map(Number);
+      expect(box, ch.id).toHaveLength(4);
+      // as wide for its height as the data says, or it is drawn squeezed
+      expect(box![2]! / box![3]!, ch.id).toBeCloseTo(ch.logo.wide, 1);
+      expect(svg, ch.id).not.toMatch(/<script|<image/);
+    }
+    for (const def of INTERIORS) if (def.mark) expect(Object.keys(PLACE_MARKS), def.id).toContain(def.mark);
+  });
+
 });

@@ -397,6 +397,18 @@ export const TEXT = {
     giver: (name: string): string => `телефон · ${name}`,
     previous: 'първо предишната',
     you: 'ТИ',
+    /** What each sign on the map is; the places and the chains name themselves (`PLACE_MARKS`, `CHAINS`). */
+    legend: {
+      title: 'КОЕ КАКВО Е',
+      you: 'ти',
+      objective: 'цел на мисията',
+      waypoint: 'твоя точка',
+      phone: 'телефон с мисия',
+      job: 'човек с работа за теб',
+      intel: 'знак от мисия',
+      player: 'друг играч',
+      police: 'полиция по петите ти',
+    },
   },
 
   gps: {

@@ -46,6 +46,19 @@ export async function views(ctx) {
   check('drives an articulated lorry: the trailer follows round the corner', artic.driving && artic.trailer && artic.metres > 10 && artic.worst < 0.1 && artic.bend > 0.15, JSON.stringify(artic));
   check('the trailer goes with its tractor', trailerGone);
 
+  // ---- the maps: a chain's branch is marked with its own emblem, which our server has
+  const emblems = await page.evaluate(async () => {
+    const chains = [...new Set(window.__game.rooms.list.map((r) => r.def.chain).filter(Boolean))];
+    const got = await Promise.all(chains.map(async (id) => {
+      const img = new Image();
+      img.src = `/logos/${id}.svg`;
+      await img.decode().catch(() => {});
+      return `${id}:${img.naturalWidth > 0 ? 'ok' : 'missing'}`;
+    }));
+    return { chains: chains.length, got };
+  });
+  check("the maps: every chain's emblem is drawn from our server", emblems.chains > 0 && emblems.got.every((g) => g.endsWith(':ok')), JSON.stringify(emblems));
+
   // ---- a police car: H switches its siren on and off, the car ahead pulls over to the kerb for it
   const lane = await game(() => {
     const g = window.__game, me = window.__me, M = 14;

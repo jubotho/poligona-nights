@@ -90,8 +90,10 @@ export interface InteriorDef {
   id: string;
   /** Its name as the player reads it: «Влез: При Пламен». */
   label: string;
-  /** One of many of a chain (data/chains.ts): marked on the maps and in the city only near by. */
+  /** One of many of a chain (data/chains.ts): marked on the maps and in the city only near by, with the chain's emblem. */
   chain?: string;
+  /** What it is, on the maps (`PLACE_MARKS`); a shop when left out. */
+  mark?: PlaceMarkKind;
   /** Rooms of one `model` look the same inside: drawn from one. */
   model?: string;
   /** The place as mapped; the door goes on a wall of the building it is in (see `faces`). */
@@ -144,6 +146,7 @@ function shoseBurger(id: string, at: AnchorSpec, cashier: string, shop: string, 
   const def: InteriorDef = {
     id,
     label: 'Шосе Бургер',
+    mark: 'food',
     at,
     faces: opts.faces,
     room: { w: W, d: 10.5, h: 3.2, door: W / 2 },
@@ -265,6 +268,16 @@ export const INTERIORS: InteriorDef[] = [
  * light over its door (lower than the mission's pink one) and the same colour on
  * the minimap and the Tab map.
  */
+/**
+ * What a place you can walk into is, as the maps show it: each kind its own sign
+ * (drawn by `MARK_GLYPHS` in render/hud/kit.ts) and its word in the map's legend.
+ */
+export const PLACE_MARKS = {
+  shop: { label: 'магазин' },
+  food: { label: 'заведение' },
+} as const;
+export type PlaceMarkKind = keyof typeof PLACE_MARKS;
+
 export const PLACE_MARK = {
   color: '#3a8bff',
   /** The column: height and radius (metres), how bright. */

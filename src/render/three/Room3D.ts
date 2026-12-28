@@ -10,6 +10,8 @@ import { CITY_CUT } from './cityCut';
 import { INTERIOR_PROPS } from './roomProps';
 import { mergeStatic } from './mergeStatic';
 import { S, makeCanvas } from './util';
+import { logoOf, paintLogoPlate } from '../logos';
+import type { ChainLogo } from '../../data/chains';
 import type { Ground } from './util';
 
 const NONE: ReadonlySet<THREE.Object3D> = new Set();
@@ -145,7 +147,7 @@ function buildRoom(r: Room): THREE.Group {
 }
 
 /** A lit sign: `text` in white on `bg`, `w` × `h` metres, facing +Z, its bottom on y = 0. */
-function litSign(text: string, bg: string, w: number, h: number): THREE.Mesh {
+function litSign(text: string, bg: string, w: number, h: number, logo?: ChainLogo): THREE.Mesh {
   const W = 1024,
     H = Math.round((W * h) / w);
   const cv = makeCanvas(W, H);
@@ -163,6 +165,11 @@ function litSign(text: string, bg: string, w: number, h: number): THREE.Mesh {
   while (c.measureText(text).width > W * 0.88 && size > 8) c.font = `bold ${(size *= 0.92)}px sans-serif`;
   c.fillText(text, W / 2, H * 0.54);
   const t = new THREE.CanvasTexture(cv);
+  // a chain's own emblem on its own colour, in place of the name, once the picture has come
+  const emblem = (): void => {
+    if (logo && paintLogoPlate(c, logo, W, H, emblem)) t.needsUpdate = true;
+  };
+  emblem();
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
@@ -171,7 +178,7 @@ function litSign(text: string, bg: string, w: number, h: number): THREE.Mesh {
 }
 
 /** The name high over the door, turning to face you, so the place is found from far away. */
-function farLabel(text: string, bg: string): THREE.Sprite {
+function farLabel(text: string, bg: string, logo?: ChainLogo): THREE.Sprite {
   const cv = makeCanvas(512, 128);
   const c = cv.getContext('2d')!;
   c.fillStyle = bg;
@@ -189,6 +196,16 @@ function farLabel(text: string, bg: string): THREE.Sprite {
   while (c.measureText(text).width > 460 && size > 8) c.font = `bold ${(size *= 0.92)}px sans-serif`;
   c.fillText(text, 256, 68);
   const t = new THREE.CanvasTexture(cv);
+  const emblem = (): void => {
+    if (!logo) return;
+    c.save();
+    c.beginPath();
+    c.roundRect(4, 4, 504, 120, 28);
+    c.clip();
+    if (paintLogoPlate(c, logo, 512, 128, emblem)) t.needsUpdate = true;
+    c.restore();
+  };
+  emblem();
   t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
   s.scale.set(6, 1.5, 1);
@@ -245,8 +262,9 @@ function buildEntrance(r: Room): Entrance {
   // the awning, and the sign on it
   box(o, mat(colour), PW + 0.6, 0.12, PD + 0.6, 0, PH + 0.06, PD / 2 + 0.1);
   // the sign stands on the awning's front edge, well clear of the photographed wall behind
-  const sign = litSign(def.label, colour, 3.8, 0.85);
-  sign.position.set(0, PH + 0.12, PD + 0.35);
+  const sign = litSign(def.label, colour, 3.8, 0.85, logoOf(def));
+  // (its middle: the plane is centred on itself)
+  sign.position.set(0, PH + 0.12 + 0.425, PD + 0.35);
   o.add(sign);
   box(o, frameMat, 3.8, 0.85, 0.06, 0, PH + 0.12 + 0.425, PD + 0.31);
   // two dozen boxes that never move: one mesh for the frames and the colours, one for the glass
@@ -266,7 +284,7 @@ function buildEntrance(r: Room): Entrance {
   ring.position.set(0, 0.08, DOOR_OUT);
   const column = light(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0), PLACE_MARK.opacity, 44);
   column.position.set(0, 0, DOOR_OUT);
-  const label = farLabel(def.label, colour);
+  const label = farLabel(def.label, colour, logoOf(def));
   label.position.set(0, PLACE_MARK.height + 1.2, DOOR_OUT);
   all.add(label);
   return { group: all, porch: o, ring, column, label };
