@@ -36,11 +36,14 @@ export async function story(ctx) {
     me.player.invuln = 0;
     me.life.damage(999, 'smoke');
     const down = me.life.downKind;
+    const banner = me.messages.banner?.title ?? '';
     for (let i = 0; i < 300; i++) g.step(1 / 60);
-    return { down, after: me.life.downKind, hp: me.player.health, quest: me.quests.active?.def.id ?? '', banner: me.messages.banner?.title ?? '' };
+    const out = me.messages.banner;
+    return { down, after: me.life.downKind, hp: me.player.health, quest: me.quests.active?.def.id ?? '', banner, out: out ? [out.title, out.subtitle, out.detail] : [] };
   });
   check('hospital → back on the street', death.down === 'dead' && death.after === '' && death.hp > 0);
   check('hospital fails the mission', death.quest === '' && death.banner === 'МИСИЯТА СЕ ПРОВАЛИ');
+  check('out of hospital: told out of where, what had happened and the bill', death.out[0] === 'ИЗПИСАХА ТЕ' && /^от ./.test(death.out[1] ?? '') && /сметката е \$\d+|застраховката плати/.test(death.out[2] ?? ''), JSON.stringify(death.out));
 
   // ---- the taxi job on the real map: steal the cab, pick Doncho up at Gabco, then park at
   // „Лигурия“ and get out (F): Doncho climbs out with you and that is the drop-off

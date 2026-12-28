@@ -8,18 +8,20 @@ export interface CrimeDef {
   needsWitness: boolean;
   /** Seconds before the same crime can add heat again. */
   cooldown: number;
+  /** What it is called when they are let go: „Арестуваха те за …“. */
+  charge: string;
 }
 
 export const CRIMES: Record<string, CrimeDef> = {
-  vehicle_theft: { heat: 9, needsWitness: true, cooldown: 2 },
-  carjack: { heat: 14, needsWitness: true, cooldown: 2 },
+  vehicle_theft: { heat: 9, needsWitness: true, cooldown: 2, charge: 'кражба на кола' },
+  carjack: { heat: 14, needsWitness: true, cooldown: 2, charge: 'отнета кола' },
   /** Taking a police car. */
-  police_car_theft: { heat: 34, needsWitness: false, cooldown: 0.6 },
-  vehicle_destroyed: { heat: 16, needsWitness: false, cooldown: 0.5 },
-  ram_police: { heat: 12, needsWitness: false, cooldown: 2.5 },
+  police_car_theft: { heat: 34, needsWitness: false, cooldown: 0.6, charge: 'кражба на патрулка' },
+  vehicle_destroyed: { heat: 16, needsWitness: false, cooldown: 0.5, charge: 'взривена кола' },
+  ram_police: { heat: 12, needsWitness: false, cooldown: 2.5, charge: 'блъскане на патрулка' },
   /** Frost (`src/data/frost.ts`): a passer-by frozen, an officer hit. Never a reward, always a star in the end. */
-  freeze_civilian: { heat: 5, needsWitness: true, cooldown: 1.5 },
-  chill_officer: { heat: 10, needsWitness: false, cooldown: 2 },
+  freeze_civilian: { heat: 5, needsWitness: true, cooldown: 1.5, charge: 'замразен минувач' },
+  chill_officer: { heat: 10, needsWitness: false, cooldown: 2, charge: 'замразен полицай' },
 };
 
 /** Heat required for 1..5 stars. */
