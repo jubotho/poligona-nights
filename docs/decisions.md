@@ -1680,3 +1680,12 @@ session's run lost a great deal of time. "ако някой друг вече в
 ти, а просто слей в main и ще го тестваме, просто този тест губи страшно много време". So
 `npm run verify` skips smoke while another run is going on, and the change is merged into
 `main` on `check` alone; the owner tests it there.
+
+**Under a bridge it is open, and ours.** (owner, 2026-12-28) Google's city closes the space
+under a bridge with a dark wall, and cars drove through it: "възможно ли е ПОД моста да НЕ
+Е черно и да има текстура? знам причината - гоогле снимат отгоре и това прави сянка, но все
+пак, имаме ли варианти?" Of three ways (a real opening with our own underside and ground,
+a lighter texture on the wall, an opening painted on it) the owner took the first, and not
+as a trial on mp.poligona.net first: "направи го направо в main". So the space under every
+drivable bridge's deck is taken out of Google's picture and drawn by us (conventions,
+*Under a bridge the city is ours*).

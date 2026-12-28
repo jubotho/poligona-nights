@@ -57,6 +57,16 @@
   (`ShotRow`), so of other players it draws the arm coming over but not the wind-up, and a
   blaster in their hands points level: their trigger and how high they look would be two more
   numbers in the player's row.
+- **Under a bridge the ground is plain and the piers are guessed.** The streets, pavements
+  and tram lines that pass below are not painted on the ground we draw there (one dark
+  surface), and the piers stand in rows by rule (`GOOGLE_3D.under`), not where the real
+  ones are. A footbridge, a railway bridge and a bridge whose road nobody drives on are
+  left as Google has them: a wall to the ground (the terrain measures no deck for them).
+  A span is opened only once the terrain has measured its deck, a moment after its tiles
+  come in, so a bridge first seen from afar opens as the player nears it. Where a bridge
+  crosses over another the wall stays (the terrain holds one deck a spot, so the lower
+  one's height is not known there). What we draw under a deck is lit by the hour only: the
+  street lamps and the cars' headlights, which light Google's city, do not light it.
 - **Effects and fallen parts on a bridge** (smoke, fire, tyre marks, a lost bumper) stand on
   the street under it: only cars, people and the camera know a deck (`Scene3D.stand`).
 - **Cutting a part off a body is the page's work.** The dents are pressed in a worker, but

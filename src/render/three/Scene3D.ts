@@ -21,6 +21,7 @@ import { Fx3D } from './Fx3D';
 import { Water3D } from './Water3D';
 import { Frost3D } from './Frost3D';
 import { GoogleTiles3D, wantsGoogleTiles } from './GoogleTiles3D';
+import { UnderDecks3D } from './UnderDecks3D';
 import { HeadLights3D } from './HeadLights3D';
 import { drawShot } from './photoShot';
 import { Rooms3D, keepCameraIn } from './Room3D';
@@ -65,6 +66,8 @@ export class Scene3D {
   /** The headlights of the cars round the camera, as light on the city. */
   readonly beams: HeadLights3D;
   private google: GoogleTiles3D | null = null;
+  /** Under the bridges: the space taken out of Google's city, and what we draw there. */
+  private under: UnderDecks3D | null = null;
   readonly projector: CameraProjector;
   readonly actors = new Actors3D();
   /** The other players' names over their heads and cars (the shared world). */
@@ -128,7 +131,8 @@ export class Scene3D {
     this.scene.background = this.sky.haze;
     if (wantsGoogleTiles()) {
       this.google = new GoogleTiles3D(this.camera, this.renderer, tint);
-      this.scene.add(this.google.group);
+      this.under = new UnderDecks3D();
+      this.scene.add(this.google.group, this.under.group);
     } else {
       // unlit, like Google's photographed city, and lit the same way by the hour and the lamps
       const flat = new THREE.MeshBasicMaterial({ color: '#7a7f74' });
@@ -290,6 +294,7 @@ export class Scene3D {
   private goTo(here: Room | null): void {
     this.actors.space = here?.def.id ?? '';
     if (this.google) this.google.group.visible = !here;
+    if (this.under) this.under.group.visible = !here;
     if (here) {
       this.floor = this.street(here.outside.x * S, here.outside.y * S);
       this.hemi.color.set('#fff6e8');
@@ -344,6 +349,7 @@ export class Scene3D {
     // not in a picture: the first one of a monument is taken before the server has said it is found
     this.sightMarks.sync(me, c.position.x, c.position.z, this.ground, me.g.uiTime, !here && !me.photo.open);
     if (!here) this.google?.update(c, this.renderer, performance.now(), fx * S, fy * S, me.g.world);
+    if (!here && this.google) this.under?.update(fx * S, fy * S, this.google.terrain, me.g.world);
     // the matrices once, for the batches and the render alike
     this.scene.updateMatrixWorld();
     this.actors.batches.draw(c);
