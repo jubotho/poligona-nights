@@ -91,6 +91,14 @@ export const NPC_TYPES: NpcTypeDef[] = [
     },
   },
   {
+    // drives an ambulance (AMBULANCE); pulled out of one, a passer-by like any other
+    id: 'medic', name: 'Лекар от Спешна помощ', brain: 'civilian', faction: 'civ',
+    walk: 1.6, run: 6, sightRange: 24, ambientWeight: 0,
+    look: {
+      shirts: ['#c8382f', '#d8d4cc'], pants: ['#c8382f'], skins: SKINS, hairs: HAIRS, hat: 'none', hatColor: '#c8382f', build: 1,
+    },
+  },
+  {
     id: 'cop', name: 'Полицай', brain: 'police', faction: 'police',
     walk: 1.8, run: 6.3, sightRange: 46, ambientWeight: 0,
     look: {

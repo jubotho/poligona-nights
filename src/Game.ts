@@ -20,6 +20,7 @@ import type { SlotOptions } from './game/Slot';
 import { CarDamage } from './systems/CarDamage';
 import { FireBrigade } from './systems/FireBrigade';
 import { TowTrucks } from './systems/TowTrucks';
+import { Ambulances } from './systems/Ambulances';
 import { FxSystem } from './systems/FxSystem';
 import { Hitches } from './systems/Hitches';
 import { Hoses } from './systems/Hoses';
@@ -109,6 +110,8 @@ export class Game {
   readonly hoses: Hoses;
   /** The tow trucks and the impound lots. */
   readonly tow: TowTrucks;
+  /** The ambulances on their way to a hospital. */
+  readonly ambulances: Ambulances;
   /** Every snowball and bolt of frost in the air (`systems/Shots.ts`). */
   readonly shots: Shots;
   /** Ice on the road, and cars whose engine is frozen. */
@@ -171,6 +174,7 @@ export class Game {
     this.brigade = new FireBrigade(this);
     this.hoses = new Hoses(this);
     this.tow = new TowTrucks(this);
+    this.ambulances = new Ambulances(this);
     this.shots = new Shots(this);
     this.ice = new Ice(this);
     this.freezeTag = new FreezeTag(this);
@@ -332,6 +336,7 @@ export class Game {
     this.carDamage.update(dt);
     this.brigade.update(dt);
     this.tow.update(dt);
+    this.ambulances.update(dt);
     this.peds.update(dt);
     this.fx.update(dt);
 

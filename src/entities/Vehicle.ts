@@ -194,6 +194,8 @@ export class Vehicle extends Entity {
   /** Quest followers riding along. */
   passengers: Npc[] = [];
   sirenOn = false;
+  /** Its siren on, how long it has stood among the cars (s; `WORLD_CONFIG.ambient.siren.stuck`). */
+  sirenHeld = 0;
   /** The radio station it has on (`STATIONS`, `src/data/radio.ts`), '' : off, or no radio. Its driver turns the dial (`game/CarRadio.ts`). */
   radio: string;
   hornTimer = 0;

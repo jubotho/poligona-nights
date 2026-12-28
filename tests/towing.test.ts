@@ -37,7 +37,15 @@ function left(seed: number, k: number): { g: Game; me: Slot; car: Vehicle; stand
   me.vehicleUse.lastCar = car;
   const px = mx + e.dirX * 35 * M - e.dirY * (e.road.width / 2 + 2 * M),
     py = my + e.dirY * 35 * M + e.dirX * (e.road.width / 2 + 2 * M);
-  return { g, me, car, stand: () => me.player.place(px, py, 0) };
+  const at = { x: car.x, y: car.y, angle: car.angle };
+  const stand = (): void => {
+    me.player.place(px, py, 0);
+    // the traffic squeezing by may push it off the street: here it stays where it was left
+    if (car.towedById) return;
+    car.place(at.x, at.y, at.angle);
+    car.vx = car.vy = 0;
+  };
+  return { g, me, car, stand };
 }
 
 const truckOf = (g: Game, car: Vehicle): Vehicle | undefined => g.vehicles.find((v) => v.alive && v.def.id === TOWING.vehicle && (v.brain?.target === car.id || v.trailerId === car.id));

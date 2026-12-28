@@ -209,7 +209,13 @@ export class TrafficSystem {
   update(dt: number): void {
     const g = this.g;
     this.sirens.length = 0;
-    for (const v of g.vehicles) if (v.alive && v.sirenOn && !v.wreck && v.driver !== 'none') this.sirens.push(v);
+    for (const v of g.vehicles) {
+      if (!v.sirenOn) v.sirenHeld = 0;
+      if (!v.alive || !v.sirenOn || v.wreck || v.driver === 'none') continue;
+      const { moving, stuck } = WORLD_CONFIG.ambient.siren;
+      v.sirenHeld = Math.abs(v.speed) < moving * M ? Math.min(stuck + 2, v.sirenHeld + dt) : Math.max(0, v.sirenHeld - dt * 2);
+      this.sirens.push(v);
+    }
     this.clearWay(dt);
     for (const v of g.vehicles) {
       if (!v.alive || !v.brain || v.wreck) continue;

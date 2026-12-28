@@ -72,6 +72,7 @@ export const REAL_PEOPLE: RealPeopleDef = {
   wears: {
     cop: ['police'],
     firefighter: ['fire'],
+    medic: ['medical'],
     courier: ['delivery'],
     pensioner: ['adult'],
     cabbie: ['adult'],

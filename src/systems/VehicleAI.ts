@@ -164,6 +164,8 @@ function sirenNear(v: Vehicle, g: Game): 0 | 1 | 2 {
   for (const sv of g.traffic.sirens) {
     // one on a bridge overhead, or under it, is not coming this way
     if (sv === v || sv.level !== v.level) continue;
+    // one held up by the very cars that wait for it: they go on, and it gets through
+    if (sv.sirenHeld > SIREN.stuck) continue;
     const dx = sv.x - v.x,
       dy = sv.y - v.y;
     if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;

@@ -71,17 +71,13 @@ export function driveErrand(v: Vehicle, g: Game, dt: number): void {
     const err = steerTo(v, b.goalX, b.goalY);
     want = v.def.maxSpeed * M * 0.4 * Math.max(0.3, 1 - Math.abs(err) * 0.6) * b.pace;
   } else {
-    if (!onWay(v, b) && !route(v, g, b)) {
+    const go = onItsWay(v, g);
+    if (go === null) {
       // the way is being looked for: a moment at the kerb
       holdSpeed(v, 0);
       return;
     }
-    if (b.path.length) want = alongPath(v, b.goalX, b.goalY) * b.pace;
-    else {
-      // no way by the roads: straight on towards it
-      steerTo(v, b.goalX, b.goalY);
-      want = v.def.maxSpeed * M * 0.3;
-    }
+    want = go;
   }
   if (turnRound(v, b, dt)) return;
   // slow down to stop at it
@@ -89,6 +85,19 @@ export function driveErrand(v: Vehicle, g: Game, dt: number): void {
   want = weave(v, g, want, true);
   holdSpeed(v, want);
   unstick(v, g, dt, want > 1 * M);
+}
+
+/**
+ * Along the streets to `brain.goalX/goalY`, its way asked of `g.routes` once and again only when
+ * it is off it: steers it, and gives the speed it may go (px/s); null while the way is being looked for.
+ */
+export function onItsWay(v: Vehicle, g: Game): number | null {
+  const b = v.brain!;
+  if (!onWay(v, b) && !route(v, g, b)) return null;
+  if (b.path.length) return alongPath(v, b.goalX, b.goalY) * b.pace;
+  // no way by the roads: straight on towards it
+  steerTo(v, b.goalX, b.goalY);
+  return v.def.maxSpeed * M * 0.3;
 }
 
 /** On its way: near the stretch it drives (on to the first junction: on it; past the last: on to the goal; with none found: for a while). */
@@ -144,7 +153,7 @@ function wayOff(v: Vehicle, b: VehicleBrain, i = b.pathI): number {
 }
 
 /** Its way lies behind it: back and forth with the wheel turned until it faces it (a three-point turn). */
-function turnRound(v: Vehicle, b: VehicleBrain, dt: number): boolean {
+export function turnRound(v: Vehicle, b: VehicleBrain, dt: number): boolean {
   const err = wayOff(v, b);
   if (b.state !== 'turning') {
     if (Math.abs(err) < TURN.start || Math.abs(v.speed) > TURN.slow * M) return false;

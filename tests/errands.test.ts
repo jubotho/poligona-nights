@@ -47,7 +47,8 @@ describe('a car sent on an errand', () => {
     sendCar(v, goal.x, goal.y, 1);
     const from = dist(v.x, v.y, goal.x, goal.y) / M;
     let moved = 0;
-    for (let i = 0; i < 90 * 60 && v.brain?.state !== 'deployed'; i++) {
+    // over nine seeds it took 74 to 94 s, as the traffic lets it
+    for (let i = 0; i < 120 * 60 && v.brain?.state !== 'deployed'; i++) {
       const x = v.x, y = v.y;
       g.step(1 / 60);
       me.input.endFrame();
