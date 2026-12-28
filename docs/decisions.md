@@ -288,6 +288,27 @@ the knock. A burnt shell is made beside the scene and takes the car's place when
 parts are cut out, a few frames after the blast, so it is never seen whole first; the same
 for a car first met without a part. No real phone was used.
 
+**The rare heavy frames of a quiet street were a new body's picture.** While the crash was
+measured, a frame's drawing now and then took 22 to 31 ms with nothing going on; asked
+whether to look into them, the owner: "Изследвай ги" (2026-12-28). Every frame of a minute
+was timed, with each WebGL call in it and a trace of the page laid over the heavy ones (a
+phone's settings, the processor slowed four times). On a living street 35 frames a minute
+took over 20 ms to draw and 29 came over 33 ms apart, and 25 of those were one thing: a
+person near wearing a body not drawn yet. Its 1024-pixel atlas was loaded as a picture
+element, which the browser decodes when the renderer first copies it into the graphics
+memory, in that frame and on the page's own thread: 17 to 39 ms. With 115 bodies, at most
+16 kept on a phone, that is a new one every two or three seconds for as long as one plays.
+The atlas is now decoded into a bitmap by the browser's own threads before it is handed
+over (`render/three/pictureLoad.ts`), turned over and unmultiplied as the renderer would
+have unpacked the element: ten atlases read back from the graphics memory are the same
+texel for texel. The frame only copies it, 3 to 4 ms (8 at most), and the bitmap is closed
+once copied. After: 5 to 10 frames a minute over 20 ms and 2 or 3 over 33 ms apart; on the
+quiet street 18 and 16 became none. On a computer's settings with the processor as it is,
+7 ms (11 at most) became 1. What is left of the heavy frames is a car's model being built
+(*A car's model is built on the page* in debt) and, now and then, the browser collecting
+memory in the middle of a frame (*The page throws away forty megabytes a second*). No real
+phone was used.
+
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да
 помогнем на хората да се ориентират по-добре какво може играта с някакви типс, хинтс… вкл някакви
