@@ -15,16 +15,20 @@ const DRAWINGS = 3;
 const HEAVIEST = 950_000;
 
 /** The one style of all pictures. Whoever changes a word here changes how the game looks to everyone who follows it. */
-export const STYLE = `Draw a funny picture for the news of a video game set in Sofia, Bulgaria.
-STYLE (always the same): comic-book illustration, bold black outlines, cel shading with soft painterly gradients. PALETTE (always the same): deep purple and near-black shadows, neon magenta light from one side, cyan light from the other, warm amber lamps and windows, glossy reflections. It is night, or a dim room in the evening.
-HERO (whenever a young man is in the scene, and unless it says otherwise he is): about 20, slim, short brown hair brushed up at the front, thick eyebrows, big round eyes, plain black hoodie with grey drawstrings, blue jeans rolled at the ankle, plain dark grey canvas sneakers with white toes and no emblem; a big exaggerated comic expression.
-COMPOSITION (new every time): build the picture round the place and the camera of the scene, in a dynamic pose, with lots of funny details to discover. It must not be a man standing in the middle of an empty street between two rows of blocks with a moon above.
-Playful, for ages 13 and up: nobody is hurt, no blood, no weapons, no alcohol, no smoking; nobody looks like a real person. Two arms, two legs, five fingers on each hand. No text, letters, numbers, logos or watermark anywhere, packages and signs are blank. Readable as a small thumbnail. Square, painted right to its edges: no frame, no border, no margin.
+export const STYLE = `Draw the key art for a piece of news of a video game set in Sofia, Bulgaria. It must hit like the cover of a street-racing game: raw power, swagger, tension.
+STYLE (always the same): premium graphic-novel cover illustration, bold confident black outlines, cel shading with rich painterly gradients, realistic proportions, hard cinematic light, razor-sharp detail in metal, glass, concrete and wet asphalt. Never cute, never a children's cartoon: no bulging eyes, no rubber faces.
+PALETTE (always the same, at every hour and in every season): deep purple and violet in all shadows and dark masses, neon magenta light from one side and cyan from the other as razor-sharp rim light on every edge, blazing amber as the warm light, mirrored in paintwork, glass and wet or icy ground. Rich, contrasty, saturated, never pale, never natural postcard colours: grass, leaves and sky are pulled into the same purple, magenta, cyan and amber.
+HOUR AND SEASON (as the scene says; they change the light and the weather, never the palette): at night the sky is near-black purple; at dawn it is violet with a cyan and pink horizon; by day it is a dramatic deep cyan and violet sky with towering clouds, and a hard low amber sun throws long violet shadows; at sunset it burns magenta and amber. Winter is snow, ice and breath in the air; spring is blossom and puddles; summer is heat haze and dust; autumn is rain and flying leaves. The hour and the season must be recognised at the first look.
+SPIRIT (always the same): post-communist Sofia with an attitude. Towering weathered concrete panel blocks with glazed-in balconies, tangled wires, rows of garages, cracked asphalt. A nineties neighbourhood-boss air: leather jackets, tracksuits, gold chains, sunglasses at any hour, cold stares, folded arms. Nine tenths of the picture is pure cool and menace; one tenth is a dry, deadpan irony, a single absurd detail that everyone in the picture takes dead seriously and that is noticed only at the second look.
+CARS (whenever the scene is in a street, a yard, a garage or a road; never forced into a scene where they have no business): the stars of the picture, big in the frame, several of them, looking like predators about to jump: slammed to the ground, brutally wide riveted arches, huge front splitters and intercoolers, vented bonnets, towering wings, deep-dish wheels with stretched tyres, blazing amber headlights, flames or glowing heat from the exhausts, tyre smoke, sparks, streaks of magenta and cyan sliding along the bodywork. Nineties and two-thousands coupes and heavy sedans of entirely invented design that match no real make or model, correctly drawn. The grille is one plain wide black mesh slot, never a split or twin grille; the nose, bonnet and wheel hubs are bare smooth metal with no badge, emblem or symbol.
+HERO (when a young man is in the scene): about 20, slim and athletic, short brown hair brushed up at the front, thick eyebrows, sharp jaw, plain black hoodie with grey drawstrings, blue jeans, plain dark sneakers with no emblem; ice-cold confidence, a stare straight at the viewer or half a smirk.
+COMPOSITION (new every time): explosive depth and diagonals, a camera on the asphalt or another extreme angle, wide lens, things breaking towards the viewer, one clear subject. Never the same street twice, and the hour and the season change from picture to picture.
+For ages 13 and up: nobody is hurt or threatened, no blood, no weapons, no alcohol, no smoking, no drugs; nobody looks like a real person. Anatomy is right: two arms, two legs, five fingers. No text, letters, numbers, logos or watermark; signs, plates and packages are blank. Readable as a small thumbnail. Square, painted right to its edges: no frame, no border.
 THE SCENE: `;
 
-const IMAGINE = `You think up the scene of one funny comic picture that goes with a piece of news of a video game set in Sofia. In English, 60 to 110 words, plain sentences: the PLACE (a particular, unusual one in or round Sofia, inside or outside), the CAMERA (an unusual angle), WHAT HAPPENS (the news shown as a visual joke anyone gets without words; the hero, a young man in a black hoodie, in the middle of it, with one or two other funny people, animals or things). Nobody is hurt, no weapons, no alcohol, no text in the picture, no real people. If the news are a numbered list of missions, make ONE single scene of them all, not panels: one place with room for it, seen whole from above or from far, where every one of them goes on at once as a small joke of its own that runs into the next one, and the hero in the middle tries to do them all with too few hands; then up to 160 words. Answer with the scene alone.`;
+const IMAGINE = `You think up the scene of one picture that goes with a piece of news of a video game set in Sofia: post-communist, with the swagger of a street-racing cover, on the thin line between sarcasm and cool. In English, 70 to 120 words, plain sentences: the HOUR AND SEASON (one the news calls for, else unlike the ones used lately: dawn, midday, sunset or night, in snow, blossom, heat or rain), the PLACE (a particular, unusual one in or round Sofia), the CAMERA (an extreme angle), WHAT HAPPENS (the news shown so that it looks powerful and badass and is understood without words; the hero, a young man in a black hoodie, in the middle of it, ice-cold). Mean, low, wide tuned cars of invented design are in it whenever the place is a street, a yard, a garage or a road, and never forced in elsewhere. One single dry absurd detail, which everyone in the picture takes dead seriously; no slapstick, no funny faces. Nobody is hurt or threatened, no weapons, no alcohol, no smoking, no text in the picture, no real people, no car makes. If the news are a numbered list of missions, make ONE single scene of them all, not panels: one place with room for it, seen whole from above or from far, where every one of them goes on at once and runs into the next one, with the hero in command in the middle; then up to 160 words. Answer with the scene alone.`;
 
-const LOOK = `Look at this picture made for a game's audience of 13 and up. Answer with JSON alone: {"bad": boolean, "why": string}. "bad" is true only if it shows blood, an injury, a weapon, nudity, alcohol or smoking, a clearly deformed person (an extra or missing arm, leg or head), or large readable words.`;
+const LOOK = `Look at this picture made for a game's audience of 13 and up. Answer with JSON alone: {"bad": boolean, "badge": boolean, "why": string}. "bad" is true only if it shows blood, an injury, a weapon, nudity, alcohol or smoking, a clearly deformed person (an extra or missing arm, leg or head), or large readable words. "badge" is true if a car carries a maker's badge, emblem or letters on its nose, grille, bonnet or wheels, however small, or the split twin grille of a known make. "why" says in a few words what and where.`;
 
 interface Part {
   text?: string;
@@ -59,28 +63,38 @@ export async function imagine(key: string, news: string, last: readonly string[]
 /** The picture of `scene`, a JPEG every place takes; throws when none came out right. */
 export async function draw(key: string, scene: string, log: (line: string) => void = () => {}): Promise<Buffer> {
   let why = '';
+  let badged: Buffer | null = null;
   for (let n = 1; n <= DRAWINGS; n++) {
     try {
       const drawn = (await ask(key, MODELS.draw, [{ text: STYLE + scene }], { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '1:1', imageSize: '1K' } }, 90)).find((p) => p.inlineData)?.inlineData;
       if (!drawn) throw new Error('no picture came');
-      const bad = await wrong(key, drawn);
-      if (!bad) return light(Buffer.from(drawn.data, 'base64'));
-      why = bad;
+      const seen = await look(key, drawn);
+      const picture = Buffer.from(drawn.data, 'base64');
+      if (!seen.bad && !seen.badge) return light(picture);
+      if (!seen.bad) badged ??= picture;
+      why = seen.why || 'not right';
     } catch (err) {
       why = err instanceof Error ? err.message : 'failed';
     }
     log(`picture, drawing ${n}: ${why}`);
   }
+  // A small badge is worth another try, but not news without a picture.
+  if (badged) return light(badged);
   throw new Error(`no picture: ${why}`);
 }
 
-/** What is wrong with a picture ('': nothing, or nobody could say). */
-async function wrong(key: string, picture: { mimeType: string; data: string }): Promise<string> {
+/** What a picture shows. `bad`: it never goes out; `badge`: a car has a maker's badge. Neither when nobody could say. */
+interface Seen {
+  bad?: boolean;
+  badge?: boolean;
+  why?: string;
+}
+
+async function look(key: string, picture: { mimeType: string; data: string }): Promise<Seen> {
   try {
-    const said = JSON.parse(words(await ask(key, MODELS.think, [{ text: LOOK }, { inlineData: picture }], { responseMimeType: 'application/json' }, 45))) as { bad?: boolean; why?: string };
-    return said.bad ? said.why || 'not right' : '';
+    return JSON.parse(words(await ask(key, MODELS.think, [{ text: LOOK }, { inlineData: picture }], { responseMimeType: 'application/json' }, 45))) as Seen;
   } catch {
-    return '';
+    return {};
   }
 }
 

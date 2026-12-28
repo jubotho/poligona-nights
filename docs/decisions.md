@@ -14,7 +14,19 @@ the repository is public.
 
 ## 2026-12-28
 
-**The news have pictures: one style, never the same scene.** The owner, of the second picture of the
+**The pictures are cool first and funny second, at every hour and in every season.** The owner, with a
+picture of three tuned cars: "ние искаме да има яки коли, не просто да правим смешни картинки …
+картинките и ДЪХЪТ на играта трябва да са СОФИЙСКИ, пост-комунистически, с яки коли, панелки,
+бандитски и комедия, но фокусът да не е само смешното, а да е тънката граница между сарказъм и якост",
+cars "КОГАТО Е РЕЛЕВАНТНО". Of the first samples: "още по-надъхано"; of the next: "това е супер, опитай
+обаче не само с нощ, а и различни сезони/времена от деня, но отново запази стила и цветовете"; then
+"Пускай". It replaces the comic face of the entry below; the one palette, the new scene every time and
+the picture with every piece of news stay. The model puts makers' badges on cars although told not to,
+so a picture with one is drawn again (three drawings at most, then it goes out as it is: the news
+always have a picture). That check is Claude's choice.
+
+**The news have pictures: one style, never the same scene.** (The comic face gave way to the entry
+above.) The owner, of the second picture of the
 gum: "ВАРИАНТ Б Е ТОП", and "ВСЯКО НОВО НЕЩО … ВИНАГИ да генерира картинка В СТИЛА НА играта … В СЪЩИТЕ
 цветове", "не ме питай повече кое ми харесва". The first ones were drawn after an example and all had
 its street: "страшно скучни, те имат един и същи фон … същия стил, НО УНИКАЛНИ". From words alone

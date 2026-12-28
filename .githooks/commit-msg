@@ -29,8 +29,8 @@ if [ -n "$bare" ]; then
   exit 1
 fi
 if printf '%s\n' "$lines" | grep -qvE '^Ново:[[:space:]]*[-—]?[[:space:]]*$' && ! grep -qE '^Картинка:[[:space:]]*[^[:space:]]' "$msg"; then
-  echo "commit-msg: write a line 'Картинка: <the scene of its picture, in English>': the place, the camera," >&2
-  echo "            and the news as a visual joke; never the scene of an earlier one. Try it: npm run news-picture -- \"<scene>\"" >&2
+  echo "commit-msg: write a line 'Картинка: <the scene of its picture, in English>': hour, season, place, camera," >&2
+  echo "            and what happens, cool first and one dry joke; never the scene of an earlier one. Try it: npm run news-picture -- \"<scene>\"" >&2
   exit 1
 fi
 long=$(printf '%s\n' "$lines" | while IFS= read -r l; do
