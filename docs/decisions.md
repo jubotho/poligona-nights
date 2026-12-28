@@ -14,6 +14,21 @@ the repository is public.
 
 ## 2026-12-28
 
+**All cars' bodies in one draw call: tested, and we do not want it.** It was to be the next step
+in making the game lighter. The owner had it measured before deciding ("пусни задачата НО мери и
+измервай, не искам да влизам в излишни филми, ако не струва… искам крайни реални цифри и тогава
+да преценя"), and on the numbers: "тестовано, не го искаме, не си струва". The numbers, from a
+headless browser on a phone's settings (quality step 3), never from a real phone: on Tsarigradsko
+shose with 70 to 79 bodies in sight a frame has 67 draw calls fewer (233 to 165 with Google's
+city, 162 to 95 without) and the page's thread works 3 to 4% less (11.14 ms to 10.80 with the
+processor slowed four times and 3.97 to 3.83 not slowed; without Google's city 8.72 to 8.38 and
+3.48 to 3.33). Were the bodies not drawn at all it would be 6 to 8%. By night with 29 in sight
+it is 0.6%, on a quiet street nothing. Reckoned for the owner's phone that is one frame a second
+(26 to 27) on the busiest boulevard, for a module of 300 lines between a car and its body and
+10 MB more each of the page's memory and the graphics card's. The picture did not change. What
+was built stays, unmerged, on the branch `claude/car-bodies-one-draw-a3b842`: it is not to be
+built again unless far more cars than these are in sight at once.
+
 **Food is strong, and shopping is a press a thing.** The owner, after trying the supermarkets: "банан -
 скок х4", "ябълка - бягане 100% по-бързо", "Енергийна напитка - бягаш 200% по-бързо, после си
 по-бавен", and "трябва да мога да купувам предмети по-бързо от магазина, сега за да купя 5 неща са
