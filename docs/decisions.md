@@ -25,9 +25,11 @@ shade, a deeper day sky, cars mirroring the hour) got "diff is so small"; a stro
 got "обед и следобед - не, нощно време - да. Дневно - не пипай, раздай се само нощно с брутално
 сиберпънк атмосфера". So the look is the night's alone and goes all the way there: neon on the walls
 and the horizon, a wet road, violet and amber, on cars and people too; the day, the sunrise and the
-sunset come out as they always did (`SkyState.night`, held by `tests/dayClock.test.ts`). Still to come,
-by night, in Claude's order: lamps and signs of more than one colour that light the street (a light map
-of their own), glow, light under the cars, the night's people. Then, to see it live: "на мп.полигона.нет
+sunset come out as they always did (`SkyState.night`, held by `tests/dayClock.test.ts`). Next, on the owner's "продължи
+с цветните лампи и неоновите надписи": a street's lamps are all of one colour of the palette, by the
+street's name, and the map's real places carry neon signs that light the street under them (a map of
+coloured light beside the amber lamps'). Still to come, by night, in Claude's order: glow, light under
+the cars, the night's people. Then, to see it live: "на мп.полигона.нет
 работи". So the trial is played on mp.poligona.net, whose branch `multiplayer` carries it (it held
 nothing else that day). While it is there `multiplayer` is not merged into `main`: a change to the
 shared world that must be tried on mp goes on top of it there and reaches `main` as its own branch,

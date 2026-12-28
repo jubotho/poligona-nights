@@ -6,6 +6,7 @@ import type { NightEvents } from './nightSky';
 import { CITY_CUT, CITY_CUT_COMMON, CITY_CUT_FRAGMENT } from './cityCut';
 import { BEAM_GLSL } from './HeadLights3D';
 import { LIGHT_MAP_GLSL } from './LightMap';
+import { NEON_GLSL } from './NeonMap';
 import { LAMP_GLSL } from './StreetLights3D';
 
 /**
@@ -459,7 +460,7 @@ export class Sky3D {
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${CITY_LOOK}\n${LIGHT_MAP_GLSL}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${CITY_LOOK}\n${LIGHT_MAP_GLSL}\n${LAMP_GLSL}\n${NEON_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
         .replace(
           '#include <fog_fragment>',
           /* glsl */ `${CITY_CUT_FRAGMENT}
@@ -467,11 +468,11 @@ vec3 cityAt = vCityDir + cameraPosition;
 vec3 cityN = cityFace(vCityDir);
 vec3 cityV = normalize(vCityDir);
 float cityFlat = cityLevel(cityN);
-vec3 cityLamps = lampLight(cityAt);
+vec3 cityLamps = lampLight(cityAt) + neonLight(cityAt);
 if (cityFlat > 0.0) {
-  // a wet road draws a lamp's pool out towards the eye
+  // a wet road draws a lamp's pool, and a sign's, out towards the eye
   vec3 on = vec3(normalize(cityV.xz + vec2(1e-5)), 0.0).xzy;
-  cityLamps += (${W.streak.map((m) => `lampLight(cityAt + on * ${n3(m)})`).join(' + ')}) * (cityFlat * ${n3(W.shine)});
+  cityLamps += (${W.streak.map((m) => `lampLight(cityAt + on * ${n3(m)}) + neonLight(cityAt + on * ${n3(m)})`).join(' + ')}) * (cityFlat * ${n3(W.shine)});
 }
 gl_FragColor.rgb = cityGrade(cityWet(gl_FragColor.rgb * (cityLit(cityN) + cityLamps + beamLight(cityAt)), cityV, cityFlat));
 #ifdef USE_FOG
@@ -480,7 +481,7 @@ gl_FragColor.rgb = cityGrade(cityWet(gl_FragColor.rgb * (cityLit(cityN) + cityLa
 #endif`,
         );
     };
-    material.customProgramCacheKey = () => 'city-sky-look-4';
+    material.customProgramCacheKey = () => 'city-sky-look-5';
     material.needsUpdate = true;
   }
 }

@@ -28,6 +28,8 @@ import { Rooms3D, keepCameraIn } from './Room3D';
 import { Reflections } from './reflections';
 import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
+import { NeonMap } from './NeonMap';
+import { NeonSigns3D } from './NeonSigns3D';
 import { StreetLights3D } from './StreetLights3D';
 import { TOUCH_FIRST } from '../../core/Device';
 import type { WorldMap } from '../../world/WorldMap';
@@ -72,6 +74,9 @@ export class Scene3D {
   private readonly shadeNow = new THREE.Color();
   /** Street lamps: poles, glowing lamps and the light they throw on the city. */
   private lamps: StreetLights3D;
+  /** The night's coloured lights on the city (lamps that are not amber, neon signs), and the signs themselves. */
+  private readonly neon = new NeonMap();
+  private signs: NeonSigns3D;
   /** The headlights of the cars round the camera, as light on the city. */
   readonly beams: HeadLights3D;
   private google: GoogleTiles3D | null = null;
@@ -162,7 +167,10 @@ export class Scene3D {
     hudCanvas: HTMLCanvasElement,
     world: WorldMap,
   ) {
-    this.lamps = new StreetLights3D(world);
+    this.lamps = new StreetLights3D(world, this.neon);
+    this.signs = new NeonSigns3D(world, this.neon);
+    // with the lamps: not seen from inside a room
+    this.lamps.group.add(this.signs.mesh);
     this.beams = new HeadLights3D();
     this.canvas = document.createElement('canvas');
     this.canvas.id = 'gl';
@@ -175,7 +183,7 @@ export class Scene3D {
     this.scene.add(this.sky.mesh, this.lamps.group, this.actors.group, this.fx.group, this.water.group, this.frost.group, this.rooms.group, this.tags.group, this.sightMarks.mesh);
     // updated once per frame in render(), before the batches read them
     this.scene.matrixWorldAutoUpdate = false;
-    const lights = { ...this.lamps.uniforms, ...this.beams.uniforms };
+    const lights = { ...this.lamps.uniforms, ...this.neon.uniforms, ...this.beams.uniforms };
     const tint = (m: THREE.Material): void => this.sky.tint(m, lights);
     this.scene.fog = this.fog;
     this.scene.background = this.sky.haze;
@@ -280,7 +288,9 @@ export class Scene3D {
     nightAt(me.g.time, me.g.clock.day, me.g.seed, this.sunV.set(sun.x, sun.y, sun.z), this.night);
     this.sky.sync(s, sun, me.g.time, this.camera, this.night);
     const c = this.camera.position;
-    this.lamps.update(c.x, c.z, me.g.clock.lights, this.street, this.deckAt, this.renderer);
+    this.lamps.update(c.x, c.z, me.g.clock.lights, s.night, this.street, this.deckAt, this.renderer);
+    this.signs.update(c.x, c.z, s.night, me.g.uiTime, this.street);
+    this.neon.update(c.x, c.z, this.street(c.x, c.z), s.night, this.renderer);
     // by day the sun lights the street, by night the moon (opposite it)
     const k = sun.y >= 0 ? 1 : -1;
     this.sun.position.set(sun.x * k * 100, Math.max(0.06, sun.y * k) * 100, sun.z * k * 100);

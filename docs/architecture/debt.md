@@ -111,8 +111,11 @@
   reads the lamps' map three times more (`CITY_LOOK` in `render/three/Sky3D.ts`): cheap on a
   laptop, not yet timed on the owner's phone on the coarse steps. A face so told is flat (trees come
   out in facets) and a sliver of a triangle in a road shows as a line of the neon. Every wall that
-  faces west is lit magenta and every one that faces east cyan, wherever it stands: no sign or lamp
-  of that colour is there to throw it (the next step of the trial: a light map of coloured lights).
+  faces west is lit magenta and every one that faces east cyan, wherever it stands. The coloured
+  lights' map (`render/three/NeonMap.ts`) is flat: a lamp's or a sign's colour lies on everything
+  up to some metres over the ground under the camera, on a hill wrongly. A neon sign hangs on
+  the map's footprint of a building, not on Google's wall, so it may stand a metre in the wall or
+  off it, and behind trees; it does not know the floor a shop is on.
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level

@@ -6,6 +6,9 @@
  * them. How hard the night is graded is on its keyframes (`shade`, `warm`, `punch` in `SKY`,
  * `src/data/timeOfDay.ts`).
  */
+/** A colour of the look's palette. */
+export type Tint = 'violet' | 'amber' | 'magenta' | 'cyan';
+
 export const LOOK = {
   /** sRGB. The same four on every night. */
   palette: { violet: '#8040d0', amber: '#ffb054', magenta: '#ff2e88', cyan: '#28e0ff' },
@@ -46,6 +49,31 @@ export const LOOK = {
    * uprightness (0 a wall, 1 flat) a face is ground.
    */
   wet: { mirror: 0.6, dim: 0.8, level: [0.8, 0.96], streak: [5, 11, 19], shine: 0.2 },
+  /**
+   * Street lamps of more than one colour. A street's lamps are all of one colour, picked by
+   * its name out of `tints`: a colour of the palette and how many streets in their sum take it.
+   * The amber ones are the lamps as they always were; the others turn to their colour as the
+   * night comes, `strength` times a white wall's light under them.
+   */
+  lamps: { tints: [['amber', 5], ['magenta', 2], ['cyan', 2], ['violet', 1]] as [Tint, number][], strength: 1.8 },
+  /**
+   * Neon signs on the map's real places (which places, and what each says: `NEON_SIGNS`,
+   * `src/data/neonSigns.ts`): a blade of stacked letters that sticks out of the wall towards
+   * the street, lit only by night, and a pool of its colour on the street under it.
+   * `reach`: metres round the camera they hang in, `most` of them, none closer than `apart`
+   * metres to another. `letter`: metres a letter is high; `foot`: between how many metres over
+   * the ground a sign's foot hangs; `out`: its gap from the wall. `bright`: how bright its
+   * tubes are, `glow`: the glow round them beside that, `board`: how dark the board behind
+   * them makes what is behind it (1: black); `pool`: its light on the street, times a white wall's, reaching `radius`
+   * metres. `flicker`: the share of signs with one letter that is on its way out.
+   */
+  signs: { reach: 210, most: 170, apart: 9, letter: 1.5, foot: [3.5, 7.5], out: 0.3, bright: 1.15, glow: 0.5, board: 0.82, pool: 1.7, radius: 17, flicker: 0.22 },
+  /**
+   * The coloured lights' map is flat (`render/three/NeonMap.ts`): their light is kept to the
+   * street, all of it up to `top[0]` metres over the ground under the camera and none of it
+   * from `top[1]`, or it would lie on the roofs.
+   */
+  neonMap: { top: [10, 28] },
   /**
    * Comic shading: the city's brightness in `bands` steps, `amount` of the way from the
    * photograph to them; `edge`: how soft a step's edge is (0 a line, 0.5 no step at all).

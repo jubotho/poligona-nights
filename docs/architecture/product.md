@@ -46,7 +46,9 @@
   (it copies it). Nobody is asked which one they like: the server draws, looks it over, posts.
 - **By night the 3D world wears the pictures' palette.** Brutal cyberpunk: walls lit magenta from
   the west and cyan from the east, the same neon low over the horizon, a wet road that mirrors it
-  and draws the lamps' pools out, violet in the dark, amber under the lamps; cars and people take
+  and draws the lamps' pools out, violet in the dark, amber under the lamps; whole streets lit
+  magenta, cyan or violet by their lamps, and neon signs over the real pharmacies, bars, banks
+  and pawnbrokers (one dry word each: „ЗЪБИ“ over a dentist); cars and people take
   the same light (`LOOK` in `src/data/look.ts`). The day, the sunrise, the sunset and the night's
   stars stay as they are. A trial on the branch `claude/art-vibe`, played on mp.poligona.net
   (the branch `multiplayer`), and not in `main` until the owner says so.
