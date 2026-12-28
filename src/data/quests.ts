@@ -168,7 +168,7 @@ export type StepAction = Action & { if?: string; unless?: string };
 /** Fields only some kinds of step read. Which kind takes which: `StepTakes`. */
 interface KindFields {
   at: AnchorSpec;
-  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie. */
+  /** Arrival radius in metres; FIND_ITEM: how far round `at` the thing may lie (wider when it had to be moved into the open). */
   radius: number;
   /**
    * The ring round `at` shows where to look, not where the thing is (STEAL_VEHICLE: a car

@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**A thing to be found lies where there is room round it.** The owner, looking for the note by the bakery
+in Lozenets (the paper's "Зелка вместо лаптоп"), between a block and its trees: "това е на много тегаво
+място". The rule of the open held for things scattered, but a single thing was only kept out of trees and
+walls: about one in four across the city lay closer to them than the rule allows. And a yard the map calls
+easy may be closed up by Google's swollen trees and walls. So a single thing now goes to the nearest spot
+at least 4 m from a wall and 5 m from a crown, within 30 m, and the ring to search grows to hold it. An
+issue already written follows it too. The numbers are Claude's choice.
+
 **Out of the nearest hospital, let go by the nearest station.** (owner) Until now a player always came
 round at one hospital and was always let go at one square, both in Poligona, wherever in the city they
 fell: "когато умреш, да се раждаш в най-близката болница или клиника, когато те хване полиция, да те

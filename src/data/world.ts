@@ -63,11 +63,14 @@ const START: AnchorSpec = {
  * crown (Google's trees are wider than the photos'), `wall` from a wall and at most `way` from a
  * pavement or a path. The anchor snaps `curb` and `open` try along
  * the street up to `along` metres either way, `steps` apart, `out` metres off the kerb, then
- * anything within `near` metres, on a grid of `grid`.
+ * anything within `near` metres, on a grid of `grid`. A single thing to be found is looked for a
+ * place with `room` round it: so far from a wall and from a crown (Google's city swells both, and
+ * a yard between them is a trap there), when there is one within `room.near` metres.
  */
 export const OPEN_SPOT = {
   wild: ['scrub', 'water'] as string[], lawn: ['grass'] as string[], crown: 1.5, clear: 3, wall: 0.8, way: 3,
   along: 16, steps: 4, out: [1.5, 2.4, 1.2], near: 60, grid: 2,
+  room: { wall: 4, crown: 5, near: 30 },
 };
 
 /** World setup: spawn points, fixed pickups and ambient population — all by anchor. */
