@@ -7,6 +7,7 @@ import { turnSpeed } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavNode } from '../world/NavGraph';
+import { learn } from './Learners';
 import { atStops, kerbOver } from './Rounds';
 
 /** A pursuit's way to where its player was last seen is found at once, so with a short breath. */
@@ -54,8 +55,8 @@ interface Scan {
   aligned: number;
   /** Nobody is driving it: it will never move on its own. */
   inert: boolean;
-  /** One on its rounds, standing at a stop: worth going round. */
-  atStop: boolean;
+  /** One on its rounds, standing at a stop, or a learner: worth going round. */
+  goRound: boolean;
 }
 
 function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
@@ -68,7 +69,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   out.id = -1;
   out.aligned = 1;
   out.inert = false;
-  out.atStop = false;
+  out.goRound = false;
   tmpV.length = 0;
   g.vehicleGrid.queryRadius(v.x + fx * look * 0.5, v.y + fy * look * 0.5, look * 0.5 + 5 * M, tmpV);
   const safe = 2.4 * M + Math.max(0, v.speed) * 0.45;
@@ -100,7 +101,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
       out.inert = !o.occupied || o.wreck;
       // behind an articulated one it is its rear half that is met
       const it = o.towedById ? g.hitches.tractorOf(o) : o;
-      out.atStop = (it?.brain?.round?.wait ?? 0) > 0;
+      out.goRound = (it?.brain?.round?.wait ?? 0) > 0 || !!it?.brain?.learner;
     }
   }
   const person = (px: number, py: number, r: number): void => {
@@ -146,7 +147,7 @@ export function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): 
   return false;
 }
 
-const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false, atStop: false };
+const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false, goRound: false };
 
 
 const HONK = WORLD_CONFIG.ambient.honk;
@@ -373,9 +374,10 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     allowed = Math.max(allowed, 2.3 * M);
   }
   // a quick one gets past: over into the next lane, or (a bike) between the lanes
-  // and anyone, a bus or a dustcart that stands at its stop
-  if ((v.def.pace?.overtake || (scan.atStop && !v.def.round)) && b.faction === 'civ' && way === 0) overtake(v, g, e, scan.blocker === 1 && scan.aligned > 0.8 && allowed < target * 0.85, dt);
+  // and anyone, a bus or a dustcart that stands at its stop, or a learner
+  if ((v.def.pace?.overtake || (scan.goRound && !v.def.round && !v.def.learner)) && b.faction === 'civ' && way === 0) overtake(v, g, e, scan.blocker === 1 && scan.aligned > 0.8 && allowed < target * 0.85, dt);
   target = Math.min(target, allowed, halt);
+  if (v.def.learner) target = learn(v, g, dt, target);
   holdSpeed(v, target);
   if (!blocked || squeezing) unstick(v, g, dt, target > 1 * M);
 }

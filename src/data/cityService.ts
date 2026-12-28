@@ -66,4 +66,5 @@ export const SLOGANS: Record<string, string> = {
   dustcart: 'МИРИШЕ НА РАБОТА',
   towtruck: 'САМО ЗА МИНУТКА',
   ambulance: 'ЛИНЕЙКА',
+  learner: 'УЧЕБЕН',
 };
