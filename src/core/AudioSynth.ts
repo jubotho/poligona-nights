@@ -1,3 +1,4 @@
+import { TUNES } from '../data/vendors';
 import { CITY_SOUND } from '../data/citySounds';
 import { RADIO } from '../data/radio';
 import { PoliceSet, type PoliceCall } from './PoliceSet';
@@ -68,6 +69,11 @@ export class AudioSynth {
   private sirenOsc!: OscillatorNode;
   private sirenGain!: GainNode;
   private sirenPhase = 0;
+  /** The tune a van plays (`setTune`): which, how loud, the next note and when it comes (s). */
+  private tuneId = '';
+  private tuneLevel = 0;
+  private tuneAt = 0;
+  private tuneWait = 0;
   private sirenLevel = 0;
   private ringTimer = 0;
   private ringLevel = 0;
@@ -534,6 +540,30 @@ export class AudioSynth {
     this.waterLevel = clamp01(level);
   }
 
+  /** The tune of the nearest van that plays one (`TUNES`), 0..1; '' none. It goes on from where it was. */
+  setTune(id: string, level: number): void {
+    if (id !== this.tuneId) this.tuneAt = 0;
+    this.tuneId = id;
+    this.tuneLevel = clamp01(level);
+  }
+
+  /** A music box: each note as its time comes. */
+  private playTune(dt: number): void {
+    const tune = TUNES[this.tuneId];
+    this.tuneWait -= dt;
+    if (!tune || this.tuneWait > 0) return;
+    const [note, beats] = tune.notes[this.tuneAt]!;
+    const g = this.tuneLevel * tune.level;
+    if (note !== null && g > 0.002) {
+      const f = 1046.5 * 2 ** (note / 12);
+      this.tone('sine', f, f, 0.7, g, this.sfx);
+      this.tone('triangle', f * 2, f * 2, 0.25, g * 0.3, this.sfx);
+      this.tone('sine', f * 4, f * 4, 0.06, g * 0.25, this.sfx);
+    }
+    this.tuneAt = (this.tuneAt + 1) % tune.notes.length;
+    this.tuneWait = beats * tune.beat + (this.tuneAt ? 0 : tune.rest);
+  }
+
   /** One recorded sound by its id, as it is (the sound lab). */
   sample(id: string): void {
     if (!this.ctx) return;
@@ -618,6 +648,7 @@ export class AudioSynth {
         }
       }
     } else this.ringTimer = Math.min(this.ringTimer, 0.3);
+    this.playTune(dt);
   }
 
   /** Silence the looping voices (pause / menu). */
@@ -629,6 +660,7 @@ export class AudioSynth {
     this.sirenLevel = 0;
     this.ringLevel = 0;
     this.waterLevel = 0;
+    this.tuneId = '';
     if (!this.ctx) return;
     // at once: a hidden page gets no more frames to fade them in
     const t = this.ctx.currentTime;

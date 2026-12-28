@@ -420,6 +420,16 @@ export const TEXT = {
   /** A driving school's car (`src/data/learner.ts`). */
   learner: { honked: 'Изгасна от притеснение. Не бибиткай, човекът се учи!' },
 
+  /** A van that sells from its hatch (`src/data/vendors.ts`). */
+  vendor: {
+    wave: (van: string): string => `Помахай на: ${van}`,
+    stops: 'Видя те! Спира малко по-напред, иди при прозорчето му отдясно',
+    buy: (food: string, price: number): string => `Купи: ${food} ($${price})`,
+    at: (van: string): string => `от ${van}`,
+    full: 'Толкова сладолед не се носи. Изяж нещо първо!',
+    poor: 'Не ти стигат парите. Сладоледът не чака вересия.',
+  },
+
   /** The tow truck and the impound lot (`src/data/towing.ts`). */
   towing: {
     comes: (car: string): string => `ПАЯКЪТ ВДИГА КОЛАТА ТИ (${car}) — ТИЧАЙ!`,

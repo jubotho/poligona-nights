@@ -57,6 +57,8 @@ export function heavy(o: {
   roof?: string;
   /** The rounds it goes, and how it is driven. */
   round?: VehicleDef['round'];
+  /** It sells something from a hatch (`src/data/vendors.ts`). */
+  vendor?: VehicleDef['vendor'];
   pace?: VehicleDef['pace'];
   /** A working vehicle with a crew of its own (a fire engine): who drives it, its siren, its cannon, its own drive. */
   service?: Pick<VehicleDef, 'driver' | 'crew' | 'sirens' | 'hose' | 'horn'> & Partial<Pick<VehicleDef, 'maxSpeed' | 'accel' | 'health'>>;
@@ -69,7 +71,7 @@ export function heavy(o: {
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,
-    ...(o.carries ? { carries: o.carries } : {}), ...(o.round ? { round: o.round } : {}), ...(o.pace ? { pace: o.pace } : {}),
+    ...(o.carries ? { carries: o.carries } : {}), ...(o.round ? { round: o.round } : {}), ...(o.vendor ? { vendor: o.vendor } : {}), ...(o.pace ? { pace: o.pace } : {}),
     ...(o.service ? { ...o.service, siren: true } : {}),
     style: {
       cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: o.roof ?? 'body', glass: '#141c25', trim: '#18191c',

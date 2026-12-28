@@ -26,6 +26,8 @@ reward was in the idea the owner picked, the numbers are Claude's). Cars no long
 up for 3.5 seconds: they blocked the very ambulance they waited for.
 The driving school's car keeps to 30 km/h, stalls as it moves off and signals the wrong way, all from the
 idea the owner picked; that a player's horn makes it stall, and that others go round it, is Claude's.
+The ice-cream van goes round the blocks with a tune of its own (written for the game) and stops for who
+waves: the interact key near it, so no new button. What the cone does, $12, and that it is sold nowhere else are Claude's.
 
 **Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
 of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като

@@ -1,3 +1,4 @@
+import { VEHICLES } from '../../data/vehicles';
 import { M, dist } from '../../core/math';
 import { getCharacter } from '../../data/characters';
 import { GARMENT_BY_ID } from '../../data/clothes';
@@ -57,6 +58,7 @@ function tint(hex: string, a: number): string {
 function sellers(): Map<string, string> {
   const by = new Map<string, string>();
   for (const shop of SHOPS) for (const it of shop.items) if (it.action.do === 'giveItem' && !by.has(it.action.id)) by.set(it.action.id, shop.where ?? TEXT.inventory.at(getCharacter(shop.seller).name));
+  for (const v of VEHICLES) if (v.vendor) by.set(v.vendor.food, TEXT.vendor.at(v.name));
   return by;
 }
 

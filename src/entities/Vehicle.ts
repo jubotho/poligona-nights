@@ -100,6 +100,8 @@ export interface RoundState {
   left: number;
   /** How far over to the kerb it is, 0..1. */
   over: number;
+  /** Someone waved at it (`game/Vendors.ts`): it stops at the first place it can. */
+  hailed: boolean;
 }
 
 /**

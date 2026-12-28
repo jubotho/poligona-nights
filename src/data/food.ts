@@ -154,12 +154,21 @@ export const FOODS: FoodDef[] = [
   { id: 'waffle', group: 'bakery', name: 'Вафла', did: 'хапна вафла', price: 4, heal: 8, line: 'Едно време бяха по-големи, знам.', icon: { shape: 'pastry', color: '#8a5230' } },
 ];
 
+/** Sold in the street from a van (`vendor`, vendors.ts), not in the shops. */
+export const STREET_FOODS: FoodDef[] = [
+  {
+    id: 'ice_cream', group: '', name: 'Фунийка сладолед', did: 'яде сладолед', price: 12, heal: 15,
+    line: 'Две топки, яж бързо, че капе.',
+    boost: { seconds: 45, says: 'леден си: хвърляш лед по-бързо и скачаш по-високо', throws: 1.4, jump: 1.6 }, icon: { shape: 'cone', color: '#ffb3d1' },
+  },
+];
+
 /** What eating leaves in the hand: never sold. */
 export const LEFTOVERS: FoodDef[] = [
   { id: 'peel', group: '', name: 'Бананова кора', did: 'хвърли бананова кора', price: 0, line: '', drops: 2.6, icon: { shape: 'flaps', color: '#ffd83d' } },
 ];
 
-export const FOOD_BY_ID = new Map([...FOODS, ...LEFTOVERS].map((d) => [d.id, d]));
+export const FOOD_BY_ID = new Map([...FOODS, ...STREET_FOODS, ...LEFTOVERS].map((d) => [d.id, d]));
 
 /** What a food does, in a few words: its boost and for how long, else the health. */
 export function foodSays(d: FoodDef): string {

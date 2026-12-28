@@ -82,6 +82,19 @@ export interface RoundDef {
   over: number;
 }
 
+/** What a van on its rounds sells, and to whom it stops (`game/Vendors.ts`). Metres. */
+export interface VendorDef {
+  /** The food it sells (`STREET_FOODS`, food.ts). */
+  food: string;
+  /** Where its hatch is, ahead of its middle on its right side, and how near to it one is served. */
+  hatch: number;
+  reach: number;
+  /** It sees someone wave this far off. */
+  hail: number;
+  /** What it plays as it goes (`TUNES`). */
+  tune: string;
+}
+
 export interface VehicleDef {
   id: string;
   name: string;
@@ -141,6 +154,8 @@ export interface VehicleDef {
   learner?: LearnerDef;
   /** It goes its rounds, stopping on the way: a city bus, a dustcart (`RoundDef`). */
   round?: RoundDef;
+  /** On its rounds, it sells something from a hatch (`src/data/vendors.ts`). */
+  vendor?: VendorDef;
   /**
    * A motorbike (`src/data/bikes.ts`): it leans into turns and rides by its own physics
    * (`entities/bikeRide.ts`), and is drawn as a bike with its rider (`render/three/bikeModel.ts`).

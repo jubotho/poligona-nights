@@ -1,4 +1,4 @@
-import { FOODS, LEFTOVERS, foodSays } from './food';
+import { FOODS, LEFTOVERS, STREET_FOODS, foodSays } from './food';
 import { FIRST_THROWER, GEAR, THROWERS } from './frost';
 
 /**
@@ -16,7 +16,7 @@ export type ItemKind = 'thrower' | 'wear' | 'food' | 'supply';
 /** How an item's card is drawn (`render/hud/itemIcons.ts`): a shape in its colours. */
 export type ItemShape = 'ball' | 'blaster' | 'jacket' | 'vest' | 'gloves' | 'cup' | 'paper'
   // food (`food.ts`): a round fruit, a can, a jar…
-  | 'crescent' | 'fruit' | 'bunch' | 'slice' | 'pot' | 'jar' | 'bulb' | 'bag' | 'bubble' | 'can' | 'bottle' | 'loaf' | 'wedge' | 'pastry' | 'flaps';
+  | 'crescent' | 'fruit' | 'bunch' | 'slice' | 'pot' | 'jar' | 'bulb' | 'bag' | 'bubble' | 'can' | 'bottle' | 'loaf' | 'wedge' | 'pastry' | 'flaps' | 'cone';
 export interface ItemIcon {
   shape: ItemShape;
   color: string;
@@ -91,7 +91,7 @@ export const ITEMS: ItemDef[] = [
     id: d.id, kind: d.cup ? 'supply' : 'wear', name: d.name, blurb: d.blurb, price: d.price, icon: d.icon,
     ...(d.cup ? { many: true } : {}),
   })),
-  ...[...FOODS, ...LEFTOVERS].map((d): ItemDef => ({ id: d.id, kind: 'food', name: d.name, blurb: foodSays(d), price: d.price, icon: d.icon, many: true })),
+  ...[...FOODS, ...STREET_FOODS, ...LEFTOVERS].map((d): ItemDef => ({ id: d.id, kind: 'food', name: d.name, blurb: foodSays(d), price: d.price, icon: d.icon, many: true })),
   ...OTHER,
 ];
 

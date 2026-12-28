@@ -1,4 +1,5 @@
 import { PANEL_VAN, PANEL_VAN_FACE, heavy } from './sofiaTrucks';
+import { ICE_CREAM } from './vendors';
 import type { VehicleDef } from './vehicles';
 
 /**
@@ -59,6 +60,19 @@ export const CITY_SERVICE: VehicleDef[] = [
     features: ['mirrors', 'medicalLivery', 'blueBeacons'],
     service: { driver: 'medic', crew: ['medic'], sirens: ['siren-wail', 'siren-hilo'], horn: 'van', maxSpeed: 36, accel: 7.5, health: 220 },
   }),
+  heavy({
+    // a high-roofed panel van turned into an ice-cream parlour: 5932 × 2020 × 2700 mm, wheelbase 3665 mm,
+    // a hatch on its right side and a cone on its roof. It crawls round the blocks and stops for who waves
+    id: 'icecream', name: 'Сладоледен бус', kind: 'van', dims: [5.932, 2.02, 2.7, 3.665], weight: [0, 0],
+    colors: ['#f2a6c0', '#a9dccb'],
+    shape: { ...PANEL_VAN, nose: 1.0, belt: 1.25, bonnet: 1.0, windscreen: 0.7, cab: { windows: 0.95, glass: 2.05 }, lamps: { front: 1.02, rear: 0.85 } },
+    face: PANEL_VAN_FACE,
+    features: ['mirrors', 'iceCreamParlour'],
+    roads: ['residential', 'tertiary'],
+    round: { around: 1, every: [50, 110], stops: [110, 200], wait: [10, 15], brake: 2.4, over: 0.5 },
+    vendor: ICE_CREAM,
+    pace: { cruise: [0.4, 0.5] },
+  }),
 ];
 
 /** What is written on the sides of a vehicle with the `slogan` part, by its id. */
@@ -67,4 +81,5 @@ export const SLOGANS: Record<string, string> = {
   towtruck: 'САМО ЗА МИНУТКА',
   ambulance: 'ЛИНЕЙКА',
   learner: 'УЧЕБЕН',
+  icecream: 'СЛАДОЛЕД',
 };
