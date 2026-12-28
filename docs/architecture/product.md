@@ -25,12 +25,16 @@
 - **Small.** Only Google's city with first and third person. The top-down and tilted
   views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
   asked. Google's trees stay as they are.
-- **Every task is told in Discord and in Viber.** Each new task, also one no player sees, has a
-  `Ново:` line and under it a `Подробно:` line, which go by themselves once a day to the
-  Discord's `#новини` and to the Viber channel „poligona.net“ (`scripts/whatsnew/`). `Ново:` is
-  short (the start screen shows it). `Подробно:` is for people who like to read what is new: two
-  to four plain, lively sentences (at most 600 characters) that say what it is, where it is found
-  and how it is tried on a computer and on a phone; no code words, nothing about how it was made.
+- **Everything merged into `main` is told in Viber and in Discord, at once.** Each new task, also
+  one no player sees, has a `Ново:` line and under it a `Подробно:` line. As its build is ready the
+  server posts them in the Viber channel „poligona.net“ and the Discord's `#новини`, says that a
+  restart is coming in about three minutes, and then restarts (`scripts/whatsnew/`,
+  `server/deploy/deploy.sh`). `Ново:` is short (the start screen shows it). `Подробно:` is for people
+  who like to read what is new: two to four plain, lively sentences (at most 600 characters) that
+  say what it is, where it is found and how it is tried on a computer and on a phone; no code
+  words, nothing about how it was made.
+- **The daily missions are not what's new.** The paper's new issue goes to the same two places in a
+  post of its own, once a day in the morning, and is never mixed with what was made in the game.
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
   smoke phone step for a new one); a phone plays in third person only.
 - **Ours first, by judgement.** As a rule of thumb, what the player's browser loads

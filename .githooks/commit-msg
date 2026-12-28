@@ -2,7 +2,7 @@
 # Every commit on main is a version of the game, and tells the player what is new in it:
 # one or more lines that begin "Ново:" in its message, short, in Bulgarian (at most 70
 # characters), e.g. "Ново: Колите на задна скорост са по-бързи." Every task is told
-# so, also one nobody playing sees, and goes to the game's Discord once a day; "Ново: -" is
+# so, also one nobody playing sees, and goes to the game's Viber and Discord as it is deployed; "Ново: -" is
 # only for a commit whose task another commit of its branch tells. After each line comes
 # "Подробно:", the same told whole for the news in Discord and Viber (at most 600 characters). The start screen lists the
 # newest five (scripts/whatsnew/log.ts, src/data/whatsNew.ts). Merges need none.

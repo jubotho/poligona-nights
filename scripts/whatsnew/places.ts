@@ -1,5 +1,5 @@
 /**
- * Where the day's news go (`main.ts`): each place by its secret, one message at a time.
+ * Where the news go (`main.ts`): each place by its secret, one message at a time.
  */
 
 /** A place busy or down: so many tries, so long between them unless it says how long (ms). */

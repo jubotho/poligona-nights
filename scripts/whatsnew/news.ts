@@ -1,8 +1,9 @@
+import type { DailyIssue } from '../../src/data/daily';
 import type { Version } from './log';
 
 /**
- * The day's news for the game's Discord and Viber: which versions were not told there yet, and the
- * messages that tell them. Pure; `main.ts` keeps what was told and sends.
+ * What the game's Discord and Viber are told: what is new (which versions were not told there
+ * yet) and, apart from it, the day's missions of the paper; the messages that tell them. Pure; `main.ts` keeps what was told and sends.
  */
 
 /** A place the news go to: the longest message it takes, and how it writes bold and plain words and an address. */
@@ -19,7 +20,7 @@ export const STYLES = {
     bold: (s) => `**${s}**`,
     // the words as they are: no character of them is markup
     plain: (s) => s.replace(/[\\*_~`|<>[\]]/g, '\\$&'),
-    // <…> keeps Discord from drawing a card of the page under every day's news
+    // <…> keeps Discord from drawing a card of the page under every post
     link: (url) => `<${url}>`,
   },
   viber: {
@@ -44,25 +45,53 @@ export function untold(versions: Version[], told: readonly string[] | null, now:
   return versions.filter((v) => !known.has(keyOf(v)));
 }
 
+const dayOf = (at: number): string => new Intl.DateTimeFormat('bg-BG', { day: 'numeric', month: 'long', timeZone: 'Europe/Sofia' }).format(at);
+
+/** `parts` as messages no longer than the place takes, cut only between two of them. */
+function packed(parts: string[], style: Style): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const part of parts) {
+    if (cur && cur.length + 2 + part.length > style.longest) {
+      out.push(cur);
+      cur = part;
+    } else cur += (cur && '\n\n') + part;
+  }
+  return cur ? [...out, cur] : out;
+}
+
 /**
- * The messages that tell `versions` in `style`, each no longer than the place takes: a heading
- * with the day; each new thing in bold with the whole of it under it, or in a line where no more
- * was said; where to play. None for no news. Cut only between two things.
+ * WHAT'S NEW: the messages that tell `versions` in `style`: a heading with the day; each new
+ * thing in bold with the whole of it under it, or in a line where no more was said; `restart`,
+ * the minutes left until the server starts again with it, where it is about to; where to play.
+ * None for no news.
  */
-export function newsMessages(versions: Version[], now: number, game: string, style: Style): string[] {
+export function newsMessages(versions: Version[], now: number, game: string, style: Style, restart = 0): string[] {
   const things = new Map<string, string>();
   for (const v of versions) for (const [i, s] of v.items.entries()) things.set(s, things.get(s) || v.more?.[i] || '');
   if (!things.size) return [];
   const { bold, plain, link } = style;
-  const day = new Intl.DateTimeFormat('bg-BG', { day: 'numeric', month: 'long', timeZone: 'Europe/Sofia' }).format(now);
-  const told = [...things].map(([s, more]) => (more ? `${bold(plain(s))}\n${plain(more)}` : `• ${plain(s)}`));
-  const out: string[] = [];
-  let cur = bold(`Ново в играта · ${day}`);
-  for (const part of [...told, `Играй: ${link(game)}`]) {
-    if (cur.length + 2 + part.length > style.longest) {
-      out.push(cur);
-      cur = part;
-    } else cur += `\n\n${part}`;
-  }
-  return [...out, cur];
+  return packed(
+    [
+      bold(`Ново в играта · ${dayOf(now)}`),
+      ...[...things].map(([s, more]) => (more ? `${bold(plain(s))}\n${plain(more)}` : `• ${plain(s)}`)),
+      ...(restart ? [`Очаквайте рестарт на сървъра след около ${restart} минути. След него новото е в играта.`] : []),
+      `Играй: ${link(game)}`,
+    ],
+    style,
+  );
+}
+
+/** THE DAY'S MISSIONS, a post of their own, never among what is new: the paper's five, what each asks and what it was made up from, and what the city does together. */
+export function paperMessages(issue: DailyIssue, game: string, style: Style): string[] {
+  const { bold, plain, link } = style;
+  return packed(
+    [
+      `${bold(`Мисиите на деня · ${dayOf(Date.parse(`${issue.date}T12:00:00Z`))}`)}\nНовият брой на вестника излезе.`,
+      ...issue.missions.map((m) => `${bold(plain(m.quest.title))}\n${plain(m.quest.tagline)}\nПо новината: ${plain(m.headline)}`),
+      ...(issue.city ? [`Целият град заедно: ${bold(plain(issue.city.title))}\n${plain(issue.city.text)}`] : []),
+      `Играй ги от пауза → ВЕСТНИК: ${link(game)}`,
+    ],
+    style,
+  );
 }
