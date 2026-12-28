@@ -1,4 +1,4 @@
-import { heavy } from './sofiaTrucks';
+import { PANEL_VAN, PANEL_VAN_FACE, heavy } from './sofiaTrucks';
 import type { VehicleDef } from './vehicles';
 
 /**
@@ -49,10 +49,21 @@ export const CITY_SERVICE: VehicleDef[] = [
     carries: { at: -1.4, height: 1.02 },
     pace: { cruise: [0.6, 0.75] },
   }),
+  heavy({
+    // a high-roofed Sprinter as Sofia's emergency centre runs them: 5932 × 2020 × 2820 mm, wheelbase
+    // 3665 mm; white, the red band, blue beacons. It hurries to a hospital (`AMBULANCE` in ambulance.ts)
+    id: 'ambulance', name: 'Линейка', kind: 'van', dims: [5.932, 2.02, 2.82, 3.665], weight: [0, 0],
+    colors: ['#f3f2ec'],
+    shape: { ...PANEL_VAN, nose: 1.0, belt: 1.25, bonnet: 1.0, windscreen: 0.7, cab: { windows: 0.95, glass: 2.08 }, lamps: { front: 1.02, rear: 0.85 } },
+    face: PANEL_VAN_FACE,
+    features: ['mirrors', 'medicalLivery', 'blueBeacons'],
+    service: { driver: 'medic', crew: ['medic'], sirens: ['siren-wail', 'siren-hilo'], horn: 'van', maxSpeed: 36, accel: 7.5, health: 220 },
+  }),
 ];
 
 /** What is written on the sides of a vehicle with the `slogan` part, by its id. */
 export const SLOGANS: Record<string, string> = {
   dustcart: 'МИРИШЕ НА РАБОТА',
   towtruck: 'САМО ЗА МИНУТКА',
+  ambulance: 'ЛИНЕЙКА',
 };

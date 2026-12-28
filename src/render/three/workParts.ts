@@ -64,6 +64,33 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
       return false;
     });
   },
+  /** Two blue beacons over the windscreen and one at the back, flashing in turn while the siren is on. */
+  blueBeacons: (c) => {
+    const y = c.roofY + 0.03;
+    const front = c.cabinX > 0 ? c.L * 0.18 : c.cabinX,
+      back = -c.L / 2 + 0.35;
+    const blue = (): THREE.MeshLambertMaterial => new THREE.MeshLambertMaterial({ color: '#2f6bff', emissive: '#2f6bff', emissiveIntensity: 0.15 });
+    for (const x of [front, back]) box(c.group, trimMaterial('#d9dbdc'), 0.36, 0.08, c.W * 0.72, x, y, 0);
+    c.view.barRed = box(c.group, blue(), 0.26, 0.15, c.W * 0.26, front, y + 0.1, -c.W * 0.22);
+    c.view.barBlue = box(c.group, blue(), 0.26, 0.15, c.W * 0.26, front, y + 0.1, c.W * 0.22);
+  },
+  /** An ambulance: a red band with a yellow line under it, a red cross and the word on both sides. */
+  medicalLivery: (c) => {
+    const red = trimMaterial('#c8231d'),
+      yellow = trimMaterial('#e8c21c');
+    for (const side of [-1, 1]) {
+      const z = side * (c.W / 2 + 0.012);
+      box(c.group, red, c.L * 0.72, 0.2, 0.02, -c.L * 0.1, 1.12, z);
+      box(c.group, yellow, c.L * 0.72, 0.07, 0.02, -c.L * 0.1, 0.96, z);
+      box(c.group, red, 0.5, 0.16, 0.02, -c.L * 0.38, 1.95, z);
+      box(c.group, red, 0.16, 0.5, 0.02, -c.L * 0.38, 1.95, z);
+      const p = batchable(new THREE.Mesh(PLANE, lettering(SLOGANS[c.def.id] ?? '', '#c8231d')), 'same');
+      p.scale.set(2.8, 0.35, 1);
+      p.position.set(-c.L * 0.08, 1.95, side * (c.W / 2 + 0.03));
+      p.rotation.y = side > 0 ? 0 : Math.PI;
+      c.group.add(p);
+    }
+  },
   /** The loading end of a dustcart and its lift: while the cart stands, a bin goes up, tips and comes down. */
   binLift: (c) => {
     const back = -c.L / 2;

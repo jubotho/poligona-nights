@@ -411,6 +411,12 @@ export const TEXT = {
     goOut: 'Излез на улицата',
   },
 
+  /** An ambulance hurries past (`src/data/ambulance.ts`). */
+  ambulance: {
+    near: 'Линейка зад теб! Карай пред нея и разчиствай пътя',
+    thanks: (reward: number): string => `Линейката мина навреме благодарение на теб: +$${reward}`,
+  },
+
   /** The tow truck and the impound lot (`src/data/towing.ts`). */
   towing: {
     comes: (car: string): string => `ПАЯКЪТ ВДИГА КОЛАТА ТИ (${car}) — ТИЧАЙ!`,
