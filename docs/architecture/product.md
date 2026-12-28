@@ -25,6 +25,8 @@
 - **Small.** Only Google's city with first and third person. The top-down and tilted
   views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
   asked. Google's trees stay as they are.
+- **Every task is told in Discord.** Each new task, also one no player sees, has a `Ново:`
+  line that anyone can read: it goes by itself to `#новини` once a day (`scripts/whatsnew/`).
 - **Phones too.** Every feature works by touch (a button in `src/data/phone.ts`, a
   smoke phone step for a new one); a phone plays in third person only.
 - **Ours first, by judgement.** As a rule of thumb, what the player's browser loads

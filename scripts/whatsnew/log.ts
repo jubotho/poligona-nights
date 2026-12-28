@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 /**
  * What's new, read from git: every commit on main is a version, and its message tells
  * the player what changed in lines that begin `Ново:` (short, in Bulgarian; `Ново: -`
- * for a change nobody sees). `.githooks/commit-msg` asks for them. The build puts the
+ * when another commit tells it). `.githooks/commit-msg` asks for them. The build puts the
  * versions in the page as the module `virtual:whats-new` (vite.config.ts); the start
  * screen shows the newest (`src/data/whatsNew.ts`).
  */

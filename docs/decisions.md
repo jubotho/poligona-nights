@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**Every task is written in the Discord.** The owner: "всичко ново се пише в discord канала",
+and then "това трябва да важи за абсолютно всяка една нова задача". What was built the same day
+does it (*The game has a Discord*, below): every version's `Ново:` lines go into `#новини`
+once a day. What changes is who gets a line: also a task no player sees (docs, tests, the
+server), which until now was `Ново: -` and never told (2026-12-18). `Ново: -` is left for a
+commit whose task another commit of the same branch tells. `npm run verify` says so when a
+branch tells nothing.
+
 **Google's city is as sharp as the device can hold.** The owner, playing on mp.poligona.net
 on a MacBook (Apple M4 Pro, a 1512 × 781 window at two device pixels a pixel, the sharpest
 quality step, 120 frames a second), found the city blurred and without its photos on бул.
@@ -967,7 +975,7 @@ works: a pull request into `multiplayer`, tried on mp.poligona.net.
 последните 5 версии / всеки комит в мейн - е нова версия и трябва да носи какво е новото
 … измисли как да го организираш … текстовете трябва да са кратки". Each commit tells it
 in its own message, in lines `Ново: …` (short, Bulgarian; `Ново: -` for what no player
-sees), and the build reads them out of git: no file that every commit edits, so agents
+sees; since 2026-12-28 every task is told), and the build reads them out of git: no file that every commit edits, so agents
 working side by side never meet in it (the top of this file is such a place, and does
 conflict). The `commit-msg` hook refuses a commit without one; the start screen lists
 the newest five versions, each by its date and time. The versions before this were
