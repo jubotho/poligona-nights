@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseLog } from '../scripts/whatsnew/log';
 import type { Version } from '../scripts/whatsnew/log';
-import { newsMessages, untold } from '../scripts/whatsnew/news';
+import { toViber } from '../scripts/whatsnew/places';
+import { STYLES, newsMessages, untold } from '../scripts/whatsnew/news';
 
 const NOW = Date.parse('2026-12-28T17:00:00Z');
 const v = (id: string, at: string, ...items: string[]): Version => ({ id, at, items });
 
-describe("the day's news in Discord", () => {
+describe("the day's news in Discord and Viber", () => {
   const versions = [v('aaaaaaa1', '2026-12-28T12:00:00+02:00', 'Едно.'), v('bbbbbbb', '2026-12-20T12:00:00+02:00', 'Две.')];
 
   it('tells each version once, whatever length git writes its hash in, however old it is when it lands', () => {
@@ -17,17 +19,59 @@ describe("the day's news in Discord", () => {
     expect(untold(versions, null, NOW).map((x) => x.id)).toEqual(['aaaaaaa1']);
   });
 
-  it('is one message: the day, a line each (the same line once), where to play; nothing for no news', () => {
-    const said = newsMessages([v('a', '', 'Колите са *по-бързи*.', 'И по-шумни.'), v('b', '', 'И по-шумни.')], NOW, 'https://example.test');
-    expect(said).toEqual(['**Ново в играта · 28 декември**\n• Колите са \\*по-бързи\\*.\n• И по-шумни.\n\nИграй: <https://example.test>']);
-    expect(newsMessages([], NOW, 'https://example.test')).toEqual([]);
+  it('is one message: the day, each new thing once and told whole where more was said, where to play; nothing for no news', () => {
+    const news = [{ ...v('a', '', 'Колите са *по-бързи*.', 'И по-шумни.'), more: ['Пробвай ги на <шосето>.', ''] }, v('b', '', 'И по-шумни.')];
+    expect(newsMessages(news, NOW, 'https://example.test', STYLES.discord)).toEqual([
+      '**Ново в играта · 28 декември**\n\n**Колите са \\*по-бързи\\*.**\nПробвай ги на \\<шосето\\>.\n\n• И по-шумни.\n\nИграй: <https://example.test>',
+    ]);
+    expect(newsMessages(news, NOW, 'https://example.test', STYLES.viber)).toEqual([
+      '*Ново в играта · 28 декември*\n\n*Колите са по-бързи.*\nПробвай ги на <шосето>.\n\n• И по-шумни.\n\nИграй: https://example.test',
+    ]);
+    expect(newsMessages([], NOW, 'https://example.test', STYLES.discord)).toEqual([]);
   });
 
-  it('is cut between lines into messages Discord takes, with nothing lost', () => {
+  it('is cut between two things into messages each place takes, with nothing lost', () => {
     const items = Array.from({ length: 120 }, (_, i) => `Ред ${i} ${'а'.repeat(55)}`);
-    const said = newsMessages([v('a', '', ...items)], NOW, 'https://example.test');
-    expect(said.length).toBeGreaterThan(1);
-    for (const m of said) expect(m.length).toBeLessThanOrEqual(2000);
-    expect(said.join('\n').split('\n').filter((l) => l.startsWith('• '))).toHaveLength(120);
+    for (const style of [STYLES.discord, STYLES.viber]) {
+      const said = newsMessages([{ ...v('a', '', ...items), more: items.map((_, i) => (i % 2 ? `Повече ${'б'.repeat(400)}` : '')) }], NOW, 'https://example.test', style);
+      expect(said.length).toBeGreaterThan(1);
+      for (const m of said) expect(m.length).toBeLessThanOrEqual(style.longest);
+      expect(said.join('\n').match(/Ред \d+/g)).toHaveLength(120);
+      expect(said.join('\n').match(/Повече/g)).toHaveLength(60);
+    }
+  });
+
+  it('takes the line that tells a thing whole from under its own line', () => {
+    const log = 'aaa\x1f2026-12-28T10:00:00+02:00\x1fTwo\n\nНово: Едно.\nНово: Две.\nПодробно: Две, цялото.\n\x1e';
+    expect(parseLog(log)).toEqual([{ id: 'aaa', at: '2026-12-28T10:00:00+02:00', items: ['Едно.', 'Две.'], more: ['', 'Две, цялото.'] }]);
+  });
+});
+
+describe('posting to Viber', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A Viber that answers `post` with each status of `said` in turn; what it was asked. */
+  function viber(...said: number[]): { what: string; body: Record<string, unknown> }[] {
+    const asked: { what: string; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
+      const what = url.split('/').at(-1)!;
+      asked.push({ what, body: JSON.parse(init.body) as Record<string, unknown> });
+      const answer = what === 'get_account_info' ? { status: 0, members: [{ id: 'x', role: 'admin' }, { id: 'me', role: 'superadmin' }] } : { status: what === 'post' ? (said.shift() ?? 0) : 0, status_message: 'said' };
+      return new Response(JSON.stringify(answer));
+    });
+    return asked;
+  }
+
+  it("posts in the owner's name, and sets the channel's webhook the first time it is missed", async () => {
+    const asked = viber(10, 0, 0);
+    await toViber('token', 'https://example.test/api/viber', ['едно', 'две']);
+    expect(asked.map((a) => a.what)).toEqual(['get_account_info', 'post', 'set_webhook', 'post', 'post']);
+    expect(asked[2]!.body).toEqual({ url: 'https://example.test/api/viber' });
+    expect(asked[4]!.body).toEqual({ from: 'me', type: 'text', text: 'две' });
+  });
+
+  it('says so when Viber refuses, though it answers 200, and never tells the token', async () => {
+    viber(2);
+    await expect(toViber('token', 'https://example.test/api/viber', ['едно'])).rejects.toThrow('Viber answered 2 said');
   });
 });

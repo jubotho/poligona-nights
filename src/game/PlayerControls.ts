@@ -28,7 +28,7 @@ export class PlayerControls {
    * sent to the game server. True when it did something.
    */
   intend: (it: Intent) => boolean;
-  /** A menu choice the game itself does not handle (the shared world's 'shared', 'leave'; 'discord'); true = taken. */
+  /** A menu choice the game itself does not handle (the shared world's 'shared', 'leave'; 'discord', 'viber'); true = taken. */
   menuHook: ((choice: string) => boolean) | null = null;
 
   constructor(private readonly s: Slot) {

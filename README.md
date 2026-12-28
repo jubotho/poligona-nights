@@ -287,10 +287,11 @@ What the store holds: `docs/places-store.md`.
   `/var/lib/poligona/daily-state/ledger.json`. To take an
   issue back: rename `<date>.json` to `<date>.off` (so it is not written again) and restart the
   site, which goes back to the issue before it; to stop it all: remove `daily` from `sites.json`.
-- The day's news in Discord (`poligona-news.timer`, set by `deploy.sh` from `news` in `sites.json`):
-  at 19:00 in Sofia the `Ново:` lines of the versions since the last time go into the server's news
-  channel. The channel's webhook is Parameter Store's `/poligona/discord-news-webhook`, in a file only
-  root reads; what was told is kept in `/var/lib/poligona/news/told.json`. What it did:
+- The day's news in Discord and Viber (`poligona-news.timer`, set by `deploy.sh` from `news` in
+  `sites.json`): at 19:00 in Sofia the `Ново:` and `Подробно:` lines of the versions since the last
+  time go into the Discord's news channel and the Viber channel. The secrets are Parameter Store's
+  `/poligona/discord-news-webhook` and `/poligona/viber-news-token`, in files only root reads; what
+  was told is kept in `/var/lib/poligona/news/told.json` and `told-viber.json`. What it did:
   `journalctl -u poligona-news`; now, not at 19:00: `systemctl start poligona-news`; to stop it:
   remove `news` from `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a

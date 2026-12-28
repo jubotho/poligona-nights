@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**The news go to Viber too, and are told whole.** The owner made a Viber channel „poligona.net“ and
+gave its token: "всичко ново трябва да оставя следа в Discord новини и в тази Viber група", and
+"може какво е ново да не е супер лаконично, за да е ясно за хората, които им се чете". So the same
+program posts in both, each keeping for itself what it was told, and every `Ново:` line has a
+`Подробно:` line under it, which only the news outside the game show: the start screen has room for
+the short one alone. The token is in Parameter Store, never here. A button VIBER stands beside
+DISCORD on the title and pause screens ("искам и бутон viber като дискорд-а").
+
 **A gum flies while the jump is held, and bursts when it likes.** The owner: "искам дъвката докато
 натискаш спейсър да можеш да летиш с нея, но тя да се пука на рандом между 5 секунди и 1 минута",
 and yes to the rest as proposed by Claude: the time runs only in the air; a second before the

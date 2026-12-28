@@ -4,7 +4,7 @@
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
 # Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
-# The nightly paper (`daily` in sites.json) and the day's news in Discord (`news`) are timers
+# The nightly paper (`daily` in sites.json) and the day's news in Discord and Viber (`news`) are timers
 # of their own, kept here: see below.
 # A site with a `map` plays on that wide map (npm run push-map put it in S3) in place of
 # the district its own build bakes: a new bake is brought down whole, then switched to.
@@ -234,19 +234,21 @@ EOF
 }
 daily_paper || echo "the daily paper is not set up" >&2
 
-# The day's news in the game's Discord (scripts/whatsnew/main.ts): once a day, what the versions
-# since the last time brought. Where it writes (the channel's webhook) is a secret like a key.
-discord_news() {
+# The day's news in the game's Discord and Viber (scripts/whatsnew/main.ts): once a day, what the
+# versions since the last time brought. The channel's webhook and token are secrets like a key;
+# without one of them the news still go to the other place.
+day_news() {
   local site host at unit=/etc/systemd/system/poligona-news
   site=$(jq -r '.news.site // empty' "$SITES")
   if [ -z "$site" ]; then drop_timer poligona-news; return 0; fi
   host=$(jq -r --arg b "$site" '.sites[] | select(.branch == $b) | .host' "$SITES")
   at=$(jq -r .news.at "$SITES")
   [[ $site =~ ^[A-Za-z0-9._-]+$ ]] && [[ $host =~ ^[a-z0-9.-]+$ ]] && [[ $at =~ ^[0-2][0-9]:[0-5][0-9]$ ]] || return 1
-  keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || return 1
+  keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || echo "no webhook for the news in Discord" >&2
+  keep_key /etc/poligona/news-viber.env VIBER_NEWS_TOKEN "$(jq -r .news.viberParameter "$SITES")" || echo "no token for the news in Viber" >&2
   cat > "$unit.service.new" <<EOF
 [Unit]
-Description=Poligona Nights: the day's news in Discord
+Description=Poligona Nights: the day's news in Discord and Viber
 After=network-online.target
 
 [Service]
@@ -255,7 +257,8 @@ User=poligona
 Group=poligona
 WorkingDirectory=/tmp
 Environment=NEWS_DIR=$DATA/news GAME_URL=https://$host
-EnvironmentFile=/etc/poligona/news.env
+EnvironmentFile=-/etc/poligona/news.env
+EnvironmentFile=-/etc/poligona/news-viber.env
 ExecStart=/usr/bin/node --no-warnings $BASE/sites/$site/current/server/news/main.js
 Nice=15
 MemoryMax=300M
@@ -263,7 +266,7 @@ TimeoutStartSec=20min
 EOF
   cat > "$unit.timer.new" <<EOF
 [Unit]
-Description=Poligona Nights: the day's news in Discord, once a day
+Description=Poligona Nights: the day's news in Discord and Viber, once a day
 
 [Timer]
 OnCalendar=*-*-* $at:00 Europe/Sofia
@@ -274,7 +277,7 @@ WantedBy=timers.target
 EOF
   keep_timer poligona-news
 }
-discord_news || echo "the news in Discord are not set up" >&2
+day_news || echo "the news in Discord and Viber are not set up" >&2
 
 # a site taken off the list stops
 for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do

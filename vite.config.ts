@@ -54,13 +54,13 @@ function tilesFromOurServer(env: Record<string, string>): Plugin {
   };
 }
 
-/** `virtual:whats-new`: the versions and what each brought, read from git's history when the page is built (src/data/whatsNew.ts). */
-function whatsNew(): Plugin {
+/** `virtual:whats-new`: the versions and what each brought, read from git's history when the page is built (src/data/whatsNew.ts). `whole`: with what the page has no room for (`Version.more`), for the news outside the game. */
+function whatsNew(whole: boolean): Plugin {
   const id = '\0virtual:whats-new';
   return {
     name: 'poligona-whats-new',
     resolveId: (s) => (s === 'virtual:whats-new' ? id : undefined),
-    load: (s) => (s === id ? `export default ${JSON.stringify(readVersions(process.cwd()))};` : undefined),
+    load: (s) => (s === id ? `export default ${JSON.stringify(readVersions(process.cwd()).map((v) => (whole ? v : { ...v, more: undefined })))};` : undefined),
   };
 }
 
@@ -74,7 +74,7 @@ function buildId(): string {
 }
 
 export default defineConfig(({ mode, isSsrBuild }) => ({
-  plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), '')), whatsNew()],
+  plugins: [tilesFromOurServer(loadEnv(mode, process.cwd(), '')), whatsNew(!!isSsrBuild)],
   // the game server's bundle (npm run build:server) carries no page files
   publicDir: isSsrBuild ? false : 'public',
   // the game server runs from its own folder with no node_modules: everything goes in its bundle
