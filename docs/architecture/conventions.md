@@ -40,6 +40,23 @@
   (`GOOGLE_3D.targetPocket`, set by `Actors3D` with the beacon): the photographed city has
   cars and planes of its own there, and ours would stand inside one. The camera itself is never moved by Google's city, only by the map's
   walls (`world.raycast` in the rig): moved by trees, lamps and barriers it jumped about.
+- **Under a bridge the city is ours** (view only). Google's city is a skin seen from the
+  air: under a deck it has no ground and no underside, only a dark wall hung from the
+  deck's edge across the street below. A bridge on the map is its span, abutment to
+  abutment, so all the space under its deck is taken out of the city's picture: an image
+  of floors and ceilings round the player (`underImage` in `render/three/underDeck.ts`,
+  kept by `UnderDecks3D.ts`, read by the city's shader in `cityCut.ts`), from a little over
+  the street's ground to a deck's thickness under its top, both as the terrain measured
+  them; a little past the deck's edge too, where a coarse tile hangs its wall (a building
+  standing there keeps its walls). Where two bridges lie over one spot with their decks
+  apart (a bridge over a bridge, a ramp beside a viaduct) nothing is taken out: the lower
+  one's road is in that space. There we draw the underside, the ground, a wall across where
+  the open space stops (a span's end, unless the bridge goes on as another road; where the
+  deck comes down too low to pass under) and piers in rows where no road or path passes
+  (`spanShape`; all numbers in `GOOGLE_3D.under`). It is made again only when the player has moved on a step, the map's
+  cells have changed or the terrain has measured something new, and while no bridge is
+  near the shader reads nothing. The same bridges the terrain measures a deck for
+  (`packBridges`): a footbridge is left as Google has it.
 - **Rooms.** A room behind a door stays where it really is, inside the real building
   (`world/RoomPlacement.ts` puts its door on the wall of the mapped place that holds the
   room, opens onto open pavement and is nearest the place and a street; `faces` in its

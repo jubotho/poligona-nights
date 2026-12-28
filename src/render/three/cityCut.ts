@@ -8,6 +8,8 @@ import { GOOGLE_3D } from '../../data/google3d';
  * the nearest entrance of ours is kept clear, so the porch and its sign are never
  * swallowed by a coarse tile, and so is the place of the vehicle a mission points at, which
  * would stand inside a car or a plane of the photographed city. Dithered, so nothing needs sorting.
+ * And the space under a bridge's deck, where the city only hangs a dark wall from the deck's
+ * edge: between the floor and the ceiling the image `uUnder` gives for the spot (underDeck.ts).
  */
 export const CITY_CUT = {
   uniforms: {
@@ -18,6 +20,10 @@ export const CITY_CUT = {
     uCutOn: { value: 0 },
     /** The vehicle a mission points at, standing empty: the ground under its middle (scene metres) and the pocket's radius (0: none). */
     uClear: { value: new THREE.Vector4() },
+    /** Under the decks round the player: a floor and a ceiling a texel (UnderDecks3D.ts). */
+    uUnder: { value: null as THREE.Texture | null },
+    /** That image's south-west corner (x, z), one over its side in metres, and 1 while any deck is in it (0: it is not read). */
+    uUnderAt: { value: new THREE.Vector4() },
   },
 };
 
@@ -32,6 +38,8 @@ uniform vec3 uCutPos;
 uniform vec2 uCutOut;
 uniform float uCutOn;
 uniform vec4 uClear;
+uniform sampler2D uUnder;
+uniform vec4 uUnderAt;
 `;
 
 export const CITY_CUT_FRAGMENT = /* glsl */ `{
@@ -58,5 +66,14 @@ export const CITY_CUT_FRAGMENT = /* glsl */ `{
     keep = min(keep, 1.0 - inside);
   }
   if (keep < bayer) discard;
+  if (uUnderAt.w > 0.5) {
+    // under a deck: nothing of the city between the ground and the deck's underside
+    vec3 p = vCityDir + cameraPosition;
+    vec2 uv = (p.xz - uUnderAt.xy) * uUnderAt.z;
+    if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+      vec2 span = texture2D(uUnder, uv).rg;
+      if (p.y > span.r && p.y < span.g) discard;
+    }
+  }
 }
 `;

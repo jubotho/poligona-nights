@@ -57,6 +57,8 @@ export class TerrainMap {
   /** The map's `rev` the footprints were packed at (-1: never). */
   private fpOf = -1;
   private mask: CanvasRenderingContext2D | null = null;
+  /** Goes up whenever the ground or a deck has been measured anew: what was made from them is made again. */
+  rev = 0;
 
   constructor(
     tiles: TilesRenderer,
@@ -221,8 +223,8 @@ export class TerrainMap {
     const cell = size / n;
     const i0 = Math.round((cx - size / 2) / cell),
       j0 = Math.round((cz - size / 2) / cell);
-    this.grid.merge(i0, j0, n, h, e);
-    if (dh && de) this.decks.merge(i0, j0, n, dh, de);
+    const changed = this.grid.merge(i0, j0, n, h, e) + (dh && de ? this.decks.merge(i0, j0, n, dh, de) : 0);
+    if (changed) this.rev++;
     // what is not measured yet (further than the image reaches, or where the tiles are still
     // to come) stands as high as the ground last measured round the player: a city is not
     // flat, and the height of the place the game started at is far off across it
