@@ -11,7 +11,7 @@ import { Game } from '../src/Game';
 import { runAction } from '../src/game/Actions';
 import type { Slot } from '../src/game/Slot';
 import { photoExtras } from '../src/world/Imagery';
-import { easySpotNear, isEasy, isHidden, scatter } from '../src/world/OpenSpots';
+import { easySpotNear, isEasy, isHidden, isRoomy, scatter, toBeFound } from '../src/world/OpenSpots';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
 import { WorldMap } from '../src/world/WorldMap';
@@ -73,10 +73,34 @@ describe('What a player is sent to find', () => {
     expect(isEasy(world, cat.x, cat.y)).toBe(true);
     expect(isEasy(world, aunt.x, aunt.y)).toBe(true);
     expect(Math.hypot(cat.x - crown.x, cat.y - crown.y)).toBeLessThan(42 * M);
-    const at: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb' };
+    // where there is room round it already, a thing lies just there
+    const at = spots.map((spec): AnchorSpec => ({ ...spec, snap: 'curb' })).find((spec) => {
+      const a = world.resolveAnchor(spec, false);
+      return isRoomy(world, a.x, a.y);
+    })!;
     const spot = world.resolveAnchor(at);
     runAction(s, { do: 'spawnPickup', tag: 'box', pickup: 'parcel', at });
     expect(s.story.tagged('box')).toMatchObject({ x: spot.x, y: spot.y });
+  });
+
+  it('a single thing lies with room round it, not in a narrow yard between a block and its trees', () => {
+    let tight = 0,
+      roomy = 0,
+      all = 0;
+    for (const spec of spots) {
+      for (const bearing of [45, 200]) {
+        const a = world.resolveAnchor({ kind: 'near', of: { ...spec, snap: 'none' }, dist: 9, bearing, snap: 'open' }, false);
+        const p = toBeFound(world, a.x, a.y);
+        all++;
+        if (!isRoomy(world, a.x, a.y)) tight++;
+        if (isRoomy(world, p.x, p.y)) roomy++;
+        expect(isHidden(world, p.x, p.y), a.label).toBe(false);
+        expect(isEasy(world, p.x, p.y) || !easySpotNear(world, a.x, a.y, 60), a.label).toBe(true);
+      }
+    }
+    // the open spot by a place is often a tight one, what is put there to be found hardly ever
+    expect(tight / all).toBeGreaterThan(0.2);
+    expect(roomy / all).toBeGreaterThan(0.9);
   });
 
   it('is so for every person and thing the story, the paper and the city put out', () => {

@@ -475,6 +475,11 @@ describe('QuestSystem state machine', () => {
     host.moveTo(1, 1);
     tick(qs, 10);
     expect(qs.active).not.toBeNull(); // standing in the ring is not finding it
+    // a thing that lies further than the ring (it was moved to where there is room) widens it
+    host.entities.set('keys', { exists: true, alive: true, x: 1000 + 10 * M, y: 1000 });
+    expect(qs.marker()!.radius).toBeCloseTo(30 * M);
+    host.entities.set('keys', { exists: true, alive: true, x: 1000 + 40 * M, y: 1000 });
+    expect(qs.marker()!.radius).toBeGreaterThan(40 * M);
     host.bus.emit('PICKUP_COLLECTED', { kind: 'bag', id: '1', tag: 'other' });
     tick(qs);
     expect(qs.active).not.toBeNull();

@@ -10,6 +10,7 @@ import { AudioSynth } from '../../../src/core/AudioSynth';
 import { InputManager } from '../../../src/core/InputManager';
 import { M, dist } from '../../../src/core/math';
 import type { DailyMission } from '../../../src/data/daily';
+import { OPEN_SPOT } from '../../../src/data/world';
 import { TOWING } from '../../../src/data/towing';
 import { Hitches } from '../../../src/systems/Hitches';
 import { LOSABLE, QUEST_TUNING } from '../../../src/data/quests';
@@ -319,7 +320,7 @@ function doStep(step: QuestStepDef, s: Slot, city: City, over: () => boolean, pi
     case 'FIND_ITEM': {
       const it = s.story.tagged(step.tag);
       if (!it.exists) return `nothing tagged '${step.tag}' lies anywhere`;
-      if (dist(it.x, it.y, to!.x, to!.y) > (step.radius ?? 20) * M) return 'the thing lies outside its ring: put it nearer to at, or widen radius';
+      if (dist(it.x, it.y, to!.x, to!.y) > ((step.radius ?? 20) + OPEN_SPOT.room.near) * M) return 'the thing lies outside its ring: put it nearer to at, or widen radius';
       if (city.world.isInsideBuilding(it.x, it.y)) return 'the thing lies inside a building';
       walk(it.x, it.y);
       return play(5) ? null : 'standing on the thing did not complete it';

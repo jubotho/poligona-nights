@@ -7,7 +7,7 @@ import { makeBrain } from '../entities/Vehicle';
 import { clearDents } from '../systems/Dents';
 import { clearParts } from '../systems/CarParts';
 import { sendCar } from '../systems/Errands';
-import { isHidden, outOfHiding, scatter } from '../world/OpenSpots';
+import { isHidden, outOfHiding, scatter, toBeFound } from '../world/OpenSpots';
 import type { Npc } from '../entities/Npc';
 import type { Game } from '../Game';
 import type { Slot } from './Slot';
@@ -75,7 +75,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     const at = w.resolveAnchor(a.at);
     const count = a.count ?? 1;
     // what is to be found is always in the open and easily come to (`world/OpenSpots.ts`)
-    const lie = count > 1 ? scatter(w, at.x, at.y, a.spread ?? SCATTER.spread, count, SCATTER.apart, s.g.rng) : [outOfHiding(w, at.x, at.y)];
+    const lie = count > 1 ? scatter(w, at.x, at.y, a.spread ?? SCATTER.spread, count, SCATTER.apart, s.g.rng) : [toBeFound(w, at.x, at.y)];
     for (const p of lie) s.g.spawnPickup(a.pickup, p.x, p.y, { tag: a.tag, owner: s.id });
   },
   chase(s, a) {

@@ -50,10 +50,16 @@ function gridRound(x: number, y: number, reach: number): Vec2[] {
   return out;
 }
 
-/** The nearest easy spot to (x, y) within `reach` metres; null when there is none. */
-export function easySpotNear(w: WorldMap, x: number, y: number, reach: number): Vec2 | null {
+/** An easy spot with room round it: not in a narrow yard between a block and its trees, which Google's city closes up. */
+export function isRoomy(w: WorldMap, x: number, y: number): boolean {
+  const { wall, crown } = OPEN_SPOT.room;
+  return isEasy(w, x, y) && !w.nearCrown(x, y, crown * M) && !w.circleVsBuildings(x, y, wall * M, touch);
+}
+
+/** The nearest easy spot to (x, y) within `reach` metres (or the nearest that is `ok`); null when there is none. */
+export function easySpotNear(w: WorldMap, x: number, y: number, reach: number, ok: typeof isEasy = isEasy): Vec2 | null {
   const all = gridRound(x, y, reach * M).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-  return all.find((p) => isEasy(w, p.x, p.y)) ?? null;
+  return all.find((p) => ok(w, p.x, p.y)) ?? null;
 }
 
 /** Whether an anchor that means the pavement found only trees, bushes or walls there (a hut in a wood): nobody is sent to it. */
@@ -64,6 +70,11 @@ export function isLost(w: WorldMap, spec: AnchorSpec, at: Vec2): boolean {
 /** Where something put at (x, y) stands: there, unless it would be hidden; then the nearest easy spot. */
 export function outOfHiding(w: WorldMap, x: number, y: number): Vec2 {
   return isHidden(w, x, y) ? (easySpotNear(w, x, y, OPEN_SPOT.near) ?? { x, y }) : { x, y };
+}
+
+/** Where a single thing put at (x, y) to be found lies: the nearest spot with room round it, else the nearest easy one, else out of hiding. */
+export function toBeFound(w: WorldMap, x: number, y: number): Vec2 {
+  return easySpotNear(w, x, y, OPEN_SPOT.room.near, isRoomy) ?? easySpotNear(w, x, y, OPEN_SPOT.near) ?? outOfHiding(w, x, y);
 }
 
 /**

@@ -1,11 +1,13 @@
 import { TEXT } from '../../data/text';
 import { QUEST_TUNING } from '../../data/quests';
-import { PX_PER_M, placeMarker, unmet, searchMarker } from './context';
+import { PX_PER_M, between, placeMarker, unmet, searchMarker } from './context';
 import type { QuestMarker, StepCtx, StepHandlers } from './context';
 import type { StepOf, StepPerson } from '../../data/quests';
 
 /** The ring drawn on a thing to gather (m). */
 const THING_MARK = 2;
+/** The ring to search reaches at least so far past the thing (m). */
+const RING_SPARE = 3;
 type People = StepCtx<StepOf<'ASK_ALL' | 'CHOOSE_ONE'>>;
 /** The marker on the nearest of `people` who still stands somewhere. */
 function nearestOf(ctx: People, people: StepPerson[]): QuestMarker | null {
@@ -97,7 +99,12 @@ export const encounters: Pick<StepHandlers, 'TALK_TO_NPC' | 'LOSE_WANTED_LEVEL' 
   FIND_ITEM: {
     // somewhere round `at`: the ring shows where to look, not where it lies
     check: () => false,
-    marker: searchMarker,
+    // the thing may have been moved to where there is room: the ring always holds it
+    marker(ctx) {
+      const m = searchMarker(ctx);
+      const it = ctx.host.tagged(ctx.step.tag ?? '');
+      return m && it.exists ? { ...m, radius: Math.max(m.radius, (between(it, m) + RING_SPARE) * PX_PER_M) } : m;
+    },
     events: {
       PICKUP_COLLECTED(ctx, e) {
         if (ctx.step.tag && e.tag === ctx.step.tag) ctx.q.done = true;
