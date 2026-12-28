@@ -62,7 +62,7 @@ export function aimOf(s: Slot, def: ThrowerDef): Aim {
   let far = slope < 0 ? Math.min(range, eye / -slope) : range;
   const wall = g.world.raycast(x0, y0, x0 + ux * far, y0 + uy * far);
   if (wall && eye + slope * far * wall.t < (wall.building.height || 12) * M) far *= wall.t;
-  const m = g.shots.meets({ by: s.id, byNpc: 0 }, x0, y0, eye, x0 + ux * far, y0 + uy * far, eye + slope * far);
+  const m = g.shots.meets({ by: s.id, byNpc: 0, level: p.level }, x0, y0, eye, x0 + ux * far, y0 + uy * far, eye + slope * far);
   if (m) far *= m.t;
   const z = Math.max(0, eye + slope * far);
   // over a car's or a person's edge is on them: a little lower, so it does not skim past
@@ -87,7 +87,7 @@ function nearLine(s: Slot, def: ThrowerDef, x0: number, y0: number, ux: number, 
     best = score;
     on = o;
   };
-  const whose = { by: s.id, byNpc: 0 };
+  const whose = { by: s.id, byNpc: 0, level: p.level };
   tmp.length = 0;
   for (const n of g.npcGrid.queryRadius(p.x + ux * far * 0.5, p.y + uy * far * 0.5, far * 0.5 + 3 * M, tmp)) {
     if (n.frost.frozen <= 0 && g.shots.mayHit(whose, n)) consider(n);
@@ -116,7 +116,7 @@ export function handOf(s: Slot, at: { x: number; y: number }): { x: number; y: n
 export function landingOf(s: Slot, def: ThrowerDef, out: Landing): Landing {
   const at = aimOf(s, def);
   const from = handOf(s, at);
-  s.g.shots.trace(def, from.x, from.y, at.x, at.y, at.z, s.id, out);
+  s.g.shots.trace(def, from.x, from.y, at.x, at.y, at.z, s.id, s.player.level, out);
   // led ahead of someone walking, it lands on them by then: nothing in its way before, it is on them now
   const o = at.on;
   if (o && (out.body || dist(from.x, from.y, out.x, out.y) > dist(from.x, from.y, o.x, o.y) - M)) {

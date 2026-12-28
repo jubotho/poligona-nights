@@ -333,7 +333,7 @@ describe('frost in the shared world', () => {
     const s = g.slots[0]!;
     const n = g.spawnNpc('pedestrian', s.player.x + 6 * M, s.player.y);
     g.rebuildGrids();
-    g.shots.fire(getThrower('snowball'), s.player.x + 20 * M, s.player.y + 20 * M, s.player.x + 25 * M, s.player.y + 25 * M, 0, 0);
+    g.shots.fire(getThrower('snowball'), s.player.x + 20 * M, s.player.y + 20 * M, s.player.x + 25 * M, s.player.y + 25 * M, 0, 0, 0);
     const snap = deliver();
     expect(snap.shots?.length).toBe(1);
     expect(c.shots.list.length).toBe(1);
@@ -341,7 +341,7 @@ describe('frost in the shared world', () => {
     const cop = g.spawnNpc('cop', s.player.x + 8 * M, s.player.y);
     cop.armed = 1;
     g.rebuildGrids();
-    g.shots.fire(getThrower(POLICE_FROST.thrower), cop.x, cop.y, cop.x + 10 * M, cop.y + 10 * M, 0, cop.id);
+    g.shots.fire(getThrower(POLICE_FROST.thrower), cop.x, cop.y, cop.x + 10 * M, cop.y + 10 * M, 0, cop.id, 0);
     deliver();
     expect(c.shots.list.at(-1)).toMatchObject({ by: 0, byNpc: cop.id });
     const officer = c.npcs.find((o) => o.id === cop.id)!;

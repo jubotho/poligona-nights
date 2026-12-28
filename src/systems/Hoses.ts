@@ -86,21 +86,21 @@ export class Hoses {
     g.vehicleGrid.queryRadius(mx, my, r, tmpV);
     let steam = false;
     for (const o of tmpV) {
-      if (o === v || !o.alive || o.id === v.trailerId || airborne(o)) continue;
+      if (o === v || !o.alive || o.id === v.trailerId || o.level !== v.level || airborne(o)) continue;
       const k = wetness(j, o.x, o.y, o.halfW);
       if (k <= 0) continue;
       if (o.wreck ? o.fire > 0 : o.onFire) steam = true;
       if (live) this.wet(o, j, k, dt);
     }
     // steam where it lands on a fire: every browser draws it
-    if (steam && g.fx.rng.next() < 0.5) g.fx.smoke(j.x + j.dx * j.reach, j.y + j.dy * j.reach, 1.4, 0.04, true);
+    if (steam && g.fx.rng.next() < 0.5) g.fx.on(v.level).smoke(j.x + j.dx * j.reach, j.y + j.dy * j.reach, 1.4, 0.04, true);
     if (!live) return;
     const push = W.push * M,
       up = W.up * M;
     tmpN.length = 0;
     g.npcGrid.queryRadius(mx, my, r, tmpN);
     for (const n of tmpN) {
-      if (!n.active || n.vehicle || n.fling || n.indoor !== '') continue;
+      if (!n.active || n.vehicle || n.fling || n.indoor !== '' || n.level !== v.level) continue;
       const k = wetness(j, n.x, n.y, n.radius);
       if (k <= 0) continue;
       n.startFlee(j.x, j.y, g.rng.range(5, 8));
@@ -108,7 +108,7 @@ export class Hoses {
     }
     for (const s of g.slots) {
       const p = s.player;
-      if (p.vehicle || p.dead || p.fling || p.indoor !== '' || s.halted) continue;
+      if (p.vehicle || p.dead || p.fling || p.indoor !== '' || p.level !== v.level || s.halted) continue;
       const k = wetness(j, p.x, p.y, p.radius);
       if (k <= 0) continue;
       throwBody(p, j.dx * push * k, j.dy * push * k, up, 0);
@@ -148,7 +148,7 @@ export class Hoses {
 
   /** A fire put out: a puff of steam. */
   private out(o: Vehicle): void {
-    const fx = this.g.fx;
+    const fx = this.g.fx.on(o.level);
     for (let i = 0; i < 6; i++) fx.smoke(o.x + fx.rng.range(-10, 10), o.y + fx.rng.range(-10, 10), 1.8, 0.03, true);
   }
 }

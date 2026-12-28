@@ -12,14 +12,16 @@ export interface Particle {
   drag: number;
   /** Drawn above buildings (smoke plumes, explosions). */
   above: boolean;
+  /** The level it is on: a bridge's deck, or the ground (`Entity.level`). */
+  level: number;
 }
 export interface Decal {
   kind: 'scorch' | 'oil';
-  x: number; y: number; r: number; rot: number; born: number; life: number; seed: number;
+  x: number; y: number; r: number; rot: number; born: number; life: number; seed: number; level: number;
 }
-export interface Skid { x1: number; y1: number; x2: number; y2: number; w: number; a: number; born: number }
+export interface Skid { x1: number; y1: number; x2: number; y2: number; w: number; a: number; born: number; level: number }
 export interface Popup { text: string; x: number; y: number; color: string; size: number; born: number; life: number }
-export interface LightFx { x: number; y: number; r: number; color: string; life: number; max: number }
+export interface LightFx { x: number; y: number; r: number; color: string; life: number; max: number; level: number }
 
 const MAX_PARTICLES = 700;
 const MAX_DECALS = 260;
@@ -29,6 +31,9 @@ export const SKID_LIFE = 26;
 /**
  * Simulation state for all the juice: particles, tyre marks, decals,
  * transient lights and floating text. Stepped at 60 Hz; drawn by Fx3D (particles) and hud/popups.ts (floating text).
+ *
+ * What is made is on the ground; for a thing on a bridge's deck ask `on(its level)` and
+ * make it there: `fx.on(v.level).smoke(...)`.
  */
 export class FxSystem {
   particles: Particle[] = [];
@@ -38,13 +43,37 @@ export class FxSystem {
   popups: Popup[] = [];
   lights: LightFx[] = [];
   time = 0;
+  /** The level what is made here is on. */
+  readonly level: number;
+  /** The one the world steps: it keeps everything made, on whatever level. */
+  private readonly all: FxSystem;
+  /** Its other levels' makers, made when first asked for. */
+  private readonly tiers: FxSystem[] = [];
 
   /** Effects draw from their own stream, so how many sparks fly never shifts gameplay. */
-  constructor(readonly rng: Rng) {}
+  constructor(readonly rng: Rng, of?: FxSystem, level = 0) {
+    this.all = of ?? this;
+    this.level = level;
+    if (of) {
+      this.particles = of.particles;
+      this.decals = of.decals;
+      this.skids = of.skids;
+      this.popups = of.popups;
+      this.lights = of.lights;
+    }
+  }
 
-  private add(p: Particle): void {
+  /** Where to make what is on `level` (a bridge's deck): the same effects, kept and stepped with the rest. */
+  on(level: number): FxSystem {
+    if (level === this.level) return this;
+    const all = this.all;
+    return level === 0 ? all : (all.tiers[level] ??= new FxSystem(this.rng, all, level));
+  }
+
+  private add(p: Omit<Particle, 'level'>): void {
     if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
-    this.particles.push(p);
+    (p as Particle).level = this.level;
+    this.particles.push(p as Particle);
   }
 
   spark(x: number, y: number, angle: number, count: number, speed = 9, spread = 0.9): void {
@@ -122,19 +151,20 @@ export class FxSystem {
   }
   light(x: number, y: number, r: number, color: string, life: number): void {
     if (this.lights.length > 40) this.lights.shift();
-    this.lights.push({ x, y, r, color, life, max: life });
+    this.lights.push({ x, y, r, color, life, max: life, level: this.level });
   }
 
   decal(kind: Decal['kind'], x: number, y: number, r: number, life = 55): void {
     if (this.decals.length >= MAX_DECALS) this.decals.shift();
-    this.decals.push({ kind, x, y, r, rot: this.rng.range(0, TAU), born: this.time, life, seed: Math.floor(this.rng.range(0, 1e6)) });
+    this.decals.push({ kind, x, y, r, rot: this.rng.range(0, TAU), born: this.all.time, life, seed: Math.floor(this.rng.range(0, 1e6)), level: this.level });
   }
   skid(x1: number, y1: number, x2: number, y2: number, w: number, a: number): void {
-    const s: Skid = { x1, y1, x2, y2, w, a, born: this.time };
+    const all = this.all;
+    const s: Skid = { x1, y1, x2, y2, w, a, born: all.time, level: this.level };
     if (this.skids.length < MAX_SKIDS) this.skids.push(s);
     else {
-      this.skids[this.skidHead] = s;
-      this.skidHead = (this.skidHead + 1) % MAX_SKIDS;
+      this.skids[all.skidHead] = s;
+      all.skidHead = (all.skidHead + 1) % MAX_SKIDS;
     }
   }
   /** Told of every floating text (the game server sends them on to the players). */
@@ -142,9 +172,9 @@ export class FxSystem {
 
   popup(text: string, x: number, y: number, color = '#ffffff', size = 14, life = 1.3): void {
     if (this.popups.length > 40) this.popups.shift();
-    const p = { text, x, y, color, size, born: this.time, life };
+    const p = { text, x, y, color, size, born: this.all.time, life };
     this.popups.push(p);
-    this.onPopup?.(p);
+    this.all.onPopup?.(p);
   }
 
   /** Full explosion visual: flash, ring, fire ball, smoke column, debris, scorch. */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAR_PARTS } from '../../data/carParts';
 import { pieceMaterial } from './carLook';
 import type { Shed } from './DentedBody';
-import type { Ground } from './util';
+import type { LevelGround } from './util';
 
 const CFG = CAR_PARTS.debris;
 
@@ -22,6 +22,8 @@ interface Bit {
   flat: THREE.Quaternion | null;
   /** No car kicks it again before this age. */
   calm: number;
+  /** The level it lies on: its car's when it fell (a bridge's deck, or the ground). */
+  level: number;
 }
 
 /** A car that may kick what lies on the road: where it is and how it moves (the scene's metres, m/s). */
@@ -31,6 +33,8 @@ export interface Kicker {
   vx: number;
   vz: number;
   r: number;
+  /** The level it drives on: it kicks only what lies there. */
+  level: number;
 }
 
 /**
@@ -52,8 +56,8 @@ export class Debris3D {
     return this.bits.length;
   }
 
-  /** A part just off a car: `car` is the car's model as it stands in the scene, (vx, vz) how the car moves (m/s). */
-  add(shed: Shed, car: THREE.Object3D, vx: number, vz: number): void {
+  /** A part just off a car: `car` is the car's model as it stands in the scene, (vx, vz) how the car moves (m/s), `level` the level it is on. */
+  add(shed: Shed, car: THREE.Object3D, vx: number, vz: number, level: number): void {
     car.updateMatrixWorld();
     const turn = car.getWorldQuaternion(new THREE.Quaternion());
     const mesh = new THREE.Mesh(shed.geometry, pieceMaterial());
@@ -72,13 +76,13 @@ export class Debris3D {
     const sorted = [...h].sort((a, b) => a - b);
     this.bits.push({
       mesh, vel, spin, thin: Math.max(0.02, sorted[0]!), roll: Math.max(0.05, sorted[1]! * 0.6),
-      axis: new THREE.Vector3(+(k === 0), +(k === 1), +(k === 2)), age: 0, resting: false, flat: null, calm: 0.6,
+      axis: new THREE.Vector3(+(k === 0), +(k === 1), +(k === 2)), age: 0, resting: false, flat: null, calm: 0.6, level,
     });
     this.group.add(mesh);
     while (this.bits.length > this.most) this.drop(0);
   }
 
-  update(dt: number, ground: Ground, cars: readonly Kicker[], ncars: number): void {
+  update(dt: number, on: LevelGround, cars: readonly Kicker[], ncars: number): void {
     if (!this.bits.length || dt <= 0) return;
     const b = CFG.bounce;
     for (let i = this.bits.length - 1; i >= 0; i--) {
@@ -89,6 +93,7 @@ export class Debris3D {
         this.drop(i);
         continue;
       }
+      const ground = on(bit.level);
       const floor = ground(p.x, p.z);
       if (bit.age > CFG.lasts) {
         // sinks away
@@ -99,7 +104,7 @@ export class Debris3D {
         for (let c = 0; c < ncars; c++) {
           const car = cars[c]!;
           const speed = Math.hypot(car.vx, car.vz);
-          if (speed < CFG.kick) continue;
+          if (speed < CFG.kick || car.level !== bit.level) continue;
           const dx = p.x - car.x,
             dz = p.z - car.z;
           if (dx * dx + dz * dz > car.r * car.r) continue;

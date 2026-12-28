@@ -57,8 +57,11 @@ export interface MapIndex {
   counts: Record<string, number>;
 }
 
-/** [id, OSM id, highway, class, name, flags (`RF`), lanes, lane width, width, speed, rank, service, points x y…, node ids]. */
-export type RoadRow = [number, number, string, RoadClass, string, number, number, number, number, number, number, string, number[], number[]];
+/**
+ * [id, OSM id, highway, class, name, flags (`RF`), lanes, lane width, width, speed, rank, service, points x y…, node ids],
+ * and on the deck of a bridge (`Road.level`) [level, then for its first and its last end: the level past it, metres shut].
+ */
+export type RoadRow = [number, number, string, RoadClass, string, number, number, number, number, number, number, string, number[], number[], [number, number, number, number, number]?];
 /** [id, OSM id, kind, raw kind, name, house number, levels, height m, area m², seed, roof label, points x y…]. */
 export type BuildingRow = [number, number, BuildingKind, string, string, string, number, number, number, number, string, number[]];
 /** [order, id, kind, name, area m², rank, points x y…]. */
@@ -204,12 +207,16 @@ export function encodeMap(data: MapData): CellRows {
   };
   const place = (l: Landmark, i: number): PlaceRow => [i, l.id, l.name, l.kind, r1(l.x), r1(l.y), l.indoor ? 1 : 0, l.street ?? ''];
   return {
-    roads: data.roads.map((r) => [
-      r.id, r.osmId, r.highway, r.cls, r.name,
-      (r.oneway ? RF.oneway : 0) | (r.drivable ? RF.drivable : 0) | (r.traffic ? RF.traffic : 0) | (r.foot ? RF.foot : 0) |
-        (r.construction ? RF.construction : 0) | (r.unpaved ? RF.unpaved : 0) | (r.bridge ? RF.bridge : 0),
-      r.lanes, r3(r.laneWidth), r3(r.width), r3(r.speed), r.rank, r.service, flat(r.pts), r.nodeIds.map(nodeId),
-    ]),
+    roads: data.roads.map((r) => {
+      const row: RoadRow = [
+        r.id, r.osmId, r.highway, r.cls, r.name,
+        (r.oneway ? RF.oneway : 0) | (r.drivable ? RF.drivable : 0) | (r.traffic ? RF.traffic : 0) | (r.foot ? RF.foot : 0) |
+          (r.construction ? RF.construction : 0) | (r.unpaved ? RF.unpaved : 0) | (r.bridge ? RF.bridge : 0),
+        r.lanes, r3(r.laneWidth), r3(r.width), r3(r.speed), r.rank, r.service, flat(r.pts), r.nodeIds.map(nodeId),
+      ];
+      if (r.level > 0 && r.ends) row.push([r.level, r.ends[0].to, r.ends[0].shut, r.ends[1].to, r.ends[1].shut]);
+      return row;
+    }),
     buildings: data.buildings.map((b) => [b.id, b.osmId, b.kind, b.rawKind, b.name, b.houseNumber, b.levels, r3(b.height), r1(b.area), b.seed, b.label ?? '', flat(b.pts)]),
     areas: data.areas.map((a, i) => [i, a.id, a.kind, a.name, r1(a.area), a.rank, flat(a.pts)]),
     landmarks: data.landmarks.map(place),
@@ -326,13 +333,17 @@ export function cutCells(all: CellRows, cell: number, extent: AABB, wide: { cell
 function roadOf(r: RoadRow): Road {
   const pts = points(r[12]);
   const f = r[5];
-  return {
+  const deck = r[14];
+  const road: Road = {
     id: r[0], osmId: r[1], highway: r[2], cls: r[3], name: r[4], pts, nodeIds: r[13],
     oneway: (f & RF.oneway) !== 0, lanes: r[6], laneWidth: r[7], width: r[8],
     drivable: (f & RF.drivable) !== 0, traffic: (f & RF.traffic) !== 0, foot: (f & RF.foot) !== 0,
     construction: (f & RF.construction) !== 0, unpaved: (f & RF.unpaved) !== 0, bridge: (f & RF.bridge) !== 0,
+    level: deck ? deck[0] : 0,
     service: r[11], speed: r[9], rank: r[10], length: polylineLength(pts), bbox: bboxOf(pts),
   };
+  if (deck) road.ends = [{ to: deck[1], shut: deck[2] }, { to: deck[3], shut: deck[4] }];
+  return road;
 }
 
 function buildingOf(b: BuildingRow): Building {

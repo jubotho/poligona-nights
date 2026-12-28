@@ -89,7 +89,7 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
       const hitEdge = nav.nearestEdge(p.x + Math.cos(ang) * r, p.y + Math.sin(ang) * r, 30 * M, (e) => e.road.cls !== 'track' && e.from.core && e.to.core);
       if (!hitEdge || dist(hitEdge.x, hitEdge.y, p.x, p.y) < 45 * M || s.g.anyoneSees(hitEdge.x, hitEdge.y, 6 * M)) continue;
       const e = hitEdge.edge;
-      const v = s.g.spawnVehicle(a.vehicle, hitEdge.x, hitEdge.y, Math.atan2(e.dirY, e.dirX), { tag: a.tag, owner: s.id });
+      const v = s.g.spawnVehicle(a.vehicle, hitEdge.x, hitEdge.y, Math.atan2(e.dirY, e.dirX), { tag: a.tag, owner: s.id, level: e.road.level });
       v.driver = 'ai';
       v.driverType = v.def.driver;
       v.persistent = true;
@@ -238,6 +238,7 @@ export function stepOut(g: Game, n: Npc): void {
   const q = g.world.pushOutOfBuildings(v.x - Math.sin(v.angle) * (v.halfW + 14), v.y + Math.cos(v.angle) * (v.halfW + 14), n.radius + 2);
   n.vehicle = null;
   n.place(q.x, q.y, v.angle);
+  n.level = g.world.decks.beside(v.level, q.x, q.y);
 }
 
 /** Run a verb for one player (`s`): the quest, dialog or event it comes from is theirs. */

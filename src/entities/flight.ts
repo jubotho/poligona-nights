@@ -1,5 +1,6 @@
 import { M, approach, clamp, clamp01, damp, lerp } from '../core/math';
 import { PLANES } from '../data/planes';
+import type { Decks } from '../world/Decks';
 import type { Vehicle } from './Vehicle';
 
 /**
@@ -46,8 +47,12 @@ export const airborne = (v: Vehicle): boolean => !!v.flight && v.flight.z > 0;
 /** Its height above the ground (px); 0 for anything that does not fly. */
 export const heightOf = (v: Vehicle): number => v.flight?.z ?? 0;
 
-/** Two vehicles that can touch: not one flying over the other. */
-export const sameLevel = (a: Vehicle, b: Vehicle): boolean => Math.abs(heightOf(a) - heightOf(b)) < 3 * M;
+/**
+ * Two vehicles that can touch: not one flying over the other, nor one on a bridge's deck
+ * and one under it (at the deck's open end the two levels are one surface: `Decks.joined`).
+ */
+export const sameLevel = (a: Vehicle, b: Vehicle, decks: Decks): boolean =>
+  (a.level === b.level || decks.joined(a, b)) && Math.abs(heightOf(a) - heightOf(b)) < 3 * M;
 
 /** The stall speed (m/s). */
 export const stallSpeed = (v: Vehicle): number => (v.def.plane!.rotate / 3.6) * PLANES.stall;

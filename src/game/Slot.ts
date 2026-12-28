@@ -176,7 +176,7 @@ export class Slot {
   readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null, line: null, diag: null, cap: null };
   /** Cash counter shown in the HUD, easing toward the real amount. */
   displayCash = 0;
-  private target: PlayerTarget = { x: 0, y: 0, vx: 0, vy: 0, inVehicle: false };
+  private target: PlayerTarget = { x: 0, y: 0, vx: 0, vy: 0, inVehicle: false, level: 0 };
 
   constructor(
     readonly g: Game,
@@ -400,6 +400,7 @@ export class Slot {
     t.vx = b.vx;
     t.vy = b.vy;
     t.inVehicle = this.player.vehicle !== null;
+    t.level = b.level;
     return t;
   }
 

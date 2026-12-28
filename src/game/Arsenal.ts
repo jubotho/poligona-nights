@@ -171,7 +171,7 @@ export class Arsenal {
     this.winding = 0;
     const at = aimOf(s, d);
     const from = handOf(s, at);
-    s.g.shots.fire(d, from.x, from.y, at.x, at.y, s.id, 0, at.z);
+    s.g.shots.fire(d, from.x, from.y, at.x, at.y, s.id, 0, s.player.level, at.z);
     // cold hands throw slower (gloves keep them steady)
     this.cooldown = 1 / d.rate / s.eating.now.throws / (this.steady ? 1 : Math.max(0.45, pace(s.player.frost)));
     s.tally.add('frost.thrown');

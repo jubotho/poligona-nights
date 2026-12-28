@@ -126,7 +126,7 @@ export class NameTags3D {
       }
       const over = v ? (v.def.style.height ?? 1.4) + 0.8 + seat * 0.45 : 2.2 + p.rz(alpha) * S;
       // a plane's over the ground it is drawn over, as high as it is drawn
-      const ground = stand(p, x * S, y * S);
+      const ground = stand(p);
       const base = v?.flight ? (PLANE_GROUND.get(v) ?? ground(x * S, y * S)) + shownHeight(v, alpha) * S : ground(x * S, y * S);
       tag.sprite.position.set(x * S, base + over, y * S);
     }

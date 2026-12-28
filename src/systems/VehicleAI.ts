@@ -69,7 +69,8 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   g.vehicleGrid.queryRadius(v.x + fx * look * 0.5, v.y + fy * look * 0.5, look * 0.5 + 5 * M, tmpV);
   const safe = 2.4 * M + Math.max(0, v.speed) * 0.45;
   for (const o of tmpV) {
-    if (o === v || !o.alive) continue;
+    // one over or under it on a bridge is not in its way
+    if (o === v || !o.alive || (o.level !== v.level && !g.world.decks.joined(o, v))) continue;
     const dx = o.x - v.x,
       dy = o.y - v.y;
     const ahead = dx * fx + dy * fy;
@@ -111,10 +112,10 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   };
   tmpN.length = 0;
   g.npcGrid.queryRadius(v.x + fx * look * 0.4, v.y + fy * look * 0.4, look * 0.5 + 3 * M, tmpN);
-  for (const n of tmpN) if (n.active) person(n.x, n.y, n.radius);
+  for (const n of tmpN) if (n.active && (n.level === v.level || g.world.decks.joined(n, v))) person(n.x, n.y, n.radius);
   for (const s of g.slots) {
     const p = s.player;
-    if (!p.vehicle && !p.dead) person(p.x, p.y, p.radius);
+    if (!p.vehicle && !p.dead && (p.level === v.level || g.world.decks.joined(p, v))) person(p.x, p.y, p.radius);
   }
   return Math.max(0, allowed);
 }
@@ -154,7 +155,8 @@ function sirenNear(v: Vehicle, g: Game): 0 | 1 | 2 {
     s = Math.sin(v.angle);
   let way: 0 | 1 | 2 = 0;
   for (const sv of g.traffic.sirens) {
-    if (sv === v) continue;
+    // one on a bridge overhead, or under it, is not coming this way
+    if (sv === v || sv.level !== v.level) continue;
     const dx = sv.x - v.x,
       dy = sv.y - v.y;
     if (Math.abs(dx) > r || Math.abs(dy) > r || dx * dx + dy * dy > r * r) continue;
@@ -192,7 +194,7 @@ function laneClear(v: Vehicle, g: Game, e: NavEdge, off: number, behind: number,
   const across = -(v.x - e.from.x) * fy + (v.y - e.from.y) * fx;
   const mine = v.vx * fx + v.vy * fy;
   for (const o of tmpV) {
-    if (o === v || !o.alive) continue;
+    if (o === v || !o.alive || (o.level !== v.level && !g.world.decks.joined(o, v))) continue;
     const dx = o.x - v.x,
       dy = o.y - v.y;
     const along = dx * fx + dy * fy;
@@ -245,7 +247,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   const nav = g.world.nav;
   if (b.panic > 0) b.panic -= dt;
   if (!b.edge) {
-    const hit = nav.nearestEdge(v.x, v.y, 60 * M, (e) => e.traffic);
+    const hit = nav.nearestEdge(v.x, v.y, 60 * M, (e) => e.traffic && e.road.level === v.level);
     if (!hit) {
       holdSpeed(v, 0);
       return;
@@ -321,7 +323,7 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     tmpV.length = 0;
     g.vehicleGrid.queryRadius(e.to.x, e.to.y, 12 * M, tmpV);
     for (const o of tmpV) {
-      if (o === v || !o.occupied || Math.abs(o.speed) < 0.8 * M) continue;
+      if (o === v || !o.occupied || (o.level !== v.level && !g.world.decks.joined(o, v)) || Math.abs(o.speed) < 0.8 * M) continue;
       const od = dist(o.x, o.y, e.to.x, e.to.y);
       const cross = Math.abs(Math.cos(o.angle) * e.dirX + Math.sin(o.angle) * e.dirY) < 0.75;
       if (cross && (od < remaining - 1 * M || (od < 6 * M && remaining > 6 * M))) {
@@ -371,7 +373,7 @@ function deploy(v: Vehicle, g: Game): void {
     const along = (i < 2 ? 0.25 : -0.5) * v.halfL;
     const p = v.localToWorld(along, side * (v.halfW + 0.7 * M));
     const spot = g.world.isInsideBuilding(p.x, p.y) ? v.localToWorld(-v.halfL - 0.8 * M, 0) : p;
-    const npc = g.spawnNpc(crew[i % crew.length] ?? v.def.driver, spot.x, spot.y, { angle: v.angle });
+    const npc = g.spawnNpc(crew[i % crew.length] ?? v.def.driver, spot.x, spot.y, { angle: v.angle, beside: v });
     npc.homeVehicle = v;
     npc.tag = v.tag;
     npc.owner = v.owner;
@@ -425,7 +427,8 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   const wanted = chased.wanted;
 
   const targetSpeed = Math.hypot(t.vx, t.vy);
-  const sees = d < 34 * M && g.world.lineOfSight(v.x, v.y, t.x, t.y);
+  // one on a bridge overhead, or on the street under it, is not come at straight: the way there is by the roads
+  const sees = d < 34 * M && (t.level === v.level || g.world.decks.joined(t, v)) && g.world.lineOfSight(v.x, v.y, t.x, t.y);
   // Police only know where the suspect was last seen (radioed by whoever has eyes
   // on them). Out of sight, they converge on that spot and then prowl the area —
   // which is what makes breaking line of sight a real way to escape.
@@ -461,7 +464,7 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
   } else {
     // where they were going, a moment ahead
     const lead = aware ? 1.2 : 0;
-    want = followRoute(v, g, dt, goalX, goalY, goalX + t.vx * lead, goalY + t.vy * lead);
+    want = followRoute(v, g, dt, goalX, goalY, goalX + t.vx * lead, goalY + t.vy * lead, aware ? t.level : 0);
   }
   // weave around whatever is in the way (but never dodge the target itself)
   want = weave(v, g, want);
@@ -475,16 +478,19 @@ export function drivePursuit(v: Vehicle, g: Game, dt: number): void {
  * (`to`: where the way is looked for, if not the goal itself), keeping to the right of the
  * centre line and slowing for the corners: steers the car, and gives the speed it wants
  * (px/s). The search is a short one, with a cap (`WORLD_CONFIG.routes.chase`): for
- * somewhere near (a pursuit, a fire engine on its way).
+ * somewhere near (a pursuit, a fire engine on its way). `level`: the level the goal is on
+ * (a bridge's deck); the way starts on the car's own.
  */
-export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goalY: number, toX = goalX, toY = goalY): number {
+export function followRoute(v: Vehicle, g: Game, dt: number, goalX: number, goalY: number, toX = goalX, toY = goalY, level = 0): number {
   const b = v.brain!;
   b.repath -= dt;
   if (b.repath <= 0 || !b.path.length) {
     b.repath = 1.3 + g.rng.range(0, 0.5);
     const nav = g.world.nav;
-    const from = nav.nearestCore(v.x + Math.cos(v.angle) * 4 * M, v.y + Math.sin(v.angle) * 4 * M, 90 * M);
-    const to = nav.nearestCore(toX, toY, 120 * M);
+    const ax = v.x + Math.cos(v.angle) * 4 * M,
+      ay = v.y + Math.sin(v.angle) * 4 * M;
+    const from = nav.nearestOn(v.level, ax, ay, 90 * M) ?? nav.nearestCore(ax, ay, 90 * M);
+    const to = nav.nearestOn(level, toX, toY, 120 * M) ?? nav.nearestCore(toX, toY, 120 * M);
     b.path = from && to ? (nav.findPath(from, to, CHASE.visits, CHASE.haste) ?? []) : [];
     b.pathI = b.path.length > 1 ? 1 : 0;
   }

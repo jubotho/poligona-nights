@@ -9,7 +9,7 @@ import type { Actors3D } from './Actors3D';
 import { inHand } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
 import { S } from './util';
-import type { Ground } from './util';
+import type { Ground, LevelGround } from './util';
 
 /** Shots and frozen bodies drawn at once, at most. */
 const SHOTS = 160;
@@ -194,12 +194,13 @@ export class Frost3D {
   };
 
   /** `actors`: drawn this frame already (their hands are where the arms have them). */
-  sync(me: Slot, alpha: number, time: number, ground: Ground, space: string): void {
+  sync(me: Slot, alpha: number, time: number, on: LevelGround, space: string): void {
     const g = me.g,
       actors = this.actors;
     this.me = me;
     this.held(actors, time);
-    this.ice(g, ground, space);
+    // ice lies on the ground (the simulation keeps none up on a bridge's deck)
+    this.ice(g, on(0), space);
     let n = 0;
     this.q.identity();
     const ball = (r: number, color: string): void => {
@@ -213,7 +214,7 @@ export class Frost3D {
         if (n >= SHOTS) break;
         const x = lerp(sh.px, sh.x, alpha) * S,
           z = lerp(sh.py, sh.y, alpha) * S;
-        this.p.set(x, ground(x, z) + lerp(sh.pz, sh.z, alpha) * S, z);
+        this.p.set(x, on(sh.level)(x, z) + lerp(sh.pz, sh.z, alpha) * S, z);
         ball((sh.def.size / 2) * actors.throwers.place(sh, this.p, this.from), sh.def.color);
       }
     }
@@ -230,7 +231,7 @@ export class Frost3D {
       if (n >= SHOTS || !o.eating.bubble || p.dead || p.vehicle || p.indoor !== space || (o === me && actors.eyes)) continue;
       const x = p.rx(alpha) * S,
         z = p.ry(alpha) * S;
-      this.p.set(x + Math.cos(p.angle) * 0.3, ground(x, z) + p.rz(alpha) * S + 1.62, z + Math.sin(p.angle) * 0.3);
+      this.p.set(x + Math.cos(p.angle) * 0.3, on(p.level)(x, z) + p.rz(alpha) * S + 1.62, z + Math.sin(p.angle) * 0.3);
       ball(0.2 + 0.02 * Math.sin(time * 7 + p.id), '#ff7ab8');
     }
     this.balls.count = n;
@@ -241,14 +242,14 @@ export class Frost3D {
     }
 
     let b = 0;
-    const body = (f: Frost, x: number, y: number, feet: number, key: number, indoor: string): void => {
+    const body = (f: Frost, x: number, y: number, feet: number, key: number, indoor: string, level: number): void => {
       if (b >= BODIES || indoor !== space || (f.frozen <= 0 && f.cold < 0.2)) return;
       const X = x * S,
         Z = y * S;
       // frozen: the whole statue, shivering a little near the end; only cold: ice up the legs
       const h = f.frozen > 0 ? SHELL_H : SHELL_H * 0.45 * f.cold;
       const shiver = f.frozen > 0 && f.frozen < 1.2 ? Math.sin(time * 60 + key) * 0.012 : 0;
-      this.p.set(X + shiver, ground(X, Z) + feet * S - 0.05, Z);
+      this.p.set(X + shiver, on(level)(X, Z) + feet * S - 0.05, Z);
       const k = hash32(key);
       this.e.set(0, ((k & 255) / 255) * Math.PI, 0);
       this.q.setFromEuler(this.e);
@@ -257,10 +258,10 @@ export class Frost3D {
       this.m.compose(this.p, this.q, this.s);
       this.shells.setMatrixAt(b++, this.m);
     };
-    for (const o of g.npcs) if (o.alive && !o.vehicle) body(o.frost, o.rx(alpha), o.ry(alpha), o.z, o.id, o.indoor);
+    for (const o of g.npcs) if (o.alive && !o.vehicle) body(o.frost, o.rx(alpha), o.ry(alpha), o.z, o.id, o.indoor, o.level);
     for (const s of g.slots) {
       const p = s.player;
-      if (!p.vehicle && !p.dead) body(p.frost, p.rx(alpha), p.ry(alpha), p.rz(alpha), p.id, p.indoor);
+      if (!p.vehicle && !p.dead) body(p.frost, p.rx(alpha), p.ry(alpha), p.rz(alpha), p.id, p.indoor, p.level);
     }
     this.shells.count = b;
     this.shells.visible = b > 0;

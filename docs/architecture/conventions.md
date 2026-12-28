@@ -30,9 +30,34 @@
   fixed y. Each spot is measured once and kept (`GroundGrid`, only sharper tiles may
   correct it; let go `terrain.keep` metres behind the player), and smoothed: re-measuring
   all the time shakes the whole view. Where nothing is measured yet, things stand as high
-  as the ground last measured round the player. A bridge (`bridge` on its road) has a deck
-  of its own: a car or a person steps onto it only at its ends and keeps to it, the street
-  under it keeps to the street (`Scene3D.stand`, with the thing that stands).
+  as the ground last measured round the player. A bridge's deck is measured apart from the
+  ground under it (`deckImage.ts`): who stands on which the simulation says, never the view
+  (*Levels*, next; `Scene3D.stand` for a car or a person, `levelGround` for smoke, a tyre's
+  mark or a ball of snow).
+- **Levels.** The simulation is flat, but a bridge cars drive on is a level of its own:
+  `Road.level` (0 the ground, 1 to `DECKS.top` a deck, from OSM's `layer`), and every car and
+  person has the level they are on (`Entity.level`). Things on different levels never meet:
+  not in a crash, a push, a shot of frost, a jet of water, a blast, a talk, getting into a
+  car, or what a driver's AI or an officer sees. Whatever makes two things meet compares
+  their levels (`sameLevel` for planes too), and whatever puts a thing down beside another
+  gives it that one's (`decks.beside`, `spawnNpc({ beside })`, `spawnVehicle({ level })`): a
+  new system that forgets lets a car on a bridge hit the one under it. The one exception is
+  a deck's open end, where the deck and the road onto it are one surface: where bodies touch
+  or a driver looks ahead (crashes, pushes, the AI's scan, sight) two things of different
+  levels still meet if `decks.joined` says so. A deck is come onto and left only at an open
+  end (`Road.ends`, worked out by the bake in `world/roadLevels.ts`: an end where a road of
+  another level joins it), a parapet holds what is on it (`DECKS.kerb` past the carriageway
+  for a car, `DECKS.out` for a person: the pavement), and for the first metres from an end
+  nothing gets in under it (`shut`: the abutment). `world/Decks.ts` answers all of it from a
+  grid of cells, one lookup a moving thing a step where no bridge is near; `decks.keep` is
+  the one place a level changes as a thing moves (asked by the physics for every car and
+  person, by the hitches for a trailer), from where it last looked (`Entity.lx/ly`), so a
+  push across the line counts too. A teleport (`place`) keeps the level: say the new one. A street under a bridge is not joined to it (`linkCrossings`), so no route, car
+  of the traffic or quest turns from one onto the other; a route starts on the level the
+  thing is on (`nav.nearestOn`). The level rides in two bits of each row's flags on the
+  line (`levelIn`), and in a player's saved place. Effects are made on a level too
+  (`fx.on(level)`). Footbridges, tunnels, ice on the road, pickups and what comes down from
+  the air stay on the ground (debt).
 - **Up close, Google's city steps aside** (view only, the walls you walk into stay OSM's):
   what comes within `GOOGLE_3D.nearFade` of the lens fades out, dithered (`cityCut.ts`, in
   the sky's tint). Round the vehicle a mission points at while it waits empty (a car in a
@@ -130,9 +155,10 @@
   bake's id is refused (409) and the page loads itself again. While a cell right round
   the player is still to come the map is `settling`, and the ground is not measured.
 - Routing (GPS, police, quest snapping, unit spawns) uses `NavGraph` **core** nodes
-  (`nearestCore`, `node.core`): the strongly connected heart of the network. OSM
-  over/underpasses become real junctions in `linkCrossings`; road islands are bridged
-  in `WorldMap`.
+  (`nearestCore`, `node.core`): the strongly connected heart of the network. Streets
+  OSM draws across each other with no node between them are joined in `linkCrossings`
+  when they are on one level (a tunnel counts as the ground), never a bridge's deck with
+  the street under it; road islands on the ground are bridged in `WorldMap`.
 - Police chase the player's *last known position* (`WantedSystem.lastKnownX/Y`), never
   the true one, unless an officer currently has line of sight.
 - Systems talk through the typed `EventBus` (`src/core/EventBus.ts`); quests only

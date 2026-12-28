@@ -99,7 +99,7 @@ export class PedestrianSystem {
       if (g.world.isInsideBuilding(x, y)) continue;
       const type = g.rng.weighted(NPC_TYPES, (n) => n.ambientWeight);
       if (!type) return false;
-      const n = g.spawnNpc(type.id, x, y, { angle: Math.atan2(e.dirY, e.dirX) });
+      const n = g.spawnNpc(type.id, x, y, { angle: Math.atan2(e.dirY, e.dirX), beside: e.road });
       n.edge = e;
       n.side = side;
       return true;

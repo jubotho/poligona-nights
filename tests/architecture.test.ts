@@ -113,6 +113,11 @@ describe('Architecture', () => {
     for (const f of SIMULATION) expect(code(f), f).not.toMatch(/from '(\.\.?\/)+render\//);
   });
 
+  it('leaves it to the simulation who is on a bridge: the view reads `Entity.level` and never asks the decks itself', () => {
+    const bad = ALL.filter((f) => isRender(f) && /world\/Decks'|\bdecks\.(near|stay|enter|wall|beside)\(/.test(code(f)));
+    expect(bad).toEqual([]);
+  });
+
   it('keeps the browser out of the simulation, except at its edges', () => {
     for (const f of SIMULATION) {
       if (BROWSER_EDGE[f]) continue;

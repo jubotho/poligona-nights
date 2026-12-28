@@ -1,6 +1,10 @@
-/** A cell: its items are `items[0 .. n)`; a cell of an older `gen` than its grid's is empty. */
+/**
+ * A cell: its items are `items[0 .. n)`, each with its record beside it in `held` (so a
+ * query looks nothing up for an item it meets); a cell of an older `gen` than its grid's is empty.
+ */
 interface Cell<T> {
   items: T[];
+  held: Held[];
   n: number;
   gen: number;
 }
@@ -61,18 +65,6 @@ export class SpatialHashGrid<T> {
       y0 = Math.floor(minY * this.inv);
     const x1 = Math.floor(maxX * this.inv),
       y1 = Math.floor(maxY * this.inv);
-    for (let cx = x0; cx <= x1; cx++) {
-      for (let cy = y0; cy <= y1; cy++) {
-        const k = this.key(cx, cy);
-        let cell = this.cells.get(k);
-        if (!cell) this.cells.set(k, (cell = { items: [], n: 0, gen }));
-        else if (cell.gen !== gen) {
-          cell.gen = gen;
-          cell.n = 0;
-        }
-        cell.items[cell.n++] = item;
-      }
-    }
     if (!h) this.held.set(item, (h = { x0, y0, x1, y1, stamp: 0, gen }));
     else {
       h.x0 = x0;
@@ -80,6 +72,19 @@ export class SpatialHashGrid<T> {
       h.x1 = x1;
       h.y1 = y1;
       h.gen = gen;
+    }
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cy = y0; cy <= y1; cy++) {
+        const k = this.key(cx, cy);
+        let cell = this.cells.get(k);
+        if (!cell) this.cells.set(k, (cell = { items: [], held: [], n: 0, gen }));
+        else if (cell.gen !== gen) {
+          cell.gen = gen;
+          cell.n = 0;
+        }
+        cell.items[cell.n] = item;
+        cell.held[cell.n++] = h;
+      }
     }
     this.count++;
   }
@@ -95,7 +100,8 @@ export class SpatialHashGrid<T> {
         const i = cell.items.lastIndexOf(item, cell.n - 1);
         if (i >= 0) {
           cell.items[i] = cell.items[cell.n - 1] as T;
-          cell.items.length = --cell.n;
+          cell.held[i] = cell.held[cell.n - 1] as Held;
+          cell.items.length = cell.held.length = --cell.n;
         }
         if (cell.n === 0) this.cells.delete(k);
       }
@@ -122,7 +128,7 @@ export class SpatialHashGrid<T> {
       const gen = this.gen;
       for (const [k, cell] of this.cells) {
         if (cell.gen !== gen) this.cells.delete(k);
-        else if (cell.items.length > cell.n) cell.items.length = cell.n;
+        else if (cell.items.length > cell.n) cell.items.length = cell.held.length = cell.n;
       }
       for (const [item, h] of this.held) if (h.gen !== gen) this.held.delete(item);
     }
@@ -142,13 +148,13 @@ export class SpatialHashGrid<T> {
       for (let cy = y0; cy <= y1; cy++) {
         const cell = this.cells.get(this.key(cx, cy));
         if (!cell || cell.gen !== gen) continue;
-        const items = cell.items;
+        const items = cell.items,
+          held = cell.held;
         for (let i = 0, n = cell.n; i < n; i++) {
-          const it = items[i] as T;
-          const h = this.held.get(it)!;
+          const h = held[i] as Held;
           if (h.stamp === stamp) continue;
           h.stamp = stamp;
-          out.push(it);
+          out.push(items[i] as T);
         }
       }
     }
