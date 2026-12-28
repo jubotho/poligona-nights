@@ -10,7 +10,8 @@ nothing in the game does yet, such as a hovercraft. It is engine work first, the
 | car | `car({...})` in `src/data/sofiaCars.ts` | `octavia`, or `golf` for a hatchback |
 | van or lorry | `heavy({...})` in `src/data/sofiaTrucks.ts` | `sprinter`, `atego` |
 | articulated lorry | two `heavy({...})`: the tractor `tows`, the trailer is `towed` | `actros` with `curtainsider` |
-| city bus | `heavy({...})` with a `bus` shape and `line: true` in `src/data/buses.ts` | `conecto` with `conecto_rear` |
+| city bus | `heavy({...})` with a `bus` shape and a `round` in `src/data/buses.ts` | `conecto` with `conecto_rear` |
+| dustcart, or another working vehicle | `heavy({...})` with a `round` in `src/data/cityService.ts` | `dustcart` |
 | motorbike | `bike({...})` in `src/data/bikes.ts` | `mt09` |
 | bumper car | `bumperCar({...})` in `src/data/bumperCars.ts` | `dodgem` |
 | aeroplane | `plane({...})` in `src/data/planes.ts`, a stand in `src/data/airports.ts` | `c172` |

@@ -3,6 +3,7 @@ import type { BikeStyle } from './bikes';
 import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
 import { SOFIA_BUSES } from './buses';
+import { CITY_SERVICE } from './cityService';
 import { BUMPER_CARS } from './bumperCars';
 import type { BumperDef } from './bumperCars';
 import type { PlaneStyle } from './planes';
@@ -48,6 +49,23 @@ export interface DriftDef {
   /** The wheels' own counter-steer: its gain, and the body angle (rad) it starts from. */
   assist: number;
   assistFrom: number;
+}
+
+/**
+ * A working vehicle on its rounds (`systems/Rounds.ts`). It is not in the mix of the traffic
+ * (`trafficWeight` 0): a number of them is kept round every player, on its `roads`; it keeps to
+ * the kerb lane and stops on the way. Metres, seconds.
+ */
+export interface RoundDef {
+  /** The most kept round a player, and how long after one came the next may. */
+  around: number;
+  every: [number, number];
+  /** Where it stops: at the map's bus stops, or every so many metres. */
+  stops: 'bus' | [number, number];
+  /** How long it stands, how gently it brakes for a stop (m/s²), how far over to the kerb it pulls in. */
+  wait: [number, number];
+  brake: number;
+  over: number;
 }
 
 export interface VehicleDef {
@@ -103,8 +121,8 @@ export interface VehicleDef {
   tows?: { trailer: string; at: number };
   /** A trailer: coupled to its tractor unit `kingpin` metres behind its own front. Never driven or parked on its own. */
   towed?: { kingpin: number };
-  /** A bus of a line (`src/data/buses.ts`): it comes along the big streets in a number of its own (`BUS_LINE`), keeps to the kerb lane and pulls in at the bus stops (`systems/BusLine.ts`). */
-  line?: boolean;
+  /** It goes its rounds, stopping on the way: a city bus, a dustcart (`RoundDef`). */
+  round?: RoundDef;
   /**
    * A motorbike (`src/data/bikes.ts`): it leans into turns and rides by its own physics
    * (`entities/bikeRide.ts`), and is drawn as a bike with its rider (`render/three/bikeModel.ts`).
@@ -363,8 +381,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes, bumper cars and the city's buses (buses.ts). */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS, ...SOFIA_BUSES];
+/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes, bumper cars and the city's buses (buses.ts) and its working vehicles (cityService.ts). */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS, ...SOFIA_BUSES, ...CITY_SERVICE];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

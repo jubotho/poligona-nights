@@ -14,6 +14,11 @@ the repository is public.
 
 ## 2026-12-28
 
+**Vehicles with a way of driving of their own.** Of Claude's list of ideas the owner picked six: "1. 4. 5.
+6. 7. 8. са яки": the dustcart, the tow truck, the ambulance, the driving school's car, the ice-cream
+van and the convoy, each merged by itself. The tram and the snow plough were not picked. The dustcart is
+one round each player on the small streets; its numbers and the words on its side are Claude's choice.
+
 **Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
 of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като
 ремарке", "може и повече от един". So it is two vehicles, coupled as a lorry and its trailer, up to two

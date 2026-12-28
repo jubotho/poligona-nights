@@ -7,7 +7,7 @@ import { turnSpeed } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavNode } from '../world/NavGraph';
-import { atStops, kerbOver } from './BusLine';
+import { atStops, kerbOver } from './Rounds';
 
 /** A pursuit's way to where its player was last seen is found at once, so with a short breath. */
 const CHASE = WORLD_CONFIG.routes.chase;
@@ -54,7 +54,7 @@ interface Scan {
   aligned: number;
   /** Nobody is driving it: it will never move on its own. */
   inert: boolean;
-  /** A bus standing at its stop: worth going round. */
+  /** One on its rounds, standing at a stop: worth going round. */
   atStop: boolean;
 }
 
@@ -99,8 +99,8 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
       out.aligned = Math.cos(o.angle) * fx + Math.sin(o.angle) * fy;
       out.inert = !o.occupied || o.wreck;
       // behind an articulated one it is its rear half that is met
-      const bus = o.towedById ? g.hitches.tractorOf(o) : o;
-      out.atStop = (bus?.brain?.line?.wait ?? 0) > 0;
+      const it = o.towedById ? g.hitches.tractorOf(o) : o;
+      out.atStop = (it?.brain?.round?.wait ?? 0) > 0;
     }
   }
   const person = (px: number, py: number, r: number): void => {
@@ -276,8 +276,8 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
       b.state = 'leaving';
     } else {
       b.edge = e = n;
-      // a bus of a line stays by the kerb
-      b.lane = v.def.line ? 0 : e.lanes > 1 && g.rng.next() < 0.25 ? Math.floor(g.rng.next() * e.lanes) : Math.min(b.lane, e.lanes - 1);
+      // one on its rounds stays by the kerb
+      b.lane = v.def.round ? 0 : e.lanes > 1 && g.rng.next() < 0.25 ? Math.floor(g.rng.next() * e.lanes) : Math.min(b.lane, e.lanes - 1);
       b.next = nextLane(v, g, e);
       s = (v.x - e.from.x) * e.dirX + (v.y - e.from.y) * e.dirY;
       remaining = e.length - s;
@@ -290,12 +290,12 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
   const aside = (edge: NavEdge, off: number): number => {
     // riding the line to the next lane in (towards the middle), or out from the innermost
     if (b.split > 0 && edge.lanes > 1) off += (b.lane < edge.lanes - 1 ? -1 : 1) * b.split * edge.road.laneWidth * 0.5;
-    const over = Math.max(b.aside * SIREN.aside * M, kerbOver(b));
+    const over = Math.max(b.aside * SIREN.aside * M, kerbOver(v));
     return over > 0 ? Math.max(off, Math.min(off + over, edge.road.width / 2 - v.halfW - 0.3 * M)) : off;
   };
 
-  // a bus of a line pulls in at its stops
-  const halt = v.def.line && way === 0 ? atStops(v, g, e, dt) : Infinity;
+  // one on its rounds pulls in at its stops
+  const halt = v.def.round && way === 0 ? atStops(v, g, e, dt) : Infinity;
 
   // look-ahead point on the lane centre line (spilling onto the next edge near corners)
   const look = clamp(Math.abs(v.speed) * 0.55, 5.5 * M, 15 * M);
@@ -371,8 +371,8 @@ export function driveTraffic(v: Vehicle, g: Game, dt: number): void {
     allowed = Math.max(allowed, 2.3 * M);
   }
   // a quick one gets past: over into the next lane, or (a bike) between the lanes
-  // and anyone, a bus that stands at its stop
-  if ((v.def.pace?.overtake || (scan.atStop && !v.def.line)) && b.faction === 'civ' && way === 0) overtake(v, g, e, scan.blocker === 1 && scan.aligned > 0.8 && allowed < target * 0.85, dt);
+  // and anyone, a bus or a dustcart that stands at its stop
+  if ((v.def.pace?.overtake || (scan.atStop && !v.def.round)) && b.faction === 'civ' && way === 0) overtake(v, g, e, scan.blocker === 1 && scan.aligned > 0.8 && allowed < target * 0.85, dt);
   target = Math.min(target, allowed, halt);
   holdSpeed(v, target);
   if (!blocked || squeezing) unstick(v, g, dt, target > 1 * M);

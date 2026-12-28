@@ -5,30 +5,10 @@ import type { VehicleDef } from './vehicles';
  * THE CITY'S BUSES: the articulated Mercedes Conecto G in Sofia's old orange and white (50 of
  * them, from 2003): 17.88 × 2.5 × 2.99 m. It is two vehicles, as an articulated lorry is
  * (`systems/Hitches.ts`): the front half `tows` the rear one, coupled in the middle of the
- * bellows between them. A bus with `line` drives in the lane by the kerb and pulls in at the
- * real stops of the map (`systems/BusLine.ts`); it is not in the mix of the traffic
- * (`weight` 0) but kept in a number of its own round every player (`BUS_LINE.around`). To add one: a front (and a rear) `heavy({...})`
+ * bellows between them. It goes its `round`: in the lane by the kerb, pulling in at the
+ * real stops of the map (`systems/Rounds.ts`). To add one: a front (and a rear) `heavy({...})`
  * entry with a `bus` shape. Metres.
  */
-
-/** How a bus of a line drives. */
-export const BUS_LINE = {
-  /** The most of them kept round a player, where there are big streets, and how long after one came the next may (s). */
-  around: 2,
-  every: [10, 25] as [number, number],
-  /** How long it stands at a stop, its doors open (s). */
-  wait: [4, 7] as [number, number],
-  /** How far ahead a stop is seen (m), and how far to the side of the carriageway its sign may stand. */
-  look: 45,
-  aside: 5,
-  /** How gently it brakes for one (m/s²). */
-  brake: 1.7,
-  /** The signs of one stop are often several: none within this many metres of the last one served counts again. */
-  apart: 45,
-  /** How far over to the kerb it pulls in (m), and how fast (share a second). */
-  over: 1.6,
-  pull: 0.5,
-};
 
 /** What the boards over the windscreen and by the door say: real lines and where they end. */
 export const BUS_SIGNS: readonly { line: string; to: string }[] = [
@@ -64,7 +44,7 @@ export const SOFIA_BUSES: VehicleDef[] = [
     features: ['truckMirrors', 'busDoors', 'busFront', 'busSigns', 'bellows'],
     roads: ['trunk', 'primary', 'secondary', 'tertiary', 'link'],
     tows: { trailer: 'conecto_rear', at: FRONT / 2 + BELLOWS },
-    line: true,
+    round: { around: 2, every: [10, 25], stops: 'bus', wait: [4, 7], brake: 1.7, over: 1.6 },
     pace: { cruise: [0.66, 0.84] },
   }),
   heavy({
