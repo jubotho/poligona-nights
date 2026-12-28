@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-28
 
+**Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
+of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като
+ремарке", "може и повече от един". So it is two vehicles, coupled as a lorry and its trailer, up to two
+of them round each player on the big roads. That it stops at the real stops of the map, that cars go
+round it there, and that up to 40 players may ride in one is Claude's choice. The traffic near a stop
+is about 5% slower with them.
+
 **The pictures are cool first and funny second, at every hour and in every season.** The owner, with a
 picture of three tuned cars: "ние искаме да има яки коли, не просто да правим смешни картинки …
 картинките и ДЪХЪТ на играта трябва да са СОФИЙСКИ, пост-комунистически, с яки коли, панелки,

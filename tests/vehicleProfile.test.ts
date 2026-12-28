@@ -21,6 +21,7 @@ describe('vehicle profiles', () => {
     ['atego', 'road', 'truck', 'lorry', 'none'],
     ['curtainsider', 'road', 'truck', 'lorry', 'none'],
     ['firetruck', 'road', 'truck', 'lorry', 'hose'],
+    ['conecto', 'road', 'truck', 'lorry', 'none'],
     ['mt09', 'bike', 'bike', 'bike', 'none'],
     ['c172', 'flight', 'plane', 'plane', 'flight'],
   ])('%s: moves by %s, a %s to missions, a %s to the stats, its row ends in %s', (id, movement, questClass, statsKind, netTail) => {
@@ -33,7 +34,7 @@ describe('vehicle profiles', () => {
     for (const d of VEHICLES) {
       const p = vehicleProfile(d);
       const body = d.style.shape?.kind ?? '';
-      const questClass = d.category ?? (d.plane ? 'plane' : d.bike ? 'bike' : body === 'van' ? 'van' : ['truck', 'trailer'].includes(body) ? 'truck' : 'car');
+      const questClass = d.category ?? (d.plane ? 'plane' : d.bike ? 'bike' : body === 'van' ? 'van' : ['truck', 'trailer', 'bus'].includes(body) ? 'truck' : 'car');
       expect(p.movement, d.id).toBe(d.plane ? 'flight' : d.bike ? 'bike' : 'road');
       expect(p.questClass, d.id).toBe(questClass);
       expect(p.statsKind, d.id).toBe(questClass === 'van' || questClass === 'truck' ? 'lorry' : questClass);

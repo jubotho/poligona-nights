@@ -49,6 +49,7 @@ import type { Kicker } from './Debris3D';
 import { CAR_PARTS } from '../../data/carParts';
 import { disposeMerged } from './mergeStatic';
 import { poseHose } from './fireParts';
+import { poseBellows } from './busParts';
 import { buildVehicle, HEAD_OFF, HEAD_ON, TAIL_BRAKE, TAIL_OFF, TAIL_ON } from './vehicleModel';
 import type { VehicleView } from './vehicleModel';
 
@@ -327,6 +328,10 @@ export class Actors3D {
       if (view3.hose) {
         poseHose(view3.hose, v, alpha);
         view3.fresh = false;
+      }
+      if (view3.bellows) {
+        const half = me.g.hitches.trailerOf(v);
+        if (poseBellows(view3.bellows, half ? half.rangle(alpha) - v.rangle(alpha) : 0)) view3.fresh = false;
       }
       for (const h of view3.heads) h.material = lit ? HEAD_ON : HEAD_OFF;
       for (const t of view3.tails) t.material = v.wreck ? TAIL_OFF : v.braking && v.occupied ? TAIL_BRAKE : lit ? TAIL_ON : TAIL_OFF;

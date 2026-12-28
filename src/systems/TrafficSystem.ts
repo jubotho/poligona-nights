@@ -5,10 +5,12 @@ import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
+import { BUS_LINE } from '../data/buses';
 import { FIRE } from '../data/fire';
 import { WORLD_CONFIG } from '../data/world';
 import type { BusyRoad } from '../data/world';
 import { VEHICLES } from '../data/vehicles';
+import type { VehicleDef } from '../data/vehicles';
 import { laneOffset } from '../world/NavGraph';
 import type { NavEdge, NavRoad } from '../world/NavGraph';
 import type { RoadClass } from '../world/OsmParser';
@@ -25,6 +27,8 @@ const DESPAWN_BEYOND = 25 * M;
 const REMEASURE = 10 * M;
 /** How far ahead of a moving player their circle of moving cars sits (`traffic.lead`). */
 const LEAD = WORLD_CONFIG.ambient.traffic.lead;
+/** The buses that run on lines: they come in a number of their own, not in the mix of the traffic. */
+const LINE_BUSES: VehicleDef[] = VEHICLES.filter((d) => d.line);
 /** Cars per km of lane → cars per world px of lane. */
 const PER_KM = 1 / (1000 * M);
 
@@ -48,6 +52,9 @@ interface Area {
   measured: { x: number; y: number; scale: number };
   moving: number;
   parked: number;
+  /** Buses of lines near them, and seconds until the next may come. */
+  buses: number;
+  nextBus: number;
 }
 
 /**
@@ -63,7 +70,7 @@ export class TrafficSystem {
    * Where cars may appear, from the map: worked out the first time the streets are filled,
    * so a page that only draws the server's world (and holds only part of the map) never does.
    */
-  private picks: { lanes: LaneIndex; busyDefs: BusyDef[]; parking: NearPicker<ParkingSpot>; photoSpots: boolean } | null = null;
+  private picks: { lanes: LaneIndex; busyDefs: BusyDef[]; parking: NearPicker<ParkingSpot>; photoSpots: boolean; stops: NearPicker<Vec2> } | null = null;
   private readonly reach = WORLD_CONFIG.ambient.traffic.reach * M;
   private readonly despawn = this.reach + DESPAWN_BEYOND;
   /** The areas round the players, by `Slot.id` (0: the start, before anyone is there). */
@@ -92,6 +99,7 @@ export class TrafficSystem {
     // spawn places are looked up around each player, so the size of the map does not matter
     return (this.picks = {
       parking: new NearPicker(g.world.parkingSpots, (p) => p, 50 * M),
+      stops: new NearPicker<Vec2>(g.world.busStops, (p) => p, 50 * M),
       photoSpots: g.world.parkingSpots.some((p) => p.photo),
       busyDefs: WORLD_CONFIG.ambient.busyRoads.map((def) => {
         const names = def.name.split('|');
@@ -113,6 +121,10 @@ export class TrafficSystem {
   spotsNear(x: number, y: number, r: number): ParkingSpot[] {
     return this.parking.within(x, y, r, []);
   }
+  /** The bus stops in the cells within `r` of a point, into `out`. */
+  stopsNear(x: number, y: number, r: number, out: Vec2[]): Vec2[] {
+    return this.fromMap().stops.within(x, y, r, out);
+  }
   /** The parking spots are where the aerial photos show real cars. */
   private get photoSpots(): boolean {
     return this.fromMap().photoSpots;
@@ -129,6 +141,8 @@ export class TrafficSystem {
       measured: { x: NaN, y: NaN, scale: -1 },
       moving: 0,
       parked: 0,
+      buses: 0,
+      nextBus: 0,
     };
     this.areas.set(id, a);
     return a;
@@ -222,7 +236,7 @@ export class TrafficSystem {
     const foci = (this.foci = g.slots.map((s) => s.focus()));
     const centres = (this.centres = g.slots.map((s) => this.ahead(s.player.vehicle ?? s.player)));
     for (const a of areas) {
-      a.moving = a.parked = 0;
+      a.moving = a.parked = a.buses = 0;
       for (const b of a.busy) b.count = 0;
     }
     for (const v of g.vehicles) {
@@ -249,6 +263,7 @@ export class TrafficSystem {
         for (let i = 0; i < areas.length; i++) {
           const a = areas[i]!,
             di = dist(v.x, v.y, centres[i]!.x, centres[i]!.y);
+          if (v.def.line && di < this.despawn) a.buses++;
           const b = busy >= 0 ? a.busy[busy]! : null;
           if (b && di < b.def.reach * M) b.count++;
           else if (di < this.reach) a.moving++;
@@ -277,10 +292,23 @@ export class TrafficSystem {
         c = centres[i]!;
       this.measure(a, c);
       if (a.moving < Math.round(a.density.target)) this.trySpawnTraffic(false, c, f, a.density);
+      this.sendBus(a, c, f);
       for (const b of a.busy) if (b.count < Math.round(b.density.target)) this.trySpawnTraffic(false, c, f, b.density, b);
       if (this.photoSpots) this.fillPhotoParking(f, a.parked, false);
       else if (a.parked < cfg.parked) this.trySpawnParked(f, false);
     }
+  }
+
+  /** Up to `BUS_LINE.around` buses run on the big streets round a player, one coming a while after another. */
+  private sendBus(a: Area, c: Vec2, f: Vec2): void {
+    const g = this.g;
+    a.nextBus -= 0.2;
+    if (a.nextBus > 0 || a.buses >= BUS_LINE.around) return;
+    // on the busy road or on the others, as their lanes share the cars
+    const roads: [TrafficDensity, Busy?][] = [[a.density], ...a.busy.map((b): [TrafficDensity, Busy] => [b.density, b])];
+    const on = g.rng.weighted(roads, ([density]) => density.target);
+    const sent = on !== null && this.trySpawnTraffic(false, c, f, on[0], on[1], LINE_BUSES);
+    a.nextBus = sent ? g.rng.range(BUS_LINE.every[0], BUS_LINE.every[1]) : 1;
   }
 
   private remove(v: Vehicle): void {
@@ -299,9 +327,9 @@ export class TrafficSystem {
 
   /**
    * A moving car on the lanes of a player's circle (round `c`; the player is at `f`) that
-   * `density` measured, picked by how many cars each should carry.
+   * `density` measured, picked by how many cars each should carry; `of`: one of these only.
    */
-  private trySpawnTraffic(initial: boolean, c: Vec2, f: Vec2, density: TrafficDensity, busy?: Busy): boolean {
+  private trySpawnTraffic(initial: boolean, c: Vec2, f: Vec2, density: TrafficDensity, busy?: Busy, of?: VehicleDef[]): boolean {
     const g = this.g;
     const far = busy ? busy.def.reach * M : this.reach;
     for (let tries = 0; tries < 14; tries++) {
@@ -325,13 +353,15 @@ export class TrafficSystem {
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
       // a busy road has its own mix: the superbikes come out on it
-      const def = g.rng.weighted(VEHICLES, (v) => (busy ? (v.pace?.busyWeight ?? v.trafficWeight) : v.trafficWeight));
+      const def = of ? g.rng.weighted(of, () => 1) : g.rng.weighted(VEHICLES, (v) => (busy ? (v.pace?.busyWeight ?? v.trafficWeight) : v.trafficWeight));
       if (!def) return false;
       // lorries keep to the big roads, and a trailer needs room behind its tractor
       if (def.roads && !(def.roads as readonly string[]).includes(e.road.cls)) continue;
+      // a bus keeps to the lane by the kerb
+      if (def.line && lane > 0) continue;
       const angle = Math.atan2(e.dirY, e.dirX);
       const behind = Hitches.trailerSpot(def, x, y, angle);
-      if (behind && (!this.clearAt(behind.x, behind.y, 7 * M) || (!initial && g.anyoneSees(behind.x, behind.y, 8 * M)))) continue;
+      if (behind && (!this.clearAt(behind.x, behind.y, 7 * M) || (!initial && g.anyoneSees(behind.x, behind.y, 8 * M) && !(of && this.nearest(behind.x, behind.y) > WORLD_CONFIG.ambient.popInBeyond * M)))) continue;
       const v = g.spawnVehicle(def.id, x, y, angle, { level: e.road.level });
       v.driver = 'ai';
       v.driverType = def.driver;

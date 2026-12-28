@@ -71,6 +71,12 @@ export class Hitches {
     return null;
   }
 
+  /** What pulls a trailer (as `follow` last knew it), if it is still there. */
+  tractorOf(t: Vehicle): Vehicle | null {
+    const v = this.byId.get(t.towedById);
+    return v?.alive ? v : null;
+  }
+
   /** Two vehicles coupled together (they never collide with each other). */
   static coupled(a: Vehicle, b: Vehicle): boolean {
     return (a.trailerId !== 0 && a.trailerId === b.id) || (b.trailerId !== 0 && b.trailerId === a.id);
