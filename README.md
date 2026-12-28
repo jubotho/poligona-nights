@@ -287,13 +287,15 @@ What the store holds: `docs/places-store.md`.
   `/var/lib/poligona/daily-state/ledger.json`. To take an
   issue back: rename `<date>.json` to `<date>.off` (so it is not written again) and restart the
   site, which goes back to the issue before it; to stop it all: remove `daily` from `sites.json`.
-- The day's news in Discord and Viber (`poligona-news.timer`, set by `deploy.sh` from `news` in
-  `sites.json`): at 19:00 in Sofia the `Ново:` and `Подробно:` lines of the versions since the last
-  time go into the Discord's news channel and the Viber channel. The secrets are Parameter Store's
-  `/poligona/discord-news-webhook` and `/poligona/viber-news-token`, in files only root reads; what
-  was told is kept in `/var/lib/poligona/news/told.json` and `told-viber.json`. What it did:
-  `journalctl -u poligona-news`; now, not at 19:00: `systemctl start poligona-news`; to stop it:
-  remove `news` from `sites.json`.
+- The news in Discord and Viber (`news` in `sites.json`). What's new: when a merge into `main` is
+  built, `deploy.sh` posts the `Ново:` and `Подробно:` lines not told yet, waits `restartMinutes` and
+  only then switches and restarts (a version that tells nothing does not wait):
+  `journalctl -u poligona-deploy`. The paper's missions: a post of their own from `paperFrom`
+  o'clock in Sofia, by `poligona-news.timer`, every hour, which also tries again what a place did not
+  take: `journalctl -u poligona-news`; now: `systemctl start poligona-news`. The secrets are Parameter
+  Store's `/poligona/discord-news-webhook` and `/poligona/viber-news-token`, in files only root
+  reads; what was told is kept in `/var/lib/poligona/news`. To stop it all: remove `news` from
+  `sites.json`.
 - **A new machine:** `aws s3 sync s3://<bucket>/places /var/lib/poligona/places`, then a
   run with `--offline`.
 

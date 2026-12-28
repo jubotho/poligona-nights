@@ -4,8 +4,8 @@
 # from GitHub, and when it moved, build the page and the server, switch to the new build
 # and restart that site's server. Then write Caddy's config, fetch the token from AWS
 # Parameter Store, and bring the aerial photos and the place photos down from S3 (hourly).
-# The nightly paper (`daily` in sites.json) and the day's news in Discord and Viber (`news`) are timers
-# of their own, kept here: see below.
+# Before it switches, it tells what is new in Discord and Viber (`news` in sites.json) and waits as long
+# as it said there. The nightly paper (`daily`) and the news' own hourly round are timers, kept here: see below.
 # A site with a `map` plays on that wide map (npm run push-map put it in S3) in place of
 # the district its own build bakes: a new bake is brought down whole, then switched to.
 #
@@ -71,6 +71,52 @@ MAP_CHANGED=' ' # the names of the maps that changed in this run, a space round 
 while read -r name; do
   [ -n "$name" ] && sync_map "$name" && MAP_CHANGED="$MAP_CHANGED$name "
 done < <(jq -r '[.sites[].map // empty] | unique[]' "$SITES")
+
+# A key from Parameter Store into a file only root reads, for one unit alone. Asked for once an
+# hour: it hardly ever changes. Fails only when there is none, not even an old one.
+keep_key() { # file variable parameter
+  local file=$1 key
+  if [ -f "$file" ] && [ -z "$(find "$file" -mmin +60)" ]; then return 0; fi
+  if key=$(aws ssm get-parameter --name "$3" --with-decryption --query Parameter.Value --output text 2>/dev/null) && [ -n "$key" ] && [ "$key" != None ]; then
+    (umask 077 && printf '%s=%s\n' "$2" "$key" > "$file.new") && mv "$file.new" "$file"
+  else
+    [ -f "$file" ]
+  fi
+}
+
+# The news in the game's Discord and Viber (scripts/whatsnew/main.ts). The channel's webhook and token
+# are secrets like a key; without one of them the news still go to the other place.
+NEWS_SITE=$(jq -r '.news.site // empty' "$SITES")
+NEWS_HOST=$(jq -r --arg b "$NEWS_SITE" '.sites[] | select(.branch == $b) | .host' "$SITES")
+NEWS_RESTART=$(jq -r '.news.restartMinutes // 0 | floor' "$SITES")
+NEWS_PAPER=$(jq -r '.news.paperFrom // 0 | floor' "$SITES")
+if [ -n "$NEWS_SITE" ] && ! { [[ $NEWS_SITE =~ ^[A-Za-z0-9._-]+$ ]] && [[ $NEWS_HOST =~ ^[a-z0-9.-]+$ ]] && [[ $NEWS_RESTART =~ ^[0-9]$ ]] && [[ $NEWS_PAPER =~ ^[0-9]{1,2}$ ]]; }; then
+  echo "the news in Discord and Viber are not set up: check news in sites.json" >&2
+  NEWS_SITE=
+fi
+if [ -n "$NEWS_SITE" ]; then
+  keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || echo "no webhook for the news in Discord" >&2
+  keep_key /etc/poligona/news-viber.env VIBER_NEWS_TOKEN "$(jq -r .news.viberParameter "$SITES")" || echo "no token for the news in Viber" >&2
+fi
+
+# What is new in the build <release> goes out before it is switched to, and says the server is about
+# to start again: so it does, as many minutes later. A version that tells nothing waits for nothing,
+# and news that could not be sent stop no deploy (the hourly round tries them again).
+tell_new() { # release
+  local said=0
+  systemd-run --quiet --wait --pipe --collect --uid=poligona --gid=poligona \
+    -p EnvironmentFile=-/etc/poligona/news.env -p EnvironmentFile=-/etc/poligona/news-viber.env \
+    -p RuntimeMaxSec=5min -p MemoryMax=300M -p WorkingDirectory=/tmp \
+    --setenv=NEWS_DIR="$DATA/news" --setenv=GAME_URL="https://$NEWS_HOST" \
+    /usr/bin/flock -w 120 "$DATA/news/.lock" /usr/bin/node --no-warnings "$1/server/news/main.js" --restart "$NEWS_RESTART" </dev/null || said=$?
+  case $said in
+    10) echo "nothing new to tell" ;;
+    *)
+      [ "$said" = 0 ] || echo "what is new did not reach every place" >&2
+      sleep $((NEWS_RESTART * 60))
+      ;;
+  esac
+}
 
 deploy_site() { # branch port [map]
   local branch=$1 port=$2 map=${3:-} dir=$BASE/sites/$1
@@ -140,6 +186,7 @@ deploy_site() { # branch port [map]
       builder cp -r "$dir/repo/dist-server" "$rel.new/server"
       builder mv "$rel.new" "$rel"
     fi
+    if [ "$branch" = "$NEWS_SITE" ] && [ "$NEWS_RESTART" -gt 0 ]; then tell_new "$rel"; fi
     builder ln -sfn "$rel" "$dir/current.new"
     builder mv -T "$dir/current.new" "$dir/current"
     systemctl enable --quiet "poligona@$branch"
@@ -159,18 +206,6 @@ while read -r branch port map; do
 done < <(jq -r '.sites[] | "\(.branch) \(.port) \(.map // "")"' "$SITES")
 
 # What the programs on timers of their own share.
-# A key from Parameter Store into a file only root reads, for one unit alone. Asked for once an
-# hour: it hardly ever changes. Fails only when there is none, not even an old one.
-keep_key() { # file variable parameter
-  local file=$1 key
-  if [ -f "$file" ] && [ -z "$(find "$file" -mmin +60)" ]; then return 0; fi
-  if key=$(aws ssm get-parameter --name "$3" --with-decryption --query Parameter.Value --output text 2>/dev/null) && [ -n "$key" ] && [ "$key" != None ]; then
-    (umask 077 && printf '%s=%s\n' "$2" "$key" > "$file.new") && mv "$file.new" "$file"
-  else
-    [ -f "$file" ]
-  fi
-}
-
 # The timer <name> and its service, as just written beside the ones in use (.new): switched to when they differ.
 keep_timer() { # name
   local unit=/etc/systemd/system/$1 changed=0 f
@@ -234,21 +269,14 @@ EOF
 }
 daily_paper || echo "the daily paper is not set up" >&2
 
-# The day's news in the game's Discord and Viber (scripts/whatsnew/main.ts): once a day, what the
-# versions since the last time brought. The channel's webhook and token are secrets like a key;
-# without one of them the news still go to the other place.
-day_news() {
-  local site host at unit=/etc/systemd/system/poligona-news
-  site=$(jq -r '.news.site // empty' "$SITES")
-  if [ -z "$site" ]; then drop_timer poligona-news; return 0; fi
-  host=$(jq -r --arg b "$site" '.sites[] | select(.branch == $b) | .host' "$SITES")
-  at=$(jq -r .news.at "$SITES")
-  [[ $site =~ ^[A-Za-z0-9._-]+$ ]] && [[ $host =~ ^[a-z0-9.-]+$ ]] && [[ $at =~ ^[0-2][0-9]:[0-5][0-9]$ ]] || return 1
-  keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || echo "no webhook for the news in Discord" >&2
-  keep_key /etc/poligona/news-viber.env VIBER_NEWS_TOKEN "$(jq -r .news.viberParameter "$SITES")" || echo "no token for the news in Viber" >&2
+# The hourly round of the news: the paper's missions of the day, a post of their own from
+# `paperFrom` o'clock, and what is new where it did not go out with its deploy (`tell_new`).
+news_round() {
+  local unit=/etc/systemd/system/poligona-news
+  if [ -z "$NEWS_SITE" ]; then drop_timer poligona-news; return 0; fi
   cat > "$unit.service.new" <<EOF
 [Unit]
-Description=Poligona Nights: the day's news in Discord and Viber
+Description=Poligona Nights: the news in Discord and Viber
 After=network-online.target
 
 [Service]
@@ -256,20 +284,20 @@ Type=oneshot
 User=poligona
 Group=poligona
 WorkingDirectory=/tmp
-Environment=NEWS_DIR=$DATA/news GAME_URL=https://$host
+Environment=NEWS_DIR=$DATA/news DAILY_DIR=$DATA/daily PAPER_FROM=$NEWS_PAPER GAME_URL=https://$NEWS_HOST
 EnvironmentFile=-/etc/poligona/news.env
 EnvironmentFile=-/etc/poligona/news-viber.env
-ExecStart=/usr/bin/node --no-warnings $BASE/sites/$site/current/server/news/main.js
+ExecStart=/usr/bin/flock -w 600 $DATA/news/.lock /usr/bin/node --no-warnings $BASE/sites/$NEWS_SITE/current/server/news/main.js
 Nice=15
 MemoryMax=300M
 TimeoutStartSec=20min
 EOF
   cat > "$unit.timer.new" <<EOF
 [Unit]
-Description=Poligona Nights: the day's news in Discord and Viber, once a day
+Description=Poligona Nights: the news in Discord and Viber, every hour
 
 [Timer]
-OnCalendar=*-*-* $at:00 Europe/Sofia
+OnCalendar=*-*-* *:02:00
 Persistent=true
 
 [Install]
@@ -277,7 +305,7 @@ WantedBy=timers.target
 EOF
   keep_timer poligona-news
 }
-day_news || echo "the news in Discord and Viber are not set up" >&2
+news_round || echo "the news in Discord and Viber are not set up" >&2
 
 # a site taken off the list stops
 for unit in $(systemctl list-units --plain --no-legend 'poligona@*.service' | awk '{print $1}'); do

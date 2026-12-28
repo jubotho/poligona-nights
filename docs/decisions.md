@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-28
 
+**What is merged is told at once; the daily missions apart.** The owner, finding nothing in Viber
+in the afternoon: "при ВСЯКА НОВА ВЕРСИЯ трябва да пишем какво ново има качено във Viber и във
+Discord", and "веднага, щом се мържне в main, ние да го обявим ново … Очаквайте рестарт след 3 минути
+на сървъра. А дейлитата са нещо отделно". So the once-a-day post at 19:00 is gone: the deploy tells
+what is new when the build is ready, so that nothing is announced that does not build, waits the
+three minutes it promised and restarts; a version that tells nothing (`Ново: -`) does not wait. The
+paper's five missions are a post of their own. That it goes out at 9 in the morning and not at
+midnight, when the issue comes out, is Claude's choice.
+
 **The news go to Viber too, and are told whole.** The owner made a Viber channel „poligona.net“ and
 gave its token: "всичко ново трябва да оставя следа в Discord новини и в тази Viber група", and
 "може какво е ново да не е супер лаконично, за да е ясно за хората, които им се чете". So the same

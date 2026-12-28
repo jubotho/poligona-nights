@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseLog } from '../scripts/whatsnew/log';
 import type { Version } from '../scripts/whatsnew/log';
 import { toViber } from '../scripts/whatsnew/places';
-import { STYLES, newsMessages, untold } from '../scripts/whatsnew/news';
+import { DAILY_ISSUES } from '../src/data/daily';
+import { STYLES, newsMessages, paperMessages, untold } from '../scripts/whatsnew/news';
 
 const NOW = Date.parse('2026-12-28T17:00:00Z');
 const v = (id: string, at: string, ...items: string[]): Version => ({ id, at, items });
 
-describe("the day's news in Discord and Viber", () => {
+describe('what is new, in Discord and Viber', () => {
   const versions = [v('aaaaaaa1', '2026-12-28T12:00:00+02:00', 'Едно.'), v('bbbbbbb', '2026-12-20T12:00:00+02:00', 'Две.')];
 
   it('tells each version once, whatever length git writes its hash in, however old it is when it lands', () => {
@@ -44,6 +45,26 @@ describe("the day's news in Discord and Viber", () => {
   it('takes the line that tells a thing whole from under its own line', () => {
     const log = 'aaa\x1f2026-12-28T10:00:00+02:00\x1fTwo\n\nНово: Едно.\nНово: Две.\nПодробно: Две, цялото.\n\x1e';
     expect(parseLog(log)).toEqual([{ id: 'aaa', at: '2026-12-28T10:00:00+02:00', items: ['Едно.', 'Две.'], more: ['', 'Две, цялото.'] }]);
+  });
+});
+
+describe('what is told when', () => {
+  it('says a restart is coming only when it is', () => {
+    const news = [v('a', '', 'Едно.')];
+    expect(newsMessages(news, NOW, 'https://example.test', STYLES.viber, 3)[0]).toContain('рестарт на сървъра след около 3 минути');
+    expect(newsMessages(news, NOW, 'https://example.test', STYLES.viber)[0]).not.toContain('рестарт');
+  });
+
+  it("tells the paper's missions in a post of their own: each by its name, what it asks and what it was made up from", () => {
+    const issue = DAILY_ISSUES.at(-1)!;
+    for (const style of [STYLES.discord, STYLES.viber]) {
+      const said = paperMessages(issue, 'https://example.test', style);
+      const all = said.join('\n\n');
+      for (const m of said) expect(m.length).toBeLessThanOrEqual(style.longest);
+      expect(all).toContain('Мисиите на деня · ');
+      expect(all).not.toContain('Ново в играта');
+      for (const m of issue.missions) for (const s of [m.quest.title, m.quest.tagline, m.headline]) expect(all).toContain(style.plain(s));
+    }
   });
 });
 

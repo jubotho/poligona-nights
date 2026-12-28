@@ -42,10 +42,10 @@ grow a lot, so **every change must leave the next one cheap**.
    cannot be serialised.
 
 **While you work**
-- **Every task is told in the Discord and in the Viber channel**, also one no player sees, by a
-  commit's lines `Ново: <a short Bulgarian sentence>` (at most 70 characters) and under it
-  `Подробно: <2-4 clear sentences: what it is, how to try it>`; the server posts both daily.
-  `Ново: -` only when another commit of the branch tells the task. A hook asks for the lines.
+- **Everything merged into `main` is told in Viber and Discord at once**, also what no player
+  sees, by a commit's lines `Ново: <a short Bulgarian sentence>` (at most 70 characters) and
+  `Подробно: <2-4 clear sentences: what it is, how to try it>`; the deploy posts them before its
+  restart. `Ново: -` only when another commit tells it. The daily missions are a post apart.
 - **Every new task starts on a branch of its own** (`claude/<name>`, cut from an up-to-date
   `main`) and returns to `main` by a merge (a pull request): never work on `main` or on
   another task's branch, never leave a task's edits uncommitted in a tree that another task
