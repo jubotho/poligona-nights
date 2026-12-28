@@ -75,12 +75,33 @@ export const GOOGLE_3D = {
    * view are kept down to `min`. A `min` near `max` keeps the tiles the player has turned
    * away from (with 0.6 GB, swinging the view a little made the city ask for some 200 tiles
    * a second; with 0.8 GB, none once it had swung).
+   *
+   * How much the city needs follows the pixels it is drawn in: a 3024 × 1562 view down a
+   * boulevard at the sharpest step uses 1500 tiles, 0.87 GB (700 of them drawn, the rest
+   * the coarser ones above them, which the library keeps), and all round it, turning on
+   * the spot, 3900 tiles, 2.2 GB. So a computer that says how much memory it has
+   * (`navigator.deviceMemory`: Chrome and Edge do, Safari and Firefox do not) holds what
+   * `device` gives the largest `gb` it reaches, and any other the plain numbers. For each
+   * byte counted here the browser holds about 1.6: 1.2 of graphics memory (the photo's
+   * smaller copies too) and 0.45 of the page's (`render/three/tilePhoto.ts`). So no
+   * device is given more than a fifth of what it says it has (`tests/tileBudget.test.ts`),
+   * and none more than the largest here, whatever it says: how much its graphics card
+   * holds a page cannot ask.
    */
-  memory: { minTiles: 9000, maxTiles: 12000, minBytes: 0.8e9, maxBytes: 0.9e9 },
+  memory: {
+    minTiles: 9000,
+    maxTiles: 12000,
+    minBytes: 0.8e9,
+    maxBytes: 0.9e9,
+    device: [
+      { gb: 8, minBytes: 1.2e9, maxBytes: 1.4e9 },
+      { gb: 16, minBytes: 2.4e9, maxBytes: 2.7e9 },
+    ],
+  },
   /**
    * Google's city drawn coarser than the quality step while its tiles do not fit
-   * (render/three/tileBudget.ts), at some 0.6 MB a tile (a 256 × 512 photo), so the memory
-   * holds about 1300 (a 2560 × 1440 screen looking ahead takes 1100 of them at ×2):
+   * (render/three/tileBudget.ts), at some 0.55 MB a tile (a 256 × 512 photo), so the memory
+   * holds 1500 to 4700 (a 2560 × 1440 screen looking ahead takes 1100 of them at ×2):
    * - when the tiles in view fill more than `over` of `memory` (an open field to the
    *   horizon; on the sharpest step even a street), `settle` seconds apart (twice the step,
    *   at once, when it is `full` already): a full memory made the library throw each tile
@@ -122,8 +143,8 @@ export const GOOGLE_3D = {
    */
   decode: { jobs: 48, dracoThreads: 8 },
   /**
-   * On a phone or tablet (src/core/Device.ts): far less memory,
-   * or the browser closes the page (an iPhone allows a tab well under a gigabyte). Only
+   * On a phone or tablet (src/core/Device.ts): far less memory, whatever the device says it
+   * has, or the browser closes the page (an iPhone allows a tab well under a gigabyte). Only
    * what is held in memory shrinks: the browser's tile cache (`cacheDays`) is the same.
    */
   phone: {

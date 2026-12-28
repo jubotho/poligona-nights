@@ -124,6 +124,12 @@
   an intent, as getting out of a car), people of the traffic left in a plane stay in it, and
   the pocket cleared round a mission's vehicle starts from the ground measured under its
   middle, which a car of the photographed city standing there may have raised.
+- **How much of Google's city a device holds is a guess from what it says of its memory**
+  (`GOOGLE_3D.memory`, `tileMemory` in `render/three/tileBudget.ts`): a page cannot ask how much
+  its graphics card holds, and Safari and Firefox do not say how much memory there is, so there
+  the city keeps the least. A phone keeps its own little whatever it has, and is drawn coarser
+  than its step much of the time. Nearly half the bytes in use are the coarser tiles above
+  those drawn, which the tile library keeps loaded.
 - **A monument's picture is judged on the map** (`game/Sightseeing.ts`): the server knows where
   photo mode's camera stood, not the screen's shape nor what of Google's city (a tree, a kiosk)
   stood in front, so a monument counts within `SIGHT_PHOTO.aside` of the middle, taken as 4 m

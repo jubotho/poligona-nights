@@ -57,7 +57,8 @@
    starts, or for a tile, never grows with the tiles kept, and it holds no tileset's text.
    Automated runs (`smoke`, `showroom`) open the page with `?google=off`. The browser keeps tiles for
    `cacheDays` (30) days (`public/google-tiles-sw.js`; a 404 from our server, a tile its disk never heard of, drops the kept tilesets; tilesets are asked past the HTTP cache, which keeps them only a day), phones too: a phone may hold
-   fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. Always show the
+   fewer tiles in memory (`GOOGLE_3D.phone`), never a shorter cache. A computer that says it
+   has more memory holds more (`GOOGLE_3D.memory.device`: at most a fifth of what it says). Always show the
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
    `src/data/quality.ts`; how often they are gone through (never while nothing changed, a
    few times a second while the view goes straight on, at once when it turns):

@@ -19,6 +19,12 @@ export const DEVICE: DeviceKind = detect();
 export const TOUCH_FIRST = DEVICE === 'touch';
 
 /**
+ * How much memory the device says it has, GB (`navigator.deviceMemory`: a rounded figure,
+ * and Chrome and Edge alone tell it); null where it does not say.
+ */
+export const DEVICE_GB: number | null = typeof navigator === 'undefined' ? null : ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null);
+
+/**
  * An iPhone or iPad playing in a Safari tab, not from the Home Screen: Safari clears a
  * site's stored data (the 30-day tile cache too) after 7 days without a visit, and
  * gives the game only part of the screen. Added to the Home Screen it keeps both.

@@ -14,6 +14,27 @@ the repository is public.
 
 ## 2026-12-28
 
+**Google's city is as sharp as the device can hold.** The owner, playing on mp.poligona.net
+on a MacBook (Apple M4 Pro, a 1512 × 781 window at two device pixels a pixel, the sharpest
+quality step, 120 frames a second), found the city blurred and without its photos on бул.
+Цариградско шосе; the page's own line said `tiles 1167, 763 of 858 MB, coarser 3.8`. Measured
+there with the real tiles: at the step's own sharpness the view in front uses 1500 tiles,
+0.87 GB (700 drawn, the rest the coarser tiles above them, which the library keeps), and all
+round, turning on the spot, 3900 tiles, 2.2 GB; the memory was 0.8 to 0.9 GB on every
+computer, so the budget (`render/three/tileBudget.ts`) drew the city 1.5 to 2.6 times
+coarser, rightly for that memory. In a week of the browsers' lines half of all the lines of
+computers (3636 of 7296) were coarser than ×1.5, on every kind of graphics card. So (Claude's
+choices, on the numbers): a computer that says it has 16 GB or more holds 2.4 to 2.7 GB of
+tiles, one with 8 GB 1.2 to 1.4 GB, any other and every phone what it held
+(`GOOGLE_3D.memory.device`); never more than a fifth of what the device says, since a page
+cannot ask how much its graphics card holds. And a tile's photo is held once: it stayed in
+the page's memory as a bitmap after it was copied to the graphics memory, 1.1 GB for each
+gigabyte counted (`render/three/tilePhoto.ts`). After both, there: ×1 standing, through two
+whole turns and 1.2 km along the boulevard and back, no tile asked for again, a frame 8.3 to
+8.7 ms as before (the page's thread 0.6 to 0.9 busy where it was 0.4 to 0.7: it draws 1.7
+times the triangles), the page's memory the same 1.9 GB and the graphics process's 3.2 GB
+where it was 1.7.
+
 **A bridge is a level of its own, first on mp.poligona.net.** The owner drove into бул.
 „Брюксел“'s viaduct instead of onto it, and on a bridge hit cars that were under it: "защо
 мога да влизам ВЪВ мостовете, а не отгоре?… кола ПОД моста мога да я ударя докато съм ВЪРХУ

@@ -1,5 +1,6 @@
 /**
- * How Google's city keeps within the memory its tiles may hold (`GOOGLE_3D.memory`).
+ * How Google's city keeps within the memory its tiles may hold (`GOOGLE_3D.memory`, more
+ * on a device that says it has more: `tileMemory`).
  *
  * The quality step (src/data/quality.ts) says how sharp the city should be, but how many
  * tiles that takes depends on where the player stands and where they look. Two things go
@@ -23,6 +24,29 @@ export const TILE_LOADING = 2;
 export const TILE_PARSING = 3;
 /** …and of one that did not come. */
 export const TILE_FAILED = -1;
+
+/** What the tiles may hold: the library's cache keeps between `min` and `max`, by count and by bytes. */
+export interface TileMemory {
+  minTiles: number;
+  maxTiles: number;
+  minBytes: number;
+  maxBytes: number;
+}
+
+export interface TileMemoryCfg extends TileMemory {
+  /** More bytes for a device that says it has at least `gb` GB of memory. */
+  device?: readonly { gb: number; minBytes: number; maxBytes: number }[];
+}
+
+/**
+ * What the tiles may hold on a device that says it has `deviceGb` GB of memory (null: it
+ * does not say): the bytes of the largest `gb` it reaches, else the plain ones.
+ */
+export function tileMemory(cfg: TileMemoryCfg, deviceGb: number | null): TileMemory {
+  let more: { gb: number; minBytes: number; maxBytes: number } | undefined;
+  for (const d of cfg.device ?? []) if (deviceGb !== null && deviceGb >= d.gb && (!more || d.gb > more.gb)) more = d;
+  return { minTiles: cfg.minTiles, maxTiles: cfg.maxTiles, minBytes: more?.minBytes ?? cfg.minBytes, maxBytes: more?.maxBytes ?? cfg.maxBytes };
+}
 
 export interface TileBudgetCfg {
   /** Part of the memory the tiles in use may fill before the city is drawn coarser. */
