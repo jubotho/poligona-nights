@@ -329,7 +329,9 @@ const BASE: VehicleDef[] = [
     length: 4.5, width: 1.82, mass: 1250, maxSpeed: 34, reverseSpeed: 15, accel: 8.4, brake: 17,
     grip: 25, driftGrip: 7, steer: 0.58, health: 110,
     colors: ['#f2c21a', '#f5c800', '#eab308'],
-    trafficWeight: 3, parkedWeight: 0.6, driver: 'cabbie', crew: [], siren: false,
+    // every tenth car of the traffic, more on the boulevards: as in Sofia
+    trafficWeight: 12, parkedWeight: 1.5, driver: 'cabbie', crew: [], siren: false,
+    pace: { busyWeight: 17 },
     engine: { idle: 62, range: 150, rough: 0.35, recorded: 'octavia' },
     horn: 'car-1', radio: ['horizont', 'veselinaretro', 'avto'],
     style: { cabinStart: 0.2, cabinEnd: 0.68, corner: 0.34, taper: 0.1, roof: 'body', glass: '#1c2733', trim: '#2a2a2a' },
