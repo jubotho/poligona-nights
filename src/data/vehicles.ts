@@ -121,6 +121,8 @@ export interface VehicleDef {
   tows?: { trailer: string; at: number };
   /** A trailer: coupled to its tractor unit `kingpin` metres behind its own front. Never driven or parked on its own. */
   towed?: { kingpin: number };
+  /** A flat bed that takes a car (`systems/Hitches.ts`): its middle, metres ahead of the centre (behind: negative), and its height. */
+  carries?: { at: number; height: number };
   /** It goes its rounds, stopping on the way: a city bus, a dustcart (`RoundDef`). */
   round?: RoundDef;
   /**

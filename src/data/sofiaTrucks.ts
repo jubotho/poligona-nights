@@ -51,6 +51,7 @@ export function heavy(o: {
   features?: string[];
   roads?: RoadClass[];
   tows?: VehicleDef['tows'];
+  carries?: VehicleDef['carries'];
   towed?: VehicleDef['towed'];
   /** The roof's colour, when not the body's. */
   roof?: string;
@@ -68,7 +69,7 @@ export function heavy(o: {
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,
-    ...(o.round ? { round: o.round } : {}), ...(o.pace ? { pace: o.pace } : {}),
+    ...(o.carries ? { carries: o.carries } : {}), ...(o.round ? { round: o.round } : {}), ...(o.pace ? { pace: o.pace } : {}),
     ...(o.service ? { ...o.service, siren: true } : {}),
     style: {
       cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: o.roof ?? 'body', glass: '#141c25', trim: '#18191c',

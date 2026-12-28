@@ -87,6 +87,7 @@ export class VehicleUse {
     }
     // an airfield's planes are there to be flown: taking one is no theft
     const stolen = !v.playerOwned && !v.def.plane;
+    g.tow.collect(v, s);
     v.brain = null;
     v.sirenOn = false;
     v.driver = 'player';

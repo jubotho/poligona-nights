@@ -411,6 +411,14 @@ export const TEXT = {
     goOut: 'Излез на улицата',
   },
 
+  /** The tow truck and the impound lot (`src/data/towing.ts`). */
+  towing: {
+    comes: (car: string): string => `ПАЯКЪТ ВДИГА КОЛАТА ТИ (${car}) — ТИЧАЙ!`,
+    taken: (car: string, street: string, fee: number): string => `Паякът отнесе ${car} на наказателния паркинг${street ? `, ${street}` : ''} — таксата е $${fee}, мястото е на картата`,
+    paid: (fee: number): string => (fee > 0 ? `Плати $${fee} и колата пак е твоя` : 'Пускат те без такса — и без това си без пари'),
+    payFor: (car: string, fee: number): string => `Плати $${fee} и вземи ${car}`,
+  },
+
   /** A shop's counter (the items, prices and the seller's lines are in data/shops.ts). */
   shop: {
     offerToday: (name: string): string => `Промоция днес: ${name} на половин цена`,

@@ -219,6 +219,7 @@ export class TrafficSystem {
       }
       if (v.brain.kind === 'pursuit') drivePursuit(v, g, dt);
       else if (v.brain.kind === 'brigade') g.brigade.drive(v, dt);
+      else if (v.brain.kind === 'tow') g.tow.drive(v, dt);
       else if (v.brain.kind === 'errand') driveErrand(v, g, dt);
       else if (v.driver === 'ai') driveTraffic(v, g, dt);
     }
@@ -310,7 +311,8 @@ export class TrafficSystem {
     r.next = sent ? g.rng.range(every[0], every[1]) : 1;
   }
 
-  private remove(v: Vehicle): void {
+  /** Off the streets; the parking place it stood on is free again. */
+  remove(v: Vehicle): void {
     v.alive = false;
     const spot = this.spots.get(v);
     if (spot) {

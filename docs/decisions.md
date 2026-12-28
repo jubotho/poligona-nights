@@ -18,6 +18,9 @@ the repository is public.
 6. 7. 8. са яки": the dustcart, the tow truck, the ambulance, the driving school's car, the ice-cream
 van and the convoy, each merged by itself. The tram and the snow plough were not picked. The dustcart is
 one round each player on the small streets; its numbers and the words on its side are Claude's choice.
+The tow truck takes cars parked by the kerb, and a player's own only when it was left on the carriageway
+with its owner away; they may still run back. The lot is a car park of the same part of the city, the fee
+$50 or what the player has, so nobody loses a car for good. All of that is Claude's choice too.
 
 **Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
 of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като

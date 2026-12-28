@@ -12,6 +12,7 @@
  *   npm run showroom -- r1,mt09 5 paint ridden      motorbikes with their riders ("lean": leaning into a turn at speed, "wheelie", "fallen": down on its side)
  *
  *   npm run showroom -- dustcart 8 paint ridden    a working vehicle at work (its lamps, its lift)
+ *   npm run showroom -- towtruck 8 paint lifting  a tow truck with a car half way up ("loaded": on its bed)
  *   npm run showroom -- dodgem 4 paint ridden      an open car with its driver
  *
  * Without "paint" every car is silver so shapes are easy to compare.
@@ -24,7 +25,7 @@ const [ids = 'xtrail', zoomArg, paint] = process.argv.slice(2);
 const dent = process.argv.includes('dent');
 const parts = process.argv.includes('loose') ? 1 : process.argv.includes('gone') ? 2 : 0;
 const high = process.argv.includes('high');
-const bikes = { ridden: process.argv.includes('ridden'), lean: process.argv.includes('lean'), wheelie: process.argv.includes('wheelie'), fallen: process.argv.includes('fallen') };
+const bikes = { ridden: process.argv.includes('ridden'), lean: process.argv.includes('lean'), wheelie: process.argv.includes('wheelie'), fallen: process.argv.includes('fallen'), lifting: process.argv.includes('lifting'), loaded: process.argv.includes('loaded') };
 const out = `${root}.smoke/showroom`;
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
@@ -101,6 +102,15 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
   me.player.lookYaw = -Math.PI / 2;
   me.player.lookPitch = high ? -0.5 : -0.12;
   if (high) me.player.z = 2.4 * 14;
+  // a tow truck with a car half way onto its bed, or on it
+  if (bikes.lifting || bikes.loaded) {
+    for (const v of g.vehicles.filter((o) => o.def.carries)) {
+      v.driver = 'ai';
+      const at = v.localToWorld(v.def.carries.at * 14, -3 * 14);
+      g.hitches.load(v, g.spawnVehicle('octavia', at.x, at.y, v.angle));
+    }
+    for (let k = 0; k < (bikes.loaded ? 400 : 60); k++) g.step(1 / 60);
+  }
   for (let k = 0; k < 2; k++) g.step(1 / 60);
 }, { ids, distance, angle, paint: paint === 'paint', dent, parts, high, bikes });
 for (const [name, angle] of [['side', 0], ['front', 0.9], ['rear', -2.3]]) {

@@ -30,10 +30,11 @@ export interface DriveInput {
 /** AI controller state attached to a vehicle (see systems/VehicleAI.ts). */
 export interface VehicleBrain {
   /**
-   * Traffic, a pursuit unit, a fire engine sent to a fire (`systems/FireBrigade.ts`), or a car
+   * Traffic, a pursuit unit, a fire engine sent to a fire (`systems/FireBrigade.ts`), a tow
+   * truck come for a car (`systems/TowTrucks.ts`), or a car
    * a quest sends somewhere (`drive`: `systems/Errands.ts`).
    */
-  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand';
+  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand' | 'tow';
   /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following
@@ -50,7 +51,7 @@ export interface VehicleBrain {
   crewOut: Npc[];
   crewLeft: number;
   deployTimer: number;
-  // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out (ids; 0: none)
+  // a fire engine: the fire it was sent to (`FireBrigade`) and the burning car it puts out; a tow truck: the car it takes (ids; 0: none)
   call: number;
   target: number;
   // a car sent somewhere: where (world px), how hard it drives (1: its usual); `lineUp`: waiting at
@@ -201,7 +202,7 @@ export class Vehicle extends Entity {
   parked = false;
   /** Never despawned by the ambient systems (quest vehicles). */
   persistent = false;
-  /** Ids of the trailer it pulls and of the tractor unit pulling it (0: none), kept by systems/Hitches.ts. */
+  /** Ids of the trailer it pulls (or the car on its bed) and of what pulls or carries it (0: none), kept by systems/Hitches.ts. */
   trailerId = 0;
   towedById = 0;
   /** A trailer behind a driven tractor: on the road like a driven car (lights, giving way), set by Hitches. */

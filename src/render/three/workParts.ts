@@ -14,8 +14,8 @@ import type { FeatureCtx } from './vehicleModel';
  * every browser knows of the vehicle (is it driven, does it stand), so nothing more is sent.
  */
 
-/** Something of a vehicle that moves or flashes: called each frame it is seen; true when it moved. */
-export type WorkingPart = (v: Vehicle, time: number) => boolean;
+/** Something of a vehicle that moves or flashes: called each frame it is seen, with the car on its bed if it carries one; true when it moved. */
+export type WorkingPart = (v: Vehicle, time: number, load: Vehicle | null) => boolean;
 
 const works = (c: FeatureCtx, part: WorkingPart): void => {
   (c.view.working ??= []).push(part);
@@ -100,6 +100,59 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
       return true;
     });
   },
+  /** The crane of a tow truck: its boom turns to the car it lifts, four straps down to its wheels. */
+  towCrane: (c) => {
+    const bed = c.def.carries;
+    if (!bed) return;
+    const steel = trimMaterial('#d7a410'),
+      dark = trimMaterial('#22262a');
+    const x = bed.at + 2.55,
+      top = 3.35;
+    box(c.group, dark, 0.5, 0.3, 1.0, x, bed.height + 0.15, 0);
+    box(c.group, steel, 0.3, top - bed.height, 0.3, x, (top + bed.height) / 2, 0);
+    const boom = new THREE.Group();
+    boom.position.set(x, top, 0);
+    batchable(box(boom, steel, 2.7, 0.24, 0.22, -1.2, 0, 0), 'same');
+    batchable(box(boom, dark, 0.5, 0.3, 0.34, 0.2, 0, 0), 'same');
+    const frame = new THREE.Group();
+    batchable(box(frame, dark, 1.5, 0.08, 0.1, 0, 0, 0), 'same');
+    for (const e of [-0.72, 0.72]) batchable(box(frame, dark, 0.09, 0.08, 1.7, e, 0, 0), 'same');
+    const straps = [-0.72, 0.72].flatMap((e) => [-0.8, 0.8].map((z) => batchable(box(frame, trimMaterial('#c8502a'), 0.05, 1, 0.05, e, -0.5, z), 'same')));
+    const rope = batchable(box(boom, dark, 0.06, 1, 0.06, -2.45, -0.4, 0), 'same');
+    boom.add(frame);
+    c.group.add(boom);
+    let last = '';
+    works(c, (v, _time, load) => {
+      // where the car is over the bed: straight back while it rides, or with nothing on it
+      let dx = -2.45,
+        dz = 0;
+      if (load) {
+        const co = Math.cos(v.angle),
+          si = Math.sin(v.angle);
+        dx = ((load.x - v.x) * co + (load.y - v.y) * si) / M - x;
+        dz = (-(load.x - v.x) * si + (load.y - v.y) * co) / M;
+      }
+      const reach = Math.min(3.4, Math.max(1.6, Math.hypot(dx, dz)));
+      const pose = `${dx.toFixed(2)},${dz.toFixed(2)},${load ? load.id : 0}`;
+      if (pose === last) return false;
+      last = pose;
+      boom.rotation.y = Math.atan2(dz, -dx);
+      // the frame hangs over the car's roof, or drawn up under the boom
+      const roof = load ? bed.height + (load.def.style.height ?? 1.45) + 0.25 : top - 0.35;
+      const down = Math.max(0.3, top - roof);
+      frame.position.set(-reach, -down, 0);
+      frame.rotation.y = load ? -boom.rotation.y : 0;
+      rope.scale.y = down;
+      rope.position.set(-reach, -down / 2, 0);
+      for (const s of straps) s.visible = !!load;
+      const len = Math.max(0.5, roof - bed.height - 0.3);
+      for (const s of straps) {
+        s.scale.y = len;
+        s.position.y = -len / 2;
+      }
+      return true;
+    });
+  },
   /** What it says on its sides (`SLOGANS`). */
   slogan: (c) => {
     const text = SLOGANS[c.def.id];
@@ -107,8 +160,10 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
     if (!text) return;
     const from = -c.L / 2,
       to = s?.kind === 'truck' ? c.L / 2 - (s.cab?.length ?? 2) : c.L / 2 - 1.8;
-    const w = Math.min(4.6, (to - from) * 0.8);
-    const y = s?.cargo ? s.cargo.floor + (s.cargo.top - s.cargo.floor) * 0.6 : c.beltY + 0.45;
+    const w = Math.min(4.6, (to - from) * 0.8, s?.cargo && s.cargo.top - s.cargo.floor < 0.5 ? 1.7 : 9);
+    // on the box, or along the edge of a flat bed
+    const flat = !!s?.cargo && s.cargo.top - s.cargo.floor < 0.5;
+    const y = s?.cargo ? s.cargo.floor + (s.cargo.top - s.cargo.floor) * (flat ? 0.5 : 0.6) : c.beltY + 0.45;
     for (const side of [-1, 1]) {
       const p = batchable(new THREE.Mesh(PLANE, lettering(text, '#f7f4ea')), 'same');
       p.scale.set(w, w / 8, 1);
