@@ -12,7 +12,8 @@
  * process), so that their memory and their work never stop the world.
  *
  * Environment:
- *   PORT, HOST          where it listens (8080, 127.0.0.1)
+ *   PORT, HOST          where it listens (8080, 127.0.0.1); by its port it finds what its site lets
+ *                       its players do, in the site list: server/site.ts
  *   FILES_PORT          where the files' process listens (unset: this process answers them too)
  *   TILES_CACHE_DIR     where the tiles are kept (server/.cache/tiles)
  *   CESIUM_ION_TOKEN    Cesium ion's token for Google's tiles (or GOOGLE_TILES_KEY)
@@ -46,6 +47,7 @@ import { PlaceStore } from './places';
 import { playerStoreOf } from './playerStores';
 import { Players } from './players';
 import { SharedWorld, loadWorld } from './sharedWorld';
+import { siteRules } from './site';
 
 const env = process.env;
 const host = env.HOST || '127.0.0.1';
@@ -63,6 +65,9 @@ function runWorld(): void {
   // `SEED`: the same randomness again (`npm run smoke`, a bug to repeat); otherwise a fresh one
   const shared = new SharedWorld(world, Number(env.SEED) >>> 0 || (Math.random() * 2 ** 32) >>> 0, known, mapIndex(mapDir)?.id);
   console.log(`players: kept in ${known.store.label}`);
+  // what this site lets its players do (a site to try things on: skip the hour)
+  shared.game.freeHour = siteRules(Number(env.PORT) || 8080).freeHour;
+  if (shared.game.freeHour) console.log('shared world: its players may skip the hour');
   // what jobs tell of the places they send you to (hours, photos…): the store, read here at once
   shared.game.places.facts = new StoreFacts(new PlaceStore({ db: placesDbOf(env) }));
   console.log(`shared world: map ${mapIndex(mapDir)?.id} from ${mapDir}`, world.stats);

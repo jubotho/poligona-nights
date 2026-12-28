@@ -45,6 +45,8 @@ export type Intent =
   | { do: 'dropDaily' }
   /** Start a round of freeze tag with the players near who play with ice. */
   | { do: 'tag' }
+  /** Skip to the next part of the day (`T`, pause → the hour): alone, or where a shared world lets its players (`Game.skipHour`). */
+  | { do: 'hour' }
   /** Photo mode's shutter: where its camera stood round the hero (`Sightseeing.snap`). */
   | { do: 'snap'; yaw: number; pitch: number; dist: number };
 
@@ -62,6 +64,7 @@ export function isIntent(it: unknown): it is Intent {
     case 'advance':
     case 'warm':
     case 'tag':
+    case 'hour':
     case 'dropDaily':
       return true;
     case 'arm':
@@ -152,6 +155,8 @@ export function playIntent(s: Slot, it: Intent): boolean {
       return true;
     case 'tag':
       return s.g.freezeTag.start(s);
+    case 'hour':
+      return s.g.skipHour();
     case 'playDaily':
       return s.daily.start(it.kind);
     case 'dropDaily':

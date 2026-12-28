@@ -86,6 +86,8 @@ export const NET = {
   reach: { vehicles: 300, people: 130, pickups: 300 },
   /** Most players in the shared world at once. */
   maxPlayers: 16,
+  /** Where a shared world lets its players skip the hour (`Game.freeHour`): at most once in so many seconds, for all of them together. */
+  hourSkipEvery: 1,
   /** Longest name, in letters. */
   nameMax: 18,
   /** A player the server has not heard from this long (seconds) is let go. */

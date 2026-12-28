@@ -104,14 +104,14 @@ export class PlayerControls {
       else if (choice === 'hints') s.hints.step();
       else if (choice === 'ice') this.intend({ do: 'icePlay', on: !s.icePlay });
       else if (choice === 'tag') this.intend({ do: 'tag' });
-      else if (choice === 'time' && !s.g.shared) s.g.clock.next();
+      else if (choice === 'time' && s.g.hourIsFree) this.intend({ do: 'hour' });
       if (choice) s.audio.uiSelect();
       this.tellHalted();
       return;
     }
 
-    // the hour is everyone's in the shared world: only a player alone may skip it
-    if (inp.pressed('time') && !s.g.shared) s.g.clock.next();
+    // the hour is everyone's in the shared world: skipped alone, or where that world lets its players
+    if (inp.pressed('time') && s.g.hourIsFree) this.intend({ do: 'hour' });
     if (s.photo.open) {
       s.photo.frame();
       this.tellHalted();

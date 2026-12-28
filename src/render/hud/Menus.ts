@@ -250,9 +250,10 @@ export class Menus {
       ['achievements', TEXT.pause.achievementsPage],
       ['inventory', TEXT.pause.inventoryPage],
       ['album', TEXT.pause.albumPage],
-      // alone there is no one else; the hour is everyone's in the shared world
-      me.g.shared ? ['players', TEXT.pause.playersPage] : ['time', me.g.clock.phase.short],
     ];
+    // alone there is no one else; the hour is everyone's in the shared world, skipped only where it lets its players
+    if (me.g.shared) pages.push(['players', TEXT.pause.playersPage]);
+    if (me.g.hourIsFree) pages.push(['time', me.g.clock.phase.short]);
     // freeze tag, for one who plays with ice in the shared world: beside the switch that lets them
     const tag: PauseButton[] = me.g.shared && me.icePlay && !me.tagTeam ? [['tag', TEXT.pause.tag]] : [];
     return [
