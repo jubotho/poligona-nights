@@ -304,6 +304,12 @@ describe('Architecture', () => {
     expect([...seen]).toContain('src/render/three/dentPress.ts');
   });
 
+  it('loads a picture a model wears through pictureLoad.ts: decoded before the frame that first draws it, not in it', () => {
+    // three.js's own loader hands over an element, which the browser decodes as the renderer copies it
+    const bad = ALL.filter((f) => f !== 'src/render/three/pictureLoad.ts' && /\bTextureLoader\b/.test(code(f)));
+    expect(bad).toEqual([]);
+  });
+
   it('lists only exceptions that are still needed', () => {
     const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR], [OVERPASS_FALLBACK, OVERPASS], [MODULE_STATE, /^(export )?let /m]];
     for (const [list, rule] of lists) {

@@ -14,6 +14,7 @@ import { Dresser, Fitting, Worn } from './Dresser';
 import type { Look } from './Dresser';
 import { MOTORBIKES } from '../../data/bikes';
 import type { FlingPhase } from '../../entities/Fling';
+import { dropPicture, loadPicture } from './pictureLoad';
 
 /**
  * Real people: rigged bodies with recorded animation for the
@@ -141,7 +142,6 @@ export class RealPeople {
   private loading = new Set<BodyId>();
   private wanted = new Map<BodyId, number>();
   private readonly loader = new GLTFLoader();
-  private readonly textures = new THREE.TextureLoader();
   private readonly dresser = new Dresser();
   private readonly clips = new Map<ClipId, Promise<THREE.AnimationClip>>();
   /** The atlas of the hero's body and of everyone else's. */
@@ -233,7 +233,7 @@ export class RealPeople {
     if (broken && now() < broken.at) return null;
     this.loading.add(id);
     const size = this.sizeOf(id);
-    loadBody(id, size, this.lightOf(id), this.loader, this.textures, (c) => this.clip(c))
+    loadBody(id, size, this.lightOf(id), this.loader, (c) => this.clip(c))
       .then((body) => {
         this.bodies.set(id, body);
         this.broken.delete(id);
@@ -285,7 +285,7 @@ export class RealPeople {
         b.fitting.dispose();
         s.geometry.dispose();
         const mat = s.material as THREE.MeshLambertMaterial;
-        mat.map?.dispose();
+        if (mat.map) dropPicture(mat.map);
         mat.dispose();
       });
       this.bodies.delete(id);
@@ -530,14 +530,13 @@ async function loadBody(
   size: number,
   light: boolean,
   loader: GLTFLoader,
-  textures: THREE.TextureLoader,
   clip: (id: ClipId) => Promise<THREE.AnimationClip>,
 ): Promise<Body> {
   const m = PEOPLE_MODELS.bodies[id];
   const set = REAL_PEOPLE.clips[m.set]!;
   const [gltf, map, ...loaded] = await Promise.all([
     loader.loadAsync(REAL_PEOPLE.dir + (light ? m.light.file : m.files.glb)),
-    textures.loadAsync(REAL_PEOPLE.dir + m.files.atlas[atlasOf(size)]),
+    loadPicture(REAL_PEOPLE.dir + m.files.atlas[atlasOf(size)]),
     ...GAITS.map((g) => clip(set[g])),
   ]);
   map.colorSpace = THREE.SRGBColorSpace;

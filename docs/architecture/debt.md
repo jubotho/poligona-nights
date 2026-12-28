@@ -100,7 +100,12 @@
 - **A car's model is built on the page.** One a frame while someone plays (`BuildPace`), but
   that one is the page's work: 3 ms in the middle, 13 to 16 for a lorry or a sports car (a
   phone's settings, the processor slowed four times). Bodies kept by model and colour, or
-  built in a worker as the dents are pressed, would take that too.
+  built in a worker as the dents are pressed, would take that too. On a living street it is
+  what most of the heavy frames left are: 3 to 8 a minute, 10 to 20 ms each.
+- **The page throws away forty megabytes a second.** On a living street (a phone's settings,
+  the processor slowed four times) the browser clears short-lived objects 96 times a minute,
+  2 ms each, and collects the older ones 4 to 13 times a minute, 8 to 44 ms each: mostly
+  between frames, now and then in the middle of one. Nobody has looked at what makes them.
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level
