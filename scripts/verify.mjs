@@ -72,12 +72,19 @@ function decide() {
   return [false, `a small fix: ${lines} lines of the core loop (at most ${SMALL})`];
 }
 
+/** Every task is told in the game's Discord by a `Ново:` line (AGENTS.md): said when a branch with commits has none yet. */
+function remindNews() {
+  const log = git('log --no-merges --format=%B origin/main..HEAD');
+  if (log && !/^Ново:\s*[^\s-]/m.test(log)) console.log('verify: no commit of this branch has a "Ново: <what is new>" line yet; every task needs one (AGENTS.md)');
+}
+
 const [smoke, why] = decide();
 if (args.includes('--why')) {
   console.log(`verify: smoke ${smoke ? 'would run' : 'would be skipped'} — ${why}`);
   process.exit(0);
 }
 if (run('npm run --silent check') !== 0) process.exit(1);
+remindNews();
 if (!smoke) {
   console.log(`verify: check passed; smoke skipped — ${why}. Run it anyway: npm run verify -- --smoke`);
   process.exit(0);

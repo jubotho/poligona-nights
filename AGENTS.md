@@ -42,9 +42,9 @@ grow a lot, so **every change must leave the next one cheap**.
    cannot be serialised.
 
 **While you work**
-- **Every commit is a version and tells the player what is new**: one or more lines
-  `Ново: <a short Bulgarian sentence>` (at most 70 characters) in its message, or
-  `Ново: -` when nobody playing sees it. The `commit-msg` hook refuses a commit without one.
+- **Every task is told in the Discord**, also one no player sees, by a line in a commit:
+  `Ново: <a short Bulgarian sentence>` (at most 70 characters; the server posts it to `#новини`).
+  `Ново: -` only when another commit of the branch tells the task. A hook asks for the line.
 - **Every new task starts on a branch of its own** (`claude/<name>`, cut from an up-to-date
   `main`) and returns to `main` by a merge (a pull request): never work on `main` or on
   another task's branch, never leave a task's edits uncommitted in a tree that another task
