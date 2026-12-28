@@ -25,7 +25,7 @@ function classOf(d: VehicleDef): VehicleClass {
   if (d.plane) return 'plane';
   if (d.bike) return 'bike';
   const body = d.style.shape?.kind;
-  return body === 'van' ? 'van' : body === 'truck' || body === 'trailer' ? 'truck' : 'car';
+  return body === 'van' ? 'van' : body === 'truck' || body === 'trailer' || body === 'bus' ? 'truck' : 'car';
 }
 
 /** Kept by definition, not by id: a test may change a copy of a registered model. */

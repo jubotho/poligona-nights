@@ -5,11 +5,12 @@ import type { ProfilePoint, SideProfile } from './vehicleShape';
  * Side views of the working vehicles, from their `BodyShape`: a van (a cab with
  * windows, then the cargo body up to the roof), a truck (a flat-fronted cab over the
  * engine, its cargo box behind on the chassis, or a bare chassis with a fifth wheel for
- * a tractor unit) and a trailer (a box on an underframe, its wheels at the back).
+ * a tractor unit), a trailer (a box on an underframe, its wheels at the back) and a bus
+ * (glazed from end to end; half of an articulated one is flat at its joint).
  * Same outlines as a car's (vehicleShape.ts): fractions of the length from the back,
  * metres above the road.
  */
-export const HEAVY_KINDS = new Set<BodyShape['kind']>(['van', 'truck', 'trailer']);
+export const HEAVY_KINDS = new Set<BodyShape['kind']>(['van', 'truck', 'trailer', 'bus']);
 
 const CHASSIS = '#1b1c1f';
 const RAIL = '#9aa0a6';
@@ -68,6 +69,32 @@ export function heavyProfile(s: BodyShape, L: number, H: number, wb: number, r: 
   }
 
   const { ground: g, belt: b } = s;
+  if (s.kind === 'bus') {
+    const joint = s.bus?.joint;
+    const gt = top - 0.24;
+    const nose = joint === 'front' ? 0.02 : 0.05;
+    const lean = s.windscreen;
+    const body = [f(0.05, g), f(L - 0.06, g), f(L, g + 0.12), f(L, b - 0.06), f(L - 0.03, b), f(0.03, b), f(0, b - 0.06), f(0, g + 0.12)];
+    const glass = [f(0.04, b), f(L - nose, b), f(L - nose - lean, gt), f(0.05, gt)];
+    // the white roof, its edges rounded down to the windows
+    const roof = [f(0.03, gt - 0.02), f(L - nose - lean + 0.02, gt - 0.02), f(L - nose - lean - 0.02, top - 0.08), f(L - nose - lean - 0.25, top), f(0.2, top), f(0.05, top - 0.08)];
+    // window posts, the sliding panes' line and the dark strip along the flank
+    const n = Math.round(L / 1.45);
+    for (let i = 1; i < n; i++) strip((L * i) / n - 0.035, b, (L * i) / n + 0.035, gt - 0.01, s.pillars.b, 'glass');
+    strip(0.1, gt - 0.42, L - nose - lean - 0.1, gt - 0.39, s.pillars.b, 'glass');
+    strip(0.08, b - 0.05, L - 0.12, b - 0.005, s.pillars.b);
+    strip(0.08, 0.78, L - 0.12, 0.82, '#5a3a14');
+    if (joint !== 'rear') parts.push({ pts: rect(0, b - 0.02, 0.1, gt), color: 'body', width: 0.985 });
+    return {
+      body, glass, roof, glassWidth: s.tumblehome, sides, parts, corner: s.corner ?? 0.22, lamps: s.lamps,
+      marks: { glassRear: 0.04 / L, roofRear: 0.05 / L, roofFront: (L - nose - lean - 0.02) / L, cowl: (L - nose) / L },
+      straight: true,
+      ends: {
+        front: joint === 'front' ? null : { bumper: g + 0.05, plate: g + 0.13 },
+        rear: joint === 'rear' ? null : { bumper: g + 0.05, plate: g + 0.25 },
+      },
+    };
+  }
   if (s.kind === 'van') {
     const n = s.nose;
     const cowl = L - s.bonnet;

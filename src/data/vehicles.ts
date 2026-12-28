@@ -2,6 +2,7 @@ import type { RoadClass } from '../world/OsmParser';
 import type { BikeStyle } from './bikes';
 import type { HoseDef } from './fire';
 import { SOFIA_BIKES } from './bikes';
+import { SOFIA_BUSES } from './buses';
 import { BUMPER_CARS } from './bumperCars';
 import type { BumperDef } from './bumperCars';
 import type { PlaneStyle } from './planes';
@@ -102,6 +103,8 @@ export interface VehicleDef {
   tows?: { trailer: string; at: number };
   /** A trailer: coupled to its tractor unit `kingpin` metres behind its own front. Never driven or parked on its own. */
   towed?: { kingpin: number };
+  /** A bus of a line (`src/data/buses.ts`): it comes along the big streets in a number of its own (`BUS_LINE`), keeps to the kerb lane and pulls in at the bus stops (`systems/BusLine.ts`). */
+  line?: boolean;
   /**
    * A motorbike (`src/data/bikes.ts`): it leans into turns and rides by its own physics
    * (`entities/bikeRide.ts`), and is drawn as a bike with its rider (`render/three/bikeModel.ts`).
@@ -215,9 +218,10 @@ export interface BodyShape {
    * the deck is a boot or, behind a short bonnet, the engine cover of a mid-engined car),
    * van (a cab with windows, then a tall cargo body to the roof), truck (a flat-fronted cab
    * over the engine, then its `cargo` box or, without one, the bare chassis of a tractor
-   * unit), trailer (only a `cargo` box on wheels at the back).
+   * unit), trailer (only a `cargo` box on wheels at the back), bus (glazed all along; an
+   * articulated one is two: `bus.joint`).
    */
-  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv' | 'coupe' | 'van' | 'truck' | 'trailer';
+  kind: 'hatch' | 'estate' | 'liftback' | 'sedan' | 'suv' | 'coupe' | 'van' | 'truck' | 'trailer' | 'bus';
   /** Bottom of the body sides above the road. */
   ground: number;
   /** Top of the nose, where the bonnet starts. */
@@ -259,6 +263,12 @@ export interface BodyShape {
    * colour of its sides (the vehicle's paint when omitted).
    */
   cargo?: { floor: number; top: number; color?: string };
+  /**
+   * A bus: the middles of its doors (m ahead of its centre, on its right side); the half of an
+   * articulated one is open at its `joint`, and the bellows reach `bellows` metres from there to
+   * the middle of the coupling.
+   */
+  bus?: { doors: number[]; joint?: 'front' | 'rear'; bellows?: number };
 }
 
 /** The game's own vehicles: the family car, taxis, services, response units. */
@@ -298,7 +308,7 @@ const BASE: VehicleDef[] = [
   },
   {
     // The family car (WORLD_CONFIG.starterVehicle): one of a kind, so it never shows up in traffic
-    // and no other vehicle is painted orange.
+    // and no other car is painted orange (the city's old buses are, a lighter one).
     id: 'xtrail', name: 'X-Trail 2019',
     length: 4.69, width: 1.82, mass: 1620, maxSpeed: 37, reverseSpeed: 15, accel: 9, brake: 19,
     grip: 26, driftGrip: 7, steer: 0.58, health: 160,
@@ -353,8 +363,8 @@ const BASE: VehicleDef[] = [
   },
 ];
 
-/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes and bumper cars. */
-export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS];
+/** Every vehicle: the game's own plus the real cars, vans, lorries and motorbikes Sofia drives (sofiaCars.ts, sofiaTrucks.ts, bikes.ts), planes, bumper cars and the city's buses (buses.ts). */
+export const VEHICLES: VehicleDef[] = [...BASE, ...SOFIA_CARS, ...SOFIA_TRUCKS, ...SOFIA_BIKES, ...SOFIA_PLANES, ...BUMPER_CARS, ...SOFIA_BUSES];
 
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const getVehicle = (id: string): VehicleDef => VEHICLE_BY_ID[id] ?? VEHICLES[1]!;

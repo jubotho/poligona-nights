@@ -29,9 +29,10 @@ export interface SideProfile {
   straight?: boolean;
   /**
    * Heights of the dark bumper band and the number plate at each end (cars: 0.36 and
-   * by the lamps); no front end: a trailer has no lamps, plate or bumper there.
+   * by the lamps); an end that is null (a trailer's front, a
+   * bus at its joint) has no lamps, plate or bumper.
    */
-  ends?: { front: { bumper: number; plate: number } | null; rear: { bumper: number; plate: number } };
+  ends?: { front: { bumper: number; plate: number } | null; rear: { bumper: number; plate: number } | null };
 }
 
 const cache = new WeakMap<VehicleDef, SideProfile | null>();

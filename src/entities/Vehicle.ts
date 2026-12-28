@@ -71,6 +71,20 @@ export interface VehicleBrain {
   pass: number;
   split: number;
   blockedBy: number;
+  /** A bus of a line: the stop it pulls in at (`systems/BusLine.ts`); null for everyone else. */
+  line: LineState | null;
+}
+
+/** How a bus of a line stands with its stops (world px, seconds). */
+export interface LineState {
+  /** The stop ahead it is making for or stands at, and the last one served. */
+  stop: Vec2 | null;
+  served: Vec2 | null;
+  /** Seconds left at the stop (0: not standing at one), and until it looks for the next one. */
+  wait: number;
+  look: number;
+  /** How far over to the kerb it is, 0..1. */
+  over: number;
 }
 
 /**
@@ -90,7 +104,7 @@ export interface Dent {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0, line: null,
   };
 }
 

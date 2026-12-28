@@ -20,17 +20,20 @@ const MESH = '#16181b';
 const LORRY_ROADS: RoadClass[] = ['trunk', 'primary', 'secondary', 'tertiary', 'link'];
 const ARTIC_ROADS: RoadClass[] = ['trunk', 'primary', 'secondary', 'link'];
 
-type Kind = 'van' | 'truck' | 'tractor' | 'trailer';
+type Kind = 'van' | 'truck' | 'tractor' | 'trailer' | 'bus' | 'busRear';
 /** How each kind drives and sounds (a diesel each, a lorry's many gears). */
 const DRIVE: Record<Kind, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' | 'accel' | 'brake' | 'grip' | 'driftGrip' | 'steer' | 'health' | 'seats'> & { engine: EngineVoice }> = {
   van: { seats: 3, mass: 2300, maxSpeed: 30, reverseSpeed: 11, accel: 6.2, brake: 14, grip: 21, driftGrip: 6, steer: 0.52, health: 190, engine: { idle: 44, range: 110, rough: 0.7, gears: 6, recorded: 'ramdiesel' } },
   truck: { seats: 2, mass: 9000, maxSpeed: 24, reverseSpeed: 7, accel: 4.4, brake: 11, grip: 18, driftGrip: 5.5, steer: 0.5, health: 280, engine: { idle: 34, range: 90, rough: 0.8, gears: 9, loud: 1.2, recorded: 'volvof6' } },
   tractor: { seats: 2, mass: 8000, maxSpeed: 23, reverseSpeed: 7, accel: 3.8, brake: 10, grip: 18, driftGrip: 5.5, steer: 0.5, health: 300, engine: { idle: 30, range: 85, rough: 0.75, gears: 12, burble: 0.2, loud: 1.3, recorded: 'volvof6' } },
   trailer: { seats: 0, mass: 9000, maxSpeed: 23, reverseSpeed: 7, accel: 0, brake: 10, grip: 18, driftGrip: 5.5, steer: 0, health: 400, engine: { idle: 0, range: 0, rough: 0 } },
+  // a bus carries whoever gets on: the whole company of players fits
+  bus: { seats: 40, mass: 11000, maxSpeed: 22, reverseSpeed: 6, accel: 3.6, brake: 10, grip: 18, driftGrip: 5.5, steer: 0.62, health: 340, engine: { idle: 32, range: 85, rough: 0.7, gears: 4, loud: 1.2, recorded: 'volvof6' } },
+  busRear: { seats: 0, mass: 6500, maxSpeed: 22, reverseSpeed: 6, accel: 0, brake: 10, grip: 18, driftGrip: 5.5, steer: 0, health: 340, engine: { idle: 0, range: 0, rough: 0 } },
 };
 
 /** A van's horn, a lorry's air horn. */
-const HORNS: Record<Kind, string | undefined> = { van: 'van', truck: 'truck-1', tractor: 'truck-2', trailer: undefined };
+const HORNS: Record<Kind, string | undefined> = { van: 'van', truck: 'truck-1', tractor: 'truck-2', trailer: undefined, bus: 'truck-1', busRear: undefined };
 
 export function heavy(o: {
   id: string;
@@ -49,6 +52,11 @@ export function heavy(o: {
   roads?: RoadClass[];
   tows?: VehicleDef['tows'];
   towed?: VehicleDef['towed'];
+  /** The roof's colour, when not the body's. */
+  roof?: string;
+  /** A bus of a line (`src/data/buses.ts`), and how it is driven. */
+  line?: boolean;
+  pace?: VehicleDef['pace'];
   /** A working vehicle with a crew of its own (a fire engine): who drives it, its siren, its cannon, its own drive. */
   service?: Pick<VehicleDef, 'driver' | 'crew' | 'sirens' | 'hose' | 'horn'> & Partial<Pick<VehicleDef, 'maxSpeed' | 'accel' | 'health'>>;
 }): VehicleDef {
@@ -60,9 +68,10 @@ export function heavy(o: {
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,
+    ...(o.line ? { line: true } : {}), ...(o.pace ? { pace: o.pace } : {}),
     ...(o.service ? { ...o.service, siren: true } : {}),
     style: {
-      cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: 'body', glass: '#141c25', trim: '#18191c',
+      cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: o.roof ?? 'body', glass: '#141c25', trim: '#18191c',
       height, wheelbase, axles: o.axles, shape: o.shape, face: o.face,
     },
     features: o.features ?? [],

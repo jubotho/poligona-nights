@@ -13,6 +13,8 @@ import { SPORT_PARTS } from './sportParts';
 import { HEAVY_PARTS } from './heavyParts';
 import { FIRE_PARTS } from './fireParts';
 import type { HoseView } from './fireParts';
+import { BUS_PARTS } from './busParts';
+import type { BellowsView } from './busParts';
 import type { DentedBody } from './DentedBody';
 import type { DentFit } from './dentShape';
 import { buildBike } from './bikeModel';
@@ -27,6 +29,8 @@ import type { PlaneView } from './planeModel';
  * `VehicleDef`, with optional parts (`features`) added by VEHICLE_FEATURES_3D.
  */
 export interface FeatureCtx {
+  /** The vehicle's id: what differs from one to the next of a kind (a bus's line). */
+  id: number;
   group: THREE.Group;
   def: VehicleDef;
   L: number;
@@ -74,6 +78,7 @@ export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   ...SPORT_PARTS,
   ...HEAVY_PARTS,
   ...FIRE_PARTS,
+  ...BUS_PARTS,
   taxiSign: (c) => {
     box(c.group, mat('#ffd84a', 0.8), 0.28, 0.16, 0.5, c.cabinX, c.roofY + 0.1, 0);
   },
@@ -219,6 +224,8 @@ export interface VehicleView {
   plane?: PlaneView;
   /** A fire engine's water cannon (fireParts.ts); absent for everything else. */
   hose?: HoseView;
+  /** An articulated bus's bellows (busParts.ts); absent for everything else. */
+  bellows?: BellowsView;
   /** A bumper car's wheels and its driver's place (bumperModel.ts); absent for everything else. */
   bumper?: BumperView;
 }
@@ -256,7 +263,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const prof = sideProfile(def);
   // everything above the road stretches for bodies taller than a saloon (crossovers, 4x4s)
   const tall = van || prof ? 1 : (st.height ?? 1.4) / 1.4;
-  let fit: Omit<FeatureCtx, 'group' | 'def' | 'L' | 'W' | 'tall' | 'view' | 'axle' | 'wheels' | 'cabinX' | 'floor' | 'lampH' | 'deckX' | 'doors'>;
+  let fit: Omit<FeatureCtx, 'id' | 'group' | 'def' | 'L' | 'W' | 'tall' | 'view' | 'axle' | 'wheels' | 'cabinX' | 'floor' | 'lampH' | 'deckX' | 'doors'>;
   let form: BodyForm | null = null;
   let cabinX = (xs + xe) / 2;
   const wheelR = prof ? wheelRadius(def) : 0.34 * Math.sqrt(tall);
@@ -299,9 +306,10 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const bandW = form ? 2 * (W / 2 - form.rc) + 0.1 : W * 0.98;
   const plate = plateMaterial(v.id);
   const front = prof?.ends ? prof.ends.front : { bumper: 0.36, plate: 0.46 };
+  const rear = prof?.ends ? prof.ends.rear : { bumper: 0.36, plate: Math.max(0.55, fit.rearY - 0.28) };
   for (const end of [-1, 1]) {
-    const e = !prof ? null : end > 0 ? front : (prof.ends?.rear ?? { bumper: 0.36, plate: Math.max(0.55, fit.rearY - 0.28) });
-    if (prof && !e) continue; // a trailer's front: nothing there
+    const e = !prof ? null : end > 0 ? front : rear;
+    if (prof && !e) continue; // a trailer's front, a bus at its joint: nothing there
     const y = e ? e.bumper : 0.4 * tall;
     const tuck = prof ? 0.04 : 0;
     box(group, trimMaterial(st.trim), 0.12, prof ? 0.13 : 0.2 * tall, bandW, end > 0 ? fit.noseX(y) - tuck : fit.tailX(y) + tuck, y, 0);
@@ -346,13 +354,13 @@ export function buildVehicle(v: Vehicle): VehicleView {
     const hz = face ? side * (W / 2 - hw / 2 - 0.06) : side * W * 0.32;
     const tz = face ? side * (W / 2 - tw / 2 - 0.05) : side * W * 0.32;
     if (front) view.heads.push(lamp(HEAD_OFF, 1, hw, face?.lamps.height ?? 0.14, fit.frontY, hz));
-    view.tails.push(lamp(TAIL_OFF, -1, tw, face?.tails.height ?? 0.13, fit.rearY, tz));
+    if (rear) view.tails.push(lamp(TAIL_OFF, -1, tw, face?.tails.height ?? 0.13, fit.rearY, tz));
   }
   if (face?.tails.bar) view.tails.push(batchable(box(group, TAIL_OFF, 0.05, 0.045, W - tw * 2 - 0.2, fit.tailX(fit.rearY) - 0.005, fit.rearY + 0.02, 0), 'same'));
   view.dentFit.belt = fit.beltY;
   view.dentFit.roof = fit.roofY;
   const ctx: FeatureCtx = {
-    group, def, L, W, cabinX, tall, view, axle, wheels, ...fit,
+    id: v.id, group, def, L, W, cabinX, tall, view, axle, wheels, ...fit,
     floor: prof ? Math.min(...prof.body.map(([, y]) => y)) : 0.26 * tall,
     lampH: { front: face?.lamps.height ?? 0.14, rear: face?.tails.height ?? 0.13 },
     deckX: prof ? (prof.marks.glassRear - 0.5) * L : xs,
