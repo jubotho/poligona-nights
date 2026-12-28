@@ -42,6 +42,10 @@ export type Action =
    * fuse without), once it is on the ground; nobody in it is hurt unless they stay in.
    */
   | { do: 'ignite'; tag: string; seconds?: number }
+  /** The crane of the truck this player drives takes the car `tag` (theirs, nobody in it) onto its bed. `LIFT_VEHICLE` does it by itself. */
+  | { do: 'lift'; tag: string }
+  /** The car `tag` is set down behind the truck that carries it. `DELIVER_VEHICLE` does it by itself. */
+  | { do: 'setDown'; tag: string }
   /** Straight to a part of the day (`PHASES` in timeOfDay.ts). */
   | { do: 'setTime'; phase: PhaseId }
   // ---- the player

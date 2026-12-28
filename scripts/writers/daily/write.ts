@@ -10,10 +10,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DAILY_CITY, DAILY_KINDS } from '../../../src/data/daily';
 import type { DailyIssue } from '../../../src/data/daily';
+import { PEACEFUL } from '../../../src/data/peaceful';
 import { issueProblems } from '../../../src/game/issueCheck';
 import { recalled } from '../../../src/systems/quest/memory';
 import { questWays } from '../../../src/systems/quest/ways';
-import { BRANCHING, EDITOR, WRITER, newsList } from './brief';
+import { AT_WORK, BRANCHING, EDITOR, WRITER, newsList } from './brief';
 import type { City, Wanted } from './city';
 import { kindsOf, mended, toIssue } from './draft';
 import type { Handed } from './draft';
@@ -231,6 +232,30 @@ export const cityGoalFor = (made?: number): number =>
 export const branching = (issue: DailyIssue): number =>
   issue.missions.filter((m) => questWays(m.quest, Object.fromEntries((m.dialogs ?? []).map((d) => [d.id, d])), BRANCHING.ways).ways.filter((w) => !w.recalled.length).length > 1).length;
 
+/** The vehicles at work a mission is done with: what its steps ask for by `inVehicle`. */
+export function workVehicles(m: DailyIssue['missions'][number]): string[] {
+  const asked = new Set(m.quest.steps.map((s) => s.inVehicle));
+  const put = m.quest.steps.flatMap((s) => [...(s.onStart ?? []), ...(s.onDone ?? []), ...(s.orElse ?? [])]);
+  return [...new Set(put.flatMap((a) => (a.do === 'spawnVehicle' && asked.has(a.tag) && PEACEFUL.service.includes(a.vehicle) ? [a.vehicle] : [])))];
+}
+
+/** Whether an issue has its few missions with a vehicle at work, each with another; what to change (nothing: it has). */
+export function workProblems(issue: DailyIssue): string[] {
+  const used = issue.missions.map(workVehicles).filter((v) => v.length);
+  const all = used.flat();
+  const twice = all.find((v, i) => all.indexOf(v) !== i);
+  return [
+    ...(used.length < AT_WORK.least || used.length > AT_WORK.most ? [`${used.length} of the five missions are done with a vehicle at work (inVehicle): ${AT_WORK.least} to ${AT_WORK.most}`] : []),
+    ...(twice ? [`${twice} is in two missions: another vehicle at work in one of them`] : []),
+  ];
+}
+
+/** A mission of an issue before, in a line for the writer: what not to tell again, and what it was done with. */
+export function toldBefore(date: string, m: DailyIssue['missions'][number]): string {
+  const work = workVehicles(m);
+  return `${date}: ${m.headline} → „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver}${work.length ? `; with ${work.join(', ')}` : ''})`;
+}
+
 /** Everything wrong with what stands handed in, the cheap checks first; the issue once there is nothing. */
 async function judge(desk: Desk, bill: Bill, handed: Handed): Promise<{ issue: DailyIssue | null; problems: string[] }> {
   const made = toIssue(handed.missions, desk.date, desk.news, desk.city, desk.yesterday);
@@ -242,6 +267,7 @@ async function judge(desk: Desk, bill: Bill, handed: Handed): Promise<{ issue: D
   let problems = issueProblems(issue);
   if (!problems.length) problems = wordProblems(issue);
   if (!problems.length && branching(issue) < BRANCHING.least) problems = [`only ${branching(issue)} of the five missions branch: at least ${BRANCHING.least} give the player a choice (answers that note a fact) or forgive a slip (orElse), with endings of their own`];
+  if (!problems.length) problems = workProblems(issue);
   if (!problems.length) problems = issue.missions.flatMap((m) => {
       try {
         return playThrough(m, desk.city);

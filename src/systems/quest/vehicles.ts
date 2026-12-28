@@ -1,6 +1,7 @@
 import { TEXT } from '../../data/text';
-import { PX_PER_M, tooHot, placeMarker, searchMarker } from './context';
+import { PX_PER_M, tooHot, placeMarker, searchMarker, unmet } from './context';
 import type { TaggedState, StepHandlers } from './context';
+import { hoist } from './work';
 
 /** The mission's own vehicle: taking it, bringing it, leaving it, burning it out. */
 export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 'WRECK_VEHICLE' | 'LEAVE_VEHICLE'> = {
@@ -43,6 +44,15 @@ export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 
     check(ctx) {
       const { step, host } = ctx;
       if (!step.at) return true;
+      // brought on a truck and set down on the way: the crane takes it again
+      if (step.tag && step.inVehicle && step.tag !== step.inVehicle) {
+        const load = host.tagged(step.tag);
+        if (!load.exists || !load.alive) {
+          ctx.fail(TEXT.mission.carLost);
+          return false;
+        }
+        if (!hoist(ctx, step.tag)) return false;
+      }
       const p = host.questPlayer();
       const a = host.resolveAnchor(step.at);
       const inSpot = (o: TaggedState): boolean => o.exists && o.alive && Math.hypot(o.x - a.x, o.y - a.y) <= (step.radius ?? 7) * PX_PER_M;
@@ -65,10 +75,11 @@ export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 
         ctx.q.hint = TEXT.mission.hints.loseCops;
         return false;
       }
-      if (!out && p.speed > 4 * PX_PER_M) {
+      if ((!out || car!.carried) && p.speed > (car?.carried ? 1 : 4) * PX_PER_M) {
         ctx.q.hint = TEXT.mission.hints.stop;
         return false;
       }
+      if (car?.carried && !unmet(ctx)) host.runAction({ do: 'setDown', tag: step.tag! });
       return true;
     },
     marker(ctx) {
@@ -76,7 +87,7 @@ export const vehicles: Pick<StepHandlers, 'STEAL_VEHICLE' | 'DELIVER_VEHICLE' | 
       const { step, host } = ctx;
       if (step.tag && host.questPlayer().vehicleTag !== step.tag) {
         const s = host.tagged(step.tag);
-        if (s.exists && s.alive) return { x: s.x, y: s.y, radius: 0, kind: 'vehicle' };
+        if (s.exists && s.alive && s.carried !== 'aboard') return { x: s.x, y: s.y, radius: 0, kind: 'vehicle' };
       }
       return placeMarker(ctx);
     },

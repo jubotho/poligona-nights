@@ -53,7 +53,16 @@ export type QuestStepType =
   /** Talk to every one of `people`, in any order: each has a talk of their own. */
   | 'ASK_ALL'
   /** Talk to one of `people`, whichever the player picks: that ends it, and what that one stands for is noted. */
-  | 'CHOOSE_ONE';
+  | 'CHOOSE_ONE'
+  /**
+   * Everyone tagged `tag` gets into the vehicle the player drives (a bus and the people at its
+   * stop): it stops within `radius` metres of them, and they come by themselves.
+   */
+  | 'PICK_UP'
+  /** Stop the truck `inVehicle` (one with a crane) beside the car `tag`: the crane lifts it onto the bed. `DELIVER_VEHICLE` sets it down. */
+  | 'LIFT_VEHICLE'
+  /** Hold the water of `inVehicle` (one with a cannon) on `at`, or on the vehicle `tag`, for `seconds` in all. */
+  | 'SPRAY';
 
 /** Someone a step sends the player to talk to. */
 export interface StepPerson {
@@ -87,6 +96,12 @@ export const QUEST_TUNING = {
    * their goal they have arrived (m), and how briskly they walk when the step gives no `pace`.
    */
   shadow: { start: 25, near: 7, seen: 2.5, radius: 40, lose: 8, arrived: 3, pace: 1.3 },
+  /** PICK_UP: how near the vehicle stops (m), slower than what it counts as standing (m/s), and how many times as far off those still coming stay behind. */
+  pickUp: { radius: 14, stopped: 1.5, leave: 2.5 },
+  /** LIFT_VEHICLE: how near the car the truck must stand (m), from how near the player is told so, and how still (m/s). */
+  lift: { reach: 6, hint: 18, stopped: 0.5 },
+  /** SPRAY: how wide the place is that must be wet (m, its radius), and from how near the player is told how. */
+  spray: { wide: 1.5, hint: 45 },
 };
 
 /** How many quests' endings a player's save remembers (`QuestDef.remembered`). */
@@ -118,6 +133,13 @@ interface StepBase {
   onFoot?: boolean;
   /** It counts only driving one of these. */
   by?: VehicleClass[];
+  /**
+   * It counts only at the wheel of this tagged vehicle: while the player is not in it, the marker
+   * leads to it. Losing it (burnt out, gone) fails the quest.
+   */
+  inVehicle?: string;
+  /** It counts only with the siren of what they drive on. */
+  siren?: boolean;
   /** No faster than this while the step lasts (km/h): a strike for each stretch over it, too many fail it. */
   maxKmh?: number;
   /** It counts only this many metres above the ground or higher (flying), or this low or lower. */
@@ -161,15 +183,14 @@ interface KindFields {
   dialog: string;
   /**
    * SURVIVE_TIMER: how long; WAIT_AT: how long to stay; LOOK_AT: how long to look; FOLLOW: how
-   * long it may be lost from sight; RACE: the count.
+   * long it may be lost from sight; RACE: the count; VISIT_ALL: how long to stand at each stop;
+   * SPRAY: how long the water must be on it.
    */
   seconds: number;
   /** SURVIVE_TIMER: losing the police ends it too. */
   orWantedCleared: boolean;
   /** Arrival only counts while the wanted level is at most this. */
   maxWanted: number;
-  /** GO_TO_LOCATION: must be driving this tagged vehicle. */
-  inVehicle: string;
   /** DELIVER_VEHICLE: this tagged NPC must be on board, or stand in the spot with you (walked there). */
   withNpc: string;
   /**
@@ -196,7 +217,7 @@ type Takes<Must extends keyof KindFields = never, May extends keyof KindFields =
 /** What each kind of step takes beside `StepBase`. A new kind in `QuestStepType` does not compile without its line here. */
 interface StepTakes {
   /** Somewhere, or only so high or so low (a take-off), which has no place to arrive at. */
-  GO_TO_LOCATION: Takes<'at', 'radius' | 'tag' | 'inVehicle' | 'maxWanted' | 'hidden' | 'clues'> | (Takes & ({ above: number } | { below: number }));
+  GO_TO_LOCATION: Takes<'at', 'radius' | 'tag' | 'maxWanted' | 'hidden' | 'clues'> | (Takes & ({ above: number } | { below: number }));
   /** `at` only names the place in its line: the marker is the person. With `hidden` they hide near `at`: no marker, how warm, the clues. */
   TALK_TO_NPC: Takes<'tag' | 'dialog', 'at' | 'hidden' | 'clues'>;
   /** One car, or any of a type. */
@@ -209,7 +230,7 @@ interface StepTakes {
   WAIT_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
   LOOK_AT: Takes<'at', 'radius' | 'seconds' | 'hidden' | 'clues'>;
   PHOTO_OF: Takes<'at', 'radius' | 'hidden' | 'clues'>;
-  VISIT_ALL: Takes<'stops', 'radius'>;
+  VISIT_ALL: Takes<'stops', 'radius' | 'seconds'>;
   FOLLOW: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   RACE: Takes<'at' | 'tag', 'radius' | 'seconds' | 'pace'>;
   WRECK_VEHICLE: Takes<'tag'>;
@@ -221,6 +242,11 @@ interface StepTakes {
   /** `at` only names the place in its line: the markers are the people. */
   ASK_ALL: Takes<'people', 'at'>;
   CHOOSE_ONE: Takes<'people', 'at'>;
+  /** `at` only names the place in its line: the marker is the people. */
+  PICK_UP: Takes<'tag', 'at' | 'radius'>;
+  /** `at` only names the place in its line. */
+  LIFT_VEHICLE: Takes<'tag', 'at'> & { inVehicle: string };
+  SPRAY: (Takes<'at' | 'seconds'> | Takes<'tag' | 'seconds'>) & { inVehicle: string };
 }
 
 /** One plain object type for each member of a union, so that errors name fields, not helpers. */

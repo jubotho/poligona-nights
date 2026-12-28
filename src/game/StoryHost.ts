@@ -13,6 +13,8 @@ import type { VehicleDef } from '../data/vehicles';
 import type { PhotoCamera } from '../core/EventBus';
 import { letGoPerson, ownedBy } from '../entities/ownership';
 import { makeBrain } from '../entities/Vehicle';
+import type { Vehicle } from '../entities/Vehicle';
+import { jetOf, wetness } from '../systems/Hoses';
 import type { Slot } from './Slot';
 import type { DialogHost } from '../systems/DialogSystem';
 import { QuestSystem } from '../systems/QuestSystem';
@@ -57,7 +59,7 @@ export class StoryHost implements QuestHost, DialogHost {
   wantedLevel(): number {
     return this.s.wanted.level;
   }
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number; height: number } {
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass: VehicleClass | ''; inVehicle: boolean; look: number; height: number; siren: boolean } {
     // where they are is where the car is, whoever drives it; what car they have is the one they drive
     const b = this.s.player.vehicle ?? this.s.player;
     const v = this.s.driving;
@@ -65,6 +67,7 @@ export class StoryHost implements QuestHost, DialogHost {
       x: b.x, y: b.y, speed: Math.hypot(b.vx, b.vy), vehicleTag: v ? v.tag : '', vehicleType: v ? v.def.id : '',
       vehicleClass: v ? vehicleClass(v.def) : '', inVehicle: !!this.s.player.vehicle, look: this.s.player.lookYaw,
       height: this.s.player.vehicle ? heightOf(this.s.player.vehicle) / M : 0,
+      siren: !!v?.sirenOn,
     };
   }
   inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean {
@@ -79,7 +82,7 @@ export class StoryHost implements QuestHost, DialogHost {
         if (v.tag !== tag || !ownedBy(v, s) || !v.alive || (v.brain && v.brain.kind !== 'errand')) continue;
         return {
           exists: true, alive: !v.wreck, x: v.x, y: v.y, byPlayer: v.driver === 'player', errand: v.brain?.kind === 'errand' && v.driver === 'ai',
-          burning: v.onFire, spent: v.health <= 0,
+          burning: v.onFire, spent: v.health <= 0, carried: this.carried(v),
         };
       }
       for (const n of s.g.npcs) if (n.tag === tag && ownedBy(n, s) && n.alive) return { exists: true, alive: true, x: n.x, y: n.y };
@@ -90,7 +93,19 @@ export class StoryHost implements QuestHost, DialogHost {
   everyTagged(tag: string): TaggedState[] {
     const s = this.s;
     if (!tag) return [];
-    return s.g.pickups.flatMap((pk) => (pk.tag === tag && ownedBy(pk, s) && pk.active ? [{ exists: true, alive: true, x: pk.x, y: pk.y }] : []));
+    const out: TaggedState[] = s.g.pickups.flatMap((pk) => (pk.tag === tag && ownedBy(pk, s) && pk.active ? [{ exists: true, alive: true, x: pk.x, y: pk.y }] : []));
+    for (const n of s.g.npcs) if (n.tag === tag && ownedBy(n, s) && n.alive) out.push({ exists: true, alive: true, x: n.x, y: n.y, aboard: !!n.vehicle && n.vehicle === s.driving });
+    return out;
+  }
+  /** Whether the truck this player drives has `v` on its crane or its bed. */
+  private carried(v: Vehicle): TaggedState['carried'] {
+    const truck = this.s.driving;
+    if (!truck || !v.towedById || v.towedById !== truck.id) return undefined;
+    return this.s.g.hitches.aboard(truck, v) ? 'aboard' : 'lifting';
+  }
+  sprays(x: number, y: number, r: number): boolean {
+    const v = this.s.driving;
+    return !!v?.hose?.on && wetness(jetOf(this.s.g, v), x, y, r) > 0;
   }
   remembers(key: string): boolean {
     return remembers(this.s.flags[MEMORY], key);

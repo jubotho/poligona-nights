@@ -21,7 +21,7 @@ import { City } from './city';
 import { collect, dayFrom, newsOf, sofiaDay, sofiaHour } from './feeds';
 import { Ledger } from './ledger';
 import { cityDays } from '../../../server/cityGoals';
-import { billed, cityGoalFor, handOf, writeIssue } from './write';
+import { billed, cityGoalFor, handOf, toldBefore, writeIssue } from './write';
 
 /** From this hour in Sofia tomorrow's issue is written. */
 const FROM_HOUR = 23;
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
   const goal = cityGoalFor(made.length ? Math.max(...made) : undefined);
   const before = issues
     .slice(-REMEMBERED)
-    .flatMap((i) => i.missions.map((m) => `${i.date}: ${m.headline} → „${m.quest.title}“, ${m.quest.tagline} (${m.quest.giver})`));
+    .flatMap((i) => i.missions.map((m) => toldBefore(i.date, m)));
 
   const hands = { writer: handOf('writer', env.DAILY_WRITER), editor: handOf('editor', env.DAILY_EDITOR) };
   log(`issue of ${date}: writing from ${items.length} news (the writer ${hands.writer.model} ${hands.writer.effort}, the editor ${hands.editor.model} ${hands.editor.effort})`);

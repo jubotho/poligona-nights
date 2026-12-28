@@ -2,7 +2,9 @@ import { CHARACTER_BY_ID } from '../../data/characters';
 import type { DialogTree } from '../../data/dialogs';
 import { LOSABLE } from '../../data/quests';
 import type { QuestDef, QuestStepDef, QuestStepType, StepAction } from '../../data/quests';
+import { TOWING } from '../../data/towing';
 import { VEHICLE_BY_ID } from '../../data/vehicles';
+import { WORLD_CONFIG } from '../../data/world';
 import { factsRead, questWays } from './ways';
 import type { QuestWay } from './ways';
 
@@ -35,7 +37,12 @@ export const STEP_TARGETS: Record<QuestStepType, { needs: (keyof QuestStepDef)[]
   COLLECT: { needs: [['tag']], tag: 'pickup' },
   CATCH: { needs: [['tag']], tag: 'person' },
   SHADOW: { needs: [['at'], ['tag']], tag: 'person' },
+  PICK_UP: { needs: [['tag']], tag: 'person' },
+  LIFT_VEHICLE: { needs: [['tag'], ['inVehicle']], tag: 'vehicle' },
+  SPRAY: { needs: [['at', 'tag'], ['seconds'], ['inVehicle']], tag: 'vehicle' },
 };
+/** Kinds done standing before someone: never from behind a wheel. */
+const ON_FOOT: QuestStepType[] = ['TALK_TO_NPC', 'ASK_ALL', 'CHOOSE_ONE', 'CATCH', 'SHADOW', 'LEAVE_VEHICLE', 'WRECK_VEHICLE'];
 
 /** Said at all: not left out, not an empty text or list, not zero. */
 const given = (x: unknown): boolean => (Array.isArray(x) ? x.length > 0 : typeof x === 'number' ? x > 0 : !!x);
@@ -65,6 +72,9 @@ export function questProblems(q: QuestDef, dialogs: Record<string, DialogTree>, 
 
 function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet: [tag: string, is: Thing][], way: QuestWay, out: Set<string>): void {
   const things = new Map(onStreet);
+  /** The models of the vehicles, and how many people share a tag. */
+  const models = new Map<string, string>();
+  const crowd = new Map<string, number>();
   const holds = (c: { if?: string; unless?: string }, facts: string[]): boolean => (c.if === undefined || facts.includes(c.if)) && (c.unless === undefined || !facts.includes(c.unless));
   for (const played of way.steps) {
     const i = played.index,
@@ -83,9 +93,11 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
           case 'spawnVehicle':
           case 'chase':
             things.set(a.tag, 'vehicle');
+            models.set(a.tag, a.vehicle);
             break;
           case 'spawnNpc':
             things.set(a.tag, 'person');
+            crowd.set(a.tag, (crowd.get(a.tag) ?? 0) + (a.count ?? 1));
             if (a.character && !CHARACTER_BY_ID[a.character]) say(`no character '${a.character}'`);
             break;
           case 'spawnPickup':
@@ -100,6 +112,8 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
             break;
           case 'drive':
           case 'ignite':
+          case 'lift':
+          case 'setDown':
             known(a.do, a.tag, 'vehicle');
             break;
           case 'despawn':
@@ -116,12 +130,28 @@ function wayProblems(q: QuestDef, dialogs: Record<string, DialogTree>, onStreet:
     if (s.vehicleType) {
       if (!VEHICLE_BY_ID[s.vehicleType]) say(`no vehicle '${s.vehicleType}'`);
       // any car of that type becomes the one of the tag
-      if (s.tag) things.set(s.tag, 'vehicle');
+      if (s.tag) {
+        things.set(s.tag, 'vehicle');
+        models.set(s.tag, s.vehicleType);
+      }
     }
     known('tag', s.tag, target.tag);
     known('inVehicle', s.inVehicle, 'vehicle');
     known('withNpc', s.withNpc, 'person');
     for (const tag of s.protect ?? []) known('protect', tag, 'vehicle');
+    // what the vehicle it is for must have
+    const own = s.inVehicle === undefined ? undefined : VEHICLE_BY_ID[models.get(s.inVehicle) ?? ''];
+    if (s.inVehicle !== undefined && (s.onFoot || ON_FOOT.includes(s.type))) say(`inVehicle '${s.inVehicle}' on a step done on foot`);
+    if (s.siren && own && !own.siren) say(`siren: '${own.id}' has none`);
+    if (own && s.type === 'SPRAY' && !own.hose) say(`inVehicle: '${own.id}' has no water cannon`);
+    const load = s.type === 'LIFT_VEHICLE' || (s.type === 'DELIVER_VEHICLE' && s.inVehicle !== undefined && s.tag !== s.inVehicle) ? s.tag : undefined;
+    if (load !== undefined && own) {
+      const car = VEHICLE_BY_ID[models.get(load) ?? ''];
+      if (!own.carries) say(`inVehicle: '${own.id}' has no crane to carry '${load}'`);
+      if (car && (car.length > TOWING.fits.length || car.mass > TOWING.fits.mass || car.tows || car.towed)) say(`tag '${load}': a '${car.id}' does not fit on a tow truck`);
+    }
+    const seats = (own?.seats ?? WORLD_CONFIG.ride.seats) - 1;
+    if (own && s.type === 'PICK_UP' && (crowd.get(s.tag) ?? 0) > seats) say(`${crowd.get(s.tag)} people do not fit in a '${own.id}' (${seats} beside the driver)`);
     if (s.dialog && !dialogs[s.dialog]) say(`no dialog '${s.dialog}'`);
     for (const p of s.people ?? []) {
       known('people', p.tag, 'person');

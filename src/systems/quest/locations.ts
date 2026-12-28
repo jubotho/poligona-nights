@@ -16,10 +16,6 @@ export const locations: Pick<StepHandlers, 'GO_TO_LOCATION' | 'WAIT_AT' | 'LOOK_
       if (!step.at) return true;
       const a = host.resolveAnchor(step.at);
       if (!near(ctx, a.x, a.y, step.radius ?? 6)) return false;
-      if (step.inVehicle && host.questPlayer().vehicleTag !== step.inVehicle) {
-        ctx.q.hint = TEXT.mission.hints.rightCar;
-        return false;
-      }
       if (tooHot(ctx)) {
         ctx.q.hint = TEXT.mission.hints.loseCops;
         return false;
@@ -83,15 +79,27 @@ export const locations: Pick<StepHandlers, 'GO_TO_LOCATION' | 'WAIT_AT' | 'LOOK_
     marker: () => null,
   },
   VISIT_ALL: {
-    check(ctx) {
-      const { step, q } = ctx;
+    check(ctx, dt) {
+      const { step, q, host } = ctx;
       const all = step.stops?.length ?? 0;
+      let standing = false;
       for (const s of stopsLeft(ctx)) {
         if (!near(ctx, s.x, s.y, step.radius ?? 8)) continue;
         const why = unmet(ctx);
         if (why) q.hint = why;
-        else q.visited.push(s.i);
+        else if (!step.seconds) q.visited.push(s.i);
+        else if (host.questPlayer().speed > 1 * PX_PER_M) q.hint = TEXT.mission.hints.stop;
+        else if (!standing) {
+          // so long at each: the clock starts anew at the next
+          standing = true;
+          q.hint = TEXT.mission.hints.stay;
+          q.timer -= dt;
+          if (q.timer > 0) continue;
+          q.visited.push(s.i);
+          q.timer = holdFor(step);
+        }
       }
+      if (step.seconds && !standing) q.timer = holdFor(step);
       if (!q.hint) q.hint = TEXT.mission.hints.visited(q.visited.length, all);
       return q.visited.length >= all;
     },

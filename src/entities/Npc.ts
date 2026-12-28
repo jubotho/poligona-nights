@@ -364,7 +364,10 @@ export const BRAINS: Record<NpcTypeDef['brain'], Brain> = {
     const v = p.vehicle;
     if (v) {
       // climb into the player's car when close enough
-      if (steer(n, v.x, v.y, n.type.run * M, dt, v.halfW + 1.4 * M) && Math.abs(v.speed) < 3 * M && n.level === v.level) {
+      // (to the nearest of its side or its nose: a bus is ten metres long)
+      const axis = Math.max(0, v.halfL - v.halfW);
+      const along = Math.max(-axis, Math.min(axis, (n.x - v.x) * Math.cos(v.angle) + (n.y - v.y) * Math.sin(v.angle)));
+      if (steer(n, v.x + Math.cos(v.angle) * along, v.y + Math.sin(v.angle) * along, n.type.run * M, dt, v.halfW + 1.4 * M) && Math.hypot(v.vx, v.vy) < 3 * M && n.level === v.level) {
         n.vehicle = v;
         if (!v.passengers.includes(n)) v.passengers.push(n);
         g.audio.door(v.x, v.y);
