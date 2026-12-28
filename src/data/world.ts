@@ -77,9 +77,16 @@ export const WORLD_CONFIG = {
   city: 'София',
   /** A new game starts in your car (`starterVehicle.startInside`), here. */
   playerStart: START,
-  /** Where you come round after a crash knocks you out / after an arrest (real hospital and square). */
-  hospital: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'curb', fallback: rel(0.3, 0.62) } as AnchorSpec,
-  policeStation: { kind: 'landmark', name: 'пл. Тракия', snap: 'curb', fallback: rel(0.1, 0.65) } as AnchorSpec,
+  /**
+   * Where you come round. After a crash knocks you out: by the hospital or clinic of the map
+   * nearest to where you fell; after an arrest: by the nearest police station. Each is looked
+   * for `within` metres as the crow flies; where the map knows none that near (or holds only
+   * a part of the city), at `else`: the district's own hospital and square.
+   */
+  comeRound: {
+    dead: { kinds: ['hospital', 'clinic'], within: 8000, else: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'curb', fallback: rel(0.3, 0.62) } as AnchorSpec },
+    busted: { kinds: ['police'], within: 15000, else: { kind: 'landmark', name: 'пл. Тракия', snap: 'curb', fallback: rel(0.1, 0.65) } as AnchorSpec },
+  },
   startingCash: 250,
   /**
    * Looking for a way through the streets. A route may lead across the whole city, so it is

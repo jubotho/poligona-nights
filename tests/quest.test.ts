@@ -1377,8 +1377,8 @@ describe('Mission content', () => {
     const anchors: { name: string; spec: AnchorSpec }[] = [
       { name: 'player start', spec: WORLD_CONFIG.playerStart },
       { name: 'home car', spec: WORLD_CONFIG.starterVehicle.at },
-      { name: 'hospital', spec: WORLD_CONFIG.hospital },
-      { name: 'police', spec: WORLD_CONFIG.policeStation },
+      { name: 'hospital', spec: WORLD_CONFIG.comeRound.dead.else },
+      { name: 'police', spec: WORLD_CONFIG.comeRound.busted.else },
     ];
     for (const p of WORLD_CONFIG.pickups) anchors.push({ name: 'pickup ' + p.pickup, spec: p.at });
     // a place at the airport or past it is on the city's map only: checked against its data below

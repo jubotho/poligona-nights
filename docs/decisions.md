@@ -14,6 +14,14 @@ the repository is public.
 
 ## 2026-12-28
 
+**Out of the nearest hospital, let go by the nearest station.** (owner) Until now a player always came
+round at one hospital and was always let go at one square, both in Poligona, wherever in the city they
+fell: "когато умреш, да се раждаш в най-близката болница или клиника, когато те хване полиция, да те
+пуска от най-близкото РПУ, а не винаги на едно и също централно място". So it is the map's nearest
+hospital or clinic, and its nearest police station (`comeRound` in `WORLD_CONFIG`). The old two spots stay
+for where the map knows none near; how far it looks (8 km, 15 km for a station) and that a doctor's
+office does not count are Claude's choice.
+
 **The paper's missions are sometimes done with a vehicle at work.** The owner: "за да са по-интересни
 ... не за всеки един, разбира се, но мисли как не могат да се комбинират понякога. Примерно ... с
 автобус да го закараме. Или, например, с паяка да свършим някаква работа, да вдигнем някаква конкретна
