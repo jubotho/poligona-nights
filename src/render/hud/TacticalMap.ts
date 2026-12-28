@@ -1,5 +1,8 @@
 import { openTo } from '../../entities/ownership';
-import { PLACE_MARK } from '../../data/interiors';
+import { CHAINS } from '../../data/chains';
+import { PLACE_MARK, PLACE_MARKS } from '../../data/interiors';
+import type { PlaceMarkKind } from '../../data/interiors';
+import { JOB_MARK } from '../../data/jobs';
 import { TEXT } from '../../data/text';
 import { M, TAU, dist, polylineLength } from '../../core/math';
 import type { AABB, Vec2 } from '../../core/math';
@@ -96,6 +99,79 @@ export class TacticalMap {
     c.fillStyle = color;
     c.fillText(s, x, y);
     return true;
+  }
+
+  /** What each sign is: a column down the right edge, from `top`, as many rows as there is room for. */
+  private legend(c: CanvasRenderingContext2D, w: number, h: number, top: number): void {
+    const u = this.k.u;
+    const L = TEXT.map.legend;
+    const dot = (color: string) => (x: number, y: number): void => {
+      c.fillStyle = '#05060c';
+      c.beginPath();
+      c.arc(x, y, 6.5, 0, TAU);
+      c.fill();
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(x, y, 5, 0, TAU);
+      c.fill();
+    };
+    const diamond = (color: string) => (x: number, y: number): void => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.moveTo(x, y - 7);
+      c.lineTo(x + 6, y);
+      c.lineTo(x, y + 7);
+      c.lineTo(x - 6, y);
+      c.closePath();
+      c.fill();
+    };
+    const rows: { text: string; draw: (x: number, y: number) => void }[] = [
+      { text: L.you, draw: (x, y) => this.arrow(c, x, y, -Math.PI / 2, 0.7) },
+      { text: L.objective, draw: diamond(PINK) },
+      { text: L.waypoint, draw: dot(CYAN) },
+      { text: L.phone, draw: (x, y) => this.k.phoneIcon(c, { x, y, in: true }, false, true, 1) },
+      { text: L.job, draw: dot(JOB_MARK.color) },
+      { text: L.intel, draw: diamond(AMBER) },
+      ...(Object.keys(PLACE_MARKS) as PlaceMarkKind[]).map((mark) => ({ text: PLACE_MARKS[mark].label, draw: (x: number, y: number) => this.k.placeIcon(c, x, y, 1, { mark }) })),
+      ...CHAINS.map((ch) => ({ text: ch.label, draw: (x: number, y: number) => this.k.placeIcon(c, x, y, 1, { chain: ch.id }) })),
+      { text: L.player, draw: dot(PLAYER_MARKS.color) },
+      { text: L.police, draw: dot(Math.floor(this.k.t * 5) % 2 === 0 ? '#ff3b4e' : '#4d8dff') },
+    ];
+    const row = 22 * u,
+      lw = 196 * u;
+    // over the scale bar and the map's credits
+    const room = h - 64 - this.k.inset.b - top - 30 * u;
+    const n = Math.max(0, Math.min(rows.length, Math.floor(room / row)));
+    if (!n) return;
+    const x0 = w - 20 - this.k.inset.r - lw,
+      y0 = top;
+    this.k.panel(c, x0, y0, lw, 30 * u + n * row, 'rgba(255,255,255,0.14)');
+    this.k.text(c, L.title, x0 + 14, y0 + 20 * u, `700 ${11 * u}px ${UI}`, AMBER, 'left', false);
+    for (let i = 0; i < n; i++) {
+      const y = y0 + 30 * u + i * row + row / 2;
+      rows[i]!.draw(x0 + 26 * u, y);
+      this.k.text(c, rows[i]!.text, x0 + 50 * u, y + 4 * u, `600 ${12 * u}px ${UI}`, '#ffffff', 'left', false);
+    }
+  }
+
+  /** The player's arrow at (x, y), pointing along `heading`. */
+  private arrow(c: CanvasRenderingContext2D, x: number, y: number, heading: number, scale: number): void {
+    c.save();
+    c.translate(x, y);
+    c.rotate(heading);
+    c.scale(scale, scale);
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = '#05060c';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(13, 0);
+    c.lineTo(-8, 8);
+    c.lineTo(-3.5, 0);
+    c.lineTo(-8, -8);
+    c.closePath();
+    c.stroke();
+    c.fill();
+    c.restore();
   }
 
   tactical(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
@@ -201,7 +277,7 @@ export class TacticalMap {
       if (!on(x, y)) continue;
       // a chain's branches are many: small from far out, named once the streets are
       const small = !!r.def.chain && z < CHAIN_NAMES;
-      this.k.doorIcon(c, x, y, small ? 0.6 : 1.5);
+      this.k.placeIcon(c, x, y, small ? 0.7 : 1.5, r.def);
       if (small) continue;
       this.label(c, r.def.label.toUpperCase(), x, y - 17, `800 ${12 * u}px ${UI}`, PLACE_MARK.color, true);
     }
@@ -377,6 +453,8 @@ export class TacticalMap {
       const sub = active ? TEXT.map.active : done ? TEXT.map.passed : unlocked ? TEXT.map.giver(getCharacter(q.giver).name) : TEXT.map.previous;
       this.k.text(c, sub, lx + 38, y + 30 * u, `${10.5 * u}px ${UI}`, 'rgba(255,255,255,0.5)', 'left', false);
     });
+
+    this.legend(c, w, h, close ? close.rect.y + close.rect.h + 12 : 70 * u);
 
     // scale bar
     const bar = 100 * M * z;

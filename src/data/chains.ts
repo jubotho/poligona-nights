@@ -8,6 +8,16 @@ import MAPPED from './shopEntrances.json';
  * are one hall, laid out by `hall` for the size that fits the building; only the colours, the
  * name and the people differ.
  */
+/**
+ * A chain's own emblem, as its shops carry it (owner: the real ones): the file we serve
+ * (`public/logos/`), how wide it is for its height, and the colour of the plate it stands on.
+ */
+export interface ChainLogo {
+  src: string;
+  wide: number;
+  back: string;
+}
+
 export interface ChainDef {
   id: string;
   /** Its name as the player reads it, over the door too. */
@@ -16,6 +26,8 @@ export interface ChainDef {
   names: string[];
   /** The plate over the door, the counters and the signs inside. */
   color: string;
+  /** Its emblem: over the door, on the minimap and on the map. */
+  logo: ChainLogo;
   /** Its shop (shops.ts), the cashier (characters.ts) and the crew's looks (npcs.ts). */
   shop: string;
   cashier: string;
@@ -23,9 +35,9 @@ export interface ChainDef {
 }
 
 export const CHAINS: ChainDef[] = [
-  { id: 'lidl', label: 'Лидл', names: ['lidl', 'лидл'], color: '#1d4fa8', shop: 'lidl', cashier: 'toni', crew: 'lidl_crew' },
-  { id: 'kaufland', label: 'Кауфланд', names: ['kaufland', 'кауфланд'], color: '#d3212d', shop: 'kaufland', cashier: 'vanya', crew: 'kaufland_crew' },
-  { id: 'billa', label: 'Билла', names: ['billa', 'билла'], color: '#c98a00', shop: 'billa', cashier: 'gergana', crew: 'billa_crew' },
+  { id: 'lidl', label: 'Лидл', names: ['lidl', 'лидл'], color: '#1d4fa8', logo: { src: '/logos/lidl.svg', wide: 1, back: '#0050aa' }, shop: 'lidl', cashier: 'toni', crew: 'lidl_crew' },
+  { id: 'kaufland', label: 'Кауфланд', names: ['kaufland', 'кауфланд'], color: '#d3212d', logo: { src: '/logos/kaufland.svg', wide: 1, back: '#ffffff' }, shop: 'kaufland', cashier: 'vanya', crew: 'kaufland_crew' },
+  { id: 'billa', label: 'Билла', names: ['billa', 'билла'], color: '#c98a00', logo: { src: '/logos/billa.svg', wide: 1.87, back: '#ffed00' }, shop: 'billa', cashier: 'gergana', crew: 'billa_crew' },
 ];
 export const CHAIN_BY_ID = new Map(CHAINS.map((c) => [c.id, c]));
 /** The chain a shop belongs to. */

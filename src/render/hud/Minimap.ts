@@ -93,7 +93,9 @@ export class Minimap {
     for (const r of me.g.rooms.list) {
       const d = at(r.outside.x, r.outside.y, !r.def.chain);
       if (r.def.chain && !d.in) continue;
-      this.k.doorIcon(c, d.x, d.y, d.in ? 1 : 0.7);
+      this.k.placeIcon(c, d.x, d.y, d.in ? 1 : 0.7, r.def);
+      // a chain's emblem names it; a place of its own is named under its sign
+      if (d.in && !r.def.chain) this.k.text(c, r.def.label, d.x, d.y + 17, `700 ${9 * u}px ${UI}`, '#ffffff', 'center');
     }
     for (const ph of me.g.payphones) {
       const available = me.quests.isAvailable(ph.questId);
