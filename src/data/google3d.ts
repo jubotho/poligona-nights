@@ -45,6 +45,12 @@ export const GOOGLE_3D = {
    */
   pace: { passes: { computer: 30, phone: 20 }, turn: 0.25, aside: 0.3 },
   /**
+   * Tiles that did not come (our server was starting again, the line dropped) are asked for
+   * again `after` seconds after they are seen missing; while some still do not come, twice as
+   * long is waited each time, `most` seconds at the longest (render/three/tilesAgain.ts).
+   */
+  again: { after: 20, most: 300 },
+  /**
    * Tiles kept in memory: past `max` the least recently seen are dropped, and those out of
    * view are kept down to `min`. A `min` near `max` keeps the tiles the player has turned
    * away from (with 0.6 GB, swinging the view a little made the city ask for some 200 tiles

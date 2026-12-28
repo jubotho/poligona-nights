@@ -58,7 +58,9 @@
    attribution. How they load: `src/data/google3d.ts`; how sharp they are: `QUALITY` in
    `src/data/quality.ts`; how often they are gone through (never while nothing changed, a
    few times a second while the view goes straight on, at once when it turns):
-   `GOOGLE_3D.pace`, `render/three/tilesPace.ts`.
+   `GOOGLE_3D.pace`, `render/three/tilesPace.ts`; when a tile that did not come is asked
+   for again (a while later, twice as long each time it fails): `GOOGLE_3D.again`,
+   `render/three/tilesAgain.ts`.
 9. **Safe commits.** `npm run check` (typecheck + tests + build) runs in the pre-commit
    hook (`.githooks/`, set up by `npm install`); never bypass it.
 10. **Smoke when it matters.** The smoke test is heavy (about a minute of several
