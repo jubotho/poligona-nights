@@ -31,10 +31,11 @@ export interface DriveInput {
 export interface VehicleBrain {
   /**
    * Traffic, a pursuit unit, a fire engine sent to a fire (`systems/FireBrigade.ts`), a tow
-   * truck come for a car (`systems/TowTrucks.ts`), or a car
+   * truck come for a car (`systems/TowTrucks.ts`), one in a convoy behind its head
+   * (`systems/Convoys.ts`), or a car
    * a quest sends somewhere (`drive`: `systems/Errands.ts`).
    */
-  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand' | 'tow';
+  kind: 'traffic' | 'pursuit' | 'brigade' | 'errand' | 'tow' | 'convoy';
   /** Who a pursuit unit works for (the player it chases is the vehicle's `owner`). */
   faction: 'civ' | 'police' | 'gang';
   // lane following

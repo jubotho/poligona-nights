@@ -196,6 +196,19 @@ export const SOFIA_CARS: VehicleDef[] = [
     },
   }),
   car({
+    // the newlyweds' car, at the head of a wedding (`CONVOYS`)
+    id: 'weddingcar', name: 'Сватбена кола', size: 'premium', dims: [4.868, 1.854, 1.47, 2.874], weight: 0, recorded: 'z370',
+    colors: [C.white],
+    shape: { kind: 'sedan', ground: 0.3, nose: 0.74, belt: 0.97, beltRise: 0.05, bonnet: 1.32, windscreen: 0.88, rearWindow: 0.75, deck: 0.82, tumblehome: 0.82, pillars: B('body', 0.27), chrome: true, lamps: { front: 0.73, rear: 0.92 } },
+    face: {
+      grille: { width: 0.4, height: 0.26, mesh: '#1b1d21', frame: CHROME, bars: { dir: 'horizontal', count: 3, color: CHROME }, taper: 0.9 },
+      intake: { width: 0.62, height: 0.1, color: MESH },
+      lamps: { width: 0.22, height: 0.12, drl: 'line' },
+      tails: { width: 0.24, height: 0.12 },
+    },
+    features: ['weddingRibbon'],
+  }),
+  car({
     id: 'a4', name: 'Audi A4', size: 'premium', dims: [4.703, 1.826, 1.427, 2.808], weight: 5, recorded: 'octavia',
     colors: [C.black, C.black, C.black, C.silver, C.grey, C.white, C.blue],
     shape: { kind: 'sedan', ground: 0.29, nose: 0.72, belt: 0.95, beltRise: 0.05, bonnet: 1.25, windscreen: 0.9, rearWindow: 0.72, deck: 0.75, tumblehome: 0.82, pillars: B('body', 0.25), chrome: true, lamps: { front: 0.72, rear: 0.9 } },

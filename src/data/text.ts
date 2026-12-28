@@ -430,6 +430,16 @@ export const TEXT = {
     poor: 'Не ти стигат парите. Сладоледът не чака вересия.',
   },
 
+  /** Cars in a row (`src/data/convoys.ts`), by the convoy's id. */
+  convoy: {
+    joined: { wedding: 'Включи се в сватбата! Карай последен и не се отделяй', officials: 'Залепи се за кортежа. Карай последен и гледай важно' } as Record<string, string>,
+    thanks: {
+      wedding: (n: number): string => `Кумът черпи: +$${n}`,
+      officials: (n: number): string => `Взеха те за човек от охраната: +$${n}`,
+    } as Record<string, (n: number) => string>,
+    greeted: 'Цялата сватба ти отговаря с клаксони!',
+  },
+
   /** The tow truck and the impound lot (`src/data/towing.ts`). */
   towing: {
     comes: (car: string): string => `ПАЯКЪТ ВДИГА КОЛАТА ТИ (${car}) — ТИЧАЙ!`,

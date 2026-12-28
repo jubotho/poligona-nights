@@ -160,6 +160,45 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
       c.group.add(p);
     }
   },
+  /** The newlyweds' car: ribbons down the bonnet to a bouquet, one round the boot, their word on the back and tins on strings. */
+  weddingRibbon: (c) => {
+    const white = trimMaterial('#f7f4ea'),
+      red = trimMaterial('#c2183c'),
+      green = trimMaterial('#3f7d3a');
+    const nose = c.noseX(c.frontY) - 0.12,
+      foot = c.cowlX - 0.05;
+    const tip = new THREE.Vector3(nose, c.topAt(nose) + 0.02, 0);
+    for (const side of [-1, 1]) {
+      const from = new THREE.Vector3(foot, c.topAt(foot) + 0.02, side * c.W * 0.4);
+      const mid = tip.clone().add(from).multiplyScalar(0.5);
+      mid.y = Math.max(mid.y, c.topAt(mid.x) + 0.015);
+      for (const [a, b] of [[tip, mid], [mid, from]] as const) {
+        const strip = box(c.group, red, a.distanceTo(b), 0.014, 0.12, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+        strip.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+      }
+    }
+    const x = nose - 0.25;
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4,
+        r = 0.11 * Math.sqrt(i);
+      const rose = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 5), i % 4 === 3 ? green : i % 2 ? red : white);
+      rose.position.set(x + Math.cos(a) * r, c.topAt(x) + 0.08, Math.sin(a) * r);
+      c.group.add(rose);
+    }
+    const back = c.tailX(c.rearY) - 0.03;
+    const p = batchable(new THREE.Mesh(PLANE, lettering(SLOGANS[c.def.id] ?? '', '#c2183c')), 'same');
+    p.scale.set(1.7, 0.21, 1);
+    p.position.set(back, c.rearY - 0.16, 0);
+    p.rotation.y = -Math.PI / 2;
+    c.group.add(p);
+    for (const [dx, z] of [[0.35, -0.4], [0.6, -0.1], [0.45, 0.2], [0.7, 0.45]] as const) {
+      const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), trimMaterial('#c9ccd0'));
+      tin.rotation.z = Math.PI / 2;
+      tin.position.set(back - dx, 0.06, z);
+      c.group.add(tin);
+      box(c.group, white, dx, 0.008, 0.008, back - dx / 2, 0.16, z).rotation.z = 0.25;
+    }
+  },
   /** The loading end of a dustcart and its lift: while the cart stands, a bin goes up, tips and comes down. */
   binLift: (c) => {
     const back = -c.L / 2;

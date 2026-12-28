@@ -226,6 +226,7 @@ export class TrafficSystem {
       if (v.brain.kind === 'pursuit') drivePursuit(v, g, dt);
       else if (v.brain.kind === 'brigade') g.brigade.drive(v, dt);
       else if (v.brain.kind === 'tow') g.tow.drive(v, dt);
+      else if (v.brain.kind === 'convoy') g.convoys.drive(v, dt);
       else if (v.brain.kind === 'errand') driveErrand(v, g, dt);
       else if (v.driver === 'ai') driveTraffic(v, g, dt);
     }
