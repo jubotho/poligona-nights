@@ -8,21 +8,47 @@ export interface Welded {
   attrs: Map<string, { array: ArrayLike<number>; size: number }>;
 }
 
-/** Corners at exactly the same place become one point (seams and hard edges stay hard: only positions are shared). */
+/** A number's bits, read through here: what the points are told apart by. */
+const BITS = new Float64Array(1);
+const HALVES = new Uint32Array(BITS.buffer);
+
+/**
+ * Corners at exactly the same place become one point (seams and hard edges stay hard: only
+ * positions are shared). The points are numbered in the order their first corners come.
+ * They are found by their numbers' bits in a table of whole numbers: a crash welds a body
+ * in the frame it happens in, and a key written out for every corner cost several times this.
+ */
 export function weld(soup: Soup): Welded {
   const pos = soup.get('position');
   if (!pos || pos.size !== 3) throw new Error('weld: a soup needs positions');
-  const ids = new Map<string, number>();
+  const p = pos.array;
+  // the table: a point's number plus one (0: nobody yet), never more than half full
+  let size = 64;
+  while (size < (p.length / 3) * 2) size *= 2;
+  const table = new Int32Array(size);
   const points: number[] = [];
   const corners: number[] = [];
-  const p = pos.array;
   for (let i = 0; i < p.length; i += 3) {
-    const key = `${p[i]},${p[i + 1]},${p[i + 2]}`;
-    let id = ids.get(key);
-    if (id === undefined) {
-      id = points.length / 3;
-      ids.set(key, id);
-      points.push(p[i]!, p[i + 1]!, p[i + 2]!);
+    // -0 is at the same place as 0
+    const x = p[i]! + 0,
+      y = p[i + 1]! + 0,
+      z = p[i + 2]! + 0;
+    BITS[0] = x;
+    let h = HALVES[0]! ^ Math.imul(HALVES[1]!, 0x9e3779b1);
+    BITS[0] = y;
+    h = Math.imul(h ^ HALVES[0]!, 0x85ebca6b) ^ Math.imul(HALVES[1]!, 0xc2b2ae35);
+    BITS[0] = z;
+    h = Math.imul(h ^ HALVES[0]!, 0x27d4eb2f) ^ Math.imul(HALVES[1]!, 0x165667b1);
+    let slot = (h ^ (h >>> 15)) & (size - 1);
+    let id = -1;
+    while (id < 0) {
+      const at = table[slot]!;
+      if (at === 0) {
+        id = points.length / 3;
+        table[slot] = id + 1;
+        points.push(p[i]!, p[i + 1]!, p[i + 2]!);
+      } else if (points[at * 3 - 3] === x && points[at * 3 - 2] === y && points[at * 3 - 1] === z) id = at - 1;
+      else slot = (slot + 1) & (size - 1);
     }
     corners.push(id);
   }

@@ -84,6 +84,15 @@ export async function vehicles(ctx) {
     const old = a.vehicles.get(v), debris = a.debris.count;
     window.__game.carDamage.explode(v);
     window.__oldView = old;
+    // every frame from now: is the burnt shell drawn while the parts it lacks are still on it?
+    window.__whole = 0;
+    const look = () => {
+      if (window.__whole < 0) return;
+      const view = a.vehicles.get(v);
+      if (view && view.wreck && view.dented?.busy) window.__whole++;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
     return { debris, parts: v.parts, wreck: v.wreck };
   });
   await drawn(() => {
@@ -102,11 +111,16 @@ export async function vehicles(ctx) {
     return { rebuilt: view !== window.__oldView, wreck: view.wreck, own: own.length, body: !!body, lacquer, debris: a.debris.count, gone: view.dented?.stats.gone ?? 0, oldInScene: !!window.__oldView?.group.parent };
   });
   await play(600);
+  const whole = await game(() => {
+    const n = window.__whole;
+    window.__whole = -1;
+    return n;
+  });
   await shot('2c-burnt');
   check(
-    'a car that blows up in sight throws its parts on the road and is drawn as a burnt shell, one body still',
-    !!before && before.wreck && !!burnt && burnt.rebuilt && burnt.wreck && burnt.body && burnt.own <= 2 && burnt.lacquer === 0 && burnt.debris > before.debris && burnt.gone >= 3 && !burnt.oldInScene,
-    JSON.stringify({ before, burnt }),
+    'a car that blows up in sight throws its parts on the road and is drawn as a burnt shell, one body still, never with its parts back on',
+    !!before && before.wreck && !!burnt && burnt.rebuilt && burnt.wreck && burnt.body && burnt.own <= 2 && burnt.lacquer === 0 && burnt.debris > before.debris && burnt.gone >= 3 && !burnt.oldInScene && whole === 0,
+    JSON.stringify({ before, burnt, whole }),
   );
   await game(() => { if (window.__dented) window.__dented.alive = false; window.__oldView = null; });
 

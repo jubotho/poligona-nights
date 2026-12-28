@@ -102,3 +102,32 @@ describe('refine', () => {
     same(unrefined(welded), refine(welded, () => false, 1e9));
   });
 });
+
+describe('weld', () => {
+  it('corners at one place are one point, numbered as their first corners come; -0 is the place 0 is', () => {
+    // many places, each met again and again in a mixed order, so the table has to find them among its neighbours
+    const rnd = stream(5);
+    const places: number[][] = [];
+    for (let i = 0; i < 400; i++) places.push([Math.fround(rnd() * 4 - 2), Math.fround(rnd() * 2), Math.fround(rnd() * 2 - 1)]);
+    places.push([0, 1, 2], [1e-30, 1, 2], [0, 1, 2.0000002]);
+    const position: number[] = [];
+    const first = new Map<string, number>();
+    const want: number[] = [];
+    for (let i = 0; i < 3000; i++) {
+      const p = places[Math.floor(rnd() * places.length)]!;
+      const key = p.join(',');
+      if (!first.has(key)) first.set(key, first.size);
+      want.push(first.get(key)!);
+      position.push(...p);
+    }
+    position.push(-0, 1, 2);
+    if (!first.has('0,1,2')) first.set('0,1,2', first.size);
+    want.push(first.get('0,1,2')!);
+    while (position.length % 9) position.push(...position.slice(0, 3)), want.push(want[0]!);
+    const w = weld(new Map([['position', { array: Float32Array.from(position), size: 3 }], ['colour', { array: new Float32Array(position.length), size: 3 }]]));
+    expect(w.corners).toEqual(want);
+    expect(w.points.length).toBe(first.size * 3);
+    for (let c = 0; c < w.corners.length; c++) for (let k = 0; k < 3; k++) expect(w.points[w.corners[c]! * 3 + k]).toBeCloseTo(Math.fround(position[c * 3 + k]!), 12);
+    expect([...w.attrs.keys()]).toEqual(['colour']);
+  });
+});

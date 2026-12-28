@@ -1,6 +1,8 @@
 import type { Dent } from '../../entities/Vehicle';
+import type { Region } from './cut';
 import { DentField } from './dentShape';
 import type { DentFit } from './dentShape';
+import type { PackedAttrs, PackedCut } from './partCut';
 import { refine, unrefined } from './refine';
 import type { Welded } from './refine';
 
@@ -51,11 +53,17 @@ export function unpack(p: PackedSoup): Welded {
   return { points: Array.from(p.points), corners: Array.from(p.corners), attrs: new Map(p.attrs.map(([name, array, size]) => [name, { array, size }])) };
 }
 
-/** What the page tells the dents' worker: a soup to keep, one to forget, a soup it keeps to press. */
+/**
+ * What the page tells the dents' worker: a welded soup to keep, a mesh as built to keep
+ * (`raw`), one of either to forget, a soup it keeps to press, meshes it keeps to cut the
+ * parts out of (`partCut.ts`).
+ */
 export type PressRequest =
   | { kind: 'keep'; soup: number; packed: PackedSoup }
+  | { kind: 'raw'; soup: number; attrs: PackedAttrs }
   | { kind: 'forget'; soup: number }
-  | { kind: 'press'; job: number; soup: number; dents: Dent[]; fit: DentFit; maxTris: number };
+  | { kind: 'press'; job: number; soup: number; dents: Dent[]; fit: DentFit; maxTris: number }
+  | { kind: 'cut'; job: number; panels: { soup: number; whole: Int16Array | null; tint: readonly [number, number, number] }[]; regions: Region[] };
 
 export interface PressReply {
   job: number;
@@ -63,3 +71,11 @@ export interface PressReply {
   moved: number;
   most: number;
 }
+
+/** The worker's answer to a `cut`. */
+export interface CutReply {
+  job: number;
+  cut: PackedCut;
+}
+
+export type WorkerReply = PressReply | CutReply;

@@ -209,6 +209,8 @@ export interface VehicleView {
   dentRev: number;
   /** Its damage has been shown as it is: a part that goes from now on is seen to fall off. */
   sheds: boolean;
+  /** The frames it has waited, made but not in the scene yet, for its parts to be cut out (`BUILD.wait`). */
+  waited: number;
   /** Its matrices are as its pose is: while it stands so it is left as it is (`Stage`); false when something of it moved. */
   fresh: boolean;
   /** A motorbike's moving parts and its rider's places (bikeModel.ts); null for everything else. */
@@ -243,7 +245,7 @@ export function buildVehicle(v: Vehicle): VehicleView {
   const bodyMat = paintMaterial(v.color, v.wreck);
   const view: VehicleView = {
     group, bodyMat, steer: [], heads: [], tails: [], barRed: null, barBlue: null, wreck: v.wreck, color: v.color,
-    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, fresh: false, bike: null,
+    plates: [], fit: null, dentFit: { belt: 0, roof: 0, wheels: [] }, dented: null, dentRev: 0, sheds: false, waited: 0, fresh: false, bike: null,
   };
   const st = def.style;
   const glass = glassMaterial(st.glass);

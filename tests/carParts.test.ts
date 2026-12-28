@@ -13,6 +13,10 @@ import { PART_SHAPES } from '../src/render/three/carPartShapes';
 import { cutSoup } from '../src/render/three/cut';
 import type { Region } from '../src/render/three/cut';
 import { DentedBody } from '../src/render/three/DentedBody';
+import type { Shed } from '../src/render/three/DentedBody';
+import type { Presser } from '../src/render/three/DentPresser';
+import { press } from '../src/render/three/dentPress';
+import { cutParts } from '../src/render/three/partCut';
 import { mergeStatic } from '../src/render/three/mergeStatic';
 import type { Soup } from '../src/render/three/refine';
 import type { FeatureCtx } from '../src/render/three/vehicleModel';
@@ -249,7 +253,7 @@ describe('a body with parts loose and gone', () => {
    * A body 4.2 m long and 1.8 wide from 0.25 to 0.95 m up, glass over it and a strip of trim along it, merged into
    * one mesh as a car's is; a plate on its nose, and what the part shapes ask of it.
    */
-  function body(): { group: THREE.Group; paint: THREE.Mesh; base: THREE.BufferGeometry; plate: THREE.Mesh; shown: DentedBody } {
+  function body(presser?: Presser, late?: (fell: Shed[]) => void): { group: THREE.Group; paint: THREE.Mesh; base: THREE.BufferGeometry; plate: THREE.Mesh; shown: DentedBody } {
     const group = new THREE.Group();
     group.add(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 1.8, 9, 2, 4).translate(0, 0.6, 0), paintMaterial(PAINT)));
     group.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 1.6).translate(-0.3, 1.15, 0), glassMaterial('#101418')));
@@ -271,8 +275,28 @@ describe('a body with parts loose and gone', () => {
       L: 4.2, W: 1.8, floor: 0.25, frontY: 0.7, rearY: 0.75, lampH: { front: 0.14, rear: 0.13 }, cowlX: 0.9, deckX: -1.4, beltY: 0.95,
       doors: [-0.2, 0.8], noseX: () => 2.1, tailX: () => -2.1, topAt: () => 0.95, wheels: [wheel(1.3), wheel(-1.3)],
     } as unknown as FeatureCtx;
-    const shown = new DentedBody(group, new Set(), [plate], { belt: 0.95, roof: 1.45, wheels: [] }, { fit, flip: 1 });
+    const shown = new DentedBody(group, new Set(), [plate], { belt: 0.95, roof: 1.45, wheels: [] }, { fit, flip: 1 }, presser, late);
     return { group, paint, base, plate, shown };
+  }
+  /** A presser as the dents' worker is to the page: its cuts, or its pressed meshes, come when the test says. */
+  class Later implements Presser {
+    readonly cuts: (() => void)[] = [];
+    readonly asks: (() => void)[] = [];
+    readonly dropped: Soup[] = [];
+    constructor(private readonly waits: 'cut' | 'press') {}
+    press: Presser['press'] = (_mesh, soup, dents, fit, maxTris, then) => {
+      const kept = dents.map((d) => ({ ...d }));
+      if (this.waits === 'press') this.asks.push(() => then(press(soup, kept, fit, maxTris)));
+      else then(press(soup, kept, fit, maxTris));
+    };
+    forget(): void {}
+    cut: Presser['cut'] = (panels, regions, then) => {
+      if (this.waits === 'cut') this.cuts.push(() => then(cutParts(panels, regions)));
+      else then(cutParts(panels, regions));
+    };
+    drop(raw: Soup): void {
+      this.dropped.push(raw);
+    }
   }
   const mask = (states: Record<string, number>): number => Object.entries(states).reduce((m, [id, s]) => m | (s << (at(id) * 2)), 0);
   const geoArea = (g: THREE.BufferGeometry): number => area(soupOf(g));
@@ -330,6 +354,135 @@ describe('a body with parts loose and gone', () => {
     expect(plate.position.toArray()).toEqual([2.11, 0.45, 0]);
     expect(paint.material).toBe(carSurface());
     expect((paint.material as THREE.Material).side).toBe(THREE.FrontSide);
+  });
+
+  it('where the cut comes later the body shows the part till then; then it is cut out, and the view is told what fell', () => {
+    const later = new Later('cut');
+    const fell: Shed[][] = [];
+    const { paint, base, plate, shown } = body(later, (f) => fell.push(f));
+    expect(shown.show([], mask({ frontBumper: PART.gone }), true)).toEqual([]);
+    expect(shown.busy).toBe(true);
+    expect(paint.geometry).toBe(base);
+    expect(plate.userData.off).toBe(false);
+    later.cuts[0]!();
+    expect(shown.busy).toBe(false);
+    expect(fell.map((f) => f.length)).toEqual([1]);
+    expect(geoArea(paint.geometry) + geoArea(fell[0]![0]!.geometry)).toBeCloseTo(geoArea(base), 3);
+    expect(plate.userData.off).toBe(true);
+    expect(shown.stats.gone).toBe(1);
+    // shown again as it is: nothing more is cut, nothing more falls
+    expect(shown.show([], mask({ frontBumper: PART.gone }), true)).toEqual([]);
+    expect(later.cuts.length).toBe(1);
+    expect(fell.length).toBe(1);
+  });
+
+  it('one cut is asked at a time: an answer to what is no longer wanted is dropped, and all that went meanwhile falls with the newest', () => {
+    const later = new Later('cut');
+    const fell: Shed[][] = [];
+    const { paint, base, shown } = body(later, (f) => fell.push(f));
+    shown.show([], mask({ frontBumper: PART.gone }), true);
+    shown.show([], mask({ frontBumper: PART.gone, doorRight: PART.gone }), true);
+    expect(later.cuts.length).toBe(1);
+    later.cuts[0]!();
+    expect(fell).toEqual([]);
+    expect(paint.geometry).toBe(base);
+    expect(shown.busy).toBe(true);
+    expect(later.cuts.length).toBe(2);
+    later.cuts[1]!();
+    expect(fell.map((f) => f.length)).toEqual([2]);
+    expect(shown.stats.gone).toBe(2);
+    expect(shown.busy).toBe(false);
+  });
+
+  it('repaired while its cut is on the way it is as built, and the cut that comes is too late; gone, it takes no answer and its meshes are dropped', () => {
+    const later = new Later('cut');
+    const fell: Shed[][] = [];
+    const { group, paint, base, plate, shown } = body(later, (f) => fell.push(f));
+    shown.show([], mask({ frontBumper: PART.gone }), true);
+    shown.show([], 0, true);
+    expect(paint.geometry).toBe(base);
+    later.cuts[0]!();
+    expect(paint.geometry).toBe(base);
+    expect(plate.userData.off).toBe(false);
+    expect(group.children.length).toBe(2);
+    expect(fell.flat()).toEqual([]);
+    expect(shown.busy).toBe(false);
+    // hit again, and the car leaves before the cut comes
+    shown.show([], mask({ doorRight: PART.gone }), true);
+    shown.dispose();
+    expect(later.dropped.length).toBe(1);
+    later.cuts[1]!();
+    expect(fell.flat()).toEqual([]);
+  });
+
+  it('dented while a cut it no longer wants is on the way, it is pressed finer when that comes: nothing is left rough', () => {
+    const v = car();
+    const p = v.localToWorld(0.3 * M, (v.def.width / 2) * M);
+    hitDent(v, p.x, p.y, Math.sin(v.angle), -Math.cos(v.angle), 18);
+    const count = (m: THREE.Mesh): number => m.geometry.getAttribute('position').count;
+    const now = body();
+    now.shown.show(v.dents, 0, true);
+    const later = new Later('cut');
+    const b = body(later);
+    // its bumper goes, it is mended, and it is hit again, all before the cut of the bumper comes
+    b.shown.show([], mask({ frontBumper: PART.gone }), true);
+    b.shown.show([], 0, true);
+    b.shown.show(v.dents, 0, true);
+    expect(count(b.paint)).toBe(b.base.getAttribute('position').count);
+    expect(count(b.paint)).toBeLessThan(count(now.paint));
+    later.cuts[0]!();
+    expect(b.shown.busy).toBe(false);
+    expect(count(b.paint)).toBe(count(now.paint));
+  });
+
+  it('a hanging part that is dented hangs pressed roughly at once, then pressed finer, and the view is told of its new mesh', () => {
+    const later = new Later('press');
+    const told: Shed[][] = [];
+    const { group, shown } = body(later, (f) => told.push(f));
+    const v = car();
+    const p = v.localToWorld(0.3 * M, (v.def.width / 2) * M);
+    hitDent(v, p.x, p.y, Math.sin(v.angle), -Math.cos(v.angle), 18);
+    shown.show(v.dents, mask({ doorRight: PART.loose }), true);
+    const hung = (): THREE.Mesh => group.children[group.children.length - 1] as THREE.Mesh;
+    const rough = hung();
+    const count = rough.geometry.getAttribute('position').count;
+    expect(group.children.length).toBe(3);
+    expect(told).toEqual([]);
+    for (const ask of later.asks.splice(0)) ask();
+    expect(group.children.length).toBe(3);
+    expect(hung()).not.toBe(rough);
+    expect(hung().geometry.getAttribute('position').count).toBeGreaterThan(count);
+    expect(told).toEqual([[]]);
+    expect(shown.stats.vertices).toBe(hung().geometry.getAttribute('position').count + (group.children[0] as THREE.Mesh).geometry.getAttribute('position').count);
+  });
+
+  it('hanging parts hang where they hang, however often they are hung again: pressed one after the other, shown again while they wait', () => {
+    const v = car();
+    for (const side of [1, -1]) {
+      const p = v.localToWorld(0.3 * M, side * (v.def.width / 2) * M);
+      hitDent(v, p.x, p.y, side * Math.sin(v.angle), -side * Math.cos(v.angle), 18);
+    }
+    const parts = mask({ doorRight: PART.loose, doorLeft: PART.loose });
+    const box = (group: THREE.Group): number[] => {
+      const g = (group.children[group.children.length - 1] as THREE.Mesh).geometry;
+      g.computeBoundingBox();
+      return [...g.boundingBox!.min.toArray(), ...g.boundingBox!.max.toArray()];
+    };
+    const same = (a: number[], b: number[]): void => a.forEach((x, i) => expect(x).toBeCloseTo(b[i]!, 5));
+    // as the page shows them when it presses at once
+    const now = body();
+    now.shown.show(v.dents, parts, true);
+    const want = box(now.group);
+    const later = new Later('press');
+    const b = body(later);
+    b.shown.show(v.dents, parts, true);
+    expect(later.asks.length).toBeGreaterThan(2);
+    // each answer hangs both doors again
+    while (later.asks.length) later.asks.shift()!();
+    same(box(b.group), want);
+    for (let k = 0; k < 3; k++) b.shown.show(v.dents, parts, true);
+    while (later.asks.length) later.asks.shift()!();
+    same(box(b.group), want);
   });
 
   it('a door that goes takes none of the glass with it, though body and glass are one mesh', () => {

@@ -134,6 +134,8 @@ export class Actors3D {
   beamCount = 0;
   /** Presses the dented bodies off the page's thread. */
   private readonly presser = new DentPresser();
+  /** Views made ready beside the scene: each comes into it when the parts its car lacks are cut out of it. */
+  private readonly coming = new Map<Vehicle, VehicleView>();
   /** The parts knocked off cars, lying on the road. */
   readonly debris = new Debris3D(TOUCH_FIRST ? CAR_PARTS.debris.most.phone : CAR_PARTS.debris.most.computer);
   /** The cars in sight this frame that may kick them along (the first `nkick` of the list). */
@@ -221,10 +223,25 @@ export class Actors3D {
         y = v.ry(alpha);
       const away = !!this.space || !vis(x, y);
       let view3 = this.vehicles.get(v);
+      let coming = this.coming.get(v);
+      // one made for what the car no longer is (burnt and mended, painted twice) is not wanted
+      if (coming && (coming.wreck !== v.wreck || coming.color !== v.color)) {
+        this.coming.delete(v);
+        this.discard(coming);
+        coming = undefined;
+      }
       if (!view3) {
-        // a model is built when its car first comes near, and of those that come together only as many as a frame has time for
-        if (away || !this.mayBuild(v, me)) continue;
-        view3 = this.addVehicle(v);
+        // A model is built when its car first comes near, and of those that come together only as many as a frame has
+        // time for. One with parts off comes into the scene when they are cut out of it, a few frames later
+        // (`DentedBody.busy`): never whole first.
+        if (!coming) {
+          if (away || !this.mayBuild(v, me)) continue;
+          this.coming.set(v, (coming = this.makeVehicle(v)));
+        }
+        // a car someone sits in is never left out
+        if (!this.ready(v, coming) && !this.sat(v, me)) continue;
+        view3 = this.enter(v, coming);
+        coming = undefined;
       }
       if (away) {
         view3.group.visible = false;
@@ -234,14 +251,18 @@ export class Actors3D {
         continue;
       }
       // Its colour and its burnt shell are in its body's corners: a car near that has burnt or was repainted is built
-      // again. Not before what the blast took off it has flown off the car as it was (the damage below shows that
-      // first), and only in a frame that can press its dents into the new body at once.
-      if (
-        (v.wreck !== view3.wreck || v.color !== view3.color) &&
-        (v.dentRev === view3.dentRev || !view3.sheds) &&
-        !(pressed && (v.dents.length > 0 || v.parts !== 0))
-      )
-        view3 = this.rebuildVehicle(v, view3);
+      // again, beside the model that is drawn. Not before what the blast took off it has flown off the car as it was
+      // (the damage below shows that first), and only in a frame that can press its dents into the new body at once.
+      // The new model takes the old one's place when the parts are cut out of both, a few frames later
+      // (`DentedBody.busy`): what the blast took has left the old one, and the burnt shell is never seen whole.
+      if (v.wreck !== view3.wreck || v.color !== view3.color) {
+        if (!coming && (v.dentRev === view3.dentRev || !view3.sheds) && !(pressed && (v.dents.length > 0 || v.parts !== 0))) {
+          this.coming.set(v, (coming = this.makeVehicle(v)));
+          if (coming.dented) pressed = true;
+        }
+        // the old one has shown, and dropped, all its car lost before it goes
+        if (coming && (v.dentRev === view3.dentRev || !view3.sheds) && !view3.dented?.busy && this.ready(v, coming)) view3 = this.rebuildVehicle(v, view3, coming);
+      }
       // ---- what a car near is and where, in the camera's sight or not: its lights reach into sight, what falls
       // off it lies on the road when the player turns round
       const under = stand(v);
@@ -323,6 +344,7 @@ export class Actors3D {
     this.listed.clear();
     for (const v of me.g.vehicles) if (v.alive) this.listed.add(v);
     sweep(this.vehicles, this.listed, (view3) => this.dropVehicle(view3));
+    sweep(this.coming, this.listed, (view3) => this.discard(view3));
 
     this.throwers.begin(me, dt);
     // ---- people
@@ -706,16 +728,41 @@ export class Actors3D {
     return c;
   }
 
-  /** A vehicle's view, built as the vehicle is now and put in the scene. */
-  private addVehicle(v: Vehicle): VehicleView {
+  /**
+   * A vehicle's view built as the vehicle is now, its damage shown, not in the scene yet: it comes in (`enter`) when the
+   * parts it lacks are cut out of it.
+   */
+  private makeVehicle(v: Vehicle): VehicleView {
     const from = performance.now();
     const view3 = buildVehicle(v);
     // heading, then nose up / down, then leaning to a side
     view3.group.rotation.order = 'YZX';
+    // a car first met without a part, or built again without it, drops nothing
+    if (v.dents.length || v.parts) (view3.dented = this.dentable(view3, v)).show(v.dents, v.parts, false);
+    view3.dentRev = v.dentRev;
+    this.building.took(performance.now() - from);
+    return view3;
+  }
+
+  /**
+   * Whether a view made beside the scene may come into it: it shows its car's damage as that is now (a part may have
+   * gone while it waited) and none of its parts is still to be cut out, or it has waited long enough (`BUILD.wait`:
+   * a worker that never answers must not keep a car out of sight).
+   */
+  private ready(v: Vehicle, view3: VehicleView): boolean {
+    if (view3.dentRev !== v.dentRev) {
+      view3.dentRev = v.dentRev;
+      if (v.dents.length || v.parts || view3.dented) (view3.dented ??= this.dentable(view3, v)).show(v.dents, v.parts, false);
+    }
+    return !view3.dented?.busy || ++view3.waited >= BUILD.wait;
+  }
+
+  /** A view that was made ready is the vehicle's from now, and in the scene. */
+  private enter(v: Vehicle, view3: VehicleView): VehicleView {
+    this.coming.delete(v);
     this.group.add(view3.group);
     this.batches.adopt(view3.group, reachOf(v));
     this.vehicles.set(v, view3);
-    this.building.took(performance.now() - from);
     return view3;
   }
 
@@ -726,7 +773,11 @@ export class Actors3D {
    * begins nobody waits.
    */
   private mayBuild(v: Vehicle, me: Slot): boolean {
-    if (this.building.may(me.state !== 'playing')) return true;
+    return this.building.may(me.state !== 'playing') || this.sat(v, me);
+  }
+
+  /** Whether a player sits in the car. */
+  private sat(v: Vehicle, me: Slot): boolean {
     for (const s of me.g.slots) if (s.player.vehicle === v) return true;
     return false;
   }
@@ -738,10 +789,10 @@ export class Actors3D {
     rest(boxes, !boxes.visible);
   }
 
-  /** A vehicle's view built again as the vehicle is now (burnt, repainted), shown as the old one was. */
-  private rebuildVehicle(v: Vehicle, old: VehicleView): VehicleView {
+  /** A view built again as the vehicle is now (burnt, repainted) takes the place of the old one, shown as that was. */
+  private rebuildVehicle(v: Vehicle, old: VehicleView, view3: VehicleView): VehicleView {
     this.dropVehicle(old);
-    const view3 = this.addVehicle(v);
+    this.enter(v, view3);
     // a bike lying on the road stays down
     if (old.bike && view3.bike) {
       view3.bike.shownLean = old.bike.shownLean;
@@ -755,6 +806,11 @@ export class Actors3D {
   private dropVehicle(view3: VehicleView): void {
     this.group.remove(view3.group);
     this.batches.release(view3.group);
+    this.discard(view3);
+  }
+
+  /** A view's own shapes and paint go: one that was drawn, or one that never came into the scene. */
+  private discard(view3: VehicleView): void {
     view3.bodyMat.dispose();
     view3.dented?.dispose();
     disposeMerged(view3.group);
@@ -764,7 +820,11 @@ export class Actors3D {
   private dentable(view3: VehicleView, v: Vehicle): DentedBody {
     const beacons = new Set<THREE.Object3D>([view3.barRed, view3.barBlue].filter((b) => !!b));
     const parts = view3.fit && { fit: view3.fit, flip: v.id % 2 ? 1 : -1 };
-    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts, this.presser);
+    return new DentedBody(view3.group, beacons, [...view3.heads, ...view3.tails, ...view3.plates], view3.dentFit, parts, this.presser, (fell) => {
+      // its parts were cut out after the frame of the knock: what fell is the road's now, and the lamps and plates on it went with it
+      for (const shed of fell) this.debris.add(shed, view3.group, v.vx * S, v.vy * S, v.level);
+      view3.fresh = false;
+    });
   }
 
   /** A car on the real ground: at the mean height under its corners, tilted along the slope. Whether that moved it. */

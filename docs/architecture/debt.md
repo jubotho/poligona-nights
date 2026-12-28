@@ -92,10 +92,11 @@
   crosses over another the wall stays (the terrain holds one deck a spot, so the lower
   one's height is not known there). What we draw under a deck is lit by the hour only: the
   street lamps and the cars' headlights, which light Google's city, do not light it.
-- **Cutting a part off a body is the page's work.** The dents are pressed in a worker, but
-  the parts a crash knocks off are cut out of the body on the page (`DentedBody.recut`), and a
-  car that blows up is cut for the road and then built again as a burnt shell (`buildVehicle`):
-  a frame of about 25 ms each on a slow phone, where a dent alone costs it under 2.
+- **A body that lost a part has twice its triangles.** A part is cut out along the whole
+  plane of each face of its region, across triangles far from it too (`cut.ts`: so that no
+  crack opens when a dent moves them): a family car's 1,164 triangles are 2,442 with its
+  parts off, to draw and to press ever after. The worker makes the cut, so no frame waits
+  for it, but a street of wrecks is drawn at twice its weight.
 - **A car's model is built on the page.** One a frame while someone plays (`BuildPace`), but
   that one is the page's work: 3 ms in the middle, 13 to 16 for a lorry or a sports car (a
   phone's settings, the processor slowed four times). Bodies kept by model and colour, or

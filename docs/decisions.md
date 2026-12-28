@@ -237,6 +237,24 @@ middle, a lorry's 13 to 16, and the worst frames built five and six at once, 37 
 Now a car gets its model when it first comes near, and while someone plays a frame builds
 for 3 ms and leaves the rest to the next frames: the worst frames build one. What one model
 costs is left as it is, and written down as debt.
+Then, of the parts a crash knocks off and of a car that blows up (2026-12-28): "това е
+последното, изследвай". Measured on a phone's settings with the processor slowed four times,
+where a quiet frame is 3 to 4 ms of the page's work, each scene five times: a bumper or a
+door knocked off held its frame 21 ms; a crash that took the bumper, loosened the bonnet and
+dented both, 32; a car going up, two frames running, 33 and 31 (it was cut for the road, then
+built burnt and cut again). The time went to the cut itself (every number of every triangle
+put into a list one at a time), to a weld of every mesh, which only a dent ever uses, and to
+the hanging and falling parts made finer and pressed on the page. The cut and the weld were
+made quicker first (1.8 and 7 times, measured alone and warm, the same soup number for
+number), and in the game it hardly showed: this code runs once a crash, the browser never
+gets to make it fast, and where it runs matters more than how it is written. So the cut is
+the dents' worker's now, and the hanging parts' pressing with it; a part that falls is
+pressed roughly, as it tumbles and then lies flat. The same scenes after: 7 ms for a bumper
+or a door, 12 for the crash, 13 and 7 for the car going up (17 and 9 with dents in it, 12 and
+7 for a sports car), and no frame is missed. A part now leaves its car a few frames after
+the knock. A burnt shell is made beside the scene and takes the car's place when its own
+parts are cut out, a few frames after the blast, so it is never seen whole first; the same
+for a car first met without a part. No real phone was used.
 
 **A computer's player is shown what the game can do.** "хората за десктоп не знаят че с F се
 качваш и слизаш от коли… за телефон хъда вкл действията и там е някак по-ясно… измисли как да

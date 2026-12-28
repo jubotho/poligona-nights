@@ -286,6 +286,24 @@ describe('Architecture', () => {
     for (const ext of SQUEEZED as string[]) expect(kinds.has(ext), `no .${ext} file is served any more: take it out of squeezed.mjs`).toBe(true);
   });
 
+  it("keeps three.js and the page out of what the dents' worker runs: it works a crash out beside the page", () => {
+    // the worker and every module it runs (not those it only takes types from)
+    const seen = new Set<string>();
+    const walk = (file: string): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const m of code(file).matchAll(/^import (?!type )[^'"]*from '([^']+)'/gm)) {
+        const from = m[1]!;
+        expect(from.startsWith('.'), `${file} imports ${from}`).toBe(true);
+        walk(join(file, '..', from).replace(/\\/g, '/') + '.ts');
+      }
+      expect(BROWSER.test(code(file)), `${file} uses the page`).toBe(false);
+    };
+    walk('src/render/three/dentWorker.ts');
+    expect([...seen]).toContain('src/render/three/partCut.ts');
+    expect([...seen]).toContain('src/render/three/dentPress.ts');
+  });
+
   it('lists only exceptions that are still needed', () => {
     const lists: [Record<string, string>, RegExp][] = [[BROWSER_EDGE, BROWSER], [UNSEEDED, RANDOM], [CYRILLIC, CYR], [OVERPASS_FALLBACK, OVERPASS], [MODULE_STATE, /^(export )?let /m]];
     for (const [list, rule] of lists) {
