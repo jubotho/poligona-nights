@@ -11,6 +11,9 @@
  *   the memory and to the end of the file;
  * - the servers on one disk share the file: a name one of them does not know is looked for
  *   in what the others have added since, before the tile is refused.
+ *
+ * The file is only ever added to, in whole names. Should a write be cut short, the next
+ * one fills the broken name up first, so every name after it still lies where it is read.
  */
 import { constants } from 'node:fs';
 import { link, mkdir, open, opendir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
@@ -20,8 +23,6 @@ import { dirname, join } from 'node:path';
 export const NAMES_FILE = '.state/names-1.bin';
 /** Tilesets read at a time while a disk is gone through. */
 const READS = 16;
-/** A file whose length is no whole number of names and has not changed this long was cut short: it is made again. */
-const TORN_MS = 60_000;
 
 /** The tile paths a tileset names (relative to `/v1/3dtiles/`, without their query). */
 export function refsIn(text: string): string[] {
@@ -68,12 +69,21 @@ export class HashSet64 {
 
   /** True when it was not in the set. */
   add(hi: number, lo: number): boolean {
-    if (this.put(hi, lo)) {
-      // never more than seven places in ten taken: a full set is a slow one
-      if (++this.size * 10 > this.cap * 7) this.grow();
-      return true;
-    }
-    return false;
+    if (!this.put(hi, lo)) return false;
+    this.size++;
+    this.room(this.size);
+    return true;
+  }
+
+  /** Places for this many numbers, never more than seven in ten taken: a full set is a slow one. */
+  private room(n: number): void {
+    let cap = this.cap;
+    while (n * 10 > cap * 7) cap *= 2;
+    if (cap === this.cap) return;
+    const old = this.at;
+    this.cap = cap;
+    this.at = new Uint32Array(cap * 2);
+    for (let i = 0; i < old.length; i += 2) if (old[i] !== 0 || old[i + 1] !== 0) this.put(old[i]!, old[i + 1]!);
   }
 
   private put(hi: number, lo: number): boolean {
@@ -88,13 +98,6 @@ export class HashSet64 {
         return true;
       }
     }
-  }
-
-  private grow(): void {
-    const old = this.at;
-    this.cap *= 2;
-    this.at = new Uint32Array(this.cap * 2);
-    for (let i = 0; i < old.length; i += 2) if (old[i] !== 0 || old[i + 1] !== 0) this.put(old[i]!, old[i + 1]!);
   }
 
   /** The numbers as they lie in a file: eight bytes each, little end first; those `skip` has are left out. */
@@ -112,33 +115,50 @@ export class HashSet64 {
     return out.subarray(0, n);
   }
 
-  /** Takes in the whole numbers of a file's bytes. */
+  /**
+   * Takes in the whole numbers of a file's bytes. Room for all of them is made first: they
+   * lie in the order of the set that wrote them, and put in that order into a smaller set
+   * that grows on the way they pile up in its first places, a minute's work for a city.
+   */
   take(bytes: Buffer): void {
+    this.room(this.size + Math.floor(bytes.length / 8));
     for (let i = 0; i + 8 <= bytes.length; i += 8) this.add(bytes.readUInt32LE(i), bytes.readUInt32LE(i + 4));
   }
 }
 
-/** Every tileset under a folder, its text handed over and let go of, a few read at a time. */
-async function eachTileset(dir: string, each: (text: string) => void): Promise<void> {
+/** Gone meanwhile: a tile or a folder that is no longer there is no failure of the disk. */
+const gone = (err: unknown): boolean => (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+
+/**
+ * Every tileset under a folder, its text handed over and let go of, a few read at a time.
+ * False when some of it could not be read: what was found is then not all there is.
+ */
+async function eachTileset(dir: string, each: (text: string) => void): Promise<boolean> {
+  let whole = true;
   let reads: Promise<void>[] = [];
+  const failed = (err: unknown): void => {
+    if (!gone(err)) whole = false;
+  };
   try {
     // a folder of half a million tiles is gone through as it is read, never held as one list
     for await (const d of await opendir(dir)) {
       if (d.name.startsWith('.')) continue;
       const full = join(dir, d.name);
-      if (d.isDirectory()) await eachTileset(full, each);
+      if (d.isDirectory()) whole = (await eachTileset(full, each)) && whole;
       else if (d.name.endsWith('.json')) {
-        reads.push(readFile(full, 'utf8').then(each, () => {}));
+        reads.push(readFile(full, 'utf8').then(each, failed));
         if (reads.length >= READS) {
           await Promise.all(reads);
           reads = [];
         }
       }
     }
-  } catch {
+  } catch (err) {
     // no such folder: no tiles yet
+    failed(err);
   }
   await Promise.all(reads);
+  return whole;
 }
 
 export class TileNames {
@@ -151,10 +171,7 @@ export class TileNames {
   /** Disks gone through by this server: one at the most, and none when the file was there. */
   walks = 0;
 
-  constructor(
-    private readonly dir: string,
-    private readonly now: () => number = Date.now,
-  ) {
+  constructor(private readonly dir: string) {
     this.file = join(dir, NAMES_FILE);
   }
 
@@ -177,14 +194,16 @@ export class TileNames {
 
   /** The tiles a tileset's text names are known from now on, to every server on the disk. */
   async add(text: string): Promise<void> {
-    const refs = refsIn(text);
-    if (!refs.length) return;
+    // hashed before any wait: a name cut out of the text holds all of the text
+    const named: number[] = [];
+    for (const r of refsIn(text)) {
+      hash(r);
+      named.push(HI, LO);
+    }
+    if (!named.length) return;
     const set = await this.ready();
     const fresh: number[] = [];
-    for (const r of refs) {
-      hash(r);
-      if (set.add(HI, LO)) fresh.push(HI, LO);
-    }
+    for (let i = 0; i < named.length; i += 2) if (set.add(named[i]!, named[i + 1]!)) fresh.push(named[i]!, named[i + 1]!);
     if (!fresh.length) return;
     const bytes = Buffer.allocUnsafe(fresh.length * 4);
     for (let i = 0; i < fresh.length; i++) bytes.writeUInt32LE(fresh[i]!, i * 4);
@@ -202,31 +221,28 @@ export class TileNames {
         this.seen = kept.length - (kept.length % 8);
       } else {
         this.walks++;
-        await eachTileset(this.dir, (text) => {
+        const whole = await eachTileset(this.dir, (text) => {
           for (const r of refsIn(text)) {
             hash(r);
             set.add(HI, LO);
           }
         });
-        await this.keep(set).catch(() => {});
+        // a disk that could not all be read leaves no file: the next server goes through it again
+        if (whole) await this.keep(set).catch(() => {});
       }
       return (this.set = set);
     })().finally(() => (this.loading = null));
     return this.loading;
   }
 
-  /** The file's bytes; null when there is none, or it was cut short (it is then taken away). */
+  /** The file's bytes; null when there is none, or nothing in it (a file the machine lost the inside of). */
   private async kept(): Promise<Buffer | null> {
     try {
       const bytes = await readFile(this.file);
-      if (bytes.length % 8 === 0) return bytes;
-      // a name half written: one being added now, or a file cut short long ago
-      if (this.now() - (await stat(this.file)).mtimeMs < TORN_MS) return bytes;
-      await unlink(this.file);
+      return bytes.length ? bytes : null;
     } catch {
-      // none
+      return null;
     }
-    return null;
   }
 
   /**
@@ -237,7 +253,8 @@ export class TileNames {
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     const bytes = set.bytes();
-    await writeFile(tmp, bytes);
+    // on the disk before it is the disk's file: a machine that stops must not leave it empty
+    await writeFile(tmp, bytes, { flush: true });
     try {
       // a link, not a move: it never takes the place of a file that is there
       await link(tmp, this.file);
@@ -260,7 +277,14 @@ export class TileNames {
     try {
       const f = await open(this.file, constants.O_WRONLY | constants.O_APPEND);
       try {
-        await f.write(bytes);
+        // a name cut short before these (a write the disk had no room for) is filled up first
+        const torn = (await f.stat()).size % 8;
+        const all = torn ? Buffer.concat([Buffer.alloc(8 - torn), bytes]) : bytes;
+        for (let at = 0; at < all.length; ) {
+          const { bytesWritten } = await f.write(all, at);
+          if (!bytesWritten) break;
+          at += bytesWritten;
+        }
       } finally {
         await f.close();
       }
@@ -270,8 +294,10 @@ export class TileNames {
   }
 
   /** Takes in what was added to the file since it was last read. */
-  private catchUp(set: HashSet64): Promise<void> {
-    this.catching ??= (async () => {
+  private async catchUp(set: HashSet64): Promise<void> {
+    // one already on its way may have looked before the name was added: another after it
+    while (this.catching) await this.catching;
+    this.catching = (async () => {
       try {
         const size = (await stat(this.file)).size;
         // shorter than what was read: it was made again, so all of it is new
