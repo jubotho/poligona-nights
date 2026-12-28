@@ -119,7 +119,7 @@
   traffic and people are still spawned under a player flying high, its smoke and fire are
   drawn on the ground under it, and a correction of its height from the server jumps (the
   glide is only along the ground: `ox / oy / oa`).
-- **A parachutist comes down as a plane does.** Over a building they are flown over it by
+- **A parachutist, and whoever flies under a bubble of gum, comes down as a plane does.** Over a building they are flown over it by
   its mapped height, and coming down onto one they are pushed out of its footprint at once
   (no roof is landed on). A browser hears of its own player's jump a round trip late (it is
   an intent, as getting out of a car), people of the traffic left in a plane stay in it, and

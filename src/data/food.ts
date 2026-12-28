@@ -17,6 +17,8 @@ export interface BoostDef {
   jump?: number;
   /** Comes down from a jump no faster than this (m/s), under a bubble of gum. */
   sink?: number;
+  /** With the jump held the bubble lifts them (m/s), until it bursts (`BALLOON` in onFoot.ts): the food is gone with it. */
+  lift?: number;
   /** Of a hit's cold, how much gets through. */
   cold?: number;
   /** Thawed at once, and nobody can freeze them while it works. */
@@ -124,9 +126,9 @@ export const FOODS: FoodDef[] = [
     boost: { seconds: 60, says: 'минувачите не те издават', hushes: true }, icon: { shape: 'bag', color: '#2c2c34' },
   },
   {
-    id: 'gum', short: 'летиш с балон', group: 'pantry', name: 'Дъвка', did: 'дъвче дъвка', price: 30,
-    line: 'От онези, с големите балони.',
-    boost: { seconds: 60, says: 'скачаш високо и слизаш бавно с балон', jump: 1.8, sink: 1.1 }, icon: { shape: 'bubble', color: '#ff7ab8' },
+    id: 'gum', short: 'летиш с балон', group: 'pantry', name: 'Дъвка', did: 'дъвче дъвка', price: 100,
+    line: 'От онези, с големите балони. Ама се пукат, да знаеш!',
+    boost: { seconds: 60, says: 'задръж скока и летиш, докато балонът се пукне', jump: 1.8, sink: 1.1, lift: 3 }, icon: { shape: 'bubble', color: '#ff7ab8' },
   },
   // ---- drinks
   {

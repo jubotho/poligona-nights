@@ -1,5 +1,6 @@
 import { TAU } from '../../core/math';
 import { TEXT } from '../../data/text';
+import { floats } from '../../entities/balloon';
 import type { Slot } from '../../game/Slot';
 import { drawItemIcon } from './itemIcons';
 import { UI } from './kit';
@@ -35,17 +36,20 @@ export class FoodHud {
       c.fill();
       drawItemIcon(c, icon, x - r * 0.72, y - r * 0.72, r * 1.44);
     };
+    const up = floats(me.player);
     for (const a of now) {
+      // a bubble holding them in the air: when it bursts nobody knows
+      const secret = up && !!a.food.boost?.lift;
       c.globalAlpha = a.tired ? 0.6 : 1;
       plate(a.food.icon);
       c.beginPath();
-      c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * a.part);
+      c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * (secret ? 1 : a.part));
       // the last seconds blink
-      c.strokeStyle = a.tired ? '#9aa0b4' : a.left < 5 && Math.floor(k.t * 4) % 2 ? '#ffffff' : '#8df09a';
+      c.strokeStyle = a.tired ? '#9aa0b4' : !secret && a.left < 5 && Math.floor(k.t * 4) % 2 ? '#ffffff' : '#8df09a';
       c.lineWidth = 3 * u;
       c.stroke();
       c.globalAlpha = 1;
-      k.text(c, a.tired ? TEXT.food.tired : String(Math.ceil(a.left)), x, y + r + 14 * u, `800 ${12 * u}px ${UI}`, '#ffffff', 'center', true);
+      k.text(c, a.tired ? TEXT.food.tired : secret ? '?' : String(Math.ceil(a.left)), x, y + r + 14 * u, `800 ${12 * u}px ${UI}`, '#ffffff', 'center', true);
       x += step;
     }
     if (!next) return;

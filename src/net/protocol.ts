@@ -136,17 +136,18 @@ export const VF_LEVEL_SHIFT = 17;
 export const NF = { moving: 1, fading: 2, hailsYou: 4, police: 8, running: 16, armed: 32 } as const;
 export const NF_FLING_SHIFT = 6;
 export const NF_LEVEL_SHIFT = 10;
-/** Bits of `PlayerRow` flags; then the phase of a throw and their level (as `NF`). */
-export const PF = { dead: 1, moving: 2, running: 4, bubble: 8 } as const;
+/** Bits of `PlayerRow` flags; then the phase of a throw and their level (as `NF`), and what keeps them in the air (`Air`, two bits). */
+export const PF = { dead: 1, moving: 2, running: 4 } as const;
 export const PF_FLING_SHIFT = 4;
 export const PF_LEVEL_SHIFT = 8;
+export const PF_AIR_SHIFT = 10;
 /** The phase of a throw in a row's flags, from the row's `…_FLING_SHIFT`. */
 export const flingIn = (flags: number, shift: number): number => (flags >> shift) & 15;
 
 /** What only this player is told: their hero, their story, their screen. */
 export interface Me {
-  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId, thrown off a motorbike (`flingCode`), the seconds left of its phase, the level they are on]. */
-  body: [number, number, number, number, number, number, number, number, number, number, number, number];
+  /** Their hero: [id, x, y, angle, vx, vy, z, vz, vehicleId, thrown off a motorbike (`flingCode`), the seconds left of its phase, the level they are on, what keeps them in the air (`Air`)]. */
+  body: [number, number, number, number, number, number, number, number, number, number, number, number, number];
   /** [health, dead, deadTime, hurtFlash, invuln, cash]. */
   life: [number, number, number, number, number, number];
   /** Their frost: [ice (`iceCode`), seconds no freeze can take them], and the thrower in hand: [id, its load]. */

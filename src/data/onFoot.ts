@@ -39,3 +39,26 @@ export const PARACHUTE = {
   /** The canopy as it is drawn: how wide, how high over the feet. */
   canopy: { radius: 3, over: 4.6 },
 };
+
+/**
+ * Flying under a bubble of gum (`entities/balloon.ts`; the gum itself: `lift` and `sink` of its
+ * boost in `food.ts`): the jump held, it lifts the hero until it bursts. Metres and seconds.
+ */
+export const BALLOON = {
+  /** It bursts after a time in the air between these, drawn anew for every gum (s); on the ground that time stands still. */
+  bursts: { min: 5, max: 60 },
+  /** So long before, it swells, trembles and creaks (s). */
+  strain: 1,
+  /** No higher than this over the ground, and slower over the last `ease` metres to it. */
+  ceiling: 40,
+  ease: 5,
+  /** How quickly it takes up the climb, and brakes a fall (m/s²). */
+  pull: 14,
+  /** Let go, it comes down twice as fast from this high, three times from twice as high. */
+  quicker: 15,
+  /** Burst: the fall is braked to `land` m/s at the ground, and by `brake` m/s more for each metre over it. */
+  land: 6,
+  brake: 1.2,
+  /** Coming down so fast after a burst, they tumble and get up (m/s). */
+  tumble: 5.9,
+};

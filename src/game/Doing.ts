@@ -1,4 +1,5 @@
 import type { Doing, Has, Shown } from '../data/doing';
+import { AIR } from '../entities/balloon';
 import { airborne } from '../entities/flight';
 import { aloft } from '../entities/parachute';
 import type { Slot } from './Slot';
@@ -37,6 +38,10 @@ export function has(s: Slot, what: Has): boolean {
       return !!v && airborne(v);
     case 'aloft':
       return !s.player.vehicle && aloft(s.player);
+    case 'chute':
+      return !s.player.vehicle && aloft(s.player) && s.player.air === AIR.free;
+    case 'bubble':
+      return !s.player.vehicle && s.player.boost.lift > 0 && s.player.indoor === '';
     case 'arms':
       return s.arsenal.owned.length > 1;
     case 'cup':

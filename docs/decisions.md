@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-28
 
+**A gum flies while the jump is held, and bursts when it likes.** The owner: "искам дъвката докато
+натискаш спейсър да можеш да летиш с нея, но тя да се пука на рандом между 5 секунди и 1 минута",
+and yes to the rest as proposed by Claude: the time runs only in the air; a second before the
+burst the bubble swells and creaks; after it they fall, what is left of the gum brakes them, and
+they tumble and get up unhurt; no higher than 40 m (over most blocks); a gum costs 100, not 30,
+since it is a way out of a chase. Landing on roofs is a task of its own, not begun.
+
 **Every task is written in the Discord.** The owner: "всичко ново се пише в discord канала",
 and then "това трябва да важи за абсолютно всяка една нова задача". What was built the same day
 does it (*The game has a Discord*, below): every version's `Ново:` lines go into `#новини`

@@ -1,7 +1,9 @@
 import { M, clamp } from '../core/math';
 import { EATING, FOOD_BY_ID, FOODS, LEFTOVERS } from '../data/food';
 import type { BoostDef, FoodDef } from '../data/food';
+import { BALLOON } from '../data/onFoot';
 import { TEXT } from '../data/text';
+import { AIR, floats } from '../entities/balloon';
 import { aloft } from '../entities/parachute';
 import type { Slot } from './Slot';
 
@@ -9,6 +11,9 @@ import type { Slot } from './Slot';
 export interface Eaten {
   id: string;
   left: number;
+  /** A gum: how long it has been a bubble in the air, and when it bursts (s; drawn as it first flies). */
+  flown?: number;
+  bursts?: number;
 }
 
 /** One at work, for the screen: what is left of it (s, and 0..1); `tired`: the slump after it. */
@@ -51,8 +56,6 @@ export class Eating {
   private toldLeft = 0;
   /** Until the next bite (s, `EATING.pause`). */
   private wait = 0;
-  /** Another player's, as told: in the air under a bubble of gum. */
-  private bubbleTold = false;
 
   constructor(private readonly s: Slot) {}
 
@@ -81,11 +84,6 @@ export class Eating {
     });
   }
 
-  /** In the air under a bubble of gum. */
-  get bubble(): boolean {
-    return this.bubbleTold || (Number.isFinite(this.s.player.boost.sink) && this.s.player.airborne && !aloft(this.s.player));
-  }
-
   /** One of these can be eaten now, and why not. */
   private refusal(d: FoodDef): string {
     const s = this.s,
@@ -94,6 +92,8 @@ export class Eating {
     if (d.drops) return p.indoor || aloft(p) || p.vehicle?.flight || p.frost.frozen > 0 || (p.vehicle && !s.driving) ? TEXT.food.peelOutside : '';
     // in freeze tag only a teammate thaws
     if (d.boost?.thaws && s.tagTeam) return TEXT.food.notNow;
+    // one gum, one bubble: a new one would start the time of the one in the air anew
+    if (d.boost?.lift && p.airborne) return TEXT.food.inAir;
     if (p.frost.frozen > 0 && !d.boost?.thaws) return TEXT.food.frozen;
     if (!d.boost && p.health >= p.maxHealth) return TEXT.food.full;
     return '';
@@ -188,10 +188,32 @@ export class Eating {
     this.wait = Math.max(0, this.wait - dt);
     if (this.toldLeft > 0 && (this.toldLeft -= dt) <= 0) this.told = '';
     if (!this.active.length) return;
-    for (const a of this.active) a.left -= dt;
+    for (const a of this.active) if (!this.fly(a, dt)) a.left -= dt;
     this.active = this.active.filter((a) => a.left > 0);
     this.apply();
     if (this.now.regen && !this.s.player.dead) this.s.player.heal(this.now.regen * dt);
+  }
+
+  /**
+   * A gum whose bubble holds them in the air: the time it has there runs, not the time it is
+   * chewed, and at the end of it the bubble bursts. When that is, nobody is told before.
+   */
+  private fly(a: Eaten, dt: number): boolean {
+    const s = this.s,
+      p = s.player;
+    if (!floats(p) || p.indoor !== '' || !FOOD_BY_ID.get(a.id)?.boost?.lift) return false;
+    a.bursts ??= s.g.rng.range(BALLOON.bursts.min, BALLOON.bursts.max);
+    a.flown = (a.flown ?? 0) + dt;
+    if (a.flown >= a.bursts) {
+      a.left = 0;
+      p.air = AIR.burst;
+      s.g.audio.burst(p.x, p.y);
+      s.messages.notify(TEXT.food.burst, '#ff7ab8');
+    } else if (a.flown >= a.bursts - BALLOON.strain && p.air !== AIR.strain) {
+      p.air = AIR.strain;
+      s.g.audio.creak(p.x, p.y);
+    }
+    return true;
   }
 
   /** What all of it does together, for the systems that ask (`now`) and for the hero's legs (`Player.boost`). */
@@ -200,7 +222,8 @@ export class Eating {
     let run = 1,
       slow = 1,
       jump = 1,
-      sink = Infinity;
+      sink = Infinity,
+      lift = 0;
     const e: Effects = { ...NOTHING };
     for (const a of this.active) {
       const b = FOOD_BY_ID.get(a.id)?.boost;
@@ -212,6 +235,7 @@ export class Eating {
       run = Math.max(run, b.run ?? 1);
       jump = Math.max(jump, b.jump ?? 1);
       sink = Math.min(sink, b.sink ?? Infinity);
+      lift = Math.max(lift, b.lift ?? 0);
       e.cold = Math.min(e.cold, b.cold ?? 1);
       e.throws = Math.max(e.throws, b.throws ?? 1);
       e.most = Math.min(e.most, b.most ?? Infinity);
@@ -223,6 +247,7 @@ export class Eating {
     move.run = run * slow;
     move.jump = jump;
     move.sink = sink;
+    move.lift = lift;
     this.now = this.active.length ? e : NOTHING;
   }
 
@@ -234,8 +259,7 @@ export class Eating {
   }
 
   /** A browser: another player's, what the others may see of it. */
-  toldOf(ate: string, bubble: boolean): void {
+  toldOf(ate: string): void {
     this.told = ate;
-    this.bubbleTold = bubble;
   }
 }

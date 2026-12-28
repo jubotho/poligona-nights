@@ -36,10 +36,11 @@ export const KEY_HINTS: KeyHintDef[] = [
   { id: 'act', keys: ['F'], text: '', context: true, modes: ['foot'], needs: ['prompt'], unless: ['aloft'], main: true, glow: true },
   { id: 'warm', keys: ['G'], text: 'Изпий горещия шоколад', modes: ['foot'], needs: ['cup'], main: true, glow: true },
   { id: 'eat', keys: ['X'], text: 'Хапни нещо от чантата', modes: ['foot', 'car'], needs: ['food'], unless: ['aloft'] },
-  { id: 'chute', keys: ['W', 'A', 'S', 'D'], text: 'Насочвай парашута', modes: ['foot'], needs: ['aloft'], main: true },
+  { id: 'chute', keys: ['W', 'A', 'S', 'D'], text: 'Насочвай парашута', modes: ['foot'], needs: ['chute'], main: true },
+  { id: 'float', keys: ['Интервал'], text: 'Задръж: балонът те вдига', modes: ['foot'], needs: ['bubble'], main: true, glow: true },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Ходи', modes: ['foot'], unless: ['aloft'] },
   { id: 'run', keys: ['Shift'], text: 'Тичай', modes: ['foot'], unless: ['aloft'] },
-  { id: 'jump', keys: ['Интервал'], text: 'Скочи', modes: ['foot'], unless: ['aloft'] },
+  { id: 'jump', keys: ['Интервал'], text: 'Скочи', modes: ['foot'], unless: ['aloft', 'bubble'] },
   { id: 'throw', keys: ['Ляв бутон'], text: 'Лед натам, накъдето гледаш', modes: ['foot'], unless: ['aloft', 'indoor'] },
   { id: 'arm', keys: ['Q'], text: 'Смени леда в ръката', modes: ['foot'], needs: ['arms'], unless: ['aloft'] },
 
@@ -126,6 +127,11 @@ export const TIPS: TipDef[] = [
     id: 'cocoa', kind: 'how', modes: ['foot'], needs: ['cup'], urgent: true,
     text: 'Студено ти е! [G] изпива горещия шоколад и те размразява на мига.',
     touch: 'Студено ти е! Бутонът ШОКОЛАД те размразява на мига.',
+  },
+  {
+    id: 'bubble', kind: 'how', modes: ['foot'], needs: ['bubble'], urgent: true,
+    text: 'Задръж [Интервал] и балонът от дъвка те вдига. Пуснеш ли, слизаш бавно. Кога ще се пукне, никой не знае!',
+    touch: 'Задръж СКОК и балонът от дъвка те вдига. Пуснеш ли, слизаш бавно. Кога ще се пукне, никой не знае!',
   },
   {
     id: 'hose', kind: 'how', modes: ['car'], needs: ['hose'],

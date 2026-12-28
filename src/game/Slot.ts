@@ -313,7 +313,7 @@ export class Slot {
     } else {
       // out of the action (the menu; paused, on the map or taking a picture in a shared world): the hero stands, the car brakes to a stop
       p.moveX = p.moveY = 0;
-      p.wantFire = false;
+      p.wantFire = p.wantRise = false;
       const v = this.driving;
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;

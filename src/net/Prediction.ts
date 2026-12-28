@@ -1,4 +1,5 @@
 import { M, angleDiff } from '../core/math';
+import { airOf } from '../entities/balloon';
 import { flingOf } from '../entities/Fling';
 import { sameLevel } from '../entities/flight';
 import { NET } from '../data/net';
@@ -21,6 +22,7 @@ interface Done {
   moveY: number;
   run: boolean;
   jump: boolean;
+  rise: boolean;
   aimX: number;
   aimY: number;
 }
@@ -112,6 +114,7 @@ export class Prediction {
       moveY: p.moveY,
       run: p.wantRun,
       jump: p.wantJump,
+      rise: p.wantRise,
       aimX: p.aimX,
       aimY: p.aimY,
     });
@@ -152,6 +155,7 @@ export class Prediction {
       p.vz = vz;
       p.pz = pz;
       p.level = snap.me.body[11] ?? 0;
+      p.air = airOf(snap.me.body[12]);
       // thrown off a motorbike: the throw goes on from the server's word too
       p.fling = flingOf(snap.me.body[9], snap.me.body[10]);
     }
@@ -161,6 +165,7 @@ export class Prediction {
     if (late) this.done.length = 0;
     const walk = p.walkPhase,
       jumping = p.wantJump,
+      rising = p.wantRise,
       aimX = p.aimX,
       aimY = p.aimY;
     const counters: Counters[] = this.group.map((v) => ({ v, rpm: v.rpm, gear: v.gear, impactCooldown: v.impactCooldown, hornTimer: v.hornTimer }));
@@ -171,12 +176,14 @@ export class Prediction {
       p.moveY = d.moveY;
       p.wantRun = d.run;
       p.wantJump = d.jump;
+      p.wantRise = d.rise;
       p.aimX = d.aimX;
       p.aimY = d.aimY;
       this.advance(dt, null);
     }
     p.walkPhase = walk;
     p.wantJump = jumping; // a jump asked for since the last step is still to come
+    p.wantRise = rising;
     p.aimX = aimX; // where they aim now, not a step ago: the crosshair goes by it
     p.aimY = aimY;
     for (const c of counters) {

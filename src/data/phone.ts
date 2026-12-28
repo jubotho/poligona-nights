@@ -24,6 +24,8 @@ export interface TouchButtonDef {
   standing?: Action;
   /** Held while a finger is on it (gas, steering); otherwise pressed once when touched. */
   hold?: boolean;
+  /** Held, it is a press as the finger lands too (a jump, held on under a bubble of gum). */
+  press?: boolean;
   modes: TouchMode[];
   /** Shown only when there is something to do here; it then reads what (the [F] prompt). */
   context?: boolean;
@@ -67,7 +69,7 @@ export const TOUCH_BUTTONS: TouchButtonDef[] = [
 
   // ---- on foot: the stick under the left thumb (TOUCH_STICK), the right one acts
   { id: 'act', action: 'interact', modes: ['foot'], context: true, label: '', from: 'br', x: 0.33, y: 0.44, w: 0.6, h: 0.17, color: '#28e0ff', solid: true },
-  { id: 'jump', action: 'action', modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
+  { id: 'jump', action: 'action', hold: true, press: true, modes: ['foot'], label: 'СКОК', from: 'br', x: 0.15, y: 0.17, w: 0.21, h: 0.21, color: '#ff2e88' },
   // frost: snowballs (later the blaster in hand) go where the view looks, held to keep throwing
   { id: 'fire', action: 'fire', hold: true, modes: ['foot'], label: 'ЛЕД', from: 'br', x: 0.39, y: 0.17, w: 0.2, h: 0.2, color: '#bfe8ff', solid: true },
   // a cup of cocoa, while cold or frozen and there is one
@@ -145,7 +147,7 @@ export const TOUCH_HELP: [string, string][] = [
   ['ВОДА', 'Пожарната пръска натам, накъдето гледаш'],
   ['СЛЕЗ', 'Оранжевият бутон вдясно'],
   ['Ляв палец', 'Ходене пеша · до края: тичане'],
-  ['СКОК', 'Подскок'],
+  ['СКОК', 'Подскок · с дъвка: задръж и летиш'],
   ['Влачене', 'Оглеждане'],
   ['Малката карта', 'Докосни: картата (влачи, щипни, докосни = точка)'],
   ['❚❚ · 📷', 'Пауза · фото режим: снимай'],

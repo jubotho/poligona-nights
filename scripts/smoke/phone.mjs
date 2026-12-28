@@ -325,6 +325,25 @@ export async function phoneChecks(run) {
   const ate = await pg(() => window.__me.eating.active.map((a) => a.id).join());
   check('phone: ХАПНИ eats what is in the bag', ate === 'apple', ate);
   await pg(() => window.__me.eating.reset());
+
+  // ---- a gum: СКОК held flies under its bubble, let go comes down (when it bursts is no matter here: not before that)
+  await pg(() => {
+    const me = window.__me;
+    me.inventory.add('gum');
+    me.eating.eat('gum');
+    me.eating.active[0].bursts = 55;
+  });
+  await finger('touchStart', [{ ...(await button('jump')), id: 46 }]);
+  await wait(() => window.__me.player.z > 5 * 14, 8000);
+  await phone.screenshot({ path: `${outDir}/13c-phone-gum.jpg`, type: 'jpeg', quality: 80 });
+  const flying = await pg(() => ({ z: window.__me.player.z / 14, air: window.__me.player.air }));
+  await finger('touchEnd', []);
+  await wait(() => window.__me.player.vz < 0, 3000);
+  const sinks = await pg(() => window.__me.player.vz < 0);
+  await pg(() => window.__me.eating.active.forEach((a) => (a.bursts = 0)));
+  await wait(() => window.__me.player.z === 0 && !window.__me.player.fling, 12000);
+  const down = await pg(() => ({ z: window.__me.player.z, air: window.__me.player.air, chewing: window.__me.eating.active.length, whole: window.__me.player.health === window.__me.player.maxHealth }));
+  check('phone: with a gum СКОК held flies, let go comes down, and after the burst they land unhurt', flying.z > 5 && flying.air === 1 && sinks && down.z === 0 && down.air === 0 && down.chewing === 0 && down.whole, JSON.stringify({ flying, sinks, down }));
   await shut(ctx);
 }
 

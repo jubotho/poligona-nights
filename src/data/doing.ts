@@ -17,7 +17,8 @@ export const PLAYING: readonly Doing[] = ['car', 'plane', 'ride', 'foot'];
  * - `hose`, `radio`, `siren`: the vehicle they drive has a water cannon, a radio, a siren;
  * - `bike`: they ride a motorbike;
  * - `airborne`: the plane they fly is off the ground;
- * - `aloft`: they hang under a parachute;
+ * - `aloft`: they are up in the air on foot, `chute`: and it is a parachute they hang under;
+ * - `bubble`: they chew a gum, so a held jump lifts them;
  * - `arms`: they own more than one thrower of frost; `cup`: they are cold and carry a cup to drink;
  * - `food`: they carry something to eat that would help now;
  * - `sight`: a monument they have not photographed is near;
@@ -26,7 +27,7 @@ export const PLAYING: readonly Doing[] = ['car', 'plane', 'ride', 'foot'];
  *   leads to someone with a job for them;
  * - `alone`: they play alone (automated runs), `shared`: in the shared world.
  */
-export type Has = 'prompt' | 'hose' | 'radio' | 'siren' | 'bike' | 'airborne' | 'aloft' | 'arms' | 'cup' | 'food' | 'sight' | 'wanted' | 'indoor' | 'ringing' | 'hailed' | 'alone' | 'shared';
+export type Has = 'prompt' | 'hose' | 'radio' | 'siren' | 'bike' | 'airborne' | 'aloft' | 'chute' | 'bubble' | 'arms' | 'cup' | 'food' | 'sight' | 'wanted' | 'indoor' | 'ringing' | 'hailed' | 'alone' | 'shared';
 
 /** When a button, a key or a tip shows: while doing one of `modes`, with all of `needs` and none of `unless`. */
 export interface Shown {

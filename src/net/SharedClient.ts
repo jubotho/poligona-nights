@@ -113,6 +113,7 @@ export class SharedClient {
     else {
       // as the server has it (`Slot.drive`): out of the action the hero stands, the car brakes
       p.moveX = p.moveY = 0;
+      p.wantRise = false;
       const v = s.driving;
       if (v) {
         v.input.throttle = v.input.steer = v.input.pitch = 0;

@@ -1,5 +1,7 @@
 import { M, angleLerp, clamp, damp, lerp } from '../core/math';
 import { ON_FOOT, PARACHUTE } from '../data/onFoot';
+import { AIR, stepBalloon } from './balloon';
+import type { Air } from './balloon';
 import { Entity } from './Entity';
 import { stepFling } from './Fling';
 import { newFrost, pace, stepFrost } from './frost';
@@ -33,6 +35,8 @@ export class Player extends Entity {
   wantRun = false;
   /** Jump at the next step (a press of Space / СКОК). */
   wantJump = false;
+  /** The jump is held: a bubble of gum lifts them while it is. */
+  wantRise = false;
   /** The trigger of the thrower in hand is held (`game/Arsenal.ts` fires it in the world's step). */
   wantFire = false;
   /** How cold they are: frost slows, a freeze holds them still (entities/frost.ts). */
@@ -42,14 +46,17 @@ export class Player extends Entity {
 
   /**
    * What they ate does to how they move (`game/Eating.ts` writes it, in a browser too, so that
-   * it moves its own hero on the same): the pace, a jump's height, the fastest they come down (m/s).
+   * it moves its own hero on the same): the pace, a jump's height, the fastest they come down and how fast
+   * a held jump lifts them (m/s; 0: not at all).
    */
-  readonly boost = { run: 1, jump: 1, sink: Infinity };
+  readonly boost = { run: 1, jump: 1, sink: Infinity, lift: 0 };
 
   /** Height of the feet above the ground (world units) and its speed, while in a jump. */
   z = 0;
   vz = 0;
   pz = 0;
+  /** What keeps them up there (entities/balloon.ts). */
+  air: Air = AIR.free;
   /** Thrown off a motorbike: flying, sliding, lying, getting up (entities/Fling.ts); nobody steers them meanwhile. */
   fling: Fling | null = null;
   /** Seconds of invulnerability left (respawn). */
@@ -79,6 +86,7 @@ export class Player extends Entity {
   override place(x: number, y: number, angle = this.angle): void {
     super.place(x, y, angle);
     this.z = this.pz = this.vz = 0;
+    this.air = AIR.free;
     this.fling = null;
   }
 
@@ -114,6 +122,7 @@ export class Player extends Entity {
 
     if (this.dead || this.vehicle) {
       this.z = this.vz = 0;
+      this.air = AIR.free;
       this.wantJump = false;
     }
     if (this.dead) {
@@ -136,7 +145,10 @@ export class Player extends Entity {
       if (this.airborne || this.vz > 0) {
         this.z += this.vz * dt;
         this.vz -= ON_FOOT.gravity * M * dt;
-        if (this.z <= 0) this.z = this.vz = 0;
+        if (this.z <= 0) {
+          this.z = this.vz = 0;
+          this.air = AIR.free;
+        }
       }
       return;
     }
@@ -160,7 +172,13 @@ export class Player extends Entity {
     this.wantJump = false;
     // out of a plane: falling free, then under the canopy (entities/parachute.ts)
     const drop = aloft(this);
-    if (this.airborne || this.vz > 0) {
+    // a gum in the mouth: its bubble takes over from the jump, and is gone in the air with the gum
+    if (this.boost.lift > 0) {
+      if (this.air === AIR.free && !drop && (this.airborne || this.vz > 0)) this.air = AIR.gum;
+    } else if (this.air !== AIR.free) this.air = AIR.burst;
+    if (this.air !== AIR.free) {
+      if (stepBalloon(this, dt, this.wantRise && this.indoor === '', this.boost.lift, this.boost.sink)) this.fling = { phase: 'slide', left: 0 };
+    } else if (this.airborne || this.vz > 0) {
       this.z += this.vz * dt;
       this.vz -= ON_FOOT.gravity * M * dt;
       holdFall(this, dt);
@@ -169,7 +187,7 @@ export class Player extends Entity {
     }
 
     // in the air the hero keeps going the way they jumped, steering only a little
-    const speed = (drop ? PARACHUTE.glide : (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * this.boost.run) * M * pace(this.frost);
+    const speed = (drop && this.air === AIR.free ? PARACHUTE.glide : (this.wantRun ? ON_FOOT.run : ON_FOOT.walk) * this.boost.run) * M * pace(this.frost);
     const grip = this.airborne ? ON_FOOT.airControl : 16;
     this.vx = damp(this.vx, mx * speed, grip, dt);
     this.vy = damp(this.vy, my * speed, grip, dt);

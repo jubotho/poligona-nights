@@ -165,6 +165,8 @@ export class Interaction {
     const s = this.s;
     const g = s.g;
     const p = s.player;
+    // from up in the air nothing on the street is reached
+    if (!p.vehicle && aloft(p)) return;
     const body = s.focus();
     for (const pk of g.pickups) {
       if (!pk.active || !openTo(pk, s)) continue;
