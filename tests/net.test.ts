@@ -16,12 +16,14 @@ import { TEXT } from '../src/data/text';
 import { nextStation } from '../src/core/radioDial';
 import { VEHICLE_WORDS, plain } from '../src/data/policeRadio';
 import { ON_AIR, STATION_BY_ID } from '../src/data/radio';
+import { SHOPS } from '../src/data/shops';
 import { playIntent } from '../src/game/Intents';
 import type { Intent } from '../src/game/Intents';
 import { Game } from '../src/Game';
 import type { Snapshot, StepCmd } from '../src/net/protocol';
 import { clearDents } from '../src/systems/Dents';
 import { blowParts, clearParts } from '../src/systems/CarParts';
+import { shopDialogId } from '../src/systems/shopDialog';
 import { Pacing } from '../src/net/Pacing';
 import { Seat, cleanName, freeName } from '../src/net/Seat';
 import { Collector } from '../server/collector';
@@ -175,6 +177,34 @@ describe('the shared world', () => {
     expect(() => run(g, [a], 2, [['up']])).not.toThrow();
     expect(a.slot!.flags).toEqual({});
     expect(a.slot!.stats).toEqual({ n: expect.any(Object), best: expect.any(Object), seen: expect.any(Object) });
+  });
+
+  it('every answer on a shop\'s shelf reaches the server: the last thing there is asked for, goodbye closes it', () => {
+    const g = sharedWorld();
+    const a = new Seat();
+    a.join(g, 'Ана', null, false, new Set());
+    const me = a.slot!;
+    let seq = 1;
+    const answer = (i: number): void => {
+      a.receive(g, { t: 'cmd', seq, steps: [step([])], intents: [[seq, { do: 'choose', i }]] });
+      seq++;
+      a.beforeStep();
+      g.step(1 / 60);
+      a.afterStep();
+    };
+    for (const shop of SHOPS) {
+      me.dialog.start(shopDialogId(shop.id));
+      const { choices } = me.dialog;
+      // no such answer: nothing happens
+      answer(choices.length);
+      expect(me.dialog.nodeId, shop.id).toBe('hello');
+      // with no money the seller says so of the very last thing too, and the shelf stays
+      me.player.cash = 0;
+      answer(choices.map((c) => !!c.price).lastIndexOf(true));
+      expect(me.dialog.nodeId, shop.id).toMatch(/^poor_/);
+      answer(choices.length - 1);
+      expect(me.dialog.active, `${shop.id}: goodbye, answer ${choices.length}`).toBe(false);
+    }
   });
 
   it('a page that goes quiet lets go of its keys: the car rolls to a stop', () => {

@@ -75,7 +75,8 @@ export function isIntent(it: unknown): it is Intent {
     case 'icePlay':
       return typeof o.on === 'boolean';
     case 'choose':
-      return Number.isInteger(o.i) && (o.i as number) >= 0 && (o.i as number) < 12;
+      // how many answers there are only the conversation knows (a shop's shelf has over twenty): it refuses one it has not
+      return Number.isInteger(o.i) && (o.i as number) >= 0;
     case 'waypoint':
       return finite(o.x, o.y, o.r) && (o.r as number) >= 0 && (o.r as number) < 2000 * M;
     case 'halt':
