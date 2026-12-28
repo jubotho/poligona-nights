@@ -1,5 +1,6 @@
 import { FIRST_THROWER, FROST, GEAR, getThrower, isThrower } from '../data/frost';
 import { pace } from '../entities/frost';
+import { aloft } from '../entities/parachute';
 import { TEXT } from '../data/text';
 import type { ThrowerDef } from '../data/frost';
 import { aimOf, handOf } from './aiming';
@@ -123,11 +124,11 @@ export class Arsenal {
     return this.loads[d.id] ?? d.load;
   }
 
-  /** They could throw now: on foot in the street, free to act (what their load holds aside). */
+  /** They could throw now: on foot in the street (not up in the air over it), free to act (what their load holds aside). */
   get ready(): boolean {
     const s = this.s,
       p = s.player;
-    return s.state === 'playing' && !s.halted && !s.dialog.active && !p.vehicle && !p.dead && !p.fling && p.indoor === '' && p.frost.frozen <= 0;
+    return s.state === 'playing' && !s.halted && !s.dialog.active && !p.vehicle && !p.dead && !p.fling && p.indoor === '' && p.frost.frozen <= 0 && !aloft(p);
   }
 
   /** One step of the world: reload, and fire while the trigger is held. */

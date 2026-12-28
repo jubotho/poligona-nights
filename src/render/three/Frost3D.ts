@@ -6,6 +6,7 @@ import type { Frost } from '../../entities/frost';
 import type { Game } from '../../Game';
 import type { Slot } from '../../game/Slot';
 import type { Actors3D } from './Actors3D';
+import { Bubbles3D } from './Bubbles3D';
 import { inHand } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
 import { S } from './util';
@@ -37,6 +38,7 @@ export class Frost3D {
   /** A blaster in a hero's hand: its body of ice and glass, and the glow at its muzzle and in its tank. */
   private readonly bodies: THREE.InstancedMesh;
   private readonly glows: THREE.InstancedMesh;
+  private readonly bubbles = new Bubbles3D();
   private readonly at = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
   private readonly top = new THREE.Vector3();
@@ -49,8 +51,8 @@ export class Frost3D {
 
   /** `actors`: whose hands hold and throw it. */
   constructor(private readonly actors: Actors3D) {
-    // round enough to be looked at in the hand
-    const ball = new THREE.IcosahedronGeometry(1, 3);
+    // round enough to be looked at in the hand, and as a bubble of gum before the camera
+    const ball = new THREE.IcosahedronGeometry(1, 5);
     const ballMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#56708a' });
     this.balls = new THREE.InstancedMesh(ball, ballMat, SHOTS);
     this.balls.setColorAt(0, this.c.set('#ffffff'));
@@ -225,15 +227,10 @@ export class Frost3D {
       actors.palm(h, s, r, this.p);
       ball(r, h.def.color);
     }
-    // a bubble of gum before the mouth of whoever floats down under it (not before the viewer's own eyes)
-    for (const o of g.slots) {
-      const p = o.player;
-      if (n >= SHOTS || !o.eating.bubble || p.dead || p.vehicle || p.indoor !== space || (o === me && actors.eyes)) continue;
-      const x = p.rx(alpha) * S,
-        z = p.ry(alpha) * S;
-      this.p.set(x + Math.cos(p.angle) * 0.3, on(p.level)(x, z) + p.rz(alpha) * S + 1.62, z + Math.sin(p.angle) * 0.3);
-      ball(0.2 + 0.02 * Math.sin(time * 7 + p.id), '#ff7ab8');
-    }
+    // the bubbles of gum: round and few, so they go with the balls in one draw call
+    this.bubbles.sync(me, !!actors.eyes, alpha, time, on, space, this.p, (r, color) => {
+      if (n < SHOTS) ball(r, color);
+    });
     this.balls.count = n;
     this.balls.visible = n > 0;
     if (n) {

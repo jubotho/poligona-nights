@@ -9,7 +9,7 @@ import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { r1, r3 } from './round';
 import { vehicleRow } from './vehicleRow';
-import { NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT } from './protocol';
+import { NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_AIR_SHIFT, PF_FLING_SHIFT, PF_LEVEL_SHIFT } from './protocol';
 import { wearWord } from '../data/clothes';
 import type { Wear } from '../data/clothes';
 import type { BurstRow, DentRow, Me, NpcNew, NpcRow, PickupRow, PlayerRow, IceRow, ShotRow, Snapshot, VehicleNew, VehicleRow, WhoRow } from './protocol';
@@ -107,7 +107,7 @@ export class Snapshots {
     for (const o of g.slots) {
       if (o === s || o.state === 'menu') continue;
       const h = o.player;
-      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (o.eating.bubble ? PF.bubble : 0) | (h.level << PF_LEVEL_SHIFT) | (flingCode(h.fling) << PF_FLING_SHIFT);
+      const flags = (h.dead ? PF.dead : 0) | (h.moving ? PF.moving : 0) | (h.wantRun ? PF.running : 0) | (h.air << PF_AIR_SHIFT) | (h.level << PF_LEVEL_SHIFT) | (flingCode(h.fling) << PF_FLING_SHIFT);
       p.push([o.id, h.id, o.name, r1(h.x), r1(h.y), r3(h.angle), r1(h.z), h.vehicle?.id ?? 0, flags, h.indoor, iceCode(h.frost), o.icePlay ? 1 : 0, o.arsenal.held, o.tagTeam, o.eating.told]);
       here.add(o.id);
       const told = this.whoTold.get(o.id);
@@ -218,12 +218,12 @@ export class Snapshots {
     const m = s.messages;
     const now = g.uiTime;
     const me: Me = {
-      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0), h.level],
+      body: [h.id, r1(h.x), r1(h.y), r3(h.angle), r1(h.vx), r1(h.vy), r1(h.z), r1(h.vz), h.vehicle?.id ?? 0, flingCode(h.fling), r3(h.fling?.left ?? 0), h.level, h.air],
       life: [Math.round(h.health), h.dead ? 1 : 0, r3(h.deadTime), r3(h.hurtFlash), r3(h.invuln), h.cash],
       frost: [iceCode(h.frost), r3(h.frost.immune)],
       arms: [s.arsenal.held, s.arsenal.load],
       ...(s.tagTeam ? { tag: g.freezeTag.score(s.id)! } : {}),
-      ...(s.eating.active.length ? { ate: s.eating.active.map((a): [string, number] => [a.id, r1(a.left)]) } : {}),
+      ...(s.eating.active.length ? { ate: s.eating.active.map((a): [string, number] => [a.id, Math.max(0.1, r1(a.left))]) } : {}),
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],
       wanted: [w.level, r3(w.heat), r3(w.unseen), w.seen ? 1 : 0, r3(w.hold), r3(w.bustProgress)],

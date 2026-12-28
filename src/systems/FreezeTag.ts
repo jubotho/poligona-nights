@@ -1,6 +1,7 @@
 import { M, dist } from '../core/math';
 import { FREEZE_TAG, FROST } from '../data/frost';
 import { TEXT } from '../data/text';
+import { aloft } from '../entities/parachute';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 
@@ -108,7 +109,7 @@ export class FreezeTag {
       for (const [mate, t] of r.teams) {
         if (t !== team || mate === id || r.held.has(mate)) continue;
         const p = g.slot(mate)!.player;
-        if (p.vehicle || p.dead || g.slot(mate)!.halted || p.indoor !== me.indoor || p.level !== me.level || dist(p.x, p.y, me.x, me.y) > FREEZE_TAG.touch * M) continue;
+        if (p.vehicle || p.dead || aloft(p) || g.slot(mate)!.halted || p.indoor !== me.indoor || p.level !== me.level || dist(p.x, p.y, me.x, me.y) > FREEZE_TAG.touch * M) continue;
         r.held.delete(id);
         f.frozen = 0;
         f.cold = FROST.leftCold;

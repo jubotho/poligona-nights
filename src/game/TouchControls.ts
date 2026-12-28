@@ -124,7 +124,7 @@ export class TouchControls {
     const b = this.buttonAt(x, y);
     if (b) {
       buzz(TOUCH.buzz.press);
-      if (!b.def.hold) inp.tap(b.def.action);
+      if (!b.def.hold || b.def.press) inp.tap(b.def.action);
       return 'b:' + b.def.id;
     }
     if (mode === 'car' || mode === 'plane' || mode === 'ride' || mode === 'foot') {

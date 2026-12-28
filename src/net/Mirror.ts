@@ -1,4 +1,5 @@
 import { AudioSynth } from '../core/AudioSynth';
+import { airOf } from '../entities/balloon';
 import { flingOf } from '../entities/Fling';
 import { readIce } from '../entities/frost';
 import { InputManager } from '../core/InputManager';
@@ -17,7 +18,7 @@ import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
 import { readDents } from './dentRow';
 import { applyStatsTold } from './statsTold';
-import { flingIn, levelIn, NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_FLING_SHIFT, PF_LEVEL_SHIFT, VF, VF_LEVEL_SHIFT } from './protocol';
+import { flingIn, levelIn, NF, NF_FLING_SHIFT, NF_LEVEL_SHIFT, PF, PF_AIR_SHIFT, PF_FLING_SHIFT, PF_LEVEL_SHIFT, VF, VF_LEVEL_SHIFT } from './protocol';
 import type { Me, NpcRow, PlayerRow, Snapshot, VehicleRow, WhoRow } from './protocol';
 import { VR } from './vehicleRow';
 
@@ -27,7 +28,7 @@ interface Sample {
   x: number;
   y: number;
   a: number;
-  /** A plane's height and bank. */
+  /** A plane's height and bank; a player's feet (NaN while they sit in something). */
   z: number;
   b: number;
 }
@@ -300,14 +301,16 @@ export class Mirror {
       h.wantRun = !!(f & PF.running);
       h.fling = flingOf(flingIn(f, PF_FLING_SHIFT), 0);
       h.level = levelIn(f, PF_LEVEL_SHIFT);
+      h.air = airOf((f >> PF_AIR_SHIFT) & 3);
       h.indoor = indoor;
       h.vehicle = this.vehicle(vehicleId);
       readIce(h.frost, ice ?? 0);
       o.icePlay = !!icePlay;
       o.tagTeam = team ?? 0;
-      o.eating.toldOf(ate ?? '', !!(f & PF.bubble));
+      o.eating.toldOf(ate ?? '');
       o.arsenal.held = held ?? o.arsenal.held;
-      this.sample(h, t, x, y, angle);
+      // sitting in something they have no height of their own: getting out of a plane is not a climb from the ground
+      this.sample(h, t, x, y, angle, true, vehicleId ? NaN : z);
     }
     for (const [slot, o] of this.players) {
       if (seen.has(slot)) continue;
@@ -376,6 +379,7 @@ export class Mirror {
     if (!p.vehicle) {
       p.z = z;
       p.vz = vz;
+      p.air = airOf(m.body[12]);
       p.fling = flingOf(m.body[9], m.body[10]);
     }
     [p.health, , p.deadTime, p.hurtFlash, p.invuln, p.cash] = m.life;
@@ -476,6 +480,8 @@ export class Mirror {
         f.z = f.pz = lerp(a.z, b.z, k);
         f.bank = f.pbank = lerp(a.b, b.b, k);
       }
+      // a player's feet, up on a bubble or a parachute
+      else if (o instanceof Player && !o.vehicle && !Number.isNaN(b.z)) o.z = o.pz = Number.isNaN(a.z) ? b.z : lerp(a.z, b.z, k);
       const was = this.released.get(o as Vehicle);
       if (was) {
         this.released.delete(o as Vehicle);

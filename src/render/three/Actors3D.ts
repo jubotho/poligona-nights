@@ -443,7 +443,7 @@ export class Actors3D {
         this.group.add(chute);
       }
       if (chute) chute.visible = open;
-      const armed = !p.vehicle && !p.dead && !p.fling && !open;
+      const armed = !p.vehicle && !p.dead && !p.fling && !aloft(p);
       if (!pv.group.visible) {
         // through their own eyes: the arms alone, and what is in the hand even while the real body is not there to have any
         if (s !== me || !this.eyes || !armed) continue;

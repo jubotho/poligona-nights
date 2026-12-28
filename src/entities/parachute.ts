@@ -1,5 +1,7 @@
 import { M } from '../core/math';
 import { ON_FOOT, PARACHUTE } from '../data/onFoot';
+import { AIR } from './balloon';
+import type { Air } from './balloon';
 
 /**
  * Coming down from a plane (`PARACHUTE`, `src/data/onFoot.ts`). It has no state of its own:
@@ -11,11 +13,11 @@ interface Falling {
   vz: number;
 }
 
-/** Up in the air on a parachute (free or under the canopy), not in a jump: the street is not theirs yet. */
+/** Up in the air on a parachute (free or under the canopy) or a bubble of gum, not in a jump: the street is not theirs yet. */
 export const aloft = (e: { z: number }): boolean => e.z > PARACHUTE.aloft * M;
 
 /** The canopy is open over them. */
-export const canopyOpen = (e: { z: number }): boolean => aloft(e) && e.z <= PARACHUTE.opens * M;
+export const canopyOpen = (e: { z: number; air: Air }): boolean => e.air === AIR.free && aloft(e) && e.z <= PARACHUTE.opens * M;
 
 /** How high over the ground a body is for the walls (m): what stands lower is flown over. 0 on the street. */
 export const heightOver = (e: { z: number }): number => (aloft(e) ? e.z / M : 0);

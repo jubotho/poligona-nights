@@ -97,7 +97,7 @@ export class PhysicsSystem {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      this.circleVsWorld(p, heightOver(p));
+      this.heroVsWorld(p);
     }
     for (const n of g.npcs) {
       if (!n.alive || n.vehicle) continue;
@@ -140,7 +140,7 @@ export class PhysicsSystem {
       if (hero && !hero.vehicle) {
         hero.x += hero.vx * dt;
         hero.y += hero.vy * dt;
-        this.circleVsWorld(hero, heightOver(hero));
+        this.heroVsWorld(hero);
         if (!hero.dead && !hero.indoor && !aloft(hero)) for (const v of cars) if (v.alive && (v.level === hero.level || this.g.world.decks.joined(v, hero)) && Math.hypot(v.vx, v.vy) <= SOLID_BELOW) this.pushOut(v, hero);
         this.keepInside(hero);
       }
@@ -251,6 +251,20 @@ export class PhysicsSystem {
     }
   }
 
+  /**
+   * A hero on foot, or up in the air over the level they left (`heightOver`). Flying off the side
+   * of a bridge they stay as high as they were: over the street now, not over the deck.
+   */
+  private heroVsWorld(p: Player): void {
+    const above = heightOver(p),
+      was = p.level;
+    this.circleVsWorld(p, above);
+    if (above === 0 || p.level >= was || this.g.world.decks.joined({ level: was, x: p.x, y: p.y }, p)) return;
+    const more = (was - p.level) * DECKS.clear * M;
+    p.z += more;
+    p.pz += more;
+  }
+
   /** `above`: how high over the ground the body is (m, under a parachute): what stands lower is passed over. */
   private circleVsWorld(e: { indoor: string; level: number; x: number; y: number; lx: number; ly: number; vx: number; vy: number; radius: number }, above = 0): void {
     // in a room its walls hold you, not the building's
@@ -260,8 +274,9 @@ export class PhysicsSystem {
     }
     const world = this.g.world;
     const decks = world.decks;
-    // under a parachute nothing of a bridge is met: it comes down where it comes down
-    const near = decks.count && above === 0 ? decks.near(e.x, e.y) : undefined;
+    // under a parachute nothing of a bridge is met: it comes down where it comes down; who flew up from a deck is over it still
+    const near = decks.count && (above === 0 || e.level > 0) ? decks.near(e.x, e.y) : undefined;
+    const rails = above === 0 ? near : undefined;
     if (near || e.level) decks.keep(e, near, DECKS.out * M);
     else {
       e.lx = e.x;
@@ -270,7 +285,7 @@ export class PhysicsSystem {
     above += e.level * DECKS.clear;
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
-      if (!(near && decks.wall(near, e.level, e.x, e.y, e.radius, DECKS.out * M, c)) && !world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
+      if (!(rails && decks.wall(rails, e.level, e.x, e.y, e.radius, DECKS.out * M, c)) && !world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
       e.x += c.nx * c.depth;
       e.y += c.ny * c.depth;
       const vn = e.vx * c.nx + e.vy * c.ny;

@@ -305,6 +305,24 @@ export class AudioSynth {
     this.tone('sine', 2600, 3400, 0.35, sp.vol * 0.07, dest, 0.03, 0.02);
     this.tone('sine', 1750, 2300, 0.4, sp.vol * 0.05, dest, 0.06, 0.02);
   }
+  /** A bubble of gum stretched to its limit: a rubbery creak, higher and higher (synthesised until it has a recording). */
+  creak(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 500);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    for (let i = 0; i < 6; i++) this.tone('triangle', 300 + i * 70, 420 + i * 95, 0.09, sp.vol * 0.13, dest, i * 0.15);
+  }
+  /** It bursts: a snap, and the air out of it. */
+  burst(x?: number, y?: number): void {
+    if (!this.ctx) return;
+    const sp = this.spatial(x, y, 700);
+    if (sp.vol < 0.01) return;
+    const dest = this.out(sp.pan);
+    this.noise(0.05, 2400, sp.vol * 0.6, dest, 'bandpass', 0.8);
+    this.tone('sine', 420, 90, 0.11, sp.vol * 0.4, dest);
+    this.noise(0.2, 1200, sp.vol * 0.14, dest, 'lowpass', 0.7, 0.03);
+  }
   /**
    * A car horn for `dur` seconds: the recorded horn number `kind` (`HORN_IDS`), its pitch
    * moved by `pitch` (a car of its own); without one, or while it loads, a synthesised horn.
