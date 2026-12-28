@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOOK } from '../../data/look';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import type { SkyState } from '../../systems/DayClock';
 import type { NightEvents } from './nightSky';
@@ -13,7 +14,9 @@ import { LAMP_GLSL } from './StreetLights3D';
  * clouds lit by it, the moon and the stars. Its colours come from the clock
  * (`skyAt`, keyframes in `src/data/timeOfDay.ts`). Google's photographed city is
  * tinted by the same light (`tint`) and fades in the distance into the sky behind it,
- * orange toward a setting sun and blue away from it.
+ * orange toward a setting sun and blue away from it. By night, before it fades, the city
+ * takes the look (`CITY_LOOK`): neon by the way a wall faces, a wet road's mirror, violet in
+ * its darks and amber under its lamps; and the same neon glows low over the horizon.
  *
  * Colours are passed as sRGB: the city's fog is mixed after its colours were turned
  * to sRGB, and the dome writes sRGB straight out, so the two meet without a seam.
@@ -28,6 +31,8 @@ uniform float uGlowSize;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uCity;
+uniform vec3 uGlowWest;
+uniform vec3 uGlowEast;
 
 vec3 skyBase(vec3 d) {
   float h = max(d.y, 0.0);
@@ -47,7 +52,78 @@ vec3 skyBase(vec3 d) {
   // light scattered round the sun
   float mu = max(dot(d, uSunDir), 0.0);
   col += uSunColor * (pow(mu, 6.0) * 0.32 + pow(mu, 48.0) * 0.5) * sunUp * (0.45 + 0.55 * sunLow);
+  // by night the city's neon in the haze, low over the horizon: magenta in the west, cyan in the east (X is east)
+  float east = hz.x * 0.5 + 0.5;
+  col += (uGlowWest * (1.0 - east) * (1.0 - east) + uGlowEast * east * east) * exp(-h * ${LOOK.neon.low.toFixed(2)});
   return col;
+}
+`;
+
+/**
+ * The look on the city (`LOOK`, `src/data/look.ts`; how much of it: the night's `shade`, `warm`
+ * and `punch`, the neon and the wet road as the stars come out: by day every part of it is at
+ * nothing and a pixel comes out as it always did). Light first, by the way a face is turned (`cityLit`),
+ * then the wet ground's mirror (`cityWet`), then the grade (`cityGrade`), in the colours the
+ * screen is given, as a photograph is graded. No pass of its own: a pixel of the city is
+ * worked out once, here.
+ */
+const G = LOOK.grade,
+  SD = LOOK.sides,
+  W = LOOK.wet,
+  CEL = LOOK.cel;
+const n3 = (v: number): string => v.toFixed(3);
+const CITY_LOOK = /* glsl */ `
+uniform vec3 uShade;
+uniform vec3 uWarm;
+uniform vec3 uGrade;
+uniform float uCel;
+uniform vec3 uLightDir;
+uniform vec3 uNear;
+uniform vec3 uFar;
+uniform vec3 uNeonWest;
+uniform vec3 uNeonEast;
+uniform float uWet;
+
+// the face a pixel lies on, turned to the eye: Google's photographed city comes without normals
+vec3 cityFace(vec3 dir) {
+  vec3 n = normalize(cross(dFdx(dir), dFdy(dir)));
+  return dot(n, dir) > 0.0 ? -n : n;
+}
+// how much of level ground a face is, times how wet the ground is
+float cityLevel(vec3 n) {
+  return smoothstep(${n3(W.level[0]!)}, ${n3(W.level[1]!)}, n.y) * uWet;
+}
+// the hour's light on a face: amber toward the sun, violet away from it, and the neon from west and east
+vec3 cityLit(vec3 n) {
+  vec3 side = mix(uFar, uNear, smoothstep(${n3(SD.soft[0]!)}, ${n3(SD.soft[1]!)}, dot(n, uLightDir)));
+  // wet ground is darker than dry
+  side *= 1.0 - (1.0 - ${n3(W.dim)}) * cityLevel(n);
+  return uCity * side + uNeonWest * pow(max(-n.x, 0.0), ${n3(LOOK.neon.sharp)}) + uNeonEast * pow(max(n.x, 0.0), ${n3(LOOK.neon.sharp)});
+}
+// wet ground looked along mirrors the sky low over the horizon behind it
+vec3 cityWet(vec3 c, vec3 v, float level) {
+  float along = pow(1.0 - clamp(-v.y, 0.0, 1.0), 5.0);
+  return mix(c, skyBase(normalize(vec3(v.x, max(-v.y, 0.0) + 0.02, v.z))), along * level * ${n3(W.mirror)});
+}
+vec3 cityGrade(vec3 c) {
+  if (uGrade.x + uGrade.y + uGrade.z <= 0.0) return c;
+  c = clamp(c, 0.0, 1.0);
+  // brightness in steps, as a comic is shaded
+  float l0 = dot(c, vec3(0.299, 0.587, 0.114));
+  float step0 = l0 * ${n3(CEL.bands)};
+  float stepped = (floor(step0) + smoothstep(${n3(0.5 - CEL.edge)}, ${n3(0.5 + CEL.edge)}, fract(step0))) / ${n3(CEL.bands)};
+  c *= mix(1.0, stepped / max(l0, 1e-3), uCel);
+  c = clamp(c, 0.0, 1.0);
+  // lights and darks further apart, with nothing cut off at either end, and richer colours
+  c = mix(c, c * c * (3.0 - 2.0 * c), uGrade.z);
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 1.0 + uGrade.z * ${n3(G.rich)});
+  // the darks lean to the violet, the darkest the most, and black is lifted into it
+  float dark = 1.0 - smoothstep(0.0, ${n3(G.darkBelow)}, l);
+  c = mix(c, uShade * (mix(vec3(l), c, ${n3(G.own)}) + ${n3(G.lift)} * dark), dark * uGrade.x);
+  // the lights lean to the amber
+  c = mix(c, uWarm * l, smoothstep(${n3(G.litAbove)}, 1.0, l) * uGrade.y);
+  return c;
 }
 `;
 
@@ -225,6 +301,23 @@ void main() {
 `;
 
 type U<T> = { value: T };
+const ONE = new THREE.Vector3(1, 1, 1);
+
+/**
+ * A colour as the screen is given it, as what a grey of any brightness is multiplied by to take
+ * its hue. Its three parts average one: a grey turned blue so comes out darker to the eye, as
+ * shade should, where one kept as bright as it was would come out milky.
+ */
+function hue(hex: string): THREE.Vector3 {
+  const c = screen(hex);
+  return c.divideScalar((c.x + c.y + c.z) / 3);
+}
+
+/** A colour as the screen is given it. */
+function screen(hex: string): THREE.Vector3 {
+  const c = new THREE.Color(hex).convertLinearToSRGB();
+  return new THREE.Vector3(c.r, c.g, c.b);
+}
 
 export class Sky3D {
   readonly mesh: THREE.Mesh;
@@ -253,7 +346,24 @@ export class Sky3D {
     uCometTail: U<THREE.Vector3>;
     uCometDust: U<THREE.Vector3>;
     uComet: U<number>;
+    uShade: U<THREE.Vector3>;
+    uWarm: U<THREE.Vector3>;
+    uGrade: U<THREE.Vector3>;
+    uCel: U<number>;
+    uLightDir: U<THREE.Vector3>;
+    uNear: U<THREE.Vector3>;
+    uFar: U<THREE.Vector3>;
+    uNeonWest: U<THREE.Vector3>;
+    uNeonEast: U<THREE.Vector3>;
+    uWet: U<number>;
+    uGlowWest: U<THREE.Vector3>;
+    uGlowEast: U<THREE.Vector3>;
   };
+  /** The look's colours as the screen is given them: the two hues a side takes, the two neons at full. */
+  private readonly violet = hue(LOOK.palette.violet);
+  private readonly amber = hue(LOOK.palette.amber);
+  private readonly magenta = screen(LOOK.palette.magenta);
+  private readonly cyan = screen(LOOK.palette.cyan);
   /** The haze colour things of ours fade to (Three's fog: one colour, the horizon's). */
   readonly haze = new THREE.Color();
 
@@ -272,6 +382,9 @@ export class Sky3D {
       },
       uMeteorA: v3(), uMeteorB: v3(), uMeteor: { value: 0 },
       uCometHead: v3(), uCometTail: v3(), uCometDust: v3(), uComet: { value: 0 },
+      uShade: { value: hue(LOOK.palette.violet) }, uWarm: { value: hue(LOOK.palette.amber) }, uGrade: v3(), uCel: { value: 0 },
+      uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uNear: v3(), uFar: v3(), uNeonWest: v3(), uNeonEast: v3(), uWet: { value: 0 },
+      uGlowWest: v3(), uGlowEast: v3(),
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -308,6 +421,21 @@ export class Sky3D {
     u.uCloud.value.fromArray(s.cloud);
     u.uCloudShade.value.fromArray(s.cloudShade);
     u.uStars.value = s.stars;
+    u.uGrade.value.set(s.shade, s.warm, s.punch);
+    // the comic's steps come in with the grade, never at one stroke
+    u.uCel.value = LOOK.cel.amount * Math.min(1, (s.shade + s.warm + s.punch) * 1.5);
+    // by day the sun lights a side, by night the moon, opposite it; only the sun warms the side it lights
+    const up = sun.y >= 0 ? 1 : -1;
+    u.uLightDir.value.set(sun.x * up, sun.y * up, sun.z * up);
+    const day = Math.min(1, Math.max(0, sun.y * 5 + 0.5));
+    u.uNear.value.copy(this.amber).multiplyScalar(LOOK.sides.near).lerp(ONE, 1 - s.warm * day);
+    u.uFar.value.copy(this.violet).multiplyScalar(LOOK.sides.far).lerp(ONE, 1 - s.shade);
+    // the neon and the wet road are the night's: the lamps come on at sunset, these only as the stars do
+    u.uNeonWest.value.copy(this.magenta).multiplyScalar(LOOK.neon.city * s.night);
+    u.uNeonEast.value.copy(this.cyan).multiplyScalar(LOOK.neon.city * s.night);
+    u.uGlowWest.value.copy(this.magenta).multiplyScalar(LOOK.neon.sky * s.night);
+    u.uGlowEast.value.copy(this.cyan).multiplyScalar(LOOK.neon.sky * s.night);
+    u.uWet.value = s.night;
     u.uTime.value = time % 20000;
     // the haze: the horizon, warmed a little by the glow when the sun is low
     const low = Math.max(0, 1 - Math.abs(sun.y) * 2.6) * s.glowSize * 0.3;
@@ -322,7 +450,7 @@ export class Sky3D {
 
   /**
    * Makes a material of Google's city take the light of the hour (multiplied by
-   * `city`), of the street lamps and of the cars' headlights (`lights`: their uniforms), and fade, far away, into the sky behind it rather than into one flat colour.
+   * `city`), of the street lamps and of the cars' headlights (`lights`: their uniforms), then the look of the hour (`CITY_LOOK`), and fade, far away, into the sky behind it rather than into one flat colour.
    */
   tint(material: THREE.Material, lights: Record<string, { value: unknown }>): void {
     material.onBeforeCompile = (shader) => {
@@ -331,19 +459,28 @@ export class Sky3D {
         .replace('#include <common>', '#include <common>\nvarying vec3 vCityDir;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCityDir = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${LIGHT_MAP_GLSL}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vCityDir;\n${SKY_COMMON}\n${CITY_LOOK}\n${LIGHT_MAP_GLSL}\n${LAMP_GLSL}\n${BEAM_GLSL}\n${CITY_CUT_COMMON}`)
         .replace(
           '#include <fog_fragment>',
           /* glsl */ `${CITY_CUT_FRAGMENT}
 vec3 cityAt = vCityDir + cameraPosition;
-gl_FragColor.rgb *= uCity + lampLight(cityAt) + beamLight(cityAt);
+vec3 cityN = cityFace(vCityDir);
+vec3 cityV = normalize(vCityDir);
+float cityFlat = cityLevel(cityN);
+vec3 cityLamps = lampLight(cityAt);
+if (cityFlat > 0.0) {
+  // a wet road draws a lamp's pool out towards the eye
+  vec3 on = vec3(normalize(cityV.xz + vec2(1e-5)), 0.0).xzy;
+  cityLamps += (${W.streak.map((m) => `lampLight(cityAt + on * ${n3(m)})`).join(' + ')}) * (cityFlat * ${n3(W.shine)});
+}
+gl_FragColor.rgb = cityGrade(cityWet(gl_FragColor.rgb * (cityLit(cityN) + cityLamps + beamLight(cityAt)), cityV, cityFlat));
 #ifdef USE_FOG
   vec3 cd = normalize(vCityDir);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, skyBase(normalize(vec3(cd.x, clamp(cd.y, 0.0, 0.08), cd.z))), smoothstep(fogNear, fogFar, vFogDepth));
 #endif`,
         );
     };
-    material.customProgramCacheKey = () => 'city-sky';
+    material.customProgramCacheKey = () => 'city-sky-look-4';
     material.needsUpdate = true;
   }
 }

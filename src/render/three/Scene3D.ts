@@ -1,12 +1,12 @@
 import { FROST } from '../../data/frost';
 import { PLANES } from '../../data/planes';
 import * as THREE from 'three';
-import { carEnvironment } from './carLook';
 import type { Slot } from '../../game/Slot';
 import type { CameraProjector } from '../../core/Camera';
 import { M } from '../../core/math';
 import type { Vec2 } from '../../core/math';
 import { PHOTO } from '../../data/photo';
+import { LOOK } from '../../data/look';
 import { DAY_CYCLE } from '../../data/timeOfDay';
 import { newSky, skyAt, sunDirection } from '../../systems/DayClock';
 import type { QualityLevel } from '../../data/quality';
@@ -25,6 +25,7 @@ import { UnderDecks3D } from './UnderDecks3D';
 import { HeadLights3D } from './HeadLights3D';
 import { drawShot } from './photoShot';
 import { Rooms3D, keepCameraIn } from './Room3D';
+import { Reflections } from './reflections';
 import { Sky3D } from './Sky3D';
 import { newNightEvents, nightAt } from './nightSky';
 import { StreetLights3D } from './StreetLights3D';
@@ -38,6 +39,12 @@ import type { TileDiag } from '../Diagnostics';
 const AIM_HEIGHT = FROST.chest;
 /** Seconds over which a thing is taken up onto a bridge's deck, or set down from it, where the deck's end and the street do not quite meet. */
 const DECK_EASE = 0.35;
+
+/** A colour's hue as light, as bright as white is. */
+function unitLight(hex: string): THREE.Color {
+  const c = new THREE.Color(hex);
+  return c.multiplyScalar(1 / (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b));
+}
 
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
@@ -62,6 +69,7 @@ export class Scene3D {
   private fog = new THREE.Fog('#b4c8dc', 100, 400);
   private night = newNightEvents();
   private sunV = new THREE.Vector3();
+  private readonly shadeNow = new THREE.Color();
   /** Street lamps: poles, glowing lamps and the light they throw on the city. */
   private lamps: StreetLights3D;
   /** The headlights of the cars round the camera, as light on the city. */
@@ -78,6 +86,13 @@ export class Scene3D {
   private frost = new Frost3D(this.actors);
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x777777, 1.5);
+  /** The neon on our own cars and people, with the lamps on: magenta from the west, cyan from the east, low over the roofs (`LOOK.neon`). */
+  private readonly neonWest = new THREE.DirectionalLight(LOOK.palette.magenta, 0);
+  private readonly neonEast = new THREE.DirectionalLight(LOOK.palette.cyan, 0);
+  /** The look's violet, as bright as white is: what the hour's light does not reach leans to it (`LOOK`). */
+  private readonly shade = unitLight(LOOK.palette.violet);
+  /** What car paint and glass mirror: by day what it always was, by night the night (only PBR materials, i.e. vehicles, use it). */
+  private readonly reflections: Reflections;
   private viewW = 1280;
   private viewH = 720;
   private v3 = new THREE.Vector3();
@@ -177,9 +192,12 @@ export class Scene3D {
       this.scene.add(ground);
     }
 
-    // what car paint and glass reflect (only PBR materials, i.e. vehicles, use it)
-    this.scene.environment = carEnvironment(this.renderer);
-    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.reflections = new Reflections(this.renderer);
+    this.scene.environment = this.reflections.texture;
+    // X is east
+    this.neonWest.position.set(-100, 30, 20);
+    this.neonEast.position.set(100, 30, -20);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.neonWest, this.neonEast);
 
     this.projector = {
       toScreen: (wx, wy, above = AIM_HEIGHT) => this.toScreen(wx, wy, above),
@@ -269,9 +287,15 @@ export class Scene3D {
     this.sun.color.setRGB(s.sun[0], s.sun[1], s.sun[2], THREE.SRGBColorSpace);
     this.sun.intensity = s.sunLight;
     this.hemi.color.setRGB(s.ambient[0], s.ambient[1], s.ambient[2], THREE.SRGBColorSpace);
-    this.hemi.groundColor.copy(this.hemi.color).multiplyScalar(0.55);
+    // from below comes what the sky's light left: dimmer, and by night as violet as the look says, like the city's shade
+    const g = this.hemi.groundColor.copy(this.hemi.color).multiplyScalar(0.55);
+    g.lerp(this.shadeNow.copy(this.shade).multiplyScalar(0.2126 * g.r + 0.7152 * g.g + 0.0722 * g.b), s.shade);
     this.hemi.intensity = s.ambientLight;
-    this.scene.environmentIntensity = Math.min(1, Math.max(0.12, s.ambientLight / 1.6));
+    this.neonWest.intensity = this.neonEast.intensity = LOOK.neon.models * s.night;
+    // the day's picture is dimmed as the light goes, as it always was; the night's is of the night already
+    this.reflections.update(s, sun, this.now);
+    const dimmed = Math.min(1, Math.max(0.12, s.ambientLight / 1.6));
+    this.scene.environmentIntensity = dimmed + (1 - dimmed) * s.night;
     this.fog.color.copy(this.sky.haze);
   }
 
@@ -339,6 +363,7 @@ export class Scene3D {
       this.sun.intensity = 0.9;
       // strip lights overhead: the light comes from above
       this.sun.position.set(20, 100, 35);
+      this.neonWest.intensity = this.neonEast.intensity = 0;
       this.scene.environmentIntensity = 0.6;
     } else this.floor = null;
   }

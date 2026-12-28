@@ -3,56 +3,10 @@ import { makeCanvas, parseColor } from './util';
 
 /**
  * How car surfaces look: lacquered paint, glass, chrome, rubber, number plates and
- * the soft shadow a car sits in. Paint and glass reflect a procedural surrounding
- * (sky, horizon of blocks, the sun) set as the scene's environment; only physical
- * materials use it, so buildings and ground keep their own lighting.
+ * the soft shadow a car sits in. Paint and glass reflect the surroundings of the hour
+ * (`reflections.ts`), set as the scene's environment; only physical materials use it,
+ * so buildings and ground keep their own lighting.
  */
-
-// ------------------------------------------------------------------ environment
-/** A reflection map painted from code: sky gradient, a ring of block silhouettes, the sun. */
-export function carEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const scene = new THREE.Scene();
-  const sky = new THREE.SphereGeometry(60, 48, 24);
-  const pos = sky.getAttribute('position');
-  const colors: number[] = [];
-  const zenith = new THREE.Color('#5d8fd0'),
-    horizon = new THREE.Color('#dfe7ef'),
-    ground = new THREE.Color('#3b3c3e'),
-    c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) / 60;
-    if (y >= 0) c.lerpColors(horizon, zenith, Math.pow(y, 0.55));
-    else c.lerpColors(horizon, ground, Math.min(1, -y * 6));
-    colors.push(c.r, c.g, c.b);
-  }
-  sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  scene.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  // panel blocks on the horizon break the reflections up the way a street does
-  const block = new THREE.BoxGeometry(1, 1, 1);
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.07;
-    const h = 6 + ((i * 7) % 11) * 1.6;
-    const m = new THREE.Mesh(block, new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(0.6, 0.06, 0.32 + (i % 4) * 0.07) }));
-    m.scale.set(7 + (i % 5) * 2, h, 4);
-    m.position.set(Math.cos(a) * 45, h / 2 - 1, Math.sin(a) * 45);
-    m.lookAt(0, h / 2 - 1, 0);
-    scene.add(m);
-  }
-  // the sun: far brighter than white so it leaves a sharp highlight on lacquer and glass
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 13, 11) }));
-  sun.position.set(-26, 38, 20);
-  scene.add(sun);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(scene, 0.015).texture;
-  pmrem.dispose();
-  scene.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
-    }
-  });
-  return env;
-}
 
 // -------------------------------------------------------------------- materials
 /**

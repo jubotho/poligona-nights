@@ -106,6 +106,13 @@
   the processor slowed four times) the browser clears short-lived objects 96 times a minute,
   2 ms each, and collects the older ones 4 to 13 times a minute, 8 to 44 ms each: mostly
   between frames, now and then in the middle of one. Nobody has looked at what makes them.
+- **The night's look is not measured on a phone, and its neon is everywhere the same.** By night a
+  pixel of the city works out its face from where its corners lie on the screen, and level ground
+  reads the lamps' map three times more (`CITY_LOOK` in `render/three/Sky3D.ts`): cheap on a
+  laptop, not yet timed on the owner's phone on the coarse steps. A face so told is flat (trees come
+  out in facets) and a sliver of a triangle in a road shows as a line of the neon. Every wall that
+  faces west is lit magenta and every one that faces east cyan, wherever it stands: no sign or lamp
+  of that colour is there to throw it (the next step of the trial: a light map of coloured lights).
 - **A light map is flat.** The lamps' and the headlights' light on the city is read from
   maps of the ground seen from above (`render/three/LightMap.ts`), and weighed against one
   height a texel. The headlights have two maps, the street's and a bridge's: a third level

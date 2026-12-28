@@ -44,6 +44,12 @@
   in or round Sofia, an unusual camera and what happens. The hour and the season change from picture
   to picture (not always night), the palette never does. Never an example picture given to the model
   (it copies it). Nobody is asked which one they like: the server draws, looks it over, posts.
+- **By night the 3D world wears the pictures' palette.** Brutal cyberpunk: walls lit magenta from
+  the west and cyan from the east, the same neon low over the horizon, a wet road that mirrors it
+  and draws the lamps' pools out, violet in the dark, amber under the lamps; cars and people take
+  the same light (`LOOK` in `src/data/look.ts`). The day, the sunrise, the sunset and the night's
+  stars stay as they are. A trial on the branch `claude/art-vibe`, played on mp.poligona.net
+  (the branch `multiplayer`), and not in `main` until the owner says so.
 - **The daily missions are not what's new.** The paper's new issue goes to the same two places in a
   post of its own, once a day in the morning, with one picture of all five missions together, and
   is never mixed with what was made in the game.

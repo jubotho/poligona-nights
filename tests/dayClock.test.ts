@@ -57,6 +57,23 @@ describe('The day', () => {
     for (const k of SKY) for (const c of [k.zenith, k.horizon, k.glow, k.sun, k.ambient, k.city, k.cloud, k.cloudShade]) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
+  it('keeps the look for the night: the day, the sunrise and the sunset are as they were', () => {
+    // the owner, 2026-12-28: "Дневно - не пипай, раздай се само нощно"
+    const grade = (k: (typeof SKY)[number]): number[] => [k.shade, k.warm, k.punch];
+    for (const k of SKY) for (const v of grade(k)) expect(v >= 0 && v <= 1, `${k.hour} h`).toBe(true);
+    const phase = (id: string): number => PHASES.find((p) => p.id === id)!.from;
+    const light = SKY.filter((k) => k.hour >= phase('sunrise') && k.hour < phase('night'));
+    expect(light.length).toBeGreaterThan(8);
+    for (const k of light) expect(grade(k), `${k.hour} h`).toEqual([0, 0, 0]);
+    // and what comes in with the stars (the neon, the wet road) is not there by day, nor when the sun rises or sets
+    const s = newSky();
+    for (const h of [5.75, 6.3, 9, 13, 17.5, 20.8, 21.5, 22]) expect(skyAt(h, s).night, `${h} h`).toBe(0);
+    for (const h of [0, 2, 4.4, 23.6]) expect(skyAt(h, s).night, `${h} h`).toBeGreaterThan(0.95);
+    // it comes and goes without a jump
+    const t = newSky();
+    for (let h = 0; h < 24; h += 0.05) expect(Math.abs(skyAt(h, s).night - skyAt(h + 0.05, t).night)).toBeLessThan(0.15);
+  });
+
   it('reads the hour as a clock does', () => {
     expect(clockLabel(18.5)).toBe('18:30');
     expect(clockLabel(24.25)).toBe('00:15');

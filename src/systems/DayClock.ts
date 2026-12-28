@@ -1,3 +1,4 @@
+import { LOOK } from '../data/look';
 import { DAY_CYCLE, PHASES, SKY } from '../data/timeOfDay';
 import type { PhaseDef, PhaseId, SkyKey } from '../data/timeOfDay';
 
@@ -20,10 +21,15 @@ export interface SkyState {
   stars: number;
   lights: number;
   traffic: number;
+  shade: number;
+  warm: number;
+  punch: number;
+  /** 0–1: how much of the night's look the moment takes (`LOOK.night`): none by day, at sunrise and at sunset. */
+  night: number;
 }
 
 const COLOURS = ['zenith', 'horizon', 'glow', 'sun', 'ambient', 'city', 'cloud', 'cloudShade'] as const;
-const NUMBERS = ['glowSize', 'sunLight', 'ambientLight', 'stars', 'lights', 'traffic'] as const;
+const NUMBERS = ['glowSize', 'sunLight', 'ambientLight', 'stars', 'lights', 'traffic', 'shade', 'warm', 'punch'] as const;
 
 const hexRgb = (hex: string): Rgb => {
   const n = parseInt(hex.slice(1), 16);
@@ -42,6 +48,7 @@ export function newSky(): SkyState {
   const s = {} as SkyState;
   for (const c of COLOURS) s[c] = [0, 0, 0];
   for (const n of NUMBERS) s[n] = 0;
+  s.night = 0;
   return skyAt(DAY_CYCLE.startHour, s);
 }
 
@@ -63,6 +70,8 @@ export function skyAt(hour: number, out: SkyState): SkyState {
     for (let j = 0; j < 3; j++) o[j] = ca[j]! + (cb[j]! - ca[j]!) * e;
   }
   for (const n of NUMBERS) out[n] = a.n[n] + (b.n[n] - a.n[n]) * e;
+  const N = LOOK.night;
+  out.night = out.lights * Math.min(1, Math.max(0, (out.stars - N.from) / (N.full - N.from)));
   return out;
 }
 

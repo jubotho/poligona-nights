@@ -116,7 +116,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | city sound | `src/data/citySounds.ts`, `scripts/sounds/sounds.json` |
 | the car radio, the police radio | `src/data/radio.ts`, `scripts/radio/radio.json`, `src/data/policeRadio.ts` |
 | the map, streets and places | `src/data/mapArea.json`, `src/world/`, `src/data/places.ts` |
-| the 3D view, the ground, quality | `src/render/three/`, `src/data/google3d.ts`, `src/data/quality.ts` |
+| the 3D view, the ground, quality, the look | `src/render/three/`, `src/data/google3d.ts`, `src/data/quality.ts`, `src/data/look.ts` |
 | the shared world and its lines | `src/net/`, `src/data/net.ts`, `server/sharedWorld.ts` |
 | players kept, their albums, hosting, diagnostics | `server/players.ts`, `server/album.ts`, `server/deploy/sites.json`, `src/data/diagnostics.ts` |
 
