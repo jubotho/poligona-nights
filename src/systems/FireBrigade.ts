@@ -1,9 +1,9 @@
 import type { Game } from '../Game';
-import { M, TAU, angleDiff, dist } from '../core/math';
+import { M, angleDiff, dist } from '../core/math';
 import { FIRE } from '../data/fire';
 import { aimAt } from '../entities/hose';
-import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
+import { backToTraffic, dispatch } from './dispatch';
 import { followRoute, holdSpeed, steerTo, unstick, weave } from './VehicleAI';
 
 const B = FIRE.brigade;
@@ -105,31 +105,11 @@ export class FireBrigade {
     const g = this.g;
     const def = g.rng.weighted(B.vehicles, (v) => v.weight);
     if (!def) return false;
-    const nav = g.world.nav;
-    for (let tries = 0; tries < 30; tries++) {
-      const a = g.rng.range(0, TAU),
-        r = g.rng.range(B.from[0], B.from[1]) * M;
-      const hit = nav.nearestEdge(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, 30 * M, (e) => e.road.cls !== 'service' && e.road.cls !== 'track' && e.from.core && e.to.core);
-      if (!hit || g.anyoneSees(hit.x, hit.y, 9 * M) || dist(hit.x, hit.y, c.x, c.y) < B.from[0] * 0.6 * M) continue;
-      let clear = true;
-      for (const o of g.vehicleGrid.queryRadius(hit.x, hit.y, 10 * M)) if (o.alive && dist(o.x, o.y, hit.x, hit.y) < 8 * M) clear = false;
-      if (!clear) continue;
-      const e = hit.edge;
-      // away from the fire on a one-way road (a boulevard's far side) it may be a kilometre to the next turn back: only if nothing else is found
-      const away = (c.x - hit.x) * e.dirX + (c.y - hit.y) * e.dirY < 0;
-      if (away && e.road.oneway && tries < 20) continue;
-      const toward = away && !e.road.oneway ? Math.PI : 0;
-      const v = g.spawnVehicle(def.id, hit.x, hit.y, Math.atan2(e.dirY, e.dirX) + toward, { level: e.road.level });
-      v.driver = 'ai';
-      v.driverType = v.def.driver;
-      v.sirenOn = true;
-      v.brain = makeBrain('brigade');
-      v.brain.call = c.id;
-      v.vx = Math.cos(v.angle) * 7 * M;
-      v.vy = Math.sin(v.angle) * 7 * M;
-      return true;
-    }
-    return false;
+    const v = dispatch(g, def.id, 'brigade', c.x, c.y, B.from);
+    if (!v) return false;
+    v.sirenOn = true;
+    v.brain!.call = c.id;
+    return true;
   }
 
   /** One step of an engine's driver (from `TrafficSystem`, with the rest of the AI). */
@@ -220,10 +200,6 @@ export class FireBrigade {
     b.deployTimer += dt;
     holdSpeed(v, 0);
     if (b.deployTimer < B.linger) return;
-    b.kind = 'traffic';
-    b.state = 'drive';
-    b.edge = null;
-    b.next = null;
-    b.path.length = 0;
+    backToTraffic(v);
   }
 }

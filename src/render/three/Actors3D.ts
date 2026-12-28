@@ -29,6 +29,7 @@ import { GARMENT_BY_ID, placeOf } from '../../data/clothes';
 import type { Wear } from '../../data/clothes';
 import { REAL_PEOPLE, bodiesFor, bodyOf } from '../../data/people';
 import { BUILD, DETAIL } from '../../data/quality';
+import { Hitches } from '../../systems/Hitches';
 import { buildPerson, posePerson } from './personModel';
 import { RealPeople, wantsRealPeople } from './RealPeople';
 import type { Candidate } from './RealPeople';
@@ -266,7 +267,14 @@ export class Actors3D {
       }
       // ---- what a car near is and where, in the camera's sight or not: its lights reach into sight, what falls
       // off it lies on the road when the player turns round
-      const under = stand(v);
+      let under = stand(v);
+      // a car a tow truck lifts or carries is up in the air, or on its bed
+      const truck = v.towedById && !v.def.towed ? me.g.vehicles.find((o) => o.id === v.towedById) : undefined;
+      if (truck) {
+        const road = under,
+          up = Hitches.raised(truck, v);
+        under = (gx, gz) => road(gx, gz) + up;
+      }
       if (this.standOnSlope(view3.group, x * S, y * S, v.rangle(alpha), v.def.length, v.def.width, under)) view3.fresh = false;
       // what moves in itself, and whose rider may be drawn real
       if (view3.bike) this.ride(view3, view3.bike, v, me, dt, cx, cy, x, y);
@@ -329,7 +337,10 @@ export class Actors3D {
         poseHose(view3.hose, v, alpha);
         view3.fresh = false;
       }
-      if (view3.working) for (const part of view3.working) if (part(v, time)) view3.fresh = false;
+      if (view3.working) {
+        const load = v.trailerId ? me.g.hitches.trailerOf(v) : null;
+        for (const part of view3.working) if (part(v, time, load)) view3.fresh = false;
+      }
       if (view3.bellows) {
         const half = me.g.hitches.trailerOf(v);
         if (poseBellows(view3.bellows, half ? half.rangle(alpha) - v.rangle(alpha) : 0)) view3.fresh = false;

@@ -106,7 +106,9 @@ export class Interaction {
     const v = street ? s.vehicleUse.nearest(CAR_REACH) : null;
     if (!v) return;
     const driver = v.driver === 'player' ? s.g.slot(v.driverSlot) : null;
+    const fee = s.g.tow.fee(v);
     if (driver) this.setPrompt(TEXT.prompt.ride(driver.name), v.x, v.y);
+    else if (fee) this.setPrompt(TEXT.towing.payFor(v.def.name, fee), v.x, v.y);
     else this.setPrompt((v.driver === 'ai' ? TEXT.prompt.take : v.def.bike ? TEXT.prompt.mount : TEXT.prompt.enter)(v.def.name), v.x, v.y);
   }
 

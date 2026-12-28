@@ -30,9 +30,29 @@ export const CITY_SERVICE: VehicleDef[] = [
     round: { around: 1, every: [20, 45], stops: [28, 45], wait: [5, 8], brake: 2, over: 0.4 },
     pace: { cruise: [0.4, 0.55] },
   }),
+  heavy({
+    // a MAN TGL with a flat bed and a crane behind the cab: 7300 × 2400 × 2700 mm, wheelbase 3900 mm.
+    // It comes for badly parked cars (`TOWING` in towing.ts)
+    id: 'towtruck', name: 'Паяк', kind: 'truck', dims: [7.3, 2.4, 2.7, 3.9], weight: [0, 0],
+    colors: ['#e9b416'],
+    shape: {
+      kind: 'truck', ground: 0.5, nose: 0, belt: 1.55, beltRise: 0, bonnet: 0, windscreen: 0.16, rearWindow: 0, deck: 0,
+      tumblehome: 0.95, pillars: PILLARS, cab: { windows: 1.1, length: 1.8, height: 2.6 }, cargo: { floor: 0.86, top: 1.02, color: '#3a3e44' },
+      corner: 0.14, lamps: { front: 0.72, rear: 0.7 }, wheel: 0.42,
+    },
+    face: {
+      grille: { width: 0.6, height: 0.4, drop: -0.5, mesh: '#121315', bars: { dir: 'horizontal', count: 4, color: '#2c2e32' } },
+      lamps: { width: 0.17, height: 0.13, drl: 'l' },
+      tails: { width: 0.12, height: 0.1 },
+    },
+    features: ['truckMirrors', 'amberBeacons', 'towCrane', 'slogan'],
+    carries: { at: -1.4, height: 1.02 },
+    pace: { cruise: [0.6, 0.75] },
+  }),
 ];
 
 /** What is written on the sides of a vehicle with the `slogan` part, by its id. */
 export const SLOGANS: Record<string, string> = {
   dustcart: 'МИРИШЕ НА РАБОТА',
+  towtruck: 'САМО ЗА МИНУТКА',
 };
