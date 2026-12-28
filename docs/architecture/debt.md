@@ -82,6 +82,16 @@
   in the middle of a dual carriageway (бул. „Брюксел“'s viaduct), one side only leads out
   and the other only in: traffic drives them, but a route (GPS, police) cannot be asked to
   or from a node there and starts from the nearest one it can. The city's map has it whole.
+- **Under a bridge the ground is plain and the piers are guessed.** The streets, pavements
+  and tram lines that pass below are not painted on the ground we draw there (one dark
+  surface), and the piers stand in rows by rule (`GOOGLE_3D.under`), not where the real
+  ones are. A footbridge, a railway bridge and a bridge whose road nobody drives on are
+  left as Google has them: a wall to the ground (the terrain measures no deck for them).
+  A span is opened only once the terrain has measured its deck, a moment after its tiles
+  come in, so a bridge first seen from afar opens as the player nears it. Where a bridge
+  crosses over another the wall stays (the terrain holds one deck a spot, so the lower
+  one's height is not known there). What we draw under a deck is lit by the hour only: the
+  street lamps and the cars' headlights, which light Google's city, do not light it.
 - **Cutting a part off a body is the page's work.** The dents are pressed in a worker, but
   the parts a crash knocks off are cut out of the body on the page (`DentedBody.recut`), and a
   car that blows up is cut for the road and then built again as a burnt shell (`buildVehicle`):

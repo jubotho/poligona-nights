@@ -9,6 +9,10 @@ import type { Action } from './actions';
  */
 export interface DialogChoice {
   label: string;
+  /** On a shelf (`DialogNode.shelf`): what the thing does, small under its name. */
+  note?: string;
+  /** On a shelf: the counter that is open now. */
+  here?: boolean;
   /** Colour cue in the UI. */
   tone: 'accept' | 'push' | 'ask' | 'decline';
   next?: string;
@@ -56,6 +60,8 @@ export interface DialogNode {
   text: string;
   photo?: DialogPhoto;
   card?: DialogCard;
+  /** A shop's goods laid out to be bought with a press each: its words are there at once, its choices are the things, then the other counters, then goodbye. */
+  shelf?: boolean;
   next?: string;
   choices?: DialogChoice[];
   effects?: Action[];

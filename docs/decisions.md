@@ -29,7 +29,31 @@ about 0.1 µs on one, the server's step unchanged (0.57 ms at the middle with si
 before and after). Before it is merged into `main` the city's map has to be baked again and
 pushed (`npm run bake-map -- --area city`, `npm run push-map`): the levels are in the bake,
 and on the old one every car stays on the ground. Tunnels and footbridges are left as they
-were (debt).
+were (debt). On 2026-12-28, having played it there, the owner had it brought to
+`main` ("Пренеси ги"), the city's map baked again and pushed with it.
+
+**All cars' bodies in one draw call: tested, and we do not want it.** It was to be the next step
+in making the game lighter. The owner had it measured before deciding ("пусни задачата НО мери и
+измервай, не искам да влизам в излишни филми, ако не струва… искам крайни реални цифри и тогава
+да преценя"), and on the numbers: "тестовано, не го искаме, не си струва". The numbers, from a
+headless browser on a phone's settings (quality step 3), never from a real phone: on Tsarigradsko
+shose with 70 to 79 bodies in sight a frame has 67 draw calls fewer (233 to 165 with Google's
+city, 162 to 95 without) and the page's thread works 3 to 4% less (11.14 ms to 10.80 with the
+processor slowed four times and 3.97 to 3.83 not slowed; without Google's city 8.72 to 8.38 and
+3.48 to 3.33). Were the bodies not drawn at all it would be 6 to 8%. By night with 29 in sight
+it is 0.6%, on a quiet street nothing. Reckoned for the owner's phone that is one frame a second
+(26 to 27) on the busiest boulevard, for a module of 300 lines between a car and its body and
+10 MB more each of the page's memory and the graphics card's. The picture did not change. What
+was built stays, unmerged, on the branch `claude/car-bodies-one-draw-a3b842`: it is not to be
+built again unless far more cars than these are in sight at once.
+
+**Food is strong, and shopping is a press a thing.** The owner, after trying the supermarkets: "банан -
+скок х4", "ябълка - бягане 100% по-бързо", "Енергийна напитка - бягаш 200% по-бързо, после си
+по-бавен", and "трябва да мога да купувам предмети по-бързо от магазина, сега за да купя 5 неща са
+сума ти кликовеи текстове". So the jump is 4 times as high and the running 2 and 3 times as fast (two
+of them together: the faster one, never multiplied), and every shop is a shelf that stays open: a
+press buys one, the seller's words are never waited for. Only a car, a repair and the insurance are
+handed over with a word first, so a press too many does not buy them twice (Claude's choice).
 
 **The game has a Discord, and its news go there by themselves.** The owner made the server
 "poligona.net" on a friend's advice, "в който да се коментират неща и да си лафим и да пиша какво
@@ -1674,3 +1698,12 @@ session's run lost a great deal of time. "ако някой друг вече в
 ти, а просто слей в main и ще го тестваме, просто този тест губи страшно много време". So
 `npm run verify` skips smoke while another run is going on, and the change is merged into
 `main` on `check` alone; the owner tests it there.
+
+**Under a bridge it is open, and ours.** (owner, 2026-12-28) Google's city closes the space
+under a bridge with a dark wall, and cars drove through it: "възможно ли е ПОД моста да НЕ
+Е черно и да има текстура? знам причината - гоогле снимат отгоре и това прави сянка, но все
+пак, имаме ли варианти?" Of three ways (a real opening with our own underside and ground,
+a lighter texture on the wall, an opening painted on it) the owner took the first, and not
+as a trial on mp.poligona.net first: "направи го направо в main". So the space under every
+drivable bridge's deck is taken out of Google's picture and drawn by us (conventions,
+*Under a bridge the city is ours*).

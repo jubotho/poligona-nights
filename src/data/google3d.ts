@@ -45,6 +45,32 @@ export const GOOGLE_3D = {
    */
   pace: { passes: { computer: 30, phone: 20 }, turn: 0.25, aside: 0.3 },
   /**
+   * Tiles that did not come (our server was starting again, the line dropped) are asked for
+   * again `after` seconds after they are seen missing; while some still do not come, twice as
+   * long is waited each time, `most` seconds at the longest (render/three/tilesAgain.ts).
+   */
+  again: { after: 20, most: 300 },
+  /**
+   * Under a bridge (render/three/underDeck.ts, UnderDecks3D.ts): Google's city hangs a dark
+   * wall from a deck's edge to the ground, across the street that passes below. The space
+   * under a deck is taken out of its picture and our own underside, ground, abutments and
+   * piers are drawn there.
+   * - The image the city's shader reads: `size` metres a side round the player, `texels` a
+   *   side (the terrain's own two metres), moved in steps of `step`.
+   * - The city is kept up to `lift` over the ground under the deck and from `slab` under
+   *   the deck's top up (a deck is about that thick); a span lower than `least` from ground
+   *   to underside is left alone (a bridge's ends, a culvert). The opening is `widen` texels
+   *   wider than the deck was measured: a coarse tile hangs its wall a little out (a building
+   *   standing there keeps its walls). Where two bridges lie over one spot with their decks
+   *   `apart` metres or more from each other, nothing is taken out: the lower one's road is there.
+   * - Our shapes: a cross-section every `every` metres; piers in rows `pier` metres apart,
+   *   `pierIn` in from the deck's edge, `pierWide` wide, under a span at least `pierLeast`
+   *   high, never where a street passes (`pierClear` metres from its edge).
+   * - `reach`: what is further than this from the image's middle is not drawn (the fog has
+   *   it); within the image, so nothing of ours stands behind a wall still there.
+   */
+  under: { size: 512, texels: 256, step: 64, lift: 0.5, slab: 1.4, least: 2.2, widen: 2, apart: 1, every: 4, pier: 26, pierIn: 2.6, pierWide: 1.5, pierLeast: 3, pierClear: 1.5, reach: 250 },
+  /**
    * Tiles kept in memory: past `max` the least recently seen are dropped, and those out of
    * view are kept down to `min`. A `min` near `max` keeps the tiles the player has turned
    * away from (with 0.6 GB, swinging the view a little made the city ask for some 200 tiles

@@ -34,8 +34,8 @@ export const PARACHUTE = {
   glide: 9,
   /** How much of the plane's speed the jumper leaves it with. */
   keep: 0.5,
-  /** Feet higher than this (m) are under a canopy, not in a jump: nothing on the street is met or done. */
-  aloft: 1.5,
+  /** Feet higher than this (m) are under a canopy, not in a jump (the highest: `jumpHeight` by a food's boost): nothing on the street is met or done. */
+  aloft: 3,
   /** The canopy as it is drawn: how wide, how high over the feet. */
   canopy: { radius: 3, over: 4.6 },
 };

@@ -108,15 +108,9 @@ describe('the branches of the chains', () => {
     expect(s.indoors.here).toBe(r);
     s.player.cash = 1000;
     const buy = (id: string): number => {
-      const it = shop.items.find((o) => o.id === id)!;
       const was = s.player.cash;
       s.dialog.start(shopDialogId(shop.id));
-      const answer = (pick: (c: (typeof s.dialog.choices)[number]) => boolean): void => {
-        while (!s.dialog.awaitingChoice) s.dialog.advance();
-        s.dialog.choose(s.dialog.choices.findIndex(pick));
-      };
-      answer((c) => c.next === 'g_' + it.group);
-      answer((c) => c.item === id);
+      s.dialog.choose(s.dialog.choices.findIndex((c) => c.item === id));
       s.dialog.end();
       return was - s.player.cash;
     };
@@ -166,6 +160,26 @@ describe('eating', () => {
       expect(s.eating.shown().filter((a) => !a.tired).length).toBeLessThanOrEqual(EATING.most);
       expect(s.player.boost.jump * ON_FOOT.jumpHeight).toBeLessThan(PARACHUTE.aloft);
     }
+  });
+
+  it('no wall is run through, however fast', () => {
+    const { g, s } = alone();
+    const fastest = FOODS.reduce((a, b) => ((b.boost?.run ?? 1) > (a.boost?.run ?? 1) ? b : a));
+    let top = 0;
+    for (let way = 0; way < 8; way++) {
+      give(s, fastest.id);
+      s.eating.eat(fastest.id);
+      const a = (way * Math.PI) / 4;
+      for (let i = 0; i < 240; i++) {
+        // straight on, whatever is there
+        s.player.vx = Math.cos(a) * ON_FOOT.run * fastest.boost!.run! * M;
+        s.player.vy = Math.sin(a) * ON_FOOT.run * fastest.boost!.run! * M;
+        g.step(DT);
+        top = Math.max(top, Math.hypot(s.player.vx, s.player.vy) / M);
+        expect(world.isInsideBuilding(s.player.x, s.player.y), `way ${way}, step ${i}`).toBe(false);
+      }
+    }
+    expect(top).toBeGreaterThan(ON_FOOT.run * 2);
   });
 
   it('jumps higher and runs faster, and a slump comes after the drink', () => {

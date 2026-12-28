@@ -6,9 +6,9 @@ import { INSURANCE, ITEMS, ITEM_BY_ID } from './items';
 import { TEXT } from './text';
 
 /**
- * SHOP REGISTRY — what people sell and for how much. A shop is a conversation with
- * its seller (`systems/shopDialog.ts` turns it into a dialog tree): the counters
- * (`groups`), then what each one holds. Buying runs the item's `action`, a quest
+ * SHOP REGISTRY — what people sell and for how much. A shop is its seller and a shelf
+ * (`systems/shopDialog.ts` turns it into a dialog tree): all its things at once, or one
+ * counter (`groups`) at a time when they are many. Buying runs the item's `action`, a quest
  * verb (`ACTIONS` in game/Actions.ts), so anything a quest can do a shop
  * can sell. Add an item = add an entry here. Every word is Bulgarian.
  */
@@ -17,6 +17,8 @@ export interface ShopItem {
   /** The counter it is listed under. */
   group: string;
   label: string;
+  /** What it does, in a few words. */
+  note?: string;
   /** In the game's money. */
   price: number;
   action: Action;
@@ -34,8 +36,6 @@ export interface ShopDef {
   /** Character id of the seller (portrait and name in the dialog). */
   seller: string;
   greeting: string;
-  /** Asked again after a purchase or when you come back from a counter. */
-  again: string;
   /** When your money is not enough. */
   poor: string;
   /** When you ask for a thing to keep that you have already (a shop that sells none says `TEXT.shop.owned`). */
@@ -43,8 +43,8 @@ export interface ShopDef {
   bye: string;
   /** Where its things are sold, as the inventory says it, when not by the seller's name. */
   where?: string;
-  /** `icon`: the food a restaurant's menu board draws for the group. */
-  groups: { id: string; label: string; line: string; icon?: FoodIcon }[];
+  /** `line`: what the seller says at that counter, in a shop of many things. `icon`: the food a restaurant's menu board draws for the group. */
+  groups: { id: string; label: string; line?: string; icon?: FoodIcon }[];
   items: ShopItem[];
 }
 
@@ -58,16 +58,16 @@ const car = (vehicle: string, label: string, price: number, group = 'cars'): Sho
 
 /** Something to eat: it gives back `heal` health. */
 const food = (group: string, id: string, label: string, price: number, heal: number, line: string): ShopItem => ({
-  id, group, label, price, action: { do: 'heal', amount: heal }, line,
+  id, group, label, note: TEXT.shop.heals(heal), price, action: { do: 'heal', amount: heal }, line,
 });
 
 /** The menu of „Шосе Бургер“, our own burger restaurant, the same at both of its places on Цариградско. */
 const SHOSE_GROUPS: ShopDef['groups'] = [
-  { id: 'menus', label: 'Менюта', line: 'Менюто е с картофки и напитка. Кое да бъде?', icon: 'burger' },
-  { id: 'burgers', label: 'Бургери', line: 'Всичките са на скара, правим ги сега.', icon: 'burger' },
-  { id: 'sides', label: 'Картофки и хапки', line: 'Картофките са току-що извадени.', icon: 'fries' },
-  { id: 'drinks', label: 'Напитки', line: 'Студено или топло?', icon: 'drink' },
-  { id: 'desserts', label: 'Десерти', line: 'Нещо сладко за накрая?', icon: 'dessert' },
+  { id: 'menus', label: 'Менюта', icon: 'burger' },
+  { id: 'burgers', label: 'Бургери', icon: 'burger' },
+  { id: 'sides', label: 'Картофки и хапки', icon: 'fries' },
+  { id: 'drinks', label: 'Напитки', icon: 'drink' },
+  { id: 'desserts', label: 'Десерти', icon: 'dessert' },
 ];
 const SHOSE_MENU: ShopItem[] = [
   food('menus', 'menu_shose', 'Меню „Шосе“', 14, 70, 'Едно меню „Шосе“! Ето ти подноса, приятен апетит.'),
@@ -93,10 +93,10 @@ const SHOSE_MENU: ShopItem[] = [
 ];
 
 /** What every supermarket sells (`food.ts`); each food is carried and eaten later. */
-const MARKET_ITEMS: ShopItem[] = FOODS.map((d) => ({ id: d.id, group: d.group, label: `${d.name}: ${foodShort(d)}`, price: d.price, action: { do: 'giveItem', id: d.id }, line: d.line }));
+const MARKET_ITEMS: ShopItem[] = FOODS.map((d) => ({ id: d.id, group: d.group, label: d.name, note: foodShort(d), price: d.price, action: { do: 'giveItem', id: d.id }, line: d.line }));
 const market = (id: string, seller: string, greeting: string, bye: string): ShopDef => ({
-  id, seller, greeting, bye,
-  again: `Друго? ${TEXT.shop.three}`,
+  id, seller, bye,
+  greeting: `${greeting} ${TEXT.shop.three}`,
   poor: 'Ох, не стигат. Да върнем нещо на рафта?',
   where: 'в Лидл, Кауфланд и Билла',
   groups: MARKET_GROUPS.map((g) => ({ ...g })),
@@ -111,7 +111,6 @@ export const SHOPS: ShopDef[] = [
     id: 'plamen',
     seller: 'plamen',
     greeting: 'Здрасти, комшу! Миро вече го няма, сега аз държа магазина. Има всичко: коли, спортни коли, поправки, животи. Какво ще бъде?',
-    again: 'Друго нещо, комшу?',
     poor: 'Ех, не ти стигат парите. Мини пак, като изкараш нещо — тук съм до късно.',
     owned: 'Това вече го имаш, комшу! Едно ти стига — втори път пари за същото не взимам.',
     bye: 'Хайде, със здраве! И внимавай на Цариградско.',
@@ -137,27 +136,27 @@ export const SHOPS: ShopDef[] = [
       car('p911', 'Porsche 911 Turbo S', 10000, 'sport'),
       car('huracan', 'Lamborghini Huracán EVO', 12000, 'sport'),
       ...ITEMS.filter((d) => d.kind === 'thrower' && d.price > 0).map((d): ShopItem => ({
-        id: 'frost_' + d.id, group: 'frost', label: TEXT.frost.forSale(d.name, d.blurb), price: d.price,
+        id: 'frost_' + d.id, group: 'frost', label: d.name, note: d.blurb, price: d.price,
         action: { do: 'giveItem', id: d.id },
         line: 'Заредих ти го догоре. Q сменя какво държиш, а на телефона — бутонът СМЕНИ. Само не по полицаите, че ще те гонят!',
       })),
       ...GEAR.map((d): ShopItem => ({
-        id: 'gear_' + d.id, group: 'warm', label: TEXT.frost.forSale(d.name, d.blurb), price: d.price,
+        id: 'gear_' + d.id, group: 'warm', label: d.name, note: d.blurb, price: d.price,
         action: { do: 'giveItem', id: d.id },
         line: d.cup ? 'Една чаша, топла-топла. Пийни я, като замръзнеш — G, а на телефона бутонът ШОКОЛАД.' : 'Заповядай, с това вече не ти е толкова студено.',
       })),
       {
-        id: 'repair', group: 'repair', label: 'Оправи ми колата', price: 300,
+        id: 'repair', group: 'repair', label: 'Оправи ми колата', note: 'като нова, където и да е', price: 300,
         action: { do: 'repairVehicle' },
         line: 'Готово! Колата ти е като нова — и мотора, и ламарините.',
       },
       {
-        id: 'medkit', group: 'lives', label: 'Аптечка — пълно здраве', price: 100,
+        id: 'medkit', group: 'lives', label: 'Аптечка', note: 'пълно здраве', price: 100,
         action: { do: 'heal', amount: 100 },
         line: 'Заповядай. Вече си като нов.',
       },
       {
-        id: 'insurance', group: 'lives', label: 'Застраховка — болницата е безплатна', price: ITEM_BY_ID.get(INSURANCE)!.price,
+        id: 'insurance', group: 'lives', label: 'Застраховка', note: 'болницата е безплатна', price: ITEM_BY_ID.get(INSURANCE)!.price,
         action: { do: 'insure', times: 1 }, item: INSURANCE,
         line: 'Подпиши тук. Следващия път в болницата не плащаш нищо.',
       },
@@ -167,7 +166,6 @@ export const SHOPS: ShopDef[] = [
     id: 'shose_north',
     seller: 'desi',
     greeting: 'Добре дошъл в „Шосе Бургер“! Тук ли ще хапнеш, или за вкъщи? Кажи какво да бъде.',
-    again: 'Още нещо към поръчката?',
     poor: 'Опа, картата не мина... Нямаш достатъчно пари. Може нещо по-евтино?',
     bye: 'Номерът ти ще светне на екрана. Приятен апетит!',
     groups: SHOSE_GROUPS,
@@ -177,7 +175,6 @@ export const SHOPS: ShopDef[] = [
     id: 'shose_south',
     seller: 'kaloyan',
     greeting: 'Здрасти! „Шосе Бургер“, на Цариградско. Какво ти се яде днес?',
-    again: 'Нещо друго да добавя?',
     poor: 'Хм, не стигат парите. Детското меню е по-евтино, ако искаш.',
     bye: 'Заповядай, поръчката идва след минутка. Приятен апетит!',
     groups: SHOSE_GROUPS,
