@@ -33,7 +33,7 @@ const DRIVE: Record<Kind, Pick<VehicleDef, 'mass' | 'maxSpeed' | 'reverseSpeed' 
 };
 
 /** A van's horn, a lorry's air horn. */
-const HORNS: Record<Kind, string | undefined> = { van: 'van', truck: 'truck-1', tractor: 'truck-2', trailer: undefined, bus: 'truck-1', busRear: undefined };
+const HORNS: Record<Kind, string | undefined> = { van: 'van', truck: 'truck-1', tractor: 'truck-2', trailer: undefined, bus: 'bus', busRear: undefined };
 
 export function heavy(o: {
   id: string;
@@ -54,8 +54,8 @@ export function heavy(o: {
   towed?: VehicleDef['towed'];
   /** The roof's colour, when not the body's. */
   roof?: string;
-  /** A bus of a line (`src/data/buses.ts`), and how it is driven. */
-  line?: boolean;
+  /** The rounds it goes, and how it is driven. */
+  round?: VehicleDef['round'];
   pace?: VehicleDef['pace'];
   /** A working vehicle with a crew of its own (a fire engine): who drives it, its siren, its cannon, its own drive. */
   service?: Pick<VehicleDef, 'driver' | 'crew' | 'sirens' | 'hose' | 'horn'> & Partial<Pick<VehicleDef, 'maxSpeed' | 'accel' | 'health'>>;
@@ -68,7 +68,7 @@ export function heavy(o: {
     colors: o.colors,
     trafficWeight: o.weight[0], parkedWeight: o.weight[1], driver: 'civilian', crew: [], siren: false,
     roads: o.roads, tows: o.tows, towed: o.towed,
-    ...(o.line ? { line: true } : {}), ...(o.pace ? { pace: o.pace } : {}),
+    ...(o.round ? { round: o.round } : {}), ...(o.pace ? { pace: o.pace } : {}),
     ...(o.service ? { ...o.service, siren: true } : {}),
     style: {
       cabinStart: 0.1, cabinEnd: 0.66, corner: 0.2, taper: 0.04, roof: o.roof ?? 'body', glass: '#141c25', trim: '#18191c',

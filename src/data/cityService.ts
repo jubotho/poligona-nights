@@ -1,0 +1,38 @@
+import { heavy } from './sofiaTrucks';
+import type { VehicleDef } from './vehicles';
+
+/**
+ * THE CITY AT WORK: vehicles that come by on a business of their own, each driven in its own way
+ * (`round`: `systems/Rounds.ts`). Their moving parts and lettering: `render/three/workParts.ts`.
+ * To add one: one entry here. Metres.
+ */
+
+const PILLARS = { b: '#15171a', c: 'body', cWidth: 0.2 };
+
+export const CITY_SERVICE: VehicleDef[] = [
+  heavy({
+    // a MAN TGM with a rear-loading body: 9200 × 2550 × 3500 mm, wheelbase 4600 mm. It crawls
+    // along the small streets and stops every few entrances to tip a bin
+    id: 'dustcart', name: 'Боклукчийски камион', kind: 'truck', dims: [9.2, 2.55, 3.5, 4.6], weight: [0, 0],
+    colors: ['#f1efe6'],
+    shape: {
+      kind: 'truck', ground: 0.55, nose: 0, belt: 1.7, beltRise: 0, bonnet: 0, windscreen: 0.16, rearWindow: 0, deck: 0,
+      tumblehome: 0.95, pillars: PILLARS, cab: { windows: 1.15, length: 1.95, height: 2.9 }, cargo: { floor: 1.05, top: 3.4, color: '#2f8a4c' },
+      corner: 0.14, lamps: { front: 0.78, rear: 1.3 }, wheel: 0.47,
+    },
+    face: {
+      grille: { width: 0.62, height: 0.46, drop: -0.6, mesh: '#121315', bars: { dir: 'horizontal', count: 5, color: '#2c2e32' } },
+      lamps: { width: 0.17, height: 0.13, drl: 'l' },
+      tails: { width: 0.12, height: 0.1 },
+    },
+    features: ['truckMirrors', 'amberBeacons', 'binLift', 'slogan'],
+    roads: ['residential', 'tertiary'],
+    round: { around: 1, every: [20, 45], stops: [28, 45], wait: [5, 8], brake: 2, over: 0.4 },
+    pace: { cruise: [0.4, 0.55] },
+  }),
+];
+
+/** What is written on the sides of a vehicle with the `slogan` part, by its id. */
+export const SLOGANS: Record<string, string> = {
+  dustcart: 'МИРИШЕ НА РАБОТА',
+};

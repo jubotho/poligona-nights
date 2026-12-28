@@ -329,6 +329,7 @@ export class Actors3D {
         poseHose(view3.hose, v, alpha);
         view3.fresh = false;
       }
+      if (view3.working) for (const part of view3.working) if (part(v, time)) view3.fresh = false;
       if (view3.bellows) {
         const half = me.g.hitches.trailerOf(v);
         if (poseBellows(view3.bellows, half ? half.rangle(alpha) - v.rangle(alpha) : 0)) view3.fresh = false;

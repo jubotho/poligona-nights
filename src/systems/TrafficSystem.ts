@@ -5,7 +5,6 @@ import { NearPicker } from '../core/NearPicker';
 import type { Npc } from '../entities/Npc';
 import { makeBrain } from '../entities/Vehicle';
 import type { Vehicle } from '../entities/Vehicle';
-import { BUS_LINE } from '../data/buses';
 import { FIRE } from '../data/fire';
 import { WORLD_CONFIG } from '../data/world';
 import type { BusyRoad } from '../data/world';
@@ -27,8 +26,8 @@ const DESPAWN_BEYOND = 25 * M;
 const REMEASURE = 10 * M;
 /** How far ahead of a moving player their circle of moving cars sits (`traffic.lead`). */
 const LEAD = WORLD_CONFIG.ambient.traffic.lead;
-/** The buses that run on lines: they come in a number of their own, not in the mix of the traffic. */
-const LINE_BUSES: VehicleDef[] = VEHICLES.filter((d) => d.line);
+/** Those that go their rounds (`RoundDef`): each kind comes in a number of its own, not in the mix of the traffic. */
+const ON_ROUNDS: VehicleDef[] = VEHICLES.filter((d) => d.round);
 /** Cars per km of lane → cars per world px of lane. */
 const PER_KM = 1 / (1000 * M);
 
@@ -52,9 +51,8 @@ interface Area {
   measured: { x: number; y: number; scale: number };
   moving: number;
   parked: number;
-  /** Buses of lines near them, and seconds until the next may come. */
-  buses: number;
-  nextBus: number;
+  /** Of each kind on its rounds (`ON_ROUNDS`): how many are near them, and seconds until the next may come. */
+  rounds: { count: number; next: number }[];
 }
 
 /**
@@ -141,8 +139,7 @@ export class TrafficSystem {
       measured: { x: NaN, y: NaN, scale: -1 },
       moving: 0,
       parked: 0,
-      buses: 0,
-      nextBus: 0,
+      rounds: ON_ROUNDS.map(() => ({ count: 0, next: 0 })),
     };
     this.areas.set(id, a);
     return a;
@@ -236,7 +233,8 @@ export class TrafficSystem {
     const foci = (this.foci = g.slots.map((s) => s.focus()));
     const centres = (this.centres = g.slots.map((s) => this.ahead(s.player.vehicle ?? s.player)));
     for (const a of areas) {
-      a.moving = a.parked = a.buses = 0;
+      a.moving = a.parked = 0;
+      for (const r of a.rounds) r.count = 0;
       for (const b of a.busy) b.count = 0;
     }
     for (const v of g.vehicles) {
@@ -263,7 +261,7 @@ export class TrafficSystem {
         for (let i = 0; i < areas.length; i++) {
           const a = areas[i]!,
             di = dist(v.x, v.y, centres[i]!.x, centres[i]!.y);
-          if (v.def.line && di < this.despawn) a.buses++;
+          if (v.def.round && di < this.despawn) a.rounds[ON_ROUNDS.indexOf(v.def)]!.count++;
           const b = busy >= 0 ? a.busy[busy]! : null;
           if (b && di < b.def.reach * M) b.count++;
           else if (di < this.reach) a.moving++;
@@ -292,23 +290,24 @@ export class TrafficSystem {
         c = centres[i]!;
       this.measure(a, c);
       if (a.moving < Math.round(a.density.target)) this.trySpawnTraffic(false, c, f, a.density);
-      this.sendBus(a, c, f);
+      ON_ROUNDS.forEach((def, k) => this.sendRound(def, a.rounds[k]!, a, c, f));
       for (const b of a.busy) if (b.count < Math.round(b.density.target)) this.trySpawnTraffic(false, c, f, b.density, b);
       if (this.photoSpots) this.fillPhotoParking(f, a.parked, false);
       else if (a.parked < cfg.parked) this.trySpawnParked(f, false);
     }
   }
 
-  /** Up to `BUS_LINE.around` buses run on the big streets round a player, one coming a while after another. */
-  private sendBus(a: Area, c: Vec2, f: Vec2): void {
+  /** Up to `round.around` of a kind go their rounds near a player, one coming a while after another. */
+  private sendRound(def: VehicleDef, r: { count: number; next: number }, a: Area, c: Vec2, f: Vec2): void {
     const g = this.g;
-    a.nextBus -= 0.2;
-    if (a.nextBus > 0 || a.buses >= BUS_LINE.around) return;
+    const { around, every } = def.round!;
+    r.next -= 0.2;
+    if (r.next > 0 || r.count >= around) return;
     // on the busy road or on the others, as their lanes share the cars
     const roads: [TrafficDensity, Busy?][] = [[a.density], ...a.busy.map((b): [TrafficDensity, Busy] => [b.density, b])];
     const on = g.rng.weighted(roads, ([density]) => density.target);
-    const sent = on !== null && this.trySpawnTraffic(false, c, f, on[0], on[1], LINE_BUSES);
-    a.nextBus = sent ? g.rng.range(BUS_LINE.every[0], BUS_LINE.every[1]) : 1;
+    const sent = on !== null && this.trySpawnTraffic(false, c, f, on[0], on[1], def);
+    r.next = sent ? g.rng.range(every[0], every[1]) : 1;
   }
 
   private remove(v: Vehicle): void {
@@ -327,9 +326,9 @@ export class TrafficSystem {
 
   /**
    * A moving car on the lanes of a player's circle (round `c`; the player is at `f`) that
-   * `density` measured, picked by how many cars each should carry; `of`: one of these only.
+   * `density` measured, picked by how many cars each should carry; `of`: this one only.
    */
-  private trySpawnTraffic(initial: boolean, c: Vec2, f: Vec2, density: TrafficDensity, busy?: Busy, of?: VehicleDef[]): boolean {
+  private trySpawnTraffic(initial: boolean, c: Vec2, f: Vec2, density: TrafficDensity, busy?: Busy, of?: VehicleDef): boolean {
     const g = this.g;
     const far = busy ? busy.def.reach * M : this.reach;
     for (let tries = 0; tries < 14; tries++) {
@@ -353,12 +352,12 @@ export class TrafficSystem {
       }
       if (!this.clearAt(x, y, 5 * M)) continue;
       // a busy road has its own mix: the superbikes come out on it
-      const def = of ? g.rng.weighted(of, () => 1) : g.rng.weighted(VEHICLES, (v) => (busy ? (v.pace?.busyWeight ?? v.trafficWeight) : v.trafficWeight));
+      const def = of ?? g.rng.weighted(VEHICLES, (v) => (busy ? (v.pace?.busyWeight ?? v.trafficWeight) : v.trafficWeight));
       if (!def) return false;
       // lorries keep to the big roads, and a trailer needs room behind its tractor
       if (def.roads && !(def.roads as readonly string[]).includes(e.road.cls)) continue;
-      // a bus keeps to the lane by the kerb
-      if (def.line && lane > 0) continue;
+      // one on its rounds keeps to the lane by the kerb
+      if (def.round && lane > 0) continue;
       const angle = Math.atan2(e.dirY, e.dirX);
       const behind = Hitches.trailerSpot(def, x, y, angle);
       if (behind && (!this.clearAt(behind.x, behind.y, 7 * M) || (!initial && g.anyoneSees(behind.x, behind.y, 8 * M) && !(of && this.nearest(behind.x, behind.y) > WORLD_CONFIG.ambient.popInBeyond * M)))) continue;

@@ -11,6 +11,7 @@
  *   npm run showroom -- octavia 5 paint gone high   seen from above
  *   npm run showroom -- r1,mt09 5 paint ridden      motorbikes with their riders ("lean": leaning into a turn at speed, "wheelie", "fallen": down on its side)
  *
+ *   npm run showroom -- dustcart 8 paint ridden    a working vehicle at work (its lamps, its lift)
  *   npm run showroom -- dodgem 4 paint ridden      an open car with its driver
  *
  * Without "paint" every car is silver so shapes are easy to compare.
@@ -73,6 +74,8 @@ const setup = async (angle) => page.evaluate(({ ids, distance, angle, paint, den
     }
     v.tag = 'showroom';
     if (v.def.bumper && bikes.ridden) v.driver = 'player';
+    // a working vehicle at work: its lamps flash, its lift goes
+    if (v.def.round && bikes.ridden) v.driver = 'ai';
     if (v.def.bike) {
       if (bikes.ridden || bikes.lean || bikes.wheelie) {
         v.driver = 'ai';

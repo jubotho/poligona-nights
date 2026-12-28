@@ -15,6 +15,8 @@ import { FIRE_PARTS } from './fireParts';
 import type { HoseView } from './fireParts';
 import { BUS_PARTS } from './busParts';
 import type { BellowsView } from './busParts';
+import { WORK_PARTS } from './workParts';
+import type { WorkingPart } from './workParts';
 import type { DentedBody } from './DentedBody';
 import type { DentFit } from './dentShape';
 import { buildBike } from './bikeModel';
@@ -79,6 +81,7 @@ export const VEHICLE_FEATURES_3D: Record<string, (c: FeatureCtx) => void> = {
   ...HEAVY_PARTS,
   ...FIRE_PARTS,
   ...BUS_PARTS,
+  ...WORK_PARTS,
   taxiSign: (c) => {
     box(c.group, mat('#ffd84a', 0.8), 0.28, 0.16, 0.5, c.cabinX, c.roofY + 0.1, 0);
   },
@@ -226,6 +229,8 @@ export interface VehicleView {
   hose?: HoseView;
   /** An articulated bus's bellows (busParts.ts); absent for everything else. */
   bellows?: BellowsView;
+  /** What flashes or moves as it works (workParts.ts); absent for everything else. */
+  working?: WorkingPart[];
   /** A bumper car's wheels and its driver's place (bumperModel.ts); absent for everything else. */
   bumper?: BumperView;
 }
