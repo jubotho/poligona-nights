@@ -126,6 +126,7 @@ export async function views(ctx) {
   const diagOff = await game(() => ({ on: window.__renderer.diag.on, kept: localStorage.getItem('poligona.diag'), reading: window.__renderer.diag.reading }));
   check('the diagnostics panel: ДАННИ shows it with a reading a second (kept in the browser), F3 hides it', !!diagBtn && diag.on && diag.kept === '1' && diag.fps > 0 && diag.calls > 0 && diag.requests && !diagOff.on && diagOff.kept === '0' && diagOff.reading === null, JSON.stringify({ diag, diagOff: { ...diagOff, reading: !!diagOff.reading } }));
   // every few seconds the page tells our server of itself: the reading, the device, the player; the server takes it
+  await drawn(() => window.__renderer.report.sent > 0 && window.__renderer.report.answered > 0, 10000);
   const told = await game(() => ({ sent: window.__renderer.report.sent, status: window.__renderer.report.answered, line: window.__renderer.report.last }));
   const tl = told.line;
   check(
