@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 /**
  * What's new, read from git: every commit on main is a version, and its message tells
  * the player what changed in lines that begin `Ново:` (short, in Bulgarian; `Ново: -`
- * when another commit tells it). `.githooks/commit-msg` asks for them. The build puts the
+ * when another commit tells it), each followed by a line `Подробно:` that tells it whole, for
+ * the news outside the game. `.githooks/commit-msg` asks for them. The build puts the
  * versions in the page as the module `virtual:whats-new` (vite.config.ts); the start
  * screen shows the newest (`src/data/whatsNew.ts`).
  */
@@ -13,10 +14,14 @@ export interface Version {
   /** When it was committed, ISO 8601. */
   at: string;
   items: string[];
+  /** Each item told whole, in the same order ('' where nothing more was said); absent: none was. */
+  more?: string[];
 }
 
 /** The word a line of what's new begins with. */
 export const NEW_LINE = /^Ново:\s*(.*)$/;
+/** And the line that tells the one before it whole. */
+export const MORE_LINE = /^Подробно:\s*(.*)$/;
 
 /** Commits as `git log --format=%h%x1f%cI%x1f%B%x1e` writes them, newest first, into versions (those with something to tell). */
 export function parseLog(log: string): Version[] {
@@ -24,13 +29,17 @@ export function parseLog(log: string): Version[] {
   for (const rec of log.split('\x1e')) {
     const [id, at, body] = rec.replace(/^\s+/, '').split('\x1f');
     if (!id || !at || body === undefined) continue;
-    const items: string[] = [];
+    const items: string[] = [],
+      more: string[] = [];
     for (const line of body.split('\n')) {
-      const m = NEW_LINE.exec(line.trim());
-      const text = m?.[1]?.trim();
-      if (text && text !== '-' && text !== '—') items.push(text);
+      const whole = MORE_LINE.exec(line.trim())?.[1]?.trim();
+      if (whole && items.length) more[items.length - 1] = whole;
+      const text = NEW_LINE.exec(line.trim())?.[1]?.trim();
+      if (!text || text === '-' || text === '—') continue;
+      items.push(text);
+      more.push('');
     }
-    if (items.length) out.push({ id, at, items });
+    if (items.length) out.push({ id, at, items, ...(more.some(Boolean) ? { more } : {}) });
   }
   return out;
 }

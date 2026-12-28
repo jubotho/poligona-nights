@@ -13,7 +13,7 @@
   "imageryBucket": "poligona-game-imagery-f3dcef",
   "tokenParameter": "/poligona/cesium-ion-token",
   "daily": { "site": "main", "keyParameter": "/poligona/anthropic-api-key" },
-  "news": { "site": "main", "at": "19:00", "hookParameter": "/poligona/discord-news-webhook" },
+  "news": { "site": "main", "at": "19:00", "hookParameter": "/poligona/discord-news-webhook", "viberParameter": "/poligona/viber-news-token" },
   "region": "eu-central-1",
   "machineRole": "poligona-game"
 }

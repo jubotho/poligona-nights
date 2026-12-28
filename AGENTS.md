@@ -42,9 +42,10 @@ grow a lot, so **every change must leave the next one cheap**.
    cannot be serialised.
 
 **While you work**
-- **Every task is told in the Discord**, also one no player sees, by a line in a commit:
-  `Ново: <a short Bulgarian sentence>` (at most 70 characters; the server posts it to `#новини`).
-  `Ново: -` only when another commit of the branch tells the task. A hook asks for the line.
+- **Every task is told in the Discord and in the Viber channel**, also one no player sees, by a
+  commit's lines `Ново: <a short Bulgarian sentence>` (at most 70 characters) and under it
+  `Подробно: <2-4 clear sentences: what it is, how to try it>`; the server posts both daily.
+  `Ново: -` only when another commit of the branch tells the task. A hook asks for the lines.
 - **Every new task starts on a branch of its own** (`claude/<name>`, cut from an up-to-date
   `main`) and returns to `main` by a merge (a pull request): never work on `main` or on
   another task's branch, never leave a task's edits uncommitted in a tree that another task
@@ -124,6 +125,5 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 - They say what is true now, in the present tense. History, dates and reasons go to
   `docs/decisions.md`, step-by-step guides to `docs/guides/`, setup and hosting to
   `README.md`, notes about one task to its commit message.
-- State a rule in full in one document. When it changes, rewrite it where it stands, correct
-  its short form here, and remove what is no longer true in the same commit.
+- State a rule in full in one document. On a change, rewrite it there and here in one commit.
 - Keep this file under 130 lines. Detail belongs in `docs/architecture/`.

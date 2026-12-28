@@ -3,7 +3,8 @@
 # one or more lines that begin "Ново:" in its message, short, in Bulgarian (at most 70
 # characters), e.g. "Ново: Колите на задна скорост са по-бързи." Every task is told
 # so, also one nobody playing sees, and goes to the game's Discord once a day; "Ново: -" is
-# only for a commit whose task another commit of its branch tells. The start screen lists the
+# only for a commit whose task another commit of its branch tells. After each line comes
+# "Подробно:", the same told whole for the news in Discord and Viber (at most 600 characters). The start screen lists the
 # newest five (scripts/whatsnew/log.ts, src/data/whatsNew.ts). Merges need none.
 msg="$1"
 [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
@@ -15,6 +16,17 @@ if [ -z "$lines" ]; then
   echo "            (or 'Ново: -' when another commit of this branch tells the task). See AGENTS.md, Every task." >&2
   exit 1
 fi
+# each is told whole too, on the line after it, for those who read the news outside the game
+bare=$(grep -E '^(Ново|Подробно):' "$msg" | grep -vE '^Ново:[[:space:]]*[-—]?[[:space:]]*$' | awk '
+  /^Ново:/ { if (open) print open; open = $0; next }
+  { open = "" }
+  END { if (open) print open }')
+if [ -n "$bare" ]; then
+  echo "commit-msg: after each 'Ново:' line write a line 'Подробно: <what it is, how to try it>'," >&2
+  echo "            two to four clear sentences for the people who read the news in Discord and Viber:" >&2
+  printf '%s\n' "$bare" >&2
+  exit 1
+fi
 long=$(printf '%s\n' "$lines" | while IFS= read -r l; do
   t=${l#Ново:}
   [ "$(printf '%s' "$t" | LC_ALL=en_US.UTF-8 wc -m)" -gt 71 ] && printf '%s\n' "$t"
@@ -22,6 +34,14 @@ done)
 if [ -n "$long" ]; then
   echo "commit-msg: keep each 'Ново:' line short (70 characters at most):" >&2
   printf '%s\n' "$long" >&2
+  exit 1
+fi
+wordy=$(grep -E '^Подробно:' "$msg" | while IFS= read -r l; do
+  [ "$(printf '%s' "${l#Подробно:}" | LC_ALL=en_US.UTF-8 wc -m)" -gt 601 ] && printf '%s\n' "$l"
+done)
+if [ -n "$wordy" ]; then
+  echo "commit-msg: keep each 'Подробно:' under 600 characters:" >&2
+  printf '%s\n' "$wordy" >&2
   exit 1
 fi
 exit 0

@@ -17,7 +17,7 @@ export async function joiningChecks(run) {
     await p.screenshot({ path: `${outDir}/8-menu.jpg`, type: 'jpeg', quality: 80 });
     await p.keyboard.press('Enter');
     const form = await p.waitForSelector('form [data-play]', { timeout: PATIENCE }).then(() => true, () => false);
-    check('menu: a player is offered only the shared world (and the Discord), and Enter asks who plays (▶ ИГРАЙ first)', ids === 'shared,discord' && form, ids);
+    check('menu: a player is offered only the shared world (and the Discord and the Viber), and Enter asks who plays (▶ ИГРАЙ first)', ids === 'shared,discord,viber' && form, ids);
     await p.click('form [data-side=login]:visible').catch(() => {});
     await p.waitForSelector('form input', { timeout: PATIENCE }).catch(() => {});
     // a phone lying sideways with its keyboard up leaves a strip this high: the field and ВЛЕЗ fit

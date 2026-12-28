@@ -48,9 +48,9 @@ declare global {
 
 /** A menu's button that leads out of the game, whatever is played; true = it was one. */
 function wayOut(me: Slot, choice: string): boolean {
-  if (choice !== 'discord') return false;
+  if (choice !== 'discord' && choice !== 'viber') return false;
   // a phone held upright shows only that it wants turning: the button under that is not seen
-  if (!me.ui.touch?.portrait) void openBeside(COMMUNITY.discord);
+  if (!me.ui.touch?.portrait) void openBeside(COMMUNITY[choice]);
   return true;
 }
 

@@ -212,27 +212,29 @@ export async function phoneChecks(run) {
   check('phone: ❚❚ pauses', (await pg(() => window.__me.state)) === 'paused');
   // the pause screen fits the sideways screen, its buttons above the map data's credits
   const pauseFits = await pg(() => {
-    const ids = ['resume', 'stats', 'achievements', 'album', 'mute', 'diag', 'cap', 'discord'];
+    const ids = ['resume', 'stats', 'achievements', 'album', 'mute', 'diag', 'cap', 'discord', 'viber'];
     const bs = window.__me.ui.buttons.filter((b) => ids.includes(b.id));
     return { n: bs.length, bottom: Math.max(...bs.map((b) => b.rect.y + b.rect.h)), h: window.innerHeight };
   });
   await phone.screenshot({ path: `${outDir}/11a-phone-pause.jpg`, type: 'jpeg', quality: 80 });
-  check('phone: the pause screen fits the screen', pauseFits.n === 8 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
+  check('phone: the pause screen fits the screen', pauseFits.n === 9 && pauseFits.bottom <= pauseFits.h - 24, JSON.stringify(pauseFits));
   const menuButton = (id) =>
     pg((id) => {
       const b = window.__me.ui.buttons.find((b) => b.id === id);
       return b && { x: b.rect.x + b.rect.w / 2, y: b.rect.y + b.rect.h / 2 };
     }, id);
-  // DISCORD opens the server's page beside the game, which stays as it is (nothing is asked of Discord: the page is ours)
-  await phone.context().route('https://discord.gg/**', (r) => r.fulfill({ contentType: 'text/html', body: 'ok' }));
-  const beside = phone.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
-  const discordAt = await menuButton('discord');
-  if (discordAt) await tap(discordAt, 15);
-  const invite = await beside;
-  await invite?.waitForLoadState().catch(() => {});
-  const inviteUrl = invite?.url() ?? '';
-  await invite?.close();
-  check('phone: DISCORD opens the invite beside the game', inviteUrl.startsWith('https://discord.gg/') && (await pg(() => window.__me.state)) === 'paused', inviteUrl);
+  // DISCORD and VIBER open their invites beside the game, which stays as it is (nothing is asked of them: the pages are ours)
+  for (const [id, host, finger] of [['discord', 'https://discord.gg/', 15], ['viber', 'https://invite.viber.com/', 16]]) {
+    await phone.context().route(`${host}**`, (r) => r.fulfill({ contentType: 'text/html', body: 'ok' }));
+    const beside = phone.context().waitForEvent('page', { timeout: 5000 }).catch(() => null);
+    const at = await menuButton(id);
+    if (at) await tap(at, finger);
+    const invite = await beside;
+    await invite?.waitForLoadState().catch(() => {});
+    const url = invite?.url() ?? '';
+    await invite?.close();
+    check(`phone: ${id.toUpperCase()} opens the invite beside the game`, url.startsWith(host) && (await pg(() => window.__me.state)) === 'paused', url);
+  }
   const statsAt = await menuButton('stats');
   if (statsAt) await tap(statsAt, 13);
   await wait(() => window.__me.page.open === 'stats' && window.__me.ui.buttons.some((b) => b.id === 'page_back'));
