@@ -135,7 +135,7 @@ export class TileCache {
     this.cfg = cfg;
     this.get = cfg.fetch ?? fetch;
     this.now = cfg.now ?? Date.now;
-    this.names = new TileNames(cfg.cacheDir, this.now);
+    this.names = new TileNames(cfg.cacheDir);
   }
 
   /** Has a way to reach Google: a token or a key. */
