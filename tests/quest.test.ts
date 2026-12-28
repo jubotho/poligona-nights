@@ -63,6 +63,11 @@ class FakeHost implements QuestHost {
   questPlayer(): typeof this.player {
     return this.player;
   }
+  /** Where the water of what the player drives falls (px), when it falls anywhere. */
+  water: { x: number; y: number } | null = null;
+  sprays(x: number, y: number, r: number): boolean {
+    return !!this.water && Math.hypot(this.water.x - x, this.water.y - y) <= r;
+  }
   wantedLevel(): number {
     return this.wanted;
   }
@@ -137,6 +142,67 @@ describe('QuestSystem state machine', () => {
     expect(qs.isAvailable('q')).toBe(false);
   });
 
+  it('a step for one certain vehicle leads to it first, tells who sits elsewhere, and ends the quest when it is gone', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'GO_TO_LOCATION', at: at(2, 0), radius: 5, inVehicle: 'bus', siren: true, text: 'a' }])]);
+    host.entities.set('bus', { exists: true, alive: true, x: 700, y: 0 });
+    qs.start('q');
+    tick(qs);
+    expect(qs.marker()).toMatchObject({ x: 700, y: 0, kind: 'vehicle' });
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.rightCar);
+    // at its wheel the arrow leads on; the siren is asked for there
+    host.player.vehicleTag = 'bus';
+    host.moveTo(2, 0);
+    tick(qs);
+    expect(qs.marker()).toMatchObject({ x: 2000, y: 0 });
+    expect(qs.active!.hint).toBe(TEXT.mission.hints.siren);
+    host.player.vehicleTag = '';
+    host.entities.delete('bus');
+    tick(qs);
+    expect(host.ended[0]).toMatchObject({ result: 'failed' });
+  });
+
+  it('the speed limit of a step for one vehicle holds only at its wheel', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'GO_TO_LOCATION', at: at(2, 0), radius: 5, inVehicle: 'learner', maxKmh: 30, text: 'a' }])]);
+    host.entities.set('learner', { exists: true, alive: true, x: 700, y: 0 });
+    qs.start('q');
+    host.player.speed = 20 * M;
+    tick(qs, 1200);
+    expect(qs.active, 'on the way to it').not.toBeNull();
+    host.player.vehicleTag = 'learner';
+    tick(qs, 1200);
+    expect(host.ended[0]).toMatchObject({ result: 'failed' });
+  });
+
+  it('a car brought on a truck and lost on the way ends the quest', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'DELIVER_VEHICLE', at: at(2, 0), radius: 10, tag: 'golf', inVehicle: 'tow', text: 'a' }])]);
+    host.entities.set('tow', { exists: true, alive: true, x: 0, y: 0 });
+    host.entities.set('golf', { exists: true, alive: true, x: 0, y: 0, carried: 'aboard' });
+    host.player.vehicleTag = 'tow';
+    qs.start('q');
+    tick(qs);
+    expect(qs.active).not.toBeNull();
+    host.entities.delete('golf');
+    tick(qs);
+    expect(host.ended[0]).toMatchObject({ result: 'failed' });
+  });
+
+  it('SPRAY counts only the seconds its water falls on the place, from the vehicle it is for', () => {
+    const qs = new QuestSystem(host, [quest('q', [{ type: 'SPRAY', at: at(1, 0), seconds: 1, inVehicle: 'engine', text: 'a' }])]);
+    host.entities.set('engine', { exists: true, alive: true, x: 900, y: 0 });
+    qs.start('q');
+    host.moveTo(1, 0);
+    host.water = { x: 1000, y: 0 };
+    tick(qs, 120);
+    expect(qs.active, 'not at the wheel').not.toBeNull();
+    host.player.vehicleTag = 'engine';
+    host.water = { x: 1000 + 10 * M, y: 0 };
+    tick(qs, 120);
+    expect(qs.active, 'the water falls beside it').not.toBeNull();
+    host.water = { x: 1000, y: 0 };
+    tick(qs, 120);
+    expect(host.ended[0]).toMatchObject({ result: 'completed' });
+  });
+
   it('GO_TO_LOCATION completes inside the radius and honours vehicle / wanted conditions', () => {
     const qs = new QuestSystem(host, [
       quest('q', [
@@ -144,6 +210,7 @@ describe('QuestSystem state machine', () => {
         { type: 'GO_TO_LOCATION', at: at(2, 0), radius: 5, inVehicle: 'cab', maxWanted: 0, text: 'b' },
       ]),
     ]);
+    host.entities.set('cab', { exists: true, alive: true, x: 1000, y: 0 });
     qs.start('q');
     host.player.x = 1000 - 6 * M;
     tick(qs);

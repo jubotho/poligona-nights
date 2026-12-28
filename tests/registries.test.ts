@@ -260,6 +260,18 @@ describe('Missions and jobs', () => {
   });
 
   const BROKEN: [what: string, steps: QuestStepDef[], problem: string][] = [
+    ...((): [string, QuestStepDef[], string][] => {
+      const lend = (vehicle: string, count = 1): Action[] => [
+        { do: 'spawnVehicle', tag: 'own', vehicle, at, keys: true },
+        { do: 'spawnVehicle', tag: 'car', vehicle: 'golf', at },
+        { do: 'spawnNpc', tag: 'crowd', npc: 'civilian', at, count },
+      ];
+      return [
+        ['a car lifted with no crane', [{ type: 'LIFT_VEHICLE', text: '', tag: 'car', inVehicle: 'own', onStart: lend('conecto') }], "step 0 LIFT_VEHICLE: inVehicle: 'conecto' has no crane to carry 'car'"],
+        ['water from no cannon', [{ type: 'SPRAY', text: '', at, seconds: 3, inVehicle: 'own', onStart: lend('towtruck') }], "step 0 SPRAY: inVehicle: 'towtruck' has no water cannon"],
+        ['a crowd in a small car', [{ type: 'PICK_UP', text: '', tag: 'crowd', inVehicle: 'own', onStart: lend('learner', 8) }], "step 0 PICK_UP: 8 people do not fit in a 'learner' (3 beside the driver)"],
+      ];
+    })(),
     ['a round of no stops', [{ type: 'VISIT_ALL', text: '', stops: [] }], 'step 0 VISIT_ALL: no stops'],
     ['a wait of no time', [{ type: 'SURVIVE_TIMER', text: '', seconds: 0 }], 'step 0 SURVIVE_TIMER: no seconds'],
     ['a riddle with no place', [unchecked({ type: 'GO_TO_LOCATION', text: '', above: 60, hidden: true })], 'step 0 GO_TO_LOCATION: no at for its ring or its clues'],

@@ -3,13 +3,14 @@ import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { GameEvents } from '../core/EventBus';
 import type { QuestDef, QuestStepDef, QuestStepType, StepAction, StoryQuestDef } from '../data/quests';
 import type { AnchorSpec } from '../world/WorldMap';
-import { PX_PER_M, holdFor, unmet, heat, revealed } from './quest/context';
+import { PX_PER_M, atWheel, holdFor, unmet, heat, revealed } from './quest/context';
 import type { QuestHost, QuestMarker, ActiveQuest, StepCtx, StepPolled, StepHandlers } from './quest/context';
 import { locations } from './quest/locations';
 import { vehicles } from './quest/vehicles';
 import { encounters } from './quest/encounters';
 import { driving } from './quest/driving';
 import { pursuits } from './quest/pursuits';
+import { work } from './quest/work';
 export type { ActiveQuest, QuestHost, QuestMarker, TaggedState } from './quest/context';
 
 /**
@@ -47,6 +48,9 @@ export const STEP_HANDLERS: StepHandlers = {
   COLLECT: encounters.COLLECT,
   CATCH: pursuits.CATCH,
   SHADOW: pursuits.SHADOW,
+  PICK_UP: work.PICK_UP,
+  LIFT_VEHICLE: work.LIFT_VEHICLE,
+  SPRAY: work.SPRAY,
 };
 
 /** The handler of a step of any kind. Give it only a step of that `type`: the compiler cannot tie the two. */
@@ -118,7 +122,8 @@ export class QuestSystem {
   }
 
   private protects(tag: string): boolean {
-    return !!this.active && (this.step()?.protect ?? []).includes(tag);
+    const step = this.step();
+    return !!step && (step.inVehicle === tag || !!step.protect?.includes(tag));
   }
   step(): QuestStepDef | null {
     return this.active ? (this.active.def.steps[this.active.index] ?? null) : null;
@@ -285,7 +290,14 @@ export class QuestSystem {
       if (this.active !== q) return;
     }
     if (q.warn > 0) q.warn -= dt;
-    if (ctx.step.maxKmh !== undefined && !q.eased && this.speeding(ctx, dt)) return;
+    // the vehicle the step is for is gone: it could never be done
+    const own = atWheel(ctx) ? null : this.host.tagged(ctx.step.inVehicle!);
+    if (own && !(own.exists && own.alive)) {
+      this.fail(TEXT.mission.carLost);
+      return;
+    }
+    // on the way to that vehicle nothing is carried yet: the limit is for its own wheel
+    if (!own && ctx.step.maxKmh !== undefined && !q.eased && this.speeding(ctx, dt)) return;
     const met = q.lost || q.done || polled(ctx.step.type).check(ctx, dt);
     if (this.active !== q) return; // the step failed it
     if (met || q.lost) {
@@ -296,7 +308,8 @@ export class QuestSystem {
         return;
       }
       q.hint = why;
-    } else if (ctx.step.hidden && !q.hint) {
+    } else if (own) q.hint = unmet(ctx);
+    else if (ctx.step.hidden && !q.hint) {
       // in a car on a riddle for walkers: only that, wherever they are (it must not say it is here)
       q.hint = unmet(ctx) || heat(ctx);
     }
@@ -374,13 +387,22 @@ export class QuestSystem {
   marker(): QuestMarker | null {
     const ctx = this.ctx();
     if (!ctx) return null;
-    const own = (): QuestMarker | null => (ctx.step.hidden && !revealed(ctx) ? null : polled(ctx.step.type).marker(ctx));
+    const own = (): QuestMarker | null => {
+      // first to the vehicle the step is for
+      const car = atWheel(ctx) ? null : this.host.tagged(ctx.step.inVehicle!);
+      if (car?.exists && car.alive) return { x: car.x, y: car.y, radius: 0, kind: 'vehicle' };
+      return this.placeOf(ctx);
+    };
     const told = ctx.q.told;
     if (!told) return own();
     if (!told.marker || told.marker.kind === 'place') return told.marker;
     // someone or something that moves: where this browser draws it, while it is near enough to be drawn
     const seen = own();
     return seen && seen.kind !== 'place' ? seen : told.marker;
+  }
+  /** Where the step itself sends the player. */
+  private placeOf(ctx: StepCtx): QuestMarker | null {
+    return ctx.step.hidden && !revealed(ctx) ? null : polled(ctx.step.type).marker(ctx);
   }
 
   /** What the current step's place is called (what `{place}` in its text stands for). */
@@ -412,6 +434,7 @@ export class QuestSystem {
     for (const step of def.steps) {
       if (step.tag) for (const t of step.tag.split(',')) tags.add(t);
       if (step.withNpc) tags.add(step.withNpc);
+      if (step.inVehicle) tags.add(step.inVehicle);
       for (const p of step.people ?? []) tags.add(p.tag);
       for (const a of [...(step.onStart ?? []), ...(step.onDone ?? []), ...(step.orElse ?? [])]) if ('tag' in a) tags.add(a.tag);
     }

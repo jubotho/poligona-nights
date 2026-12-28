@@ -119,5 +119,88 @@ export const RECALL_EXAMPLE = {
   endings: [{ if: 'met', completeText: 'Втори ден ме спасяваш. Още малко и ще ти шия униформа.' }],
 };
 
+/** A city bus and the people at a stop: they get in by themselves once it stands by them. Driven too fast it only ends another way. */
+export const BUS_EXAMPLE = {
+  places: { yard: { place: 1, snap: 'lane', label: 'блока' }, stop: { place: 2, label: 'спирката' }, club: { place: 1, dist: 60, bearing: 90, snap: 'lane', label: 'читалището' } },
+  steps: [
+    {
+      type: 'PICK_UP', tag: 'choir', inVehicle: 'bus', at: '$stop', radius: 14, text: 'Качи се в автобуса и вземи хора на баба Пена от {place}',
+      onStart: [
+        { do: 'spawnVehicle', tag: 'bus', vehicle: 'conecto', at: '$yard', keys: true },
+        { do: 'spawnNpc', tag: 'choir', npc: 'pensioner', character: 'baba_pena', at: '$stop', count: 5 },
+        { do: 'message', from: 'baba_pena', text: 'Хорът ни има концерт, а в едно такси не се събираме. Братовчедът остави автобуса си пред блока. Ела да ни вземеш!' },
+      ],
+      onDone: [{ do: 'message', from: 'baba_pena', text: 'Всички сме вътре. Сега разпяваме, та карай кротко: на завой сопраните падат върху баса.' }],
+    },
+    {
+      type: 'DELIVER_VEHICLE', withNpc: 'choir', inVehicle: 'bus', at: '$club', radius: 16, maxKmh: 45, text: 'Закарай хора до {place}, без да караш над 45',
+      orElse: [{ do: 'note', fact: 'fast' }, { do: 'message', from: 'baba_pena', text: 'Олеле! Сопраните вече пеят два тона по-високо. Карай, каквото и да излезе.' }],
+      onDone: [{ do: 'dismiss', tag: 'choir' }],
+    },
+  ],
+  completeText: 'Пяхме като ангели. За теб има запазен стол на първия ред и една погача.',
+  endings: [{ if: 'fast', completeText: 'От страх изпяхме всичко двойно по-бързо. Публиката стана на крака, мисли, че е рок опера.' }],
+};
+
+/** A tow truck used as one: a certain car lifted and brought somewhere on its bed; what is told there is the player's call. */
+export const TOW_EXAMPLE = {
+  places: { lot: { place: 1, snap: 'lane', label: 'блока' }, kerb: { place: 2, snap: 'park', label: 'аптеката' }, garage: { place: 1, dist: 70, bearing: 90, snap: 'lane', label: 'сервиза' }, door: { place: 1 } },
+  talks: { bill: { speaker: 'chicho_gosho', lines: ['Докара я! Сега ми кажи честно: много ли ѝ се смяха хората по пътя?'], answers: [{ say: 'Само двама', note: 'told', then: ['Само двама ли? Остарява, горката. Едно време спираха цели улици.'] }, { say: 'Никой не я видя', then: ['Добре. Тя е срамежлива.'] }] } },
+  steps: [
+    {
+      type: 'LIFT_VEHICLE', tag: 'golf', inVehicle: 'tow', at: '$kerb', text: 'С паяка вдигни колата на чичо Гошо до {place}',
+      onStart: [
+        { do: 'spawnVehicle', tag: 'tow', vehicle: 'towtruck', at: '$lot', keys: true },
+        { do: 'spawnVehicle', tag: 'golf', vehicle: 'golf', at: '$kerb', color: '#8a2f2b' },
+        { do: 'message', from: 'chicho_gosho', text: 'Голфът ми замръзна до аптеката и не ще да пали. Паякът е пред блока, ключът е на таблото. Само я вдигни нежно.' },
+      ],
+    },
+    {
+      type: 'DELIVER_VEHICLE', tag: 'golf', inVehicle: 'tow', at: '$garage', radius: 14, text: 'Закарай я на паяка до {place}',
+      onDone: [{ do: 'spawnNpc', tag: 'gosho', npc: 'pensioner', character: 'chicho_gosho', at: '$door' }],
+    },
+    { type: 'TALK_TO_NPC', tag: 'gosho', dialog: 'bill', text: 'Кажи на чичо Гошо, че колата е тук' },
+  ],
+  completeText: 'Майсторът каза, че ѝ нямало нищо. Просто не искала да ходи на работа в понеделник.',
+  endings: [{ if: 'told', completeText: 'Двама се смели, а? Утре я измивам и минаваме пак, да видим кой ще се смее.' }],
+};
+
+/** A fire engine with nothing burning: its water on a place, then back in a hurry with the siren on. */
+export const HOSE_EXAMPLE = {
+  places: { station: { place: 1, snap: 'lane', label: 'блока' }, rink: { place: 2, snap: 'open', label: 'двора до аптеката' } },
+  steps: [
+    {
+      type: 'SPRAY', inVehicle: 'engine', at: '$rink', seconds: 6, text: 'С пожарната залей {place}, за да стане пързалка — още {time}',
+      onStart: [
+        { do: 'spawnVehicle', tag: 'engine', vehicle: 'firetruck', at: '$station', keys: true },
+        { do: 'message', from: 'niki', text: 'Тая нощ ще е минус осем! Ако някой залее двора с пожарна, утре имаме пързалка. Случайно знам къде има пожарна.' },
+      ],
+      onDone: [{ do: 'message', from: 'niki', text: 'Лъска се! Сега я върни, преди да са си допили чая. Със сирената, да изглежда сериозно.' }],
+    },
+    {
+      type: 'GO_TO_LOCATION', inVehicle: 'engine', siren: true, at: '$station', radius: 14, within: 120, text: 'Върни пожарната до {place} с пусната сирена — {time}',
+      orElse: [{ do: 'note', fact: 'late' }, { do: 'message', from: 'niki', text: 'Допиха го. Сега гледат празното място и се чешат. Карай спокойно, измислих какво да кажем.' }],
+    },
+  ],
+  completeText: 'Никой нищо не разбра. Утре в осем, с кънките. Ти си вратар.',
+  endings: [{ if: 'late', completeText: 'Казах им, че е било учение. Повярваха и сега искат и те да дойдат на пързалката.' }],
+};
+
+/** A round with a working vehicle: it stands a while at each stop. */
+export const ROUND_EXAMPLE = {
+  places: { base: { place: 1, snap: 'lane', label: 'блока' }, first: { place: 2, snap: 'lane' }, second: { place: 1, dist: 70, bearing: 90, snap: 'lane' }, third: { place: 2, dist: 80, bearing: 180, snap: 'lane' } },
+  steps: [
+    {
+      type: 'VISIT_ALL', inVehicle: 'cart', stops: ['$first', '$second', '$third'], radius: 14, seconds: 5, text: 'С боклукчийския камион спри при трите кофи и изчакай да се изпразнят',
+      onStart: [
+        { do: 'spawnVehicle', tag: 'cart', vehicle: 'dustcart', at: '$base', keys: true },
+        { do: 'message', from: 'sasho', text: 'Обещах на вуйчо да му карам смяната, пък ме хвана кръстът. Три кофи са! Камионът сам си ги вдига, ти само спри.' },
+      ],
+      onDone: [{ do: 'chipIn', n: 2 }, { do: 'message', from: 'sasho', text: 'Три от три! Кварталът ухае на пролет. Е, почти.' }],
+    },
+  ],
+  completeText: 'Вуйчо каза, че никога не съм карал толкова добре. Не му казвай нищо.',
+};
+
 /** Every one of them, by what it shows. */
-export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE, catch: CATCH_EXAMPLE, shadow: SHADOW_EXAMPLE, recall: RECALL_EXAMPLE };
+export const EXAMPLES: Record<string, { steps: { type: string }[] }> = { branch: BRANCH_EXAMPLE, investigation: INVESTIGATION_EXAMPLE, collect: COLLECT_EXAMPLE, catch: CATCH_EXAMPLE, shadow: SHADOW_EXAMPLE, recall: RECALL_EXAMPLE, bus: BUS_EXAMPLE, tow: TOW_EXAMPLE, hose: HOSE_EXAMPLE, round: ROUND_EXAMPLE };

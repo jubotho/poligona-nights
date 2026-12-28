@@ -20,7 +20,9 @@ import { BRANCH_EXAMPLE, COLLECT_EXAMPLE, EXAMPLES, RECALL_EXAMPLE } from '../sc
 import { City } from '../scripts/writers/daily/city';
 import { kindsOf, mended, toIssue } from '../scripts/writers/daily/draft';
 import { playThrough } from '../scripts/writers/daily/play';
-import { branching, yesterdayList } from '../scripts/writers/daily/write';
+import { WORK_VEHICLES } from '../scripts/writers/daily/brief';
+import { PEACEFUL } from '../src/data/peaceful';
+import { branching, toldBefore, workProblems, workVehicles, yesterdayList } from '../scripts/writers/daily/write';
 import { questWays } from '../src/systems/quest/ways';
 import { parseFeed } from '../scripts/writers/daily/feeds';
 import { Ledger } from '../scripts/writers/daily/ledger';
@@ -269,6 +271,32 @@ describe('a mission of the paper that branches', () => {
     expect(issueProblems(far).join('\n')).toMatch(/person: recalls: 1 or 2 of fact/);
     far.missions[2]!.quest.recalls = { met: 'm1_first' };
     expect(issueProblems(far).join('\n')).toMatch(/person: recalls/);
+  });
+
+  it('an issue has a few missions with a vehicle at work, each with another, and the next issues are told which', () => {
+    const tow = written(() => {}, EXAMPLES.tow).issue!;
+    expect(workVehicles(tow.missions[2]!)).toEqual(['towtruck']);
+    expect(workProblems(tow)).toEqual([]);
+    expect(toldBefore(tow.date, tow.missions[2]!)).toContain('with towtruck');
+    // none at all, or the same one twice
+    expect(workProblems(written().issue!).join()).toMatch(/0 of the five missions/);
+    const twice = JSON.parse(JSON.stringify(tow)) as DailyIssue;
+    twice.missions[1]!.quest.steps = twice.missions[2]!.quest.steps;
+    expect(workProblems(twice).join()).toMatch(/towtruck is in two/);
+    // every vehicle the paper may lend is explained to the writer
+    expect(Object.keys(WORK_VEHICLES).sort()).toEqual([...PEACEFUL.service].sort());
+  });
+
+  it('a mission with a vehicle at work is sent back when it cannot be done with it', () => {
+    type Step = { type: string; inVehicle?: string; onStart?: Record<string, unknown>[] };
+    const steps = (d: Record<string, unknown>): Step[] => d.steps as Step[];
+    const said = (edit: (d: Record<string, unknown>) => void, example: object): string => issueProblems(written(edit, example).issue).join('\n');
+    // without its keys, getting in would be taking it
+    expect(said((d) => delete steps(d)[0]!.onStart![0]!.keys, EXAMPLES.tow!)).toMatch(/give keys: true/);
+    // no crane on a bus, no cannon on a tow truck, more people than seats
+    expect(said((d) => (steps(d)[0]!.onStart![0]!.vehicle = 'conecto'), EXAMPLES.tow!)).not.toBe('');
+    expect(said((d) => (steps(d)[0]!.onStart![0]!.vehicle = 'towtruck'), EXAMPLES.hose!)).not.toBe('');
+    expect(said((d) => (steps(d)[0]!.onStart![0]!.vehicle = 'learner'), EXAMPLES.bus!)).not.toBe('');
   });
 
   it('people a mission puts at one spot stand apart, so each can be talked to', () => {

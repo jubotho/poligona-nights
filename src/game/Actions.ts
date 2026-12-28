@@ -159,6 +159,15 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     if (a.seconds !== undefined) v.fireTimer = a.seconds;
     for (const o of s.g.inCar(v)) o.messages.notify(TEXT.notice.fire(o.input.touch), '#ff4d5e');
   },
+  lift(s, a) {
+    const truck = s.driving;
+    const car = s.g.vehicles.find((o) => o.alive && !o.wreck && o.tag === a.tag && ownedBy(o, s));
+    if (truck && car && car !== truck && car.driver === 'none') s.g.hitches.load(truck, car);
+  },
+  setDown(s, a) {
+    const car = s.g.vehicles.find((o) => o.alive && o.tag === a.tag && ownedBy(o, s));
+    if (car) s.g.hitches.putDown(car);
+  },
   message(s, a) {
     s.messages.page(a.from, a.text);
   },

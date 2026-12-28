@@ -99,6 +99,11 @@ export class Hitches {
     if (car) car.towedById = 0;
   }
 
+  /** The car a truck carries is set down behind it (a trailer stays coupled). */
+  putDown(car: Vehicle): void {
+    if (car.towedById && !car.def.towed) this.setDown(this.g.vehicles.find((v) => v.id === car.towedById && v.alive) ?? null, car);
+  }
+
   /** The middle of a truck's bed (world px). */
   static bed(truck: Vehicle): { x: number; y: number } {
     return truck.localToWorld((truck.def.carries?.at ?? 0) * M, 0);

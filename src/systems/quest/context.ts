@@ -19,6 +19,10 @@ export interface TaggedState {
   /** A car on fire, and one with nothing left to burn (put out by water: it never goes up). */
   burning?: boolean;
   spent?: boolean;
+  /** A car on the truck this player drives: the crane still has it, or it stands on the bed. */
+  carried?: 'lifting' | 'aboard';
+  /** Someone riding in what this player drives. */
+  aboard?: boolean;
 }
 
 /**
@@ -33,15 +37,17 @@ export interface QuestHost {
   /**
    * Player body: on foot or the vehicle being driven. Speed in px/s; `look`: the way the player
    * looks (radians); `vehicleClass`: what they drive ('' on foot or riding); `inVehicle`: in one, driving or not;
-   * `height`: metres above the ground (flying).
+   * `height`: metres above the ground (flying); `siren`: that of what they drive is on.
    */
-  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass?: VehicleClass | ''; inVehicle?: boolean; look?: number; height?: number };
+  questPlayer(): { x: number; y: number; speed: number; vehicleTag: string; vehicleType: string; vehicleClass?: VehicleClass | ''; inVehicle?: boolean; look?: number; height?: number; siren?: boolean };
   /** Whether (x, y) is in a picture taken from `camera`, from at most `reach` metres (`PHOTO_OF`). */
   inPicture(camera: PhotoCamera, x: number, y: number, reach: number): boolean;
+  /** Whether the water of what the player drives falls on (x, y), a place of radius `r` (px). */
+  sprays(x: number, y: number, r: number): boolean;
   wantedLevel(): number;
   /** State of the first entity of this player's carrying `tag` (vehicle, NPC or pickup). */
   tagged(tag: string): TaggedState;
-  /** Every thing of this player's carrying `tag` that is still there (pickups to gather: several share one tag). */
+  /** Everything and everyone of this player's carrying `tag` that is still there (pickups to gather, people at a stop: several share one tag). */
   everyTagged(tag: string): TaggedState[];
   /** Whether this player's save remembers `key` (`QuestDef.recalls`). */
   remembers(key: string): boolean;
@@ -83,7 +89,7 @@ export interface ActiveQuest {
   done: boolean;
   /** VISIT_ALL: the stops come to so far (their indices); ASK_ALL: the people asked; COLLECT: one for each thing gathered. */
   visited: number[];
-  /** FOLLOW / RACE: the other car has set off; CATCH / SHADOW: the person has. */
+  /** FOLLOW / RACE: the other car has set off; CATCH / SHADOW: the person has; PICK_UP: they are coming. */
   started: boolean;
   /** `maxKmh`: seconds over the limit in this stretch, and the strikes so far. SHADOW: `over` is the seconds too near. */
   over: number;
@@ -147,12 +153,16 @@ export const placeMarker = (ctx: StepCtx): QuestMarker | null => {
   const a = ctx.host.resolveAnchor(ctx.step.at);
   return { x: a.x, y: a.y, radius: (ctx.step.radius ?? 6) * PX_PER_M, kind: 'place' };
 };
-/** Why it does not count yet, by the step's conditions (on foot, driving one of `by`): '' when it does. */
+/** Whether the player drives the vehicle the step is for (`inVehicle`), when it is for one. */
+export const atWheel = (ctx: StepCtx): boolean => ctx.step.inVehicle === undefined || ctx.host.questPlayer().vehicleTag === ctx.step.inVehicle;
+/** Why it does not count yet, by the step's conditions (on foot, driving one of `by`, in `inVehicle`, its siren on): '' when it does. */
 export const unmet = (ctx: StepCtx): string => {
   const { step } = ctx;
   const p = ctx.host.questPlayer();
   if (step.onFoot && p.inVehicle) return TEXT.mission.hints.onFoot;
   if (step.by && !step.by.includes((p.vehicleClass || '') as VehicleClass)) return TEXT.mission.hints.by(step.by.map((c) => TEXT.mission.vehicles[c]));
+  if (!atWheel(ctx)) return TEXT.mission.hints.rightCar;
+  if (step.siren && !p.siren) return TEXT.mission.hints.siren;
   const h = p.height ?? 0;
   if (step.above !== undefined && h < step.above) return TEXT.mission.hints.above(step.above);
   if (step.below !== undefined && h > step.below) return TEXT.mission.hints.below(step.below);

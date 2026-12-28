@@ -1,14 +1,31 @@
 /** What the writer and the editor of the daily paper are told. */
 import { CHARACTERS } from '../../../src/data/characters';
 import { ISSUE_2026_12_26 } from '../../../src/data/daily/2026-12-26';
+import { PEACEFUL } from '../../../src/data/peaceful';
 import { PLACE_KINDS } from '../../../src/data/placeKinds';
 import { VEHICLE_BY_ID } from '../../../src/data/vehicles';
 import { WRITERS } from '../check';
-import { BRANCH_EXAMPLE, CATCH_EXAMPLE, COLLECT_EXAMPLE, INVESTIGATION_EXAMPLE, RECALL_EXAMPLE, SHADOW_EXAMPLE } from './examples';
+import { BRANCH_EXAMPLE, BUS_EXAMPLE, CATCH_EXAMPLE, COLLECT_EXAMPLE, HOSE_EXAMPLE, INVESTIGATION_EXAMPLE, RECALL_EXAMPLE, ROUND_EXAMPLE, SHADOW_EXAMPLE, TOW_EXAMPLE } from './examples';
 import type { News } from './feeds';
 
 /** How many of an issue's five missions give the player a choice or forgive a slip, at least; and the most ways through one (each is played whole). */
 export const BRANCHING = { least: 2, ways: 6 };
+
+/** How many of an issue's five missions are done with a vehicle at work (`PEACEFUL.service`): sometimes, never all of them. */
+export const AT_WORK = { least: 1, most: 3 };
+
+/** What each vehicle at work is good for in a story, as the writer is told it. */
+export const WORK_VEHICLES: Record<string, string> = {
+  conecto: 'an articulated city bus, 18 m long: carries a whole crowd (PICK_UP)',
+  towtruck: 'a tow truck with a crane: lifts a car on its bed and brings it (LIFT_VEHICLE, then DELIVER_VEHICLE)',
+  firetruck: 'a fire engine: its water cannon (SPRAY), a siren',
+  ambulance: 'an ambulance: a siren; two may ride. It never carries anyone ill or hurt here: bandages for a school lesson, a doctor late for their own wedding',
+  police: 'a patrol car, lent by a friend in the police: a siren. Never a chase or an arrest',
+  dustcart: 'a dustcart: slow and heavy, a round of stops (VISIT_ALL with seconds)',
+  icecream: 'an ice-cream van: a round of stops, children and grown-ups waiting',
+  learner: 'a driving-school car: driven by the rules (maxKmh 30-40), the instructor may ride along',
+  weddingcar: 'a decorated wedding car: the couple, the guests, a cake that must stay whole (fragile)',
+};
 
 /** The longest of each line the player reads (characters). */
 export const LENGTH = { headline: 72, title: 24, tagline: 72, objective: 95, message: 210, ending: 210, talk: 210, answer: 24, clue: 70, label: 40, cityTitle: 36, cityText: 72 };
@@ -59,18 +76,22 @@ Steps: { "type", "text", ..., "onStart"?: [actions], "onDone"?: [actions] }
 - GO_TO_LOCATION at, radius 8-14. With hidden: true and clues [2-3]: no marker, only "warmer", a clue every 30 s.
 - WAIT_AT at, radius 10-18, seconds 4-12. LOOK_AT at, radius 6-15, seconds 2-3.
 - PHOTO_OF at, radius 30-50 (also hidden with clues): a picture of the place, or of what stands there.
-- VISIT_ALL stops: [2-5 places], radius 10-14.
+- VISIT_ALL stops: [2-5 places], radius 10-14; with seconds 3-8 the player stands still that long at each.
 - TALK_TO_NPC tag, dialog: a talk's name. The person must have been put there with spawnNpc before. With at (snap none: about where), radius 25-40, hidden: true and clues: [2 short lines] the person hides: no arrow to them, only how warm it is and the clues; put them 15-30 m from at, at a spot with snap open.
 - CATCH tag: a person put there with spawnNpc (snap open or curb) runs from the player by the pavements and must be caught up with on foot (say so in the text; add onFoot: true). They are slower than a running player and tire, so they are always caught: never put a time on it. at only names the place in the line. Once caught they stand: follow them home, or talk to them, in the next step.
 - SHADOW tag, at (snap curb): a person put there with spawnNpc at a curb walks to at, 60 to 150 m away by the streets, and the player follows on foot a few steps behind (onFoot: true): nearer than 7 m for a few seconds and they notice, further than radius (35-45) for 8 s and they are lost. Always give it an orElse (noticed or lost is then a turn of the story, with a note and an ending of its own) and never a time.
 - ASK_ALL people: [2-4 of { "tag", "dialog": a talk's name }]: the player talks to each, in any order. CHOOSE_ONE people: [2-3 of { "tag", "dialog", "note": "<fact>" }]: the player walks up to one of them and talks, and that one is their choice (its fact is noted, the step ends). Their people are put there with spawnNpc before, each at a spot of their own, 6 m or more apart (dist and bearing from one place); at names the place in the line.
 - FIND_ITEM at (snap none), radius 15-30, tag, with onStart spawnPickup of that tag at a spot (dist 5-15 from the same place, snap open). It always lies in the open, never in a tree or bushes.
 - COLLECT tag: several things to gather, counted on the screen („2 от 5“), the nearest one marked. Put them there with one spawnPickup of that tag with count 3-6 and spread 15-40 (metres round its place: they are scattered by themselves on open ground by the pavements and paths, never in trees, so never say they are up a tree or in bushes), or with one spawnPickup each at places of their own across a neighbourhood. With at (snap none), radius and search: true only a ring is shown and they must be looked for (then spread is smaller than radius).
+- PICK_UP tag, inVehicle, at, radius 12-16: people put there with spawnNpc (count 1-6, snap curb by a street) get in by themselves once that vehicle stops by them. No more of them than it has seats; they then ride along: next a DELIVER_VEHICLE withNpc and dismiss them.
+- LIFT_VEHICLE tag, inVehicle (a towtruck), at: the crane takes the car tag, put there with spawnVehicle at snap park or curb (without keys), once the truck stops beside it. Then DELIVER_VEHICLE with the same tag and inVehicle: it is set down there by itself.
+- SPRAY inVehicle (a firetruck), seconds 4-10, and at (snap open) or tag (a car): the player aims the water at it.
 - DELIVER_VEHICLE at, radius 10-14, and tag (a car you put there with keys: true) or withNpc (someone who got a follow action in the step before's onDone); dismiss them in onDone.
 - FOLLOW tag, at (snap road), radius 60-90, pace 0.7-1: a car put on the street with spawnVehicle at a lane or road spot; it drives there, you keep up. RACE tag, at (snap road), radius 12-16, pace 0.7-0.9: first there wins. With an orElse, losing the car or the race does not fail the mission: the step ends, and a note there leads to another ending (second place, a laugh).
-Any step may have: within (seconds for it alone), onFoot: true, by: ["car", "van"], maxKmh 30-60 (with onFoot: 14, which is walking: the player carries something and must not run), protect: [tags of cars], "if" or "unless": "<fact>", "orElse": [actions].
+Any step may have: within (seconds for it alone), onFoot: true, by: ["car", "van"], inVehicle: "<tag>" (done only with that very vehicle, put there before with spawnVehicle and keys: true; the arrow leads to it first), siren: true (with inVehicle: only while its siren is on), maxKmh 30-60 (with onFoot: 14, which is walking: the player carries something and must not run), protect: [tags of cars], "if" or "unless": "<fact>", "orElse": [actions].
 Actions: { "do": "note", "fact" }, { "do": "spawnNpc", "tag", "npc": ${WRITERS.npcs.map((n) => `"${n}"`).join(' | ')}, "character"?, "at" }, { "do": "spawnVehicle", "tag", "vehicle", "at", "color"?: "#rrggbb", "keys"?: true }, { "do": "spawnPickup", "tag", "pickup": ${WRITERS.pickups.map((p) => `"${p}"`).join(' | ')}, "at", "count"?, "spread"? }, { "do": "chipIn", "n"? } (points for the city's goal, see below), { "do": "follow", "tag" } (they walk with the player and ride along), { "do": "stay", "tag" } (they stop and stand), { "do": "dismiss", "tag" }, { "do": "despawn", "tag" }, { "do": "message", "from": <character id>, "text" }.
 Vehicles: ${WRITERS.vehicles.map((v) => `${v} (${VEHICLE_BY_ID[v]?.name ?? v})`).join(', ')}.
+Vehicles at work: ${PEACEFUL.service.join(', ')} (see *Vehicles at work*).
 
 The first step's onStart carries the giver's message that begins the story: that is how the player learns what it is about. The player may be anywhere in the city then, so never put a time on the first step or its way. Leave time to spare: by car count 7 metres a second of straight line, on foot 3, and half a minute more.
 Fewer, better steps. Every step must be something a player sees or does, with a reason in the story.
@@ -89,6 +110,19 @@ ${JSON.stringify(BRANCH_EXAMPLE)}
 ## Gathering and carrying
 Things blown about, dropped or left behind are gathered with COLLECT (a letter, a parcel, or lost_item for anything else: the story says what it is). What is carried on foot is carried at a walk: onFoot: true with maxKmh 14, and an orElse so that running spills, drops or wakes it and the mission ends another way. By car the same is fragile. One mission an issue at most gathers, and one at most is carried at a walk.
 ${JSON.stringify(COLLECT_EXAMPLE)}
+
+## Vehicles at work
+The city has vehicles that do something no car does. In ${AT_WORK.least} to ${AT_WORK.most} of the five missions (never in all) the player works with one, asked for by inVehicle:
+${PEACEFUL.service.map((v) => `- ${v} (${VEHICLE_BY_ID[v]?.name ?? v}): ${WORK_VEHICLES[v]}`).join('\n')}
+- Put it in the world in the first step's onStart, with keys: true, at a spot of its own with snap lane; every place it must come to is snap lane or road, radius 12 or more. Someone lends it, for a reason one believes and smiles at. It is slow: count 5 metres a second and more time for each stop.
+- The vehicle must be the point of the story, not a costume: the bus because the whole choir does not fit in a taxi, the tow truck because that very car will not start, the fire engine because the yard must become a skating rink. If any car would do, use any car. Take it from the news when it offers one (a new bus line, snow, parking, a drought, a school day).
+- Combine it with everything else: a talk or a choice on the way (whose car do you lift?), COLLECT on foot between two stops, a hidden place found with the tow truck, someone caught in a game of tag who then rides in the bus, people picked up at one place with a fragile cake aboard, a RACE of dustcarts, a siren against the clock (siren with within and an orElse), a learner who must not go over 30 (maxKmh with an orElse).
+- Not the same vehicle twice in an issue, and not the ones of the last issues while others are left.
+Small ones, in this form:
+${JSON.stringify(BUS_EXAMPLE)}
+${JSON.stringify(TOW_EXAMPLE)}
+${JSON.stringify(HOSE_EXAMPLE)}
+${JSON.stringify(ROUND_EXAMPLE)}
 
 ## Tag, hide-and-seek, and following someone
 The liveliest missions are played on foot with a person who moves. CATCH is a game of tag: someone runs off and the player catches up with them. SHADOW is following someone without being noticed, to find out something innocent and funny (where grandpa really goes every afternoon). A hidden TALK_TO_NPC is hide-and-seek. One mission an issue at most has a CATCH and one at most a SHADOW; tie them to the news (a marathon, a lost pet's owner running after it, a school holiday). The words stay playful: „настигни“, „хвани го на гоненица“, „проследи“, never „преследвай“.

@@ -20,6 +20,10 @@ run with is `onFoot` with `maxKmh: 14` (a walk is 12 km/h, a run 24), and things
 off as a game and is caught up with on foot is `CATCH`, someone followed unnoticed on their walk
 is `SHADOW` (always with an `orElse`: noticed or lost is a turn of the story), and someone who
 hides is `TALK_TO_NPC` with `hidden` and `clues`: `CATCH_EXAMPLE` and `SHADOW_EXAMPLE` there.
+A mission done with a vehicle at work names it with `inVehicle` on every step it is for, and puts
+it in the world with `keys: true` at `snap: 'lane'`: a bus full of people (`PICK_UP`), a car on the
+tow truck (`LIFT_VEHICLE`), the fire engine's water (`SPRAY`), a round of stops (`VISIT_ALL` with
+`seconds`): `BUS_EXAMPLE`, `TOW_EXAMPLE`, `HOSE_EXAMPLE` and `ROUND_EXAMPLE` there.
 Nobody is chased in earnest: being caught ends in a laugh.
 
 A quest may **recall** what the player did in an earlier one: the earlier says `remembered: true`

@@ -14,6 +14,15 @@ the repository is public.
 
 ## 2026-12-28
 
+**The paper's missions are sometimes done with a vehicle at work.** The owner: "за да са по-интересни
+... не за всеки един, разбира се, но мисли как не могат да се комбинират понякога. Примерно ... с
+автобус да го закараме. Или, например, с паяка да свършим някаква работа, да вдигнем някаква конкретна
+кола за някаква конкретна цел ... генерално да могат да се комбинират повече неща." So a step may be
+for one certain vehicle, and people picked up, a car lifted and water poured are objectives of their
+own, which mix with every other kind. Claude's choice: one to three of an issue's five missions, no
+vehicle twice in an issue (the program holds both), the last issues' vehicles told to the writer; the
+ambulance carries nobody ill, the patrol car chases nobody, nothing is set alight.
+
 **Vehicles with a way of driving of their own.** Of Claude's list of ideas the owner picked six: "1. 4. 5.
 6. 7. 8. са яки": the dustcart, the tow truck, the ambulance, the driving school's car, the ice-cream
 van and the convoy, each merged by itself. The tram and the snow plough were not picked. The dustcart is
