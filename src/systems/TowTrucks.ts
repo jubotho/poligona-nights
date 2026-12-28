@@ -8,7 +8,8 @@ import type { Slot } from '../game/Slot';
 import type { Spot } from '../world/RoomPlacement';
 import { backToTraffic, dispatch } from './dispatch';
 import { Hitches } from './Hitches';
-import { driveTraffic, followRoute, holdSpeed, steerTo, unstick, weave } from './VehicleAI';
+import { onItsWay, turnRound } from './Errands';
+import { driveTraffic, holdSpeed, steerTo, unstick, weave } from './VehicleAI';
 
 /**
  * The tow trucks (`TOWING`): now and then one comes for a car near a player, their own if they
@@ -25,6 +26,8 @@ export class TowTrucks {
   private readonly held = new Set<number>();
   /** The lot of each square of the city that needed one. */
   private readonly lots = new Map<string, Spot | null>();
+  /** When each truck set off (sim seconds). */
+  private readonly since = new WeakMap<Vehicle, number>();
   private timer = 0;
 
   constructor(private readonly g: Game) {}
@@ -70,6 +73,7 @@ export class TowTrucks {
     const truck = car && dispatch(g, T.vehicle, 'tow', car.x, car.y, T.from);
     if (!truck) return false;
     truck.brain!.target = car.id;
+    this.since.set(truck, g.time);
     return true;
   }
 
@@ -122,7 +126,7 @@ export class TowTrucks {
       return;
     }
     // never there and nobody sees it: taken off the streets
-    if (b.deployTimer > T.giveUp) {
+    if (g.time - (this.since.get(v) ?? 0) > T.giveUp) {
       if (!g.anyoneSees(v.x, v.y, v.radius)) v.alive = false;
       else backToTraffic(v);
       // another comes for it at once, from somewhere else
@@ -134,7 +138,7 @@ export class TowTrucks {
     const by = beside(g, car, T.parked.kerb * M);
     if (!by) return backToTraffic(v);
     const left = dist(v.x, v.y, by.x, by.y);
-    const seen = v.level === car.level && left < 60 * M && g.world.lineOfSight(v.x, v.y, by.x, by.y);
+    const seen = v.level === car.level && left < 120 * M && g.world.lineOfSight(v.x, v.y, by.x, by.y);
     // along the street, the way it comes: how far its bed still has to go to stand by the car, and how far aside it is
     const way = Math.cos(v.angle) * by.dirX + Math.sin(v.angle) * by.dirY < 0 ? -1 : 1;
     const dx = by.dirX * way,
@@ -152,14 +156,24 @@ export class TowTrucks {
       return;
     }
     let want: number;
-    if (seen && left < 25 * M && ahead > -1 * M) {
+    if (seen && ahead > -1 * M && (left < 25 * M || (aside < 7 * M && Math.abs(Math.cos(v.angle) * by.dirX + Math.sin(v.angle) * by.dirY) > 0.7))) {
       // down a line past the car, not at a point beside it: it comes to stand along the street
       const on = Math.max(7 * M, Math.abs(v.speed) * 0.9);
       const along = (v.x - by.x) * dx + (v.y - by.y) * dy + on;
       const err = steerTo(v, by.x + dx * along, by.y + dy * along);
       want = v.def.maxSpeed * M * 0.4 * Math.max(0.3, 1 - Math.abs(err) * 0.6);
       b.path.length = 0;
-    } else want = followRoute(v, g, dt, by.x, by.y) * 0.75;
+    } else {
+      // the long way through the one-way streets, as any car sent somewhere
+      b.goalX = by.x;
+      b.goalY = by.y;
+      b.pace = 0.75;
+      b.repath -= dt;
+      const go = onItsWay(v, g);
+      if (go === null) return holdSpeed(v, 0);
+      if (turnRound(v, b, dt)) return;
+      want = go;
+    }
     if (seen) want = Math.min(want, Math.sqrt(2 * 3 * M * Math.max(0, left - 2 * M)) + 1.5 * M);
     want = weave(v, g, want);
     holdSpeed(v, want);
