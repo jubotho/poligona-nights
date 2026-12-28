@@ -9,7 +9,8 @@ import { MAP_CENTER } from '../../world/GeoProjection';
 import type { WorldMap } from '../../world/WorldMap';
 import type { TileDiag } from '../Diagnostics';
 import { TerrainMap } from './TerrainMap';
-import { TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
+import { TILE_FAILED, TILE_LOADING, TILE_PARSING, TileBudget } from './tileBudget';
+import { TilesAgain } from './tilesAgain';
 import { TilesPace } from './tilesPace';
 
 /**
@@ -60,6 +61,8 @@ export class GoogleTiles3D {
   private readonly budget = new TileBudget(GOOGLE_3D.budget);
   /** How often the tiles are gone through. */
   readonly pace = new TilesPace({ ...GOOGLE_3D.pace, passes: TOUCH_FIRST ? GOOGLE_3D.pace.passes.phone : GOOGLE_3D.pace.passes.computer });
+  /** When the tiles that did not come are asked for again. */
+  private readonly again = new TilesAgain(GOOGLE_3D.again);
   /** The quality step's screen-space error (pixels), before the budget's factor. */
   private detail = 0;
   /**
@@ -224,6 +227,7 @@ export class GoogleTiles3D {
       const dt = Math.min(1, (now - this.lastCheck) / 1000);
       this.lastCheck = now;
       this.updateAttribution();
+      this.askAgain(now);
       if (this.budget.update(this.fill(), this.reloads, dt)) this.refine();
       this.reloads = 0;
       const forget = performance.now() - GOOGLE_3D.budget.remember * 1000;
@@ -232,6 +236,14 @@ export class GoogleTiles3D {
         this.asked.delete(url);
       }
     }
+  }
+
+  /** Asks again, when it is time, for the tiles that did not come, the root tileset among them. */
+  private askAgain(now: number): void {
+    const t = this.tiles as unknown as { stats: { failed: number }; rootLoadingState: number };
+    if (!this.again.due(t.stats.failed > 0 || t.rootLoadingState === TILE_FAILED, now)) return;
+    this.tiles.resetFailedTiles();
+    this.pace.hurry();
   }
 
   /** Marks the tiles on their way in used, after the library's own marks and before it lets go of any. */

@@ -21,6 +21,8 @@
 /** The tile library's loading states (its constants.js) of a tile on its way in: downloading, then parsing. */
 export const TILE_LOADING = 2;
 export const TILE_PARSING = 3;
+/** …and of one that did not come. */
+export const TILE_FAILED = -1;
 
 export interface TileBudgetCfg {
   /** Part of the memory the tiles in use may fill before the city is drawn coarser. */
