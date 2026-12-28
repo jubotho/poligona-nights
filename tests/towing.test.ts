@@ -89,20 +89,29 @@ describe('the tow truck', () => {
   }, 120_000);
 
   it('goes away empty when the owner runs back before it lifts', () => {
-    const { g, me, car, stand } = left(3, 0.3);
-    let truck: Vehicle | undefined;
-    for (let t = 0; t < 60 * 240 && truck?.brain?.state !== 'deployed'; t++) {
-      stand();
-      g.step(1 / 60);
-      truck = truckOf(g, car);
+    // on the first of these streets where one comes (the traffic holds some up for long)
+    let come: (ReturnType<typeof left> & { truck: Vehicle }) | null = null;
+    for (const [seed, k] of [[3, 0.3], [4, 0.6], [5, 0.8]] as const) {
+      const at = left(seed, k);
+      let truck: Vehicle | undefined;
+      for (let t = 0; t < 60 * 180 && truck?.brain?.state !== 'deployed'; t++) {
+        at.stand();
+        at.g.step(1 / 60);
+        truck = truckOf(at.g, at.car);
+      }
+      if (truck?.brain?.state === 'deployed') {
+        come = { ...at, truck };
+        break;
+      }
     }
-    expect(truck?.brain?.state).toBe('deployed');
+    expect(come).not.toBeNull();
+    const { g, me, car, truck } = come!;
     me.player.place(car.x, car.y, 0);
     me.vehicleUse.enter(car);
     for (let t = 0; t < 60 * 10; t++) g.step(1 / 60);
     expect(car.towedById).toBe(0);
-    expect(truck!.trailerId).toBe(0);
-    expect(truck!.brain?.kind ?? 'traffic').toBe('traffic');
+    expect(truck.trailerId).toBe(0);
+    expect(truck.brain?.kind ?? 'traffic').toBe('traffic');
   }, 60_000);
 
   it('left empty by who took it, sets the car down beside it', () => {

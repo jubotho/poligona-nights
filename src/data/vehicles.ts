@@ -51,6 +51,20 @@ export interface DriftDef {
   assistFrom: number;
 }
 
+/** How a learner drives (`systems/Learners.ts`). */
+export interface LearnerDef {
+  /** The fastest they dare (m/s). */
+  speed: number;
+  /** Having slowed under this (m/s: a corner, a junction, a queue), they may stall as they pull away: how likely each time (0..1), how long the engine is dead (s), and how hard the car hops (m/s). */
+  slow: number;
+  stalls: number;
+  dead: [number, number];
+  hop: number;
+  /** A horn blown this near (m) stalls them too, but not again for `calm` seconds. */
+  horn: number;
+  calm: number;
+}
+
 /**
  * A working vehicle on its rounds (`systems/Rounds.ts`). It is not in the mix of the traffic
  * (`trafficWeight` 0): a number of them is kept round every player, on its `roads`; it keeps to
@@ -123,6 +137,8 @@ export interface VehicleDef {
   towed?: { kingpin: number };
   /** A flat bed that takes a car (`systems/Hitches.ts`): its middle, metres ahead of the centre (behind: negative), and its height. */
   carries?: { at: number; height: number };
+  /** A driving school's car: how its learner drives it in traffic (`src/data/learner.ts`). */
+  learner?: LearnerDef;
   /** It goes its rounds, stopping on the way: a city bus, a dustcart (`RoundDef`). */
   round?: RoundDef;
   /**

@@ -1,4 +1,5 @@
-import type { BodyShape, CarFace, DriftDef, VehicleDef } from './vehicles';
+import { LEARNER } from './learner';
+import type { BodyShape, CarFace, DriftDef, LearnerDef, VehicleDef } from './vehicles';
 
 /**
  * SOFIA'S EVERYDAY CARS — the makes and models most driven in Sofia, each in its most
@@ -85,13 +86,15 @@ export function car(o: {
   seats?: number;
   /** Built to drift: how it slides (`DriftDef`). */
   drift?: DriftDef;
+  /** A driving school's: how its learner drives (`LearnerDef`). */
+  learner?: LearnerDef;
 }): VehicleDef {
   const [length, width, height, wheelbase] = o.dims;
   const suv = o.shape.kind === 'suv';
   const drive = { ...DRIVE[o.size], ...o.drive };
   return {
     ...(o.category ? { category: o.category } : {}),
-    id: o.id, name: o.name, seats: o.seats, length, width, ...drive, drift: o.drift, engine: { ...drive.engine, recorded: o.recorded },
+    id: o.id, name: o.name, seats: o.seats, length, width, ...drive, drift: o.drift, ...(o.learner ? { learner: o.learner } : {}), engine: { ...drive.engine, recorded: o.recorded },
     horn: pickBy(o.id, HORNS[o.size]), radio: o.radio ?? RADIO[o.size],
     colors: o.colors,
     trafficWeight: o.weight, parkedWeight: o.weight, driver: 'civilian', crew: [], siren: false,
@@ -213,6 +216,19 @@ export const SOFIA_CARS: VehicleDef[] = [
       lamps: { width: 0.25, height: 0.1, drl: 'line' },
       tails: { width: 0.2, height: 0.1 },
     },
+  }),
+  car({
+    // a small hatchback of a driving school, its board on the roof: a learner drives it (`LEARNER`)
+    id: 'learner', name: 'Учебна кола', size: 'small', dims: [3.945, 1.72, 1.5, 2.53], weight: 3, learner: LEARNER, recorded: 'cruze',
+    colors: [C.white, C.white, C.red],
+    shape: { kind: 'hatch', ground: 0.28, nose: 0.7, belt: 0.98, beltRise: 0.07, bonnet: 0.82, windscreen: 0.8, rearWindow: 0.25, deck: 0, tumblehome: 0.84, pillars: B('body', 0.38), lamps: { front: 0.72, rear: 0.95 } },
+    face: {
+      grille: { width: 0.3, height: 0.06, drop: 0.04, mesh: MESH },
+      intake: { width: 0.56, height: 0.2, color: '#121315' },
+      lamps: { width: 0.25, height: 0.1, drl: 'line' },
+      tails: { width: 0.2, height: 0.1 },
+    },
+    features: ['schoolBoard', 'wrongIndicator'],
   }),
   car({
     id: 'clio', name: 'Renault Clio', size: 'small', dims: [4.05, 1.798, 1.44, 2.583], weight: 4, recorded: 'cruze',

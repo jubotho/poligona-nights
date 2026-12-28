@@ -74,6 +74,18 @@ export interface VehicleBrain {
   blockedBy: number;
   /** On its rounds: where it stops next (`systems/Rounds.ts`); null for everyone else. */
   round: RoundState | null;
+  /** A learner at the wheel (`systems/Learners.ts`); null for everyone else. */
+  learner: LearnerState | null;
+}
+
+/** How a learner is getting on (seconds). */
+export interface LearnerState {
+  /** How long the engine is still dead. */
+  stall: number;
+  /** They have managed to pull away this time. */
+  off: boolean;
+  /** Until a horn frightens them again. */
+  calm: number;
 }
 
 /** How a vehicle on its rounds stands with its stops (world px, seconds). */
@@ -107,7 +119,7 @@ export interface Dent {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0, round: null,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0, round: null, learner: null,
   };
 }
 

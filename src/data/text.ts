@@ -417,6 +417,9 @@ export const TEXT = {
     thanks: (reward: number): string => `Линейката мина навреме благодарение на теб: +$${reward}`,
   },
 
+  /** A driving school's car (`src/data/learner.ts`). */
+  learner: { honked: 'Изгасна от притеснение. Не бибиткай, човекът се учи!' },
+
   /** The tow truck and the impound lot (`src/data/towing.ts`). */
   towing: {
     comes: (car: string): string => `ПАЯКЪТ ВДИГА КОЛАТА ТИ (${car}) — ТИЧАЙ!`,

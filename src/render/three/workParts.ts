@@ -91,6 +91,46 @@ export const WORK_PARTS: Record<string, (c: FeatureCtx) => void> = {
       c.group.add(p);
     }
   },
+  /** A driving school's board across the roof, its word to the front and the back. */
+  schoolBoard: (c) => {
+    const y = c.roofY + 0.14;
+    box(c.group, trimMaterial('#f3f2ec'), 0.12, 0.24, 1.0, c.cabinX, y, 0);
+    for (const end of [-1, 1]) {
+      const p = batchable(new THREE.Mesh(PLANE, lettering(SLOGANS[c.def.id] ?? '', '#c8231d')), 'same');
+      p.scale.set(1.5, 0.19, 1);
+      p.position.set(c.cabinX + end * 0.07, y, 0);
+      p.rotation.y = (end * Math.PI) / 2;
+      c.group.add(p);
+    }
+  },
+  /** Indicators of a learner: the one on the far side from where it turns, forgotten on for a while after. */
+  wrongIndicator: (c) => {
+    const y = { front: c.frontY + c.lampH.front / 2 + 0.05, rear: c.rearY + c.lampH.rear / 2 + 0.05 };
+    const lamps = [-1, 1].map((side) =>
+      [1, -1].map((end) => {
+        const h = end > 0 ? y.front : y.rear;
+        return batchable(box(c.group, AMBER_OFF, 0.12, 0.07, 0.2, end > 0 ? c.noseX(h) - 0.05 : c.tailX(h) + 0.05, h, side * (c.W / 2 - 0.3)), 'same');
+      }),
+    );
+    let angle = NaN,
+      at = 0,
+      side = 0,
+      until = 0;
+    works(c, (v, time) => {
+      if (time - at > 0.1) {
+        const turned = Math.atan2(Math.sin(v.angle - angle), Math.cos(v.angle - angle)) / (time - at);
+        if (Math.abs(turned) > 0.2 && Math.abs(turned) < 3) {
+          side = turned > 0 ? 0 : 1;
+          until = time + 7;
+        }
+        angle = v.angle;
+        at = time;
+      }
+      const on = v.occupied && !v.wreck && time < until && Math.floor(time * 2.8) % 2 === 0;
+      lamps.forEach((pair, i) => pair.forEach((l) => (l.material = on && i === side ? AMBER_ON : AMBER_OFF)));
+      return false;
+    });
+  },
   /** The loading end of a dustcart and its lift: while the cart stands, a bin goes up, tips and comes down. */
   binLift: (c) => {
     const back = -c.L / 2;

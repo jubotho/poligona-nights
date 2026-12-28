@@ -24,6 +24,8 @@ $50 or what the player has, so nobody loses a car for good. All of that is Claud
 The ambulance goes to a real hospital or clinic of the map; driving ahead of it for 300 m pays $80 (the
 reward was in the idea the owner picked, the numbers are Claude's). Cars no longer wait for a siren held
 up for 3.5 seconds: they blocked the very ambulance they waited for.
+The driving school's car keeps to 30 km/h, stalls as it moves off and signals the wrong way, all from the
+idea the owner picked; that a player's horn makes it stall, and that others go round it, is Claude's.
 
 **Articulated city buses on the big streets.** The owner sent a photo of an orange Mercedes Conecto G
 of the Zemlyane depot: "искам такъв автобус да се движи по по-големите улици", "задната му част е като
