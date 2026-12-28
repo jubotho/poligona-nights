@@ -2,7 +2,7 @@
  * What the game server answers that is not the world itself: Google's 3D tiles kept on
  * our disk (server/tiles.ts), the real places (server/places.ts), the baked map in cells
  * (server/mapFiles.ts), the players' albums (server/album.ts), a page's word that its tab was
- * killed (server/gone.ts), the address Viber checks (server/viberHook.ts), and the line every browser tells of itself every few seconds (server/diagLog.ts: to CloudWatch).
+ * killed (server/gone.ts), the address Viber checks (server/viberHook.ts), the news' pictures (server/newsPictures.ts), and the line every browser tells of itself every few seconds (server/diagLog.ts: to CloudWatch).
  *
  * On the machine these are answered by a process of their own (`FILES_PORT`, started by
  * the world's: server/main.ts). A player whose browser fills its view asks for hundreds
@@ -29,6 +29,7 @@ import { PlaceStore } from './places';
 import { playerStoreOf } from './playerStores';
 import { TileCache } from './tiles';
 import type { TilesStats } from './tiles';
+import { NewsPictures } from './newsPictures';
 import { viberHook } from './viberHook';
 
 const here = (rel: string): string => fileURLToPath(new URL(rel, import.meta.url));
@@ -78,6 +79,7 @@ export class Files {
   private readonly places: PlaceStore;
   private readonly map: MapFiles;
   private readonly gone = new GoneLog();
+  private readonly pictures: NewsPictures;
   readonly album: AlbumFiles;
   /** Where the browsers' lines go: CloudWatch, or nowhere. */
   readonly log: CloudLog | null;
@@ -96,6 +98,7 @@ export class Files {
     this.places = new PlaceStore({ db: placesDbOf(env) });
     this.map = new MapFiles(mapDirOf(env));
     this.album = new AlbumFiles({ dir: env.ALBUM_DIR || here('../server/.cache/album'), players: playerStoreOf(env) });
+    this.pictures = new NewsPictures(env.NEWS_PICTURES);
     const log = (this.log = diagLogOf(env));
     this.diag = new DiagLog(log ? (line) => log.push(line) : null, env.DIAG_SITE || 'dev');
   }
@@ -118,6 +121,7 @@ export class Files {
       (await this.album.handle(req, res)) ||
       (await this.gone.handle(req, res)) ||
       viberHook(req, res) ||
+      (await this.pictures.handle(req, res)) ||
       (await this.diag.handle(req, res))
     );
   }

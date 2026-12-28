@@ -60,7 +60,7 @@ function whatsNew(whole: boolean): Plugin {
   return {
     name: 'poligona-whats-new',
     resolveId: (s) => (s === 'virtual:whats-new' ? id : undefined),
-    load: (s) => (s === id ? `export default ${JSON.stringify(readVersions(process.cwd()).map((v) => (whole ? v : { ...v, more: undefined })))};` : undefined),
+    load: (s) => (s === id ? `export default ${JSON.stringify(readVersions(process.cwd()).map((v) => (whole ? v : { ...v, more: undefined, scene: undefined })))};` : undefined),
   };
 }
 

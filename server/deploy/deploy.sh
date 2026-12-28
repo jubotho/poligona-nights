@@ -97,6 +97,7 @@ fi
 if [ -n "$NEWS_SITE" ]; then
   keep_key /etc/poligona/news.env DISCORD_NEWS_WEBHOOK "$(jq -r .news.hookParameter "$SITES")" || echo "no webhook for the news in Discord" >&2
   keep_key /etc/poligona/news-viber.env VIBER_NEWS_TOKEN "$(jq -r .news.viberParameter "$SITES")" || echo "no token for the news in Viber" >&2
+  keep_key /etc/poligona/news-picture.env GEMINI_API_KEY "$(jq -r .news.pictureParameter "$SITES")" || echo "no key for the news' pictures" >&2
 fi
 
 # What is new in the build <release> goes out before it is switched to, and says the server is about
@@ -105,8 +106,8 @@ fi
 tell_new() { # release
   local said=0
   systemd-run --quiet --wait --pipe --collect --uid=poligona --gid=poligona \
-    -p EnvironmentFile=-/etc/poligona/news.env -p EnvironmentFile=-/etc/poligona/news-viber.env \
-    -p RuntimeMaxSec=5min -p MemoryMax=300M -p WorkingDirectory=/tmp \
+    -p EnvironmentFile=-/etc/poligona/news.env -p EnvironmentFile=-/etc/poligona/news-viber.env -p EnvironmentFile=-/etc/poligona/news-picture.env \
+    -p RuntimeMaxSec=9min -p MemoryMax=700M -p WorkingDirectory=/tmp \
     --setenv=NEWS_DIR="$DATA/news" --setenv=GAME_URL="https://$NEWS_HOST" \
     /usr/bin/flock -w 120 "$DATA/news/.lock" /usr/bin/node --no-warnings "$1/server/news/main.js" --restart "$NEWS_RESTART" </dev/null || said=$?
   case $said in
@@ -125,7 +126,7 @@ deploy_site() { # branch port [map]
     return 1
   fi
   local env=/etc/poligona/$branch.env restart=0
-  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\nDAILY_DIR=%s/daily\n' "$port" "$DATA/places/places.sqlite" "$DATA" "$DATA" > "$env.new"
+  printf 'PORT=%s\nPLACES_DB=%s\nIMAGERY_DIR=%s/imagery\nDAILY_DIR=%s/daily\nNEWS_PICTURES=%s/news/pictures\n' "$port" "$DATA/places/places.sqlite" "$DATA" "$DATA" "$DATA" > "$env.new"
   # how node is started (the unit's $NODE_FLAGS): when memory is collected in full, server/collector.ts
   printf 'NODE_FLAGS=--no-memory-reducer --heap-growing-percent=100\n' >> "$env.new"
   # a process of its own for the tiles, the places and the map (server/files.ts), where the site has a port for it
@@ -287,9 +288,10 @@ WorkingDirectory=/tmp
 Environment=NEWS_DIR=$DATA/news DAILY_DIR=$DATA/daily PAPER_FROM=$NEWS_PAPER GAME_URL=https://$NEWS_HOST
 EnvironmentFile=-/etc/poligona/news.env
 EnvironmentFile=-/etc/poligona/news-viber.env
+EnvironmentFile=-/etc/poligona/news-picture.env
 ExecStart=/usr/bin/flock -w 600 $DATA/news/.lock /usr/bin/node --no-warnings $BASE/sites/$NEWS_SITE/current/server/news/main.js
 Nice=15
-MemoryMax=300M
+MemoryMax=700M
 TimeoutStartSec=20min
 EOF
   cat > "$unit.timer.new" <<EOF
