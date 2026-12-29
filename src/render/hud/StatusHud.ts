@@ -269,7 +269,7 @@ export class StatusHud {
   }
 
   /**
-   * Arrows orbiting the player: red to the main line, blue (inside it) to the nearest job,
+   * Arrows orbiting the player: red to the main line, blue (inside it, faint) to the nearest job,
    * grey (outside them) to each other player, named.
    */
   gpsArrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
@@ -280,7 +280,12 @@ export class StatusHud {
     const main = me.gps.main();
     if (main) this.arrow(c, me, w, h, main, PINK, 1);
     const side = me.gps.side();
-    if (side) this.arrow(c, me, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
+    if (side) {
+      c.save();
+      c.globalAlpha *= JOB_MARK.sideArrow;
+      this.arrow(c, me, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
+      c.restore();
+    }
   }
 
   /** One arrow on a ring `scale` of the red one's, `size` of its size; `name`: written outside it, with how far. */

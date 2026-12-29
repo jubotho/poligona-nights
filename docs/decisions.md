@@ -21,6 +21,17 @@ the repository is public.
 Папагала, Бетона → Сандо Киборга (in short Киборга). Their ids in the code stay. The mechanic бай Стоян of
 the street jobs is someone else and keeps his name. Entries before this one use the old names.
 
+**The story's picture stands between the paper and play.** (owner) "След логин играчаа вижда вестника,
+като натисне ПРОДЪЛЖИ ТРЯБВА ДА вижда СУПЕР ЯКИЯ АРТ на главния куест до който е стигнал FULL SCREEN И
+да има дребения текст отдолу с бутон отдолу ПРОДЪЛЖИ", "И чак тогава започва играта". The paper's big
+button says ПРОДЪЛЖИ too (it was КЪМ ИГРАТА). A mission chosen from the paper then starts after the
+picture. With the whole story done, or a page that only lost its line, there is no picture. On a low
+screen (a phone lying sideways) the button stands beside the words, so that the picture stays large
+(Claude's choices).
+
+**The blue arrow is faint.** (owner) "намали цвета на синята стрелка, по-прозрачна, основно трябва да се
+вижда тази на Основния куест": it is seen through (`JOB_MARK.sideArrow`), its distance too.
+
 **The story is painted in the style of the news' pictures.** (owner) "art-а, който имаме Е СУПЕР
 ДОБЪР. Можем ли да го използваме него за main quest line-a?", and of the samples and the plan to
 begin with one mission: "оооооо да, това е СУПЕР ЯКО". Then, seeing it: "черновите са доста по-яки",

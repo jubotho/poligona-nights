@@ -289,12 +289,32 @@ describe('a player\'s daily paper', () => {
     const s = player();
     s.page.greet();
     expect([s.state, s.page.open]).toEqual(['paused', 'paper']);
+    // then the picture of the story mission they have come to, and only then play
+    s.page.choose('page_back');
+    expect([s.state, s.page.open, s.page.story?.id]).toEqual(['paused', 'story', s.quests.nextStoryQuest()!.id]);
     s.page.choose('page_back');
     expect([s.state, s.page.open]).toEqual(['playing', '']);
     s.state = 'paused';
     s.page.choose('paper');
     s.page.choose('page_back');
     expect([s.state, s.page.open]).toEqual(['paused', '']);
+  });
+
+  it('starts a mission chosen as they come in after the story\'s picture', () => {
+    const s = player();
+    s.page.greet();
+    s.page.choose('daily:quick');
+    expect([s.page.open, s.quests.active]).toEqual(['story', null]);
+    s.page.choose('page_back');
+    expect([s.state, s.quests.active?.def.id]).toEqual(['playing', dailyQuestId(s.daily.issue.date, 'quick')]);
+  });
+
+  it('goes straight into play once the whole story is done', () => {
+    const s = player();
+    for (const q of s.quests.stories) s.quests.completed.add(q.id);
+    s.page.greet();
+    s.page.choose('page_back');
+    expect([s.state, s.page.open]).toEqual(['playing', '']);
   });
 
   it('takes only a mission\'s kind from the network', () => {

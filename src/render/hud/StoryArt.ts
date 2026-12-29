@@ -1,10 +1,15 @@
 import { clamp01 } from '../../core/math';
+import { getCharacter } from '../../data/characters';
 import { QUESTS } from '../../data/quests';
+import { TEXT } from '../../data/text';
 import type { Slot } from '../../game/Slot';
 import type { Banner } from '../../game/types';
 import { artImage } from '../artImage';
 import { DISPLAY, UI, fit, rr } from './kit';
 import type { HudKit } from './kit';
+
+/** The button under the picture as a player comes in, in pixels; on a screen lower than `low` it stands beside the words, so the picture stays large. */
+const GO = { wide: 260, tall: 50, gap: 10, low: 520, beside: 170 };
 
 type Words = Pick<Banner, 'title' | 'subtitle' | 'color'>;
 
@@ -15,6 +20,9 @@ type Words = Pick<Banner, 'title' | 'subtitle' | 'color'>;
  * banner's words are small, in a strip under it. It fades by itself, a cover at a press too
  * (`UiState.artShut`); until the picture has come, or if it never does, the plain banner tells
  * the same words.
+ *
+ * As a player comes in, the cover of the mission they have come to is a page of its own, after
+ * the paper (`page`): it stays until they press the button under it.
  */
 export class StoryArt {
   /** How much of it is seen, 0..1, for the fade after a press. */
@@ -52,26 +60,69 @@ export class StoryArt {
     if (a <= 0) return shut;
     c.save();
     c.globalAlpha = a;
-    if (b.show === 'cover') this.cover(c, img, b, w, h);
+    if (b.show === 'cover') {
+      const strip = 40 * k.u;
+      const { y, iw } = this.whole(c, img, w, h, strip);
+      this.words(c, b, w / 2, y, this.wordsRoom(iw, w), strip);
+    }
     else this.card(c, img, b, age, w, h);
     c.restore();
     return true;
   }
 
-  private cover(c: CanvasRenderingContext2D, img: HTMLImageElement, b: Words, w: number, h: number): void {
+  /** The mission the player has come to, before play starts: its cover, its words small under it, and the button on. */
+  page(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     const k = this.k,
-      strip = 40 * k.u;
+      q = me.page.story;
+    c.fillStyle = '#080514';
+    c.fillRect(0, 0, w, h);
+    const low = h < GO.low;
+    // a phone has no room for the words on one line: they are never cut here, but stand on two
+    const two = low || w < 700 * k.u;
+    const strip = low ? GO.tall + 2 * GO.gap : (two ? 58 : 40) * k.u;
+    const foot = low ? strip : strip + GO.tall + GO.gap;
+    const img = q?.cover ? artImage(q.cover) : null;
+    // until the picture has come its words and the button stand where they will be under it
+    const { y, iw } = img ? this.whole(c, img, w, h, foot) : { y: h - k.inset.b - foot, iw: w };
+    const goW = low ? GO.beside : Math.min(GO.wide, w - 24);
+    const room = this.wordsRoom(iw, w) - (low ? goW + 2 * GO.gap : 0);
+    const left = (w - room - (low ? goW + 2 * GO.gap : 0)) / 2;
+    if (q) {
+      const b = { title: q.title.toUpperCase(), subtitle: q.tagline, color: getCharacter(q.giver).color };
+      if (two) this.twoLines(c, b, left + room / 2, y + strip / 2, room);
+      else this.words(c, b, left + room / 2, y, room, strip);
+    }
+    k.button(c, me, 'page_back', TEXT.daily.toGame, low ? left + room + 2 * GO.gap : (w - goW) / 2, y + (low ? GO.gap : strip), goW, GO.tall, true, 20 / k.u);
+  }
+
+  /** The same words on two lines round the height `mid`, the second as small as the room asks. */
+  private twoLines(c: CanvasRenderingContext2D, b: Words, x: number, mid: number, room: number): void {
+    const u = this.k.u;
+    this.k.text(c, b.title, x, mid - 3 * u, `${21 * u}px ${DISPLAY}`, b.color, 'center', false);
+    c.font = `600 10px ${UI}`;
+    const px = Math.min(14 * u, (10 * room) / c.measureText(b.subtitle).width);
+    this.k.text(c, b.subtitle, x, mid + 17 * u, `600 ${px}px ${UI}`, '#e8e6f2', 'center', false);
+  }
+
+  private wordsRoom(iw: number, w: number): number {
+    const k = this.k;
+    return Math.min(w - k.inset.l - k.inset.r - 24, Math.max(iw, 700 * k.u));
+  }
+
+  /** The picture whole, as large as the screen lets it be with `foot` left under it. Answers where it ends and how wide it is. */
+  private whole(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number, foot: number): { y: number; iw: number } {
+    const k = this.k;
     // what the picture leaves of the screen has its own colours, dark and out of focus
     c.imageSmoothingEnabled = true;
     c.drawImage(this.haze(img), 0, 0, w, h);
     c.fillStyle = 'rgba(8,5,20,0.72)';
     c.fillRect(0, 0, w, h);
-    const s = Math.min(w / img.naturalWidth, (h - k.inset.b - strip) / img.naturalHeight);
+    const s = Math.min(w / img.naturalWidth, (h - k.inset.b - foot) / img.naturalHeight);
     const iw = img.naturalWidth * s,
       ih = img.naturalHeight * s,
-      y = (h - k.inset.b - strip - ih) / 2;
+      y = (h - k.inset.b - foot - ih) / 2;
     c.drawImage(img, (w - iw) / 2, y, iw, ih);
-    this.words(c, b, w / 2, y + ih, Math.min(w - k.inset.l - k.inset.r - 24, Math.max(iw, 700 * k.u)), strip);
+    return { y: y + ih, iw };
   }
 
   /** A few dots of the picture: drawn large, it is out of focus at no cost. */

@@ -197,8 +197,8 @@ export const TEXT = {
     goldStamped: 'Златен печат в албума „Моята София“!',
     dropped: 'Отказа се от мисията',
     refused: 'Мисията не може да започне точно сега',
-    /** Closes the paper that lies open as a player comes in. */
-    toGame: 'КЪМ ИГРАТА',
+    /** Closes the paper that lies open as a player comes in, and the story's picture after it. */
+    toGame: 'ПРОДЪЛЖИ',
     /** The city's goal of the day (`game/CityGoal.ts`); `title`, `text` and `doneText` are those of an issue that names none. */
     city: {
       kicker: 'ЦЯЛА СОФИЯ ЗАЕДНО',
