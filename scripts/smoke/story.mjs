@@ -320,7 +320,10 @@ export async function story(ctx) {
   await until(() => !!window.__me.line.jump && window.__me.interaction.prompt.startsWith('Затвори'));
   // (coming out in a part of town not seen before pays its own prize: counted apart, as at the shop)
   const linePrizes = await prizes();
-  const dialling = await game(() => ({ prompt: window.__me.interaction.prompt, cash: window.__me.player.cash }));
+  const dialling = await game(() => ({ prompt: window.__me.interaction.prompt, cash: window.__me.player.cash, look: !!window.__me.line.look }));
+  // (half way: the screen is the flight over the streets)
+  await until(() => (window.__me.line.look?.t ?? 9) > 4 || !window.__me.line.jump, 20000);
+  await shot('3e-line-flight');
   await until(() => !window.__me.line.jump, 20000);
   const line = await game((line0) => {
     const g = window.__game, me = window.__me, home = g.booths[0], p = me.player;
@@ -333,7 +336,7 @@ export async function story(ctx) {
     return out;
   }, line0);
   const fare = dialling.cash + ((await prizes()) - linePrizes) - line.cash;
-  check('the line: from a booth of their own to another, picked on the map, in five seconds for $200', line0.owns && line.there < 4 && fare > 150 && fare <= 200 && line.banner === 'ЛИНИЯТА', JSON.stringify({ line0, dialling, line, fare }));
+  check('the line: from a booth of their own to another, picked on the map, in five seconds for $200', line0.owns && line.there < 4 && fare > 150 && fare <= 200 && line.banner === 'ЛИНИЯТА' && dialling.look, JSON.stringify({ line0, dialling, line, fare }));
   await steps(3);
 
   // ---- a supermarket of a chain: a banana from the till into the bag, eaten outside with X, its peel thrown behind

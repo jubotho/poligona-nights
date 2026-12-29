@@ -24,6 +24,7 @@ import { InventoryPage } from './hud/InventoryPage';
 import { PlayersPage } from './hud/PlayersPage';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
+import { LineLook } from './hud/LineLook';
 import { LineMap } from './hud/LineMap';
 import { TouchPad } from './hud/TouchPad';
 import { TOUCH } from '../data/phone';
@@ -65,6 +66,7 @@ export class HudRenderer {
   private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
   private readonly lineMap: LineMap;
+  private readonly lineLook: LineLook;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
   private readonly flight: PhotoFlight;
@@ -90,6 +92,7 @@ export class HudRenderer {
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
     this.lineMap = new LineMap(this.k, map, world);
+    this.lineLook = new LineLook(this.k, map);
     this.pad = new TouchPad(this.k);
     this.radio = new RadioPlate(this.k);
     this.sight = new SightPrompt(this.k);
@@ -162,6 +165,8 @@ export class HudRenderer {
     }
     const s = this.status;
     s.vignettes(c, me, w, h);
+    // the line between phone booths: its green letters under the HUD (the flight comes over everything, below)
+    this.lineLook.under(c, me, w, h);
     this.frost.draw(c, me, w, h);
     this.food.draw(c, me, w, h);
     this.crosshair.draw(c, me);
@@ -172,16 +177,22 @@ export class HudRenderer {
     s.status(c, me, w);
     const top = s.objective(c, me, w);
     s.toasts(c, me, w);
+    // the flight down the line fills the screen, over the panels; the key that hangs up stays in sight,
+    // and what comes after is drawn over it: a card, a phone's buttons, the arrest
+    const flying = this.lineLook.over(c, me, w, h);
+    if (flying) s.prompt(c, me, w);
     if (me.dialog.active) {
       this.dialog.dialog(c, me, w, h);
       // the line's card: the booths it goes to, on the map over it
       if (me.line.open) this.lineMap.draw(c, me, w, h);
     }
     else {
-      const low = s.pager(c, me, h);
-      s.vehiclePanel(c, me, w, h);
-      this.radio.draw(c, me, w, top);
-      if (!me.life.downKind) this.hints.draw(c, me, w, h, top, low);
+      if (!flying) {
+        const low = s.pager(c, me, h);
+        s.vehiclePanel(c, me, w, h);
+        this.radio.draw(c, me, w, top);
+        if (!me.life.downKind) this.hints.draw(c, me, w, h, top, low);
+      }
       this.pad.controls(c, me);
     }
     s.banner(c, me, w, h);

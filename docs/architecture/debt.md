@@ -154,11 +154,17 @@
   The airport's booth, where it rings, is not on the district's map either: its place was
   looked at once on the baked city (clear of buildings, thirty metres behind the plane's
   stand), and the line is tested between booths the tests put on the district themselves.
-- **The line is plain until its look and sound are made** (roadmap, *The Line*, stage 3): the
-  player stands at the phone, a prompt counts down, and they are at the other booth, with the
-  pager's tone as it dials and a chime as they come out. On a phone held sideways the card
-  fills the screen and the map over it is left out: the rows are the way. A sight's card that
-  opens by itself while the line dials hides the countdown, and the jump goes on under it.
+- **Only the player who jumps sees the line's look.** To the others in the shared world they
+  stand at a phone, are gone, and stand at another: a browser is told the dialling line of its
+  own player alone (`Me.jump`). Through their own eyes there is no body to take apart, only
+  the rain and the flight. The flight's ground is flat wire: the blocks are outlines, not
+  walls, and past the cells a browser holds it has only the main streets of the city's
+  overview, no blocks. The cells and the city round the other booth are asked for only as
+  the player comes out there (the map streams round where they are), so for a moment after
+  the flash the place may still be filling in. In photo mode in the shared world the HUD is
+  not drawn, so a jump under way there is only a body that goes. On a phone held sideways the line's card fills the screen and the map over it is
+  left out: the rows are the way. A sight's card that opens by itself while the line dials
+  hides the countdown, and the jump goes on under it.
 - **A booth is not solid**: a person or a car goes through it.
 - **A real radio station may move or close its stream** and nobody is told: its cars then play
   the station that stands in for it. Now and then try them all on `soundlab.html`.

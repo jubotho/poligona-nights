@@ -30,6 +30,35 @@ export const LINE = {
   out: 1.3,
 };
 
+/**
+ * HOW THE JUMP LOOKS AND SOUNDS (`Line.look`, `lineLevels` in game/Line.ts; drawn by
+ * render/hud/LineLook.ts, heard through `AudioSynth.setLine`). Seconds on the line's own clock,
+ * which starts as it dials and ends at `LINE.seconds`:
+ * - `rain`: by when the green letters fall thickest;
+ * - `apart`: from when to when the player is taken apart into letters;
+ * - `flight`: from when the screen is the flight over the streets to the other booth, drawn as
+ *   wire; it ends as the player comes out there;
+ * - `out`: how long coming out lasts (the flash, the player put together, the rain thinning);
+ * - `drop`: how fast all of it goes when the line is hung up.
+ * `glyphs`: the letters that fall, our own alphabet and the digits of a phone's dial.
+ * The flight sees `ahead` metres of streets before it and `wide` metres across at that distance,
+ * from `height` metres up; its streets are drawn once, `scale` pixels to a metre (less on a way
+ * so long that the picture would pass `most` pixels).
+ */
+export const LINE_LOOK = {
+  rain: 1.5,
+  apart: [1.3, 3.2],
+  flight: 3.3,
+  out: 1.3,
+  drop: 0.35,
+  glyphs: 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ0123456789',
+  ahead: 520,
+  wide: 420,
+  height: 26,
+  scale: 0.8,
+  most: 4096,
+} as const;
+
 export const BOOTH = {
   /** The green of a booth that is the player's own: its lamp, its sign on the maps. */
   green: '#3dff8a',

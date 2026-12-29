@@ -24,6 +24,10 @@ export interface TrafficEngine {
   loud: number;
 }
 
+/** The two tones of each key on a phone's dial, by its row and its column (Hz): the line dials with them. */
+const DIAL_ROWS = [697, 770, 852, 941];
+const DIAL_COLS = [1209, 1336, 1477];
+
 /**
  * The game's sound, with the Web Audio API: real recordings where the game has them
  * (horns, the city around the player, steps, doors, crashes, tyres, the siren:
@@ -77,6 +81,14 @@ export class AudioSynth {
   private sirenLevel = 0;
   private ringTimer = 0;
   private ringLevel = 0;
+  /** The line between phone booths (`setLine`): its clock (-1: silent), the hum that rises with it, the next tone and which. */
+  private lineT = -1;
+  private lineOsc!: OscillatorNode;
+  private lineOsc2!: OscillatorNode;
+  private lineFilter!: BiquadFilterNode;
+  private lineGain!: GainNode;
+  private lineWait = 0;
+  private lineNote = 0;
   /** Listener position (the camera target) for distance attenuation and panning. */
   private lx = 0;
   private ly = 0;
@@ -169,6 +181,22 @@ export class AudioSynth {
     this.sirenGain.gain.value = 0;
     this.sirenOsc.connect(sirenFilter).connect(this.sirenGain).connect(this.master);
     this.sirenOsc.start();
+
+    // the line's hum: two saws a fifth apart through a filter that opens as it rises
+    this.lineOsc = ctx.createOscillator();
+    this.lineOsc.type = 'sawtooth';
+    this.lineOsc2 = ctx.createOscillator();
+    this.lineOsc2.type = 'sawtooth';
+    this.lineFilter = ctx.createBiquadFilter();
+    this.lineFilter.type = 'lowpass';
+    this.lineFilter.Q.value = 6;
+    this.lineGain = ctx.createGain();
+    this.lineGain.gain.value = 0;
+    this.lineOsc.connect(this.lineFilter);
+    this.lineOsc2.connect(this.lineFilter);
+    this.lineFilter.connect(this.lineGain).connect(this.sfx);
+    this.lineOsc.start();
+    this.lineOsc2.start();
   }
 
   setMuted(m: boolean): void {
@@ -615,6 +643,58 @@ export class AudioSynth {
     this.ringLevel = clamp01(level);
   }
 
+  /**
+   * The line between phone booths, by its own clock in seconds (-1: silent): a number dialled,
+   * then a hum that climbs under faster and faster tones of data, to the rush of the flight.
+   */
+  setLine(t: number): void {
+    if (t >= 0 && this.lineT < 0) {
+      this.lineWait = 0;
+      this.lineNote = 0;
+    }
+    this.lineT = t;
+  }
+
+  /** Out of the line at the other booth: the rush falls away into a thump, and three notes say there. */
+  lineOut(): void {
+    if (!this.ctx) return;
+    this.tone('sine', 170, 36, 0.55, 0.34, this.sfx, 0, 0.006);
+    this.tone('sawtooth', 2400, 180, 0.42, 0.07, this.sfx);
+    this.noise(0.5, 5200, 0.16, this.sfx, 'bandpass', 0.7);
+    [659.25, 987.77, 1318.5].forEach((f, i) => this.tone('triangle', f, f, 0.45, 0.1, this.sfx, 0.12 + i * 0.07, 0.008));
+  }
+
+  /** The line's part of `update`. */
+  private playLine(dt: number, now: number): void {
+    const t = this.lineT;
+    if (t < 0) {
+      this.lineGain.gain.setTargetAtTime(0, now, 0.04);
+      return;
+    }
+    // the hum: from a mains drone up three and a half octaves by the end
+    const f = 62 * Math.pow(2, Math.min(t, 5.5) * 0.7);
+    this.lineOsc.frequency.setTargetAtTime(f, now, 0.05);
+    this.lineOsc2.frequency.setTargetAtTime(f * 1.498, now, 0.05);
+    this.lineFilter.frequency.setTargetAtTime(260 + t * t * 150, now, 0.05);
+    this.lineGain.gain.setTargetAtTime(clamp01((t - 0.9) / 1.6) * 0.05 + clamp01((t - 3.2) / 1.5) * 0.05, now, 0.08);
+    this.lineWait -= dt;
+    if (this.lineWait > 0) return;
+    const n = this.lineNote++;
+    if (t < 1.05 && n < 8) {
+      // the number: eight keys of a phone's dial, two tones each
+      const key = (n * 5 + 3) % 12;
+      this.tone('sine', DIAL_ROWS[key % 4]!, DIAL_ROWS[key % 4]!, 0.075, 0.07, this.sfx, 0, 0.004);
+      this.tone('sine', DIAL_COLS[key % 3]!, DIAL_COLS[key % 3]!, 0.075, 0.07, this.sfx, 0, 0.004);
+      this.lineWait = Math.max(this.lineWait, -0.1) + 0.115;
+      return;
+    }
+    // data: short square tones, nearer together and higher as the line climbs
+    const step = (n * 7 + ((n * n) % 5) * 3) % 12;
+    const note = 880 * Math.pow(2, step / 12 + Math.min(t, 5) * 0.22);
+    this.tone('square', note, note * (n % 3 === 0 ? 0.5 : 1), 0.035, 0.022 + clamp01(t / 5) * 0.02, this.sfx, 0, 0.002);
+    this.lineWait = Math.max(this.lineWait, -0.1) + Math.max(0.04, 0.17 - t * 0.028);
+  }
+
   /** Per-frame scheduler for the patterned sounds (siren tones, phone bell). */
   update(dt: number): void {
     if (!this.ctx) return;
@@ -648,6 +728,7 @@ export class AudioSynth {
         }
       }
     } else this.ringTimer = Math.min(this.ringTimer, 0.3);
+    this.playLine(dt, t);
     this.playTune(dt);
   }
 
@@ -659,12 +740,14 @@ export class AudioSynth {
     this.scene = null;
     this.sirenLevel = 0;
     this.ringLevel = 0;
+    this.lineT = -1;
     this.waterLevel = 0;
     this.tuneId = '';
     if (!this.ctx) return;
     // at once: a hidden page gets no more frames to fade them in
     const t = this.ctx.currentTime;
     this.sirenGain.gain.setTargetAtTime(0, t, 0.05);
+    this.lineGain.gain.setTargetAtTime(0, t, 0.05);
     this.skidGain.gain.setTargetAtTime(0, t, 0.05);
     this.waterGain.gain.setTargetAtTime(0, t, 0.05);
     this.radio.stop();

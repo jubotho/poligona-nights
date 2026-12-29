@@ -453,7 +453,8 @@ export class Actors3D {
       const x = p.rx(alpha),
         y = p.ry(alpha);
       const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
-      pv.group.visible = !p.vehicle && !blink && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
+      // (down the line between phone booths they are letters for a while: `Line.unseen`)
+      pv.group.visible = !p.vehicle && !blink && !s.line.unseen(time) && (s === me ? this.showBody : p.indoor === this.space && vis(x, y));
       // coming down from a plane: the canopy over them
       let chute = this.canopies.get(s);
       const open = pv.group.visible && canopyOpen(p);

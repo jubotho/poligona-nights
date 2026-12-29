@@ -386,6 +386,7 @@ export class Slot {
   /** What this player hears and sees of the step: messages, camera shake, the sound mix, the cash counter. */
   present(dtFixed: number): void {
     this.messages.update();
+    this.line.present(dtFixed);
     this.presentation.update(dtFixed);
     const p = this.player;
     this.displayCash += (p.cash - this.displayCash) * 0.14;

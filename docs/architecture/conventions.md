@@ -160,6 +160,16 @@
   (`Line.rows`) and a press on a booth is the press of its row (`ui.choiceMarks`, for any
   conversation whose answers are also places on screen). A browser is told the dialling line
   in its own row (`Me.jump`).
+- **How the jump looks and sounds is worked out by the page that shows it**, from the one
+  thing it is told (`line.jump`): `Line.present` keeps the look's own clock (`Line.look`: it
+  runs on between the server's words and is never turned back by one, then turns to coming out at the other booth, or to the
+  line dropped), `lineLevels` says how much of each part there is by `LINE_LOOK`
+  (`src/data/booths.ts`: the rain of letters, the player taken apart, the flight, the flash),
+  and three readers follow it and nothing else: `render/hud/LineLook.ts` (letters drawn once
+  into columns and only moved; the streets between the two booths drawn once as wire along a
+  strip, by `MapLayer.wire`, and shown as ground band by band), `Actors3D` (`Line.unseen`: the
+  body is not drawn) and `Presentation` (`AudioSynth.setLine`, `lineOut`). The simulation goes
+  on under it untouched: the arrest, the hang-up and the fare are the line's, not the look's.
 - **The map is baked, in cells.** The world is built once, by the bake: `new
   WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
   `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only
