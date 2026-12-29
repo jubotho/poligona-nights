@@ -12,6 +12,9 @@ import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN, rr } from './kit';
 import type { HudKit } from './kit';
 import { drawClock } from './ClockHud';
 
+/** The ring of a side line's arrow, of the one outside it. */
+const SIDE_RING = 0.78;
+
 /** The in-play overlays: cash / health / stars, objective, toasts, pager, prompts, GPS arrow, banners, the hospital and arrest screens. */
 export class StatusHud {
   constructor(
@@ -269,8 +272,8 @@ export class StatusHud {
   }
 
   /**
-   * Arrows orbiting the player: red to the main line, blue (inside it, faint) to the nearest job,
-   * grey (outside them) to each other player, named.
+   * Arrows orbiting the player: red to the main line; inside it, faint, blue to the mission of
+   * the paper and green to the job on the street; grey (outside them) to each other player, named.
    */
   gpsArrow(c: CanvasRenderingContext2D, me: Slot, w: number, h: number): void {
     if (me.dialog.active || me.player.dead) return;
@@ -279,13 +282,16 @@ export class StatusHud {
     }
     const main = me.gps.main();
     if (main) this.arrow(c, me, w, h, main, PINK, 1);
-    const side = me.gps.side();
-    if (side) {
-      c.save();
-      c.globalAlpha *= JOB_MARK.sideArrow;
-      this.arrow(c, me, w, h, side, JOB_MARK.side, main ? 0.78 : 1);
-      c.restore();
+    // each on a ring of its own, inside those before it
+    let ring = main ? SIDE_RING : 1;
+    c.save();
+    c.globalAlpha *= JOB_MARK.sideArrow;
+    for (const t of [me.gps.daily(), me.gps.job()]) {
+      if (!t || t.line === 'main') continue;
+      this.arrow(c, me, w, h, t, JOB_MARK[t.line], ring);
+      ring *= SIDE_RING;
     }
+    c.restore();
   }
 
   /** One arrow on a ring `scale` of the red one's, `size` of its size; `name`: written outside it, with how far. */

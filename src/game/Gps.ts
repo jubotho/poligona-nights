@@ -1,3 +1,4 @@
+import { isDailyQuest } from '../data/daily';
 import { TEXT } from '../data/text';
 import { PLAYER_MARKS } from '../data/net';
 import { WORLD_CONFIG } from '../data/world';
@@ -7,8 +8,11 @@ import type { Slot } from './Slot';
 import type { QuestMarker } from '../systems/QuestSystem';
 import type { PathSearch } from '../world/NavGraph';
 
-/** Where an arrow points; `side`: a job's (the blue arrow), not the main line's (the red one). */
-export type GpsTarget = QuestMarker & { label: string; side: boolean };
+/** Whose arrow it is: the main line's (red), a mission of the paper's (blue), a job's on the street (green). */
+export type GpsLine = 'main' | 'paper' | 'job';
+
+/** Where an arrow points. */
+export type GpsTarget = QuestMarker & { label: string; line: GpsLine };
 
 /** A waypoint is reached, and gone, within so many metres of it. */
 export const WAYPOINT_REACH = 12;
@@ -61,7 +65,7 @@ export class Gps {
 
   /** What the route and the beacon lead to: the story or the waypoint, else the job being done, else the ringing phone. */
   target(): GpsTarget | null {
-    return this.led() ?? this.job() ?? this.ringing();
+    return this.led() ?? this.doing() ?? this.ringing();
   }
 
   /** The main line (the red arrow): story objective → custom waypoint → ringing phone. */
@@ -79,9 +83,9 @@ export class Gps {
     const q = s.quests.active;
     if (q && s.quests.story(q.def.id)) {
       const m = s.quests.marker();
-      if (m) return { ...m, label: TEXT.gps.objective, side: false };
+      if (m) return { ...m, label: TEXT.gps.objective, line: 'main' };
     }
-    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint, side: false };
+    if (this.waypoint) return { x: this.waypoint.x, y: this.waypoint.y, radius: 0, kind: 'place', label: TEXT.gps.waypoint, line: 'main' };
     return null;
   }
 
@@ -89,14 +93,21 @@ export class Gps {
   private ringing(): GpsTarget | null {
     const { g, interaction } = this.s;
     const ph = g.booths.find((p) => interaction.rings.has(p.id));
-    return ph ? { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.booth, side: false } : null;
+    return ph ? { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.booth, line: 'main' } : null;
   }
 
-  /** The side line (the blue arrow): the job being done, else the nearest person with one for this player. */
-  side(): GpsTarget | null {
+  /** The paper's line (the blue arrow): the objective of its mission being done. */
+  daily(): GpsTarget | null {
+    const t = this.doing();
+    return t?.line === 'paper' ? t : null;
+  }
+
+  /** The street's line (the green arrow): the job being done, else the nearest person with one for this player. */
+  job(): GpsTarget | null {
     const s = this.s;
-    const job = this.job();
-    if (job || s.quests.active) return job;
+    const q = s.quests.active;
+    // during a mission of the paper someone may still wait with a job; during any other nobody does
+    if (q && !isDailyQuest(q.def.id)) return this.doing();
     const f = s.focus();
     let best: GpsTarget | null = null,
       bestD = Infinity;
@@ -105,7 +116,7 @@ export class Gps {
       const d = dist(n.x, n.y, f.x, f.y);
       if (d < bestD) {
         bestD = d;
-        best = { x: n.x, y: n.y, radius: 0, kind: 'person', label: TEXT.gps.job, side: true };
+        best = { x: n.x, y: n.y, radius: 0, kind: 'person', label: TEXT.gps.job, line: 'job' };
       }
     }
     return best;
@@ -119,19 +130,19 @@ export class Gps {
     for (const o of s.g.slots) {
       if (o === s || o.state === 'menu' || o.player.dead) continue;
       const p = o.focus();
-      out.push({ x: p.x, y: p.y, radius: 0, kind: 'person', label: o.name, side: false, metres: dist(p.x, p.y, f.x, f.y) / M });
+      out.push({ x: p.x, y: p.y, radius: 0, kind: 'person', label: o.name, line: 'main', metres: dist(p.x, p.y, f.x, f.y) / M });
     }
     out.sort((a, b) => a.metres - b.metres);
     return out.slice(0, PLAYER_MARKS.max);
   }
 
-  /** The objective of a job (not a story mission) being done. */
-  private job(): GpsTarget | null {
+  /** The objective of what is being done that is not the story: a mission of the paper or a job. */
+  private doing(): GpsTarget | null {
     const s = this.s;
     const q = s.quests.active;
     if (!q || s.quests.story(q.def.id)) return null;
     const m = s.quests.marker();
-    return m && { ...m, label: TEXT.gps.job, side: true };
+    return m && { ...m, label: TEXT.gps.job, line: isDailyQuest(q.def.id) ? 'paper' : 'job' };
   }
 
   /** A click on the map drops a waypoint, or clears the one under the cursor. */

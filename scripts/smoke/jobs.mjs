@@ -11,9 +11,9 @@ export async function jobs(ctx) {
     const job = me.encounters.meet(8, 60, false, 'lost_thing');
     const n = job && g.npcs.find((o) => o.alive && o.hails === me.id);
     if (!n) return { job: !!job };
-    // the blue arrow leads to them from afar
+    // the green arrow leads to them from afar
     me.player.place(n.x + 60 * 14, n.y, Math.PI);
-    const far = me.gps.side();
+    const far = me.gps.job();
     const arrow = far?.label === 'ПОРЪЧКА' && Math.hypot(far.x - n.x, far.y - n.y) < 1;
     me.player.place(n.x + 2 * 14, n.y, Math.PI);
     me.player.lookYaw = Math.PI;
@@ -21,7 +21,7 @@ export async function jobs(ctx) {
   });
   await steps(3);
   const hail = await game(() => window.__me.interaction.prompt);
-  check('someone with a job stands on the street, a mark over their head, a blue arrow to them', met.job && met.arrow && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
+  check('someone with a job stands on the street, a mark over their head, a green arrow to them', met.job && met.arrow && /Говори/.test(hail), `${JSON.stringify(met)} ${hail}`);
   await play(400);
   await shot('3d-job');
   await page.keyboard.press('f');
@@ -33,10 +33,10 @@ export async function jobs(ctx) {
   }
   const took = await game(() => {
     const g = window.__game, me = window.__me, q = me.quests.active, m = me.quests.marker(), pk = g.pickups.find((p) => p.active && p.tag.startsWith(q?.def.id ?? '-'));
-    const side = me.gps.side(), main = me.gps.main();
-    return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk, blue: !!side?.side && side.x === m?.x, red: !!main };
+    const side = me.gps.job(), main = me.gps.main();
+    return { id: q?.def.id ?? '', step: q?.def.steps[q.index].type ?? '', ring: m ? m.radius / 14 : 0, item: !!pk, green: side?.line === 'job' && side.x === m?.x, red: !!main };
   });
-  check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item && took.blue && !took.red, JSON.stringify(took));
+  check('saying yes starts the job: a ring to search, the thing somewhere in it', took.id === met.id && took.step === 'FIND_ITEM' && took.ring > 10 && took.item && took.green && !took.red, JSON.stringify(took));
   const found = await game(() => {
     const g = window.__game, me = window.__me, q = me.quests.active, pk = g.pickups.find((p) => p.active && p.tag.startsWith(q.def.id));
     me.player.place(pk.x, pk.y, 0);
@@ -227,7 +227,7 @@ export async function jobs(ctx) {
     if (begin('riddle_hunt')) {
       run(2);
       const to = at(step().at);
-      out.riddle = { marker: !!me.quests.marker(), side: !!me.gps.side(), hint: hint(), text: me.quests.objectiveText() };
+      out.riddle = { marker: !!me.quests.marker(), side: !!me.gps.job(), hint: hint(), text: me.quests.objectiveText() };
       me.player.place(to.x, to.y, 0);
       run(5);
       out.riddle.done = !me.quests.active;

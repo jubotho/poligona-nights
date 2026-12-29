@@ -301,7 +301,7 @@ describe('the tips', () => {
     const f = me.focus();
     me.gps.waypoint = { x: f.x + 4000, y: f.y };
     expect(has(me, 'ringing')).toBe(false);
-    expect(has(me, 'hailed')).toBe(me.gps.side() !== null);
+    expect(has(me, 'hailed')).toBe(me.gps.job() !== null);
   });
 
   it('are all or none on a phone, which has no list of keys', () => {

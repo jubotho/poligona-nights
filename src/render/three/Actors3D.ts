@@ -574,7 +574,7 @@ export class Actors3D {
     const clear = CITY_CUT.uniforms.uClear.value;
     clear.w = 0;
     if (marker) {
-      const color = marker.side ? JOB_MARK.side : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
+      const color = marker.line !== 'main' ? JOB_MARK[marker.line] : marker.label === TEXT.gps.waypoint ? CYAN : PINK;
       for (const m of this.beaconMats) m.color.set(color);
       const mx = marker.x * S,
         mz = marker.y * S;
