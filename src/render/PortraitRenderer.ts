@@ -1,5 +1,6 @@
 import { TAU, shade } from '../core/math';
 import type { CharacterDef } from '../data/characters';
+import { artImage } from './artImage';
 import { BEARDS, HAIR } from './portraitParts';
 import type { Face } from './portraitParts';
 
@@ -18,10 +19,23 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 }
 
 /**
- * Crisp vector bust of a contact, generated entirely from `CharacterDef.portrait`.
+ * A contact's face: the painted one (`CharacterDef.art`) once it has come, else a crisp
+ * vector bust generated entirely from `CharacterDef.portrait`.
  * Drawn in a 100×100 design space; `talk` (0..1) opens the mouth, `time` blinks.
  */
 export function drawPortrait(c: CanvasRenderingContext2D, ch: CharacterDef, x: number, y: number, size: number, time: number, talk: number): void {
+  const painted = ch.art && artImage(ch.art);
+  if (painted) {
+    // a painted face does not move its mouth: it leans in a little as they talk
+    const zoom = 1 + 0.018 * talk,
+      from = painted.naturalWidth * (1 - 1 / zoom) * 0.5;
+    c.save();
+    rr(c, x, y, size, size, size * 0.08);
+    c.clip();
+    c.drawImage(painted, from, from, painted.naturalWidth - 2 * from, painted.naturalHeight - 2 * from, x, y, size, size);
+    c.restore();
+    return;
+  }
   const p = ch.portrait;
   c.save();
   c.translate(x, y);

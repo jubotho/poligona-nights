@@ -26,11 +26,11 @@ COMPOSITION (new every time): explosive depth and diagonals, a camera on the asp
 For ages 13 and up: nobody is hurt or threatened, no blood, no weapons, no alcohol, no smoking, no drugs; nobody looks like a real person. Anatomy is right: two arms, two legs, five fingers. No text, letters, numbers, logos or watermark; signs, plates and packages are blank. Readable as a small thumbnail. Square, painted right to its edges: no frame, no border.
 THE SCENE: `;
 
-const IMAGINE = `You think up the scene of one picture that goes with a piece of news of a video game set in Sofia: post-communist, with the swagger of a street-racing cover, on the thin line between sarcasm and cool. In English, 70 to 120 words, plain sentences: the HOUR AND SEASON (one the news calls for, else unlike the ones used lately: dawn, midday, sunset or night, in snow, blossom, heat or rain), the PLACE (a particular, unusual one in or round Sofia), the CAMERA (an extreme angle), WHAT HAPPENS (the news shown so that it looks powerful and badass and is understood without words; the hero, a young man in a black hoodie, in the middle of it, ice-cold). Mean, low, wide tuned cars of invented design are in it whenever the place is a street, a yard, a garage or a road, and never forced in elsewhere. One single dry absurd detail, which everyone in the picture takes dead seriously; no slapstick, no funny faces. Nobody is hurt or threatened, no weapons, no alcohol, no smoking, no text in the picture, no real people, no car makes. If the news are a numbered list of missions, make ONE single scene of them all, not panels: one place with room for it, seen whole from above or from far, where every one of them goes on at once and runs into the next one, with the hero in command in the middle; then up to 160 words. Answer with the scene alone.`;
+const IMAGINE = `You think up the scene of one picture that goes with a piece of news of a video game set in Sofia: post-communist, with the swagger of a street-racing cover, on the thin line between sarcasm and cool. In English, 70 to 120 words, plain sentences: the HOUR AND SEASON (one the news calls for, else unlike the ones used lately: dawn, midday, sunset or night, in snow, blossom, heat or rain), the PLACE (a particular, unusual one in or round Sofia, more often than not one where cars belong: they are what people love in these pictures), the CAMERA (an extreme angle), WHAT HAPPENS (the news shown so that it looks powerful and badass and is understood without words; the hero, a young man in a black hoodie, in the middle of it, ice-cold). Mean, low, wide tuned cars of invented design are in it whenever the place is a street, a yard, a garage or a road, and never forced in elsewhere. One single dry absurd detail, which everyone in the picture takes dead seriously; no slapstick, no funny faces. Nobody is hurt or threatened, no weapons, no alcohol, no smoking, no text in the picture, no real people, no car makes. If the news are a numbered list of missions, make ONE single scene of them all, not panels: one place with room for it, seen whole from above or from far, where every one of them goes on at once and runs into the next one, with the hero in command in the middle; then up to 160 words. Answer with the scene alone.`;
 
 const LOOK = `Look at this picture made for a game's audience of 13 and up. Answer with JSON alone: {"bad": boolean, "badge": boolean, "why": string}. "bad" is true only if it shows blood, an injury, a weapon, nudity, alcohol or smoking, a clearly deformed person (an extra or missing arm, leg or head), or large readable words. "badge" is true if a car carries a maker's badge, emblem or letters on its nose, grille, bonnet or wheels, however small, or the split twin grille of a known make. "why" says in a few words what and where.`;
 
-interface Part {
+export interface Part {
   text?: string;
   thought?: boolean;
   inlineData?: { mimeType: string; data: string };
@@ -60,17 +60,28 @@ export async function imagine(key: string, news: string, last: readonly string[]
   }
 }
 
+/** How a picture is drawn when it is not a piece of news (the story's: `scripts/art/`). */
+export interface Drawing {
+  /** The words before the scene (`STYLE`). */
+  style: string;
+  aspect: '1:1' | '16:9';
+  /** What only shows what someone looks like: never a street or a pose, which the model would copy. */
+  faces: Part[];
+  /** A car that looks like a real make is no reason to draw it again. */
+  makes?: boolean;
+}
+
 /** The picture of `scene`, a JPEG every place takes; throws when none came out right. */
-export async function draw(key: string, scene: string, log: (line: string) => void = () => {}): Promise<Buffer> {
+export async function draw(key: string, scene: string, log: (line: string) => void = () => {}, as: Drawing = { style: STYLE, aspect: '1:1', faces: [] }): Promise<Buffer> {
   let why = '';
   let badged: Buffer | null = null;
   for (let n = 1; n <= DRAWINGS; n++) {
     try {
-      const drawn = (await ask(key, MODELS.draw, [{ text: STYLE + scene }], { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '1:1', imageSize: '1K' } }, 90)).find((p) => p.inlineData)?.inlineData;
+      const drawn = (await ask(key, MODELS.draw, [{ text: as.style + scene }, ...as.faces], { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: as.aspect, imageSize: '1K' } }, 90)).find((p) => p.inlineData)?.inlineData;
       if (!drawn) throw new Error('no picture came');
       const seen = await look(key, drawn);
       const picture = Buffer.from(drawn.data, 'base64');
-      if (!seen.bad && !seen.badge) return light(picture);
+      if (!seen.bad && (as.makes || !seen.badge)) return light(picture);
       if (!seen.bad) badged ??= picture;
       why = seen.why || 'not right';
     } catch (err) {

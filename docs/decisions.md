@@ -14,6 +14,32 @@ the repository is public.
 
 ## 2026-12-29
 
+**A nickname is written without quotes.** (owner) "не слагай прякорите в кавички": Анди Реакта.
+
+**The story's people have new names,** the owner's own: Анди Играча → Анди Реакта, леля Руми → Кристал
+Клиър, бай Стоян → Големият Брад („на Големия Брад“), Киро Кюфтето → Кирчо Малкия, Мира Сигнала → Мира
+Папагала, Бетона → Сандо Киборга (in short Киборга). Their ids in the code stay. The mechanic бай Стоян of
+the street jobs is someone else and keeps his name. Entries before this one use the old names.
+
+**The story is painted in the style of the news' pictures.** (owner) "art-а, който имаме Е СУПЕР
+ДОБЪР. Можем ли да го използваме него за main quest line-a?", and of the samples and the plan to
+begin with one mission: "оооооо да, това е СУПЕР ЯКО". Then, seeing it: "черновите са доста по-яки",
+"това червено БМВ например е супер", "самолета с дядото и т.н. ЦЕПИ", "купето от мола защо не е
+вътре?", so the first drawings are the covers as they were, and all five missions have one. A car
+in the story's pictures may look like a real make: that is no reason to draw it again (`makes`).
+
+- **The picture is what matters.** "картинките са супер добри, трябва да ги показваме ясно и
+  цялостно, текста не е толкова важен": nothing is cut off a picture or written over it, and the
+  words are small, in a strip under it. It replaced a big name over the picture's lower third.
+- **The cars are shown more often.** "колите са брутални, трябва по-често да ги показваме": in the
+  story's pictures and in the news', a place where cars belong is chosen more often than not.
+
+The style's words are the news' own (`STYLE`), so both stay of one hand. A character is painted once
+and given to each scene they are in, so they stay the same person: a portrait on a plain ground is
+the one example picture the model is given, for the reason no other is (it copies the street and
+the pose). The end is a card and no full screen, because its player may be driving. The pictures
+are drawn ahead and kept in git; the game never draws any.
+
 **Nothing holds you on a bridge.** (owner) "премахни всички изкуствени мантинели, които сложи", and
 asked which: the invisible walls along the sides of the bridges. They came with the bridges' levels
 (2026-12-28, below) and stopped a car 1 m past the carriageway and a person 3 m past it. Now a car or

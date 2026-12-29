@@ -5,6 +5,7 @@ import { openTo } from '../entities/ownership';
 import type { Vehicle } from '../entities/Vehicle';
 import type { Game } from '../Game';
 import type { Slot } from '../game/Slot';
+import type { Banner } from '../game/types';
 import { writeDents } from './dentRow';
 import { StatsSender } from './statsTold';
 import { r1, r3 } from './round';
@@ -24,6 +25,13 @@ export interface WorldNews {
   cues: Cue[];
   booms: [number, number, number, number][];
   pops: [string, number, number, string, number][];
+}
+
+/** A banner as it is told; its picture only when it has one. */
+function bannerRow(b: Banner, now: number): NonNullable<Me['banner']> {
+  const row: NonNullable<Me['banner']> = [b.title, b.subtitle, b.color, r3(now - b.born), b.life, b.detail];
+  if (b.art) row.push(b.art, b.show);
+  return row;
 }
 
 /**
@@ -238,7 +246,7 @@ export class Snapshots {
       street: s.gps.streetName,
       toasts: m.toasts.map((t) => [t.text, t.color, r3(now - t.born)]),
       pager: m.pager ? [m.pager.from, m.pager.text, r3(now - m.pager.born), m.pager.life] : null,
-      banner: m.banner ? [m.banner.title, m.banner.subtitle, m.banner.color, r3(now - m.banner.born), m.banner.life, m.banner.detail] : null,
+      banner: m.banner ? bannerRow(m.banner, now) : null,
       homeCar: s.vehicleUse.homeCar?.alive ? s.vehicleUse.homeCar.id : 0,
     };
     if (q && !this.same('questDef', q.def)) me.questDef = q.def;

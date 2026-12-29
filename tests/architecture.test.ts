@@ -254,10 +254,10 @@ describe('Architecture', () => {
     }
   });
 
-  it('names a file our server says to keep for good by its content: the people, the sounds and the voices carry their SHA-1', () => {
+  it('names a file our server says to keep for good by its content: the people, the sounds, the voices and the pictures of the story carry their SHA-1', () => {
     const files = (dir: string): string[] =>
       readdirSync(join(root, dir)).flatMap((n) => (statSync(join(root, dir, n)).isDirectory() ? files(`${dir}/${n}`) : [`${dir}/${n}`]));
-    for (const f of [...files('public/people'), ...files('public/sounds'), ...files('public/voices')]) {
+    for (const f of [...files('public/people'), ...files('public/sounds'), ...files('public/voices'), ...files('public/art')]) {
       expect(HASHED.test(f), `${f}: no hash in its name, so no browser keeps it`).toBe(true);
       const sha = createHash('sha1').update(readFileSync(join(root, f))).digest('hex').slice(0, 8);
       expect(f, `${f} changed under its old name: browsers keep that one for good`).toContain(`.${sha}.`);

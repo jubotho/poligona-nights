@@ -1,3 +1,4 @@
+import { ART } from '../data/art';
 import { TEXT } from '../data/text';
 import { M, angleLerp, clamp } from '../core/math';
 import { HINTS } from '../data/hints';
@@ -35,6 +36,14 @@ export class PlayerControls {
     this.intend = (it) => playIntent(s, it);
   }
 
+  /** A new press (of anything, or a finger that lands) shuts a cover, and still does what it does. The card of a good end stays: its player may be driving. */
+  private shutArt(): void {
+    const { ui, input, messages, g } = this.s;
+    const b = messages.banner;
+    if (b?.show !== 'cover') ui.artShut = '';
+    else if (g.uiTime - b.born > ART.least && (input.anyPressed() || [...(input.touches?.fingers.values() ?? [])].some((f) => f.isNew))) ui.artShut = b.art;
+  }
+
   /** `dtReal` seconds since the last frame; `dtLook` of them for the look settling behind a car. */
   frame(dtReal: number, dtLook = dtReal): void {
     const s = this.s;
@@ -44,6 +53,7 @@ export class PlayerControls {
     if (s.g.slots[0] === s) s.g.uiTime += dtReal;
     s.touchControls.frame();
     s.hints.frame(dtReal);
+    this.shutArt();
 
     if (inp.pressed('mute')) {
       s.audio.setMuted(!s.audio.muted);

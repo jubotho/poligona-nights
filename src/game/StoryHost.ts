@@ -2,6 +2,7 @@ import { TEXT } from '../data/text';
 import type { EventBus, GameEvents } from '../core/EventBus';
 import { M, hashStr } from '../core/math';
 import { heightOf } from '../entities/flight';
+import { ART } from '../data/art';
 import { getCharacter } from '../data/characters';
 import type { DialogChoice } from '../data/dialogs';
 import { priceToday } from '../systems/offers';
@@ -133,11 +134,12 @@ export class StoryHost implements QuestHost, DialogHost {
     this.releaseTagged(QuestSystem.tagsOf(def));
     if (!reason && result === 'failed') return; // silent reset (new game)
     const msg = s.messages;
-    const story = !!s.quests.story(def.id);
+    const told = s.quests.story(def.id);
+    const story = !!told;
     if (result === 'completed') {
       s.tally.add(story ? 'missions' : 'jobs');
       s.addCash(reward);
-      msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', 5);
+      msg.showBanner(story ? TEXT.mission.passed : TEXT.mission.jobPassed, `${def.title}   +$${reward.toLocaleString('en-US')}`, '#7ee081', told?.finale ? ART.finale : 5, '', told?.finale ? { art: told.finale, show: 'card' } : undefined);
       s.audio.chime();
       msg.page(def.giver, said);
       if (s.quests.stories.every((q) => s.quests.completed.has(q.id)) && !s.flags.finished) {
@@ -229,7 +231,8 @@ export class StoryHost implements QuestHost, DialogHost {
     const s = this.s;
     if (!s.quests.start(id)) return false;
     const def = s.quests.byId(id)!;
-    s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, 4.6);
+    const cover = s.quests.story(id)?.cover;
+    s.messages.showBanner(def.title.toUpperCase(), def.tagline, getCharacter(def.giver).color, cover ? ART.cover : 4.6, '', cover ? { art: cover, show: 'cover' } : undefined);
     s.audio.missionStart();
     if (!led) s.gps.waypoint = null;
     s.gps.reroute();

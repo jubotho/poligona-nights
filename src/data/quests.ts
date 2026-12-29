@@ -1,4 +1,5 @@
 import type { AnchorSpec } from '../world/WorldMap';
+import type { ArtName } from './art';
 import type { Action } from './actions';
 
 /**
@@ -319,6 +320,9 @@ export interface StoryQuestDef extends QuestDef {
   requires: string[];
   /** Dialog tree played when the phone is answered. */
   offer: string;
+  /** Its painted cover, over the screen as it starts, and the picture of its good end. */
+  cover?: ArtName;
+  finale?: ArtName;
   /**
    * Places that must be on the map for it to be played at all (an airport's spots, which only
    * the city's map holds): elsewhere it is not offered.
@@ -364,6 +368,7 @@ export const QUESTS: StoryQuestDef[] = [
     requires: [],
     reward: 1500,
     offer: 'offer_boost',
+    cover: 'kupeto-cover',
     steps: [
       {
         type: 'STEAL_VEHICLE', tag: 'boost_coupe', at: MALL_LOT,
@@ -385,7 +390,7 @@ export const QUESTS: StoryQuestDef[] = [
   },
   {
     id: 'vip_jet',
-    title: 'Самолетът на Бетона',
+    title: 'Самолетът на Сандо Киборга',
     tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
     giver: 'andy',
     // it rings at the airport: the first time the player drives there, and with it done the
@@ -395,10 +400,11 @@ export const QUESTS: StoryQuestDef[] = [
     needs: [JET_STAND],
     reward: 2500,
     offer: 'offer_jet',
+    cover: 'samoletat-cover',
     steps: [
       {
         type: 'STEAL_VEHICLE', tag: 'vip_jet', at: JET_STAND, within: 60,
-        text: 'Качи се в черния самолет на Бетона до кабината, преди той да дойде — {time}',
+        text: 'Качи се в черния самолет на Киборга до кабината, преди той да дойде — {time}',
         onStart: [
           { do: 'spawnVehicle', tag: 'vip_jet', vehicle: 'pc12', at: JET_STAND, color: '#23262c' },
           { do: 'spawnVehicle', tag: 'escort', vehicle: 'gangcar', at: ESCORT_SPOT },
@@ -430,7 +436,7 @@ export const QUESTS: StoryQuestDef[] = [
       },
       {
         type: 'WRECK_VEHICLE', tag: 'vip_jet',
-        text: 'Самолетът на Бетона пада — изчакай го да гръмне',
+        text: 'Самолетът на Киборга пада — изчакай го да гръмне',
         onDone: [
           { do: 'setWanted', level: 1, mode: 'atLeast', hold: 5 },
           { do: 'message', from: 'dispatch', text: 'До всички екипи: паднал частен самолет, празен. Пострадали няма. Търсим пилота, скочил е с парашут.' },
@@ -442,8 +448,8 @@ export const QUESTS: StoryQuestDef[] = [
         onDone: [{ do: 'message', from: 'mira', text: 'Тук е Мира. Кабината на летището е твоя, както онази в Полигона. Вдигаш слушалката на едната и след пет секунди си на другата. Двеста долара на скок: жиците не се плащат сами.' }],
       },
     ],
-    completeText: 'Самолетът на Бетона е пепел, а той си стои на летището с куфарите. Видя ли квартала отгоре? Това е само началото: Бетона още иска площадката ни.',
-    failText: 'Бетона излетя за Дубай. Анди мълчи в слушалката.',
+    completeText: 'Самолетът на Киборга е пепел, а той си стои на летището с куфарите. Видя ли квартала отгоре? Това е само началото: Киборга още иска площадката ни.',
+    failText: 'Киборга излетя за Дубай. Анди мълчи в слушалката.',
   },
   {
     id: 'yellow_cab_hustle',
@@ -454,6 +460,7 @@ export const QUESTS: StoryQuestDef[] = [
     requires: ['tsarigradsko_boost'],
     reward: 2200,
     offer: 'offer_cab',
+    cover: 'taksito-cover',
     steps: [
       {
         type: 'STEAL_VEHICLE', tag: 'cab', vehicleType: 'taxi', at: CAB_SPOT,
@@ -471,7 +478,7 @@ export const QUESTS: StoryQuestDef[] = [
       },
       {
         type: 'SURVIVE_TIMER', seconds: 40, protect: ['cab'],
-        text: 'Колите на Киро са по петите ти! Не спирай — {time}',
+        text: 'Колите на Кирчо са по петите ти! Не спирай — {time}',
         onStart: [
           { do: 'chase', tag: 'tail', vehicle: 'gangcar', count: 2 },
           { do: 'message', from: 'rumi', text: 'Две коли току-що излязоха зад теб. Искат да те притиснат и да вземат пратката. Не спирай, моето момче!' },
@@ -489,16 +496,18 @@ export const QUESTS: StoryQuestDef[] = [
   {
     id: 'panelka_shakedown',
     title: 'Касата на блока',
-    tagline: 'Касата на блока изчезна. Киро „Кюфтето“ си седи върху нея.',
+    tagline: 'Касата на блока изчезна. Кирчо Малкия си седи върху нея.',
     giver: 'stoyan',
     booth: 'poligona',
     requires: ['yellow_cab_hustle'],
     reward: 3000,
     offer: 'offer_shakedown',
+    cover: 'kasata-cover',
+    finale: 'kasata-finale',
     steps: [
       {
         type: 'GO_TO_LOCATION', at: KIRO_YARD, radius: 16,
-        text: 'Намери тайфата на Киро в дворовете до ул. {place}',
+        text: 'Намери тайфата на Кирчо в дворовете до ул. {place}',
         onStart: [
           { do: 'spawnNpc', tag: 'kiro', npc: 'boss', at: KIRO_SPOT, character: 'kiro' },
           { do: 'spawnNpc', tag: 'kiro_crew', npc: 'crew', at: KIRO_SPOT, count: 3 },
@@ -506,7 +515,7 @@ export const QUESTS: StoryQuestDef[] = [
       },
       {
         type: 'TALK_TO_NPC', tag: 'kiro', dialog: 'shakedown_confront',
-        text: 'Убеди Киро „Кюфтето“ да върне парите',
+        text: 'Убеди Кирчо Малкия да върне парите',
       },
       {
         type: 'GO_TO_LOCATION', at: STASH_SPOT, radius: 2.4, tag: 'stash',
@@ -516,10 +525,10 @@ export const QUESTS: StoryQuestDef[] = [
           { do: 'dismiss', tag: 'kiro_crew' },
         ],
       },
-      { type: 'GO_TO_LOCATION', at: STOYAN_GARAGE, radius: 6, text: 'Занеси торбата на бай Стоян на ул. {place}' },
+      { type: 'GO_TO_LOCATION', at: STOYAN_GARAGE, radius: 6, text: 'Занеси торбата на Големия Брад на ул. {place}' },
     ],
     completeText: 'Всичко е тук, до стотинка. Асансьорът пак не работи, ама блокът спи по-спокойно. Ела на кафе, когато искаш.',
-    failText: 'Торбата остава у Киро. Бай Стоян дръпва пердетата.',
+    failText: 'Торбата остава у Кирчо. Големият Брад дръпва пердетата.',
   },
   {
     id: 'midnight_escape',
@@ -530,6 +539,7 @@ export const QUESTS: StoryQuestDef[] = [
     requires: ['panelka_shakedown'],
     reward: 5000,
     offer: 'offer_escape',
+    cover: 'byagstvo-cover',
     steps: [
       {
         type: 'GO_TO_LOCATION', at: PRINT_WORKS, radius: 7,

@@ -23,6 +23,7 @@ import { AchievementsPage } from './hud/AchievementsPage';
 import { InventoryPage } from './hud/InventoryPage';
 import { PlayersPage } from './hud/PlayersPage';
 import { StatusHud } from './hud/StatusHud';
+import { StoryArt } from './hud/StoryArt';
 import { TacticalMap } from './hud/TacticalMap';
 import { LineLook } from './hud/LineLook';
 import { LineMap } from './hud/LineMap';
@@ -75,6 +76,7 @@ export class HudRenderer {
   private readonly sight: SightPrompt;
   private readonly diag: DiagPanel;
   private readonly hints: HintsHud;
+  private readonly art: StoryArt;
 
   constructor(map: MapLayer, world: WorldMap, photos: Photos) {
     this.minimap = new Minimap(this.k, map);
@@ -101,6 +103,7 @@ export class HudRenderer {
     this.albumPage = new AlbumPage(this.k, photos.album);
     this.diag = new DiagPanel(this.k);
     this.hints = new HintsHud(this.k);
+    this.art = new StoryArt(this.k);
   }
 
   /** `perf`: frames a second and the quality step (src/data/quality.ts), always shown. */
@@ -195,7 +198,7 @@ export class HudRenderer {
       }
       this.pad.controls(c, me);
     }
-    s.banner(c, me, w, h);
+    if (!this.art.draw(c, me, w, h)) s.banner(c, me, w, h);
     // over the toasts and the banners, which used to hide it
     this.arrest.draw(c, me, w, h);
     if (me.life.downKind) s.down(c, me, w, h);

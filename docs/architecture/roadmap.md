@@ -15,8 +15,13 @@
   neighbouring part of town (Дружба, Младост 1 and 2), each showing something the game can do
   (the tow truck's crane, a photo, the fire engine's cannon) and each with a choice. (6) An
   ending that depends on those choices. The story's villain is open: the owner has one bigger
-  than Бетона in mind. *The story stays in its district* (conventions) is rewritten when the
+  than Сандо Киборга in mind. *The story stays in its district* (conventions) is rewritten when the
   first mission leaves it.
+- **The story painted** (the owner's yes of 2026-12-29; every mission has its cover, „Касата на
+  блока“ its good end, Кирчо Малкия, Големият Брад and Мира Папагала their faces). Next: the ends of the other four, the
+  faces of Кристал Клиър and Дончо (Andy is a real friend: only if both agree; Сандо Киборга waits for who the
+  villain is), then an album of the covers collected, read like a comic, and the endings that
+  depend on choices.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and
   dialogs (`src/data/actions.ts`), so it can never do what a mission could not; its

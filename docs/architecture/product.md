@@ -38,7 +38,8 @@
   Its spirit is the game's: post-communist Sofia, panel blocks, a nineties neighbourhood-boss air, on
   the thin line between sarcasm and cool. It looks badass first; the joke is one dry absurd detail
   that everyone in it takes dead seriously, never a funny face. Mean tuned cars of invented design,
-  with no badge, are its stars wherever cars belong, and are never forced in elsewhere. The words are
+  with no badge, are its stars wherever cars belong, so a place where they do is chosen more often than not; they are
+  never forced in elsewhere. The words are
   `STYLE` in `scripts/whatsnew/picture.ts`, never changed for one picture.
   The scene is always new: the commit's `Картинка:` line names the hour and season, an unusual place
   in or round Sofia, an unusual camera and what happens. The hour and the season change from picture
