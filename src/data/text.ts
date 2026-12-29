@@ -441,6 +441,23 @@ export const TEXT = {
     mount: (bike: string): string => `Качи се на ${bike}`,
     goIn: (place: string): string => `Влез: ${place}`,
     goOut: 'Излез на улицата',
+    /** At a thing of a room that can be used (`PropUse` in src/data/interiors.ts). */
+    use: { safe: 'Отвори трезора' },
+  },
+
+  /** The player's home (`src/data/home.ts`): the card of its safe. */
+  home: {
+    safe: {
+      title: 'ТРЕЗОР',
+      kind: 'вкъщи · само твой',
+      holds: (cash: number, safe: number): string =>
+        `В джоба: $${cash.toLocaleString('bg-BG')}\nВ трезора: $${safe.toLocaleString('bg-BG')}\nКаквото е в трезора, не го взимат нито в участъка, нито в болницата.`,
+      putAll: (cash: number): string => `Внеси всичко ($${cash.toLocaleString('bg-BG')})`,
+      put: (amount: number): string => `Внеси $${amount.toLocaleString('bg-BG')}`,
+      take: (amount: number): string => `Изтегли $${amount.toLocaleString('bg-BG')}`,
+      takeAll: (safe: number): string => `Изтегли всичко ($${safe.toLocaleString('bg-BG')})`,
+      close: 'Затвори',
+    },
   },
 
   /** An ambulance hurries past (`src/data/ambulance.ts`). */

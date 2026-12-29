@@ -59,6 +59,12 @@ export type Action =
   /** Mend the player's car: the one being driven, else the last one driven, else their own. */
   | { do: 'repairVehicle' }
   | { do: 'heal'; amount: number }
+  /**
+   * Money from the player's pocket into the safe of their home (`game/Home.ts`), where no fine
+   * and no bill reaches it: as much of `amount` as they hold. `safeTake`: back out of the safe.
+   */
+  | { do: 'safePut'; amount: number }
+  | { do: 'safeTake'; amount: number }
   /** The next stay in hospital costs nothing, `times` times. */
   | { do: 'insure'; times: number }
   /**

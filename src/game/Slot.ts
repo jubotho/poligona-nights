@@ -22,6 +22,7 @@ import { PoliceRadio } from './PoliceRadio';
 import { CarRadio } from './CarRadio';
 import { Encounters } from './Encounters';
 import { Garage } from './Garage';
+import { Home } from './Home';
 import { Inventory } from './Inventory';
 import { Gps } from './Gps';
 import { Hints } from './Hints';
@@ -102,6 +103,8 @@ export class Slot {
   readonly indoors: Indoors;
   /** The cars the player bought. */
   readonly garage: Garage;
+  /** Their home: the money in its safe. */
+  readonly home: Home;
   readonly interaction: Interaction;
   readonly life: PlayerLife;
   readonly income: Income;
@@ -200,6 +203,7 @@ export class Slot {
     this.vehicleUse = new VehicleUse(this);
     this.indoors = new Indoors(this);
     this.garage = new Garage(this);
+    this.home = new Home(this);
     this.interaction = new Interaction(this);
     this.controls = new PlayerControls(this);
     this.touchControls = new TouchControls(this);
@@ -250,6 +254,7 @@ export class Slot {
     this.life.reset();
     this.income.reset();
     this.garage.reset();
+    this.home.reset();
     this.whereabouts.reset();
     this.arsenal.reset();
     this.eating.reset();
@@ -365,6 +370,7 @@ export class Slot {
     this.gps.update(dt);
     this.life.update(dtFixed);
     this.income.update(dtFixed);
+    this.home.update();
     this.session.update(dtFixed);
     this.tally.update(dt);
     this.sightseeing.update();

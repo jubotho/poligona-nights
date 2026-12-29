@@ -236,9 +236,13 @@ describe('Architecture', () => {
     }
   });
 
-  it("never tells the room someone is in by comparing `indoor` with a room's id: a room of a player's own is a place of theirs (rooms.room)", () => {
-    const compared = /indoor\s*[!=]==?\s*[\w.!?]*def\.id|def\.id\s*[!=]==?\s*[\w.!?]*indoor\b/;
-    for (const f of ALL) expect(code(f), `${f}: ask rooms.room(indoor), or compare two places (world/Rooms.ts)`).not.toMatch(compared);
+  it("never takes an `indoor` for a room's id (a room of a player's own is a place of theirs): the room is asked of rooms.room", () => {
+    // compared with a room's id, or used as a key: only world/Rooms.ts knows how a place names its room
+    const asId = /indoor\s*[!=]==?\s*[\w.!?]*def\.id|def\.id\s*[!=]==?\s*[\w.!?]*indoor\b|\.(get|has)\(\s*[\w.!?]*indoor\s*\)|\[[\w.!?]*indoor\]/;
+    for (const f of [...ALL, ...sources('server')]) {
+      if (f === 'src/world/Rooms.ts') continue;
+      expect(code(f), `${f}: ask rooms.room(indoor), or compare two places (world/Rooms.ts)`).not.toMatch(asId);
+    }
   });
 
   it('asks only the inventory what a player has: nothing else reads the flags it is kept in', () => {

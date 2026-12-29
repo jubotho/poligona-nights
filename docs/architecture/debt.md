@@ -174,6 +174,15 @@
   real entrance of 56 of the 117 branches is mapped, and the others' door goes on the wall nearest the
   place, a street and the big street, which is right for about half (29 of 55 whose real one is known; 23 without the big street). Each
   found wrong by a player is a point in `TOLD` (`src/data/chains.ts`).
+- **The home's door is where the map puts it, on a block picked by eye.** `RoomPlacement` keeps a
+  door clear of buildings, not of the trees of Google's city: бл. 9 opened into its yard's trees, so
+  the home is in бл. 44, looked at in the game. A home in any block (roadmap) needs the door kept
+  out of the crowns first (`world/OpenSpots.ts`).
+- **A build from before the home forgets the safes.** `home` is a field an older `cleanSave` drops:
+  after a rollback past it, every save written loses the money in its safe. Keep a copy of the
+  players' table before going back.
+- **The safe's card is a conversation**, so on a phone its six rows are a conversation's: lower
+  than a finger. A panel of its own is due when the home gets furniture to place.
 - **What a player has is kept in the save's flags** (`game/Inventory.ts`): the things of a kind
   had once are one string of at most 200 characters (about twenty of a kind;
   `tests/inventory.test.ts` fails before a registry outgrows it), and a counted one is a number

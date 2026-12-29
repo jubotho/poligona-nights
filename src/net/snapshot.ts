@@ -253,6 +253,7 @@ export class Snapshots {
     if (!this.sameJson('completed', completed)) me.completed = completed;
     if (!this.sameJson('flags', s.flags)) me.flags = s.flags;
     if (!this.sameJson('title', s.title)) me.title = s.title;
+    if (!this.same('safe', s.home.safe)) me.safe = s.home.safe;
     // what the browser saves: a car bought or burnt out goes with the money it cost, in
     // the same snapshot; where the cars stand now and then is enough, and what changed of the stats
     const k = this.count++;

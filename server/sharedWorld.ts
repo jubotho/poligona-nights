@@ -78,9 +78,9 @@ const PING_EVERY = 5;
 /** A line quiet this long (ms) may be taken over by its player's device on a new one. */
 const QUIET_MS = 1500;
 
-/** What of a player's progress is written at once when it changes: an achievement, a mission, a car got or lost. */
+/** What of a player's progress is written at once when it changes: an achievement, a mission, a car got or lost, money into or out of their safe. */
 function markOf(s: Slot): string {
-  return `${s.achievements.earned}|${s.quests.completed.size}|${s.garage.roster()}|${s.title}`;
+  return `${s.achievements.earned}|${s.quests.completed.size}|${s.garage.roster()}|${s.title}|${s.home.safe}`;
 }
 
 export class SharedWorld {

@@ -40,6 +40,13 @@
   named by the row, would have to move with it: `server/album.ts`).
 - More rooms behind real doors: a shop, two restaurants and every Lidl, Kaufland and Billa are in; more
   chains (Фантастико, T Market) are an entry in `src/data/chains.ts` each (see **Rooms** in [conventions](conventions.md)).
+- **The home** (`src/data/home.ts`, `game/Home.ts`; the flat and its safe are in). Its next steps,
+  each when the owner asks for it, one at a time: the safe in levels and the first repairs (the
+  colours of walls and floor are a room's `look` already); furniture bought in a shop and put in
+  places made for it; things that do something (a wardrobe for the clothes, a fridge, a bed, the
+  album's pictures on a wall, a place for the bought cars); more rooms, bigger homes and moving;
+  guests. A flat is each player's own, so what stands in it comes from their save (`home`): the
+  room of data is then only where it starts from.
 - Walking your child, e.g. to buy a pram: game modes as data, companions as a brain.
 - World events: data, trigger → actions, the same `Action` vocabulary.
 - Construction: a world that changes at runtime and is saved.

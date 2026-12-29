@@ -1,5 +1,6 @@
 import { DECKS } from '../data/decks';
 import type { GarageCar } from '../game/Garage';
+import type { SavedHome } from '../game/Home';
 import type { SavedPlace } from '../game/Whereabouts';
 
 const KEY = 'poligona-nights-save-v1';
@@ -34,6 +35,8 @@ export interface SaveData {
   muted: boolean;
   /** The cars the player bought, where they were left. */
   garage: GarageCar[];
+  /** Their home (`game/Home.ts`): the money in its safe; none while it is empty. */
+  home?: SavedHome;
   /** Whose progress it is: the name played under in the shared world (the game server's copy is the one that counts). */
   name?: string;
   /** The achievement the player goes by (its name under theirs), one they earned; none: no title. */
@@ -154,6 +157,12 @@ function placeIn(raw: unknown): { place?: SavedPlace } {
   return { place };
 }
 
+/** A home a save holds: a safe with money in it; else none. */
+function homeIn(raw: unknown): { home?: SavedHome } {
+  if (!plain(raw) || typeof raw.safe !== 'number' || !Number.isFinite(raw.safe) || raw.safe < 1) return {};
+  return { home: { safe: Math.round(raw.safe) } };
+}
+
 /** A save as it was read, of a version we know, nothing in it checked yet. */
 type RawSave = Record<string, unknown>;
 
@@ -198,6 +207,7 @@ function cleanSave(data: RawSave): SaveData | null {
     ...(typeof data.day === 'number' && Number.isFinite(data.day) ? { day: data.day } : {}),
     muted: !!data.muted,
     garage: Array.isArray(data.garage) ? data.garage : [],
+    ...homeIn(data.home),
     ...(typeof data.name === 'string' && data.name ? { name: data.name } : {}),
     ...(typeof data.title === 'string' && data.title && data.title.length <= KEY_LENGTH ? { title: data.title } : {}),
     ...placeIn(data.place),

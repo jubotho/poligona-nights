@@ -1,5 +1,6 @@
 import { TEXT } from '../../data/text';
 import { getCharacter } from '../../data/characters';
+import type { CardPicture } from '../../data/dialogs';
 import { ITEM_BY_ID } from '../../data/items';
 import { priceToday } from '../../systems/offers';
 import { drawPortrait } from '../PortraitRenderer';
@@ -14,6 +15,48 @@ const LINE = 24 / 17;
 const MIN_TEXT = 12;
 /** A card's colour (a photographed monument): the red of its column. */
 const CARD = '#ff5a66';
+
+/** A card's picture of a safe, in a square of `size` at (x, y): the steel box, its door, the dial and the handle in the card's colour. */
+function drawSafe(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
+  rr(c, x, y, size, size, 10);
+  c.fillStyle = 'rgba(255,255,255,0.05)';
+  c.fill();
+  const bx = x + size * 0.18,
+    by = y + size * 0.16,
+    bw = size * 0.64,
+    bh = size * 0.66;
+  rr(c, bx, by, bw, bh, size * 0.05);
+  c.fillStyle = '#4a5560';
+  c.fill();
+  rr(c, bx + size * 0.05, by + size * 0.05, bw - size * 0.1, bh - size * 0.1, size * 0.03);
+  c.fillStyle = '#2c333b';
+  c.fill();
+  // its feet
+  c.fillRect(bx + size * 0.06, by + bh, size * 0.1, size * 0.04);
+  c.fillRect(bx + bw - size * 0.16, by + bh, size * 0.1, size * 0.04);
+  // the dial with its marks, the handle under it
+  const cx = bx + bw / 2,
+    cy = by + bh * 0.42,
+    r = size * 0.11;
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineWidth = Math.max(1.5, size * 0.018);
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62);
+    c.lineTo(cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86);
+    c.stroke();
+  }
+  c.beginPath();
+  c.arc(cx, cy, r * 0.28, 0, Math.PI * 2);
+  c.fill();
+  rr(c, cx - size * 0.1, by + bh * 0.74, size * 0.2, size * 0.035, size * 0.015);
+  c.fill();
+}
 
 /** The conversation box with portraits, typewriter text and choices; a card (`DialogNode.card`) has its heading in place of a speaker. */
 export class DialogBox {
@@ -34,7 +77,7 @@ export class DialogBox {
     const u = this.k.u;
     const card = node.card;
     const ch = getCharacter(node.speaker);
-    const color = card ? CARD : ch.color;
+    const color = card ? (card.color ?? CARD) : ch.color;
     const pw = Math.min(900 * u, w - 32);
     const portrait = 150 * u;
     const pad = 18 * u;
@@ -76,7 +119,12 @@ export class DialogBox {
     if (!card) this.k.text(c, TEXT.hud.pager, x + pw - pad, y + 20 * u, `700 ${9.5 * u}px ${MONO}`, 'rgba(255,255,255,0.35)', 'right', false);
 
     if (card) {
-      this.column(c, x + pad, y + pad, portrait);
+      // its picture in place of a portrait (`DialogCard.picture`)
+      const pictures: Record<CardPicture, () => void> = {
+        monument: () => this.column(c, x + pad, y + pad, portrait),
+        safe: () => drawSafe(c, x + pad, y + pad, portrait, color),
+      };
+      pictures[card.picture ?? 'monument']();
       // the monument's name over the text, what it is and where under it
       c.font = `${25 * u}px ${DISPLAY}`;
       this.k.text(c, fit(c, card.title, textW), x + tx, y + 34 * u, `${25 * u}px ${DISPLAY}`, color, 'left', false);

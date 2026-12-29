@@ -452,6 +452,7 @@ export class Mirror {
     if (m.title !== undefined) s.title = m.title;
     if (m.stats) s.stats = applyStatsTold(s.stats, m.stats);
     if (m.garage) s.garage.told = m.garage;
+    if (m.safe !== undefined) s.home.safe = m.safe;
     if (m.intel) s.intel = m.intel;
   }
 

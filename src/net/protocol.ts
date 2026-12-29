@@ -189,6 +189,8 @@ export interface Me {
   /** The achievement they go by ('' none). */
   title?: string;
   garage?: GarageCar[];
+  /** The money in the safe of their home. */
+  safe?: number;
   intel?: IntelMarker[];
   /** The daily paper's issue: with the first snapshot, and when a new one comes out. */
   issue?: DailyIssue;

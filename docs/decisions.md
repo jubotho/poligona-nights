@@ -48,6 +48,22 @@ Claude's plan, which the owner took whole but for the villain ("със всич�
 - The look and the sound are our own in that spirit: falling green Cyrillic, not a copy.
 The stages are in the roadmap (*The Line*). Stage 1, the booths as places, is in: `src/data/booths.ts`.
 
+**A home of one's own, with a safe; built a step at a time.** (owner) "помисли как да направим собствено
+жилище, което да може да се реконструира, ремонтира като при много други игри: конфигурируемо, с
+обзавеждане, предмети, може би стаи, но важното е да можеш да си „депозираш“ парите в това жилище",
+and "първа стъпка със сигурност е просто да го има жилището и да можеш да си депозираш парите в
+трезор". Of four ways to place it (one place for everyone, several homes for sale, any block of the
+city, a caravan) the owner took the first, "A) и стъпка едно", and of the rest: "по-късно ще работим
+по следващите стъпки, одобрявам, но стъпка по стъпка": each later step (roadmap, *The home*) waits
+to be asked for. So there is one door in Poligona, a flat of their own behind it for each player
+(`own` on a room), and a safe whose money no arrest's fine and no hospital's bill takes. It replaces
+"No home on the map" (2026-12-16, below): the home is marked on both maps again, now that it is a
+place to go to. Claude's choices: the block (бл. 44 on ул. „Иван Абаджиев“: its door looks onto a
+street and is some 220 m from Poligona's booth; бл. 9, tried first, opens into the trees of its yard),
+the safe with no limit, only the pocket pays in shops, the sums a press moves, and that the money
+which comes by itself counts the safe with the pocket (or putting money away would start it again).
+The road home is the safe's price: nobody is let in with stars, and the fine is taken from the pocket.
+
 **An arrest costs by its stars.** (owner) "ако полицията те хване: една звезда - губиш 1000, две - 3000,
 три - 4000, четири - 6000, пет - 7000" (dollars). It replaces half the cash (2026-12-16, below):
 `fine` in `POLICE_RESPONSE`, by the stars at the moment of the arrest. Cash never goes below zero, so who
@@ -1595,7 +1611,8 @@ Bulgarian at import; space is no limit. Prepared as `docs/tasks/places-import.md
 **No home on the map.** "махни Home иконката и концепцията от картата": the
 maps no longer mark a building as the player's home (the green house badge and
 „ВКЪЩИ“ on block 57), and `src/data/buildings.ts`, which only named it, is gone. The
-family car the game starts with stays.
+family car the game starts with stays. Replaced on 2026-12-29: the player has a home again,
+a flat to go into with a safe in it, and it is marked on the maps.
 
 **A blue arrow to the nearest job, beside the red one.** "имам червена стрелка за
 МЕЙН quest линията ми, това е супер; може ли да имам СИНЯ стрелка за НАЙ-близкия side

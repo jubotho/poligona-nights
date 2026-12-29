@@ -4,13 +4,16 @@ import { FOODS } from '../data/food';
 import { offerOf } from '../systems/offers';
 import { TEXT } from '../data/text';
 import { shopDialogId } from '../systems/shopDialog';
-import { facingDir, roomAngle, roomToWorld } from '../world/RoomPlacement';
+import type { InteriorProp } from '../data/interiors';
+import { facingDir, footprint, roomAngle, roomToWorld, worldToRoom } from '../world/RoomPlacement';
 import type { Room } from '../world/RoomPlacement';
 import { placeIn } from '../world/Rooms';
 import type { Slot } from './Slot';
 
 /** How close to a door you must stand to go through it. */
 const DOOR_REACH = 1.8 * M;
+/** How close to a thing of a room you must stand to use it (m, from its footprint). */
+const USE_REACH = 1.1;
 
 /** The people who work in a place (an `indoor`): a room of a player's own has its own. */
 const staffTag = (place: string): string => 'staff:' + place;
@@ -42,6 +45,25 @@ export class Indoors {
     const here = this.here;
     if (here) return dist(p.x, p.y, here.inside.x, here.inside.y) < DOOR_REACH ? here : null;
     return this.s.g.rooms.doorNear(p.x, p.y, DOOR_REACH);
+  }
+
+  /** The thing of the room the player stands by that can be used (`use` in its data), and where it is. */
+  thingAt(): { prop: InteriorProp; x: number; y: number } | null {
+    const r = this.here;
+    const p = this.s.player;
+    if (!r || !r.uses.length || p.dead) return null;
+    const l = worldToRoom(r, p.x, p.y);
+    let best: InteriorProp | null = null,
+      least = USE_REACH;
+    for (const prop of r.uses) {
+      const f = footprint(prop);
+      const d = Math.hypot(l.x - Math.min(f.x1, Math.max(f.x0, l.x)), l.y - Math.min(f.z1, Math.max(f.z0, l.y)));
+      if (d < least) {
+        least = d;
+        best = prop;
+      }
+    }
+    return best && { prop: best, ...roomToWorld(r, best.x, best.z) };
   }
 
   enter(r: Room): void {
