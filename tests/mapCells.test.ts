@@ -13,7 +13,7 @@ import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, Rng } from '../src/core/math';
 import { MAP_CELLS } from '../src/data/map';
-import { QUESTS } from '../src/data/quests';
+import { BOOTHS } from '../src/data/booths';
 import type { QuestDef } from '../src/data/quests';
 import { WORLD_CONFIG } from '../src/data/world';
 import { Game } from '../src/Game';
@@ -155,7 +155,7 @@ describe('the baked map', () => {
   });
 
   it('puts every place of the story where the built world puts it', () => {
-    const specs = [...QUESTS.map((q) => q.payphone), WORLD_CONFIG.playerStart, ...WORLD_CONFIG.pickups.map((p) => p.at)];
+    const specs = [...BOOTHS.map((b) => b.at), WORLD_CONFIG.playerStart, ...WORLD_CONFIG.pickups.map((p) => p.at)];
     for (const spec of specs) {
       const a = whole.resolveAnchor(spec),
         b = built.resolveAnchor(spec);
@@ -466,7 +466,7 @@ describe('a browser in the shared world, holding only the map round its player',
     g.resetWorld();
     const seat = new Seat();
     seat.join(g, 'Ана', null, false, new Set());
-    const told = { payphones: g.payphones, rooms: g.rooms.told(), sights: g.sights.tell() };
+    const told = { booths: g.booths, story: g.story.map((q) => q.id), rooms: g.rooms.told(), sights: g.sights.tell() };
 
     // the browser: the cells round the start, and what the server's welcome told (as it comes over the line)
     const w = WorldMap.streamed(baked.index);
@@ -480,7 +480,9 @@ describe('a browser in the shared world, holding only the map round its player',
     }
     const c = new Game(w, new AudioSynth(), 1, JSON.parse(JSON.stringify(told)) as typeof told);
     c.shared = true;
-    expect(c.payphones.map((p) => [p.id, p.x, p.y])).toEqual(g.payphones.map((p) => [p.id, p.x, p.y]));
+    expect(c.booths.map((p) => [p.id, p.name, p.x, p.y])).toEqual(g.booths.map((p) => [p.id, p.name, p.x, p.y]));
+    expect(c.booths.length).toBeGreaterThan(0);
+    expect(c.story).toEqual(g.story);
     expect(c.rooms.list.map((r) => [r.def.id, r.x, r.y, r.solids.length])).toEqual(g.rooms.list.map((r) => [r.def.id, r.x, r.y, r.solids.length]));
     expect(c.rooms.list[0]!.def).toBe(g.rooms.list[0]!.def);
     expect(c.vehicles.length + c.npcs.length + c.pickups.length).toBe(0);

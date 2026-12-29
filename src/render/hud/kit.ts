@@ -1,4 +1,6 @@
 import { TAU } from '../../core/math';
+import { BOOTH } from '../../data/booths';
+import type { BoothLook } from '../../game/Interaction';
 import { PLACE_MARK } from '../../data/interiors';
 import type { PlaceMarkKind } from '../../data/interiors';
 import { logoImage, logoOf } from '../logos';
@@ -12,6 +14,13 @@ export const CYAN = '#28e0ff';
 export const AMBER = '#ffc233';
 export const GREEN = '#7ee081';
 export const PANEL = 'rgba(10,9,22,0.84)';
+/** A booth's sign on the maps and the colour of its name on the big one, by how it stands to the player. */
+export const BOOTH_LOOKS: Record<BoothLook, { sign: string; label: string }> = {
+  rings: { sign: PINK, label: PINK },
+  own: { sign: '#12a150', label: BOOTH.green },
+  open: { sign: '#1f6f8f', label: CYAN },
+  quiet: { sign: '#3a4056', label: '#8088a0' },
+};
 export const TONE: Record<string, string> = { accept: GREEN, push: AMBER, ask: CYAN, decline: '#9aa0b4' };
 
 /** `text` cut to `w` in the canvas's current font, with an ellipsis. */
@@ -128,7 +137,9 @@ export class HudKit {
     c.fillText(s, x, y);
   }
 
-  phoneIcon(c: CanvasRenderingContext2D, p: { x: number; y: number; in: boolean }, ringing: boolean, available: boolean, scale: number): void {
+  /** A booth's sign, in the colour of how it stands to the player (`BOOTH_LOOKS`); past the edge only one that rings is shown. */
+  phoneIcon(c: CanvasRenderingContext2D, p: { x: number; y: number; in: boolean }, look: BoothLook, scale: number): void {
+    const ringing = look === 'rings';
     if (!p.in && !ringing) return;
     const r = 6.5 * scale;
     if (ringing) {
@@ -139,7 +150,7 @@ export class HudKit {
       c.arc(p.x, p.y, r + t * 12 * scale, 0, TAU);
       c.stroke();
     }
-    c.fillStyle = ringing ? PINK : available ? '#1f6f8f' : '#3a4056';
+    c.fillStyle = BOOTH_LOOKS[look].sign;
     c.strokeStyle = '#05060c';
     c.lineWidth = 1.5;
     rr(c, p.x - r, p.y - r, r * 2, r * 2, 3 * scale);

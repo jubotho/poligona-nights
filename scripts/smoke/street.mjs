@@ -255,14 +255,15 @@ export async function street(ctx) {
   });
   check('$5 a second by itself, never past $5000', income.gained === 10 && income.capped === 5000, JSON.stringify(income));
 
-  // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots; they take half your money
+  // ---- the police only arrest: an officer at arm's length puts the cuffs on, nobody shoots; it costs by the stars
   const arrest = await game(() => {
     const g = window.__game, me = window.__me, p = me.player;
-    p.cash = 1000;
+    p.cash = 4000;
     me.wanted.setLevel(2);
     g.spawnNpc('cop', p.x + 14, p.y, { owner: me.id }); // an officer after this player
-    let busted = false;
+    let busted = false, stars = 0;
     for (let i = 0; i < 480 && !busted; i++) {
+      stars = me.wanted.level;
       g.step(1 / 60);
       busted = me.life.downKind === 'busted';
     }
@@ -270,10 +271,11 @@ export async function street(ctx) {
     for (let i = 0; i < 300 && me.life.downKind; i++) g.step(1 / 60);
     const left = p.cash;
     for (let i = 0; i < 60; i++) g.step(1 / 60);
-    return { busted, hp, held, left, after: me.life.downKind, wanted: me.wanted.level };
+    return { busted, hp, held, left, stars, after: me.life.downKind, wanted: me.wanted.level };
   });
   check('police arrest you, unhurt', arrest.busted && arrest.hp === 100 && arrest.after === '' && arrest.wanted === 0, JSON.stringify(arrest));
-  check('an arrest takes half your money', arrest.left === arrest.held - Math.round(arrest.held / 2), JSON.stringify(arrest));
+  // (`fine` in `POLICE_RESPONSE`, by the stars at the moment of the arrest)
+  check('an arrest costs by its stars: $3000 at two', arrest.stars === 2 && arrest.left === arrest.held - 3000, JSON.stringify(arrest));
 
   // ---- out of a car the officers nearly had (F), a moment to run: the bar holds, drawn over everything
   const outOfCar = await game(() => {

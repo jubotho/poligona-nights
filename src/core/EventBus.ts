@@ -45,7 +45,7 @@ export interface GameEvents {
   ROOM_ENTERED: { room: string };
   ROOM_LEFT: { room: string };
   PICKUP_COLLECTED: { kind: string; id: string; tag: string };
-  PAYPHONE_ANSWERED: { phoneId: string };
+  BOOTH_ANSWERED: { boothId: string };
   /** The player took a picture in photo mode (played where the world is stepped). */
   PHOTO_TAKEN: { camera: PhotoCamera };
   DIALOG_STARTED: { dialog: string };

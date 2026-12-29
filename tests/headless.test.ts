@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
+import { BOOTH } from '../src/data/booths';
 import { QUESTS } from '../src/data/quests';
 import { TEXT } from '../src/data/text';
 import { getCharacter } from '../src/data/characters';
@@ -267,7 +268,7 @@ describe('the simulation without a browser', () => {
     (g.peds as { update: unknown }).update = () => {};
     // both carry something that takes one knock
     const jar: StoryQuestDef = {
-      id: 'test_jar', title: 'jar', tagline: '', giver: QUESTS[0]!.giver, payphone: { kind: 'rel', u: 0.5, v: 0.5 }, requires: [], reward: 0, offer: '',
+      id: 'test_jar', title: 'jar', tagline: '', giver: QUESTS[0]!.giver, booth: QUESTS[0]!.booth, requires: [], reward: 0, offer: '',
       steps: [{ type: 'GO_TO_LOCATION', at: { kind: 'rel', u: 0.9, v: 0.9 }, text: 'carry' }], completeText: '', failText: '', fragile: { knocks: 1, speed: 4.5 },
     };
     for (const s of [a, b]) {
@@ -432,6 +433,77 @@ describe('the simulation without a browser', () => {
 
 
 describe('the interact key', () => {
+  it('a booth rings with the next mission, becomes the player\'s own, and offers what it gave before in turn', () => {
+    const { g, me } = headlessGame(7);
+    me.state = 'playing';
+    me.vehicleUse.leave(true);
+    const ph = g.booths[0]!;
+    const [first, second] = me.quests.stories.filter((q) => q.booth === ph.id);
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    const answer = (): string | undefined => {
+      me.interaction.updatePhones();
+      me.interaction.updatePrompt();
+      me.interaction.interact();
+      const id = me.dialog.tree?.id;
+      me.dialog.end();
+      return id;
+    };
+    me.interaction.updatePhones();
+    expect(me.interaction.look(ph)).toBe('rings');
+    // a booth with no mission for them is quiet, and one that has a mission but does not ring is open
+    const other = { ...ph, id: 'elsewhere' };
+    expect(me.interaction.look(other)).toBe('quiet');
+    me.interaction.rings.clear();
+    expect(me.interaction.look(ph)).toBe('open');
+    me.interaction.updatePhones();
+    me.interaction.updatePrompt();
+    expect(me.interaction.prompt).toBe(TEXT.prompt.answer);
+    expect(answer()).toBe(first!.offer);
+    // turned down and answered again at once: it has nothing else yet, so the same
+    expect(answer()).toBe(first!.offer);
+    me.quests.completed.add(first!.id);
+    for (let i = 0; i < (BOOTH.again + 1) * 60; i++) g.step(1 / 60);
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    // now it rings with the second, and is theirs: answered, turned down, answered again, it offers the first once more
+    expect(answer()).toBe(second!.offer);
+    me.interaction.updatePrompt();
+    expect(me.interaction.prompt).toBe(TEXT.prompt.answer + TEXT.prompt.replay(first!.title));
+    expect(answer()).toBe(first!.offer);
+    expect(answer()).toBe(second!.offer);
+    // left alone for a while, it starts from the one that rings
+    for (let i = 0; i < (BOOTH.again + 1) * 60; i++) g.step(1 / 60);
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    expect(answer()).toBe(second!.offer);
+    // the time to answer again runs from the end of the talk, however long it is read (in the
+    // shared world the clock does not slow for a talk)
+    for (let i = 0; i < (BOOTH.again + 1) * 60; i++) g.step(1 / 60);
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    g.shared = true;
+    expect(g.solo).toBeNull();
+    me.interaction.updatePhones();
+    me.interaction.interact();
+    expect(me.dialog.tree?.id).toBe(second!.offer);
+    for (let i = 0; i < (BOOTH.again + 5) * 60; i++) g.step(1 / 60);
+    expect(me.dialog.active).toBe(true);
+    me.dialog.end();
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    me.interaction.updatePrompt();
+    expect(me.interaction.prompt).toBe(TEXT.prompt.answer + TEXT.prompt.replay(first!.title));
+    expect(answer()).toBe(first!.offer);
+    g.shared = false;
+    // a mission begun ends the turn: failed at once, the booth offers the one that rings first
+    expect(me.quests.start(second!.id)).toBe(true);
+    g.step(1 / 60);
+    me.quests.fail('');
+    me.player.place(ph.x + 1.2 * M, ph.y, 0);
+    expect(answer()).toBe(second!.offer);
+    // its lamp is the ringing one's while it rings, the green of their own once it has no more to ring with
+    expect(me.interaction.look(ph)).toBe('rings');
+    for (const q of me.quests.stories) me.quests.completed.add(q.id);
+    me.interaction.updatePhones();
+    expect(me.interaction.look(ph)).toBe('own');
+  });
+
   it('a phone that cannot be answered gives way to the job\'s person standing by it', () => {
     const { g, me } = headlessGame(7);
     me.state = 'playing';
@@ -443,8 +515,8 @@ describe('the interact key', () => {
     const tag = me.quests.active!.def.steps[0].tag;
     const n = g.npcs.find((o) => o.alive && o.tag === tag && o.owner === me.id)!;
     expect(n).toBeTruthy();
-    // the player beside her, a payphone nearer still (its line busy: the player is on a job)
-    const ph = g.payphones[0];
+    // the player beside her, a booth nearer still (its line busy: the player is on a job)
+    const ph = g.booths[0];
     Object.assign(ph, { x: n.x - 1.7 * M, y: n.y });
     me.player.place(n.x - 1.2 * M, n.y, 0);
     me.interaction.updatePrompt();

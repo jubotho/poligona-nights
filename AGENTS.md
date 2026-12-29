@@ -104,7 +104,7 @@ Start here, then search [extensions.md](docs/architecture/extensions.md) for the
 | an aeroplane | `plane({...})` in `src/data/planes.ts`, flight in `src/entities/flight.ts`, stands in `src/data/airports.ts` |
 | how any vehicle looks or sounds | `style` and `engine` on its entry, then `src/render/three/vehicleModel.ts` and `src/core/EngineSound.ts` |
 | damage, dents, lost parts | `src/systems/CarDamage.ts`, `src/data/dents.ts`, `src/data/carParts.ts` |
-| the story: a written mission, its characters and dialogs | quest, character and dialog entries in `src/data/`, with named anchors (*The story stays in its district* in conventions), held by `tests/quest.test.ts` |
+| the story: a written mission, its characters and dialogs, its phone booths | quest, character and dialog entries in `src/data/`, `src/data/booths.ts`, with named anchors (*The story stays in its district* in conventions), held by `tests/quest.test.ts` |
 | a small job from someone on the street, filled in from the real map | the group that fits in `src/data/jobs/`, joined in `JOB_TEMPLATES` (`src/data/jobs.ts`), run by `src/systems/JobGenerator.ts` |
 | jobs written ahead by Claude; the daily paper | `npm run write-jobs`, `scripts/writers/`; the paper writes itself: `scripts/writers/daily/`, `src/game/DailyPaper.ts` |
 | a new objective or verb, for story and jobs alike | `QuestStepType`, `StepTakes` and `KindFields` in `src/data/quests.ts`, its handler in `src/systems/quest/`, listed in `STEP_HANDLERS` (`src/systems/QuestSystem.ts`), `Action` in `src/data/actions.ts` with `src/game/Actions.ts` |

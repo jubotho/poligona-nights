@@ -125,11 +125,11 @@ export class Encounters {
     return null;
   }
 
-  /** Away from payphones and doors, so that F there still answers or goes in. */
+  /** Away from booths and doors, so that F there still answers or goes in. */
   private clear(pl: Place): boolean {
     const s = this.s;
     const r = ENCOUNTERS.clear * M;
-    return s.g.payphones.every((ph) => dist(ph.x, ph.y, pl.x, pl.y) > r) && !s.g.rooms.doorNear(pl.x, pl.y, r);
+    return s.g.booths.every((ph) => dist(ph.x, ph.y, pl.x, pl.y) > r) && !s.g.rooms.doorNear(pl.x, pl.y, r);
   }
 
   private show(job: Job): void {

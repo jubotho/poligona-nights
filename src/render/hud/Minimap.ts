@@ -97,10 +97,9 @@ export class Minimap {
       // a chain's emblem names it; a place of its own is named under its sign
       if (d.in && !r.def.chain) this.k.text(c, r.def.label, d.x, d.y + 17, `700 ${9 * u}px ${UI}`, '#ffffff', 'center');
     }
-    for (const ph of me.g.payphones) {
-      const available = me.quests.isAvailable(ph.questId);
-      const ringing = me.interaction.rings.has(ph.id);
-      this.k.phoneIcon(c, at(ph.x, ph.y, ringing), ringing, available, 1);
+    for (const ph of me.g.booths) {
+      const look = me.interaction.look(ph);
+      this.k.phoneIcon(c, at(ph.x, ph.y, look === 'rings'), look, 1);
     }
     if (me.wanted.level > 0) {
       const blink = Math.floor(this.k.t * 5) % 2 === 0;

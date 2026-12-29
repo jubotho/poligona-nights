@@ -95,13 +95,19 @@ export interface Pickup {
   born: number;
 }
 
-/** A mission payphone placed at a quest's anchor (whether it rings is each player's: `Interaction.rings`). */
-export interface Payphone {
+/**
+ * A phone booth of the story, placed at its anchor (`BOOTHS` in `src/data/booths.ts`). Whether it
+ * rings and whose it is are each player's: `Interaction.rings`, `QuestSystem.owns`.
+ */
+export interface Booth {
+  /** Its `BoothDef.id`. */
   id: string;
-  questId: string;
+  /** The neighbourhood it stands for. */
+  name: string;
   x: number;
   y: number;
   angle: number;
+  /** Where it stands, as a line says it (the street or the place beside it). */
   label: string;
 }
 

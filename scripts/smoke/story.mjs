@@ -1,11 +1,11 @@
 export async function story(ctx) {
   const { game, steps, page, until, drawn, play, check, shot } = ctx;
-  // ---- payphone → dialog → mission
-  await game(() => { const g = window.__game, me = window.__me, ph = g.payphones.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
+  // ---- phone booth → dialog → mission
+  await game(() => { const g = window.__game, me = window.__me, ph = g.booths.find((p) => me.interaction.rings.has(p.id)); me.player.place(ph.x + 10, ph.y, 0); });
   await steps(3);
   await page.keyboard.press('f');
   await until(() => window.__me.dialog.active);
-  check('payphone opens a dialog', await game(() => window.__me.dialog.active));
+  check('the booth\'s phone opens a dialog', await game(() => window.__me.dialog.active));
   await shot('3-dialog');
   for (let i = 0; i < 40 && (await game(() => window.__me.dialog.active)); i++) {
     await page.keyboard.press('Space');

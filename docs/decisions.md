@@ -14,6 +14,40 @@ the repository is public.
 
 ## 2026-12-29
 
+**The story is told from phone booths, one for a neighbourhood, and they become a way to travel.**
+(owner) "main quest_овете трябва винаги да идват от phone booth като от матрицата", "трябва да можеш да
+се „телепортираш“ от един phone booth в друг", "със супер яка матрицата стил телепортация и анимация,
+зелените символи/букви", "идеята е да можеш по-бързо да се придвижваш между кварталите", "трябва да
+отнема една телепортация например 5 секунди, т.е. ако те гони полиция тя да има шанс да те хване",
+"засега да е fixed cost - 200$", "phone booth, които отключваш, трябва да са свързани с главната quest
+линия", "Main Quest линията трябва постепенно да разширява работата и в съседните квартали - Дружба 1 и
+2, Младост 1, 2", "да покажат играта колко неща има… снимане на неща, каране на автомобили със
+специален режим на движение", "да имат и разклонения". Mission 2 is to be got at a second, new booth
+at the airport, and finishing it opens travel between the two.
+Claude's plan, which the owner took whole but for the villain ("със всичко съм съгласен, освен с
+Бетона - това е дребна риба на фона на идеите ми", "но стъпка по стъпка"):
+- One booth for a neighbourhood; several missions may ring on one. Until now every mission had a
+  phone of its own, five of them in Poligona, two 30 m apart: they are one booth now, across the
+  street from the Shell, where mission 1 always rang. This replaces **Mission 2 rings by the Zora
+  eye hospital** (2026-12-21, below) until mission 2 moves to the airport.
+- A booth is a player's own once a mission it gave is done. Nothing is saved for it, so whoever
+  played before has theirs at once.
+- Every main mission goes the same way: the pager says where the next phone rings, the first time
+  the player drives there, afterwards they can jump.
+- The jump (not built yet): 5 seconds, the first 3.5 standing still at the phone (an arrest on
+  foot takes 1.6 s, so the police have a real chance), $200 taken only as it happens, on foot
+  only (the car stays), picked on the map among one's own booths, with a list of their names
+  beside it for a finger on a small screen. While a mission is played the line is busy. With
+  stars it is allowed: that is the gamble.
+- The three older missions of Poligona join the main line in place of staying beside it, and
+  the story leaves its district, which replaces **The story stays in its district** for the
+  missions to come (the airport's was the one exception); that rule is rewritten in conventions
+  when the first of them is in.
+- Мира „Сигнала“ is who holds the line. Who the villain is stays open until the owner tells
+  his idea.
+- The look and the sound are our own in that spirit: falling green Cyrillic, not a copy.
+The stages are in the roadmap (*The Line*). Stage 1, the booths as places, is in: `src/data/booths.ts`.
+
 **An arrest costs by its stars.** (owner) "ако полицията те хване: една звезда - губиш 1000, две - 3000,
 три - 4000, четири - 6000, пет - 7000" (dollars). It replaces half the cash (2026-12-16, below):
 `fine` in `POLICE_RESPONSE`, by the stars at the moment of the arrest. Cash never goes below zero, so who
@@ -614,7 +648,7 @@ where it falls. Nobody is hurt by it, as by any blast in the game: a machine is 
 
 **Mission 2 rings by the Zora eye hospital.** The owner: "телефона, от който взимам този
 куест не е на много добро място, сложи го също до болница Зора". It stands 30 m from the
-phone of mission 3, so payphones need only be 25 m apart now, not 60.
+phone of mission 3, so payphones need only be 25 m apart now, not 60. Replaced on 2026-12-29: one booth for a neighbourhood (above).
 
 **The mission's plane stood inside a plane of Google's city.** The owner: "самолета, в
 който трябва да вляза на летището е точно ВЪВ друг самолет и не се вижда". In the
@@ -1429,7 +1463,8 @@ Built and measured the same day on all of Sofia inside the ring road (327 km², 
 streets, 102 000 buildings, 2134 cells): the bake takes 10 s, the game server starts on
 it in 7 s and holds about 1 GB (1.4 GB while starting), a browser holds the same 23
 cells round its player as on the district alone, a route across the whole city is found
-in 25 ms, and none of the story's 35 places moved. The story stays in its district; the
+in 25 ms, and none of the story's 35 places moved. The story stays in its district (replaced on
+2026-12-29 for the missions to come: it is told from booths in the neighbourhoods round it); the
 photos, photographed cars and tree crowns still cover only the district.
 
 **Real sounds, not synthesised ones: realism is the focus.** The horn sounded bad

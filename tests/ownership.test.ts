@@ -37,7 +37,7 @@ function twoPlayers(): { g: Game; a: Slot; b: Slot; x: number; y: number } {
   g.vehicles = [];
   g.npcs = [];
   g.pickups = [];
-  g.payphones = [];
+  g.booths = [];
   g.rooms.list.length = 0;
   g.rebuildGrids();
   const { x, y } = a.player;
@@ -47,7 +47,7 @@ function twoPlayers(): { g: Game; a: Slot; b: Slot; x: number; y: number } {
 
 /** The same job for both: its car, person and thing carry the same tags. */
 const JOB: StoryQuestDef = {
-  id: 'test_owned', title: 'owned', tagline: '', giver: QUESTS[0]!.giver, payphone: { kind: 'rel', u: 0.5, v: 0.5 }, requires: [], reward: 0, offer: '',
+  id: 'test_owned', title: 'owned', tagline: '', giver: QUESTS[0]!.giver, booth: QUESTS[0]!.booth, requires: [], reward: 0, offer: '',
   steps: [{
     type: 'GO_TO_LOCATION', at: { kind: 'rel', u: 0.9, v: 0.9 }, text: 'go',
     onStart: [

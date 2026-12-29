@@ -48,7 +48,7 @@ const rel = (u: number, v: number, snap: AnchorSpec['snap'] = 'curb'): AnchorSpe
 
 /**
  * Where a new game starts: behind the wheel on бул. „Цариградско шосе“, in the lanes out
- * towards Mladost, 160 m before the Shell (the first payphone), McDonald's ahead on the left.
+ * towards Mladost, 160 m before the Shell (the booth of Poligona), McDonald's ahead on the left.
  */
 const START: AnchorSpec = {
   kind: 'near', dist: 160, bearing: 272, snap: 'lane',

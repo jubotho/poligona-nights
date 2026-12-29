@@ -111,7 +111,7 @@ export class StatusHud {
     if (maxW < 200) return 0;
     if (!q) {
       const next = me.quests.nextStoryQuest();
-      const ph = next ? me.g.payphones.find((p) => p.questId === next.id) : null;
+      const ph = next ? me.g.booths.find((p) => p.id === next.booth) : null;
       if (!ph || me.dialog.active) return 0;
       c.font = `600 ${13 * u}px ${UI}`;
       const label = TEXT.hud.ringing(ph.label);

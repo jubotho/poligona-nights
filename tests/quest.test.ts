@@ -18,7 +18,9 @@ import type { Vehicle } from '../src/entities/Vehicle';
 import { ACTIONS } from '../src/game/Actions';
 import { DialogSystem } from '../src/systems/DialogSystem';
 import type { DialogHost } from '../src/systems/DialogSystem';
-import { QuestSystem, STEP_HANDLERS, storyOn } from '../src/systems/QuestSystem';
+import { QuestSystem, STEP_HANDLERS, boothsOn, storyOn } from '../src/systems/QuestSystem';
+import { BOOTH, BOOTHS, BOOTH_BY_ID } from '../src/data/booths';
+import type { BoothDef } from '../src/data/booths';
 import { questProblems } from '../src/systems/quest/check';
 import { recallSets, remembering, remembers } from '../src/systems/quest/memory';
 import { questWays } from '../src/systems/quest/ways';
@@ -114,7 +116,7 @@ class FakeHost implements QuestHost {
 
 function quest(id: string, steps: QuestDef['steps'], extra: Partial<StoryQuestDef> = {}): StoryQuestDef {
   return {
-    id, title: id, tagline: '', giver: 'andy', payphone: at(0, 0), requires: [], reward: 1000, offer: 'offer',
+    id, title: id, tagline: '', giver: 'andy', booth: BOOTHS[0]!.id, requires: [], reward: 1000, offer: 'offer',
     steps, completeText: 'done', failText: 'failed', ...extra,
   };
 }
@@ -825,6 +827,43 @@ describe('QuestSystem state machine', () => {
     expect(qs.isAvailable('airport')).toBe(false);
   });
 
+  it('plays a story mission only on a map that holds its booth', () => {
+    // a booth past the district names no fallback: on a map without its place it is not there
+    const far: BoothDef = { id: 'far', name: 'Далече', at: { kind: 'airport', airport: 'sofia', spot: 'apron' } };
+    const booths = [BOOTHS[0]!, far];
+    const list = [quest('here', []), quest('there', [], { booth: 'far' }), quest('nowhere', [], { booth: 'none' })];
+    const district = (spec: AnchorSpec): unknown => (spec.kind === 'airport' ? null : {});
+    expect(boothsOn(() => ({}), booths).map((b) => b.id)).toEqual([BOOTHS[0]!.id, 'far']);
+    expect(boothsOn(district, booths).map((b) => b.id)).toEqual([BOOTHS[0]!.id]);
+    expect(storyOn(() => ({}), list, booths).map((q) => q.id)).toEqual(['here', 'there']);
+    expect(storyOn(district, list, booths).map((q) => q.id)).toEqual(['here']);
+  });
+
+  it('a booth is the player\'s own once a mission it gave is done, and offers what it can in turn', () => {
+    const list = [
+      quest('a', [{ type: 'SURVIVE_TIMER', seconds: 0.05, text: 'a' }], { booth: 'home' }),
+      quest('b', [{ type: 'SURVIVE_TIMER', seconds: 0.05, text: 'b' }], { booth: 'far', requires: ['a'] }),
+      quest('c', [{ type: 'SURVIVE_TIMER', seconds: 0.05, text: 'c' }], { booth: 'home', requires: ['b'] }),
+    ];
+    const qs = new QuestSystem(host, list);
+    expect([qs.owns('home'), qs.owns('far')]).toEqual([false, false]);
+    expect(qs.offers('home').map((q) => q.id)).toEqual(['a']);
+    expect(qs.offers('far')).toEqual([]);
+    // nothing is offered while a mission is played
+    qs.start('a');
+    expect(qs.offers('home')).toEqual([]);
+    tick(qs, 5);
+    expect(host.ended[0]).toMatchObject({ id: 'a', result: 'completed' });
+    expect([qs.owns('home'), qs.owns('far')]).toEqual([true, false]);
+    // the one done before can be played again; the other booth has the next
+    expect(qs.offers('home').map((q) => q.id)).toEqual(['a']);
+    expect(qs.offers('far').map((q) => q.id)).toEqual(['b']);
+    qs.completed.add('b');
+    expect(qs.owns('far')).toBe(true);
+    // what is not done yet comes before what is
+    expect(qs.offers('home').map((q) => q.id)).toEqual(['c', 'a']);
+  });
+
   it('STEAL_VEHICLE with search rings where the car may be, not the car itself', () => {
     const qs = new QuestSystem(host, [quest('q', [{ type: 'STEAL_VEHICLE', at: at(1, 1), radius: 40, search: true, tag: 'car', text: 'find it' }])]);
     qs.start('q');
@@ -1359,7 +1398,7 @@ describe('Mission content', () => {
     const car = world.resolveAnchor(WORLD_CONFIG.starterVehicle.at);
     expect(WORLD_CONFIG.starterVehicle.startInside).toBe(true);
     expect(Math.hypot(car.x - start.x, car.y - start.y)).toBeLessThan(1);
-    // in a lane of the boulevard, facing the way it drives (south-east), the Shell payphone ahead
+    // in a lane of the boulevard, facing the way it drives (south-east), the booth by the Shell ahead
     const lane = world.nav.nearestEdge(car.x, car.y, 10 * M)!.edge;
     expect(lane.road.name).toContain('Цариградско');
     expect(Math.cos(car.angle) * lane.dirX + Math.sin(car.angle) * lane.dirY).toBeGreaterThan(0.99);
@@ -1389,8 +1428,9 @@ describe('Mission content', () => {
     // a place at the airport or past it is on the city's map only: checked against its data below
     const airport = (spec: AnchorSpec): boolean => spec.kind === 'airport' || (spec.kind === 'near' && airport(spec.of));
     const far: { name: string; spec: AnchorSpec }[] = [];
+    for (const b of BOOTHS) anchors.push({ name: 'booth ' + b.id, spec: b.at });
     for (const q of QUESTS) {
-      anchors.push({ name: q.id + ' payphone', spec: q.payphone });
+      expect(BOOTH_BY_ID[q.booth], `${q.id} rings on a booth there is`).toBeTruthy();
       q.steps.forEach((s, i) => {
         const specs: { name: string; spec: AnchorSpec }[] = [];
         if (s.at) specs.push({ name: `${q.id} step ${i}`, spec: s.at });
@@ -1435,12 +1475,23 @@ describe('Mission content', () => {
     for (const street of ['Иван Абаджиев', 'Петър Протич', 'Проф. Петър Мутафчиев', 'Посланик Джеймс Пардю', 'Цариградско шосе']) {
       expect(world.roads.some((r) => r.drivable && r.name.includes(street)), street).toBe(true);
     }
-    // the payphones are apart: two may ring by one landmark (missions 2 and 3 by the Zora hospital), never side by side
-    const phones = QUESTS.map((q) => world.resolveAnchor(q.payphone));
+    // a booth is a neighbourhood's: no two stand near each other, and every one gives a mission
+    // (one past the district is at an airport's spot, as that data has it)
+    const here = boothsOn((spec) => world.locate(spec));
+    expect(here.length).toBeGreaterThan(0);
+    const phones = BOOTHS.map((b) => {
+      if (here.includes(b)) return world.resolveAnchor(b.at);
+      expect(b.at.kind, `${b.id} past the district is at an airport's spot`).toBe('airport');
+      const spot = b.at.kind === 'airport' ? AIRPORTS.find((a) => a.id === (b.at as { airport: string }).airport)?.spots[(b.at as { spot: string }).spot] : undefined;
+      expect(spot, `${b.id} names a spot there is`).toBeTruthy();
+      return project(spot!.at[0], spot!.at[1]);
+    });
     for (let i = 0; i < phones.length; i++) {
       for (let j = i + 1; j < phones.length; j++) {
-        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(25);
+        expect(Math.hypot(phones[i]!.x - phones[j]!.x, phones[i]!.y - phones[j]!.y) / M).toBeGreaterThan(BOOTH.apart);
       }
     }
+    expect(new Set(BOOTHS.map((b) => b.id)).size).toBe(BOOTHS.length);
+    for (const b of BOOTHS) expect(QUESTS.some((q) => q.booth === b.id), `${b.id} gives a mission`).toBe(true);
   });
 });

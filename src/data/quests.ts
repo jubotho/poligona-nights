@@ -311,17 +311,17 @@ export interface QuestEnding {
   reward?: number;
 }
 
-/** A story mission: offered on a payphone, unlocked by the missions before it. */
+/** A story mission: offered on a phone booth, unlocked by the missions before it. */
 export interface StoryQuestDef extends QuestDef {
-  /** Where the mission payphone rings. */
-  payphone: AnchorSpec;
+  /** The booth it rings on (`BOOTHS` in `src/data/booths.ts`): on a map without that booth it is not played. */
+  booth: string;
   /** Quest ids that must be completed first. */
   requires: string[];
   /** Dialog tree played when the phone is answered. */
   offer: string;
   /**
    * Places that must be on the map for it to be played at all (an airport's spots, which only
-   * the city's map holds): elsewhere it is not offered, and its payphone is not there.
+   * the city's map holds): elsewhere it is not offered.
    */
   needs?: AnchorSpec[];
 }
@@ -350,11 +350,6 @@ const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов центъ
 // mission 2 starts at Sofia airport: a place only the city's map holds (`needs`)
 const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
 const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
-// by the eye hospital „Зора“: on the kerb a few steps from its door, 30 m from the phone of mission 3
-const ZORA_PHONE: AnchorSpec = {
-  kind: 'near', of: { kind: 'landmark', name: 'СБАЛОБ|Очна Болница', snap: 'none' }, dist: 12, bearing: 45, snap: 'curb',
-  fallback: rel(0.33, 0.57, 'curb'),
-};
 const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
 const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
@@ -365,12 +360,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Купето от Мола',
     tagline: 'Горещо купе, гръмка аларма и четири ленти булевард.',
     giver: 'andy',
-    // on the pavement of Petar Protich across the street from the Shell station (not under
-    // its canopy, which Google's city shows as a solid block)
-    payphone: {
-      kind: 'near', of: { kind: 'landmark', name: 'Shell', snap: 'none' }, dist: 40, bearing: 262, snap: 'curb',
-      fallback: rel(0.22, 0.7, 'curb'),
-    },
+    booth: 'poligona',
     requires: [],
     reward: 1500,
     offer: 'offer_boost',
@@ -398,7 +388,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Самолетът на Бетона',
     tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
     giver: 'andy',
-    payphone: ZORA_PHONE,
+    booth: 'poligona',
     requires: ['tsarigradsko_boost'],
     needs: [JET_STAND],
     reward: 2500,
@@ -454,7 +444,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Жълтото такси',
     tagline: 'Никой не поглежда жълто такси два пъти. Но някой следи пътника.',
     giver: 'rumi',
-    payphone: { kind: 'landmark', name: 'Аптека Зора|Зора', snap: 'curb', fallback: rel(0.3, 0.6, 'curb') },
+    booth: 'poligona',
     requires: ['tsarigradsko_boost'],
     reward: 2200,
     offer: 'offer_cab',
@@ -495,7 +485,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Касата на блока',
     tagline: 'Касата на блока изчезна. Киро „Кюфтето“ си седи върху нея.',
     giver: 'stoyan',
-    payphone: { kind: 'landmark', name: 'кв. Полигона', snap: 'curb', fallback: rel(0.3, 0.45, 'curb') },
+    booth: 'poligona',
     requires: ['yellow_cab_hustle'],
     reward: 3000,
     offer: 'offer_shakedown',
@@ -530,7 +520,7 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Среднощно бягство',
     tagline: 'Пипнеш ли печатницата, всяка сирена в София се събужда.',
     giver: 'mira',
-    payphone: { kind: 'landmark', name: 'Бизнес Център Евротур', snap: 'curb', fallback: rel(0.8, 0.7, 'curb') },
+    booth: 'poligona',
     requires: ['panelka_shakedown'],
     reward: 5000,
     offer: 'offer_escape',

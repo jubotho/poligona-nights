@@ -1,7 +1,9 @@
 import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
-import type { Payphone } from '../entities/Entity';
+import { BOOTH } from '../data/booths';
+import type { StoryQuestDef } from '../data/quests';
+import type { Booth } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
 import { openTo } from '../entities/ownership';
 import { aloft } from '../entities/parachute';
@@ -15,23 +17,35 @@ const TALK_REACH = 3 * M;
 const CAR_REACH = 2.6 * M;
 
 /**
- * What the interact key does where the player stands (answer a payphone, talk,
+ * How a booth stands to a player, for whatever shows it: it rings with their next mission, it
+ * is their own (a mission it gave is done), it has a mission to give though it does not ring,
+ * or it is quiet.
+ */
+export type BoothLook = 'rings' | 'own' | 'open' | 'quiet';
+
+/**
+ * What the interact key does where the player stands (answer a booth's phone, talk,
  * get into a car), the prompt that says so, and walking over pickups.
  */
 export class Interaction {
   prompt = '';
   promptX = 0;
   promptY = 0;
-  /** The payphones that ring for this player (`Payphone.id`): they hold their next story job. */
+  /** The booths that ring for this player (`Booth.id`): they hold their next story job. */
   readonly rings = new Set<string>();
+  /**
+   * The mission the booth answered last offered, and when that talk ended (`g.time`): answered
+   * again soon after, it offers the next (`BOOTH.again`). Forgotten when a mission begins.
+   */
+  private offered: { booth: string; quest: string; at: number } | null = null;
 
   constructor(private readonly s: Slot) {}
 
-  private nearestPhone(maxDist: number): Payphone | null {
+  private nearestPhone(maxDist: number): Booth | null {
     const p = this.s.player;
-    let best: Payphone | null = null,
+    let best: Booth | null = null,
       bestD = maxDist;
-    for (const ph of this.s.g.payphones) {
+    for (const ph of this.s.g.booths) {
       const d = dist(ph.x, ph.y, p.x, p.y);
       if (d < bestD) {
         bestD = d;
@@ -42,19 +56,42 @@ export class Interaction {
   }
 
   /**
-   * The payphone at hand, unless someone to talk to stands nearer, or stands by a phone that
+   * The mission a booth would offer if answered now: the first it can (`QuestSystem.offers`: the
+   * one that rings, when it rings), or, answered again soon after the last time, the one after
+   * that offer. So a mission done before is picked by turning the others down.
+   */
+  private offerAt(b: Booth): StoryQuestDef | null {
+    const list = this.s.quests.offers(b.id);
+    const last = this.offered;
+    if (!last || last.booth !== b.id || this.s.g.time - last.at > BOOTH.again) return list[0] ?? null;
+    return list[(list.findIndex((q) => q.id === last.quest) + 1) % list.length] ?? null;
+  }
+
+  /** A new game: no booth has been answered. */
+  reset(): void {
+    this.offered = null;
+    this.rings.clear();
+  }
+
+  /** How a booth stands to this player (`BoothLook`). */
+  look(b: Booth): BoothLook {
+    if (this.rings.has(b.id)) return 'rings';
+    if (this.s.quests.owns(b.id)) return 'own';
+    return this.s.quests.offers(b.id).length ? 'open' : 'quiet';
+  }
+
+  /**
+   * The booth at hand, unless someone to talk to stands nearer, or stands by a phone that
    * cannot be answered (its line busy during a job, or dead): a phone beside a job's person must
    * not hide them.
    */
-  private phoneFirst(street: boolean): Payphone | null {
+  private phoneFirst(street: boolean): Booth | null {
     const ph = street ? this.nearestPhone(PHONE_REACH) : null;
     if (!ph) return null;
     const t = this.nearestTalker(TALK_REACH);
     if (!t) return ph;
     const p = this.s.player;
-    const q = this.s.quests.story(ph.questId);
-    const answers = !!q && this.s.quests.isAvailable(q.id);
-    return !answers || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
+    return !this.offerAt(ph) || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
   }
 
   private nearestTalker(maxDist: number): Npc | null {
@@ -86,11 +123,11 @@ export class Interaction {
     const street = !p.indoor;
     const ph = this.phoneFirst(street);
     if (ph) {
-      const q = s.quests.byId(ph.questId);
+      const q = this.offerAt(ph);
       const text = s.quests.active && !s.quests.active.def.yields
         ? TEXT.prompt.lineBusy
-        : q && s.quests.isAvailable(q.id)
-          ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay : '')
+        : q
+          ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay(q.title) : this.rings.has(ph.id) && q === s.quests.nextStoryQuest() ? '' : TEXT.prompt.other(q.title))
           : TEXT.prompt.deadLine;
       this.setPrompt(text, ph.x, ph.y);
       return;
@@ -138,9 +175,10 @@ export class Interaction {
     const street = !p.indoor;
     const ph = this.phoneFirst(street);
     if (ph) {
-      const q = s.quests.story(ph.questId);
-      if (q && s.quests.isAvailable(q.id)) {
-        s.bus.emit('PAYPHONE_ANSWERED', { phoneId: ph.id });
+      const q = this.offerAt(ph);
+      if (q) {
+        this.offered = { booth: ph.id, quest: q.id, at: s.g.time };
+        s.bus.emit('BOOTH_ANSWERED', { boothId: ph.id });
         s.audio.pager();
         s.dialog.start(q.offer);
       } else s.audio.click();
@@ -169,13 +207,16 @@ export class Interaction {
     else if (by) wave(s, by);
   }
 
-  /** Payphones ring for this player when they hold their next story job. */
+  /** Each step: a booth rings for this player when it holds their next story job. */
   updatePhones(): void {
     const s = this.s;
+    // the time to answer again runs from the end of the talk, however long it was read; a mission begun ends the turn
+    if (this.offered && s.dialog.active) this.offered.at = s.g.time;
+    if (s.quests.active && !s.quests.active.def.yields) this.offered = null;
     const next = s.quests.nextStoryQuest();
     this.rings.clear();
     if (!next || !s.quests.isAvailable(next.id)) return;
-    for (const ph of s.g.payphones) if (next.id === ph.questId) this.rings.add(ph.id);
+    for (const ph of s.g.booths) if (next.booth === ph.id) this.rings.add(ph.id);
   }
 
   /** Walking (or driving) over a pickup that is everyone's or this player's quest's. */

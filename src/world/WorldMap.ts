@@ -23,7 +23,7 @@ export type MapSource = 'baked' | 'overpass' | 'procedural';
 
 /**
  * A place in the world described by *what it is* rather than raw coordinates.
- * Quests, payphones and spawn points use these so content stays valid for any map.
+ * Quests, booths and spawn points use these so content stays valid for any map.
  */
 export type AnchorSpec = (
   /**

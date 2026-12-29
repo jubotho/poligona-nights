@@ -1,4 +1,6 @@
 import { TEXT } from '../data/text';
+import { BOOTHS } from '../data/booths';
+import type { BoothDef } from '../data/booths';
 import { QUESTS, QUEST_TUNING } from '../data/quests';
 import type { GameEvents } from '../core/EventBus';
 import type { QuestDef, QuestStepDef, QuestStepType, StepAction, StoryQuestDef } from '../data/quests';
@@ -14,11 +16,20 @@ import { work } from './quest/work';
 export type { ActiveQuest, QuestHost, QuestMarker, TaggedState } from './quest/context';
 
 /**
- * The story missions this map can play: those whose `needs` are all on it (a mission at the
- * airport is played only on the city's map). `locate` is the map's (`WorldMap.locate`).
+ * The booths this map holds: one whose place is not on it and that names no `fallback` (a booth
+ * past the district, on the district's map) is not there. `locate` is the map's (`WorldMap.locate`).
  */
-export function storyOn(locate: (spec: AnchorSpec) => unknown, quests: StoryQuestDef[] = QUESTS): StoryQuestDef[] {
-  return quests.filter((q) => (q.needs ?? []).every((spec) => locate(spec) !== null));
+export function boothsOn(locate: (spec: AnchorSpec) => unknown, booths: BoothDef[] = BOOTHS): BoothDef[] {
+  return booths.filter((b) => b.at.fallback !== undefined || locate(b.at) !== null);
+}
+
+/**
+ * The story missions this map can play: those whose booth is on it and whose `needs` are all
+ * on it (a mission at the airport is played only on the city's map).
+ */
+export function storyOn(locate: (spec: AnchorSpec) => unknown, quests: StoryQuestDef[] = QUESTS, booths: BoothDef[] = BOOTHS): StoryQuestDef[] {
+  const here = new Set(boothsOn(locate, booths).map((b) => b.id));
+  return quests.filter((q) => here.has(q.booth) && (q.needs ?? []).every((spec) => locate(spec) !== null));
 }
 
 /**
@@ -218,6 +229,18 @@ export class QuestSystem {
   /** The next story mission that has not been completed yet. */
   nextStoryQuest(): StoryQuestDef | null {
     return this.quests.find((q) => !this.completed.has(q.id) && q.requires.every((r) => this.completed.has(r))) ?? null;
+  }
+  /** A booth is this player's own once a mission it gave is done. Nothing of it is kept: it follows from the missions done. */
+  owns(booth: string): boolean {
+    return this.quests.some((q) => q.booth === booth && this.completed.has(q.id));
+  }
+  /**
+   * What a booth can offer this player now, in the order it does: the missions not done yet,
+   * as the story has them, then the ones done before, to be played again.
+   */
+  offers(booth: string): StoryQuestDef[] {
+    const open = this.quests.filter((q) => q.booth === booth && this.isAvailable(q.id));
+    return [...open.filter((q) => !this.completed.has(q.id)), ...open.filter((q) => this.completed.has(q.id))];
   }
 
   /** Payout multiplier negotiated in the offer dialog. */

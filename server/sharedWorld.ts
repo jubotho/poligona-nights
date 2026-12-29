@@ -306,7 +306,7 @@ export class SharedWorld {
   }
 
   private welcomeTold(): WorldTold {
-    return { payphones: this.game.payphones, rooms: this.game.rooms.told(), sights: this.told };
+    return { booths: this.game.booths, story: this.game.story.map((q) => q.id), rooms: this.game.rooms.told(), sights: this.told };
   }
 
   private refuse(c: Client, reason: Refusal, more: { wait?: number } = {}): void {
