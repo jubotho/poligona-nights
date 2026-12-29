@@ -216,7 +216,7 @@ describe('Jobs on the street', () => {
             }
           }
           expect(q.reward).toBeGreaterThan(0);
-          // every job ends some time, so a stuck one cannot keep the payphones quiet for ever
+          // every job ends some time, so a stuck one cannot keep the booths quiet for ever
           expect(q.limit).toBeGreaterThan(30);
           expect(q.reward % 10).toBe(0);
           expect(CHARACTER_BY_ID[q.giver]).toBeDefined();

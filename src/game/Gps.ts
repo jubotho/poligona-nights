@@ -88,8 +88,8 @@ export class Gps {
   /** The phone that rings for them: also during a mission that gives way to the story. */
   private ringing(): GpsTarget | null {
     const { g, interaction } = this.s;
-    const ph = g.payphones.find((p) => interaction.rings.has(p.id));
-    return ph ? { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.payphone, side: false } : null;
+    const ph = g.booths.find((p) => interaction.rings.has(p.id));
+    return ph ? { x: ph.x, y: ph.y, radius: 0, kind: 'place', label: TEXT.gps.booth, side: false } : null;
   }
 
   /** The side line (the blue arrow): the job being done, else the nearest person with one for this player. */

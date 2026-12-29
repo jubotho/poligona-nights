@@ -260,7 +260,7 @@ export class AudioSynth {
     this.noise(0.06, 6500, g * 0.4, dest, 'highpass');
   }
 
-  /** A short click (a payphone with nobody on the line). */
+  /** A short click (a booth's phone with nobody on the line). */
   click(): void {
     if (this.ctx) this.tone('square', 1300, 900, 0.025, 0.08, this.sfx);
   }
@@ -610,7 +610,7 @@ export class AudioSynth {
       v.engine.set(false, undefined, 0, 0, 0, 0);
     }
   }
-  /** Payphone ring loudness 0..1 (proximity). */
+  /** A booth's ring: loudness 0..1 (proximity). */
   setPhoneRing(level: number): void {
     this.ringLevel = clamp01(level);
   }

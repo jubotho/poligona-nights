@@ -5,7 +5,7 @@ browser, set on the **real street and building layout of Poligona, Sofia** and a
 kilometre around it on every side
 (about 3.2 × 3 km, including parts of Mladost, Druzhba and Slatina; the area is
 `src/data/mapArea.json`). The 3D world streams in 200 m cells around the camera.
-Drive Tsarigradsko Shose, answer ringing payphones, outrun the police through the
+Drive Tsarigradsko Shose, answer the ringing phone booth, outrun the police through the
 panel-block yards and work your way through the missions. Cars may knock into cars,
 but no person is ever hurt: there are no weapons and no blood, the police only arrest,
 and cars pass through people.
@@ -317,7 +317,7 @@ What the store holds: `docs/places-store.md`.
 | `Shift` | Run (held) |
 | `Space` | Jump on foot · handbrake drift in a vehicle |
 | Mouse | Look around |
-| `F` or `E` | Get in / out of the nearest vehicle · answer a payphone · talk |
+| `F` or `E` | Get in / out of the nearest vehicle · answer a phone booth · talk |
 | `Tab` | Full-screen tactical map — drag to pan, scroll to zoom, click to set a GPS waypoint |
 | `T` | Skip to the next part of the day (sunrise → day → sunset → night); the clock also runs on its own, 5 min of day and 5 of night |
 | `V` | Switch between third and first person (remembered; a game starts in third) |
@@ -338,7 +338,7 @@ third person only and draws its own controls; hold the phone sideways.
 | Right thumb, in a car | `GAS`, `BRAKE` (then reverse), `DRIFT`, `HORN` |
 | Orange `GET OUT` | Leave the car |
 | Left thumb, on foot | A stick that appears where you touch: walk |
-| Big button, on foot | What you can do here: get in, answer a payphone, talk |
+| Big button, on foot | What you can do here: get in, answer a phone booth, talk |
 | Drag anywhere else | Look around |
 | Minimap | Tap: the map (drag, pinch to zoom, tap = waypoint, `✕` closes) |
 | `❚❚` | Pause |
@@ -352,8 +352,8 @@ browser does not close the page; the cache itself is the same 30 days.
 
 ## How it plays
 
-- **Missions** start at ringing payphones (pink GPS arrow, pink blip on the
-  minimap). Each call is a branching conversation: accept, negotiate a 25% bonus,
+- **Missions** start at a ringing phone booth, one for a neighbourhood (pink GPS arrow,
+  pink blip on the minimap; a booth turns green once a mission it gave is done). Each call is a branching conversation: accept, negotiate a 25% bonus,
   ask for a tip (marks a place on your map) or decline.
   1. *Tsarigradsko Boost* — take a coupe from The Mall, shake two stars, deliver it.
   2. *Beton's Jet* (only on the city's map) — take a private plane from Sofia airport, fly low

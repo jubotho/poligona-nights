@@ -4,7 +4,8 @@ Pick the cheapest one that fits:
 
 | You want | Add | Code? |
 | --- | --- | --- |
-| a written mission with its own characters, offered on a payphone | a `StoryQuestDef` in `QUESTS` (`src/data/quests.ts`) | no |
+| a written mission with its own characters, ringing on a phone booth | a `StoryQuestDef` in `QUESTS` (`src/data/quests.ts`) | no |
+| a phone booth for a neighbourhood the story reaches | a `BoothDef` in `BOOTHS` (`src/data/booths.ts`), and a mission that rings on it | no |
 | a small errand that fills itself in from the real map, again and again | a `JobTemplate`, or a variant of one, in a group of `src/data/jobs/` | no |
 | many errands written by Claude | the writers' room (`README.md`, *The writers' room*) | no |
 | a mission where the player's answer or slip changes what follows and how it ends | `note`, `if` / `unless`, `endings`, `orElse` (*A mission that branches*) | no |
@@ -49,7 +50,9 @@ Keep to these:
 - A place is a named anchor with a `rel` fallback, never coordinates. The kinds and the `snap`
   values are `AnchorSpec` in `src/world/WorldMap.ts`.
 - The story stays in its district. A place past it goes in `needs`, as in `vip_jet`.
-- Payphones stand more than 25 m apart (two may ring by one landmark).
+- A mission rings on a booth (`booth`): one booth for a neighbourhood, more than `BOOTH.apart`
+  metres from any other. Several missions may share one; it rings with the next of them, and
+  becomes the player's own when one it gave is done.
 - A car the mission cannot lose goes in `protect`.
 - What the player reads is Bulgarian, and nobody is hurt.
 
@@ -193,12 +196,12 @@ Run `npm run dev`, open `http://localhost:5173/?solo=1&google=off`, start a game
 
 ```js
 __me.quests.completed.add('yellow_cab_hustle')   // what the mission requires
-__me.quests.start('panelka_shakedown')           // skips the payphone and the offer
+__me.quests.start('panelka_shakedown')           // skips the booth and the offer
 
 // Try this separately, when no mission is running.
 __me.encounters.reset()
 __me.encounters.meet(8, 60, false, 'lost_thing') // someone near asks for this job
 ```
 
-`meet` returns null while a quest runs or when no fitting place is near. Answer the payphone at
+`meet` returns null while a quest runs or when no fitting place is near. Answer the booth's phone at
 least once by hand, since `start` skips the offer. `vip_jet` needs the city's map.

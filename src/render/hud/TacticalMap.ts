@@ -13,7 +13,7 @@ import type { Rect } from '../../game/types';
 import type { Slot } from '../../game/Slot';
 import type { WorldMap } from '../../world/WorldMap';
 import type { MapLayer } from './MapLayer';
-import { DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN } from './kit';
+import { BOOTH_LOOKS, DISPLAY, UI, MONO, PINK, CYAN, AMBER, GREEN } from './kit';
 import type { HudKit } from './kit';
 
 interface StreetLabel {
@@ -129,7 +129,8 @@ export class TacticalMap {
       { text: L.you, draw: (x, y) => this.arrow(c, x, y, -Math.PI / 2, 0.7) },
       { text: L.objective, draw: diamond(PINK) },
       { text: L.waypoint, draw: dot(CYAN) },
-      { text: L.phone, draw: (x, y) => this.k.phoneIcon(c, { x, y, in: true }, false, true, 1) },
+      { text: L.phone, draw: (x, y) => this.k.phoneIcon(c, { x, y, in: true }, 'open', 1) },
+      { text: L.booth, draw: (x, y) => this.k.phoneIcon(c, { x, y, in: true }, 'own', 1) },
       { text: L.job, draw: dot(JOB_MARK.color) },
       { text: L.intel, draw: diamond(AMBER) },
       ...(Object.keys(PLACE_MARKS) as PlaceMarkKind[]).map((mark) => ({ text: PLACE_MARKS[mark].label, draw: (x: number, y: number) => this.k.placeIcon(c, x, y, 1, { mark }) })),
@@ -281,17 +282,15 @@ export class TacticalMap {
       if (small) continue;
       this.label(c, r.def.label.toUpperCase(), x, y - 17, `800 ${12 * u}px ${UI}`, PLACE_MARK.color, true);
     }
-    for (const ph of me.g.payphones) {
+    // a booth is named by its neighbourhood, and by the mission while it rings with one
+    for (const ph of me.g.booths) {
       const x = sx(ph.x),
         y = sy(ph.y);
       if (!on(x, y)) continue;
-      const q = me.quests.story(ph.questId)!;
-      const done = me.quests.completed.has(q.id);
-      const unlocked = q.requires.every((r) => me.quests.completed.has(r));
-      const ringing = me.interaction.rings.has(ph.id);
-      this.k.phoneIcon(c, { x, y, in: true }, ringing, unlocked, 1.4);
-      const name = unlocked ? q.title + (done ? ' ✓' : '') : TEXT.map.locked;
-      this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, ringing ? PINK : done ? GREEN : unlocked ? CYAN : '#8088a0', true);
+      const look = me.interaction.look(ph);
+      this.k.phoneIcon(c, { x, y, in: true }, look, 1.4);
+      const name = look === 'rings' ? me.quests.nextStoryQuest()!.title : TEXT.map.booth(ph.name);
+      this.label(c, name.toUpperCase(), x, y - 16, `800 ${11.5 * u}px ${UI}`, BOOTH_LOOKS[look].label, true);
     }
     for (const m of me.intel) {
       const x = sx(m.x),

@@ -17,7 +17,7 @@ const near = (of: AnchorSpec, dist: number, bearing: number, snap: AnchorSpec['s
 const GABCO: AnchorSpec = { kind: 'landmark', name: 'Gabco', snap: 'curb' };
 /** On ul. Usmivka, as in the story: the lane nearest to the restaurant is under a grove. */
 const LIGURIA: AnchorSpec = { ...near({ kind: 'landmark', name: 'Liguria', snap: 'none' }, 24, 223, 'curb'), label: '„Лигурия“' };
-/** Off the payphone that rings at the district's middle. */
+/** Off the district's middle, where a mission's phone rang then. */
 const POLIGONA: AnchorSpec = near({ kind: 'landmark', name: 'кв. Полигона', snap: 'curb' }, 20, 90, 'curb');
 const KAUFLAND: AnchorSpec = { kind: 'landmark', name: 'Kaufland', id: 852991369, snap: 'curb' };
 /** Three blocks of Mladost 1 that were on the utility's list that day. */

@@ -51,7 +51,7 @@ export class Presentation {
       steps: !v && !s.player.dead && s.player.moving && !s.player.airborne ? (s.player.wantRun ? 2 : 1) : 0,
     });
     let ring = 0;
-    if (!s.dialog.active) for (const ph of s.g.payphones) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
+    if (!s.dialog.active) for (const ph of s.g.booths) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
     a.setPhoneRing(ring * ring);
     const siren = this.siren(f.x, f.y);
     a.setSiren(siren.level, siren.id);

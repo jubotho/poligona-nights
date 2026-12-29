@@ -392,6 +392,8 @@ export const TEXT = {
     helpKeys: 'Влачи · скрол = мащаб · клик = точка / махни я · Tab затваря',
     jobs: 'МИСИИ',
     locked: '— заключена —',
+    /** A booth on the map: the neighbourhood it stands for. */
+    booth: (name: string): string => `кабина ${name}`,
     active: 'в момента',
     passed: 'изпълнена · телефонът я повтаря',
     giver: (name: string): string => `телефон · ${name}`,
@@ -403,7 +405,8 @@ export const TEXT = {
       you: 'ти',
       objective: 'цел на мисията',
       waypoint: 'твоя точка',
-      phone: 'телефон с мисия',
+      phone: 'кабина с мисия',
+      booth: 'твоя кабина',
       job: 'човек с работа за теб',
       intel: 'знак от мисия',
       player: 'друг играч',
@@ -414,7 +417,7 @@ export const TEXT = {
   gps: {
     objective: 'ЦЕЛ',
     waypoint: 'ТОЧКА',
-    payphone: 'ТЕЛЕФОН',
+    booth: 'ТЕЛЕФОН',
     job: 'ПОРЪЧКА',
     reached: 'Стигна до точката',
   },
@@ -424,7 +427,10 @@ export const TEXT = {
   prompt: {
     lineBusy: 'Линията е заета — първо довърши мисията',
     answer: 'Вдигни телефона',
-    replay: ' (отново)',
+    /** After `answer`, when the booth offers a mission done before: which one. */
+    replay: (title: string): string => ` · „${title}“ отново`,
+    /** After `answer`, when the booth offers a mission other than the one it rings with. */
+    other: (title: string): string => ` · „${title}“`,
     deadLine: 'Няма сигнал — първо предишните мисии',
     talk: (name: string): string => `Говори с ${name}`,
     enter: (car: string): string => `Влез в ${car}`,
@@ -664,7 +670,7 @@ export const TEXT = {
     failed: 'МИСИЯТА СЕ ПРОВАЛИ',
     jobPassed: 'ПОРЪЧКАТА Е ИЗПЪЛНЕНА',
     jobFailed: 'ПОРЪЧКАТА НЕ СТАНА',
-    allDone: 'Всички телефони в Полигона замлъкнаха. Кварталът е твой — всеки телефон ще ти даде мисията си отново.',
+    allDone: 'Телефонът в кабината замлъкна. Кварталът е твой — вдигни пак и кабината ще ти даде мисиите си отново, една по една.',
     hospital: 'Озова се в болницата',
     arrested: 'Арестуваха те',
     carLost: 'Колата изгоря',

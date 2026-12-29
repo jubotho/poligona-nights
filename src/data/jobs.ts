@@ -98,7 +98,7 @@ export interface JobVariant {
   /**
    * Seconds for the whole job: `base` plus `perKm` for each kilometre of the way, shown
    * with `{time}`. Without one it gets `ENCOUNTERS.giveUp`, unshown: a job that gets
-   * stuck (a passenger behind a fence) must end, or no payphone would ring again.
+   * stuck (a passenger behind a fence) must end, or no booth would ring again.
    */
   limit?: { base: number; perKm: number };
 }
@@ -146,7 +146,7 @@ export const ENCOUNTERS = {
   wait: 180,
   /** Seconds a job without a time of its own lasts before the person gives up on you. */
   giveUp: { base: 300, perKm: 240 },
-  /** Metres kept from payphones and doors, so that F there still answers or goes in. */
+  /** Metres kept from booths and doors, so that F there still answers or goes in. */
   clear: 14,
 };
 

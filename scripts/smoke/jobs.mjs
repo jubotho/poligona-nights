@@ -320,6 +320,9 @@ export async function jobs(ctx) {
           // (never into another car there: both would burn, and the taxi with them)
           const bx = taxi.x - Math.cos(taxi.angle) * 14 * M, by = taxi.y - Math.sin(taxi.angle) * 14 * M;
           for (const o of g.vehicles) if (o !== taxi && o !== car && Math.hypot(o.x - bx, o.y - by) < 8 * M) o.alive = false;
+          // (nor is a car parked along its way this scenario's: on a narrow street the taxi does not
+          // get past one that stands in its lane, and knocks into it until it is a wreck: debt.md)
+          for (const o of g.vehicles) if (o.parked && Math.hypot(o.x - taxi.x, o.y - taxi.y) < 15 * M) o.alive = false;
           Object.assign(car, { x: taxi.x - Math.cos(taxi.angle) * 14 * M, y: taxi.y - Math.sin(taxi.angle) * 14 * M, angle: taxi.angle, vx: 0, vy: 0, health: car.def.health });
           car.onFire = false;
           me.wanted.clear();

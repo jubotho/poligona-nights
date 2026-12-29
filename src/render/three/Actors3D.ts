@@ -3,8 +3,9 @@ import { TEXT } from '../../data/text';
 import * as THREE from 'three';
 import type { Slot } from '../../game/Slot';
 import { JOB_MARK } from '../../data/jobs';
+import { BOOTH } from '../../data/booths';
 import { WORLD_CONFIG } from '../../data/world';
-import type { Payphone, Pickup } from '../../entities/Entity';
+import type { Booth, Pickup } from '../../entities/Entity';
 import type { Npc } from '../../entities/Npc';
 import type { Vehicle } from '../../entities/Vehicle';
 import { M, clamp01, damp } from '../../core/math';
@@ -36,7 +37,8 @@ import type { Candidate } from './RealPeople';
 import type { PersonView } from './personModel';
 import { Throwers3D } from './Throwers3D';
 import type { Held, Holder } from './Throwers3D';
-import { buildPayphone, buildPickup } from './propModels';
+import { buildBooth, buildPickup } from './propModels';
+import type { BoothModel } from './propModels';
 import { Batches } from './Batches';
 import { BuildPace, rest, Sight, Stage } from './Stage';
 import { plateFar, plateMaterial } from './carLook';
@@ -102,7 +104,7 @@ function driverBody(v: Vehicle): Candidate['body'] {
 }
 
 /**
- * Everything that moves: vehicles, people, the players, pickups, payphones and
+ * Everything that moves: vehicles, people, the players, pickups, booths and
  * the mission beacon. Views are created when an entity
  * first shows up and dropped when it is gone.
  */
@@ -113,7 +115,7 @@ export class Actors3D {
   private vehicles = new Map<Vehicle, VehicleView>();
   private people = new Map<Npc, PersonView>();
   private pickups = new Map<Pickup, THREE.Group>();
-  private phones = new Map<Payphone, ReturnType<typeof buildPayphone>>();
+  private phones = new Map<Booth, BoothModel>();
   /** Entities seen this frame, reused to sweep stale views. */
   private listed = new Set<object>();
   /** Every player's hero, by their slot. */
@@ -538,25 +540,31 @@ export class Actors3D {
     for (const pk of me.g.pickups) this.listed.add(pk);
     sweep(this.pickups, this.listed, (pg) => this.group.remove(pg));
 
-    // ---- payphones
-    for (const ph of me.g.payphones) {
+    // ---- phone booths: pink and pulsing while one rings, the line's green once it is the player's own
+    for (const ph of me.g.booths) {
       let pv = this.phones.get(ph);
       if (!pv) {
-        this.phones.set(ph, (pv = buildPayphone()));
+        this.phones.set(ph, (pv = buildBooth()));
         pv.group.rotation.y = -ph.angle;
         this.group.add(pv.group);
       }
       pv.group.visible = !this.space;
       pv.group.position.set(ph.x * S, ground(ph.x * S, ph.y * S), ph.y * S);
       const pulse = 0.5 + 0.5 * Math.sin(time * 9);
-      const ringing = me.interaction.rings.has(ph.id);
-      pv.lampMat.emissive.set(ringing ? PINK : '#6fa8ff');
-      pv.lampMat.emissiveIntensity = ringing ? 1.5 + pulse * 3 : lights ? 1.2 : 0.3;
-      pv.halo.visible = ringing;
-      pv.halo.scale.setScalar(4 + pulse * 3);
+      const look = me.interaction.look(ph);
+      const ringing = look === 'rings';
+      const own = look === 'own';
+      const lamp = ringing ? PINK : own ? BOOTH.green : '#8fb8ff';
+      pv.lampMat.color.set(lamp);
+      pv.lampMat.emissive.set(lamp);
+      pv.lampMat.emissiveIntensity = ringing ? 1.5 + pulse * 3 : own ? (lights ? 1.1 : 0.8) : lights ? 1.2 : 0.3;
+      pv.halo.visible = ringing || (own && lights);
+      pv.haloMat.color.set(ringing ? PINK : BOOTH.green);
+      pv.haloMat.opacity = ringing ? 0.8 : 0.35;
+      pv.halo.scale.setScalar(ringing ? 4 + pulse * 3 : 3.4);
     }
     this.listed.clear();
-    for (const ph of me.g.payphones) this.listed.add(ph);
+    for (const ph of me.g.booths) this.listed.add(ph);
     sweep(this.phones, this.listed, (pv) => this.group.remove(pv.group));
 
     // ---- mission beacon

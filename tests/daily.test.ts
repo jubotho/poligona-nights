@@ -9,7 +9,7 @@ import { DAILY_ISSUES, DAILY_KINDS, DAILY_LEAD, DAILY_STAMP, dailyQuestId } from
 import type { DailyKind, DailyMission } from '../src/data/daily';
 import { NPC_BY_ID } from '../src/data/npcs';
 import { PEOPLE_MODELS, bodyOf } from '../src/data/people';
-import { QUESTS } from '../src/data/quests';
+import { boothsOn } from '../src/systems/QuestSystem';
 import { TEXT } from '../src/data/text';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
 import { PICKUP_BY_ID } from '../src/data/world';
@@ -88,8 +88,8 @@ describe('the issues of the daily paper', () => {
   });
 });
 
-it('no vehicle of a mission stands on a payphone', () => {
-  const phones = QUESTS.filter((q) => q.payphone && world.locate(q.payphone)).map((q) => world.resolveAnchor(q.payphone!));
+it('no vehicle of a mission stands on a phone booth', () => {
+  const phones = boothsOn((spec) => world.locate(spec)).map((b) => world.resolveAnchor(b.at));
   expect(phones.length).toBeGreaterThan(0);
   for (const m of DAILY_ISSUES.flatMap((i) => i.missions)) {
     if (m.needs) continue;
@@ -255,7 +255,7 @@ describe('a player\'s daily paper', () => {
       s.daily.start('quick');
       s.interaction.updatePhones();
       expect(s.interaction.rings.size).toBe(1);
-      expect(s.gps.main()?.label).toBe(TEXT.gps.payphone);
+      expect(s.gps.main()?.label).toBe(TEXT.gps.booth);
       expect(s.gps.target()?.side ?? true).toBe(true);
       expect(s.story.begin('tsarigradsko_boost')).toBe(true);
       expect(running(s)).toBe('tsarigradsko_boost');

@@ -253,6 +253,7 @@ export class Slot {
     this.whereabouts.reset();
     this.arsenal.reset();
     this.eating.reset();
+    this.interaction.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));

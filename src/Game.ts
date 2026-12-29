@@ -8,10 +8,10 @@ import type { Vec2 } from './core/math';
 import { getNpcType } from './data/npcs';
 import { QUESTS } from './data/quests';
 import type { StoryQuestDef } from './data/quests';
-import { storyOn } from './systems/QuestSystem';
+import { boothsOn, storyOn } from './systems/QuestSystem';
 import { getVehicle } from './data/vehicles';
 import { PICKUP_BY_ID, WORLD_CONFIG } from './data/world';
-import type { Payphone, Pickup } from './entities/Entity';
+import type { Booth, Pickup } from './entities/Entity';
 import { Npc } from './entities/Npc';
 import type { Player } from './entities/Player';
 import { Vehicle } from './entities/Vehicle';
@@ -49,7 +49,9 @@ import type { WorldMap } from './world/WorldMap';
  * holds only the cells round its player, so it can place none of these itself.
  */
 export interface WorldTold {
-  payphones: Payphone[];
+  booths: Booth[];
+  /** The story missions that world plays (`Game.story`), by id: which of them a map can play only the whole map says. */
+  story: string[];
   rooms: RoomTold[];
   /** How many sights there are, by kind and in each neighbourhood (a page holds none of them). */
   sights: SightsTold;
@@ -90,10 +92,11 @@ export class Game {
   vehicles: Vehicle[] = [];
   npcs: Npc[] = [];
   pickups: Pickup[] = [];
-  payphones: Payphone[] = [];
+  /** The story's phone booths that this world's map holds (`boothsOn`). */
+  booths: Booth[] = [];
   /**
-   * The story missions this world plays, in their order: those whose `needs` its map holds
-   * (`storyOn`). A browser is told them by their payphones, as it holds only part of the map.
+   * The story missions this world plays, in their order: those whose booth and `needs` its map
+   * holds (`storyOn`). A browser is told both, as it holds only part of the map.
    */
   story: StoryQuestDef[] = [];
 
@@ -187,14 +190,14 @@ export class Game {
     this.peds = new PedestrianSystem(this);
 
     if (told) {
-      this.payphones = told.payphones;
-      this.story = QUESTS.filter((q) => told.payphones.some((p) => p.questId === q.id));
+      this.booths = told.booths;
+      this.story = QUESTS.filter((q) => told.story.includes(q.id));
       return;
     }
     this.story = storyOn((spec) => world.locate(spec));
-    for (const q of this.story) {
-      const a = world.resolveAnchor(q.payphone);
-      this.payphones.push({ id: 'phone_' + q.id, questId: q.id, x: a.x, y: a.y, angle: a.angle, label: a.label });
+    for (const b of boothsOn((spec) => world.locate(spec))) {
+      const a = world.resolveAnchor(b.at);
+      this.booths.push({ id: b.id, name: b.name, x: a.x, y: a.y, angle: a.angle, label: a.label });
     }
     this.resetWorld();
   }

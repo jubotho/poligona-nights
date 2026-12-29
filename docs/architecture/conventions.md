@@ -108,7 +108,7 @@
   `manifest.json` `offset` calibrates the photos against the street data.
 - World units are pixels at `PX_PER_METER = 14`; write gameplay constants in metres
   times `M` (`import { M } from './core/math'`). Y grows south, north is up.
-- Quest and payphone locations are **anchors** resolved by `WorldMap.resolveAnchor`
+- Quest and booth locations are **anchors** resolved by `WorldMap.resolveAnchor`
   (road names, landmark names, relative map positions snapped to the road graph).
   Never hardcode raw world coordinates in `src/data/`. Named anchors may list
   alternatives (`'СБАЛОБ|Очна Болница'`) because OSM names get edited; always give
@@ -126,9 +126,20 @@
   measured in the district, so no place of the story moves when the map is widened.
   A mission goes past the district only to places named in data (an airport's `spots`:
   `{ kind: 'airport' }` anchors), listed in its `needs`: a map that does not hold them
-  does not play it (`storyOn`, `g.story`; a browser is told it by its payphone), so the
+  does not play it (`storyOn`, `g.story`; a browser is told which by the server's welcome), so the
   district's map, the tests and `smoke` play the rest of the story as before.
   Past the photos' edge the maps draw the street data.
+- **The story is told from phone booths** (`BOOTHS` in `src/data/booths.ts`): one for a
+  neighbourhood, a world object placed once (`g.booths`). A mission names its booth; the booth
+  rings for a player with their next mission, and answered when it does not ring it offers
+  what it can, the missions done before among them, one each time it is answered again
+  within `BOOTH.again` seconds of the last talk's end (`QuestSystem.offers`, `Interaction`);
+  the prompt names the mission when it is not the one that rings. A booth is a player's own once a mission it gave is
+  done (`QuestSystem.owns`): that follows from the missions done and is never saved. How it
+  stands to a player (`BoothLook`: it rings, it is theirs, it has a mission, it is quiet) is
+  worked out in one place and only drawn by the view: its lamp, its sign on both maps. A
+  booth whose place the map does not hold and that names no `fallback` is not there
+  (`boothsOn`), and its missions are not played.
 - **The map is baked, in cells.** The world is built once, by the bake: `new
   WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
   `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only

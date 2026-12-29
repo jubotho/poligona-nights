@@ -129,7 +129,7 @@ export async function sharedChecks(run) {
     return {
       partial: w.partial, held: [...w.cellKeys].length, all, roads: w.roads.length, allRoads: w.stats.roads,
       walls: w.buildingGrid.queryRadius(f.x, f.y, 200 * 14).length, lamps: w.lampsNear(f.x, f.y, 200 * 14).length,
-      phones: g.payphones.length, rooms: g.rooms.list.length, street: window.__me.gps.streetName,
+      phones: g.booths.length, rooms: g.rooms.list.length, street: window.__me.gps.streetName,
       // the whole map from far off, for the Tab map: more main streets than this page holds cells of
       far: w.overview ? w.overview.roads.filter((r) => !w.holds(r.id)).length : -1,
     };
