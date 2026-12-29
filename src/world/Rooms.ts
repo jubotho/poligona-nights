@@ -11,6 +11,21 @@ import type { WorldMap } from './WorldMap';
 /** A room as placed, by the id of its data: what the game server tells a browser of it (the rest follows from its data). */
 export type RoomTold = Pick<Room, 'x' | 'y' | 'ix' | 'iy'> & { id: string };
 
+/** Between a room's id and whose it is, in the `indoor` of someone in a room of their own. No room's id holds it. */
+export const OWN_ROOM = '~';
+
+/**
+ * What `indoor` says of someone in a room: the room's id, and for a room each player has to
+ * themselves (`own` in its data) whose it is too, so that only they are in that place.
+ */
+export const placeIn = (def: InteriorDef, slot: number): string => (def.own ? def.id + OWN_ROOM + slot : def.id);
+
+/** The id of the room an `indoor` names. */
+export function roomIdOf(indoor: string): string {
+  const i = indoor.indexOf(OWN_ROOM);
+  return i < 0 ? indoor : indoor.slice(0, i);
+}
+
 /** The data of a room: a place of its own, or a branch of a chain. */
 export const interiorOf = (id: string): InteriorDef | null => INTERIOR_BY_ID[id] ?? branchDef(id);
 
@@ -46,8 +61,9 @@ export class Rooms {
     return this.list.map(({ def, x, y, ix, iy }) => ({ id: def.id, x, y, ix, iy }));
   }
 
+  /** The room an id, or the `indoor` of someone in it, names. */
   room(id: string): Room | null {
-    return this.byId.get(id) ?? null;
+    return this.byId.get(roomIdOf(id)) ?? null;
   }
 
   /** The nearest door to go in by within `r` (world px) of a point. */
@@ -66,7 +82,7 @@ export class Rooms {
 
   /** Physics: someone in a room stays within its walls and out of its furniture. */
   collide(e: { indoor: string; x: number; y: number; vx: number; vy: number; radius: number }): void {
-    const r = this.byId.get(e.indoor);
+    const r = this.room(e.indoor);
     if (r) collideInRoom(r, e);
   }
 }

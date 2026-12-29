@@ -240,7 +240,7 @@ export async function story(ctx) {
   const inDiner = await game(() => ({ people: window.__game.npcs.filter((n) => n.alive && n.indoor === 'shose_south').length }));
   check('a burger restaurant: in through its door, its crew and guests inside', inDiner.people >= 5, JSON.stringify(inDiner));
   await game(() => {
-    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === me.player.indoor && n.talk);
     me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
   });
   await steps(3);
@@ -271,7 +271,7 @@ export async function story(ctx) {
   await page.keyboard.press('f');
   await until(() => !!window.__me.indoors.here?.def.chain);
   await game(() => {
-    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === me.player.indoor && n.talk);
     me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
   });
   await steps(3);

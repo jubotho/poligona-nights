@@ -236,6 +236,11 @@ describe('Architecture', () => {
     }
   });
 
+  it("never tells the room someone is in by comparing `indoor` with a room's id: a room of a player's own is a place of theirs (rooms.room)", () => {
+    const compared = /indoor\s*[!=]==?\s*[\w.!?]*def\.id|def\.id\s*[!=]==?\s*[\w.!?]*indoor\b/;
+    for (const f of ALL) expect(code(f), `${f}: ask rooms.room(indoor), or compare two places (world/Rooms.ts)`).not.toMatch(compared);
+  });
+
   it('asks only the inventory what a player has: nothing else reads the flags it is kept in', () => {
     const flags = Object.values(ITEM_KINDS).map((k) => k.flag).join('|');
     const kept = new RegExp(`flags\\[['"](${flags})['"]\\]|flags\\.(${flags})\\b|\\bITEM_KINDS\\b`);

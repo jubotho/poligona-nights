@@ -96,6 +96,11 @@ export interface InteriorDef {
   mark?: PlaceMarkKind;
   /** Rooms of one `model` look the same inside: drawn from one. */
   model?: string;
+  /**
+   * One door, a room of their own behind it for each player (a home): whoever goes in is alone
+   * in theirs, and meets and sees nobody who went in by the same door (`placeIn`, world/Rooms.ts).
+   */
+  own?: boolean;
   /** The place as mapped; the door goes on a wall of the building it is in (see `faces`). */
   at: AnchorSpec;
   /**

@@ -326,8 +326,8 @@ export class Scene3D {
 
   // ------------------------------------------------------------------- rooms
   /** Into a room (the street and Google's city hidden, the room's light) or back out. */
-  private goTo(here: Room | null): void {
-    this.actors.space = here?.def.id ?? '';
+  private goTo(here: Room | null, space: string): void {
+    this.actors.space = space;
     if (this.google) this.google.group.visible = !here;
     if (this.underDecks) this.underDecks.group.visible = !here;
     if (here) {
@@ -346,7 +346,9 @@ export class Scene3D {
   // ------------------------------------------------------------------ render
   render(me: Slot, alpha: number): void {
     const here = me.indoors.here;
-    if ((here?.def.id ?? '') !== this.actors.space) this.goTo(here);
+    // the place they are in (`indoor`): a room of their own is theirs alone, whoever else went in by its door
+    const space = here ? me.player.indoor : '';
+    if (space !== this.actors.space) this.goTo(here, space);
     // photo mode has a lens of its own; the player's view waits untouched
     const view = me.photo.open ? PHOTO.view : me.views.current;
     if (view !== this.viewDef) this.setView(view);
