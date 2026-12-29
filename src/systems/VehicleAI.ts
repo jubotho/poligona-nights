@@ -40,10 +40,6 @@ export function holdSpeed(v: Vehicle, target: number): void {
   }
 }
 
-/**
- * Looks down the lane for cars and people. Returns the fastest speed that still
- * keeps a safe gap; `blocker` is 1 for a vehicle, 2 for a person.
- */
 interface Scan {
   /** 0 nothing, 1 vehicle, 2 person. */
   blocker: number;
@@ -55,11 +51,24 @@ interface Scan {
   aligned: number;
   /** Nobody is driving it: it will never move on its own. */
   inert: boolean;
+  /** On a hitch behind another (a trailer, a car on a tow truck): it goes where that one goes. */
+  towed: boolean;
   /** One on its rounds, standing at a stop, or a learner: worth going round. */
   goRound: boolean;
+  /** Where the blocker is (world px), how far ahead its middle (px), and its half size across and along our way (px). */
+  x: number;
+  y: number;
+  ahead: number;
+  halfW: number;
+  halfL: number;
 }
 
-function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
+/**
+ * Looks down the lane for cars and people. Returns the fastest speed that still
+ * keeps a safe gap; `blocker` is 1 for a vehicle, 2 for a person. `beside`: how near
+ * its side a car may be and still be in its way (px).
+ */
+function scanAhead(v: Vehicle, g: Game, look: number, out: Scan, beside = 0.3 * M): number {
   const fx = Math.cos(v.angle),
     fy = Math.sin(v.angle);
   let allowed = Infinity;
@@ -69,6 +78,7 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
   out.id = -1;
   out.aligned = 1;
   out.inert = false;
+  out.towed = false;
   out.goRound = false;
   tmpV.length = 0;
   g.vehicleGrid.queryRadius(v.x + fx * look * 0.5, v.y + fy * look * 0.5, look * 0.5 + 5 * M, tmpV);
@@ -81,10 +91,12 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
     const ahead = dx * fx + dy * fy;
     if (ahead <= 0) continue;
     const side = -dx * fy + dy * fx;
-    const align = Math.abs(Math.cos(o.angle) * fx + Math.sin(o.angle) * fy);
-    const oHalfW = lerp(o.halfL, o.halfW, align),
-      oHalfL = lerp(o.halfW, o.halfL, align);
-    if (Math.abs(side) > v.halfW + oHalfW + 0.3 * M) continue;
+    // how much room it takes across our way and along it, standing at its angle to us
+    const cos = Math.abs(Math.cos(o.angle) * fx + Math.sin(o.angle) * fy),
+      sin = Math.abs(Math.sin(o.angle) * fx - Math.cos(o.angle) * fy);
+    const oHalfW = o.halfL * sin + o.halfW * cos,
+      oHalfL = o.halfL * cos + o.halfW * sin;
+    if (Math.abs(side) > v.halfW + oHalfW + beside) continue;
     const gap = ahead - v.halfL - oHalfL;
     if (gap > look) continue;
     const along = o.vx * fx + o.vy * fy;
@@ -99,9 +111,15 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
       out.id = o.id;
       out.aligned = Math.cos(o.angle) * fx + Math.sin(o.angle) * fy;
       out.inert = !o.occupied || o.wreck;
+      out.towed = !!o.towedById;
       // behind an articulated one it is its rear half that is met
       const it = o.towedById ? g.hitches.tractorOf(o) : o;
       out.goRound = (it?.brain?.round?.wait ?? 0) > 0 || !!it?.brain?.learner;
+      out.x = o.x;
+      out.y = o.y;
+      out.ahead = ahead;
+      out.halfW = oHalfW;
+      out.halfL = oHalfL;
     }
   }
   const person = (px: number, py: number, r: number): void => {
@@ -116,6 +134,12 @@ function scanAhead(v: Vehicle, g: Game, look: number, out: Scan): number {
       out.blocker = 2;
       out.side = -dx * fy + dy * fx;
       out.isPlayer = false;
+      out.id = -1;
+      out.inert = out.towed = false;
+      out.x = px;
+      out.y = py;
+      out.ahead = ahead;
+      out.halfW = out.halfL = r;
     }
   };
   tmpN.length = 0;
@@ -147,7 +171,7 @@ export function unstick(v: Vehicle, g: Game, dt: number, wantsToMove: boolean): 
   return false;
 }
 
-const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false, goRound: false };
+const scan: Scan = { blocker: 0, side: 0, isPlayer: false, id: -1, aligned: 1, inert: false, towed: false, goRound: false, x: 0, y: 0, ahead: 0, halfW: 0, halfL: 0 };
 
 
 const HONK = WORLD_CONFIG.ambient.honk;
@@ -556,15 +580,91 @@ export function alongPath(v: Vehicle, goalX: number, goalY: number): number {
 export const gapAhead = (v: Vehicle, g: Game): number => scanAhead(v, g, 7 * M + Math.max(0, v.speed) * 1.15, scan);
 
 /**
+ * Going round a car that stands with nobody at its wheel (`weave`). `gap`: the room kept beside
+ * it (m), and `band`: how much further off it still minds it (never turning in towards it).
+ * `against`: how much further round (m, with the wheel hard over towards its way) it goes rather
+ * than turn away from its way; `offRoad`: and rather than leave the carriageway. `steer`: how hard
+ * it turns the wheel for the angle its nose is still short of clear. `lat`: the sideways pull
+ * (m/s²) it steers clear with, which gives its speed for the room it has; `crawl`: never slower
+ * (m/s). `turn`: the tightest circle it counts on (m): too near to steer clear inside that, it
+ * backs off first, `back` s at a time. `keep`: how long at most (s) it stays on its side of the
+ * car once that is out of its way, till its tail is past.
+ */
+const ROUND = { gap: 0.5, band: 0.4, against: 4, offRoad: 4, steer: 5, lat: 4, crawl: 1.5, turn: 6, back: 0.3, keep: 3 };
+
+/** Room to pass `scan`'s blocker on side `s` (-1 its left, 1 its right), `clear` px from its middle: no wall, no other car standing there. */
+function roomBeside(v: Vehicle, g: Game, s: number, clear: number): boolean {
+  const fx = Math.cos(v.angle),
+    fy = Math.sin(v.angle);
+  const px = scan.x - fy * s * clear,
+    py = scan.y + fx * s * clear;
+  if (g.world.raycast(v.x, v.y, px, py) || g.world.raycast(scan.x, scan.y, px - fy * s * v.halfW, py + fx * s * v.halfW)) return false;
+  tmpV.length = 0;
+  g.vehicleGrid.queryRadius(px, py, v.halfW + 4 * M, tmpV);
+  for (const o of tmpV) {
+    if (o === v || o.id === scan.id || !o.alive || (o.level !== v.level && !g.world.decks.joined(o, v)) || Math.abs(o.speed) > 1 * M) continue;
+    const dx = o.x - px,
+      dy = o.y - py;
+    const cos = Math.abs(Math.cos(o.angle) * fx + Math.sin(o.angle) * fy),
+      sin = Math.abs(Math.sin(o.angle) * fx - Math.cos(o.angle) * fy);
+    if (Math.abs(-dx * fy + dy * fx) < v.halfW + o.halfL * sin + o.halfW * cos && Math.abs(dx * fx + dy * fy) < v.halfL + o.halfL * cos + o.halfW * sin) return false;
+  }
+  return true;
+}
+
+/**
  * Steer round whatever is in the way ahead (a person, a car no player drives; with `players`, a
- * player's car too), never slower than a crawl: the speed it may go.
+ * player's car too), never slower than a crawl: the speed it may go. Someone who will move on
+ * gets a nudge of the wheel. A car that stands with nobody at its wheel (parked, left, a wreck)
+ * is gone round: a side picked once for it (the side its way lies on and the carriageway is,
+ * where there is room; else the nearer), the wheel over until its nose points clear, no faster
+ * than it can steer clear in the room it has; too near for that, it backs off first (`unstick`,
+ * which every caller runs after this, does the backing).
  */
 export function weave(v: Vehicle, g: Game, want: number, players = false): number {
-  const allowed = scanAhead(v, g, 6 * M + Math.max(0, v.speed) * 0.6, scan);
-  if (scan.blocker !== 0 && (players || !scan.isPlayer) && allowed < want) {
+  const b = v.brain!;
+  // where its way lies: the wheel as its route has just set it
+  const way = v.input.steer;
+  const allowed = scanAhead(v, g, 6 * M + Math.max(0, v.speed) * 0.6, scan, (ROUND.gap + ROUND.band) * M);
+  const standing = scan.blocker === 1 && scan.inert && !scan.towed;
+  // (one that will move on is in its way only as near its side as anyone's lane is)
+  const inWay = scan.blocker !== 0 && (players || !scan.isPlayer) && allowed < want && (standing || scan.blocker === 2 || Math.abs(scan.side) <= v.halfW + scan.halfW + 0.3 * M);
+  if (!inWay || !standing) {
+    // beside the one it went round still: not in across its nose until its tail is past
+    if (b.dodge !== 0 && g.time < b.dodgeTill) v.input.steer = b.dodge < 0 ? Math.min(way, 0) : Math.max(way, 0);
+    else b.dodge = b.blockedBy = 0;
+    if (!inWay) return want;
     const dodge = scan.side >= 0 ? -1 : 1;
     v.input.steer = clamp(v.input.steer + dodge * 0.9, -1, 1);
     return Math.max(Math.min(want, allowed + 9 * M), scan.blocker === 2 ? 3 * M : 6 * M);
   }
-  return want;
+  const clear = v.halfW + scan.halfW + ROUND.gap * M;
+  if (b.blockedBy !== scan.id || b.dodge === 0) {
+    const fx = Math.cos(v.angle),
+      fy = Math.sin(v.angle);
+    const cost = (s: number): number => {
+      let c = clear + s * scan.side;
+      if (s * way < 0) c += ROUND.against * M * Math.abs(way);
+      if (g.world.roadClearance(scan.x - fy * s * clear, scan.y + fx * s * clear, 10 * M, (r) => r.drivable) > 0) c += ROUND.offRoad * M;
+      return roomBeside(v, g, s, clear) ? c : c + 1000 * M;
+    };
+    b.blockedBy = scan.id;
+    b.dodge = cost(-1) <= cost(1) ? -1 : 1;
+  }
+  const s = b.dodge;
+  b.dodgeTill = g.time + clamp((scan.ahead + scan.halfL + v.halfL) / Math.max(Math.abs(v.speed), 2 * M), 0.2, ROUND.keep);
+  // how far aside its nose still has to point, and the room it has before the car for that
+  const shift = clear + s * scan.side;
+  if (shift <= 0) {
+    // it points clear of it: on, and not in towards it
+    v.input.steer = s < 0 ? Math.min(way, 0) : Math.max(way, 0);
+    return want;
+  }
+  const room = scan.ahead - v.halfL - scan.halfL;
+  // the wheel over until its nose points clear, and a little more: harder the less room there is
+  v.input.steer = clamp(s * Math.atan2(shift + ROUND.band * 0.5 * M, Math.max(room, 1 * M)) * ROUND.steer, -1, 1);
+  // too near to steer clear: back off first, the wheel the other way
+  if (room < Math.sqrt(shift * Math.max(0, 2 * ROUND.turn * M - shift)) * 0.8 && b.reversing <= 0) b.reversing = ROUND.back;
+  const clearIn = Math.sqrt((2 * shift) / (ROUND.lat * M));
+  return Math.max(Math.min(want, allowed + 9 * M, Math.max(0, room) / clearIn), ROUND.crawl * M);
 }

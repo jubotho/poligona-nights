@@ -10,6 +10,7 @@ import { Game } from '../src/Game';
 import { sendCar } from '../src/systems/Errands';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
+import type { Vehicle } from '../src/entities/Vehicle';
 import type { NavNode } from '../src/world/NavGraph';
 import { WorldMap } from '../src/world/WorldMap';
 
@@ -137,6 +138,68 @@ describe('a car sent on an errand', () => {
       me.input.endFrame();
     }
     expect({ state: v.brain!.state, there: dist(v.x, v.y, goal.x, goal.y) < 10 * M, soon: t / 60 < 20 }).toEqual({ state: 'deployed', there: true, soon: true });
+  });
+
+  // what stood in its way and what became of the two: knocks to the errand's car, how far the other was shoved (m)
+  const past = (g: Game, me: ReturnType<Game['addSlot']>, v: Vehicle, parked: Vehicle, secs: number): { arrived: boolean; secs: number; knocks: number; shoved: number } => {
+    const at = { x: parked.x, y: parked.y };
+    let t = 0, knocks = 0;
+    for (; t < secs * 60 && v.brain!.state !== 'deployed'; t++) {
+      for (const o of g.vehicles) if (o !== v && o !== parked) o.alive = false;
+      const health = v.health;
+      g.step(1 / 60);
+      me.input.endFrame();
+      if (v.health < health) knocks++;
+    }
+    return { arrived: v.brain!.state === 'deployed', secs: Math.round(t / 60), knocks, shoved: +(dist(parked.x, parked.y, at.x, at.y) / M).toFixed(1) };
+  };
+
+  it('goes round a car parked in its lane on a narrow street, without a knock', () => {
+    const lm = world.findLandmark('кв. Полигона')!;
+    // a two-way street of one lane each way, under 7 m from kerb to kerb, straight for 80 m
+    const e = world.nav.nearestEdge(lm.x, lm.y, 900 * M, (o) => o.from.core && o.to.core && o.traffic && !o.road.oneway && o.road.level === 0 && o.road.width < 7 * M && o.length > 80 * M)!.edge;
+    const on = (along: number, right: number): { x: number; y: number } => ({ x: e.from.x + (e.dirX * along - e.dirY * right) * M, y: e.from.y + (e.dirY * along + e.dirX * right) * M });
+    const yaw = Math.atan2(e.dirY, e.dirX);
+    // by the kerb, half on the carriageway; right where the errand drives; and askew, its tail out in the lane
+    for (const [right, askew] of [[2.5, 0], [1.5, 0], [1.5, 0.5], [2.5, 0.5]] as const) {
+      const g = new Game(world, new AudioSynth(), 11);
+      const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+      me.state = 'playing';
+      const from = on(6, 1.2);
+      const v = g.spawnVehicle('taxi', from.x, from.y, yaw, { tag: 'taxi', owner: me.id });
+      for (const o of g.vehicles) if (o !== v) o.alive = false;
+      const spot = on(40, right);
+      const parked = g.spawnVehicle('golf', spot.x, spot.y, yaw + askew);
+      parked.parked = true;
+      parked.persistent = true;
+      me.player.place(from.x - e.dirX * 20 * M, from.y - e.dirY * 20 * M, 0);
+      sendCar(v, e.to.x, e.to.y, 0.8);
+      v.brain!.path = [e.from, e.to];
+      v.brain!.pathI = 1;
+      // (it takes 7 s; backing off and trying again, far longer)
+      expect({ right, askew, ...past(g, me, v, parked, 30) }).toEqual({ right, askew, arrived: true, secs: expect.any(Number), knocks: 0, shoved: 0 });
+      expect(v.health).toBe(v.def.health);
+    }
+  });
+
+  it('a car parked under its nose, its way off to the left: it backs off and goes round on that side, never shoving it along', () => {
+    const g = new Game(world, new AudioSynth(), 12);
+    const me = g.addSlot({ input: new InputManager(null), audio: new AudioSynth() });
+    me.state = 'playing';
+    const at = openSpot();
+    const v = g.spawnVehicle('taxi', at.x, at.y, 0, { tag: 'taxi', owner: me.id });
+    for (const o of g.vehicles) if (o !== v) o.alive = false;
+    // 0.3 m of room before it, its middle a little to the left of the taxi's nose
+    const parked = g.spawnVehicle('golf', at.x + v.halfL + 2.4 * M, at.y - 0.3 * M, 0.3);
+    parked.parked = true;
+    parked.persistent = true;
+    me.player.place(at.x, at.y + 30 * M, 0);
+    // its way: sharp left 30 m, then on (as a taxi called to a kerb that has to turn off at once)
+    const goal = { x: at.x + 20 * M, y: at.y - 36 * M };
+    sendCar(v, goal.x, goal.y, 0.8);
+    v.brain!.path = [{ x: at.x - 6 * M, y: at.y, core: true }, { x: at.x + 20 * M, y: at.y - 30 * M, core: true }] as unknown as NavNode[];
+    v.brain!.pathI = 1;
+    expect(past(g, me, v, parked, 30)).toEqual({ arrived: true, secs: expect.any(Number), knocks: 0, shoved: 0 });
   });
 
   it('waiting at a race\'s start with its way behind it, it lines up meanwhile and is off along it', () => {

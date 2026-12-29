@@ -72,7 +72,14 @@ export interface VehicleBrain {
   /** Getting past a slower car (`pace.overtake`): seconds before it may change lanes again, and how far it rides over the line to the next lane, 0..1. */
   pass: number;
   split: number;
+  /**
+   * Going round what stands in its way (`weave` in `systems/VehicleAI.ts`): what (a vehicle's id,
+   * -1 a person, 0 nothing), on which side it passes it (-1 on its left, 1 on its right), and
+   * until when it keeps to that side (`g.time`, s).
+   */
   blockedBy: number;
+  dodge: number;
+  dodgeTill: number;
   /** On its rounds: where it stops next (`systems/Rounds.ts`); null for everyone else. */
   round: RoundState | null;
   /** A learner at the wheel (`systems/Learners.ts`); null for everyone else. */
@@ -122,7 +129,7 @@ export interface Dent {
 export function makeBrain(kind: VehicleBrain['kind'], faction: VehicleBrain['faction'] = 'civ'): VehicleBrain {
   return {
     kind, faction, edge: null, next: null, lane: 0, cruise: 1, path: [], pathI: 0, repath: 0, state: 'drive',
-    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0, round: null, learner: null,
+    crewOut: [], crewLeft: 0, deployTimer: 0, call: 0, target: 0, goalX: 0, goalY: 0, pace: 1, lineUp: false, stuck: 0, reversing: 0, waiting: 0, honk: 0, panic: 0, aside: 0, pass: 0, split: 0, blockedBy: 0, dodge: 0, dodgeTill: 0, round: null, learner: null,
   };
 }
 

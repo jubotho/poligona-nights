@@ -20,11 +20,6 @@
   never empties still meets one in the end; the map kept as numbers in typed arrays
   would make it short. Nothing that moves buffers belongs in the world's process: the
   tiles, the places and the map are answered by one of their own (`server/files.ts`).
-- **A car driven for a quest does not get past a parked car in its lane.** On a narrow street
-  the taxi of a `FOLLOW` step that meets a parked car standing in its lane backs off and knocks
-  into it again and again, losing health until it is a wreck, which loses the job for the
-  player (seen in `smoke`, seed 1, by кв. Полигона; its step takes parked cars away round the
-  taxi until this is put right in `systems/VehicleAI.ts`).
 - **Other players' cars run on the controls last told** (`net/Prediction.ts`): a sudden
   turn of theirs is seen a round trip late, as a glide.
 - **A replay plays derived inputs, not the commands.** `Prediction` keeps what
