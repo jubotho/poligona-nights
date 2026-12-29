@@ -66,6 +66,17 @@ export class WantedSystem {
     return false;
   }
 
+  /**
+   * The suspect went where nobody could follow with their eyes (the line between phone booths):
+   * the law has them where it last saw them, and looks there.
+   */
+  vanished(): void {
+    this.seen = false;
+    // (a whole look-round from now: what an officer saw a moment ago is not where they are)
+    this.senseTimer = 0.2;
+    this.grace = Math.max(this.grace, 2);
+  }
+
   report(crime: string, x: number, y: number): void {
     const def = CRIMES[crime];
     const s = this.s;

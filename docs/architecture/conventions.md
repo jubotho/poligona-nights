@@ -143,6 +143,23 @@
   worked out in one place and only drawn by the view: its lamp, its sign on both maps. A
   booth whose place the map does not hold and that names no `fallback` is not there
   (`boothsOn`), and its missions are not played.
+- **The line goes between a player's own booths** (`game/Line.ts`, `slot.line`; `LINE` in
+  `src/data/booths.ts`). At a booth of theirs with another to go to, the interact key opens
+  the line's card: a conversation made while the game runs, so the shared world and a finger
+  have it as any other, a row for each other booth of theirs (in the world's order, each
+  keeping its place: one they cannot pay for stays, greyed) and one for the booth's own
+  phone, the first and by the mission's name when it rings. The line then dials for
+  `LINE.seconds` with the player at the phone, and only then takes the fare and puts them in
+  front of the other booth, on foot: a step past `LINE.reach`, a car, ice, a mission of the
+  story begun (`Line.busy`), an arrest or the key again hangs up, and nothing is paid. The
+  law is left where it last saw them (`WantedSystem.vanished`): the stars go with the player,
+  the patrols do not. When the story's next mission rings at another booth than the last, the
+  player is told once (`Interaction.updatePhones`); the way there is the GPS's. Which booths there are to go to follows from the missions done, as owning one
+  does: nothing of the line is saved, and a jump under way is not kept across a visit. The
+  map over the card is only drawn (`render/hud/LineMap.ts`): it reads the card's rows
+  (`Line.rows`) and a press on a booth is the press of its row (`ui.choiceMarks`, for any
+  conversation whose answers are also places on screen). A browser is told the dialling line
+  in its own row (`Me.jump`).
 - **The map is baked, in cells.** The world is built once, by the bake: `new
   WorldMap(parseOsm(…))` joins the road islands and lays the parking and the lamps, and
   `npm run bake-map` cuts the result into cells (`world/MapData.ts`). The game reads only

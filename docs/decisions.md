@@ -41,11 +41,11 @@ Claude's plan, which the owner took whole but for the villain ("със всич�
   played before has theirs at once.
 - Every main mission goes the same way: the pager says where the next phone rings, the first time
   the player drives there, afterwards they can jump.
-- The jump (not built yet): 5 seconds, the first 3.5 standing still at the phone (an arrest on
-  foot takes 1.6 s, so the police have a real chance), $200 taken only as it happens, on foot
-  only (the car stays), picked on the map among one's own booths, with a list of their names
-  beside it for a finger on a small screen. While a mission is played the line is busy. With
-  stars it is allowed: that is the gamble.
+- The jump: 5 seconds at the phone (an arrest on foot takes 1.6 s, so the police have a real
+  chance; as built, all five are spent within three metres of the booth, and a step further
+  hangs up), $200 taken only as it happens, on foot only (the car stays), picked on the map
+  among one's own booths, with a list of their names under it for a finger on a small screen.
+  While a mission is played the line is busy. With stars it is allowed: that is the gamble.
 - The three older missions of Poligona join the main line in place of staying beside it, and
   the story leaves its district, which replaces **The story stays in its district** for the
   missions to come (the airport's was the one exception); that rule is rewritten in conventions
@@ -54,6 +54,20 @@ Claude's plan, which the owner took whole but for the villain ("със всич�
   his idea.
 - The look and the sound are our own in that spirit: falling green Cyrillic, not a copy.
 The stages are in the roadmap (*The Line*). Stage 1, the booths as places, is in: `src/data/booths.ts`.
+
+**The jump between booths goes straight into `main`.** (owner) "давай втора стъпка, но направо в
+мейн": stage 2 of the plan above, a change to the shared world, is merged into `main` without a
+turn on `multiplayer` first. It is `game/Line.ts` (`LINE` in `src/data/booths.ts`). With one booth
+there is nowhere to jump, so the part of stage 4 that the owner asked for from the start comes with
+it: the airport has its booth, by the small planes, and mission 2 rings there, thirty metres from
+the plane it is about (a minute to get in, where it was five to drive across town). This ends
+**Mission 2 rings by the Zora eye hospital** (2026-12-21, below). A mission of the daily paper,
+which starts by itself and is always there to go back to, does not make the line busy: only a
+mission of the story or a street job does. A booth of one's own that rings has both on its card,
+the mission first: the district's booth rings through missions 3 to 5, and the line must go from
+it all the while. Whoever jumps with stars keeps them, and the patrols are left looking where the
+phone is: that is what the gamble of five seconds at the phone buys. Still to come in stage 3:
+the look and the sound.
 
 **A home of one's own, with a safe; built a step at a time.** (owner) "помисли как да направим собствено
 жилище, което да може да се реконструира, ремонтира като при много други игри: конфигурируемо, с

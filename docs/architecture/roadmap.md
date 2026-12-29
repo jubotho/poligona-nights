@@ -9,15 +9,13 @@
   branch `multiplayer` (tried on mp.poligona.net) for the owner's own review, and is
   merged into `main` when the owner says it works.
 - **The Line: travel between phone booths, and a story that leaves the district** (the owner's
-  plan of 2026-12-29, in stages, each its own merge; the booths themselves are in). Next: (2)
-  the jump: from a booth of one's own to another of one's own, picked on the map, on foot only,
-  5 seconds of which the first 3.5 stand still and can end in an arrest, $200 taken as the
-  jump happens, the line busy during a mission; a change to the shared world, so through
-  `multiplayer` first; a browser holds only the map round its player, so the jump is also when
-  the cells and the city round the other booth load. (3) Its look and sound: green falling
-  letters of our own (Cyrillic), the hero taken apart and put together, a flight along the
-  real streets between the two booths drawn as wire. (4) Mission 2 rings on a booth at the
-  airport, reached by road the first time. (5) New missions, each ringing on a booth in a
+  plan of 2026-12-29, in stages, each its own merge). In: the booths, the jump between two of
+  one's own (`game/Line.ts`), and the airport's booth with mission 2 on it. Next: (3) the
+  jump's look and sound: green falling letters of our own (Cyrillic), the hero taken apart and
+  put together, a flight along the real streets between the two booths drawn as wire; the
+  five seconds at the phone are when it plays, and a browser is told them (`Me.jump`), so it
+  is the view's work alone; the cells and the city round the other booth load as the player
+  comes out, which the flight can cover. (5) New missions, each ringing on a booth in a
   neighbouring part of town (Дружба, Младост 1 and 2), each showing something the game can do
   (the tow truck's crane, a photo, the fire engine's cannon) and each with a choice. (6) An
   ending that depends on those choices. The story's villain is open: the owner has one bigger

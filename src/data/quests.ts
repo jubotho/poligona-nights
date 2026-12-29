@@ -347,7 +347,7 @@ const STASH_SPOT: AnchorSpec = { kind: 'near', of: KIRO_YARD, dist: 12, bearing:
 const STOYAN_GARAGE: AnchorSpec = { kind: 'road', name: 'Проф. Петър Мутафчиев', t: 0.6, snap: 'curb', fallback: rel(0.35, 0.42, 'curb') };
 const PRINT_WORKS: AnchorSpec = { kind: 'landmark', name: 'Печатница на БНБ', snap: 'curb', fallback: rel(0.84, 0.86, 'curb') };
 const CASH_CENTRE: AnchorSpec = { kind: 'landmark', name: 'Касов център на БНБ', snap: 'yard', fallback: rel(0.82, 0.76, 'yard') };
-// mission 2 starts at Sofia airport: a place only the city's map holds (`needs`)
+// mission 2 is played at Sofia airport, where its booth is too: a place only the city's map holds (`needs`)
 const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron', snap: 'none' };
 const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
 const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
@@ -388,15 +388,17 @@ export const QUESTS: StoryQuestDef[] = [
     title: 'Самолетът на Бетона',
     tagline: 'Частен самолет, малко време и цял квартал, който гледа нагоре.',
     giver: 'andy',
-    booth: 'poligona',
+    // it rings at the airport: the first time the player drives there, and with it done the
+    // booth is theirs, the second of the line
+    booth: 'airport',
     requires: ['tsarigradsko_boost'],
     needs: [JET_STAND],
     reward: 2500,
     offer: 'offer_jet',
     steps: [
       {
-        type: 'STEAL_VEHICLE', tag: 'vip_jet', at: JET_STAND, within: 330,
-        text: 'Стигни до частния самолет на Бетона на летището и се качи, преди той да дойде — {time}',
+        type: 'STEAL_VEHICLE', tag: 'vip_jet', at: JET_STAND, within: 60,
+        text: 'Качи се в черния самолет на Бетона до кабината, преди той да дойде — {time}',
         onStart: [
           { do: 'spawnVehicle', tag: 'vip_jet', vehicle: 'pc12', at: JET_STAND, color: '#23262c' },
           { do: 'spawnVehicle', tag: 'escort', vehicle: 'gangcar', at: ESCORT_SPOT },
@@ -434,7 +436,11 @@ export const QUESTS: StoryQuestDef[] = [
           { do: 'message', from: 'dispatch', text: 'До всички екипи: паднал частен самолет, празен. Пострадали няма. Търсим пилота, скочил е с парашут.' },
         ],
       },
-      { type: 'LOSE_WANTED_LEVEL', text: 'Изчезни и ти — изгуби полицията' },
+      {
+        type: 'LOSE_WANTED_LEVEL', text: 'Изчезни и ти — изгуби полицията',
+        // the airport's booth is theirs with this: the line between the two opens (game/Line.ts)
+        onDone: [{ do: 'message', from: 'mira', text: 'Тук е Мира. Кабината на летището е твоя, както онази в Полигона. Вдигаш слушалката на едната и след пет секунди си на другата. Двеста долара на скок: жиците не се плащат сами.' }],
+      },
     ],
     completeText: 'Самолетът на Бетона е пепел, а той си стои на летището с куфарите. Видя ли квартала отгоре? Това е само началото: Бетона още иска площадката ни.',
     failText: 'Бетона излетя за Дубай. Анди мълчи в слушалката.',

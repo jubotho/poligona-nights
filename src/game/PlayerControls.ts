@@ -295,7 +295,8 @@ export class PlayerControls {
     if (digit) {
       if (this.intend({ do: 'choose', i: digit - 1 })) s.audio.uiSelect();
     } else if (m.pressed) {
-      const picked = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+      const row = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+      const picked = row >= 0 ? row : s.ui.choiceMarks.find((k) => hitRect(k.rect, m.x, m.y))?.i ?? -1;
       if (picked >= 0) {
         if (this.intend({ do: 'choose', i: picked })) s.audio.uiSelect();
       } else this.intend({ do: 'advance' });
@@ -303,7 +304,8 @@ export class PlayerControls {
       // the key that opened the shop (or a thing's panel) closes it: goodbye is the last answer
       this.intend({ do: 'choose', i: d.choices.length - 1 });
     } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) this.intend({ do: 'advance' });
-    d.hover = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+    const over = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));
+    d.hover = over >= 0 ? over : s.ui.choiceMarks.find((k) => hitRect(k.rect, m.x, m.y))?.i ?? -1;
     inp.consumeClick();
   }
 

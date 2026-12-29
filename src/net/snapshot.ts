@@ -223,6 +223,7 @@ export class Snapshots {
       frost: [iceCode(h.frost), r3(h.frost.immune)],
       arms: [s.arsenal.held, s.arsenal.load],
       ...(s.tagTeam ? { tag: g.freezeTag.score(s.id)! } : {}),
+      ...(s.line.jump ? { jump: [s.line.jump.from, s.line.jump.to, r3(s.line.jump.t)] as [string, string, number] } : {}),
       ...(s.eating.active.length ? { ate: s.eating.active.map((a): [string, number] => [a.id, Math.max(0.1, r1(a.left))]) } : {}),
       indoor: h.indoor,
       down: [s.life.downKind, r3(s.life.respawnTimer)],

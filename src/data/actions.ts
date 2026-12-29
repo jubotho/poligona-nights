@@ -60,6 +60,13 @@ export type Action =
   | { do: 'repairVehicle' }
   | { do: 'heal'; amount: number }
   /**
+   * The line between phone booths (`game/Line.ts`): `lineDial` starts the jump from the booth the
+   * player stands at to their booth `to`; `lineMissions` asks that booth for its missions in place
+   * of a jump.
+   */
+  | { do: 'lineDial'; to: string }
+  | { do: 'lineMissions' }
+  /**
    * Money from the player's pocket into the safe of their home (`game/Home.ts`), where no fine
    * and no bill reaches it: as much of `amount` as they hold. `safeTake`: back out of the safe.
    */
