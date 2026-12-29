@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { AudioSynth } from '../src/core/AudioSynth';
 import { InputManager } from '../src/core/InputManager';
 import { M, dist } from '../src/core/math';
-import { LINE } from '../src/data/booths';
+import { LINE, LINE_LOOK } from '../src/data/booths';
 import type { StoryQuestDef } from '../src/data/quests';
 import { TEXT } from '../src/data/text';
 import type { Booth } from '../src/entities/Entity';
 import { Game } from '../src/Game';
 import { playIntent } from '../src/game/Intents';
 import type { Intent } from '../src/game/Intents';
-import { LINE_CARD } from '../src/game/Line';
+import { LINE_CARD, lineLevels } from '../src/game/Line';
 import type { Slot } from '../src/game/Slot';
 import type { NetClient } from '../src/net/NetClient';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
@@ -307,6 +307,99 @@ describe('the line between phone booths', () => {
   });
 });
 
+describe('how the jump looks', () => {
+  it('its parts come in their order within the line\'s five seconds, and the letters are our own', () => {
+    const L = LINE_LOOK;
+    expect(L.rain).toBeGreaterThan(0);
+    expect(L.apart[0]).toBeLessThan(L.apart[1]);
+    expect(L.apart[1]).toBeLessThanOrEqual(L.flight);
+    expect(L.flight).toBeLessThan(LINE.seconds - 1);
+    // Bulgarian capitals and the digits of a dial, each once
+    expect(L.glyphs).toMatch(/^[А-ЪЬЮЯ0-9]+$/);
+    expect(new Set(L.glyphs).size).toBe(L.glyphs.length);
+    const at = (t: number) => lineLevels({ from: 'a', to: 'b', t, out: -1, drop: -1, heard: t });
+    expect(at(0)).toMatchObject({ rain: 0, apart: 0, flying: false, flash: 0 });
+    expect(at(L.rain).rain).toBe(1);
+    expect(at(L.apart[1])).toMatchObject({ apart: 1, flying: false });
+    expect(at(L.flight)).toMatchObject({ flying: true, along: 0 });
+    expect(at(LINE.seconds)).toMatchObject({ flying: true, along: 1 });
+    // (a browser waits for the server's word a moment longer: the flight holds at its end)
+    expect(at(LINE.seconds + 1)).toMatchObject({ flying: true, along: 1 });
+    for (let t = 0, was = at(0); t <= LINE.seconds; t += 0.05) {
+      const now = at(t);
+      expect(now.rain).toBeGreaterThanOrEqual(was.rain);
+      expect(now.apart).toBeGreaterThanOrEqual(was.apart);
+      expect(now.along).toBeGreaterThanOrEqual(was.along);
+      was = now;
+    }
+    // coming out: a flash, the player put together, the rain gone by the end
+    const out = (o: number) => lineLevels({ from: 'a', to: 'b', t: LINE.seconds, out: o, drop: -1, heard: 0 });
+    expect(out(0)).toMatchObject({ flying: false, apart: 1, flash: 1, rain: 1 });
+    expect(out(L.out)).toMatchObject({ flying: false, apart: 0, flash: 0, rain: 0 });
+    // hung up: all of it goes, the flight at once
+    const drop = lineLevels({ from: 'a', to: 'b', t: L.flight + 0.5, out: -1, drop: L.drop, heard: 0 });
+    expect(drop).toMatchObject({ flying: false, rain: 0, apart: 0 });
+  });
+
+  it('its clock runs with the dial, turns to coming out at the other booth, and ends; a line hung up fades', () => {
+    const { g, me, far } = play(2);
+    expect(me.line.look).toBeNull();
+    expect(me.line.unseen(0)).toBe(false);
+    pick(g, me, 0);
+    run(g, 1);
+    expect(me.line.look).toMatchObject({ to: 'far', out: -1, drop: -1 });
+    expect(me.line.look!.t).toBeCloseTo(me.line.jump!.t, 5);
+    run(g, LINE_LOOK.flight - 1 + 0.2);
+    // nothing of them is drawn while the screen is the flight
+    expect(lineLevels(me.line.look!).flying).toBe(true);
+    for (const time of [0, 0.31, 0.77]) expect(me.line.unseen(time)).toBe(true);
+    run(g, LINE.seconds - LINE_LOOK.flight);
+    expect(me.line.jump).toBeNull();
+    expect(dist(me.player.x, me.player.y, far.x, far.y) / M).toBeLessThan(LINE.out + 2);
+    expect(me.line.look!.out).toBeGreaterThanOrEqual(0);
+    run(g, LINE_LOOK.out + 0.2);
+    expect(me.line.look).toBeNull();
+    expect(me.line.unseen(0.5)).toBe(false);
+    // hung up half way: no coming out, gone in a moment
+    pick(g, me, 0);
+    run(g, 2);
+    playIntent(me, { do: 'interact' });
+    g.step(1 / 60);
+    g.step(1 / 60);
+    expect(me.line.look).toMatchObject({ out: -1 });
+    expect(me.line.look!.drop).toBeGreaterThanOrEqual(0);
+    run(g, LINE_LOOK.drop + 0.2);
+    expect(me.line.look).toBeNull();
+  });
+
+  it('its clock never runs back while a card slows the game, and a step or two from the other booth is still coming out', () => {
+    const { g, me, home, far } = play(2);
+    pick(g, me, 0);
+    run(g, 0.5);
+    // a card opens by itself (a sight's): alone, the game goes a tenth as fast under it
+    me.dialog.start(g.story[0]!.offer);
+    for (let i = 0, was = me.line.look!.t; i < 240; i++) {
+      g.step(1 / 60);
+      expect(me.line.look!.t).toBeGreaterThanOrEqual(was);
+      was = me.line.look!.t;
+    }
+    expect(me.line.jump!.t).toBeLessThan(1.2);
+    expect(me.line.look!.t - me.line.jump!.t).toBeLessThan(0.35);
+    me.dialog.end();
+    // what a browser sees when its player was put down a few metres off the booth: out, not a line dropped
+    me.line.jump = null;
+    me.line.look = { from: home.id, to: far.id, t: LINE.seconds, out: -1, drop: -1, heard: LINE.seconds };
+    me.player.place(far.x + 6 * M, far.y, 0);
+    me.line.present(1 / 60);
+    expect(me.line.look).toMatchObject({ out: 0, drop: -1 });
+    // and back where they dialled from: the line dropped
+    me.line.look = { from: home.id, to: far.id, t: LINE.seconds, out: -1, drop: -1, heard: LINE.seconds };
+    me.player.place(home.x + 2 * M, home.y, 0);
+    me.line.present(1 / 60);
+    expect(me.line.look).toMatchObject({ out: -1, drop: 0 });
+  });
+});
+
 describe('the line in the shared world', () => {
   it('the server dials and moves the player; their browser is told the card, the countdown and where they came out', () => {
     const g = new Game(world, new AudioSynth(), 9);
@@ -362,6 +455,21 @@ describe('the line in the shared world', () => {
     expect(me.line.open).toBe(false);
     expect(me.line.jump).toMatchObject({ from: home.id, to: 'far' });
     expect(me.interaction.prompt).toBe(TEXT.line.dialling('Далече', LINE.seconds));
+    // the look is this page's own, from what it was told
+    expect(me.line.look).toMatchObject({ from: home.id, to: 'far', out: -1 });
+    // the server says nothing for a second: the look runs on, and never back
+    for (let i = 0, was = me.line.look!.t; i < 60; i++) {
+      client.step(1 / 60);
+      expect(me.line.look!.t).toBeGreaterThan(was);
+      was = me.line.look!.t;
+    }
+    expect(me.line.look!.t).toBeGreaterThan(me.line.jump!.t + 0.9);
+    // its words again: held where it is until the line's own time comes up, not turned back
+    for (let i = 0, was = me.line.look!.t; i < 30; i++) {
+      turn();
+      expect(me.line.look!.t).toBeGreaterThanOrEqual(was);
+      was = me.line.look!.t;
+    }
     // (what she earns meanwhile by being in the city is not the line's: the fare is told by the step it is taken in)
     let held = her.player.cash,
       paid = 0;
@@ -373,6 +481,8 @@ describe('the line in the shared world', () => {
     expect(her.line.jump).toBeNull();
     expect(dist(her.player.x, her.player.y, far.x, far.y) / M).toBeLessThan(LINE.out + 2);
     expect(paid).toBe(LINE.fare);
+    // (coming out lasts longer than the half second run past the jump: it is still on, and it is not a line dropped)
+    expect(me.line.look?.out).toBeGreaterThanOrEqual(0);
     // and so in her browser: put there at once, not glided across the district
     expect(me.line.jump).toBeNull();
     expect(dist(me.player.x, me.player.y, far.x, far.y) / M).toBeLessThan(LINE.out + 2);

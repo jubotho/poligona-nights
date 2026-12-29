@@ -53,6 +53,9 @@ export class Presentation {
     let ring = 0;
     if (!s.dialog.active) for (const ph of s.g.booths) if (s.interaction.rings.has(ph.id)) ring = Math.max(ring, clamp01(1 - dist(ph.x, ph.y, f.x, f.y) / (42 * M)));
     a.setPhoneRing(ring * ring);
+    // the line: its tones as it dials, the rush of the flight (the look's own clock: `Line.look`)
+    const line = s.line.look;
+    a.setLine(line && line.out < 0 && line.drop < 0 ? line.t : -1);
     const siren = this.siren(f.x, f.y);
     a.setSiren(siren.level, siren.id);
     a.setWater(this.water(f.x, f.y));

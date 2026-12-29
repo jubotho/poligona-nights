@@ -1,5 +1,5 @@
-import { M, dist } from '../core/math';
-import { BOOTH, LINE } from '../data/booths';
+import { M, clamp01, dist, smoothstep } from '../core/math';
+import { BOOTH, LINE, LINE_LOOK } from '../data/booths';
 import type { DialogChoice, DialogTree } from '../data/dialogs';
 import { TEXT } from '../data/text';
 import type { Booth } from '../entities/Entity';
@@ -13,6 +13,56 @@ export interface LineJump {
   from: string;
   to: string;
   t: number;
+}
+
+/**
+ * What of a jump is to be seen and heard now: the line's own clock as this page shows it (it runs
+ * on between the server's words), then either coming out at the other booth or the line dropped.
+ */
+export interface LineShow {
+  from: string;
+  to: string;
+  /** Seconds since the line began to dial. */
+  t: number;
+  /** Seconds since the player came out at the other booth (-1: not yet). */
+  out: number;
+  /** Seconds since the line was hung up (-1: it was not). */
+  drop: number;
+  /** The line's own seconds as last told (`jump.t`): the clock is put right only by a new word. */
+  heard: number;
+}
+
+/** How far the look's clock may run ahead of the line's as last told, and how far behind it may fall before it is put there (s). */
+const LOOK_SLACK = 0.3;
+
+/** How much of each part of the jump's look there is now (0..1 each), by `LINE_LOOK`. */
+export interface LineLevels {
+  /** The green letters that fall over the picture. */
+  rain: number;
+  /** The player taken apart into letters: 1 is nothing left of them. */
+  apart: number;
+  /** The flight over the streets fills the screen, and how far along it is. */
+  flying: boolean;
+  along: number;
+  /** The white of coming out. */
+  flash: number;
+}
+
+export function lineLevels(s: LineShow): LineLevels {
+  const L = LINE_LOOK;
+  if (s.out >= 0) {
+    const k = clamp01(s.out / L.out);
+    return { rain: 1 - k, apart: 1 - smoothstep(clamp01(k / 0.7)), flying: false, along: 1, flash: clamp01(1 - s.out / (L.out * 0.3)) };
+  }
+  const live = s.drop >= 0 ? 1 - clamp01(s.drop / L.drop) : 1;
+  const flying = s.t >= L.flight && s.drop < 0;
+  return {
+    rain: smoothstep(clamp01(s.t / L.rain)) * live,
+    apart: smoothstep(clamp01((s.t - L.apart[0]) / (L.apart[1] - L.apart[0]))) * live,
+    flying,
+    along: flying ? smoothstep(clamp01((s.t - L.flight) / (LINE.seconds - L.flight))) : 0,
+    flash: 0,
+  };
 }
 
 /** A booth on the line's card that can be gone to now, and which answer goes to it. */
@@ -36,6 +86,8 @@ export interface LineRow {
  */
 export class Line {
   jump: LineJump | null = null;
+  /** What of the jump is to be seen and heard now (`present`); nothing of it changes the simulation. */
+  look: LineShow | null = null;
   /** The booth the card was opened at. */
   private at: Booth | null = null;
   /** That booth was asked for its missions on the card: it is answered once the card is shut. */
@@ -52,6 +104,7 @@ export class Line {
 
   reset(): void {
     this.jump = null;
+    this.look = null;
     this.at = null;
     this.missions = false;
     this.mine = null;
@@ -173,7 +226,6 @@ export class Line {
       return false;
     }
     this.jump = { from: from.id, to: end.id, t: 0 };
-    s.audio.pager();
     return true;
   }
 
@@ -197,6 +249,58 @@ export class Line {
     this.jump = null;
     this.s.messages.notify(why, color);
     this.s.audio.click();
+  }
+
+  /**
+   * Each step of a page that shows this player (alone, or a browser of the shared world, which is
+   * told only `jump`): the look's clock. It runs by itself between the server's words, and a new
+   * word puts it right when they differ by much (it never runs back); with the jump over it is
+   * coming out, if the player is at the other booth, or the line dropped.
+   */
+  present(dt: number): void {
+    const j = this.jump;
+    let w = this.look;
+    if (j) {
+      if (!w || w.out >= 0 || w.drop >= 0 || w.from !== j.from || w.to !== j.to) {
+        this.look = { from: j.from, to: j.to, t: j.t, out: -1, drop: -1, heard: j.t };
+        return;
+      }
+      // on by itself; a new word of the line's own time holds it back or brings it up, never turns it back
+      const was = w.t;
+      w.t += dt;
+      if (j.t !== w.heard) {
+        w.heard = j.t;
+        if (w.t > j.t + LOOK_SLACK) w.t = Math.max(was, j.t + LOOK_SLACK);
+        else if (w.t < j.t - LOOK_SLACK) w.t = j.t;
+      }
+      return;
+    }
+    if (!w) return;
+    if (w.out < 0 && w.drop < 0) {
+      // out at the other booth, if that is the one they are nearer to now (a step or two from it counts)
+      const to = this.booth(w.to),
+        from = this.booth(w.from);
+      const p = this.s.player;
+      if (to && dist(to.x, to.y, p.x, p.y) < (from ? dist(from.x, from.y, p.x, p.y) : 30 * M)) {
+        w.out = 0;
+        this.s.audio.lineOut();
+      } else w.drop = 0;
+      return;
+    }
+    if (w.out >= 0) w.out += dt;
+    else w.drop += dt;
+    if (w.out > LINE_LOOK.out || w.drop > LINE_LOOK.drop) this.look = null;
+  }
+
+  /**
+   * The player's body is not drawn now: taken apart, or in between, flickering more the further
+   * that has gone (`time`: the view's own clock).
+   */
+  unseen(time: number): boolean {
+    const w = this.look;
+    if (!w) return false;
+    const { apart, flying } = lineLevels(w);
+    return flying || apart >= 1 || (apart > 0 && (time * 17) % 1 < apart);
   }
 
   /** Each step: the card keeps up with the money and with what happens to its player; the line dials, and the jump. */
@@ -241,7 +345,6 @@ export class Line {
     p.lookYaw = to.angle + Math.PI;
     p.lookPitch = 0;
     s.messages.showBanner(TEXT.line.arrived, TEXT.map.booth(to.name), BOOTH.green, 3.5);
-    s.audio.chime();
     s.session.save();
   }
 }

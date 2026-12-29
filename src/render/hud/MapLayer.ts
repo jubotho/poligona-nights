@@ -116,6 +116,34 @@ export class MapLayer {
     }
   }
 
+  /**
+   * The streets in `view` as wire: one colour, a greater street a little thicker, each at least
+   * `least` pixels wide. For a picture that is not a map (the flight down the line between
+   * phone booths); the caller has set the transform, `scale` pixels to a world unit. Only what
+   * `near` takes, by the box round it (a view is a box along the axes, the picture may be a
+   * strip across it). `blocks`: the buildings' outlines too, in that colour.
+   */
+  wire(ctx: CanvasRenderingContext2D, view: AABB, scale: number, color: string, least: number, near: (box: AABB) => boolean, blocks?: string): void {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (blocks) {
+      ctx.strokeStyle = blocks;
+      ctx.lineWidth = 1 / scale;
+      for (const b of this.buildingsIn(view)) if (!b.canopy && near(b.bbox)) ctx.stroke(this.path(b, true));
+    }
+    ctx.strokeStyle = color;
+    for (const r of this.farRoads(view)) {
+      if (!near(r.bbox)) continue;
+      ctx.lineWidth = Math.max(r.width * 0.5, (least * 1.4) / scale);
+      ctx.stroke(this.path(r, false));
+    }
+    for (const r of this.roadsIn(view)) {
+      if (r.foot || !r.drivable || !reaches(r, view) || !near(r.bbox)) continue;
+      ctx.lineWidth = Math.max(r.width * 0.5, (r.rank >= 5 ? least * 1.4 : least) / scale);
+      ctx.stroke(this.path(r, false));
+    }
+  }
+
   /** Satellite-style map: the photos, calmed down, with a thin trace down each street. */
   private drawPhoto(ctx: CanvasRenderingContext2D, view: AABB, scale: number, detailed: boolean): void {
     this.imagery!.draw(ctx, view, scale);

@@ -440,6 +440,9 @@ export const TEXT = {
     /** A booth has become the player's own; and, with two of them, what that is good for. */
     yours: (name: string): string => `Кабина ${name} вече е твоя`,
     opened: (fare: number): string => `Линията е отворена: F на твоя кабина, $${fare} до друга твоя`,
+    /** Over the flight down the line: from where to where, and how far is left. */
+    flying: (from: string, to: string): string => `${from}  ▸  ${to}`,
+    left: (km: string): string => `${km} км`,
     /** On the map over the card: the booth the player stands at. */
     here: 'ТИ СИ ТУК',
   },

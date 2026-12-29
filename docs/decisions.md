@@ -66,8 +66,16 @@ which starts by itself and is always there to go back to, does not make the line
 mission of the story or a street job does. A booth of one's own that rings has both on its card,
 the mission first: the district's booth rings through missions 3 to 5, and the line must go from
 it all the while. Whoever jumps with stars keeps them, and the patrols are left looking where the
-phone is: that is what the gamble of five seconds at the phone buys. Still to come in stage 3:
-the look and the sound.
+phone is: that is what the gamble of five seconds at the phone buys.
+
+**The jump's look and sound** (owner: "давай етап 3"; from the plan: "със супер яка матрицата стил
+телепортация и анимация, зелените символи/букви, същия звук"). Ours in that spirit, not a copy: the
+letters that fall are the Bulgarian capitals and a dial's digits, the player is taken apart into
+them at the phone, the last second and a half is a flight low over the real streets between the
+two booths drawn as green wire, and the sound is a number dialled, a hum that climbs under tones
+of data, and a thump with three notes on coming out (`LINE_LOOK`, `render/hud/LineLook.ts`). It
+plays within the five seconds at the phone and a moment of coming out after them, so nothing of
+the rules changed.
 
 **A home of one's own, with a safe; built a step at a time.** (owner) "помисли как да направим собствено
 жилище, което да може да се реконструира, ремонтира като при много други игри: конфигурируемо, с
