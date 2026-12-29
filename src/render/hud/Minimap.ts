@@ -117,8 +117,8 @@ export class Minimap {
       c.beginPath();
       c.arc(p.x, p.y, 7.5, 0, TAU);
       c.fill();
-      const job = !!me.quests.active && !me.quests.story(me.quests.active.def.id);
-      c.fillStyle = job ? JOB_MARK.side : PINK;
+      const line = (me.gps.daily() ?? (me.quests.active && !me.quests.story(me.quests.active.def.id) ? me.gps.job() : null))?.line ?? 'main';
+      c.fillStyle = line === 'main' ? PINK : JOB_MARK[line];
       c.beginPath();
       c.moveTo(p.x, p.y - 6 * pulse);
       c.lineTo(p.x + 5 * pulse, p.y);

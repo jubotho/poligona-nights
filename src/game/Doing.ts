@@ -57,7 +57,7 @@ export function has(s: Slot, what: Has): boolean {
     case 'ringing':
       return s.gps.toPhone;
     case 'hailed':
-      return !s.quests.active && s.gps.side() !== null;
+      return !s.quests.active && s.gps.job() !== null;
     case 'alone':
       return !s.g.shared;
     case 'shared':

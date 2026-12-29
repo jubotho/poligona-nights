@@ -256,7 +256,7 @@ describe('a player\'s daily paper', () => {
       s.interaction.updatePhones();
       expect(s.interaction.rings.size).toBe(1);
       expect(s.gps.main()?.label).toBe(TEXT.gps.booth);
-      expect(s.gps.target()?.side ?? true).toBe(true);
+      expect(s.gps.target()?.line ?? 'paper').toBe('paper');
       expect(s.story.begin('tsarigradsko_boost')).toBe(true);
       expect(running(s)).toBe('tsarigradsko_boost');
       expect(s.daily.stateOf('quick')).toBe('busy');
@@ -275,6 +275,24 @@ describe('a player\'s daily paper', () => {
       s.daily.drop();
       for (let i = 0; i < 400 && !s.encounters.waiting; i++) s.encounters.update(1);
       expect(s.encounters.waiting).not.toBeNull();
+    });
+
+    it('someone already waiting with a job still asks during it: three arrows, and it gives way to the job', () => {
+      const s = player();
+      for (let i = 0; i < 400 && !s.encounters.waiting; i++) s.encounters.update(1);
+      const job = s.encounters.waiting!;
+      s.daily.start('quick');
+      s.interaction.updatePhones();
+      s.encounters.update(1);
+      expect(s.gps.main()?.line).toBe('main');
+      expect(s.gps.job()).toMatchObject({ line: 'job', kind: 'person', x: job.giver.at.x, y: job.giver.at.y });
+      // the paper's own arrow whenever its step has a place
+      expect(s.gps.daily()?.line).toBe(s.quests.marker() ? 'paper' : undefined);
+      expect(s.quests.start(job.quest.id)).toBe(true);
+      expect(s.quests.active?.def.id).toBe(job.quest.id);
+      expect(s.gps.daily()).toBeNull();
+      expect(s.gps.job()?.line).toBe(s.quests.marker() ? 'job' : undefined);
+      expect(s.daily.next).toBe('quick');
     });
 
     it('has nothing left to start once all are done', () => {

@@ -112,7 +112,7 @@ export const TIPS: TipDef[] = [
   },
   {
     id: 'jobs', kind: 'how', modes: PLAYING, needs: ['hailed'], unless: ['wanted', 'aloft'], until: { n: 'jobs' },
-    text: 'Синята стрелка води към човек, който има нужда от помощ. Поговори с него за бърза поръчка.',
+    text: 'Зелената стрелка води към човек, който има нужда от помощ. Поговори с него за бърза поръчка.',
   },
   {
     id: 'snap', kind: 'how', modes: PLAYING, needs: ['sight'], until: { seen: 'monument' },

@@ -75,6 +75,8 @@ export const DAILY_STAMP = { stamp: 3, gold: DAILY_KINDS.length };
 export const DAILY_LEAD = { first: 2.5, after: 6, gone: 4 };
 
 export const dailyQuestId = (date: string, kind: DailyKind): string => `daily.${date}.${kind}`;
+/** Whether a quest is a mission of the paper, of any day. */
+export const isDailyQuest = (id: string): boolean => id.startsWith('daily.');
 
 /** Every issue, the newest last. */
 export const DAILY_ISSUES: DailyIssue[] = [ISSUE_2026_12_26];

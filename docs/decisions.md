@@ -29,6 +29,14 @@ picture. With the whole story done, or a page that only lost its line, there is 
 screen (a phone lying sideways) the button stands beside the words, so that the picture stays large
 (Claude's choices).
 
+**Three arrows: red, blue, green.** (owner) "рандом куестовете - да бъдат със зелена стрелка, когато го
+има", "ВЪЗМОЖНО да има 3 стрелки - основен куест, дневни и рандом", "дневни и рандом са по-трансперантни
+стрелките". Red leads to the story, blue to the mission of the paper, green to a job on the street (the
+person who has it, then its objective); the beacon and the marker on the maps have the same colour. Still
+nobody new comes up with a job during a mission of the paper, but someone who already waits when it starts
+goes on asking, and it gives way to their job and starts over after it (Claude's choice). This replaces the
+blue arrow to jobs in the older entries.
+
 **The blue arrow is faint.** (owner) "намали цвета на синята стрелка, по-прозрачна, основно трябва да се
 вижда тази на Основния куест": it is seen through (`JOB_MARK.sideArrow`), its distance too.
 

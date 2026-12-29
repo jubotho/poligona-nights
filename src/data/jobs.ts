@@ -151,11 +151,12 @@ export const ENCOUNTERS = {
 };
 
 /**
- * The mark over someone who has a job for you (3D and minimap), and the colour of the
- * side line: the blue arrow to the nearest job, its beacon and its marker on the maps.
- * The arrow is seen through (`sideArrow`, 0..1): the red one, to the story, is the one that leads.
+ * The mark over someone who has a job for you (3D and minimap), and the colours of the two
+ * side lines, for the arrow, the beacon and the marker on the maps: blue for a mission of
+ * the paper, green for a job on the street. Their arrows are seen through (`sideArrow`,
+ * 0..1): the red one, to the story, is the one that leads.
  */
-export const JOB_MARK = { color: '#ffd23a', side: '#3d8bff', sideArrow: 0.38 };
+export const JOB_MARK = { color: '#ffd23a', paper: '#3d8bff', job: '#35d46a', sideArrow: 0.38 };
 
 /**
  * Every job: the groups written by hand, then the ones kept from the writers' room, always last.

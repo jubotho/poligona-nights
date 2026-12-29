@@ -21,7 +21,8 @@ interface Meeting {
  * Coming across people with a small job while you roam: now and then someone stands
  * a little way off, out of sight, with a mark over their head; walk up, talk, say yes
  * or no. The job is made up on the spot from `src/data/jobs.ts` (`makeJob`) and runs as
- * a quest. One at a time, never during a quest, and they give up if you go away.
+ * a quest. One at a time, nobody new during a quest, and they give up if you go away. Whoever
+ * already waits as a mission of the paper starts still asks: it gives way to the job.
  */
 export class Encounters {
   private meeting: Meeting | null = null;
@@ -87,7 +88,7 @@ export class Encounters {
         return;
       }
       // busy with something else: they wait, but have nothing to ask just now
-      const free = !s.quests.active;
+      const free = !s.quests.active || !!s.quests.active.def.yields;
       n.hails = free ? s.id : 0;
       n.talk = free ? m.job.offer.id : '';
       return;
