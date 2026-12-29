@@ -9,7 +9,13 @@ import { openTo } from '../entities/ownership';
 import { aloft } from '../entities/parachute';
 import { buyAt, hatchAt, vanToWave, wave } from './Vendors';
 import { FOOD_BY_ID } from '../data/food';
+import type { PropUse } from '../data/interiors';
 import type { Slot } from './Slot';
+
+/** What the interact key does at a thing of a room that can be used (`use` in data/interiors.ts). */
+const USES: Record<PropUse, (s: Slot) => void> = {
+  safe: (s) => s.home.openSafe(),
+};
 
 /** Reach for each kind of thing the player can use with the interact key. */
 const PHONE_REACH = 2.4 * M;
@@ -137,6 +143,11 @@ export class Interaction {
       this.setPrompt(TEXT.prompt.talk(talker.character ? getCharacter(talker.character).name : talker.type.name), talker.x, talker.y);
       return;
     }
+    const thing = street ? null : s.indoors.thingAt();
+    if (thing?.prop.use) {
+      this.setPrompt(TEXT.prompt.use[thing.prop.use], thing.x, thing.y);
+      return;
+    }
     const door = s.indoors.doorAt();
     if (door) {
       this.setPrompt(street ? TEXT.prompt.goIn(door.def.label) : TEXT.prompt.goOut, door.x, door.y);
@@ -193,6 +204,8 @@ export class Interaction {
       }
       return;
     }
+    const thing = street ? null : s.indoors.thingAt();
+    if (thing?.prop.use) return USES[thing.prop.use](s);
     const door = s.indoors.doorAt();
     if (door) {
       if (street) s.indoors.enter(door);

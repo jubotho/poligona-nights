@@ -89,7 +89,10 @@
   the map, the GPS and the street keep working. `indoor` on an entity names the room it is
   in ('' = the street): the physics keeps it within that room's walls and furniture, only
   people in the same place meet or are drawn, and the 3D view hides Google's city and
-  draws the room (`render/three/Room3D.ts`). Outside, each door gets an entrance of ours
+  draws the room (`render/three/Room3D.ts`). A room with `own` in its data is a place apart
+  for each player who goes in by its door: their `indoor` names the room and whose it is
+  (`placeIn`, `roomIdOf` in `world/Rooms.ts`), so ask `rooms.room(indoor)` for the room and
+  never compare an `indoor` with a room's id. Outside, each door gets an entrance of ours
   (a glass porch, an awning, a lit sign with its `label`), and Google's city is cleared
   from a small box in front of the nearest one (`render/three/cityCut.ts`). The city has over a hundred
   (every branch of the chains): a step finds a door by `rooms.doorNear`, never by the list, and a browser

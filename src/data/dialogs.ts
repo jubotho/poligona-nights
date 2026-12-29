@@ -53,7 +53,14 @@ export interface DialogCard {
   kind: string;
   /** The article its words come from ('' none). */
   from: string;
+  /** What is drawn in place of a portrait (`CARD_PICTURES`, render/hud/DialogBox.ts); a monument when left out. */
+  picture?: CardPicture;
+  /** Its colour; a monument's red when left out. */
+  color?: string;
 }
+
+/** A card's picture: a monument under its red column, a safe. */
+export type CardPicture = 'monument' | 'safe';
 
 export interface DialogNode {
   speaker: string;
@@ -62,6 +69,8 @@ export interface DialogNode {
   card?: DialogCard;
   /** A shop's goods laid out to be bought with a press each: its words are there at once, its choices are the things, then the other counters, then goodbye. */
   shelf?: boolean;
+  /** Its words are there at once, not typed out: a thing's panel, shown again after each press (a safe). */
+  still?: boolean;
   next?: string;
   choices?: DialogChoice[];
   effects?: Action[];

@@ -299,8 +299,8 @@ export class PlayerControls {
       if (picked >= 0) {
         if (this.intend({ do: 'choose', i: picked })) s.audio.uiSelect();
       } else this.intend({ do: 'advance' });
-    } else if (d.node?.shelf && inp.pressed('interact')) {
-      // the key that opened the shop closes it: goodbye is the last answer
+    } else if ((d.node?.shelf || d.node?.still) && inp.pressed('interact')) {
+      // the key that opened the shop (or a thing's panel) closes it: goodbye is the last answer
       this.intend({ do: 'choose', i: d.choices.length - 1 });
     } else if (inp.pressed('confirm') || inp.pressed('action') || inp.pressed('interact')) this.intend({ do: 'advance' });
     d.hover = s.ui.choiceRects.findIndex((r) => hitRect(r, m.x, m.y));

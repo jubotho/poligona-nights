@@ -79,7 +79,7 @@ export class Session {
     s.messages.notify(TEXT.notice.restored, '#7ee081');
   }
 
-  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their title, their cars, where they were. */
+  /** Give the (fresh) player what a save holds: money, missions done, flags, stats, their title, their cars, their home's safe, where they were. */
   restore(save: SaveData): void {
     const s = this.s;
     s.player.cash = Math.max(0, Math.round(save.cash));
@@ -90,6 +90,7 @@ export class Session {
     // only one they earned
     s.title = save.title && save.stats.seen.achievement?.includes(save.title) ? save.title : '';
     s.garage.restore(save.garage);
+    s.home.restore(save.home);
     s.whereabouts.restore(save.place);
   }
 
@@ -103,9 +104,11 @@ export class Session {
   data(): Omit<SaveData, 'version' | 'savedAt'> {
     const s = this.s;
     const p = s.player;
+    const home = s.home.snapshot();
     return {
       cash: p.cash, completedQuests: [...s.quests.completed],
       flags: s.flags, stats: s.stats, hour: s.g.clock.hour, day: s.g.clock.day, muted: s.audio.muted, garage: s.garage.snapshot(),
+      ...(home ? { home } : {}),
       ...(s.g.shared && s.name ? { name: s.name } : {}),
       ...(s.title ? { title: s.title } : {}),
       ...placeOf(s),

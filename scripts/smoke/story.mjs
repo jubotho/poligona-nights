@@ -240,7 +240,7 @@ export async function story(ctx) {
   const inDiner = await game(() => ({ people: window.__game.npcs.filter((n) => n.alive && n.indoor === 'shose_south').length }));
   check('a burger restaurant: in through its door, its crew and guests inside', inDiner.people >= 5, JSON.stringify(inDiner));
   await game(() => {
-    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === me.player.indoor && n.talk);
     me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
   });
   await steps(3);
@@ -261,6 +261,42 @@ export async function story(ctx) {
   await until(() => window.__me.player.indoor === '');
   check('out of the restaurant onto Цариградско', (await game(() => window.__me.player.indoor)) === '');
 
+  // ---- home: in by its door, the safe opens with F, everything goes in with a press and a thousand comes back with another
+  const pocket = await game(() => {
+    const g = window.__game, me = window.__me, r = g.rooms.list.find((o) => o.def.own);
+    me.player.place(r.outside.x, r.outside.y, r.outside.angle + Math.PI);
+    const was = me.player.cash;
+    // more than the money that comes by itself tops up to: the sums stay as put
+    me.player.cash = 6000;
+    return was;
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => !!window.__me.indoors.here?.def.own);
+  await game(() => {
+    const me = window.__me, r = me.indoors.here, safe = r.uses[0], lz = safe.z - safe.d / 2 - 0.6;
+    me.player.place(r.x + (r.rx * safe.x + r.ix * lz) * 14, r.y + (r.ry * safe.x + r.iy * lz) * 14, r.inside.angle);
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.dialog.active && !!window.__me.dialog.node?.card);
+  await page.keyboard.press('1');
+  await until(() => window.__me.home.safe === 6000);
+  await shot('3c-safe');
+  await clickChoice(await game(() => window.__me.dialog.choices.findIndex((c) => c.effects?.[0]?.do === 'safeTake' && c.effects[0].amount === 1000)));
+  await until(() => window.__me.player.cash === 1000);
+  const atHome = await game(() => { const me = window.__me; return { cash: me.player.cash, safe: me.home.safe, place: me.player.indoor, room: me.indoors.here?.def.id, open: me.dialog.active }; });
+  check('home: a flat of their own behind its door, the safe takes the money in and gives some back', atHome.safe === 5000 && atHome.cash === 1000 && atHome.open && atHome.place !== atHome.room, JSON.stringify(atHome));
+  await game((pocket) => {
+    const me = window.__me;
+    me.dialog.end();
+    me.indoors.exit();
+    // as it was before the visit
+    me.home.take(me.home.safe);
+    me.player.cash = pocket;
+  }, pocket);
+  await steps(3);
+
   // ---- a supermarket of a chain: a banana from the till into the bag, eaten outside with X, its peel thrown behind
   await game(() => {
     const g = window.__game, me = window.__me, r = g.rooms.list.find((o) => o.def.chain);
@@ -271,7 +307,7 @@ export async function story(ctx) {
   await page.keyboard.press('f');
   await until(() => !!window.__me.indoors.here?.def.chain);
   await game(() => {
-    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === r.def.id && n.talk);
+    const g = window.__game, me = window.__me, r = me.indoors.here, s = g.npcs.find((n) => n.alive && n.indoor === me.player.indoor && n.talk);
     me.player.place(s.x - r.ix * 1.6 * 14, s.y - r.iy * 1.6 * 14, s.angle + Math.PI);
   });
   await steps(3);

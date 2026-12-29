@@ -63,7 +63,7 @@ describe('naming the neighbourhood', () => {
 describe('money that comes by itself', () => {
   const { perSecond, upTo } = WORLD_CONFIG.income;
 
-  function setup(cash: number) {
+  function setup(cash: number, safe = 0) {
     const paid: { amount: number; quiet: boolean | undefined }[] = [];
     const life: { downKind: DownKind } = { downKind: '' };
     const player = { cash };
@@ -71,8 +71,17 @@ describe('money that comes by itself', () => {
       paid.push({ amount, quiet });
       player.cash += amount;
     };
-    return { paid, life, player, income: new Income({ life, player, addCash }) };
+    return { paid, life, player, income: new Income({ life, player, home: { safe }, addCash }) };
   }
+
+  it('counts what is in the safe at home with what is in the pocket: putting money away does not start it again', () => {
+    const full = setup(0, upTo);
+    for (let i = 0; i < 8; i++) full.income.update(0.5);
+    expect(full.paid).toEqual([]);
+    const nearly = setup(10, upTo - 12);
+    for (let i = 0; i < 8; i++) nearly.income.update(0.5);
+    expect(nearly.paid).toEqual([{ amount: 2, quiet: true }]);
+  });
 
   it('is paid quietly each second, never past the limit', () => {
     const { paid, player, income } = setup(upTo - perSecond - 1);

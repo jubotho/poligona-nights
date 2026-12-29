@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { InteriorProp, PropKind } from '../../data/interiors';
 import { DINING_PROPS } from './diningProps';
+import { HOME_PROPS } from './homeProps';
 import { box, mat } from './parts';
 import { BOTTLE, FRUIT, GOODS, glass, picture, texture } from './propKit';
 import type { PropBuilder } from './propKit';
@@ -88,6 +89,7 @@ function drawCar(c: CanvasRenderingContext2D, x: number, y: number, s: number, c
 
 export const INTERIOR_PROPS: Record<PropKind, PropBuilder> = {
   ...DINING_PROPS,
+  ...HOME_PROPS,
   shelf(p, rnd) {
     const o = new THREE.Group();
     const wood = mat(p.color ?? '#d9d3c5'),

@@ -68,6 +68,16 @@ const MARK_GLYPHS: Record<PlaceMarkKind, (c: CanvasRenderingContext2D, x: number
     c.fillRect(x - r * 0.68, y + r * 0.1, r * 1.36, r * 0.16);
     c.fillRect(x - r * 0.58, y + r * 0.42, r * 1.16, r * 0.24);
   },
+  // a house: the roof, the walls
+  home(c, x, y, r) {
+    c.beginPath();
+    c.moveTo(x - r * 0.72, y - r * 0.02);
+    c.lineTo(x, y - r * 0.68);
+    c.lineTo(x + r * 0.72, y - r * 0.02);
+    c.closePath();
+    c.fill();
+    c.fillRect(x - r * 0.48, y - r * 0.02, r * 0.96, r * 0.64);
+  },
 };
 
 export class HudKit {

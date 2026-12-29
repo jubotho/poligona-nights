@@ -38,6 +38,8 @@ export interface Room {
   outside: Spot;
   /** What you cannot walk through, room frame. */
   solids: RoomRect[];
+  /** Its things that can be used (`use` in their data). */
+  uses: InteriorProp[];
 }
 
 /** A prop's footprint: its width runs along its front, so it turns with the wall it faces. */
@@ -214,12 +216,13 @@ function chooseDoorway(world: WorldMap, b: Building, def: InteriorDef, ax: numbe
 
 /** A room with its door at (x, y), going in along (ix, iy): all the rest follows from its data. */
 export function roomAt(def: InteriorDef, { x, y, ix, iy }: Pick<Room, 'x' | 'y' | 'ix' | 'iy'>): Room {
-  const room: Room = { def, x, y, rx: -iy, ry: ix, ix, iy, inside: { x, y, angle: 0 }, outside: { x, y, angle: 0 }, solids: [] };
+  const room: Room = { def, x, y, rx: -iy, ry: ix, ix, iy, inside: { x, y, angle: 0 }, outside: { x, y, angle: 0 }, solids: [], uses: [] };
   const inP = roomToWorld(room, 0, 0.9),
     outP = roomToWorld(room, 0, -OUT);
   room.inside = { x: inP.x, y: inP.y, angle: Math.atan2(iy, ix) };
   room.outside = { x: outP.x, y: outP.y, angle: Math.atan2(-iy, -ix) };
   room.solids = def.props.filter((p) => p.solid).map(footprint);
+  room.uses = def.props.filter((p) => p.use);
   return room;
 }
 

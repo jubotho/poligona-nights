@@ -233,6 +233,12 @@ export const ACTIONS: { [K in ActionVerb]: (s: Slot, a: ActionOf<K>) => void } =
     if (d.kind === 'wear') s.wardrobe.putOn(d.id);
     s.messages.notify(TEXT.inventory.got(d.name), '#ffb37a');
   },
+  safePut(s, a) {
+    s.home.put(a.amount);
+  },
+  safeTake(s, a) {
+    s.home.take(a.amount);
+  },
   insure(s, a) {
     s.inventory.add(INSURANCE, a.times);
     s.messages.notify(TEXT.notice.insured(s.inventory.count(INSURANCE)), '#7ee081');

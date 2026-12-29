@@ -5,12 +5,14 @@ import type { DownKind } from './PlayerLife';
 interface IncomeHost {
   readonly life: { readonly downKind: DownKind };
   readonly player: { readonly cash: number };
+  readonly home: { readonly safe: number };
   addCash(amount: number, x?: number, y?: number, quiet?: boolean): void;
 }
 
 /**
  * Money that comes by itself while you play: `WORLD_CONFIG.income.perSecond` each
- * second of play, while the player holds less than `upTo`. Quiet: the cash counter
+ * second of play, while the player holds less than `upTo`, in the pocket and in the safe of
+ * their home together (putting it away must not start it again). Quiet: the cash counter
  * ticks up, nothing pops up. Nothing comes while knocked out or arrested.
  */
 export class Income {
@@ -27,13 +29,14 @@ export class Income {
   update(dt: number): void {
     const s = this.s;
     const { perSecond, upTo } = WORLD_CONFIG.income;
-    if (s.life.downKind || s.player.cash >= upTo) {
+    const held = s.player.cash + s.home.safe;
+    if (s.life.downKind || held >= upTo) {
       this.timer = 0;
       return;
     }
     this.timer += dt;
     if (this.timer < 1) return;
     this.timer -= 1;
-    s.addCash(Math.min(perSecond, upTo - s.player.cash), undefined, undefined, true);
+    s.addCash(Math.min(perSecond, upTo - held), undefined, undefined, true);
   }
 }

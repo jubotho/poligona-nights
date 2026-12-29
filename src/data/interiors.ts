@@ -38,7 +38,18 @@ export type PropKind =
   | 'plant' // a tall plant in a pot
   | 'logo' // the brand on the wall: `lines` are the name and a line under it, in `color`
   | 'panel' // a wall panel of wood slats (or plain, in `color`) to break up a long wall
-  | 'lamp'; // a pendant lamp hanging from the ceiling, `y` its bottom
+  | 'lamp' // a pendant lamp hanging from the ceiling, `y` its bottom
+  // ---- a home
+  | 'safe' // a steel safe on the floor, its door and dial to the front
+  | 'bed' // a bed, its head to the wall behind it, the cover in `color`
+  | 'wardrobe' // a wardrobe of two doors
+  | 'rug'; // a rug on the floor, in `color`
+
+/**
+ * What the interact key does at a thing of a room (the engine's vocabulary; what each does:
+ * `USES` in game/Interaction.ts, its prompt: `TEXT.prompt.use`).
+ */
+export type PropUse = 'safe'; // the safe of the player's home: money in and out (game/Home.ts)
 
 export interface InteriorProp {
   kind: PropKind;
@@ -62,6 +73,8 @@ export interface InteriorProp {
   menu?: string;
   /** You cannot walk through it. */
   solid?: boolean;
+  /** It can be used: the interact key, standing by it. */
+  use?: PropUse;
 }
 
 /** Someone who works there, or a guest. Spawned when you come in, gone when you leave. */
@@ -96,6 +109,11 @@ export interface InteriorDef {
   mark?: PlaceMarkKind;
   /** Rooms of one `model` look the same inside: drawn from one. */
   model?: string;
+  /**
+   * One door, a room of their own behind it for each player (a home): whoever goes in is alone
+   * in theirs, and meets and sees nobody who went in by the same door (`placeIn`, world/Rooms.ts).
+   */
+  own?: boolean;
   /** The place as mapped; the door goes on a wall of the building it is in (see `faces`). */
   at: AnchorSpec;
   /**
@@ -258,6 +276,33 @@ export const INTERIORS: InteriorDef[] = [
     ],
     staff: [{ npc: 'shopkeeper', character: 'plamen', x: 2.0, z: 4.05, face: 'door', shop: 'plamen' }],
   },
+  {
+    // The player's home: a flat on the ground floor of бл. 44 in Poligona, its door on ул. „Иван
+    // Абаджиев“ (a block whose door looks onto a street, not into the trees of a yard), some 220 m
+    // from the neighbourhood's booth. One door for everyone, a flat of their own behind it for each (`own`):
+    // the bed and the wardrobe at the back, the sofa and the TV by the window, the safe in the corner.
+    id: 'home',
+    label: 'Вкъщи',
+    mark: 'home',
+    own: true,
+    at: { kind: 'landmark', name: 'бл. 44', snap: 'none', fallback: { kind: 'rel', u: 0.3, v: 0.4, snap: 'none' } },
+    room: { w: 7, d: 5.5, h: 2.7, door: 1.4 },
+    windows: [{ wall: 'front', from: 1.2, to: 4.6, sill: 0.9, head: 2.2 }],
+    look: { floor: '#b98d5f', floor2: '#a67b50', tile: 0.6, walls: '#ece4d2', skirting: '#8a6a48', ceiling: '#f4f0e6', door: '#5a4636', sign: '#2f7d4f' },
+    props: [
+      // the back wall: the bed in the corner, the safe, the wardrobe on the right wall
+      { kind: 'bed', x: -0.6, z: 4.45, w: 1.5, d: 2.05, h: 0.55, color: '#3f5f8f', solid: true },
+      { kind: 'safe', x: 2.6, z: 5.15, w: 0.75, d: 0.6, h: 1.0, solid: true, use: 'safe' },
+      { kind: 'wardrobe', x: 5.28, z: 4.4, w: 1.8, d: 0.6, h: 2.1, face: 'left', solid: true },
+      // the living corner: the sofa along the left wall, the TV across the room, a rug between
+      { kind: 'booth', x: -1.0, z: 2.0, w: 2.0, d: 0.75, h: 0.85, face: 'right', color: '#7a4b3a', solid: true },
+      { kind: 'screen', x: 5.56, z: 2.0, w: 1.3, d: 0.06, h: 0.75, y: 1.15, face: 'left', lines: ['ТОП КОЛИ', 'след малко: „Вчера в София“'] },
+      { kind: 'rug', x: 2.2, z: 2.0, w: 2.6, d: 1.7, h: 0.02, color: '#8f3a3a' },
+      { kind: 'plant', x: 5.2, z: 0.45, w: 0.5, d: 0.5, h: 1.5, solid: true },
+      { kind: 'lamp', x: 2.2, z: 2.6, w: 0.5, d: 0.5, h: 0.6, y: 2.05, color: '#e8b04a' },
+    ],
+    staff: [],
+  },
   shoseBurger('shose_south', { kind: 'landmark', name: "McDonald's", street: 'Цариградско шосе', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.45, snap: 'none' } }, 'kaloyan', 'shose_south'),
   // by Shell: the drive-through lane runs along the north-west wall, the way in is from the car park
   shoseBurger('shose_north', { kind: 'landmark', name: "McDonald's", street: 'Петър Протич', snap: 'none', fallback: { kind: 'rel', u: 0.35, v: 0.4, snap: 'none' } }, 'desi', 'shose_north', { faces: 225, w: 14 }),
@@ -275,6 +320,7 @@ export const INTERIORS: InteriorDef[] = [
 export const PLACE_MARKS = {
   shop: { label: 'магазин' },
   food: { label: 'заведение' },
+  home: { label: 'твоето жилище' },
 } as const;
 export type PlaceMarkKind = keyof typeof PLACE_MARKS;
 

@@ -92,11 +92,16 @@ export class DialogSystem {
     this.nodeId = nodeId;
     this.node = node;
     // (a shelf's words are not waited for: one thing after another is bought)
-    this.shown = node.shelf ? node.text.length : 0;
+    this.shown = node.shelf || node.still ? node.text.length : 0;
     this.blipAt = 0;
     this.hover = -1;
     for (const fx of node.effects ?? []) this.apply(fx);
     this.choices = (node.choices ?? []).filter((c) => !c.hideIfFlag || !this.host.getFlag(c.hideIfFlag));
+  }
+
+  /** The node being shown was replaced in its tree (a thing's panel, laid out anew): show it as it is now. */
+  refresh(): void {
+    if (this.tree && this.node) this.enter(this.nodeId);
   }
 
   private apply(fx: Action): void {
