@@ -150,6 +150,7 @@ export class HudRenderer {
     if (me.state === 'paused') {
       // the pause screen and its pages alone: the HUD showing through them made them hard to read
       if (me.page.open === 'paper') this.paperPage.draw(c, me, w, h);
+      else if (me.page.open === 'story') this.art.page(c, me, w, h);
       else if (me.page.open === 'stats') this.statsPage.draw(c, me, w, h);
       else if (me.page.open === 'achievements') this.achievementsPage.draw(c, me, w, h);
       else if (me.page.open === 'inventory') this.inventoryPage.draw(c, me, w, h);

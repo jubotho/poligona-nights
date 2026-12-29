@@ -3,6 +3,7 @@ import { TEXT } from '../../data/text';
 import { DAILY_CHOICE } from '../../game/PausePage';
 import type { DailyState } from '../../game/DailyPaper';
 import type { Slot } from '../../game/Slot';
+import { artImage } from '../artImage';
 import { DISPLAY, MONO, UI, fit } from './kit';
 import type { HudKit } from './kit';
 
@@ -49,6 +50,9 @@ export class PaperPage {
     const tall = HEAD + CITY + ROW * issue.missions.length + FOOT;
     // the big button goes under the sheet, or beside it where that leaves the sheet larger (a phone lying sideways)
     const go = me.page.greeting;
+    // the story's picture comes after the paper: asked for now, it is here by then
+    const cover = go && me.page.story?.cover;
+    if (cover) artImage(cover);
     const scale = (wide: number, high: number): number => Math.min(k.u, (right - left - wide) / WIDTH, (bottom - top - high) / tall);
     const under = scale(0, go ? GO.tall + GO.gap : 0);
     const beside = go ? scale(GO.sideWide + GO.gap, 0) : 0;

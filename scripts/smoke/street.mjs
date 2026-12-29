@@ -25,8 +25,12 @@ export async function street(ctx) {
   await until(() => window.__me.daily.stateOf('quick') === 'open');
   const free = await game(() => ({ open: window.__me.page.open, first: window.__me.daily.stateOf('quick') }));
   await press('page_back');
+  await until(() => window.__me.page.open === 'story' && window.__me.ui.buttons.some((b) => b.id === 'page_back'));
+  const story = await game(() => ({ state: window.__me.state, cover: window.__me.page.story?.cover }));
+  await shot('0-story');
+  await press('page_back');
   await until(() => window.__me.state === 'playing');
-  check('the daily paper lies open as you come in, its first mission yours to give up, and closing it starts play', paper.open === 'paper' && paper.state === 'paused' && paper.first === 'playing' && paper.second !== 'playing' && free.open === 'paper' && free.first === 'open' && (await game(() => window.__me.state === 'playing' && !window.__me.page.open)), JSON.stringify({ paper, free }));
+  check('the daily paper lies open as you come in, its first mission yours to give up; closing it shows the picture of the story mission you have come to, and closing that starts play', paper.open === 'paper' && paper.state === 'paused' && paper.first === 'playing' && paper.second !== 'playing' && free.open === 'paper' && free.first === 'open' && story.state === 'paused' && !!story.cover && (await game(() => window.__me.state === 'playing' && !window.__me.page.open)), JSON.stringify({ paper, free, story }));
   await play(500);
   const start = await game(() => {
     const g = window.__game, me = window.__me;

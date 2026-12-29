@@ -292,6 +292,8 @@ export async function startRun({ root, outDir, headed, seed }) {
         if (had.greeting) {
           if (had.next) me.page.choose(`daily:${had.next}`);
           me.page.choose('page_back');
+          // the picture of the story mission they have come to is between the paper and play
+          if (me.page.open === 'story') me.page.choose('page_back');
         }
         return had;
       });

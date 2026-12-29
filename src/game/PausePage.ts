@@ -2,6 +2,7 @@ import { M, dist } from '../core/math';
 import { ACHIEVEMENT_GROUPS } from '../data/achievements';
 import { DAILY_KINDS } from '../data/daily';
 import type { DailyKind } from '../data/daily';
+import type { StoryQuestDef } from '../data/quests';
 import { INVENTORY_TABS, ITEM_BY_ID } from '../data/items';
 import { WAYPOINT_REACH } from './Gps';
 import { playersOf } from './Profile';
@@ -36,7 +37,8 @@ export const CAR_POINT = 2;
  * hear (a title chosen) goes on as an intent.
  */
 export class PausePage {
-  open: PageId | '' = '';
+  /** `story`: the picture of the mission they have come to, after the paper as they come in; no button opens it. */
+  open: PageId | 'story' | '' = '';
   tab = 0;
   first = 0;
   /** Rows the page shows at once (the view sets it as it lays them out). */
@@ -44,8 +46,10 @@ export class PausePage {
   /** The player whose profile the players page shows (their slot's id; 0: the list of them). */
   who = 0;
 
-  /** The paper as they come in: closing it starts play, not the pause screen. */
+  /** They have just come in: the paper, then the story's picture; closing that starts play, not the pause screen. */
   greeting = false;
+  /** The mission of the paper they chose as they came in: it starts with play, after the story's picture. */
+  private chosen: DailyKind | '' = '';
   /** The inventory's tab (`INVENTORY_TABS`). */
   bag = 0;
   /** Opened straight from play (the inventory: I, a phone's bag): closing it goes back to play, not to the pause screen. */
@@ -70,13 +74,25 @@ export class PausePage {
     this.s.state = 'paused';
   }
 
-  /** Back from the page: to the pause screen, or into play when it was the paper they came in to or a page opened from play. */
+  /** The story mission they have come to, when it has a picture to show before play; null once all are done. */
+  get story(): StoryQuestDef | null {
+    const q = this.s.quests.nextStoryQuest();
+    return q?.cover ? q : null;
+  }
+
+  /** Back from the page: to the pause screen, or into play when they have just come in (by the story's picture) or the page was opened from play. */
   back(): void {
     // from a picture of the album to all of them
     if (this.open === 'album' && this.s.album.close()) return;
+    if (this.greeting && this.open === 'paper' && this.story) {
+      this.open = 'story';
+      return;
+    }
     const toPlay = this.greeting || this.direct;
+    const { chosen } = this;
     this.close();
     if (!toPlay) return;
+    if (chosen) this.s.controls.intend({ do: 'playDaily', kind: chosen });
     this.s.state = 'playing';
     this.s.input.lockPointer();
   }
@@ -94,6 +110,7 @@ export class PausePage {
     this.s.album.close();
     this.who = 0;
     this.greeting = false;
+    this.chosen = '';
     this.direct = false;
   }
 
@@ -141,12 +158,15 @@ export class PausePage {
     return true;
   }
 
-  /** Give up the mission of the paper being played, or straight into the one chosen. */
+  /** Give up the mission of the paper being played, or straight into the one chosen (as they come in, by the story's picture). */
   private daily(kind: DailyKind): void {
     const s = this.s;
     const state = s.daily.stateOf(kind);
     if (state === 'playing') s.controls.intend({ do: 'dropDaily' });
-    else if (state === 'open') {
+    else if (state === 'open' && this.greeting) {
+      this.chosen = kind;
+      this.back();
+    } else if (state === 'open') {
       s.controls.intend({ do: 'playDaily', kind });
       this.close();
       s.state = 'playing';
