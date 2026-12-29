@@ -194,22 +194,19 @@ describe('who is on a bridge (world/Decks.ts)', () => {
     expect(walk(at(off, -0.003), at(off, -0.001), 0, DECKS.out * M).level).toBe(1);
   });
 
-  it('the parapet holds what is on it, and lets it out at the end', () => {
+  it('nothing holds what is on it: over the side it is on the ground, and stays there', () => {
     const push = { nx: 0, ny: 0, depth: 0 };
     const mid = at(0, 0.0005);
-    const cell = decks.near(mid.x, mid.y)!;
     const r = 1 * M;
-    expect(decks.wall(cell, 1, mid.x, mid.y, r, DECKS.kerb * M, push)).toBe(false);
-    // its side a hand over the parapet's line (north is -y): pushed back south, by as much
-    const over = half + DECKS.kerb * M - r + 0.3 * M;
-    expect(decks.wall(cell, 1, mid.x, mid.y - over, r, DECKS.kerb * M, push)).toBe(true);
-    expect(push.ny).toBeGreaterThan(0.99);
-    expect(push.depth / M).toBeCloseTo(0.3, 1);
-    // someone on foot may go further out: the pavement
-    expect(decks.wall(cell, 1, mid.x, mid.y - over, r, DECKS.out * M, push)).toBe(false);
-    // past the open end nothing holds it
-    const out = at(0, 0.00205);
-    expect(decks.wall(decks.near(out.x, out.y)!, 1, out.x, out.y - over, r, DECKS.kerb * M, push)).toBe(false);
+    for (const over of [0, half + DECKS.kerb * M, half + DECKS.out * M]) {
+      expect(decks.wall(decks.near(mid.x, mid.y - over)!, 1, mid.x, mid.y - over, r, push)).toBe(false);
+      // the pavement is still the deck
+      expect(walk(mid, { x: mid.x, y: mid.y - over }, 1).level).toBe(1);
+    }
+    const off = { x: mid.x, y: mid.y - half - (DECKS.out + 2) * M };
+    expect(walk(mid, off, 1).level).toBe(0);
+    // and back in under it: the side is no way up
+    expect(walk(off, mid).top).toBe(0);
   });
 
   it('nothing on the ground comes in under the deck by its abutment, only further along', () => {
@@ -218,17 +215,17 @@ describe('who is on a bridge (world/Decks.ts)', () => {
     const side = half + DECKS.kerb * M + r - 0.2 * M;
     // 8 m in from the east end: shut. Its side just in the wall: pushed out north
     const by = at(0, 0.0019);
-    expect(decks.wall(decks.near(by.x, by.y)!, 0, by.x, by.y - side, r, DECKS.kerb * M, push)).toBe(true);
+    expect(decks.wall(decks.near(by.x, by.y)!, 0, by.x, by.y - side, r, push)).toBe(true);
     expect(push.ny).toBeLessThan(-0.99);
     expect(push.depth / M).toBeCloseTo(0.2, 1);
     // one already under the deck there (it came in by the end) is let be
-    expect(decks.wall(decks.near(by.x, by.y)!, 0, by.x, by.y, r, DECKS.kerb * M, push)).toBe(false);
+    expect(decks.wall(decks.near(by.x, by.y)!, 0, by.x, by.y, r, push)).toBe(false);
     // in the middle of the span the way under is free
     const mid = at(0, 0.0005);
-    expect(decks.wall(decks.near(mid.x, mid.y)!, 0, mid.x, mid.y - side, r, DECKS.kerb * M, push)).toBe(false);
+    expect(decks.wall(decks.near(mid.x, mid.y)!, 0, mid.x, mid.y - side, r, push)).toBe(false);
     // 8 m in from the west end too: „Крайна“ runs under it there
     const west = at(0, -0.0019);
-    expect(decks.wall(decks.near(west.x, west.y)!, 0, west.x, west.y - side, r, DECKS.kerb * M, push)).toBe(false);
+    expect(decks.wall(decks.near(west.x, west.y)!, 0, west.x, west.y - side, r, push)).toBe(false);
   });
 
   it('at an open end the deck and the road onto it are one surface: the two either side of the line meet', () => {
@@ -256,37 +253,6 @@ describe('who is on a bridge (world/Decks.ts)', () => {
     decks.keep(e, decks.near(e.x, e.y), DECKS.kerb * M);
     expect(e.level).toBe(1);
     expect([e.lx, e.ly]).toEqual([e.x, e.y]);
-  });
-
-  it('a deck in two ways with a street at their joint keeps its parapet past the joint; off a deck\'s own end nothing holds', () => {
-    const two = new WorldMap(
-      parseOsm({
-        ...map(),
-        elements: [
-          way(1, { highway: 'primary' }, [[10, 0, -0.004], [11, 0, -0.002]]),
-          way(2, { highway: 'primary', bridge: 'yes' }, [[11, 0, -0.002], [15, 0, -0.001], [14, 0, 0]]),
-          way(3, { highway: 'primary', bridge: 'yes' }, [[14, 0, 0], [12, 0, 0.002]]),
-          way(4, { highway: 'primary' }, [[12, 0, 0.002], [13, 0, 0.004]]),
-          way(5, { highway: 'residential' }, [[20, -0.001, 0], [14, 0, 0]]),
-        ],
-      }),
-      'baked',
-    ).decks;
-    const push = { nx: 0, ny: 0, depth: 0 };
-    const r = 1 * M,
-      over = half + DECKS.kerb * M - r + 0.3 * M;
-    const joint = at(0, 0);
-    for (const d of [-15, -4, 4, 15, 40]) {
-      const x = joint.x + d * M;
-      expect(two.wall(two.near(x, joint.y)!, 1, x, joint.y - over, r, DECKS.kerb * M, push), `${d} m from the joint`).toBe(true);
-      expect(push.ny).toBeGreaterThan(0.99);
-    }
-    // the deck's own east end: 3 m past it and wide of the road, the piece behind does not pull it back
-    const east = at(0, 0.002);
-    expect(two.wall(two.near(east.x + 3 * M, east.y)!, 1, east.x + 3 * M, east.y - over, r, DECKS.kerb * M, push)).toBe(false);
-    // and the deck of one way and two pieces likewise (its west end)
-    const west = at(0, -0.002);
-    expect(two.wall(two.near(west.x - 3 * M, west.y)!, 1, west.x - 3 * M, west.y - over, r, DECKS.kerb * M, push)).toBe(false);
   });
 
   it('who gets out of a car on the deck stands on the deck; beside a car under it, on the ground', () => {
@@ -348,26 +314,35 @@ describe('a bridge in the game', () => {
     }
   });
 
-  it('a car driven along the boulevard goes up onto the deck and down off it; the parapet keeps it from going over the side', () => {
+  it('a car driven along the boulevard goes up onto the deck and down off it at the far end', () => {
     const g = game();
     const from = at(0, -0.003);
     const v = g.spawnVehicle('golf', from.x, from.y, 0);
     const levels = new Set<number>();
-    let onDeckAt = 0;
     for (let i = 0; i < 60 * 40 && v.x < at(0, 0.003).x; i++) {
       v.vx = 20 * M;
-      // once up on it, steered into its north side all the way
-      v.vy = v.level ? -3 * M : 0;
+      v.vy = 0;
       g.step(1 / 60);
       levels.add(v.level);
-      if (v.level === 1) onDeckAt = Math.max(onDeckAt, from.y - v.y);
     }
     expect([...levels].sort()).toEqual([0, 1]);
     expect(v.level).toBe(0);
-    // on the deck it never got further out than the parapet lets its side
+  });
+
+  it('a car steered over the side of the deck is on the ground beside it, whole', () => {
+    const g = game();
+    const mid = at(0, 0.0005);
+    const v = g.spawnVehicle('golf', mid.x, mid.y, -Math.PI / 2, { level: 1 });
     const deck = g.world.roads.find((r) => r.bridge)!;
-    expect(onDeckAt).toBeGreaterThan(1 * M);
-    expect(onDeckAt).toBeLessThanOrEqual(deck.width / 2 + DECKS.kerb * M - v.halfW + 0.2 * M);
+    const clear = deck.width / 2 + (DECKS.out + 3) * M;
+    for (let i = 0; i < 60 * 10 && mid.y - v.y < clear; i++) {
+      v.vx = 0;
+      v.vy = -8 * M;
+      g.step(1 / 60);
+    }
+    expect(mid.y - v.y).toBeGreaterThanOrEqual(clear);
+    expect(v.level).toBe(0);
+    expect(v.health).toBe(v.def.health);
   });
 
   it('the server tells a browser the level in the car\'s flags, and nothing more for a car on the ground', () => {

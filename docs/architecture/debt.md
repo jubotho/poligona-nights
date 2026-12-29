@@ -76,10 +76,9 @@
   map has no heights.
 - **A street that joins a bridge between its ends is not a way onto it.** A deck is open only
   at an end where it stops: where a street of the ground meets it at the joint of two of its
-  ways (three places in the city, none in the district) or in the middle of a way (one), the
-  parapet runs on past and the route found over that joint cannot be driven. Such a joint
-  needs a gap in the parapet where the street leaves (`Decks.wall`), from the street's own
-  line.
+  ways (three places in the city, none in the district) or in the middle of a way (one), a car
+  can leave the deck over its side but not come up, so the route found over that joint cannot be
+  driven that way. Such a joint needs an open end of its own (`Decks.enter`), from the street's line.
 - **Two decks one over the other are drawn at one height.** The view keeps one deck height
   a point (`TerrainMap.deckAt`), so where a bridge of level 2 crosses one of level 1 the
   things on both stand on whichever was measured. The simulation tells them apart.

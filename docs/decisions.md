@@ -14,6 +14,13 @@ the repository is public.
 
 ## 2026-12-29
 
+**Nothing holds you on a bridge.** (owner) "премахни всички изкуствени мантинели, които сложи", and
+asked which: the invisible walls along the sides of the bridges. They came with the bridges' levels
+(2026-12-28, below) and stopped a car 1 m past the carriageway and a person 3 m past it. Now a car or
+a person goes over the side and falls to the street, unhurt. The wall under a deck's ends stays: it
+keeps cars from driving into the bridge. Straight into `main` without tests, at the owner's word
+("направо в мейн без тест").
+
 **The story is told from phone booths, one for a neighbourhood, and they become a way to travel.**
 (owner) "main quest_овете трябва винаги да идват от phone booth като от матрицата", "трябва да можеш да
 се „телепортираш“ от един phone booth в друг", "със супер яка матрицата стил телепортация и анимация,

@@ -44,10 +44,10 @@
   new system that forgets lets a car on a bridge hit the one under it. The one exception is
   a deck's open end, where the deck and the road onto it are one surface: where bodies touch
   or a driver looks ahead (crashes, pushes, the AI's scan, sight) two things of different
-  levels still meet if `decks.joined` says so. A deck is come onto and left only at an open
+  levels still meet if `decks.joined` says so. A deck is come onto only at an open
   end (`Road.ends`, worked out by the bake in `world/roadLevels.ts`: an end where a road of
-  another level joins it), a parapet holds what is on it (`DECKS.kerb` past the carriageway
-  for a car, `DECKS.out` for a person: the pavement), and for the first metres from an end
+  another level joins it); nothing holds what is on it, and past the pavement (`DECKS.out`) a car
+  or a person is on the ground, unhurt, and the view draws the fall (`Scene3D.stand`); for the first metres from an end
   nothing gets in under it (`shut`: the abutment). `world/Decks.ts` answers all of it from a
   grid of cells, one lookup a moving thing a step where no bridge is near; `decks.keep` is
   the one place a level changes as a thing moves (asked by the physics for every car and

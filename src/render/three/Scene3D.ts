@@ -38,6 +38,8 @@ import type { TileDiag } from '../Diagnostics';
 const AIM_HEIGHT = FROST.chest;
 /** Seconds over which a thing is taken up onto a bridge's deck, or set down from it, where the deck's end and the street do not quite meet. */
 const DECK_EASE = 0.35;
+/** How fast what goes over a bridge's side gathers speed on its way down (m/s²). */
+const GRAVITY = 9.81;
 
 /**
  * The 3D view. The city on screen is Google's Photorealistic 3D Tiles; we draw only
@@ -106,9 +108,11 @@ export class Scene3D {
   /**
    * How far up onto a deck each car and person is drawn (0 the street, 1 the deck), and
    * when it was last asked: where a deck's end and the street do not quite meet, it is
-   * taken up or set down over `DECK_EASE` seconds, never in one frame.
+   * taken up over `DECK_EASE` seconds, never in one frame, and comes down as a thing falls.
+   * `gap`: how high the deck last was over the street where it stood (m), for when it is over
+   * the deck's side, where no deck is measured; `v`: how fast it falls (m/s).
    */
-  private readonly lift = new WeakMap<object, { w: number; at: number }>();
+  private readonly lift = new WeakMap<object, { w: number; at: number; gap: number; v: number }>();
   /** The frame's time (s), for `lift`. */
   private now = 0;
   /**
@@ -120,19 +124,30 @@ export class Scene3D {
     const to = on.level > 0 ? 1 : 0;
     let l = this.lift.get(on);
     // first seen: where it is
-    if (!l) this.lift.set(on, (l = { w: to, at: this.now }));
+    if (!l) this.lift.set(on, (l = { w: to, at: this.now, gap: 0, v: 0 }));
     if (l.w !== to) {
-      const step = (this.now - l.at) / DECK_EASE;
-      l.w = to ? Math.min(1, l.w + step) : Math.max(0, l.w - step);
+      const dt = this.now - l.at;
+      if (to) l.w = Math.min(1, l.w + dt / DECK_EASE);
+      else if (l.gap > 0) {
+        l.v += GRAVITY * dt;
+        l.w = Math.max(0, l.w - (l.v * dt) / l.gap);
+      } else l.w = Math.max(0, l.w - dt / DECK_EASE);
     }
     l.at = this.now;
     const w = l.w;
     if (w === 0) return this.street;
-    if (w === 1) return this.deck;
+    if (to) {
+      l.v = 0;
+      const x = on.x * S,
+        z = on.y * S;
+      const d = this.deckAt(x, z);
+      if (d === d) l.gap = d - this.street(x, z);
+    }
+    const gap = l.gap;
     return (x, z) => {
       const s = this.street(x, z),
         d = this.deckAt(x, z);
-      return d === d ? s + (d - s) * w : s;
+      return s + (d === d ? d - s : gap) * w;
     };
   };
 

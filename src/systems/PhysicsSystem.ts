@@ -17,7 +17,7 @@ import { DECKS } from '../data/decks';
 import type { DeckCell } from '../world/Decks';
 import type { Contact } from '../world/WorldMap';
 
-/** What a car is said to have hit when a deck's parapet or abutment stopped it (one knock, as with a building). */
+/** What a car is said to have hit when a deck's abutment stopped it (one knock, as with a building). */
 const DECK_WALL = {};
 
 export interface Manifold {
@@ -41,7 +41,7 @@ export interface Box {
  *  - three circles per car vs building polygons with rigid-body impulses
  *    (a trailer only follows its tractor: systems/Hitches.ts),
  *  - who is on a bridge's deck and who under it (`level`, world/Decks.ts): the two never
- *    meet, a deck's parapet holds what is on it, its abutment keeps out what is under,
+ *    meet, over a deck's side a thing falls to the ground, its abutment keeps out what is under,
  *  - OBB vs OBB (separating axis theorem) for car-vs-car impulses,
  *  - people out of standing cars (moving cars pass through them: nobody gets hurt),
  *  for every player (`g.slots`) alike.
@@ -285,7 +285,7 @@ export class PhysicsSystem {
     above += e.level * DECKS.clear;
     const c = this.contact;
     for (let i = 0; i < 2; i++) {
-      if (!(rails && decks.wall(rails, e.level, e.x, e.y, e.radius, DECKS.out * M, c)) && !world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
+      if (!(rails && decks.wall(rails, e.level, e.x, e.y, e.radius, c)) && !world.circleVsBuildings(e.x, e.y, e.radius, c, above)) break;
       e.x += c.nx * c.depth;
       e.y += c.ny * c.depth;
       const vn = e.vx * c.nx + e.vy * c.ny;
@@ -318,8 +318,8 @@ export class PhysicsSystem {
       for (let k = -1; k <= 1; k++) {
         const ox = cos * d * k,
           oy = sin * d * k;
-        // a deck's parapet or abutment first, then the buildings
-        if (near && decks.wall(near, v.level, v.x + ox, v.y + oy, r, DECKS.kerb * M, c)) c.building = null;
+        // a deck's abutment first, then the buildings
+        if (near && decks.wall(near, v.level, v.x + ox, v.y + oy, r, c)) c.building = null;
         else if (!g.world.circleVsBuildings(v.x + ox, v.y + oy, r, c, above)) continue;
         any = true;
         v.x += c.nx * c.depth;

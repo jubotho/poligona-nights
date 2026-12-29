@@ -11,7 +11,7 @@ export type Ground = (x: number, z: number) => number;
  * The ground a car or a person stands on: a bridge's deck, or the street (under it too), by
  * the level the simulation has them on (`Entity.level`). Use what it gives at once: do not keep it.
  */
-export type Stand = (on: { level: number }) => Ground;
+export type Stand = (on: { level: number; x: number; y: number }) => Ground;
 
 /** The ground of a level (`Entity.level`): a bridge's deck, or the street; for what has a level and no body of its own (smoke, a tyre's mark, a ball of snow in the air). */
 export type LevelGround = (level: number) => Ground;
