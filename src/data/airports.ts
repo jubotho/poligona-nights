@@ -73,6 +73,9 @@ export const AIRPORTS: AirportDef[] = [
       // the general aviation apron, two stands on past its last one, 40 m from any plane
       // and 44 m from the nearest building, beside its service road
       apron: { at: [42.689265, 23.412392], heading: 342, label: 'общата авиация на летище София' },
+      // the phone booth of the airport (`BOOTHS`): 30 m behind that stand and to its left, clear of where a
+      // plane taxis out, its open side towards the stand
+      booth: { at: [42.689012, 23.412267], heading: 20, label: 'малките самолети на летище София' },
     },
   },
 ];

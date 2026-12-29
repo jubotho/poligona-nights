@@ -52,7 +52,10 @@ Keep to these:
 - The story stays in its district. A place past it goes in `needs`, as in `vip_jet`.
 - A mission rings on a booth (`booth`): one booth for a neighbourhood, more than `BOOTH.apart`
   metres from any other. Several missions may share one; it rings with the next of them, and
-  becomes the player's own when one it gave is done.
+  becomes the player's own when one it gave is done. With two of their own the player goes
+  between them by the line (`game/Line.ts`), so a mission that opens a new part of town rings
+  on a booth there: the first time they drive to it. A booth past the district stands at a
+  place named in data (an airport's spot) and names no `fallback`.
 - A car the mission cannot lose goes in `protect`.
 - What the player reads is Bulgarian, and nobody is hurt.
 

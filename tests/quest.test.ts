@@ -1428,7 +1428,9 @@ describe('Mission content', () => {
     // a place at the airport or past it is on the city's map only: checked against its data below
     const airport = (spec: AnchorSpec): boolean => spec.kind === 'airport' || (spec.kind === 'near' && airport(spec.of));
     const far: { name: string; spec: AnchorSpec }[] = [];
-    for (const b of BOOTHS) anchors.push({ name: 'booth ' + b.id, spec: b.at });
+    // (a booth there is one of them: its missions are not played without it, so it is in nobody's `needs`)
+    const farBooths: { name: string; spec: AnchorSpec }[] = [];
+    for (const b of BOOTHS) (airport(b.at) ? farBooths : anchors).push({ name: 'booth ' + b.id, spec: b.at });
     for (const q of QUESTS) {
       expect(BOOTH_BY_ID[q.booth], `${q.id} rings on a booth there is`).toBeTruthy();
       q.steps.forEach((s, i) => {
@@ -1441,7 +1443,7 @@ describe('Mission content', () => {
     }
     // those are only where the mission needs them, nowhere on the district's map, and inside the city's
     const city = projectBBox(mapArea.city.bbox);
-    for (const { name, spec } of far) {
+    for (const { name, spec } of [...far, ...farBooths]) {
       let base = spec;
       while (base.kind === 'near') base = base.of;
       expect(base.kind, name).toBe('airport');
@@ -1451,6 +1453,10 @@ describe('Mission content', () => {
       const p = project(spot!.at[0], spot!.at[1]);
       expect(p.x > city.minX && p.x < city.maxX && p.y > city.minY && p.y < city.maxY, `${name} in the city`).toBe(true);
       expect(world.locate(base), `${name} not on the district's map`).toBeNull();
+      if (name.startsWith('booth ')) {
+        expect(spec.fallback, `${name} is not there without its place`).toBeUndefined();
+        continue;
+      }
       const q = QUESTS.find((o) => name.startsWith(o.id + ' '))!;
       expect(q.needs?.some((n) => JSON.stringify(n) === JSON.stringify({ ...base, snap: n.snap })), `${q.id} needs ${base.spot}`).toBe(true);
     }
@@ -1481,8 +1487,9 @@ describe('Mission content', () => {
     expect(here.length).toBeGreaterThan(0);
     const phones = BOOTHS.map((b) => {
       if (here.includes(b)) return world.resolveAnchor(b.at);
-      expect(b.at.kind, `${b.id} past the district is at an airport's spot`).toBe('airport');
-      const spot = b.at.kind === 'airport' ? AIRPORTS.find((a) => a.id === (b.at as { airport: string }).airport)?.spots[(b.at as { spot: string }).spot] : undefined;
+      const at = b.at;
+      expect(at.kind, `${b.id} past the district is at an airport's spot`).toBe('airport');
+      const spot = at.kind === 'airport' ? AIRPORTS.find((a) => a.id === at.airport)?.spots[at.spot] : undefined;
       expect(spot, `${b.id} names a spot there is`).toBeTruthy();
       return project(spot!.at[0], spot!.at[1]);
     });

@@ -151,6 +151,15 @@
   district, which does not hold the airport, so mission 2 (`vip_jet`) is checked there only
   as data (its spots inside the city, its other places on the district); it was played
   headless on the city's map by hand. A run of the story on the city's map would check it.
+  The airport's booth, where it rings, is not on the district's map either: its place was
+  looked at once on the baked city (clear of buildings, thirty metres behind the plane's
+  stand), and the line is tested between booths the tests put on the district themselves.
+- **The line is plain until its look and sound are made** (roadmap, *The Line*, stage 3): the
+  player stands at the phone, a prompt counts down, and they are at the other booth, with the
+  pager's tone as it dials and a chime as they come out. On a phone held sideways the card
+  fills the screen and the map over it is left out: the rows are the way. A sight's card that
+  opens by itself while the line dials hides the countdown, and the jump goes on under it.
+- **A booth is not solid**: a person or a car goes through it.
 - **A real radio station may move or close its stream** and nobody is told: its cars then play
   the station that stands in for it. Now and then try them all on `soundlab.html`.
 - **The daily paper's missions past the district are never played by a test.** The city's map is

@@ -55,6 +55,13 @@ export const BOOTHS: BoothDef[] = [
       fallback: { kind: 'rel', u: 0.22, v: 0.7, snap: 'curb' },
     },
   },
+  {
+    // by the small planes of Sofia airport, a few steps from the stand of mission 2: a place only
+    // the city's map holds (no fallback: on the district's map it is not there)
+    id: 'airport',
+    name: 'Летище',
+    at: { kind: 'airport', airport: 'sofia', spot: 'booth', snap: 'none' },
+  },
 ];
 
 export const BOOTH_BY_ID: Record<string, BoothDef> = Object.fromEntries(BOOTHS.map((b) => [b.id, b]));
