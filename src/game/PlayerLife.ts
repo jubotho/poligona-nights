@@ -16,6 +16,8 @@ export class PlayerLife {
   respawnTimer = 0;
   /** How they went down this time (`damage`'s cause), told as they come round. */
   private cause = '';
+  /** What the arrest costs: by the stars they were caught with, which may fade before they are let go. */
+  private fine = 0;
 
   constructor(private readonly s: Slot) {}
 
@@ -38,6 +40,7 @@ export class PlayerLife {
     if (p.dead) return;
     p.dead = true;
     p.deadTime = 0;
+    this.fine = this.s.wanted.response.fine;
     this.down('busted', 'arrest');
   }
 
@@ -75,7 +78,7 @@ export class PlayerLife {
     const spot = s.g.world.resolveAnchor(s.g.places.nearest(to.kinds, p.x, p.y, to.within, 'curb')?.spec ?? to.else);
     // a hospital stay paid ahead (the verb `insure`) is used up
     const insured = kind === 'dead' && s.inventory.take(INSURANCE);
-    const loss = insured ? 0 : Math.round(p.cash * (kind === 'busted' ? WORLD_CONFIG.bustCashLoss : WORLD_CONFIG.deathCashLoss));
+    const loss = insured ? 0 : kind === 'busted' ? Math.min(p.cash, this.fine) : Math.round(p.cash * WORLD_CONFIG.deathCashLoss);
     p.dead = false;
     p.health = p.maxHealth;
     p.invuln = 3;

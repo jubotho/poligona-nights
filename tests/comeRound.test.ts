@@ -123,16 +123,19 @@ describe('coming round', () => {
     expect(down('dead', e.x, e.y, (me) => runAction(me, { do: 'insure', times: 1 })).told.split('\n')[2]).toBe(R.insured(R.hurt));
     // arrested for the heaviest thing of the chase, whatever came after it
     const heavy = Object.keys(CRIMES).sort((x, y) => CRIMES[y]!.heat - CRIMES[x]!.heat);
-    const bail = Math.round(1000 * WORLD_CONFIG.bustCashLoss);
+    let bail = 0;
     const held = down('busted', e.x, e.y, (me) => {
       me.wanted.report(heavy[0]!, e.x, e.y);
       me.wanted.report(heavy[1]!, e.x, e.y);
       expect(me.wanted.charge).toBe(heavy[0]);
+      me.player.cash = 50000;
+      bail = me.wanted.response.fine;
     }).told.split('\n');
     expect(held[0]).toBe(R.busted);
+    expect(bail).toBeGreaterThan(0);
     expect(held[2]).toBe(R.arrest(CRIMES[heavy[0]!]!.charge, bail));
     // and for nothing anyone saw: no charge is made up
-    expect(down('busted', e.x, e.y).told.split('\n')[2]).toBe(R.arrest('', bail));
+    expect(down('busted', e.x, e.y).told.split('\n')[2]).toBe(R.arrest('', 0));
     // every crime has its words
     for (const [id, c] of Object.entries(CRIMES)) expect(c.charge, id).toMatch(/[а-я]{4}/);
   });
