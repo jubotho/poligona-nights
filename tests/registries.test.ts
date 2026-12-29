@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/math';
 import { ACHIEVEMENTS } from '../src/data/achievements';
 import type { Action } from '../src/data/actions';
+import ART_FILES from '../src/data/artFiles.json';
 import { AIRPORTS } from '../src/data/airports';
 import { CAR_PARTS } from '../src/data/carParts';
 import type { CarPartDef } from '../src/data/carParts';
@@ -10,7 +11,7 @@ import { DAILY_ISSUES } from '../src/data/daily';
 import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { DialogTree } from '../src/data/dialogs';
 import { GEAR, THROWERS } from '../src/data/frost';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CHAINS } from '../src/data/chains';
 import { INTERIORS, PLACE_MARKS } from '../src/data/interiors';
@@ -350,6 +351,14 @@ describe('Missions and jobs', () => {
       expect(svg, ch.id).not.toMatch(/<script|<image/);
     }
     for (const def of INTERIORS) if (def.mark) expect(Object.keys(PLACE_MARKS), def.id).toContain(def.mark);
+  });
+
+  it("the story's painted pictures are all there, each is shown somewhere, and none is too heavy for a phone", () => {
+    const shown = [...CHARACTERS.map((c) => c.art), ...QUESTS.flatMap((q) => [q.cover, q.finale])].filter((n) => n !== undefined);
+    expect(Object.keys(ART_FILES).sort()).toEqual([...new Set<string>(shown)].sort());
+    const dir = fileURLToPath(new URL('../public/art/', import.meta.url));
+    expect(readdirSync(dir).sort()).toEqual(Object.values(ART_FILES).sort());
+    for (const file of Object.values(ART_FILES)) expect(statSync(dir + file).size, file).toBeLessThan(400_000);
   });
 
 });

@@ -44,7 +44,9 @@ Example: `yellow_cab_hustle` in `src/data/quests.ts`, with its offer `offer_cab`
    `ask` and `decline`. The accepting node runs `{ do: 'startQuest', quest }`.
 3. Append the mission to `QUESTS`, with at least three steps. `requires` names the last
    mission before it that has no `needs`.
-4. Run `npm test -- tests/registries.test.ts tests/quest.test.ts`. The first five titles are pinned. Later missions pass by meeting the same content rules.
+4. Give it its pictures, if the owner wants them: `cover`, `finale`, and `art` on its characters
+   (*a painted picture of the story* in extensions).
+5. Run `npm test -- tests/registries.test.ts tests/quest.test.ts`. The first five titles are pinned. Later missions pass by meeting the same content rules.
 
 Keep to these:
 - A place is a named anchor with a `rel` fallback, never coordinates. The kinds and the `snap`

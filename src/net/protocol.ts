@@ -177,10 +177,10 @@ export interface Me {
   jump?: [string, string, number];
   gps: [number, number, number] | null;
   street: string;
-  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life, detail]. */
+  /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life, detail, and when it has one its picture, how that is shown]. */
   toasts: [string, string, number][];
   pager: [string, string, number, number] | null;
-  banner: [string, string, string, number, number, string] | null;
+  banner: [string, string, string, number, number, string, string?, ('' | 'cover' | 'card')?] | null;
   homeCar: number;
   /** Sent when they change: */
   path?: [number, number][];

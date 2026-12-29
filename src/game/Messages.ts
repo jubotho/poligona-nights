@@ -50,9 +50,9 @@ export class Messages {
     this.pager = null;
   }
 
-  /** A big banner across the screen; `detail`, a smaller line under the subtitle. */
-  showBanner(title: string, subtitle: string, color: string, life = 4.2, detail = ''): void {
-    this.banner = { title, subtitle, detail, color, born: this.s.g.uiTime, life };
+  /** A big banner across the screen; `detail`, a smaller line under the subtitle; `art`, a painted picture it comes with. */
+  showBanner(title: string, subtitle: string, color: string, life = 4.2, detail = '', art: Pick<Banner, 'art' | 'show'> = { art: '', show: '' }): void {
+    this.banner = { title, subtitle, detail, color, born: this.s.g.uiTime, life, ...art };
   }
 
   update(): void {
@@ -66,7 +66,8 @@ export class Messages {
     if (this.pager && s.g.uiTime - this.pager.born > this.pager.life) this.pager = null;
     // taken down here too, not only when drawn: the game server draws nothing, and the next banner waits for this one
     if (this.banner && s.g.uiTime - this.banner.born > this.banner.life) this.banner = null;
-    if (!this.pager && this.queue.length && !s.dialog.active && s.state === 'playing') {
+    // a painted picture has the screen: what a character says is read after it
+    if (!this.pager && this.queue.length && !this.banner?.art && !s.dialog.active && s.state === 'playing') {
       const next = this.queue.shift()!;
       this.pager = { ...next, born: s.g.uiTime, life: 3.2 + next.text.length * 0.05 };
       s.audio.pager();

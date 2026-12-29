@@ -1,7 +1,8 @@
 /**
  * CHARACTER REGISTRY — the Sofia contacts who speak in dialogs. Portraits are drawn
- * procedurally from `portrait` (see render/PortraitRenderer.ts); no image files.
+ * from `portrait` (see render/PortraitRenderer.ts), or painted (`art`).
  */
+import type { ArtName } from './art';
 import { WRITTEN } from './written';
 
 export interface PortraitSpec {
@@ -42,6 +43,8 @@ export interface CharacterDef {
   /** Whose body they have in the street: a man's or a woman's, always the same one. Without it, anyone's. */
   body?: 'm' | 'f';
   portrait: PortraitSpec;
+  /** Their painted face, shown in place of `portrait` once it has loaded. */
+  art?: ArtName;
 }
 
 const OWN: CharacterDef[] = [
@@ -54,7 +57,7 @@ const OWN: CharacterDef[] = [
   },
   {
     // a real friend of the owner's, drawn after his photo (owner, 2026-12-15); the photo is kept nowhere
-    id: 'andy', name: 'Анди „Играча“', role: 'Има задача за всеки · Полигона', color: '#ffb02e', body: 'm',
+    id: 'andy', name: 'Анди Реакта', role: 'Има задача за всеки · Полигона', color: '#ffb02e', body: 'm',
     portrait: {
       skin: '#efc2a3', hair: '#6b4a30', hairStyle: 'quiff', beard: 'vandyke', glasses: 'none', hat: 'none', hatColor: '#000000',
       jacket: '#16171b', shirt: '#16171b', top: 'tee', eyes: '#6d5a2a', smile: 0.8, lips: '#c9726c', blush: 0.55,
@@ -108,28 +111,28 @@ const OWN: CharacterDef[] = [
     },
   },
   {
-    id: 'rumi', name: 'леля Руми', role: 'Диспечерка на таксита · Радио 91', color: '#ffe14a', body: 'f',
+    id: 'rumi', name: 'Кристал Клиър', role: 'Диспечерка на таксита · Радио 91', color: '#ffe14a', body: 'f',
     portrait: {
       skin: '#f0c9a4', hair: '#8a2f2a', hairStyle: 'bun', beard: 'none', glasses: 'round', hat: 'headset', hatColor: '#222222',
       jacket: '#6b4a7a', shirt: '#e6dccb', jaw: 0.95, age: 0.7, extras: ['cigarette', 'earring'], bg: ['#5c5210', '#1a1808'],
     },
   },
   {
-    id: 'stoyan', name: 'бай Стоян', role: 'Старейшина на блока · вход Б', color: '#7ee081', body: 'm',
+    id: 'stoyan', name: 'Големият Брад', role: 'Старейшина на блока · вход Б', color: '#7ee081', body: 'm', art: 'face-stoyan',
     portrait: {
       skin: '#e2b48c', hair: '#d8d4cc', hairStyle: 'bald', beard: 'mustache', glasses: 'square', hat: 'flatcap', hatColor: '#4b4436',
       jacket: '#4d5a45', shirt: '#b8b09a', jaw: 1.08, age: 0.95, extras: ['mole'], bg: ['#1f4a2a', '#0a160d'],
     },
   },
   {
-    id: 'kiro', name: 'Киро „Кюфтето“', role: 'Тарторът на другата тайфа', color: '#ff4d5e', body: 'm',
+    id: 'kiro', name: 'Кирчо Малкия', role: 'Тарторът на другата тайфа', color: '#ff4d5e', body: 'm', art: 'face-kiro',
     portrait: {
       skin: '#e2b48c', hair: '#0d0d0f', hairStyle: 'slick', beard: 'goatee', glasses: 'shades', hat: 'none', hatColor: '#000000',
       jacket: '#7a1f2b', shirt: '#111114', jaw: 1.22, age: 0.4, extras: ['chain', 'scar'], bg: ['#5a1020', '#17060a'],
     },
   },
   {
-    id: 'mira', name: 'Мира „Сигнала“', role: 'Мозъкът · виждаш я само веднъж', color: '#c36bff', body: 'f',
+    id: 'mira', name: 'Мира Папагала', role: 'Мозъкът · виждаш я само веднъж', color: '#c36bff', body: 'f', art: 'face-mira',
     portrait: {
       skin: '#f5d6ba', hair: '#3a1c5a', hairStyle: 'long', beard: 'none', glasses: 'none', hat: 'beanie', hatColor: '#15171c',
       jacket: '#1b1d26', shirt: '#28e0ff', jaw: 0.88, age: 0.15, extras: ['earring'], bg: ['#3a1466', '#0d0618'],

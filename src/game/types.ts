@@ -46,6 +46,8 @@ export interface UiState {
    * it (`main.ts`), which keeps it when the player switches it.
    */
   cap: boolean | null;
+  /** The banner's picture the player has shut with a press (its name); '' when none. */
+  artShut: string;
 }
 
 /** A button of the on-screen controls where it is this frame (CSS pixels). */
@@ -91,6 +93,9 @@ export interface Banner {
   color: string;
   born: number;
   life: number;
+  /** A painted picture it comes with (`src/data/art.ts`), and how that is shown; '' for none. */
+  art: string;
+  show: '' | 'cover' | 'card';
 }
 
 /** Where the police, crews and the camera aim: the player's body, on foot or in a car. */

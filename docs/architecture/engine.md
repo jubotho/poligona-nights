@@ -22,7 +22,9 @@
    are the minimap and the Tab map and show where parked cars stand; keep the
    attribution on the menu and the map. People are real rigged bodies with recorded
    animation (Microsoft Rocketbox, `npm run build-people` into `public/people/`, served by
-   our server); the faces in portraits, vehicles, effects and UI are drawn in code. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
+   our server); vehicles, effects and UI are drawn in code, and so is a face in a portrait until it
+   has a painted one. The story's painted pictures (covers, ends, faces: `npm run story-art` into
+   `public/art/`) are drawn ahead, looked at by a person and kept in git. Sound is real: recordings, cut by `npm run build-sounds` (what is cut from
    which recording: `scripts/sounds/sounds.json`) into `public/sounds/`, served by our
    server, loaded on first use (`core/SoundBank.ts`) and played through Web Audio
    (`core/AudioSynth.ts`; the city around the player: `core/CitySound.ts`; a recorded
