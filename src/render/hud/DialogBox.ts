@@ -16,6 +16,34 @@ const MIN_TEXT = 12;
 /** A card's colour (a photographed monument): the red of its column. */
 const CARD = '#ff5a66';
 
+/** A phone booth, for the line's card: its lit band, its glass over a yellow panel, the receiver. */
+function drawBooth(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
+  rr(c, x, y, size, size, 10);
+  c.fillStyle = 'rgba(255,255,255,0.05)';
+  c.fill();
+  const bx = x + size * 0.27,
+    by = y + size * 0.12,
+    bw = size * 0.46,
+    bh = size * 0.76;
+  c.fillStyle = 'rgba(169,214,230,0.16)';
+  c.fillRect(bx, by, bw, bh * 0.66);
+  c.fillStyle = '#f2b61a';
+  c.fillRect(bx, by + bh * 0.66, bw, bh * 0.3);
+  c.fillStyle = '#22282e';
+  c.fillRect(bx - size * 0.02, by, size * 0.04, bh);
+  c.fillRect(bx + bw - size * 0.02, by, size * 0.04, bh);
+  c.fillRect(bx - size * 0.03, by + bh * 0.96, bw + size * 0.06, bh * 0.04);
+  c.fillStyle = color;
+  c.fillRect(bx - size * 0.04, by, bw + size * 0.08, size * 0.1);
+  // the receiver, off its hook
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(2, size * 0.05);
+  c.lineCap = 'round';
+  c.beginPath();
+  c.arc(bx + bw / 2, by + bh * 0.58, bw * 0.3, Math.PI * 1.15, Math.PI * 1.85);
+  c.stroke();
+}
+
 /** A card's picture of a safe, in a square of `size` at (x, y): the steel box, its door, the dial and the handle in the card's colour. */
 function drawSafe(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
   rr(c, x, y, size, size, 10);
@@ -123,6 +151,7 @@ export class DialogBox {
       const pictures: Record<CardPicture, () => void> = {
         monument: () => this.column(c, x + pad, y + pad, portrait),
         safe: () => drawSafe(c, x + pad, y + pad, portrait, color),
+        booth: () => drawBooth(c, x + pad, y + pad, portrait, color),
       };
       pictures[card.picture ?? 'monument']();
       // the monument's name over the text, what it is and where under it

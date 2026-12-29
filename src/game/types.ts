@@ -16,6 +16,8 @@ export const hitRect = (r: Rect, x: number, y: number): boolean => x >= r.x && x
 /** Layout produced by the HUD each frame so input can hit-test it. */
 export interface UiState {
   choiceRects: Rect[];
+  /** More places on screen whose press is an answer of the conversation: `i` among its choices (a booth on the line's map). */
+  choiceMarks: { rect: Rect; i: number }[];
   dialogRect: Rect | null;
   buttons: { id: string; rect: Rect }[];
   /** Tactical map view: world point at the centre + pixels per world px. */

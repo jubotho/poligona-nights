@@ -414,6 +414,36 @@ export const TEXT = {
     },
   },
 
+  /** The line between phone booths (`game/Line.ts`). */
+  line: {
+    /** The interact key at a booth of one's own that does not ring. */
+    prompt: 'Линията · пътувай до друга твоя кабина',
+    /** The same at a booth of one's own that rings: the card has the mission too. */
+    promptRings: 'Вдигни телефона · мисия или Линията',
+    /** The card's first row at a booth that rings: the mission that waits. */
+    rings: (title: string): string => `Вдигни: „${title}“`,
+    /** The story's next mission rings at another booth than the last one did. */
+    ringsAt: (name: string): string => `Следващата мисия звъни на кабина ${name}`,
+    title: 'ЛИНИЯТА',
+    card: (fare: number, seconds: number): string => `Оттук до всяка твоя кабина: $${fare} и ${seconds} секунди на слушалката. Не мърдай, докато набирам — отдалечиш ли се, връзката пада.`,
+    /** A row of the card: a booth to go to, how far it is. */
+    to: (name: string, km: string, fare: number): string => `${name} · ${km} км · $${fare}`,
+    poor: (name: string, fare: number): string => `${name} · трябват ти $${fare}`,
+    missions: 'Мисиите на тази кабина',
+    close: 'Затвори',
+    /** The prompt while the line dials: the interact key hangs up. */
+    dialling: (name: string, left: number): string => `Затвори · свързвам с ${name}… ${left}`,
+    dropped: 'Връзката падна — остани до кабината, докато набирам',
+    hungUp: 'Затвори. Линията е свободна.',
+    noCash: (fare: number): string => `Линията иска $${fare} — нямаш толкова`,
+    arrived: 'ЛИНИЯТА',
+    /** A booth has become the player's own; and, with two of them, what that is good for. */
+    yours: (name: string): string => `Кабина ${name} вече е твоя`,
+    opened: (fare: number): string => `Линията е отворена: F на твоя кабина, $${fare} до друга твоя`,
+    /** On the map over the card: the booth the player stands at. */
+    here: 'ТИ СИ ТУК',
+  },
+
   gps: {
     objective: 'ЦЕЛ',
     waypoint: 'ТОЧКА',

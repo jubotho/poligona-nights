@@ -173,6 +173,8 @@ export interface Me {
   node?: DialogNode;
   prompt: [string, number, number];
   rings: string[];
+  /** The line dials between two booths of theirs: [from, to, seconds since] (absent: it does not; `game/Line.ts`). */
+  jump?: [string, string, number];
   gps: [number, number, number] | null;
   street: string;
   /** Messages: toasts [text, colour, age], the pager [from, text, age, life], the banner [title, subtitle, colour, age, life, detail]. */

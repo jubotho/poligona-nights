@@ -4,6 +4,7 @@ import { flingOf } from '../entities/Fling';
 import { readIce } from '../entities/frost';
 import { InputManager } from '../core/InputManager';
 import { M, Rng, angleDiff, angleLerp, lerp } from '../core/math';
+import { LINE } from '../data/booths';
 import type { DialogNode, DialogTree } from '../data/dialogs';
 import { NET } from '../data/net';
 import { getNpcType } from '../data/npcs';
@@ -428,6 +429,13 @@ export class Mirror {
     [it.prompt, it.promptX, it.promptY] = m.prompt;
     it.rings.clear();
     for (const r of m.rings) it.rings.add(r);
+    // out of the line at its other booth: facing it, as the server turned them (the look is this page's own)
+    const went = !m.jump && s.line.jump ? g.booths.find((b) => b.id === s.line.jump!.to) : null;
+    if (went && Math.hypot(m.body[1] - went.x, m.body[2] - went.y) < LINE.reach * M) {
+      s.player.lookYaw = went.angle + Math.PI;
+      s.player.lookPitch = 0;
+    }
+    s.line.jump = m.jump ? { from: m.jump[0], to: m.jump[1], t: m.jump[2] } : null;
     s.gps.waypoint = m.gps ? { x: m.gps[0], y: m.gps[1] } : null;
     s.gps.streetName = m.street;
     if (m.path) s.gps.path = m.path.map(([x, y]) => ({ x, y }));

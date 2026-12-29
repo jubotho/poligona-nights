@@ -29,6 +29,7 @@ import { Hints } from './Hints';
 import { Income } from './Income';
 import { Indoors } from './Indoors';
 import { Interaction } from './Interaction';
+import { Line } from './Line';
 import { Messages } from './Messages';
 import { PlayerControls } from './PlayerControls';
 import { PhotoMode } from './PhotoMode';
@@ -106,6 +107,8 @@ export class Slot {
   /** Their home: the money in its safe. */
   readonly home: Home;
   readonly interaction: Interaction;
+  /** The line between the phone booths that are their own: its card, the jump. */
+  readonly line: Line;
   readonly life: PlayerLife;
   readonly income: Income;
   readonly gps: Gps;
@@ -176,7 +179,7 @@ export class Slot {
   /** Markers dialogs revealed on this player's map. */
   intel: IntelMarker[] = [];
   /** Layout written by the HUD each frame so input can hit-test it. */
-  readonly ui: UiState = { choiceRects: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null, line: null, diag: null, cap: null };
+  readonly ui: UiState = { choiceRects: [], choiceMarks: [], dialogRect: null, buttons: [], mapCx: 0, mapCy: 0, mapZoom: 0.06, mapDrag: null, minimapRect: null, touch: null, line: null, diag: null, cap: null };
   /** Cash counter shown in the HUD, easing toward the real amount. */
   displayCash = 0;
   private target: PlayerTarget = { x: 0, y: 0, vx: 0, vy: 0, inVehicle: false, level: 0 };
@@ -205,6 +208,7 @@ export class Slot {
     this.garage = new Garage(this);
     this.home = new Home(this);
     this.interaction = new Interaction(this);
+    this.line = new Line(this);
     this.controls = new PlayerControls(this);
     this.touchControls = new TouchControls(this);
     this.session = new Session(this);
@@ -259,6 +263,7 @@ export class Slot {
     this.arsenal.reset();
     this.eating.reset();
     this.interaction.reset();
+    this.line.reset();
     this.intel = [];
 
     const p = (this.player = new Player(g.newId()));
@@ -365,6 +370,7 @@ export class Slot {
     this.eating.update(dt);
     this.arsenal.update(dt);
     this.interaction.collectPickups();
+    this.line.update(dt);
     this.interaction.updatePrompt();
     this.interaction.updatePhones();
     this.gps.update(dt);

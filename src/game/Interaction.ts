@@ -1,7 +1,7 @@
 import { TEXT } from '../data/text';
 import { M, dist } from '../core/math';
 import { getCharacter } from '../data/characters';
-import { BOOTH } from '../data/booths';
+import { BOOTH, LINE } from '../data/booths';
 import type { StoryQuestDef } from '../data/quests';
 import type { Booth } from '../entities/Entity';
 import type { Npc } from '../entities/Npc';
@@ -44,6 +44,8 @@ export class Interaction {
    * again soon after, it offers the next (`BOOTH.again`). Forgotten when a mission begins.
    */
   private offered: { booth: string; quest: string; at: number } | null = null;
+  /** The booth that rang last for them (undefined: none yet since they came in), to say when the story moves to another. */
+  private rang: string | undefined = undefined;
 
   constructor(private readonly s: Slot) {}
 
@@ -77,6 +79,7 @@ export class Interaction {
   reset(): void {
     this.offered = null;
     this.rings.clear();
+    this.rang = undefined;
   }
 
   /** How a booth stands to this player (`BoothLook`). */
@@ -97,7 +100,8 @@ export class Interaction {
     const t = this.nearestTalker(TALK_REACH);
     if (!t) return ph;
     const p = this.s.player;
-    return !this.offerAt(ph) || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
+    const use = !!this.offerAt(ph) || (this.s.line.here(ph) && !this.s.line.busy);
+    return !use || Math.hypot(t.x - p.x, t.y - p.y) < Math.hypot(ph.x - p.x, ph.y - p.y) ? null : ph;
   }
 
   private nearestTalker(maxDist: number): Npc | null {
@@ -127,10 +131,21 @@ export class Interaction {
     this.prompt = '';
     if (p.dead || s.dialog.active || p.vehicle) return;
     const street = !p.indoor;
+    // the line dials: the key hangs up
+    const j = s.line.jump;
+    const from = j ? s.g.booths.find((b) => b.id === j.from) : null;
+    if (j && from) {
+      const to = s.g.booths.find((b) => b.id === j.to);
+      this.setPrompt(TEXT.line.dialling(to?.name ?? '', Math.max(1, Math.ceil(LINE.seconds - j.t))), from.x, from.y);
+      return;
+    }
     const ph = this.phoneFirst(street);
     if (ph) {
       const q = this.offerAt(ph);
-      const text = s.quests.active && !s.quests.active.def.yields
+      // a booth of their own with another to go to is the line (and its phone, when it rings): busy while a mission is played
+      const text = s.line.here(ph)
+        ? s.line.busy ? TEXT.prompt.lineBusy : this.rings.has(ph.id) ? TEXT.line.promptRings : TEXT.line.prompt
+        : s.quests.active && !s.quests.active.def.yields
         ? TEXT.prompt.lineBusy
         : q
           ? TEXT.prompt.answer + (s.quests.completed.has(q.id) ? TEXT.prompt.replay(q.title) : this.rings.has(ph.id) && q === s.quests.nextStoryQuest() ? '' : TEXT.prompt.other(q.title))
@@ -184,15 +199,15 @@ export class Interaction {
     // under a parachute: nothing on the street is in reach yet
     if (aloft(p)) return;
     const street = !p.indoor;
+    if (s.line.jump) {
+      s.line.hangUp();
+      return;
+    }
     const ph = this.phoneFirst(street);
     if (ph) {
-      const q = this.offerAt(ph);
-      if (q) {
-        this.offered = { booth: ph.id, quest: q.id, at: s.g.time };
-        s.bus.emit('BOOTH_ANSWERED', { boothId: ph.id });
-        s.audio.pager();
-        s.dialog.start(q.offer);
-      } else s.audio.click();
+      if (!s.line.here(ph)) this.answer(ph);
+      else if (s.line.busy) s.audio.click();
+      else s.line.show(ph);
       return;
     }
     const talker = this.nearestTalker(TALK_REACH);
@@ -220,6 +235,20 @@ export class Interaction {
     else if (by) wave(s, by);
   }
 
+  /** The booth's phone is picked up: the mission it offers now is put to them (`offerAt`), or nobody is on the line. */
+  answer(ph: Booth): void {
+    const s = this.s;
+    const q = this.offerAt(ph);
+    if (!q) {
+      s.audio.click();
+      return;
+    }
+    this.offered = { booth: ph.id, quest: q.id, at: s.g.time };
+    s.bus.emit('BOOTH_ANSWERED', { boothId: ph.id });
+    s.audio.pager();
+    s.dialog.start(q.offer);
+  }
+
   /** Each step: a booth rings for this player when it holds their next story job. */
   updatePhones(): void {
     const s = this.s;
@@ -230,6 +259,11 @@ export class Interaction {
     this.rings.clear();
     if (!next || !s.quests.isAvailable(next.id)) return;
     for (const ph of s.g.booths) if (next.booth === ph.id) this.rings.add(ph.id);
+    // the story has moved to another booth: said once, as the way there is the GPS's
+    const now = s.g.booths.find((ph) => this.rings.has(ph.id));
+    if (!now) return;
+    if (this.rang !== undefined && this.rang !== now.id) s.messages.notify(TEXT.line.ringsAt(now.name), BOOTH.green);
+    this.rang = now.id;
   }
 
   /** Walking (or driving) over a pickup that is everyone's or this player's quest's. */

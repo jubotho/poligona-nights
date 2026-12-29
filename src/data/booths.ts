@@ -17,6 +17,19 @@ export interface BoothDef {
   at: AnchorSpec;
 }
 
+/**
+ * THE LINE — the jump from a booth of one's own to another of one's own (`game/Line.ts`): what
+ * it costs, how long the player stands at the phone before it happens (an officer at arm's
+ * length has that long to make the arrest), how far from the booth they may step meanwhile
+ * (further hangs up), and how far in front of the other booth they come out. Metres, seconds.
+ */
+export const LINE = {
+  fare: 200,
+  seconds: 5,
+  reach: 3,
+  out: 1.3,
+};
+
 export const BOOTH = {
   /** The green of a booth that is the player's own: its lamp, its sign on the maps. */
   green: '#3dff8a',

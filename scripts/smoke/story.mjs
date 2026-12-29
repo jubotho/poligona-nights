@@ -297,6 +297,45 @@ export async function story(ctx) {
   }, pocket);
   await steps(3);
 
+  // ---- the line: a second booth of their own, F at it, the district's booth picked on the map over the card, and
+  // five seconds and $200 later they stand there
+  const line0 = await game(() => {
+    const g = window.__game, me = window.__me, home = g.booths[0];
+    const a = g.world.resolveAnchor({ kind: 'rel', u: 0.75, v: 0.3, snap: 'curb' });
+    g.booths.push({ id: 'smoke_far', name: 'Далече', x: a.x, y: a.y, angle: a.angle, label: '' });
+    g.story.push({ id: 'smoke_far_job', title: 'far', tagline: '', giver: g.story[0].giver, booth: 'smoke_far', requires: [], reward: 0, offer: g.story[0].offer, steps: [{ type: 'SURVIVE_TIMER', seconds: 600, text: 'wait' }], completeText: '', failText: '' });
+    me.quests.completed.add('smoke_far_job');
+    me.wanted.clear();
+    const was = me.player.cash;
+    me.player.cash = 1000;
+    me.player.place(a.x + Math.cos(a.angle) * 18, a.y + Math.sin(a.angle) * 18, a.angle + Math.PI);
+    return { was, owns: me.quests.owns(home.id), story: me.quests.active && !me.quests.active.def.yields ? me.quests.active.def.id : '' };
+  });
+  await steps(3);
+  await page.keyboard.press('f');
+  await until(() => window.__me.line.open && window.__me.ui.choiceMarks.length > 0);
+  await shot('3d-line');
+  const mark = await game(() => window.__me.ui.choiceMarks[0].rect);
+  await page.mouse.click(mark.x + mark.w / 2, mark.y + mark.h / 2);
+  await until(() => !!window.__me.line.jump && window.__me.interaction.prompt.startsWith('Затвори'));
+  // (coming out in a part of town not seen before pays its own prize: counted apart, as at the shop)
+  const linePrizes = await prizes();
+  const dialling = await game(() => ({ prompt: window.__me.interaction.prompt, cash: window.__me.player.cash }));
+  await until(() => !window.__me.line.jump, 20000);
+  const line = await game((line0) => {
+    const g = window.__game, me = window.__me, home = g.booths[0], p = me.player;
+    const out = { there: Math.hypot(p.x - home.x, p.y - home.y) / 14, cash: p.cash, banner: me.messages.banner?.title ?? '' };
+    // as it was before the trip
+    g.booths.pop();
+    g.story.pop();
+    me.quests.completed.delete('smoke_far_job');
+    p.cash = line0.was;
+    return out;
+  }, line0);
+  const fare = dialling.cash + ((await prizes()) - linePrizes) - line.cash;
+  check('the line: from a booth of their own to another, picked on the map, in five seconds for $200', line0.owns && line.there < 4 && fare > 150 && fare <= 200 && line.banner === 'ЛИНИЯТА', JSON.stringify({ line0, dialling, line, fare }));
+  await steps(3);
+
   // ---- a supermarket of a chain: a banana from the till into the bag, eaten outside with X, its peel thrown behind
   await game(() => {
     const g = window.__game, me = window.__me, r = g.rooms.list.find((o) => o.def.chain);

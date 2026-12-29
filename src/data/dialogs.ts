@@ -59,8 +59,8 @@ export interface DialogCard {
   color?: string;
 }
 
-/** A card's picture: a monument under its red column, a safe. */
-export type CardPicture = 'monument' | 'safe';
+/** A card's picture: a monument under its red column, a safe, a phone booth's receiver. */
+export type CardPicture = 'monument' | 'safe' | 'booth';
 
 export interface DialogNode {
   speaker: string;

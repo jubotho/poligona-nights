@@ -24,6 +24,7 @@ import { InventoryPage } from './hud/InventoryPage';
 import { PlayersPage } from './hud/PlayersPage';
 import { StatusHud } from './hud/StatusHud';
 import { TacticalMap } from './hud/TacticalMap';
+import { LineMap } from './hud/LineMap';
 import { TouchPad } from './hud/TouchPad';
 import { TOUCH } from '../data/phone';
 import { TEXT } from '../data/text';
@@ -63,6 +64,7 @@ export class HudRenderer {
   private readonly inventoryPage: InventoryPage;
   private readonly playersPage: PlayersPage;
   private readonly tactical: TacticalMap;
+  private readonly lineMap: LineMap;
   private readonly pad: TouchPad;
   private readonly photo: PhotoHud;
   private readonly flight: PhotoFlight;
@@ -87,6 +89,7 @@ export class HudRenderer {
     this.inventoryPage = new InventoryPage(this.k);
     this.playersPage = new PlayersPage(this.k);
     this.tactical = new TacticalMap(this.k, map, world);
+    this.lineMap = new LineMap(this.k, map, world);
     this.pad = new TouchPad(this.k);
     this.radio = new RadioPlate(this.k);
     this.sight = new SightPrompt(this.k);
@@ -107,6 +110,7 @@ export class HudRenderer {
     k.u = touch ? clamp(h / TOUCH.hud.refHeight, TOUCH.hud.min, TOUCH.hud.max) : clamp(h / 900, 0.78, 1.35);
     me.ui.buttons.length = 0;
     me.ui.choiceRects.length = 0;
+    me.ui.choiceMarks.length = 0;
     me.ui.dialogRect = null;
     me.ui.minimapRect = null;
     c.lineJoin = 'round';
@@ -168,7 +172,11 @@ export class HudRenderer {
     s.status(c, me, w);
     const top = s.objective(c, me, w);
     s.toasts(c, me, w);
-    if (me.dialog.active) this.dialog.dialog(c, me, w, h);
+    if (me.dialog.active) {
+      this.dialog.dialog(c, me, w, h);
+      // the line's card: the booths it goes to, on the map over it
+      if (me.line.open) this.lineMap.draw(c, me, w, h);
+    }
     else {
       const low = s.pager(c, me, h);
       s.vehiclePanel(c, me, w, h);
