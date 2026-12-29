@@ -6,10 +6,9 @@ import type { Road } from './OsmParser';
  * The decks of the bridges, as the simulation knows them. The world is flat, so where a
  * bridge crosses a street both lie at the same spot: what tells them apart is the level
  * each thing is on (`Entity.level`, 0 the ground). A thing comes onto a deck only by
- * crossing one of the deck's open ends inwards (`enter`), stays on it while it is within
- * the deck (`stay`), and is held there by the deck's sides (`wall`), which also keep what
- * is under the deck out of its abutments (`keep` does the first two for a thing each
- * step). At an open end the deck and the road that leads onto it are one surface: the two
+ * crossing one of the deck's open ends inwards (`enter`) and stays on it while it is within
+ * the deck (`stay`): over its side it is on the ground again (`keep` does both for a thing
+ * each step). What is under the deck is kept out of its abutments (`wall`). At an open end the deck and the road that leads onto it are one surface: the two
  * things either side of that line do meet (`joined`). Nothing here knows a height: how
  * high a deck stands is the view's to measure.
  *
@@ -86,7 +85,7 @@ const CELL = 32 * M;
 const REACH = 8 * M;
 /** How far past a line a thing may be when its crossing is noticed (a step at any speed). */
 const STEP = 3 * M;
-/** A thing this far off its deck is still on it (it was pushed, and is on its way back). */
+/** A thing falls off its deck when its middle is this far past the pavement: a car, once all of it is over the side. */
 const SLACK = 1 * M;
 /**
  * This far either side of a deck's open end the deck and the road that leads onto it are
@@ -273,59 +272,11 @@ export class Decks {
   }
 
   /**
-   * Is the circle at (x, y) pushed by a deck's wall? One on a deck (`level` above 0) is
-   * held within `margin` of the road's edge by the parapet; one under a deck is kept out
-   * of the deck's abutment. Fills `out` with the push.
+   * Is the circle at (x, y) pushed by a deck's wall? One under a deck is kept out of the
+   * deck's abutment; nothing holds what is on a deck: past its side it falls to the ground
+   * (`stay`). Fills `out` with the push.
    */
-  wall(c: DeckCell, level: number, x: number, y: number, r: number, margin: number, out: Push): boolean {
-    if (level > 0) {
-      // the nearest wall of all, and the nearest that is a piece's side (not its rounded end)
-      let best = Infinity,
-        side = Infinity,
-        sx = 0,
-        sy = 0,
-        free = false;
-      for (const s of c.segs) {
-        if (s.level !== level) continue;
-        const dx = x - s.ax,
-          dy = y - s.ay;
-        const t = dx * s.ux + dy * s.uy;
-        if ((t < 0 ? s.toA : t > s.len ? s.toB : -1) >= 0) {
-          // just past an open end, within its width: on its way off the deck, and this piece does not hold it
-          if ((t < 0 ? -t : t - s.len) <= REACH && Math.abs(dx * s.uy - dy * s.ux) <= s.half + DECKS.out * M) free = true;
-          continue;
-        }
-        const k = t < 0 ? 0 : t > s.len ? s.len : t;
-        const ox = s.ux * k - dx,
-          oy = s.uy * k - dy;
-        const d = Math.hypot(ox, oy);
-        const over = d + r - (s.half + margin);
-        // within one piece is within the deck: the pieces overlap where they join
-        if (over <= 0) return false;
-        if (d <= 1e-6) continue;
-        if (over < best) {
-          best = over;
-          out.nx = ox / d;
-          out.ny = oy / d;
-          out.depth = over;
-        }
-        if (k === t && over < side) {
-          side = over;
-          sx = ox / d;
-          sy = oy / d;
-        }
-      }
-      if (free) {
-        // off the deck's end nothing holds it but the side of a piece that goes on past that end
-        // (a deck in two ways with a street at their joint): never the rounded end of the piece behind it
-        if (side === Infinity) return false;
-        out.nx = sx;
-        out.ny = sy;
-        out.depth = side;
-        return true;
-      }
-      if (best < Infinity) return true;
-    }
+  wall(c: DeckCell, level: number, x: number, y: number, r: number, out: Push): boolean {
     for (const b of c.bars) {
       if (b.to !== level) continue;
       const dx = x - b.ax,
