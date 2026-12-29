@@ -36,6 +36,8 @@ export interface PoliceResponse {
   evadeTime: number;
   /** Seconds between new units arriving. */
   spawnInterval: number;
+  /** What an arrest at this many stars costs ($); who holds less loses all they hold. */
+  fine: number;
 }
 
 /**
@@ -50,10 +52,10 @@ export const ARREST = { onFoot: 1.6, inCar: 5, reach: { onFoot: 1.5, inCar: 2.6 
 
 /** Officers never shoot: more stars only bring more cars, to box you in and arrest you. */
 export const POLICE_RESPONSE: PoliceResponse[] = [
-  { units: 0, vehicles: [], evadeTime: 0, spawnInterval: 99 },
-  { units: 1, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 7, spawnInterval: 5 },
-  { units: 2, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 10, spawnInterval: 4.5 },
-  { units: 3, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 13, spawnInterval: 4 },
-  { units: 4, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 16, spawnInterval: 3.5 },
-  { units: 5, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 19, spawnInterval: 3 },
+  { units: 0, vehicles: [], evadeTime: 0, spawnInterval: 99, fine: 0 },
+  { units: 1, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 7, spawnInterval: 5, fine: 1000 },
+  { units: 2, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 10, spawnInterval: 4.5, fine: 3000 },
+  { units: 3, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 13, spawnInterval: 4, fine: 4000 },
+  { units: 4, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 16, spawnInterval: 3.5, fine: 6000 },
+  { units: 5, vehicles: [{ id: 'police', weight: 1 }], evadeTime: 19, spawnInterval: 3, fine: 7000 },
 ];

@@ -12,6 +12,13 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-29
+
+**An arrest costs by its stars.** (owner) "ако полицията те хване: една звезда - губиш 1000, две - 3000,
+три - 4000, четири - 6000, пет - 7000" (dollars). It replaces half the cash (2026-12-16, below):
+`fine` in `POLICE_RESPONSE`, by the stars at the moment of the arrest. Cash never goes below zero, so who
+holds less loses all of it; that part is Claude's choice.
+
 ## 2026-12-28
 
 **The supermarkets carry their real emblems, and the maps say what each sign is.** (owner) "сложи
@@ -1645,7 +1652,7 @@ stay out of git and the attribution stays on screen.
 се изкарват пари", "давай по 5 долара на секунда до 5000 долара", "ако полицията те хване
 - губиш половината си пари", "със шифт - тичане", "спейс - подскача, вместо да прави това
 странно движение". Every second of play pays $5 while the player holds less than $5000
-(`WORLD_CONFIG.income`); an arrest costs half the cash (`bustCashLoss`). On foot the hero
+(`WORLD_CONFIG.income`); an arrest costs half the cash (since 2026-12-29 a fine by the stars instead). On foot the hero
 now walks, runs with Shift (on a phone, the stick pushed to its edge) and jumps with
 Space (on a phone, СКОК); the dash-roll is gone. Speeds and the jump: `ON_FOOT`.
 

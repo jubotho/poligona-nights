@@ -243,7 +243,6 @@ export const WORLD_CONFIG = {
   },
   /** Money that comes by itself: this much each second of play, while you hold less than `upTo`. */
   income: { perSecond: 5, upTo: 5000 },
-  /** Fraction of cash lost when knocked out / arrested (the police take half). */
+  /** Fraction of cash lost when knocked out (an arrest costs by its stars: `fine` in `POLICE_RESPONSE`). */
   deathCashLoss: 0.1,
-  bustCashLoss: 0.5,
 };
