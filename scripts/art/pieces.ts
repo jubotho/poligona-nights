@@ -11,6 +11,8 @@ export const LOOKS = {
   mira: 'MIRA: about 22, narrow face, long dark violet hair under a black beanie, small earring, dark charcoal technical jacket over a bright cyan top, a calm half-smile that knows more than you',
   dusk: 'DUSK: about 50, tall and thin, a long narrow face, silver-white hair combed straight back, pale eyebrows, small round rimless glasses, a silver quilted vest over a white turtleneck, the calm thin smile of a man who has never queued for anything',
   ribar: 'RIBAR: about 70, a sun-browned deeply lined face, grey stubble, an olive fishing cap, an olive canvas vest with many pockets over a faded checked shirt, the patience of a man who has caught nothing in thirty years',
+  doncho: 'DONCHO: about 25, a round friendly face, curly brown hair under an orange courier cap, light stubble, an orange courier jacket over a dark grey T-shirt, the blank look of a man who never asks what is in the parcel',
+  dyado: 'DYADO: about 78, a thin stubborn face, big ears, thick grey eyebrows, a white moustache, round glasses, bald, a knitted grey vest over a white shirt buttoned to the top, the look of a man who has written down every number plate since 1974',
 } as const;
 export type Who = keyof typeof LOOKS;
 
@@ -23,6 +25,8 @@ export const PIECES: Record<string, Piece> = {
   'face-mira': { kind: 'portrait', who: 'mira', detail: 'The one absurd detail: the big antenna of the home-made radio on her shoulder has a knitted cosy.' },
   'face-dusk': { kind: 'portrait', who: 'dusk', detail: 'A polite thin smile straight at the viewer. The one absurd detail: he holds a tiny paper cup of tap water in both hands as carefully as a rare wine.' },
   'face-ribar': { kind: 'portrait', who: 'ribar', detail: 'He looks past the viewer at the water, unimpressed. The one absurd detail: the float on the fishing rod over his shoulder is brand new, still in its shop wrapping.' },
+  'face-doncho': { kind: 'portrait', who: 'doncho', detail: 'He holds out a delivery slip to be signed, looking somewhere else. The one absurd detail: the small parcel under his arm is wrapped in a whole roll of brown tape.' },
+  'face-dyado': { kind: 'portrait', who: 'dyado', detail: 'Arms crossed, chin out, a small notebook in one hand. The one absurd detail: a huge old padlock hangs round his neck on a string, like a whistle.' },
   'kupeto-cover': {
     kind: 'scene', who: [],
     scene: `HOUR AND SEASON: summer sunset, heat haze. PLACE: the open car park of a big shopping mall beside a wide boulevard, panel blocks behind. CAMERA: on the asphalt, right in front of the bumper, wide lens. WHAT HAPPENS: a blood-red slammed coupe launches out of its parking space towards the viewer, tyres smoking, alarm lights blazing amber, the hero ice-cold at the wheel; far behind, blue and red police lights turn in from the boulevard. The absurd detail: a stack of brand-new shoe boxes still stands on the coupe's roof, perfectly balanced.`,
@@ -46,6 +50,10 @@ export const PIECES: Record<string, Piece> = {
   'potop-cover': {
     kind: 'scene', who: ['ribar'],
     scene: `HOUR AND SEASON: a still summer dusk, orange sky going violet, midges over the water. PLACE: the shore road of a small city lake in a Sofia estate, panel blocks mirrored in the water, a small white church on the far shore. CAMERA: from the water's edge, very low, wide lens, looking up. WHAT HAPPENS: a big red fire engine of invented design stands slewed across the shore road with its beacons on, the hero ice-cold on its roof at the water monitor, and a huge white arc of water crashes onto a long white refrigerated trailer that pours thick magenta and cyan smoke; steam bursts where the water lands; far behind, police lights turn in from the boulevard. The absurd detail: on a folding chair right beside the trailer Ribar goes on fishing, perfectly dry, and does not look round.`,
+  },
+  'payakat-cover': {
+    kind: 'scene', who: ['dyado'],
+    scene: `HOUR AND SEASON: a blazing July noon, hard short shadows, heat haze. PLACE: a yard between panel blocks in a Sofia estate, a row of rusty tin garages. CAMERA: from the ground beside the tow truck's rear wheel, wide lens, looking up. WHAT HAPPENS: a yellow tow truck of invented design holds high on its crane a futuristic electric pickup truck built like folded paper: one sharp triangular wedge of flat mirror-bright stainless steel panels with hard creases, no curves, NO grille, NO round lamps, only one thin white light strip across the nose, a covered bed, no badge anywhere, big black wheels hanging in the air; the hero in the black hoodie works the crane's levers at the side of the tow truck, ice-cold, not smiling, not looking at us; at the far end of the yard a second tow truck with flashing beacons turns in, too late. The absurd detail: Dyado stands in front of his garage door and calmly writes the number plate of the pickup hanging in the air into his notebook.`,
   },
   'kasata-finale': {
     kind: 'scene', who: ['stoyan'],

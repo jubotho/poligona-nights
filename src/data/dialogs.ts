@@ -391,6 +391,76 @@ export const DIALOGS: DialogTree[] = [
       },
     },
   },
+  {
+    id: 'offer_tow',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'doncho',
+        text: 'Дончо съм. Да, куриерът. Сега нося пратки на едни от „Спейс Кекс“ и не питам какво има вътре. Питам само къде да паркирам. Тоя път не питах.',
+        next: 'b',
+      },
+      b: {
+        speaker: 'doncho',
+        text: 'Оставих им прототипа пред гаража на един дядо в Дружба. СайбърДраг му викат, пикап без емблема. Дядото звънна на общинския паяк и той вече пътува. Трябва ни друг паяк, по-бърз. Един стои до бл. 61, шофьорът му е на обяд.',
+        choices: [
+          { label: 'Ще го вдигна преди тях.', tone: 'accept', next: 'go' },
+          { label: 'За чужд прототип тарифата е двойна.', tone: 'push', next: 'haggle', hideIfFlag: 'tow_haggled' },
+          { label: 'Какво му е толкова ценното на тоя пикап?', tone: 'ask', next: 'intel', hideIfFlag: 'tow_intel' },
+          { label: 'Нека го вдигне общинският. Така е честно.', tone: 'decline', next: 'no' },
+        ],
+      },
+      haggle: {
+        speaker: 'doncho',
+        text: 'Двойна не е, ама четвърт отгоре ще им я пиша като „такса вдигане“. Те и без това не четат фактурите.',
+        effects: [{ do: 'bonus', quest: 'druzhba_tow', mult: 1.25 }, { do: 'setFlag', flag: 'tow_haggled', value: true }],
+        next: 'b',
+      },
+      intel: {
+        speaker: 'doncho',
+        text: 'Тежи колкото два джипа, а отзад под капака има сандък, който не ми дадоха да нося. На сандъка пишело нещо за Полигона. Аз чужди сандъци не чета.',
+        effects: [{ do: 'setFlag', flag: 'tow_intel', value: true }],
+        next: 'b',
+      },
+      go: {
+        speaker: 'doncho',
+        text: 'Ключът на паяка е на сенника. Вдигай нежно: на тая ламарина драскотина не се лъска, сменя се цялата страна.',
+        effects: [{ do: 'startQuest', quest: 'druzhba_tow' }, { do: 'outcome', value: 'accepted' }],
+      },
+      no: { speaker: 'doncho', text: 'Честно е. Ама е и един много ядосан инвеститор, а аз съм последният, който е карал колата.', effects: [{ do: 'outcome', value: 'declined' }] },
+    },
+  },
+  {
+    id: 'tow_owner',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'dyado',
+        text: 'Трийсет години паркирам пред тоя гараж и никой не ми го е запушвал. Тая ютия на колела я вдига паякът, вече съм звъннал. Ти кой си и къде ще я караш?',
+        choices: [
+          { label: 'От квартала съм. Карам я при един майстор в Полигона, да видим какво е.', tone: 'accept', next: 'andy' },
+          { label: 'От фирмата съм. Връщам я на собственика и ти плащаме за безпокойството.', tone: 'push', next: 'dusk' },
+          { label: 'Какво има в гаража?', tone: 'ask', next: 'inside', hideIfFlag: 'dyado_garage' },
+        ],
+      },
+      inside: {
+        speaker: 'dyado',
+        text: 'Москвичът. Не е палил от осемдесет и девета, ама гаражът си е гараж. Принцип е.',
+        effects: [{ do: 'setFlag', flag: 'dyado_garage', value: true }],
+        next: 'a',
+      },
+      andy: {
+        speaker: 'dyado',
+        text: 'Майстор, викаш. Хубаво. Вдигай я, ама драснеш ли ми вратата на гаража, викам втори паяк. За тебе.',
+        effects: [{ do: 'note', fact: 'andy' }, { do: 'outcome', value: 'andy' }],
+      },
+      dusk: {
+        speaker: 'dyado',
+        text: 'Фирма. Все фирми. Добре, плащайте. Номера ѝ съм го записал, да знаете.',
+        effects: [{ do: 'note', fact: 'dusk' }, { do: 'outcome', value: 'dusk' }],
+      },
+    },
+  },
 ];
 
 export const DIALOG_BY_ID: Record<string, DialogTree> = Object.fromEntries(DIALOGS.map((d) => [d.id, d]));
