@@ -585,6 +585,7 @@ export const QUESTS: StoryQuestDef[] = [
     requires: ['midnight_escape'],
     reward: 6000,
     offer: 'offer_flood',
+    cover: 'potop-cover',
     remembered: true,
     steps: [
       {

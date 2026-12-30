@@ -84,9 +84,7 @@ the old man with the garage have no names (рибарят, дядото), and a 
 ## Done
 
 - Chapter 1.
-- Chapter 2, mission 1, without its pictures: `potop-cover`, `face-dusk` and `face-ribar` are
-  described in `scripts/art/pieces.ts` and not drawn yet (the drawing service had no credit left
-  on 2026-12-30). Draw them, name them on the mission (`cover`) and the two characters (`art`).
+- Chapter 2, mission 1, with its cover and the faces of Мелън Дъск and the fisherman.
 
 ## To mind
 

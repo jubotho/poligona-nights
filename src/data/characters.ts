@@ -147,14 +147,14 @@ const OWN: CharacterDef[] = [
   },
   // ---- Act 1 (docs/tasks/story.md): the names are the owner's; the two of the lake have none
   {
-    id: 'dusk', name: 'Мелън Дъск', role: 'Инвеститор · „Спейс Кекс“ ЕООД', color: '#9be7ff', body: 'm',
+    id: 'dusk', name: 'Мелън Дъск', role: 'Инвеститор · „Спейс Кекс“ ЕООД', color: '#9be7ff', body: 'm', art: 'face-dusk',
     portrait: {
       skin: '#f0d2b6', hair: '#e8e6df', hairStyle: 'slick', beard: 'none', glasses: 'round', hat: 'none', hatColor: '#000000',
       jacket: '#d3d8de', shirt: '#f4f4f0', browTilt: 0, smile: 0.5, jaw: 0.88, age: 0.5, extras: [], bg: ['#1d4a5a', '#08161c'],
     },
   },
   {
-    id: 'ribar', name: 'рибарят', role: 'Езерото в Дружба · видял е всичко', color: '#8fd6a0', body: 'm',
+    id: 'ribar', name: 'рибарят', role: 'Езерото в Дружба · видял е всичко', color: '#8fd6a0', body: 'm', art: 'face-ribar',
     portrait: {
       skin: '#d9a77c', hair: '#8d8d86', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'cap', hatColor: '#4b5a3a',
       jacket: '#4b5a3a', shirt: '#8a7a5a', browTilt: 0.3, jaw: 1.05, age: 0.75, extras: ['toothpick'], bg: ['#24402e', '#0a140e'],
