@@ -14,6 +14,16 @@ the repository is public.
 
 ## 2026-12-30
 
+**The names of chapter 2, and its first mission.** Asked, the owner: the three titles of his draft
+stay („Потоп в Дружба“, „Паякът на справедливостта“, „Снимка за Фейсбук“), as does the group
+„Забелязано в Дружба“; "Фирмата на Мелън Дъск - Спейс Кекс ЕООД"; "Прототипът му, пикапът без
+емблема - СайбърДраг"; "„рибарят“ и „дядото“, НО им генерирай картинки": the two have no names and a
+painted face each. On the news of the plot, which went out with no picture because its scene named a
+tank and the check refused it: "игнорирай липсващата картинка във вайбър", so none was sent after it.
+The pictures of „Потоп в Дружба“ are owed: the drawing service answered that its prepaid credit was
+used up, so the mission waits on its branch until they are drawn (Claude's choice: nothing of the
+story goes out without its art, and no news without its picture).
+
 **The story of Act 1.** The owner brought a draft of a main line that leaves Poligona and ends in
 space, and asked "От това може ли да стане главна куестова линия?", then "можеш ли да преработиш
 сценария по твой вкус спрямо играта и да покажеш първо плота и кварталите, а после да развием

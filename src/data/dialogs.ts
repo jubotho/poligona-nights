@@ -320,6 +320,77 @@ export const DIALOGS: DialogTree[] = [
       no: { speaker: 'mira', text: 'Умно. Скучно, но умно.', effects: [{ do: 'outcome', value: 'declined' }] },
     },
   },
+  // ------------------------------------------------------------ Act 1, chapter 2: Дружба
+  {
+    id: 'offer_flood',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'mira',
+        text: 'Тук е Мира. Казах ти да не звъниш на оня номер, затова звъня аз. На тая кабина в Дружба някой чакаше обаждане от човек на Сандо Киборга. Вдигна ти. Значи от тая вечер човекът на Киборга си ти.',
+        next: 'b',
+      },
+      b: {
+        speaker: 'mira',
+        text: 'Отсреща е чужденец: Мелън Дъск, фирма „Спейс Кекс“ ЕООД. Държи хладилно ремарке с батерии до езерото, „да са на хладно“. Ремаркето пуши. Иска някой да го изгаси тихо, без пожарникари. Тоест с пожарна, но без пожарникари.',
+        choices: [
+          { label: 'Пожарна без пожарникари. Ясно.', tone: 'accept', next: 'go' },
+          { label: 'Човекът на Киборга работи по тарифата на Киборга.', tone: 'push', next: 'haggle', hideIfFlag: 'flood_haggled' },
+          { label: 'Какви батерии държи човек до езеро?', tone: 'ask', next: 'intel', hideIfFlag: 'flood_intel' },
+          { label: 'Аз чужди ремаркета не гася.', tone: 'decline', next: 'no' },
+        ],
+      },
+      haggle: {
+        speaker: 'mira',
+        text: 'Казах му, че тарифата е скочила. Не попита защо. Двайсет и пет процента отгоре, от неговия джоб.',
+        effects: [{ do: 'bonus', quest: 'druzhba_flood', mult: 1.25 }, { do: 'setFlag', flag: 'flood_haggled', value: true }],
+        next: 'b',
+      },
+      intel: {
+        speaker: 'mira',
+        text: 'Големи. За нещо, което според него „ще лети“. Повече не казва, а аз не мога да го подслушам: линията му минава през нещо, което не е наше. Пожарната стои на булеварда до спирката, екипът ѝ е на закуска. Водата ѝ стига трийсетина метра, не се навирай.',
+        effects: [{ do: 'setFlag', flag: 'flood_intel', value: true }],
+        next: 'b',
+      },
+      go: {
+        speaker: 'mira',
+        text: 'Вземи пожарната и карай към езерото. Слушай го, кимай и запомняй. Искам да знам какво прави Киборга в Дружба.',
+        effects: [{ do: 'startQuest', quest: 'druzhba_flood' }, { do: 'outcome', value: 'accepted' }],
+      },
+      no: { speaker: 'mira', text: 'Добре. Ремаркето ще си догори само, а аз ще търся друг с книжка за камион.', effects: [{ do: 'outcome', value: 'declined' }] },
+    },
+  },
+  {
+    id: 'flood_witness',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'ribar',
+        text: 'Трийсет години ловя на това езеро и риба не съм хванал. Ама тая вечер видях пожарна без пожарникари да гаси хладилник на колела. Питат ли ме утре на пейката, какво да кажа?',
+        choices: [
+          { label: 'Истината. Кварталът да знае какво държат до езерото му.', tone: 'accept', next: 'told' },
+          { label: 'Нищо не си видял. Човекът с ремаркето плаща за тишина.', tone: 'push', next: 'hush' },
+          { label: 'А ти какво още си видял?', tone: 'ask', next: 'seen', hideIfFlag: 'ribar_seen' },
+        ],
+      },
+      seen: {
+        speaker: 'ribar',
+        text: 'Нощем идват камиони без надписи и разтоварват сандъци. Един с кожено яке им сочи къде. Викат му Киборга. Сандъците ги броят по два пъти, а езерото никой не го поглежда.',
+        effects: [{ do: 'setFlag', flag: 'ribar_seen', value: true }],
+        next: 'a',
+      },
+      told: {
+        speaker: 'ribar',
+        text: 'Така си и мислех. До обед ще знае пейката, до вечерта целият блок. Рибата и без това не кълве.',
+        effects: [{ do: 'note', fact: 'told' }, { do: 'outcome', value: 'told' }],
+      },
+      hush: {
+        speaker: 'ribar',
+        text: 'Тишината при мен е скъпа, момче: цял живот я пазя на тая вода. Добре. Не съм видял нищо, и то много подробно.',
+        effects: [{ do: 'note', fact: 'hush' }, { do: 'outcome', value: 'hush' }],
+      },
+    },
+  },
 ];
 
 export const DIALOG_BY_ID: Record<string, DialogTree> = Object.fromEntries(DIALOGS.map((d) => [d.id, d]));

@@ -9,6 +9,8 @@ export const LOOKS = {
   kiro: 'KIRO: about 35, very broad jaw, slicked-back black hair, black goatee, black sunglasses, a small old scar through one eyebrow, dark burgundy leather jacket over a black shirt, thick gold chain',
   stoyan: 'STOYAN: about 80, broad weathered face with deep wrinkles, thick white moustache, square glasses, a brown-grey flat cap, a mole on the cheek, a worn dark green work jacket over a beige shirt, the bearing of an old commander',
   mira: 'MIRA: about 22, narrow face, long dark violet hair under a black beanie, small earring, dark charcoal technical jacket over a bright cyan top, a calm half-smile that knows more than you',
+  dusk: 'DUSK: about 50, tall and thin, a long narrow face, silver-white hair combed straight back, pale eyebrows, small round rimless glasses, a silver quilted vest over a white turtleneck, the calm thin smile of a man who has never queued for anything',
+  ribar: 'RIBAR: about 70, a sun-browned deeply lined face, grey stubble, an olive fishing cap, an olive canvas vest with many pockets over a faded checked shirt, the patience of a man who has caught nothing in thirty years',
 } as const;
 export type Who = keyof typeof LOOKS;
 
@@ -19,6 +21,8 @@ export const PIECES: Record<string, Piece> = {
   'face-kiro': { kind: 'portrait', who: 'kiro', detail: 'Arms folded, a cold stare. The one absurd detail: a neatly ironed checked handkerchief in his jacket pocket.' },
   'face-stoyan': { kind: 'portrait', who: 'stoyan', detail: 'Chin up, a stern look straight at the viewer. The one absurd detail: a huge ring of keys for every door of the block hangs on his chest like a medal.' },
   'face-mira': { kind: 'portrait', who: 'mira', detail: 'The one absurd detail: the big antenna of the home-made radio on her shoulder has a knitted cosy.' },
+  'face-dusk': { kind: 'portrait', who: 'dusk', detail: 'A polite thin smile straight at the viewer. The one absurd detail: he holds a tiny paper cup of tap water in both hands as carefully as a rare wine.' },
+  'face-ribar': { kind: 'portrait', who: 'ribar', detail: 'He looks past the viewer at the water, unimpressed. The one absurd detail: the float on the fishing rod over his shoulder is brand new, still in its shop wrapping.' },
   'kupeto-cover': {
     kind: 'scene', who: [],
     scene: `HOUR AND SEASON: summer sunset, heat haze. PLACE: the open car park of a big shopping mall beside a wide boulevard, panel blocks behind. CAMERA: on the asphalt, right in front of the bumper, wide lens. WHAT HAPPENS: a blood-red slammed coupe launches out of its parking space towards the viewer, tyres smoking, alarm lights blazing amber, the hero ice-cold at the wheel; far behind, blue and red police lights turn in from the boulevard. The absurd detail: a stack of brand-new shoe boxes still stands on the coupe's roof, perfectly balanced.`,
@@ -38,6 +42,10 @@ export const PIECES: Record<string, Piece> = {
   'byagstvo-cover': {
     kind: 'scene', who: ['mira'],
     scene: `HOUR AND SEASON: winter, deep night, snow falling. PLACE: a flat roof of a panel block over the whole snowy city, a forest of antennas and satellite dishes. CAMERA: from the very edge of the roof, looking past her down to the street. WHAT HAPPENS: Mira in the foreground turns the dial of a big home-made radio jammer and magenta and cyan waves burst from it over the city; far below a grey van with the hero at the wheel slides round an icy corner and the police cars behind it lose their way in different directions. The absurd detail: the jammer is built into an old pressure cooker.`,
+  },
+  'potop-cover': {
+    kind: 'scene', who: ['ribar'],
+    scene: `HOUR AND SEASON: a still summer dusk, orange sky going violet, midges over the water. PLACE: the shore road of a small city lake in a Sofia estate, panel blocks mirrored in the water, a small white church on the far shore. CAMERA: from the water's edge, very low, wide lens, looking up. WHAT HAPPENS: a big red fire engine of invented design stands slewed across the shore road with its beacons on, the hero ice-cold on its roof at the water monitor, and a huge white arc of water crashes onto a long white refrigerated trailer that pours thick magenta and cyan smoke; steam bursts where the water lands; far behind, police lights turn in from the boulevard. The absurd detail: on a folding chair right beside the trailer Ribar goes on fishing, perfectly dry, and does not look round.`,
   },
   'kasata-finale': {
     kind: 'scene', who: ['stoyan'],

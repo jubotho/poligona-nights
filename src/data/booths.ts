@@ -91,6 +91,16 @@ export const BOOTHS: BoothDef[] = [
     name: 'Летище',
     at: { kind: 'airport', airport: 'sofia', spot: 'booth', snap: 'none' },
   },
+  {
+    // on the pavement by the bus stop „Езерото“ on bul. Krastyu Pastuhov, a few steps from the
+    // lake of Druzhba: the first booth of Act 1 past Poligona (docs/tasks/story.md)
+    id: 'druzhba',
+    name: 'Дружба',
+    at: {
+      kind: 'near', of: { kind: 'landmark', name: 'Езерото', id: 3077567676, snap: 'none' }, dist: 6, bearing: 90, snap: 'curb',
+      label: 'спирка „Езерото“', fallback: { kind: 'rel', u: 0.8, v: 0.55, snap: 'curb' },
+    },
+  },
 ];
 
 export const BOOTH_BY_ID: Record<string, BoothDef> = Object.fromEntries(BOOTHS.map((b) => [b.id, b]));

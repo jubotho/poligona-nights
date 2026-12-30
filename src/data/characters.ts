@@ -145,6 +145,21 @@ const OWN: CharacterDef[] = [
       jacket: '#e56b1f', shirt: '#2a2d33', jaw: 0.92, age: 0.2, extras: [], bg: ['#5a2c10', '#170c05'],
     },
   },
+  // ---- Act 1 (docs/tasks/story.md): the names are the owner's; the two of the lake have none
+  {
+    id: 'dusk', name: 'Мелън Дъск', role: 'Инвеститор · „Спейс Кекс“ ЕООД', color: '#9be7ff', body: 'm',
+    portrait: {
+      skin: '#f0d2b6', hair: '#e8e6df', hairStyle: 'slick', beard: 'none', glasses: 'round', hat: 'none', hatColor: '#000000',
+      jacket: '#d3d8de', shirt: '#f4f4f0', browTilt: 0, smile: 0.5, jaw: 0.88, age: 0.5, extras: [], bg: ['#1d4a5a', '#08161c'],
+    },
+  },
+  {
+    id: 'ribar', name: 'рибарят', role: 'Езерото в Дружба · видял е всичко', color: '#8fd6a0', body: 'm',
+    portrait: {
+      skin: '#d9a77c', hair: '#8d8d86', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'cap', hatColor: '#4b5a3a',
+      jacket: '#4b5a3a', shirt: '#8a7a5a', browTilt: 0.3, jaw: 1.05, age: 0.75, extras: ['toothpick'], bg: ['#24402e', '#0a140e'],
+    },
+  },
   // ---- neighbours who stop you on the street with a small job (src/data/jobs.ts)
   {
     id: 'baba_pena', name: 'баба Пена', role: 'Пенсионерка · знае всички в блока', color: '#ffd23a', body: 'f',
