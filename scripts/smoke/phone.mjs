@@ -252,7 +252,8 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.page.tab === 1);
   await phone.screenshot({ path: `${outDir}/11c-phone-achievements.jpg`, type: 'jpeg', quality: 80 });
   const phoneAch = await pg(() => ({ open: window.__me.page.open, tab: window.__me.page.tab }));
-  // the title on the top right opens the list of theirs; one touched is put on
+  // the title on the top right opens the list of titles; one of theirs touched is put on (a whole tab's, given here)
+  await pg(() => window.__me.tally.found('achievement', 'all.road', ''));
   const titlesAt = await menuButton('titles');
   if (titlesAt) await tap(titlesAt, 18);
   await wait(() => window.__me.page.titles && window.__me.ui.buttons.some((b) => b.id.startsWith('title:') && b.id.length > 6));

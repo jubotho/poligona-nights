@@ -50,36 +50,18 @@ export async function sharedChecks(run) {
     })), null, { timeout: PATIENCE, polling: 200 })
     .then((h) => h.jsonValue(), async () => ({ none: await a.p.evaluate(() => window.__smokeBanners) }));
   check("shared world: an achievement's banner says under its name what was done", !!achBanner?.detail, JSON.stringify(achBanner));
-  // Ана goes by one she earned: the server hears it, keeps it, and Боби sees it under her name
+  // one achievement alone is no title: the server refuses it (one taken, and told to the others, is held by tests/achievements.test.ts)
   {
     const id = await a.p.evaluate(() => {
       const id = window.__me.stats.seen.achievement?.find((a) => a.startsWith('hood.in.')) ?? '';
+      window.__titleAt = window.__game.time;
       window.__me.controls.intend({ do: 'title', id });
       return id;
     });
-    await a.p.waitForFunction((id) => window.__me.title === id, id, { timeout: PATIENCE }).catch(() => {});
-    await b.p.waitForFunction((id) => window.__game.slots.find((s) => s.name === 'Ана')?.title === id, id, { timeout: PATIENCE }).catch(() => {});
-    const her = await b.p.evaluate(() => {
-      const ana = window.__game.slots.find((s) => s.name === 'Ана');
-      return { title: ana?.title ?? '', words: ana ? (window.__game.achievements.get(ana.title)?.name ?? '') : '' };
-    });
-    const mine = await a.p.evaluate(() => window.__me.title);
-    // One not earned is refused, for that and not for coming too soon after the last (`TITLE_EVERY`): asked for after
-    // that wait, and going by none right behind it is taken at once, which it would not be had the title changed.
-    await a.p.evaluate(() => (window.__titleAt = window.__game.time));
     await a.p.waitForFunction(() => window.__game.time > window.__titleAt + 1.5, null, { timeout: PATIENCE }).catch(() => {});
-    const still = await a.p.evaluate(() => new Promise((done) => {
-      const me = window.__me, end = performance.now() + 20000;
-      let seen = me.title;
-      me.controls.intend({ do: 'title', id: 'air.ceiling' });
-      me.controls.intend({ do: 'title', id: '' });
-      (function look() {
-        if (me.title === 'air.ceiling') seen = me.title;
-        if (!me.title || performance.now() > end) return done(me.title === '' ? seen : `${me.title}, not taken off`);
-        requestAnimationFrame(look);
-      })();
-    }));
-    check('shared world: a title chosen is the server\'s, told back, and seen by the others under the name', !!id && mine === id && her.title === id && !!her.words && still === id, JSON.stringify({ id, mine, her, still }));
+    const mine = await a.p.evaluate(() => window.__me.title);
+    const her = await b.p.evaluate(() => window.__game.slots.find((s) => s.name === 'Ана')?.title);
+    check('shared world: the name of one achievement is no title, for her or for the others', !!id && mine === '' && her === '', JSON.stringify({ id, mine, her }));
   }
   // the players page: Ана pauses, ИГРАЧИТЕ lists both of them, Боби's row opens his profile as the server tells it, НАЗАД back
   {

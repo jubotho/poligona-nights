@@ -169,7 +169,7 @@ export class Slot {
   stats: SaveStats = emptyStats();
   flags: Record<string, string | number | boolean> = {};
   /**
-   * The title they go by, an achievement they earned or one given to them (`game/Titles.ts`; `''`: none): its name stands under theirs
+   * The title they go by, one for a whole tab of achievements or one given to them (`game/Titles.ts`; `''`: none): its name stands under theirs
    * over their hero (`render/three/NameTags3D.ts`). Chosen on the achievements page (the
    * `title` intent), kept in the save.
    */
