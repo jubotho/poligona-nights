@@ -168,6 +168,8 @@ export const colourClause = (c: ColourName): string => `Цвят ${COLOUR_WORDS[
 export const VEHICLE_WORDS: Record<string, string> = {
   taxi: 'Та́кси.', sedan: 'Стар седа́н.', coupe: 'Спо́ртно купе́.', xtrail: 'Лек автомоби́л Ниса́н Екстре́йл.', van: 'Бус за доста́вки.',
   police: 'На́ша патру́лна кола́.', gangcar: 'Кола́ с тъ́мни стъкла́.',
+  // the story's prototype has no name the police would know: told in words recorded already
+  cyberdrag: 'Кола́ с тъ́мни стъкла́.',
   octavia: 'Лек автомоби́л Шко́да Окта́вия.', corolla: 'Лек автомоби́л Тойо́та Коро́ла.', golf: 'Лек автомоби́л Фолксва́ген Голф.',
   cclass: 'Лек автомоби́л Мерце́дес, Це кла́са.', bmw3: 'Лек автомоби́л Бе Ем Ве, тро́йка.', passat: 'Комби́ Фолксва́ген Паса́т.',
   eclass: 'Лек автомоби́л Мерце́дес, Е кла́са.', weddingcar: 'Лек автомоби́л Мерце́дес, Е кла́са.', a4: 'Лек автомоби́л А́уди А че́тири.', yaris: 'Лек автомоби́л Тойо́та Я́рис.', learner: 'Лек автомоби́л Тойо́та Я́рис.',
