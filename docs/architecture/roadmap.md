@@ -11,16 +11,18 @@
 - **The Line: travel between phone booths, and a story that leaves the district** (the owner's
   plan of 2026-12-29, in stages, each its own merge). In: the booths, the jump between two of
   one's own (`game/Line.ts`) with its look and sound (`LINE_LOOK`), and the airport's booth
-  with mission 2 on it. Next: (5) new missions, each ringing on a booth in a
-  neighbouring part of town (Дружба, Младост 1 and 2), each showing something the game can do
-  (the tow truck's crane, a photo, the fire engine's cannon) and each with a choice. (6) An
-  ending that depends on those choices. The story's villain is open: the owner has one bigger
-  than Сандо Киборга in mind. *The story stays in its district* (conventions) is rewritten when the
-  first mission leaves it.
+  with mission 2 on it. Next: the story of Act 1, chapter by chapter
+  ([docs/tasks/story.md](../tasks/story.md), the owner's yes of 2026-12-30): Дружба, Младост and
+  Мусагеница, Студентски град and Дианабад, Изток, Цариградско шосе, then space; each mission
+  shows something the game can do and has a choice, and the end depends on them. New engine pieces
+  on the way: a tank that fires snowballs, a helicopter, a load under a parachute, a saucer, a
+  rocket, worlds of our own. More acts follow Act 1. *The story stays in its district*
+  (conventions) is rewritten when the first mission leaves it.
 - **The story painted** (the owner's yes of 2026-12-29; every mission has its cover, „Касата на
   блока“ its good end, Кирчо Малкия, Големият Брад and Мира Папагала their faces). Next: the ends of the other four, the
-  faces of Кристал Клиър and Дончо (Andy is a real friend: only if both agree; Сандо Киборга waits for who the
-  villain is), then an album of the covers collected, read like a comic, and the endings that
+  faces of Кристал Клиър, Дончо, Сандо Киборга and of those Act 1 brings (Мелън Дъск, Сивите; Andy is a
+  real friend: only if both agree), a cover and an end for every mission of Act 1 as it is
+  written, then an album of the covers collected, read like a comic, and the endings that
   depend on choices.
 - **Free conversations.** Talk with people freely, e.g. a language model playing the
   character. What it may *do* goes through the same `Action` vocabulary as quests and

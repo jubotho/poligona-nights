@@ -22,6 +22,9 @@
   (`src/data/text.ts`), the story data or a commit's `Ново:` lines. Code, comments,
   commits and docs are English;
   credits for map data and imagery stay as their owners write them.
+- **Names are the owner's.** Every new name a player reads (a character, a company, an invented
+  vehicle, a mission, a chapter) is asked of the owner before it is written, a working name too.
+  A real place keeps its own name. No real person is a character, and nothing is named after one.
 - **Small.** Only Google's city with first and third person. The top-down and tilted
   views and our own drawn city are in git tag `v1.2.0`; do not bring them back unless
   asked. Google's trees stay as they are.

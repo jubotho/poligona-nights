@@ -14,6 +14,26 @@ the repository is public.
 
 ## 2026-12-30
 
+**The story of Act 1.** The owner brought a draft of a main line that leaves Poligona and ends in
+space, and asked "От това може ли да стане главна куестова линия?", then "можеш ли да преработиш
+сценария по твой вкус спрямо играта и да покажеш първо плота и кварталите, а после да развием
+отделните quests". Claude's rework (`docs/tasks/story.md`): one motive in three steps, Сандо Киборга
+a middleman, the investor above him, Сивите above both as a company that invoices; a reveal a
+chapter; the neighbourhoods in a ring round Poligona. The owner: "одобрявам на 100%, всичко това го
+мисли като АКТ 1 защото ще има продължения", "за всичко ни трябва супер готин АРТ и картинки, те са
+супер топ с тези промптове", "основната идея да се тестват и разкриват feature-и на играта през main
+quest линията остава". This settles who the villain is (**The story is told from phone booths**,
+2026-12-29, left it open). His answers on the way, each a rule of the line:
+- The draft's title, made of two other games' names, stays a joke outside the game ("съгласен").
+- The investor is ours, not a real person: "кръсти го Мелън Дъск". His vehicles are invented.
+- "Танк, който стреля огромни снежни топки": a tank is in, as frost, never as a gun.
+- "Без АЛКОХОЛ!", and the draft's act named after an armed group is out ("грубо").
+- The lines are written in the game's dry voice ("да, съгласен съм").
+- "дай избори": a choice in every mission.
+- Space comes last, "но ще са малко по-големи".
+- "За имена ме питай задължително": every new name is asked of him first (*Names are the
+  owner's* in product).
+
 **The taxi's passenger gets out somewhere else.** (owner) "ако клиента, който караме с таксито в една
 от първите мисии остава - трябва да е на ДРУГО МЯСТО, защото в Лигурия е БЪГАВО". The street by the
 pizzeria lies under a grove, and Google's city makes a wall of it. Doncho now gets out on the forecourt
