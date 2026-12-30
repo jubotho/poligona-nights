@@ -447,4 +447,20 @@ export const SOFIA_CARS: VehicleDef[] = [
       spun: 0.2, yawDamp: 1.1, maxYaw: 3.2, lock: 0.85, rate: 5.5, assist: 1.3, assistFrom: 0.08,
     },
   }),
+  car({
+    // The story's own prototype (Act 1, chapter 2: docs/tasks/story.md), an invented one with no
+    // badge and no grille: a wedge of flat bare steel, one straight line from the nose over the
+    // cab to a covered bed. Electric, so it hums. 5250 × 2030 × 1720 mm, wheelbase 3400 mm, 2.7 t:
+    // just what a tow truck's bed takes (`TOWING.fits`). Never met in the streets (`weight: 0`):
+    // a mission puts it in the world.
+    id: 'cyberdrag', name: 'СайбърДраг', size: 'suv', dims: [5.25, 2.03, 1.72, 3.4], weight: 0,
+    colors: ['#b4b9bf'],
+    shape: { kind: 'sedan', ground: 0.46, nose: 1.08, belt: 1.3, beltRise: 0.02, bonnet: 1.2, windscreen: 1.2, rearWindow: 1.35, deck: 1.2, tumblehome: 0.88, pillars: B('body', 0.5), corner: 0.06, lamps: { front: 1.12, rear: 1.22 }, wheel: 0.46 },
+    face: {
+      grille: { width: 0.04, height: 0.02, mesh: '#b4b9bf' },
+      lamps: { width: 0.46, height: 0.03, drl: 'line' },
+      tails: { width: 0.45, height: 0.04, bar: true },
+    },
+    drive: { mass: 2700, maxSpeed: 46, accel: 13, brake: 20, health: 220, engine: { idle: 40, range: 120, rough: 0.02, whine: 1, loud: 0.7 } },
+  }),
 ];

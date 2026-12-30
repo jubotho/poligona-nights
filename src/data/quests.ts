@@ -360,6 +360,11 @@ const LAKE_INN: AnchorSpec = { kind: 'landmark', name: 'Бирария "Царс
 const ENGINE_SPOT: AnchorSpec = { kind: 'road', name: 'Кръстю Пастухов', t: 0.8, snap: 'lane', label: 'спирка „Езерото“', fallback: rel(0.78, 0.6, 'lane') };
 const BATTERIES_SPOT: AnchorSpec = { ...LAKE_INN, snap: 'park', label: 'езерото в Дружба', fallback: rel(0.86, 0.58, 'park') };
 const ANGLER_SPOT: AnchorSpec = { kind: 'near', of: LAKE_INN, dist: 60, bearing: 270, snap: 'open', label: 'езерото в Дружба', fallback: rel(0.85, 0.57, 'open') };
+// „Паякът на справедливостта“: a quiet street of Дружба with nothing of Google's trees over the kerb
+const BLOCK_70: AnchorSpec = { kind: 'landmark', name: 'бл. 70', id: 167327234, snap: 'none' };
+const TOW_SPOT: AnchorSpec = { kind: 'landmark', name: 'бл. 61', id: 19790922, snap: 'lane', label: 'бл. 61', fallback: rel(0.76, 0.66, 'lane') };
+const GARAGE_KERB: AnchorSpec = { ...BLOCK_70, snap: 'park', label: 'бл. 70', fallback: rel(0.88, 0.66, 'park') };
+const GARAGE_DOOR: AnchorSpec = { kind: 'near', of: GARAGE_KERB, dist: 6, bearing: 33, snap: 'open', label: 'бл. 70', fallback: rel(0.88, 0.655, 'open') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
 export const QUESTS: StoryQuestDef[] = [
@@ -625,6 +630,62 @@ export const QUESTS: StoryQuestDef[] = [
     completeText: 'Рибарят вече разказва на половин Дружба. До довечера целият квартал ще знае какво кисне край езерото му. Дъск е бесен, а аз научих името на фирмата му от три различни баби.',
     endings: [{ if: 'hush', completeText: 'Рибарят мълчи, Дъск плаща, езерото пак е тихо. Киборга ще чуе, че „неговият човек“ се справя. Засега това ни върши работа.', reward: 7500 }],
     failText: 'Ремаркето изгърмя и половин Дружба остана без ток. Дъск търси Киборга, а Киборга търси теб.',
+  },
+  {
+    // the tow truck's crane; the choice is where the prototype goes, and either way says what
+    // the crate in its bed is for
+    id: 'druzhba_tow',
+    title: 'Паякът на справедливостта',
+    tagline: 'Чужд прототип, сърдит дядо и два паяка за една кола.',
+    giver: 'doncho',
+    booth: 'druzhba',
+    requires: ['druzhba_flood'],
+    reward: 6500,
+    offer: 'offer_tow',
+    cover: 'payakat-cover',
+    remembered: true,
+    steps: [
+      {
+        type: 'STEAL_VEHICLE', tag: 'tow', at: TOW_SPOT,
+        text: 'Вземи паяка до {place}: ключът е на сенника',
+        onStart: [
+          { do: 'spawnVehicle', tag: 'tow', vehicle: 'towtruck', at: TOW_SPOT, keys: true },
+          { do: 'spawnVehicle', tag: 'proto', vehicle: 'cyberdrag', at: GARAGE_KERB },
+          { do: 'spawnNpc', tag: 'oldman', npc: 'pensioner', at: GARAGE_DOOR, character: 'dyado' },
+          { do: 'message', from: 'doncho', text: 'Паякът е до бл. 61, шофьорът му обядва до два. Дядото стои пред гаража и не мърда. Първо говори с него: на тая улица той решава кой какво вдига.' },
+        ],
+      },
+      {
+        type: 'TALK_TO_NPC', tag: 'oldman', dialog: 'tow_owner', at: GARAGE_DOOR,
+        text: 'Говори с дядото пред гаража до {place}',
+      },
+      {
+        type: 'LIFT_VEHICLE', tag: 'proto', inVehicle: 'tow', at: GARAGE_KERB, within: 100, protect: ['tow', 'proto'],
+        text: 'С паяка вдигни СайбърДрага, преди да е дошъл общинският — {time}',
+        onStart: [{ do: 'message', from: 'doncho', text: 'Общинският паяк вече е на булеварда. Спри плътно до СайбърДрага и кранът сам ще го вземе.' }],
+        onDone: [
+          { do: 'setWanted', level: 2, mode: 'atLeast', hold: 10 },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: в Дружба неизвестен паяк е вдигнал автомобил, предназначен за вдигане от общински паяк. Нарушен е редът на вдигане.' },
+        ],
+      },
+      {
+        type: 'LOSE_WANTED_LEVEL', protect: ['tow', 'proto'],
+        text: 'Изгуби полицията: нарушил си реда на вдигане',
+      },
+      {
+        type: 'DELIVER_VEHICLE', tag: 'proto', inVehicle: 'tow', at: ANDY_YARD, radius: 14, maxWanted: 0, unless: 'dusk', protect: ['tow', 'proto'],
+        text: 'Закарай СайбърДрага в двора на Анди до ул. {place}',
+        onDone: [{ do: 'message', from: 'andy', text: 'Отворих сандъка отзад. Вътре е табела: „Стартова площадка Полигона. Влизането забранено.“ Нашата площадка, бе! Някой вече я е продал.' }],
+      },
+      {
+        type: 'DELIVER_VEHICLE', tag: 'proto', inVehicle: 'tow', at: BATTERIES_SPOT, radius: 14, maxWanted: 0, if: 'dusk', protect: ['tow', 'proto'],
+        text: 'Върни СайбърДрага на „Спейс Кекс“: чакат го на брега при {place}',
+        onDone: [{ do: 'message', from: 'dusk', text: 'Благодаря. Сандъкът е цял, табелата също: „Стартова площадка Полигона“. Сандо каза, че теренът е уреден. Вие отдавна ли работите при него?' }],
+      },
+    ],
+    completeText: 'Чувам, че прототипът бил в двора на Анди, на трупчета. Аз там не съм го карал, аз съм само куриер. На „Спейс Кекс“ казах, че го е вдигнал общинският. Повярваха: паякът всичко вдига.',
+    endings: [{ if: 'dusk', completeText: 'Прототипът е пак при тях, сандъкът е цял, Дъск е доволен. Плати и на дядото, „за безпокойството“. Аз пак не питам какво има в сандъка. Ама вече знам.', reward: 8000 }],
+    failText: 'Общинският паяк го вдигна пръв. СайбърДрагът е на наказателния паркинг, между един москвич и една каравана.',
   },
 ];
 

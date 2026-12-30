@@ -141,10 +141,12 @@ export function bodiesFor(typeId: string): BodyId[] {
 }
 
 /**
- * The body someone wears: a character with a `body` of their own always the same grown-up one,
- * anyone else by their number.
+ * The body someone wears: a character the one they name (`wears`), or with a `body` of their
+ * own always the same grown-up one; anyone else by their number.
  */
 export function bodyOf(typeId: string, id: number, character: string): BodyId {
+  const named = CHARACTER_BY_ID[character]?.wears;
+  if (named && named in models.bodies) return named as BodyId;
   const own = CHARACTER_BY_ID[character]?.body;
   const list = own ? ALL.filter((b) => models.bodies[b].group === 'adult' && models.bodies[b].set === own) : bodiesFor(typeId);
   let k = id;

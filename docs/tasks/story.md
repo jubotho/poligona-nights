@@ -72,10 +72,12 @@ the old man with the garage have no names (рибарят, дядото), and a 
    someone else's investment without a permit". The choice, before the fisherman: the truth to
    the neighbourhood (plain end), or silence for Дъск's money (`hush`, paid more). With it the
    booth Дружба is the player's.
-2. **„Паякът на справедливостта“**: the СайбърДраг stands before an old man's garage and the
-   city's tow truck is on its way; the player lifts it first. The choice is where it goes: Дъск's
-   garage for money, or Анди's yard, where it is taken apart. Either way a crate in its bed is
-   marked for the playground in Poligona.
+2. **„Паякът на справедливостта“** (`druzhba_tow`, written, given by Дончо the courier): a tow
+   truck by бл. 61, the СайбърДраг (`cyberdrag`, a car of its own) before the old man's garage by
+   бл. 70, lifted in a minute and forty before the city's tow truck comes; two stars for "breaking
+   the order of lifting". The choice, before the old man: Анди's yard in Poligona (far, plain
+   end), or back to Дъск's people on the lake shore (`dusk`, near and paid more). Either way the
+   crate in its bed holds a sign: „Стартова площадка Полигона“.
 3. **„Снимка за Фейсбук“**: Жоро, who photographs everything, saw Сивите first and runs; caught, he
    says where. Their car, four wheels on the grass, is photographed and followed on a motorbike:
    they stop at every entrance and read something off. The choice is where the picture goes: the
@@ -84,10 +86,16 @@ the old man with the garage have no names (рибарят, дядото), and a 
 ## Done
 
 - Chapter 1.
-- Chapter 2, mission 1, with its cover and the faces of Мелън Дъск and the fisherman.
+- Chapter 2, missions 1 and 2, with their covers and the faces of Мелън Дъск, the fisherman,
+  Дончо and the old man. The two old men wear bodies of their own (`wears`).
 
 ## To mind
 
+- Google's trees stand over many kerbs of Дружба that the map calls open (the boulevards most of
+  all). A place of a mission is looked at in Google's city before it is written: the open ones
+  so far are ul. Tirana by the lake, ul. Gen. Stoyan Stoyanov by бл. 70 and ul. Kapitan Dimitar
+  Spisarevski by бл. 61.
+- The city's tow truck of mission 2 is a clock, not a truck: nothing comes when the time runs out.
 - The news' picture check (`LOOK` in `scripts/whatsnew/picture.ts`) calls a tank a weapon and
   refuses the drawing, three times, and the news then go out bare. Before the tank of chapter 4
   it must be taught that this one throws snowballs; until then no scene names a tank.
