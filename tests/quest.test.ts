@@ -1475,7 +1475,7 @@ describe('Mission content', () => {
       expect(world.nav.findPath(node!, from), `${name} has a way back`).not.toBeNull();
     }
     // the headline landmarks are really there
-    for (const name of ['Shell', 'Gabco', 'Liguria', 'McDonald', 'Печатница на БНБ', 'Касов център на БНБ', 'Бизнес Център Евротур', 'Зора', 'кв. Полигона', 'СБАЛОБ|Очна Болница']) {
+    for (const name of ['Shell', 'Gabco', 'Liguria', 'Novotel', 'McDonald', 'Печатница на БНБ', 'Касов център на БНБ', 'Бизнес Център Евротур', 'Зора', 'кв. Полигона', 'СБАЛОБ|Очна Болница']) {
       expect(world.findLandmark(name), name).not.toBeNull();
     }
     for (const street of ['Иван Абаджиев', 'Петър Протич', 'Проф. Петър Мутафчиев', 'Посланик Джеймс Пардю', 'Цариградско шосе']) {

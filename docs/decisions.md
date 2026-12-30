@@ -12,6 +12,15 @@ it means for the code. When a later decision replaces one, say so in both entrie
 Never record secrets, tokens, personal photos or private details of real people:
 the repository is public.
 
+## 2026-12-30
+
+**The taxi's passenger gets out somewhere else.** (owner) "ако клиента, който караме с таксито в една
+от първите мисии остава - трябва да е на ДРУГО МЯСТО, защото в Лигурия е БЪГАВО". The street by the
+pizzeria lies under a grove, and Google's city makes a wall of it. Doncho now gets out on the forecourt
+of the hotel „Новотел“, on the same side of the boulevard, where no crown is within 16 m (Claude's
+choice of the place: a real one, where a taxi does set people down). Getting out there still counts.
+This replaces **Drop-off at „Лигурия“** (below).
+
 ## 2026-12-29
 
 **A nickname is written without quotes.** (owner) "не слагай прякорите в кавички": Анди Реакта.
@@ -1910,7 +1919,7 @@ small, rebase on `main`, push as soon as `npm run verify` passes.
 game can be replayed and kept in step between players.
 
 **Drop-off at „Лигурия“.** Doncho is dropped on the street in front of the restaurant,
-and getting out there counts.
+and getting out there counts. Replaced on 2026-12-30: he is dropped at the hotel (above).
 
 **Анди „Играча“ gives the first mission,** drawn after a photo the owner sent. His
 portrait is code only (`PortraitSpec` in `src/data/characters.ts`): a photo of a real

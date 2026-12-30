@@ -46,7 +46,7 @@ export async function story(ctx) {
   check('out of hospital: told out of where, what had happened and the bill', death.out[0] === 'ИЗПИСАХА ТЕ' && /^от ./.test(death.out[1] ?? '') && /сметката е \$\d+|застраховката плати/.test(death.out[2] ?? ''), JSON.stringify(death.out));
 
   // ---- the taxi job on the real map: steal the cab, pick Doncho up at Gabco, then park at
-  // „Лигурия“ and get out (F): Doncho climbs out with you and that is the drop-off
+  // the hotel and get out (F): Doncho climbs out with you and that is the drop-off
   const back = await game(() => ({ x: window.__me.player.x, y: window.__me.player.y }));
   const cabRun = await game(() => {
     const g = window.__game, me = window.__me, qs = me.quests;
@@ -78,7 +78,7 @@ export async function story(ctx) {
     for (let i = 0; i < 10; i++) g.step(1 / 60);
     return { done: me.quests.completed.has('yellow_cab_hustle'), banner: me.messages.banner?.title ?? '', quest: me.quests.active?.def.id ?? '' };
   });
-  check('taxi job: getting out at „Лигурия“ drops Doncho off', dropOff.done && dropOff.banner === 'МИСИЯТА Е ИЗПЪЛНЕНА', JSON.stringify(dropOff));
+  check('taxi job: getting out at the hotel drops Doncho off', dropOff.done && dropOff.banner === 'МИСИЯТА Е ИЗПЪЛНЕНА', JSON.stringify(dropOff));
   // back where the hospital left you, nobody after you (the stolen cab put the police on you)
   await game((p) => { window.__me.wanted.clear(); window.__me.player.place(p.x, p.y, 0); }, back);
 
