@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FOOD_BY_ID } from '../../data/food';
 import { FREEZE_TAG } from '../../data/frost';
 import type { Slot } from '../../game/Slot';
+import { titleName } from '../../game/Titles';
 import { UI } from '../hud/kit';
 import { S } from './util';
 import { shownHeight } from '../../entities/flight';
@@ -104,7 +105,7 @@ export class NameTags3D {
       const shown = (s.icePlay ? '❄ ' : '') + s.name + (s.tagTeam ? `#${s.tagTeam}` : '');
       if (!tag || tag.name !== shown || tag.title !== title || tag.ate !== ate) {
         if (tag) this.drop(tag);
-        const { tex, aspect, tall, middle } = paint((s.icePlay ? '❄ ' : '') + s.name, title ? (me.g.achievements.get(title)?.name ?? '') : '', ate, s.tagTeam ? FREEZE_TAG.colors[s.tagTeam - 1] : '#ffffff');
+        const { tex, aspect, tall, middle } = paint((s.icePlay ? '❄ ' : '') + s.name, titleName(me.g.achievements, title), ate, s.tagTeam ? FREEZE_TAG.colors[s.tagTeam - 1] : '#ffffff');
         const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, sizeAttenuation: false, transparent: true });
         tag = { sprite: new THREE.Sprite(mat), name: shown, title, ate, tall, middle };
         tag.sprite.renderOrder = 10;

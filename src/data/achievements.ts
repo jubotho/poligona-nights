@@ -39,6 +39,8 @@ export type Total = { kind: string } | { streetsIn: string } | { sightsIn: strin
  * What must be reached: a count (`n`), a best, or how many were come to (`seen`), up to a
  * number or a share of all there are; or that one thing come to (`id`). `unit`: how the
  * page shows how far the player is (the stats page's units; `times` when left out).
+ * `allOf`: every other achievement of a tab, or of all the tabs (those that are `allOf`
+ * themselves do not count).
  */
 export type Goal = (
   | { n: string; at: number }
@@ -47,6 +49,7 @@ export type Goal = (
   | { seen: string; id: string }
   | { n: string; share: number; of: Total }
   | { seen: string; share: number; of: Total }
+  | { allOf: AchievementGroup | 'every' }
 ) & { unit?: StatUnit };
 
 export interface AchievementDef {
@@ -87,7 +90,25 @@ const all = (kind: string): Goal => ({ seen: kind, share: 1, of: { kind } });
 /** A car an achievement gives: in the garage, where a new game starts. */
 const car = (vehicle: string, color?: string): Action => ({ do: 'giveVehicle', vehicle, at: WORLD_CONFIG.playerStart, color, where: 'на Цариградско шосе, до Shell' });
 
+/** Every other achievement of a tab: what it gives is its name, a title everyone hears of. */
+const whole = (group: AchievementGroup, name: string): AchievementDef => ({
+  id: `all.${group}`, group, name, text: `Спечели всички други постижения в ${ACHIEVEMENT_GROUPS.find((g) => g.id === group)!.label}`, goal: { allOf: group }, told: true,
+});
+
 export const ACHIEVEMENTS: AchievementDef[] = [
+  // all there is, and all of each tab (the names are the owner's)
+  { id: 'all.every', group: 'city', name: 'Играч', text: 'Спечели абсолютно всички постижения', goal: { allOf: 'every' }, told: true },
+  whole('city', 'Господарят на града'),
+  whole('road', 'Скука'),
+  whole('mischief', 'Голямата беля'),
+  whole('air', 'Капитан Облак'),
+  whole('work', 'Зает съм'),
+  whole('together', 'Дружки'),
+  whole('hoods', 'Съсед на всички'),
+  whole('parks', 'Хайде да излезем'),
+  whole('monuments', 'Пазителят на историята'),
+  whole('frost', 'Вечната зима'),
+
   // the city: neighbourhoods, streets, sights
   { id: 'city.hood2', group: 'city', name: 'Не съм само от блока', text: 'Влез в 2 квартала', goal: seen('district', 2), cash: 100 },
   { id: 'city.hood10', group: 'city', name: 'Кварталният турист', text: 'Влез в 10 квартала', goal: seen('district', 10), cash: 500 },

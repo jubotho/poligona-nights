@@ -4,6 +4,7 @@ import type { AchievementDef } from '../data/achievements';
 import { TEXT } from '../data/text';
 import { runAction } from './Actions';
 import type { Slot } from './Slot';
+import { givenTitles } from './Titles';
 
 /** How often a player's achievements are looked at (s): only those whose stat changed. */
 const LOOK_EVERY = 0.5;
@@ -67,11 +68,24 @@ export class Achievements {
       } finally {
         this.joining = false;
       }
+      this.give();
       return;
     }
     for (const key of n) for (const def of book.of('n', key)) this.look(def);
     for (const key of best) for (const def of book.of('best', key)) this.look(def);
     for (const kind of seen) for (const def of book.of('seen', kind)) this.look(def);
+  }
+
+  /** A title given to them by name is put on the first time they come in with it, and told; from then on they choose. */
+  private give(): void {
+    const s = this.s;
+    for (const t of givenTitles(s.name)) {
+      const flag = `title.${t.id}`;
+      if (s.flags[flag]) continue;
+      s.flags[flag] = true;
+      s.title = t.id;
+      s.messages.notify(TEXT.achievements.given(t.name), COLOR);
+    }
   }
 
   /** Whether it is earned. */

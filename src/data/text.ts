@@ -231,8 +231,13 @@ export const TEXT = {
     /** Another player earned a big one (`TOLD_TO_ALL`). */
     told: (who: string, what: string): string => `★ ${who} спечели „${what}“`,
     /** The title the player goes by (an achievement's name, under theirs for everyone), and how to choose one. */
-    titleIs: (name: string): string => `Титла: ${name}`,
-    titleHow: 'Избери спечелено постижение за титла под името си',
+    titleIs: (name: string): string => `ТИТЛА: ${name}`,
+    /** The list of the player's titles, opened by the button on the page's top right. */
+    titles: 'ТИТЛИ',
+    titlesHow: 'Избери какво да пише под името ти',
+    titleNone: 'Без титла',
+    titleGiven: 'Дадена лично на теб',
+    given: (name: string): string => `★ Имаш нова титла: ${name}`,
     worn: 'ТВОЯТА ТИТЛА',
   },
 

@@ -3,6 +3,7 @@ import { SaveSystem, emptyStats } from '../core/SaveSystem';
 import type { SaveData } from '../core/SaveSystem';
 import { DAY_CYCLE } from '../data/timeOfDay';
 import type { Slot } from './Slot';
+import { mayGoBy } from './Titles';
 import type { SavedPlace } from './Whereabouts';
 
 /** Seconds of quiet play between autosaves. */
@@ -87,8 +88,8 @@ export class Session {
     s.quests.completed = new Set(save.completedQuests.filter((q) => typeof q === 'string'));
     s.flags = save.flags;
     s.stats = save.stats;
-    // only one they earned
-    s.title = save.title && save.stats.seen.achievement?.includes(save.title) ? save.title : '';
+    // only one they have
+    s.title = save.title && mayGoBy(s.name, save.stats.seen.achievement, save.title) ? save.title : '';
     s.garage.restore(save.garage);
     s.home.restore(save.home);
     s.whereabouts.restore(save.place);

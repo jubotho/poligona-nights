@@ -5,6 +5,7 @@ import type { DailyKind } from '../data/daily';
 import { TEXT } from '../data/text';
 import { breakOut } from '../entities/frost';
 import type { Slot } from './Slot';
+import { mayGoBy } from './Titles';
 
 /** A title may change at most once in so many seconds: each change is painted again on every other player's page. */
 export const TITLE_EVERY = 1;
@@ -157,7 +158,7 @@ export function playIntent(s: Slot, it: Intent): boolean {
     case 'dropDaily':
       return s.daily.drop();
     case 'title':
-      if (it.id === s.title || (it.id && !s.achievements.has(it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
+      if (it.id === s.title || (it.id && !mayGoBy(s.name, s.stats.seen.achievement, it.id)) || s.g.time - s.titledAt < TITLE_EVERY) return false;
       s.title = it.id;
       s.titledAt = s.g.time;
       return true;

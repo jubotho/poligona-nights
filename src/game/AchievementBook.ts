@@ -9,6 +9,7 @@ type StatMap = 'n' | 'best' | 'seen';
 
 /** The stats map a goal reads and its key there. */
 export function goalKey(goal: Goal): [StatMap, string] {
+  if ('allOf' in goal) return ['seen', 'achievement'];
   return 'n' in goal ? ['n', goal.n] : 'best' in goal ? ['best', goal.best] : ['seen', goal.seen];
 }
 
@@ -23,6 +24,8 @@ export class AchievementBook {
   private built = -1;
   private all: AchievementDef[] = [];
   private readonly byId = new Map<string, AchievementDef>();
+  /** What each `allOf` goal asks for: the others of its tab, or of them all. */
+  private readonly members = new Map<string, AchievementDef[]>();
   private readonly index = { n: new Map<string, AchievementDef[]>(), best: new Map<string, AchievementDef[]>(), seen: new Map<string, AchievementDef[]>() };
 
   constructor(private readonly sights: Sights) {}
@@ -48,6 +51,7 @@ export class AchievementBook {
   need(def: AchievementDef): number {
     const g = def.goal;
     if ('id' in g) return 1;
+    if ('allOf' in g) return Math.max(1, this.membersOf(g.allOf).length);
     if ('at' in g) return g.at;
     return Math.max(1, Math.ceil(g.share * this.total(g.of) - 1e-9));
   }
@@ -58,7 +62,17 @@ export class AchievementBook {
     if ('n' in g) return stats.n[g.n] ?? 0;
     if ('best' in g) return stats.best[g.best] ?? 0;
     if ('id' in g) return seen.has(g.seen, g.id) ? 1 : 0;
+    if ('allOf' in g) {
+      let n = 0;
+      for (const a of this.membersOf(g.allOf)) if (seen.has('achievement', a.id)) n++;
+      return n;
+    }
     return stats.seen[g.seen]?.length ?? 0;
+  }
+
+  private membersOf(of: string): readonly AchievementDef[] {
+    this.warm();
+    return this.members.get(of) ?? NONE;
   }
 
   /** How many there are. */
@@ -74,6 +88,7 @@ export class AchievementBook {
     this.built = this.sights.rev;
     this.all = [...ACHIEVEMENTS, ...this.fromMap()];
     this.byId.clear();
+    this.members.clear();
     for (const m of Object.values(this.index)) m.clear();
     for (const def of this.all) {
       this.byId.set(def.id, def);
@@ -81,6 +96,8 @@ export class AchievementBook {
       let list = this.index[map].get(key);
       if (!list) this.index[map].set(key, (list = []));
       list.push(def);
+      if (!('allOf' in def.goal))
+        for (const of of ['every', def.group]) this.members.set(of, [...(this.members.get(of) ?? []), def]);
     }
   }
 

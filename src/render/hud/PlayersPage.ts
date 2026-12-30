@@ -5,6 +5,7 @@ import { TEXT } from '../../data/text';
 import { PLAYER_CHOICE } from '../../game/PausePage';
 import { playersOf } from '../../game/Profile';
 import type { Slot } from '../../game/Slot';
+import { titleName } from '../../game/Titles';
 import { districts } from '../../world/Districts';
 import { AMBER, CYAN, DISPLAY, MONO, PINK, UI, fit } from './kit';
 import type { HudKit } from './kit';
@@ -90,7 +91,7 @@ export class PlayersPage {
       const name = fit(c, o.name || t.you, nameW);
       k.text(c, name, x0 + 14 * u, y + 22 * u, c.font, '#ffffff', 'left', false);
       if (o === me) k.text(c, t.you, x0 + 22 * u + c.measureText(name).width, y + 22 * u, `800 ${11 * u}px ${MONO}`, CYAN, 'left', false);
-      const title = o.title ? book.get(o.title)?.name : '';
+      const title = titleName(book, o.title);
       c.font = `${title ? 'italic 600' : '400'} ${12 * u}px ${UI}`;
       k.text(c, fit(c, title || t.noTitle, nameW), x0 + 14 * u, y + 40 * u, c.font, title ? GOLD : 'rgba(255,255,255,0.4)', 'left', false);
       // where they are now, and how far from here
@@ -119,7 +120,7 @@ export class PlayersPage {
     c.font = `${48 * u}px ${DISPLAY}`;
     this.heading(c, fit(c, o.name || t.you, pw * 0.62), x0, y0 + 48 * u, 48 * u);
     k.text(c, TEXT.achievements.of(p.earned, book.list.length), x0 + pw, y0 + 44 * u, `800 ${20 * u}px ${MONO}`, GOLD, 'right', false);
-    const title = o.title ? book.get(o.title)?.name : '';
+    const title = titleName(book, o.title);
     k.text(c, title || t.noTitle, x0, y0 + 74 * u, `${title ? 'italic 600' : '400'} ${17 * u}px ${UI}`, title ? GOLD : 'rgba(255,255,255,0.45)', 'left', false);
 
     // the counts, in two columns; the newest earned beside or under them

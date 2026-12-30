@@ -14,6 +14,17 @@ the repository is public.
 
 ## 2026-12-30
 
+**Titles are chosen from a list, and some are given.** The owner: "ако ти имаш няколко титли …
+да можеш да си ги сменяш, ако искаш. Просто отиваш на постижения и горе-дясно можеш да си ги
+сменяш всички". A title is still any achievement earned; the button on the top right of ПОСТИЖЕНИЯ
+now lists them all. "Когато направиш всички постижения за пакости, добави титла за него … И за
+всички": an achievement for every other one of each tab, and „Играч“ for all there is. Asked one by
+one, the names are the owner's: „Господарят на града“, „Скука“ (the road), „Голямата беля“,
+„Капитан Облак“, „Зает съм“, „Дружки“, „Съсед на всички“, „Хайде да излезем“, „Пазителят на
+историята“, „Вечната зима“ (frost). They pay no cash (Claude's choice: the name is the prize).
+„Playtester“ is given by name to one player, `mrmrpoggy` (the owner said MRPOGGY; no such player
+was kept, and asked, he chose this one): put on once as they come in, theirs to change.
+
 **Chapters 3 to 5 of Act 1 wait.** With chapter 2 merged and its news told, the owner: "запиши си
 подробно какво имаме да правим за глава 3, 4 и 5 защото имаме работа преди това". The plan of the
 three chapters is written out in `docs/tasks/story.md` (*Next: chapters 3, 4 and 5*): what each
