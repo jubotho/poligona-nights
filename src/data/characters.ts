@@ -42,6 +42,12 @@ export interface CharacterDef {
   color: string;
   /** Whose body they have in the street: a man's or a woman's, always the same one. Without it, anyone's. */
   body?: 'm' | 'f';
+  /**
+   * The very body they wear, when a man's or a woman's is not enough to know them by (an old
+   * man must not walk the street as a lad in a tracksuit): a key of `bodies` in
+   * `peopleModels.json`, seen on `peoplelab.html`.
+   */
+  wears?: string;
   portrait: PortraitSpec;
   /** Their painted face, shown in place of `portrait` once it has loaded. */
   art?: ArtName;
@@ -154,7 +160,7 @@ const OWN: CharacterDef[] = [
     },
   },
   {
-    id: 'ribar', name: 'рибарят', role: 'Езерото в Дружба · видял е всичко', color: '#8fd6a0', body: 'm', art: 'face-ribar',
+    id: 'ribar', name: 'рибарят', role: 'Езерото в Дружба · видял е всичко', color: '#8fd6a0', body: 'm', wears: 'male_adult_05', art: 'face-ribar',
     portrait: {
       skin: '#d9a77c', hair: '#8d8d86', hairStyle: 'short', beard: 'stubble', glasses: 'none', hat: 'cap', hatColor: '#4b5a3a',
       jacket: '#4b5a3a', shirt: '#8a7a5a', browTilt: 0.3, jaw: 1.05, age: 0.75, extras: ['toothpick'], bg: ['#24402e', '#0a140e'],

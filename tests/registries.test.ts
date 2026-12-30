@@ -7,6 +7,7 @@ import { AIRPORTS } from '../src/data/airports';
 import { CAR_PARTS } from '../src/data/carParts';
 import type { CarPartDef } from '../src/data/carParts';
 import { CHARACTERS } from '../src/data/characters';
+import { PEOPLE_MODELS, bodyOf } from '../src/data/people';
 import { DAILY_ISSUES } from '../src/data/daily';
 import { DIALOGS, DIALOG_BY_ID } from '../src/data/dialogs';
 import type { DialogTree } from '../src/data/dialogs';
@@ -351,6 +352,16 @@ describe('Missions and jobs', () => {
       expect(svg, ch.id).not.toMatch(/<script|<image/);
     }
     for (const def of INTERIORS) if (def.mark) expect(Object.keys(PLACE_MARKS), def.id).toContain(def.mark);
+  });
+
+  it('a character that names the body it wears names one that is built, of its own sex', () => {
+    for (const c of CHARACTERS) {
+      if (!c.wears) continue;
+      const body = (PEOPLE_MODELS.bodies as Record<string, { set: string }>)[c.wears];
+      expect(body, `${c.id}: ${c.wears}`).toBeTruthy();
+      expect(body!.set, c.id).toBe(c.body);
+      expect(bodyOf('pensioner', 7, c.id), c.id).toBe(c.wears);
+    }
   });
 
   it("the story's painted pictures are all there, each is shown somewhere, and none is too heavy for a phone", () => {
