@@ -365,6 +365,13 @@ const BLOCK_70: AnchorSpec = { kind: 'landmark', name: 'бл. 70', id: 167327234
 const TOW_SPOT: AnchorSpec = { kind: 'landmark', name: 'бл. 61', id: 19790922, snap: 'lane', label: 'бл. 61', fallback: rel(0.76, 0.66, 'lane') };
 const GARAGE_KERB: AnchorSpec = { ...BLOCK_70, snap: 'park', label: 'бл. 70', fallback: rel(0.88, 0.66, 'park') };
 const GARAGE_DOOR: AnchorSpec = { kind: 'near', of: GARAGE_KERB, dist: 6, bearing: 33, snap: 'open', label: 'бл. 70', fallback: rel(0.88, 0.655, 'open') };
+// „Снимка за Фейсбук“: the lake's shore, then the same open streets
+const ZHORO_SPOT: AnchorSpec = { kind: 'near', of: LAKE_INN, dist: 40, bearing: 270, snap: 'open', label: 'езерото в Дружба', fallback: rel(0.86, 0.575, 'open') };
+const BLOCK_75: AnchorSpec = { kind: 'landmark', name: 'бл. 75', id: 167327239, snap: 'none' };
+const GREYS_SPOT: AnchorSpec = { ...BLOCK_75, snap: 'open', label: 'бл. 75', fallback: rel(0.91, 0.68, 'open') };
+const ENTRANCE_1: AnchorSpec = { ...BLOCK_70, snap: 'road', label: 'бл. 70', fallback: rel(0.88, 0.66, 'road') };
+const ENTRANCE_2: AnchorSpec = { ...TOW_SPOT, snap: 'road' };
+const GREYS_AWAY: AnchorSpec = { kind: 'road', name: 'Кръстю Пастухов', t: 0.15, snap: 'road', fallback: rel(0.7, 0.5, 'road') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
 export const QUESTS: StoryQuestDef[] = [
@@ -686,6 +693,71 @@ export const QUESTS: StoryQuestDef[] = [
     completeText: 'Чувам, че прототипът бил в двора на Анди, на трупчета. Аз там не съм го карал, аз съм само куриер. На „Спейс Кекс“ казах, че го е вдигнал общинският. Повярваха: паякът всичко вдига.',
     endings: [{ if: 'dusk', completeText: 'Прототипът е пак при тях, сандъкът е цял, Дъск е доволен. Плати и на дядото, „за безпокойството“. Аз пак не питам какво има в сандъка. Ама вече знам.', reward: 8000 }],
     failText: 'Общинският паяк го вдигна пръв. СайбърДрагът е на наказателния паркинг, между един москвич и една каравана.',
+  },
+  {
+    // someone caught on foot, a photo, a scooter behind a van that stops at every entrance; the
+    // choice is who gets the picture. Сивите are seen for the first time, and nobody goes near them
+    id: 'druzhba_photo',
+    title: 'Снимка за Фейсбук',
+    tagline: 'Жоро снима всичко. Тоя път сам е изтрил снимката.',
+    giver: 'mira',
+    booth: 'druzhba',
+    requires: ['druzhba_tow'],
+    reward: 6000,
+    offer: 'offer_photo',
+    cover: 'snimka-cover',
+    remembered: true,
+    steps: [
+      {
+        type: 'CATCH', tag: 'zhoro', at: ZHORO_SPOT, onFoot: true,
+        text: 'Настигни Жоро край {place} — пеша',
+        onStart: [
+          { do: 'spawnNpc', tag: 'zhoro', npc: 'civilian', at: ZHORO_SPOT, character: 'zhoro' },
+          { do: 'message', from: 'mira', text: 'Жоро е на пейките край езерото, със зелена шапка и телефон в ръка. Щом те види, ще хукне: мисли, че всички са от „тях“.' },
+        ],
+      },
+      {
+        type: 'TALK_TO_NPC', tag: 'zhoro', dialog: 'photo_zhoro',
+        text: 'Говори с Жоро',
+        onDone: [
+          { do: 'spawnVehicle', tag: 'greys', vehicle: 'transporter', color: '#8d9196', at: GREYS_SPOT },
+          { do: 'spawnVehicle', tag: 'moto', vehicle: 'pcx', at: BATTERIES_SPOT, keys: true },
+          { do: 'walk', tag: 'zhoro', to: ZHORO_SPOT },
+        ],
+      },
+      {
+        type: 'STEAL_VEHICLE', tag: 'moto', at: BATTERIES_SPOT,
+        text: 'Вземи скутера на Жоро от паркинга при {place}',
+      },
+      {
+        type: 'PHOTO_OF', at: GREYS_SPOT, radius: 40, protect: ['greys'],
+        text: 'Снимай сивия бус на тревата до {place} — отвори фото режима и го хвани в средата',
+        onDone: [{ do: 'message', from: 'zhoro', text: 'Имаш я! Сега ще тръгнат към следващия вход. Карай след тях, ама отдалече: тия си записват.' }],
+      },
+      {
+        type: 'FOLLOW', tag: 'greys', at: ENTRANCE_1, radius: 70, pace: 0.6, by: ['bike'], protect: ['greys'],
+        text: 'Следвай сивия бус със скутера, без да го изпускаш',
+        onDone: [{ do: 'message', from: 'mira', text: 'Спряха пред следващия вход. Единият чете от таблет, другият лепи бележка на вратата. Слушам ги: диктуват номера на апартаменти.' }],
+      },
+      {
+        type: 'FOLLOW', tag: 'greys', at: ENTRANCE_2, radius: 70, pace: 0.6, by: ['bike'], protect: ['greys'],
+        text: 'Бусът тръгна пак: след него до следващия вход',
+        onDone: [
+          { do: 'drive', tag: 'greys', to: GREYS_AWAY },
+          { do: 'message', from: 'mira', text: 'Чух достатъчно. Обикалят вход по вход и раздават сметки. Адресът за възражения не е на тая планета, проверих два пъти. Върни се при Жоро.' },
+        ],
+      },
+      {
+        type: 'TALK_TO_NPC', tag: 'zhoro', dialog: 'photo_choice', at: ZHORO_SPOT,
+        text: 'Върни се при Жоро край {place}',
+      },
+    ],
+    completeText: 'Снимката обиколи Дружба за един час. Сивият бус излезе на булеварда към Младост 1, а там има още една кабина. Ще звънне. Сандо е продал площадката на Дъск, Дъск дължи на тия със сметките. Всеки дължи на някого.',
+    endings: [
+      { if: 'dusk', completeText: 'Дъск видял снимката и пребледнял: казаха ми го трима души поотделно. Плати веднага и пита има ли още. Сивият бус тръгна към Младост 1. Там има кабина. Ще звънне.', reward: 8000 },
+      { if: 'sando', completeText: 'Сандо гледал снимката дълго и казал само: „Значи и те са тук.“ После платил, което при него минава за признание. Сивият бус тръгна към Младост 1. Там има кабина.', reward: 7000 },
+    ],
+    failText: 'Сивият бус се изгуби между блоковете. Утре на всеки вход ще има бележка, а снимка няма.',
   },
 ];
 

@@ -280,7 +280,7 @@ const OWN: CharacterDef[] = [
     },
   },
   {
-    id: 'zhoro', name: 'Жоро', role: 'Кварталният активист · снима всичко', color: '#ffd23a', body: 'm',
+    id: 'zhoro', name: 'Жоро', role: 'Кварталният активист · снима всичко', color: '#ffd23a', body: 'm', wears: 'male_adult_07', art: 'face-zhoro',
     portrait: {
       skin: '#e4b48e', hair: '#1c1a18', hairStyle: 'slick', beard: 'vandyke', glasses: 'square', hat: 'beanie', hatColor: '#3b5a2a',
       jacket: '#5a3b2a', shirt: '#d9d0bc', smile: 0.6, browTilt: -0.3, jaw: 1.0, age: 0.45, extras: [], bg: ['#5a4a14', '#1a1606'],
