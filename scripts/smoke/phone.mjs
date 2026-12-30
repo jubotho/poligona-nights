@@ -252,6 +252,18 @@ export async function phoneChecks(run) {
   await wait(() => window.__me.page.tab === 1);
   await phone.screenshot({ path: `${outDir}/11c-phone-achievements.jpg`, type: 'jpeg', quality: 80 });
   const phoneAch = await pg(() => ({ open: window.__me.page.open, tab: window.__me.page.tab }));
+  // the title on the top right opens the list of theirs; one touched is put on
+  const titlesAt = await menuButton('titles');
+  if (titlesAt) await tap(titlesAt, 18);
+  await wait(() => window.__me.page.titles && window.__me.ui.buttons.some((b) => b.id.startsWith('title:') && b.id.length > 6));
+  const pickAt = await menuButton(await pg(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:') && b.id.length > 6)?.id ?? ''));
+  if (pickAt) await tap(pickAt, 19);
+  await wait(() => !!window.__me.title);
+  await phone.screenshot({ path: `${outDir}/11d-phone-titles.jpg`, type: 'jpeg', quality: 80 });
+  check('phone: ТИТЛА on the achievements page opens the list of titles, and one touched is put on', await pg(() => window.__me.page.titles && !!window.__me.title));
+  const titlesBack = await menuButton('page_back');
+  if (titlesBack) await tap(titlesBack, 20);
+  await wait(() => !window.__me.page.titles);
   const achBack = await menuButton('page_back');
   if (achBack) await tap(achBack, 17);
   await wait(() => !window.__me.page.open);

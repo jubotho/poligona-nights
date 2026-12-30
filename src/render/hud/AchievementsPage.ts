@@ -4,6 +4,7 @@ import type { AchievementDef } from '../../data/achievements';
 import { TEXT } from '../../data/text';
 import { TITLE_CHOICE } from '../../game/PausePage';
 import type { Slot } from '../../game/Slot';
+import { titleName, titlesOf } from '../../game/Titles';
 import { AMBER, CYAN, DISPLAY, MONO, PINK, UI, fit } from './kit';
 import type { HudKit } from './kit';
 import { shownCount } from './StatsPage';
@@ -14,6 +15,8 @@ const TAB_H = 34;
 const ROW = 50;
 const FOOT = 70;
 const WIDTH = 860;
+/** The button with the player's title on the top right. */
+const PICK = 300;
 const GOLD = '#ffd34d';
 
 /** What the page shows a player's achievements as: the earned, as a set, made again only when one more is. */
@@ -38,7 +41,9 @@ class Earned {
  * (`ACHIEVEMENT_GROUPS`, with how many of it are earned), its achievements a page at a time,
  * the earned first; each with what to do, how far the player is and what it pays. None
  * is kept hidden. An earned one is a button: the player goes by its name (their
- * title, under their name for everyone), or no more. Its buttons' choices go to `slot.page`.
+ * title, under their name for everyone), or no more. The button on the top right shows the
+ * title they go by and opens the list of all theirs (`page.titles`, `game/Titles.ts`). Its
+ * buttons' choices go to `slot.page`.
  */
 export class AchievementsPage {
   private readonly earned = new Earned();
@@ -66,14 +71,18 @@ export class AchievementsPage {
     c.textAlign = 'left';
     for (const [dx, dy, color] of [[-3, 2, CYAN], [3, -2, PINK], [0, 0, '#ffffff']] as const) {
       c.fillStyle = color;
-      c.fillText(TEXT.achievements.title, x0 + dx, y0 + 48 * u + dy);
+      c.fillText(page.titles ? TEXT.achievements.titles : TEXT.achievements.title, x0 + dx, y0 + 48 * u + dy);
     }
     const all = book.list;
-    k.text(c, TEXT.achievements.of(earned.size, all.length), x0 + pw, y0 + 44 * u, `800 ${20 * u}px ${MONO}`, GOLD, 'right', false);
-    // the title they go by, or how to choose one
-    const title = me.title ? book.get(me.title)?.name : '';
-    c.font = `${title ? 'italic 600' : '400'} ${13 * u}px ${UI}`;
-    k.text(c, fit(c, title ? TEXT.achievements.titleIs(title) : TEXT.achievements.titleHow, pw * 0.55), x0 + pw, y0 + 66 * u, c.font, title ? GOLD : 'rgba(255,255,255,0.55)', 'right', false);
+    // on the top right the title they go by: a button to all of theirs
+    const pick = PICK * u;
+    k.text(c, TEXT.achievements.of(earned.size, all.length), x0 + pw - pick - 16 * u, y0 + 40 * u, `800 ${20 * u}px ${MONO}`, GOLD, 'right', false);
+    c.font = `700 ${15 * k.u}px ${UI}`;
+    k.button(c, me, 'titles', `${fit(c, TEXT.achievements.titleIs(titleName(book, me.title) || TEXT.players.noTitle), pick - 44 * u)} ${page.titles ? '▴' : '▾'}`, x0 + pw - pick, y0 + 14 * u, pick, 40 * u, page.titles, 15);
+    if (page.titles) {
+      this.titles(c, me, x0, y0 + TOP * u, pw, h, u);
+      return;
+    }
 
     // the tabs, in as many lines as they need
     let tx = x0,
@@ -104,10 +113,16 @@ export class AchievementsPage {
     const first = Math.min(page.first, Math.max(0, rows.length - 1));
     rows.slice(first, first + page.rows).forEach((a, i) => this.row(c, me, a, earned.has(a.id), x0, top + i * rowH, pw, rowH, u));
 
-    // a page back and on, and back to the pause screen
+    this.foot(c, me, rows.length, first, x0, pw, foot, u);
+  }
+
+  /** A page back and on, and back to where the page was opened from. */
+  private foot(c: CanvasRenderingContext2D, me: Slot, count: number, first: number, x0: number, pw: number, foot: number, u: number): void {
+    const k = this.k;
+    const page = me.page;
     const bh = Math.max(44 * u, k.touch ? 44 : 0),
       by = foot + 18 * u;
-    const pages = Math.max(1, Math.ceil(rows.length / page.rows));
+    const pages = Math.max(1, Math.ceil(count / page.rows));
     const at = Math.floor(first / page.rows) + 1;
     if (pages > 1) {
       k.button(c, me, 'page_prev', TEXT.achievements.prev, x0, by, 64 * u, bh, false);
@@ -115,6 +130,43 @@ export class AchievementsPage {
       k.button(c, me, 'page_next', TEXT.achievements.next, x0 + 156 * u, by, 64 * u, bh, false);
     }
     k.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - 200 * u, by, 200 * u, bh, true);
+  }
+
+  /** Every title the player has, a page at a time, none first: each a button that puts it on. */
+  private titles(c: CanvasRenderingContext2D, me: Slot, x0: number, y: number, pw: number, h: number, u: number): void {
+    const k = this.k;
+    const page = me.page;
+    const book = me.g.achievements;
+    k.text(c, TEXT.achievements.titlesHow, x0, y + 14 * u, `${14 * u}px ${UI}`, 'rgba(255,255,255,0.7)', 'left', false);
+    const top = y + 30 * u;
+    const foot = h - k.inset.b - 10 - FOOT * u;
+    const rowH = Math.max(ROW * u, k.touch ? 50 : 0);
+    page.rows = Math.max(1, Math.floor((foot - top) / rowH));
+    const list = ['', ...titlesOf(me)];
+    const first = Math.min(page.first, list.length - 1);
+    const m = me.input.mouse;
+    const rh = rowH - 6 * u;
+    list.slice(first, first + page.rows).forEach((id, i) => {
+      const ry = top + i * rowH;
+      const worn = me.title === id;
+      const hover = m.x >= x0 && m.x <= x0 + pw && m.y >= ry && m.y <= ry + rh;
+      c.fillStyle = worn ? 'rgba(255,211,77,0.24)' : hover ? 'rgba(255,211,77,0.17)' : 'rgba(255,255,255,0.05)';
+      c.fillRect(x0, ry, pw, rh);
+      if (worn) {
+        c.strokeStyle = GOLD;
+        c.lineWidth = 1.5;
+        c.strokeRect(x0 + 0.75, ry + 0.75, pw - 1.5, rh - 1.5);
+      }
+      // the one they go by is only shown: `TITLE_CHOICE` on it again would take it off
+      if (!worn) me.ui.buttons.push({ id: `${TITLE_CHOICE}${id}`, rect: { x: x0, y: ry, w: pw, h: rh } });
+      const mid = ry + rh / 2 + 6 * u;
+      c.font = `${id ? '700' : '400'} ${16 * u}px ${UI}`;
+      k.text(c, fit(c, id ? titleName(book, id) : TEXT.achievements.titleNone, pw * 0.45), x0 + 14 * u, mid, c.font, id ? '#ffffff' : 'rgba(255,255,255,0.7)', 'left', false);
+      const from = id ? (book.get(id)?.text ?? TEXT.achievements.titleGiven) : '';
+      c.font = `${12 * u}px ${UI}`;
+      k.text(c, worn ? TEXT.achievements.worn : fit(c, from, pw * 0.48), x0 + pw - 14 * u, mid, worn ? `800 ${11 * u}px ${MONO}` : c.font, worn ? GOLD : 'rgba(255,255,255,0.6)', 'right', false);
+    });
+    this.foot(c, me, list.length, first, x0, pw, foot, u);
   }
 
   /** The tab's achievements, the earned first (each part in the book's order). */

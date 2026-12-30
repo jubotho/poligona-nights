@@ -8,6 +8,7 @@ import { InputManager } from '../src/core/InputManager';
 import { parseSave } from '../src/core/SaveSystem';
 import { ACHIEVEMENTS, ACHIEVEMENT_GROUPS } from '../src/data/achievements';
 import { SIGHTS } from '../src/data/sightsData';
+import { GIVEN_TITLES } from '../src/data/titles';
 import { VEHICLE_BY_ID } from '../src/data/vehicles';
 import { Game } from '../src/Game';
 import { goalKey } from '../src/game/AchievementBook';
@@ -15,6 +16,7 @@ import { AchievementBook } from '../src/game/AchievementBook';
 import { ACTIONS } from '../src/game/Actions';
 import type { Slot } from '../src/game/Slot';
 import { STAT_KEYS, knownStat } from '../src/game/Tally';
+import { titleName, titlesOf } from '../src/game/Titles';
 import { districts } from '../src/world/Districts';
 import { parseOsm } from '../src/world/OsmParser';
 import type { OsmData } from '../src/world/OsmParser';
@@ -385,5 +387,96 @@ describe('achievements for two', () => {
     run(g, 1);
     expect(me.achievements.has('two.meet1')).toBe(true);
     expect(me.achievements.has('two.bump1')).toBe(true);
+  });
+});
+
+describe('the titles for all of a tab, and for all there is', () => {
+  it('has one for every tab, and one for them all, asking for every other achievement', () => {
+    const { g } = play();
+    const book = g.achievements;
+    for (const { id } of ACHIEVEMENT_GROUPS) {
+      const def = book.get(`all.${id}`)!;
+      expect(def.group, id).toBe(id);
+      expect(book.need(def), id).toBe(book.list.filter((a) => a.group === id && !('allOf' in a.goal)).length);
+    }
+    expect(book.need(book.get('all.every')!)).toBe(book.list.filter((a) => !('allOf' in a.goal)).length);
+  });
+
+  it('is earned with the last of the tab, not before, and the last of all brings „Играч“', () => {
+    const { g, me } = play();
+    run(g, 1);
+    const book = g.achievements;
+    const others = (group: string) => book.list.filter((a) => a.group === group && !('allOf' in a.goal));
+    const [last, ...rest] = others('mischief');
+    for (const a of rest) me.tally.found('achievement', a.id, '');
+    run(g, 1);
+    expect(me.achievements.has('all.mischief')).toBe(false);
+    me.tally.found('achievement', last!.id, '');
+    run(g, 1);
+    expect(me.achievements.has('all.mischief')).toBe(true);
+    expect(me.achievements.has('all.every')).toBe(false);
+    for (const a of book.list) if (!('allOf' in a.goal)) me.tally.found('achievement', a.id, '');
+    run(g, 1);
+    for (const { id } of ACHIEVEMENT_GROUPS) expect(me.achievements.has(`all.${id}`), id).toBe(true);
+    expect(me.achievements.has('all.every')).toBe(true);
+    expect(titleName(book, 'all.every')).toBe('Играч');
+  });
+});
+
+describe('a title given by name', () => {
+  const given = GIVEN_TITLES[0]!;
+  const join = (g: Game, name: string): Slot => {
+    const s = g.addSlot({ input: new InputManager(null), audio: new AudioSynth(), name });
+    s.state = 'playing';
+    return s;
+  };
+
+  it('is put on the first time its player comes in, theirs to change, and nobody else\'s', async () => {
+    const { playIntent } = await import('../src/game/Intents');
+    const { g } = play();
+    const theirs = join(g, given.to[0]!.toUpperCase());
+    const other = join(g, 'Боби');
+    run(g, 3);
+    expect(theirs.title).toBe(given.id);
+    expect(other.title).toBe('');
+    expect(playIntent(other, { do: 'title', id: given.id })).toBe(false);
+    expect(titlesOf(theirs)[0]).toBe(given.id);
+    expect(titlesOf(other)).not.toContain(given.id);
+    // changed for one earned, and it stays changed when they come back
+    const hood = `hood.in.${theirs.districtNotice.here}`;
+    expect(playIntent(theirs, { do: 'title', id: hood })).toBe(true);
+    const kept = parseSave(JSON.parse(JSON.stringify({ ...theirs.session.data(), version: 1, savedAt: 1 })))!;
+    const again = play().g;
+    const back = join(again, given.to[0]!);
+    back.session.restore(kept);
+    run(again, 1);
+    expect(back.title).toBe(hood);
+    // and a save going by the given one keeps it, only under their name
+    back.session.restore({ ...kept, title: given.id });
+    expect(back.title).toBe(given.id);
+    const thief = join(again, 'Цеци');
+    thief.session.restore({ ...kept, title: given.id });
+    expect(thief.title).toBe('');
+  });
+});
+
+describe('the list of titles (the button on the top right of ПОСТИЖЕНИЯ)', () => {
+  it('opens over the achievements, puts one on or none, and goes back to them', () => {
+    const { g, me } = play();
+    run(g, 3);
+    const page = me.page;
+    page.choose('achievements');
+    expect(page.choose('titles')).toBe(true);
+    expect(page.titles).toBe(true);
+    const hood = `hood.in.${me.districtNotice.here}`;
+    expect(titlesOf(me)).toContain(hood);
+    page.choose(`title:${hood}`);
+    run(g, 1.1);
+    expect(me.title).toBe(hood);
+    expect(page.titles).toBe(true);
+    page.choose('page_back');
+    expect([page.open, page.titles]).toEqual(['achievements', false]);
+    page.choose('page_back');
+    expect(page.open).toBe('');
   });
 });

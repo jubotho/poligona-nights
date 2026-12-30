@@ -7,6 +7,7 @@ import { INVENTORY_TABS, ITEM_BY_ID } from '../data/items';
 import { WAYPOINT_REACH } from './Gps';
 import { playersOf } from './Profile';
 import type { Slot } from './Slot';
+import { titlesOf } from './Titles';
 
 /** The pages over the pause screen, each opened by its button there (the players' only in the shared world). */
 export const PAUSE_PAGES = ['paper', 'stats', 'achievements', 'inventory', 'album', 'players'] as const;
@@ -43,6 +44,8 @@ export class PausePage {
   first = 0;
   /** Rows the page shows at once (the view sets it as it lays them out). */
   rows = 8;
+  /** The achievements page shows the player's titles, to choose from (its button on the top right). */
+  titles = false;
   /** The player whose profile the players page shows (their slot's id; 0: the list of them). */
   who = 0;
 
@@ -105,8 +108,15 @@ export class PausePage {
     return o ?? null;
   }
 
+  /** From the achievements to the player's titles, or back. */
+  private listTitles(on: boolean): void {
+    this.titles = on;
+    this.first = 0;
+  }
+
   close(): void {
     this.open = '';
+    this.titles = false;
     this.s.album.close();
     this.who = 0;
     this.greeting = false;
@@ -119,9 +129,12 @@ export class PausePage {
     // a profile goes back to the list of players, a page to the pause screen
     if (choice === 'page_back') {
       if (this.who) this.who = 0;
+      else if (this.titles) this.listTitles(false);
       else this.back();
-    } else if (isPage(choice)) {
+    } else if (choice === 'titles') this.listTitles(!this.titles);
+    else if (isPage(choice)) {
       this.open = choice;
+      this.titles = false;
       this.first = 0;
       this.who = 0;
       if (choice === 'album') this.s.album.enter();
@@ -200,6 +213,8 @@ export class PausePage {
       const kind = INVENTORY_TABS[this.bag]!.id;
       return kind === 'cars' ? this.s.garage.snapshot().length : this.s.inventory.all(kind).length;
     }
+    // no title is a row too
+    if (this.titles) return titlesOf(this.s).length + 1;
     const group = ACHIEVEMENT_GROUPS[this.tab]!.id;
     return this.s.g.achievements.list.filter((a) => a.group === group).length;
   }
