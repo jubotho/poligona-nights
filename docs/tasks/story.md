@@ -78,16 +78,19 @@ the old man with the garage have no names (рибарят, дядото), and a 
    the order of lifting". The choice, before the old man: Анди's yard in Poligona (far, plain
    end), or back to Дъск's people on the lake shore (`dusk`, near and paid more). Either way the
    crate in its bed holds a sign: „Стартова площадка Полигона“.
-3. **„Снимка за Фейсбук“**: Жоро, who photographs everything, saw Сивите first and runs; caught, he
-   says where. Their car, four wheels on the grass, is photographed and followed on a motorbike:
-   they stop at every entrance and read something off. The choice is where the picture goes: the
-   group „Забелязано в Дружба“, Дъск, or Сандо.
+3. **„Снимка за Фейсбук“** (`druzhba_photo`, written, given by Мира): Жоро, who photographs
+   everything, saw Сивите first and runs along the lake; caught, he says where and lends his
+   scooter. Their grey van by бл. 75 is photographed and followed on the scooter to two more
+   entrances (бл. 70, бл. 61): at each they read from a tablet and stick a bill on the door. The
+   choice, back before Жоро, is where the picture goes: the group „Забелязано в Дружба“ (plain
+   end), Дъск (`dusk`) or Сандо (`sando`). Сивите are only seen: nobody goes near them. The van
+   leaves for Младост 1, where the next booth rings.
 
 ## Done
 
 - Chapter 1.
-- Chapter 2, missions 1 and 2, with their covers and the faces of Мелън Дъск, the fisherman,
-  Дончо and the old man. The two old men wear bodies of their own (`wears`).
+- Chapter 2, all three missions, with their covers and the faces of Мелън Дъск, the fisherman,
+  Дончо, the old man and Жоро. The old men and Жоро wear bodies of their own (`wears`).
 
 ## To mind
 
@@ -96,6 +99,10 @@ the old man with the garage have no names (рибарят, дядото), and a 
   so far are ul. Tirana by the lake, ul. Gen. Stoyan Stoyanov by бл. 70 and ul. Kapitan Dimitar
   Spisarevski by бл. 61.
 - The city's tow truck of mission 2 is a clock, not a truck: nothing comes when the time runs out.
+- Сивите have no bodies yet: in mission 3 only their van is in the world, and what they do at the
+  doors is told by Мира and Жоро. Chapter 3 needs them standing there (two people of their own).
+- Chapter 3 starts with a booth in Младост 1, outside the district's map: its tests take the
+  city's map, or the booth waits with a `fallback` as the others do.
 - The news' picture check (`LOOK` in `scripts/whatsnew/picture.ts`) calls a tank a weapon and
   refuses the drawing, three times, and the news then go out bare. Before the tank of chapter 4
   it must be taught that this one throws snowballs; until then no scene names a tank.

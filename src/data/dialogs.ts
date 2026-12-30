@@ -461,6 +461,105 @@ export const DIALOGS: DialogTree[] = [
       },
     },
   },
+  {
+    id: 'offer_photo',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'mira',
+        text: 'Пак аз. В групата „Забелязано в Дружба“ някой си Жоро качи снимка: сив бус с четирите гуми на тревата и двама със сиви костюми. След десет минути я изтри и оттогава не вдига на никого.',
+        next: 'b',
+      },
+      b: {
+        speaker: 'mira',
+        text: 'Жоро снима всичко: дупки, паркирания, чужди балкони. Щом той е изтрил снимка, значи го е страх. Виси по пейките край езерото. Намери го, виж какво е снимал и го снимай пак, преди да си е тръгнало.',
+        choices: [
+          { label: 'Ще го намеря.', tone: 'accept', next: 'go' },
+          { label: 'Папарашки труд. Плаща се на кадър.', tone: 'push', next: 'haggle', hideIfFlag: 'photo_haggled' },
+          { label: 'Кои са двамата със сивите костюми?', tone: 'ask', next: 'intel', hideIfFlag: 'photo_intel' },
+          { label: 'Не снимам хора без разрешение.', tone: 'decline', next: 'no' },
+        ],
+      },
+      haggle: {
+        speaker: 'mira',
+        text: 'Един кадър ми трябва, ама да се чете номерът. Четвърт отгоре, ако не е размазан.',
+        effects: [{ do: 'bonus', quest: 'druzhba_photo', mult: 1.25 }, { do: 'setFlag', flag: 'photo_haggled', value: true }],
+        next: 'b',
+      },
+      intel: {
+        speaker: 'mira',
+        text: 'Не са от общината: общината не идва по двама. Не са и на Дъск, неговите носят жилетки. Дъск им вика „кредиторите“ и затваря телефона.',
+        effects: [{ do: 'setFlag', flag: 'photo_intel', value: true }],
+        next: 'b',
+      },
+      go: {
+        speaker: 'mira',
+        text: 'Жоро бяга бързо за човек с толкова жалби. Не го плаши. Просто го настигни.',
+        effects: [{ do: 'startQuest', quest: 'druzhba_photo' }, { do: 'outcome', value: 'accepted' }],
+      },
+      no: { speaker: 'mira', text: 'Те също не питат. Добре, ще звънна на друг.', effects: [{ do: 'outcome', value: 'declined' }] },
+    },
+  },
+  {
+    id: 'photo_zhoro',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'zhoro',
+        text: 'Добре де, хвана ме! Мислех, че си от тях. Те не тичат, само гледат и си записват. Аз сигнали пиша от дванайсет години, ама мене никой досега не ме е записвал.',
+        next: 'b',
+      },
+      b: {
+        speaker: 'zhoro',
+        text: 'Сив бус без надписи, спрял на тревата до бл. 75. С четирите гуми, не с две! Слизат, застават пред входа, единият чете от таблет, другият лепи бележка. После следващият вход. Снимах ги и единият ме погледна. Изтрих я.',
+        choices: [
+          { label: 'Дай скутера. Ще ги снимам аз.', tone: 'accept', next: 'go' },
+          { label: 'Какво пише на бележките?', tone: 'ask', next: 'notes', hideIfFlag: 'photo_notes' },
+        ],
+      },
+      notes: {
+        speaker: 'zhoro',
+        text: 'Не съм чел. Е, добре, четох. „Сметка за междузвездна поддръжка. Възражения: лично, на гише.“ И адрес, какъвто в София няма. Проверих в три карти.',
+        effects: [{ do: 'setFlag', flag: 'photo_notes', value: true }],
+        next: 'b',
+      },
+      go: {
+        speaker: 'zhoro',
+        text: 'Скутерът е на паркинга до езерото, ключът е в него. Карай след тях отдалече: спират пред всеки вход. И ми върни каската.',
+        effects: [{ do: 'outcome', value: 'accepted' }],
+      },
+    },
+  },
+  {
+    id: 'photo_choice',
+    start: 'a',
+    nodes: {
+      a: {
+        speaker: 'zhoro',
+        text: 'Снима ли ги? Дай да видя. Чете се и номерът, и бележката. Това е най-добрата снимка, правена някога в Дружба. Въпросът е къде отива.',
+        choices: [
+          { label: 'В „Забелязано в Дружба“. Нека я видят всички.', tone: 'accept', next: 'group' },
+          { label: 'Мелън Дъск плаща за нея. Пращам я на него.', tone: 'push', next: 'dusk' },
+          { label: 'Сандо Киборга трябва да я види пръв.', tone: 'ask', next: 'sando' },
+        ],
+      },
+      group: {
+        speaker: 'zhoro',
+        text: 'Качвам я. Четиридесет и седем коментара за първата минута, трийсет от тях са за паркирането на тревата. Хората си знаят приоритетите.',
+        effects: [{ do: 'note', fact: 'group' }, { do: 'outcome', value: 'group' }],
+      },
+      dusk: {
+        speaker: 'zhoro',
+        text: 'На инвеститора? Твоя снимка, твоя работа. Ама жалбата за тревата си я пускам отделно.',
+        effects: [{ do: 'note', fact: 'dusk' }, { do: 'outcome', value: 'dusk' }],
+      },
+      sando: {
+        speaker: 'zhoro',
+        text: 'На Сандо? Той ще я използва. Не знам за какво, ама ще я използва. Хубаво. Аз нищо не съм снимал.',
+        effects: [{ do: 'note', fact: 'sando' }, { do: 'outcome', value: 'sando' }],
+      },
+    },
+  },
 ];
 
 export const DIALOG_BY_ID: Record<string, DialogTree> = Object.fromEntries(DIALOGS.map((d) => [d.id, d]));

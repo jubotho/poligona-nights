@@ -12,6 +12,7 @@ export const LOOKS = {
   dusk: 'DUSK: about 50, tall and thin, a long narrow face, silver-white hair combed straight back, pale eyebrows, small round rimless glasses, a silver quilted vest over a white turtleneck, the calm thin smile of a man who has never queued for anything',
   ribar: 'RIBAR: about 70, a sun-browned deeply lined face, grey stubble, an olive fishing cap, an olive canvas vest with many pockets over a faded checked shirt, the patience of a man who has caught nothing in thirty years',
   doncho: 'DONCHO: about 25, a round friendly face, curly brown hair under an orange courier cap, light stubble, an orange courier jacket over a dark grey T-shirt, the blank look of a man who never asks what is in the parcel',
+  zhoro: 'ZHORO: about 42, a long suspicious face, slicked black hair under a moss-green beanie, a pointed van Dyke beard, square glasses, a brown jacket over a cream shirt, the look of a man who has photographed every pothole in the district and filed it',
   dyado: 'DYADO: about 78, a thin stubborn face, big ears, thick grey eyebrows, a white moustache, round glasses, bald, a knitted grey vest over a white shirt buttoned to the top, the look of a man who has written down every number plate since 1974',
 } as const;
 export type Who = keyof typeof LOOKS;
@@ -25,6 +26,7 @@ export const PIECES: Record<string, Piece> = {
   'face-mira': { kind: 'portrait', who: 'mira', detail: 'The one absurd detail: the big antenna of the home-made radio on her shoulder has a knitted cosy.' },
   'face-dusk': { kind: 'portrait', who: 'dusk', detail: 'A polite thin smile straight at the viewer. The one absurd detail: he holds a tiny paper cup of tap water in both hands as carefully as a rare wine.' },
   'face-ribar': { kind: 'portrait', who: 'ribar', detail: 'He looks past the viewer at the water, unimpressed. The one absurd detail: the float on the fishing rod over his shoulder is brand new, still in its shop wrapping.' },
+  'face-zhoro': { kind: 'portrait', who: 'zhoro', detail: 'He holds his phone up in both hands, taking a picture of us. The one absurd detail: three more phones hang round his neck on lanyards, all recording.' },
   'face-doncho': { kind: 'portrait', who: 'doncho', detail: 'He holds out a delivery slip to be signed, looking somewhere else. The one absurd detail: the small parcel under his arm is wrapped in a whole roll of brown tape.' },
   'face-dyado': { kind: 'portrait', who: 'dyado', detail: 'Arms crossed, chin out, a small notebook in one hand. The one absurd detail: a huge old padlock hangs round his neck on a string, like a whistle.' },
   'kupeto-cover': {
@@ -50,6 +52,10 @@ export const PIECES: Record<string, Piece> = {
   'potop-cover': {
     kind: 'scene', who: ['ribar'],
     scene: `HOUR AND SEASON: a still summer dusk, orange sky going violet, midges over the water. PLACE: the shore road of a small city lake in a Sofia estate, panel blocks mirrored in the water, a small white church on the far shore. CAMERA: from the water's edge, very low, wide lens, looking up. WHAT HAPPENS: a big red fire engine of invented design stands slewed across the shore road with its beacons on, the hero ice-cold on its roof at the water monitor, and a huge white arc of water crashes onto a long white refrigerated trailer that pours thick magenta and cyan smoke; steam bursts where the water lands; far behind, police lights turn in from the boulevard. The absurd detail: on a folding chair right beside the trailer Ribar goes on fishing, perfectly dry, and does not look round.`,
+  },
+  'snimka-cover': {
+    kind: 'scene', who: ['zhoro'],
+    scene: `HOUR AND SEASON: a clear cold March morning, long blue shadows, the first green on the lawns. PLACE: the lawn before the entrance of a panel block in a Sofia estate, a crooked "keep off the grass" sign without words. CAMERA: over the hero's shoulder, from behind a hedge, wide lens. WHAT HAPPENS: a plain grey van with no lettering stands with all four wheels on the grass; two very tall thin figures in identical grey suits and grey hats, seen from behind, stand at the entrance door, one reading from a glowing tablet, the other sticking a small paper notice on the door; the hero in the black hoodie, ice-cold, sits on a small city scooter and frames them with a phone. The absurd detail: Zhoro hides behind the same hedge next to the hero, photographing the hero.`,
   },
   'payakat-cover': {
     kind: 'scene', who: ['dyado'],
