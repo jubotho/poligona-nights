@@ -14,6 +14,12 @@ the repository is public.
 
 ## 2026-12-30
 
+**Chapters 3 to 5 of Act 1 wait.** With chapter 2 merged and its news told, the owner: "запиши си
+подробно какво имаме да правим за глава 3, 4 и 5 защото имаме работа преди това". The plan of the
+three chapters is written out in `docs/tasks/story.md` (*Next: chapters 3, 4 and 5*): what each
+shows, its missions, the engine pieces that come first, the real places found on the city's map,
+and the names to ask him. Nothing of them is built until he says so.
+
 **The names of chapter 2, and its first mission.** Asked, the owner: the three titles of his draft
 stay („Потоп в Дружба“, „Паякът на справедливостта“, „Снимка за Фейсбук“), as does the group
 „Забелязано в Дружба“; "Фирмата на Мелън Дъск - Спейс Кекс ЕООД"; "Прототипът му, пикапът без
