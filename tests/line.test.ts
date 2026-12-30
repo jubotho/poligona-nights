@@ -26,12 +26,23 @@ const osm = JSON.parse(readFileSync(fileURLToPath(new URL('../data/map/osm.json'
 const world = new WorldMap(parseOsm(osm), 'baked');
 
 /**
+ * These tests are about the district's first booth and the booths they add themselves: the
+ * others the story has on this map (Дружба's), and their missions, are taken out of the game.
+ */
+function onlyHome(g: Game): Booth {
+  const home = g.booths[0]!;
+  g.booths.length = 1;
+  for (let i = g.story.length - 1; i >= 0; i--) if (g.story[i]!.booth !== home.id) g.story.splice(i, 1);
+  return home;
+}
+
+/**
  * A game with one player on foot, the district's booth and two more a way off, each with a
  * mission of its own; the player owns the first `own` of the three.
  */
 function play(own = 2): { g: Game; me: Slot; home: Booth; far: Booth; third: Booth } {
   const g = new Game(world, new AudioSynth(), 7);
-  const home = g.booths[0]!;
+  const home = onlyHome(g);
   const spot = (u: number, v: number): { x: number; y: number; angle: number } => world.resolveAnchor({ kind: 'rel', u, v, snap: 'curb' });
   const a = spot(0.7, 0.3),
     b = spot(0.6, 0.8);
@@ -405,7 +416,7 @@ describe('the line in the shared world', () => {
     const g = new Game(world, new AudioSynth(), 9);
     g.shared = true;
     g.resetWorld();
-    const home = g.booths[0]!;
+    const home = onlyHome(g);
     const at = world.resolveAnchor({ kind: 'rel', u: 0.7, v: 0.3, snap: 'curb' });
     const far: Booth = { id: 'far', name: 'Далече', x: at.x, y: at.y, angle: at.angle, label: '' };
     g.booths.push(far);
@@ -425,6 +436,7 @@ describe('the line in the shared world', () => {
     // her browser: the same booths (the server's welcome tells them), its own copy of her
     const c = new Game(world, new AudioSynth(), 1);
     c.shared = true;
+    onlyHome(c);
     c.booths.push({ ...far });
     const me = c.addSlotAsIs({ input: new InputManager(null), audio: new AudioSynth(), id: her.id });
     me.state = 'playing';

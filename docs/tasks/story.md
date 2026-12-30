@@ -14,8 +14,9 @@ dry absurd detail of *product*, never a funny face).
 
 - **Сандо Киборга** wanted the playground between the blocks (the five missions of Poligona).
   He is only a middleman: he sold it ahead as a launch pad.
-- **Мелън Дъск** (the owner's name), a foreign investor, bought it. He starts as the opponent
-  and ends as the man with the rocket: he owes the same people.
+- **Мелън Дъск** (the owner's name), a foreign investor, bought it: his company is „Спейс Кекс“
+  ЕООД, his prototype pickup the СайбърДраг. He starts as the opponent and ends as the man with
+  the rocket: he owes the same people.
 - **Сивите** are the real power, a company: Зета Ретикули-ЕООД. They do not conquer, they
   invoice. Every entrance in Sofia gets a bill for "interstellar maintenance"; complaints are
   made in person, at a desk, on their planet. So the block flies.
@@ -58,6 +59,35 @@ wakes by a booth that rings again.
 
 Chapter 1 as built: the taxi's passenger gets out at the hotel, not by the pizzeria (done).
 
+## Chapter 2: Дружба
+
+The hook: Мира Папагала catches a call meant for a man of Сандо's on the booth by the lake; the
+player answered, so Дъск's people take them for that man, and the whole chapter is worked "for"
+Дъск by mistake. The lake is not on the map as water, so nothing stands in it. The fisherman and
+the old man with the garage have no names (рибарят, дядото), and a painted face each.
+
+1. **„Потоп в Дружба“** (`druzhba_flood`, written): the fire engine from the boulevard by the stop
+   „Езерото“, Дъск's refrigerated trailer of batteries burning on ul. Tirana by the south shore,
+   put out with the cannon in two minutes; the fisherman who saw it all; two stars for "wetting
+   someone else's investment without a permit". The choice, before the fisherman: the truth to
+   the neighbourhood (plain end), or silence for Дъск's money (`hush`, paid more). With it the
+   booth Дружба is the player's.
+2. **„Паякът на справедливостта“**: the СайбърДраг stands before an old man's garage and the
+   city's tow truck is on its way; the player lifts it first. The choice is where it goes: Дъск's
+   garage for money, or Анди's yard, where it is taken apart. Either way a crate in its bed is
+   marked for the playground in Poligona.
+3. **„Снимка за Фейсбук“**: Жоро, who photographs everything, saw Сивите first and runs; caught, he
+   says where. Their car, four wheels on the grass, is photographed and followed on a motorbike:
+   they stop at every entrance and read something off. The choice is where the picture goes: the
+   group „Забелязано в Дружба“, Дъск, or Сандо.
+
 ## Done
 
 - Chapter 1.
+- Chapter 2, mission 1, with its cover and the faces of Мелън Дъск and the fisherman.
+
+## To mind
+
+- The news' picture check (`LOOK` in `scripts/whatsnew/picture.ts`) calls a tank a weapon and
+  refuses the drawing, three times, and the news then go out bare. Before the tank of chapter 4
+  it must be taught that this one throws snowballs; until then no scene names a tank.

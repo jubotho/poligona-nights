@@ -354,6 +354,12 @@ const JET_STAND: AnchorSpec = { kind: 'airport', airport: 'sofia', spot: 'apron'
 const ESCORT_SPOT: AnchorSpec = { kind: 'near', of: JET_STAND, dist: 34, bearing: 72, snap: 'none' };
 const MALL: AnchorSpec = { kind: 'landmark', name: 'The Mall', snap: 'none', fallback: rel(0.42, 0.9, 'none') };
 const POLIGONA: AnchorSpec = { kind: 'landmark', name: 'кв. Полигона', snap: 'none', fallback: rel(0.3, 0.45, 'none') };
+// ---- Act 1, chapter 2: Дружба (docs/tasks/story.md). The lake is not on the map as water, so
+// nothing stands in it: the trailer is parked on ul. Tirana by its south shore.
+const LAKE_INN: AnchorSpec = { kind: 'landmark', name: 'Бирария "Царското"', id: 336952774, snap: 'none' };
+const ENGINE_SPOT: AnchorSpec = { kind: 'road', name: 'Кръстю Пастухов', t: 0.8, snap: 'lane', label: 'спирка „Езерото“', fallback: rel(0.78, 0.6, 'lane') };
+const BATTERIES_SPOT: AnchorSpec = { ...LAKE_INN, snap: 'park', label: 'езерото в Дружба', fallback: rel(0.86, 0.58, 'park') };
+const ANGLER_SPOT: AnchorSpec = { kind: 'near', of: LAKE_INN, dist: 60, bearing: 270, snap: 'open', label: 'езерото в Дружба', fallback: rel(0.85, 0.57, 'open') };
 const SAFEHOUSE: AnchorSpec = { kind: 'road', name: 'Посланик Джеймс Пардю', t: 0.5, snap: 'yard', fallback: rel(0.35, 0.16, 'yard') };
 
 export const QUESTS: StoryQuestDef[] = [
@@ -568,6 +574,57 @@ export const QUESTS: StoryQuestDef[] = [
     ],
     completeText: 'Четирийсет и пет секунди, три звезди, нула арести. Тая нощ Полигона е твоя. Не звъни повече на този номер.',
     failText: 'Бусът така и не стигна. Номерът на Мира вече е изключен.',
+  },
+  {
+    // the first of Дружба: the fire engine's cannon, and the first choice the end of Act 1 recalls
+    id: 'druzhba_flood',
+    title: 'Потоп в Дружба',
+    tagline: 'Хладилно ремарке, което пуши, и инвеститор, който не иска пожарникари.',
+    giver: 'mira',
+    booth: 'druzhba',
+    requires: ['midnight_escape'],
+    reward: 6000,
+    offer: 'offer_flood',
+    cover: 'potop-cover',
+    remembered: true,
+    steps: [
+      {
+        type: 'STEAL_VEHICLE', tag: 'engine', at: ENGINE_SPOT,
+        text: 'Вземи пожарната на булеварда до {place}: ключът е на таблото',
+        onStart: [
+          { do: 'spawnVehicle', tag: 'engine', vehicle: 'firetruck', at: ENGINE_SPOT, keys: true },
+          { do: 'spawnVehicle', tag: 'batteries', vehicle: 'reefer', at: BATTERIES_SPOT, color: '#e9edf0' },
+          { do: 'message', from: 'dusk', text: 'Ало, човекът на Сандо? Мелън Дъск. Батериите ми са на хладно до езерото и въпреки това пушат. Имате ли в България вода? Донесете.' },
+        ],
+        onDone: [{ do: 'message', from: 'dusk', text: 'Чувам сирена. Казах тихо. Добре, нека поне е бързо.' }],
+      },
+      {
+        type: 'SPRAY', tag: 'batteries', inVehicle: 'engine', seconds: 6, within: 120, protect: ['engine'],
+        text: 'Изгаси ремаркето с батериите до езерото с водното оръдие — {time}',
+        onStart: [{ do: 'ignite', tag: 'batteries', seconds: 150 }],
+        onDone: [
+          { do: 'spawnNpc', tag: 'angler', npc: 'pensioner', at: ANGLER_SPOT, character: 'ribar' },
+          { do: 'message', from: 'dusk', text: 'Спря да пуши. Отлично. Един рибар гледаше през цялото време. Поговорете с него, както се говори с рибари тук.' },
+        ],
+      },
+      {
+        type: 'TALK_TO_NPC', tag: 'angler', dialog: 'flood_witness', at: ANGLER_SPOT,
+        text: 'Говори с рибаря край {place}: видял е всичко',
+      },
+      {
+        type: 'LOSE_WANTED_LEVEL',
+        text: 'Изгуби полицията: нямаш разрешително за мокрене на чужда инвестиция',
+        onStart: [
+          { do: 'setWanted', level: 2, mode: 'atLeast', hold: 10 },
+          { do: 'message', from: 'dispatch', text: 'До всички екипи: при езерото в Дружба лице с пожарна мокри чужда инвестиция без разрешително. Пожарната се води на закуска.' },
+        ],
+        // the booth of Дружба is theirs with this: the third of the line
+        onDone: [{ do: 'message', from: 'mira', text: 'Чисто си. Кабината в Дружба вече е твоя: вдигаш слушалката в Полигона и след пет секунди си тук. А докато ти гасеше, Дъск каза нещо: мястото до езерото му го е „уредил Сандо“.' }],
+      },
+    ],
+    completeText: 'Рибарят вече разказва на половин Дружба. До довечера целият квартал ще знае какво кисне край езерото му. Дъск е бесен, а аз научих името на фирмата му от три различни баби.',
+    endings: [{ if: 'hush', completeText: 'Рибарят мълчи, Дъск плаща, езерото пак е тихо. Киборга ще чуе, че „неговият човек“ се справя. Засега това ни върши работа.', reward: 7500 }],
+    failText: 'Ремаркето изгърмя и половин Дружба остана без ток. Дъск търси Киборга, а Киборга търси теб.',
   },
 ];
 
