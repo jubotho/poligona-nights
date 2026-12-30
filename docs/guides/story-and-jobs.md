@@ -210,3 +210,33 @@ __me.encounters.meet(8, 60, false, 'lost_thing') // someone near asks for this j
 
 `meet` returns null while a quest runs or when no fitting place is near. Answer the booth's phone at
 least once by hand, since `start` skips the offer. `vip_jet` needs the city's map.
+
+**Play a story mission to its end** with Google's city on (`?solo=1` alone), before it is merged:
+every step, and every way a choice goes at least once. A place is looked at there before it is
+written: the map's open kerb may stand under a wall of Google's trees.
+
+```js
+const g = __game, me = __me, qs = me.quests
+me.daily.drop(); me.page.back(); if (me.page.open === 'story') me.page.back()  // past the paper and the cover
+qs.active.index; qs.objectiveText(); qs.active.hint; qs.marker()               // where the mission stands
+
+const car = g.vehicles.find((v) => v.tag === 'tow'), who = g.npcs.find((n) => n.tag === 'oldman')
+me.player.place(who.x + 1.5 * 14, who.y, 0)        // 14 px to a metre
+me.player.lookYaw = Math.atan2(who.y - me.player.y, who.x - me.player.x); me.views.next('eye')
+me.vehicleUse.enter(car); me.vehicleUse.leave(true)
+
+me.interaction.interact()                          // talk: advance() until awaitingChoice, then choose(i)
+me.dialog.advance(); me.dialog.choose(1)
+me.photo.tryOpen(); me.photo.shoot(); me.photo.leave()   // photo mode; photo.yaw turns it
+me.wanted.clear()
+
+const p = g.world.resolveAnchor({ kind: 'landmark', name: 'бл. 70', id: 167327234, snap: 'park' })
+g.spawnVehicle('golf', p.x, p.y, p.angle ?? 0)     // stand a car on a place and look at it from 12 m
+for (let i = 0; i < 600; i++) g.step(1 / 60)       // ten seconds at once: a hidden tab ticks slowly
+```
+
+A car on a tow truck's bed follows only while the truck moves: after moving the truck by hand, put
+the car on `tow.localToWorld(tow.def.carries.at * 14, 0)`. The hose is held with
+`me.input.held.add('Mouse0')`, again and again. A data edit reloads the page, and so does
+`npm run story-art` (it writes `artFiles.json`): draw, then play. The bodies people wear are seen
+on `peoplelab.html`.
