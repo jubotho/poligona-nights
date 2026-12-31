@@ -55,7 +55,7 @@ export type Goal = (
 export interface AchievementDef {
   id: string;
   group: AchievementGroup;
-  /** Its name, what the player can call themself by it. */
+  /** Its name (a title too, when its goal is `allOf`: `game/Titles.ts`). */
   name: string;
   /** What to do. */
   text: string;

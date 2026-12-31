@@ -235,27 +235,33 @@ describe('telling a browser what was earned', () => {
   });
 });
 
-describe('a title: the name of one earned, under the player\'s', () => {
+describe('a title: for all of a tab, under the player\'s name', () => {
   it('is taken only of one earned, kept in the save, dropped when the save never earned it', async () => {
     const { playIntent } = await import('../src/game/Intents');
     const { g, me } = play();
     run(g, 3);
+    // one achievement alone is no title, though earned
     const hood = `hood.in.${me.districtNotice.here}`;
-    expect(playIntent(me, { do: 'title', id: 'air.ceiling' })).toBe(false);
+    expect(me.achievements.has(hood)).toBe(true);
+    expect(playIntent(me, { do: 'title', id: hood })).toBe(false);
+    me.tally.found('achievement', 'all.road', '');
+    expect(playIntent(me, { do: 'title', id: 'all.air' })).toBe(false);
     expect(me.title).toBe('');
-    expect(playIntent(me, { do: 'title', id: hood })).toBe(true);
-    expect(me.title).toBe(hood);
+    expect(playIntent(me, { do: 'title', id: 'all.road' })).toBe(true);
+    expect(me.title).toBe('all.road');
     // once a second at most: each change is painted again on every other page
     expect(playIntent(me, { do: 'title', id: '' })).toBe(false);
-    expect(me.title).toBe(hood);
+    expect(me.title).toBe('all.road');
     const kept = parseSave(JSON.parse(JSON.stringify({ ...me.session.data(), version: 1, savedAt: 1 })))!;
-    expect(kept.title).toBe(hood);
+    expect(kept.title).toBe('all.road');
     // a save that says it goes by one it never earned goes by none
     const other = play();
     other.me.session.restore({ ...kept, stats: { n: {}, best: {}, seen: {} } });
     expect(other.me.title).toBe('');
     other.me.session.restore(kept);
-    expect(other.me.title).toBe(hood);
+    expect(other.me.title).toBe('all.road');
+    other.me.session.restore({ ...kept, title: hood });
+    expect(other.me.title).toBe('');
     run(g, 1.1);
     expect(playIntent(me, { do: 'title', id: '' })).toBe(true);
     expect(me.title).toBe('');
@@ -440,17 +446,17 @@ describe('a title given by name', () => {
     expect(theirs.title).toBe(given.id);
     expect(other.title).toBe('');
     expect(playIntent(other, { do: 'title', id: given.id })).toBe(false);
-    expect(titlesOf(theirs)[0]).toBe(given.id);
-    expect(titlesOf(other)).not.toContain(given.id);
+    expect(titlesOf(theirs).own[0]).toBe(given.id);
+    expect(titlesOf(other).own).not.toContain(given.id);
     // changed for one earned, and it stays changed when they come back
-    const hood = `hood.in.${theirs.districtNotice.here}`;
-    expect(playIntent(theirs, { do: 'title', id: hood })).toBe(true);
+    theirs.tally.found('achievement', 'all.road', '');
+    expect(playIntent(theirs, { do: 'title', id: 'all.road' })).toBe(true);
     const kept = parseSave(JSON.parse(JSON.stringify({ ...theirs.session.data(), version: 1, savedAt: 1 })))!;
     const again = play().g;
     const back = join(again, given.to[0]!);
     back.session.restore(kept);
     run(again, 1);
-    expect(back.title).toBe(hood);
+    expect(back.title).toBe('all.road');
     // and a save going by the given one keeps it, only under their name
     back.session.restore({ ...kept, title: given.id });
     expect(back.title).toBe(given.id);
@@ -468,11 +474,14 @@ describe('the list of titles (the button on the top right of ПОСТИЖЕНИ�
     page.choose('achievements');
     expect(page.choose('titles')).toBe(true);
     expect(page.titles).toBe(true);
-    const hood = `hood.in.${me.districtNotice.here}`;
-    expect(titlesOf(me)).toContain(hood);
-    page.choose(`title:${hood}`);
+    // all of them are listed, one to a tab and one for all, the player's own first
+    expect(titlesOf(me).toEarn).toHaveLength(ACHIEVEMENT_GROUPS.length + 1);
+    me.tally.found('achievement', 'all.road', '');
+    expect(titlesOf(me).own).toEqual(['all.road']);
+    expect(titlesOf(me).toEarn).toHaveLength(ACHIEVEMENT_GROUPS.length);
+    page.choose('title:all.road');
     run(g, 1.1);
-    expect(me.title).toBe(hood);
+    expect(me.title).toBe('all.road');
     expect(page.titles).toBe(true);
     page.choose('page_back');
     expect([page.open, page.titles]).toEqual(['achievements', false]);

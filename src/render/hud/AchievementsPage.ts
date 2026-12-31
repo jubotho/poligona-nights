@@ -40,10 +40,9 @@ class Earned {
  * The achievements page over the pause screen (pause → ПОСТИЖЕНИЯ): a tab for each group
  * (`ACHIEVEMENT_GROUPS`, with how many of it are earned), its achievements a page at a time,
  * the earned first; each with what to do, how far the player is and what it pays. None
- * is kept hidden. An earned one is a button: the player goes by its name (their
- * title, under their name for everyone), or no more. The button on the top right shows the
- * title they go by and opens the list of all theirs (`page.titles`, `game/Titles.ts`). Its
- * buttons' choices go to `slot.page`.
+ * is kept hidden. The button on the top right shows the title the player goes by (under
+ * their name for everyone) and opens the list of titles (`page.titles`, `game/Titles.ts`).
+ * Its buttons' choices go to `slot.page`.
  */
 export class AchievementsPage {
   private readonly earned = new Earned();
@@ -106,7 +105,6 @@ export class AchievementsPage {
     // the rows of the tab, as many as fit
     const top = ty + tabH + 16 * u;
     const foot = h - k.inset.b - 10 - FOOT * u;
-    // a row is a button (a title): never lower than a finger's 44 px
     const rowH = Math.max(ROW * u, k.touch ? 50 : 0);
     page.rows = Math.max(1, Math.floor((foot - top) / rowH));
     const rows = this.rowsOf(me, page.tab, earned);
@@ -132,7 +130,7 @@ export class AchievementsPage {
     k.button(c, me, 'page_back', TEXT.stats.back, x0 + pw - 200 * u, by, 200 * u, bh, true);
   }
 
-  /** Every title the player has, a page at a time, none first: each a button that puts it on. */
+  /** The titles: none, the player's own (each a button that puts it on), then those still to be earned and how far they are. */
   private titles(c: CanvasRenderingContext2D, me: Slot, x0: number, y: number, pw: number, h: number, u: number): void {
     const k = this.k;
     const page = me.page;
@@ -142,14 +140,16 @@ export class AchievementsPage {
     const foot = h - k.inset.b - 10 - FOOT * u;
     const rowH = Math.max(ROW * u, k.touch ? 50 : 0);
     page.rows = Math.max(1, Math.floor((foot - top) / rowH));
-    const list = ['', ...titlesOf(me)];
+    const { own, toEarn } = titlesOf(me);
+    const list = ['', ...own, ...toEarn];
     const first = Math.min(page.first, list.length - 1);
     const m = me.input.mouse;
     const rh = rowH - 6 * u;
     list.slice(first, first + page.rows).forEach((id, i) => {
       const ry = top + i * rowH;
       const worn = me.title === id;
-      const hover = m.x >= x0 && m.x <= x0 + pw && m.y >= ry && m.y <= ry + rh;
+      const locked = toEarn.includes(id);
+      const hover = !locked && m.x >= x0 && m.x <= x0 + pw && m.y >= ry && m.y <= ry + rh;
       c.fillStyle = worn ? 'rgba(255,211,77,0.24)' : hover ? 'rgba(255,211,77,0.17)' : 'rgba(255,255,255,0.05)';
       c.fillRect(x0, ry, pw, rh);
       if (worn) {
@@ -158,11 +158,13 @@ export class AchievementsPage {
         c.strokeRect(x0 + 0.75, ry + 0.75, pw - 1.5, rh - 1.5);
       }
       // the one they go by is only shown: `TITLE_CHOICE` on it again would take it off
-      if (!worn) me.ui.buttons.push({ id: `${TITLE_CHOICE}${id}`, rect: { x: x0, y: ry, w: pw, h: rh } });
+      if (!worn && !locked) me.ui.buttons.push({ id: `${TITLE_CHOICE}${id}`, rect: { x: x0, y: ry, w: pw, h: rh } });
       const mid = ry + rh / 2 + 6 * u;
       c.font = `${id ? '700' : '400'} ${16 * u}px ${UI}`;
-      k.text(c, fit(c, id ? titleName(book, id) : TEXT.achievements.titleNone, pw * 0.45), x0 + 14 * u, mid, c.font, id ? '#ffffff' : 'rgba(255,255,255,0.7)', 'left', false);
-      const from = id ? (book.get(id)?.text ?? TEXT.achievements.titleGiven) : '';
+      k.text(c, fit(c, id ? titleName(book, id) : TEXT.achievements.titleNone, pw * 0.45), x0 + 14 * u, mid, c.font, id && !locked ? '#ffffff' : 'rgba(255,255,255,0.5)', 'left', false);
+      const def = book.get(id);
+      const far = def && locked ? `   ${TEXT.achievements.of(book.have(def, me.stats, me.tally), book.need(def))}` : '';
+      const from = id ? (def?.text ?? TEXT.achievements.titleGiven) + far : '';
       c.font = `${12 * u}px ${UI}`;
       k.text(c, worn ? TEXT.achievements.worn : fit(c, from, pw * 0.48), x0 + pw - 14 * u, mid, worn ? `800 ${11 * u}px ${MONO}` : c.font, worn ? GOLD : 'rgba(255,255,255,0.6)', 'right', false);
     });
@@ -182,18 +184,8 @@ export class AchievementsPage {
   private row(c: CanvasRenderingContext2D, me: Slot, a: AchievementDef, done: boolean, x: number, y: number, w: number, h: number, u: number): void {
     const k = this.k;
     const book = me.g.achievements;
-    const worn = done && me.title === a.id;
-    const m = me.input.mouse;
-    const hover = done && m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h - 6 * u;
-    c.fillStyle = worn ? 'rgba(255,211,77,0.24)' : done ? (hover ? 'rgba(255,211,77,0.17)' : 'rgba(255,211,77,0.10)') : 'rgba(255,255,255,0.05)';
+    c.fillStyle = done ? 'rgba(255,211,77,0.10)' : 'rgba(255,255,255,0.05)';
     c.fillRect(x, y, w, h - 6 * u);
-    if (worn) {
-      c.strokeStyle = GOLD;
-      c.lineWidth = 1.5;
-      c.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 7.5 * u);
-    }
-    // earned: the row is the button that makes it their title
-    if (done) me.ui.buttons.push({ id: `${TITLE_CHOICE}${a.id}`, rect: { x, y, w, h: h - 6 * u } });
     // a mark: earned, or not yet
     k.text(c, done ? '★' : '☆', x + 14 * u, y + 27 * u, `${20 * u}px ${UI}`, done ? GOLD : 'rgba(255,255,255,0.35)', 'center', false);
     const right = 230 * u;
@@ -207,7 +199,7 @@ export class AchievementsPage {
     k.text(c, pays, x + w - 12 * u, y + 19 * u, `700 ${13 * u}px ${MONO}`, done ? GOLD : AMBER, 'right', false);
     const need = book.need(a);
     if (done) {
-      k.text(c, worn ? TEXT.achievements.worn : TEXT.achievements.done, x + w - 12 * u, y + 37 * u, `800 ${11 * u}px ${MONO}`, GOLD, 'right', false);
+      k.text(c, TEXT.achievements.done, x + w - 12 * u, y + 37 * u, `800 ${11 * u}px ${MONO}`, GOLD, 'right', false);
       return;
     }
     if ('id' in a.goal) return;

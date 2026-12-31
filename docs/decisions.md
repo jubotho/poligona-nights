@@ -14,10 +14,17 @@ the repository is public.
 
 ## 2026-12-30
 
+**A title is for a whole tab, never for one achievement.** Seeing the list of titles run to 30-40
+pages, the owner: "идеята беше да има титла САМО ЗА ЦЯЛ РАЗДЕЛ, не за ВСЯКО ЕДНО постижение". So a
+player goes by a tab's title, by „Играч“ or by one given to them. This replaces the line below that
+any achievement earned is a title, and the same in 2026-12-18's stage 4; a title of a single
+achievement kept in a save is let go as its player comes in. The list shows the titles still to be
+earned too, and how far each is (Claude's choice: most players have none yet).
+
 **Titles are chosen from a list, and some are given.** The owner: "ако ти имаш няколко титли …
 да можеш да си ги сменяш, ако искаш. Просто отиваш на постижения и горе-дясно можеш да си ги
-сменяш всички". A title is still any achievement earned; the button on the top right of ПОСТИЖЕНИЯ
-now lists them all. "Когато направиш всички постижения за пакости, добави титла за него … И за
+сменяш всички". The button on the top right of ПОСТИЖЕНИЯ lists them (any achievement earned was a
+title still: replaced the same day, above). "Когато направиш всички постижения за пакости, добави титла за него … И за
 всички": an achievement for every other one of each tab, and „Играч“ for all there is. Asked one by
 one, the names are the owner's: „Господарят на града“, „Скука“ (the road), „Голямата беля“,
 „Капитан Облак“, „Зает съм“, „Дружки“, „Съсед на всички“, „Хайде да излезем“, „Пазителят на

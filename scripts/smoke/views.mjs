@@ -169,8 +169,12 @@ export async function views(ctx) {
   const hoodTab = await game(() => window.__me.ui.buttons.find((b) => b.id === 'ach_tab_6')?.rect);
   if (hoodTab) await page.mouse.click(hoodTab.x + hoodTab.w / 2, hoodTab.y + hoodTab.h / 2);
   await until(() => window.__me.page.tab === 6 && window.__me.ui.buttons.some((b) => b.id === 'page_next'));
-  // an earned one's row makes its name the player's title; the save keeps it
-  const wear = await game(() => window.__me.ui.buttons.find((b) => b.id.startsWith('title:hood.in.')));
+  // all of a tab's (given here) is a title, put on from the list on the top right; the save keeps it
+  await game(() => window.__me.tally.found('achievement', 'all.road', ''));
+  const titlesBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'titles')?.rect);
+  if (titlesBtn) await page.mouse.click(titlesBtn.x + titlesBtn.w / 2, titlesBtn.y + titlesBtn.h / 2);
+  await until(() => window.__me.ui.buttons.some((b) => b.id === 'title:all.road'));
+  const wear = await game(() => window.__me.ui.buttons.find((b) => b.id === 'title:all.road'));
   if (wear) await page.mouse.click(wear.rect.x + wear.rect.w / 2, wear.rect.y + wear.rect.h / 2);
   await until(() => !!window.__me.title);
   await shot('5c-achievements-title');
@@ -178,7 +182,9 @@ export async function views(ctx) {
     window.__me.session.save();
     return { title: window.__me.title, kept: JSON.parse(localStorage.getItem('poligona-nights-save-v1') ?? '{}').title ?? '' };
   });
-  check('an earned achievement chosen on its page is the player\'s title, kept in the save', !!wear && worn.title === wear.id.slice('title:'.length) && worn.kept === worn.title, JSON.stringify(worn));
+  check('a title chosen from the list on the achievements page is the player\'s, kept in the save', !!wear && worn.title === wear.id.slice('title:'.length) && worn.kept === worn.title, JSON.stringify(worn));
+  await game(() => window.__me.page.choose('titles'));
+  await until(() => window.__me.ui.buttons.some((b) => b.id === 'ach_tab_6'));
   const nextBtn = await game(() => window.__me.ui.buttons.find((b) => b.id === 'page_next')?.rect);
   if (nextBtn) await page.mouse.click(nextBtn.x + nextBtn.w / 2, nextBtn.y + nextBtn.h / 2);
   await until(() => window.__me.page.first > 0);

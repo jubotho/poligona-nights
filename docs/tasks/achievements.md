@@ -72,8 +72,8 @@ escapes, planes landed). Close goals are always in sight; long ones last for mon
    of them is known, the nearest goal named on the HUD and marked ("още 2 парка, най-близкият
    е на 600 м").
 4. **Together.** A chosen title under the name, a line to everyone when one is earned, a
-   player's profile, achievements for two. Done: the title (any earned achievement's name,
-   chosen by tapping its row on the page, kept in the save, under the name over the hero
+   player's profile, achievements for two. Done: the title (one for all of a tab's
+   achievements, or one given by name, chosen from the list on the page, kept in the save, under the name over the hero
    for everyone: `s.title`, `who` in the snapshot); the players page, pause → ИГРАЧИТЕ in
    the shared world (everyone in the city now, where they are, their title and how many
    earned), a row opening that player's profile (`PROFILE`: a few counts, the newest earned;

@@ -1,6 +1,6 @@
 /**
- * Titles a player is given by name, apart from the achievements (every earned achievement
- * is a title already: `src/data/achievements.ts`). Each is the owner's word: who is given
+ * Titles a player is given by name, apart from those earned with all of a tab's
+ * achievements (the goal `allOf` in `src/data/achievements.ts`). Each is the owner's word: who is given
  * it, by the name they play under. `game/Titles.ts` reads them. An id is kept in saves:
  * never rename one.
  */

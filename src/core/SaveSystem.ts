@@ -39,7 +39,7 @@ export interface SaveData {
   home?: SavedHome;
   /** Whose progress it is: the name played under in the shared world (the game server's copy is the one that counts). */
   name?: string;
-  /** The title the player goes by (its name under theirs): an achievement they earned, or one given to them; none: no title. */
+  /** The title the player goes by (its name under theirs): one for a whole tab of achievements, or one given to them; none: no title. */
   title?: string;
   /** Where they were (`game/Whereabouts.ts`): they come back there. */
   place?: SavedPlace;

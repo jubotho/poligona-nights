@@ -15,7 +15,7 @@ export type PageId = (typeof PAUSE_PAGES)[number];
 
 const isPage = (id: string): id is PageId => (PAUSE_PAGES as readonly string[]).includes(id);
 
-/** A row of an earned achievement is a button: the player goes by its name (or no more, if they did). */
+/** A row of the list of titles is a button: the player goes by it (or no more, if they did). */
 export const TITLE_CHOICE = 'title:';
 /** A row of the players page is a button: that player's profile (by their slot's id). */
 export const PLAYER_CHOICE = 'player:';
@@ -214,7 +214,10 @@ export class PausePage {
       return kind === 'cars' ? this.s.garage.snapshot().length : this.s.inventory.all(kind).length;
     }
     // no title is a row too
-    if (this.titles) return titlesOf(this.s).length + 1;
+    if (this.titles) {
+      const { own, toEarn } = titlesOf(this.s);
+      return 1 + own.length + toEarn.length;
+    }
     const group = ACHIEVEMENT_GROUPS[this.tab]!.id;
     return this.s.g.achievements.list.filter((a) => a.group === group).length;
   }
